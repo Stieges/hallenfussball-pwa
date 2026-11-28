@@ -2,7 +2,7 @@
  * tests/e2e/cloud/nikolausCup.ts
  *
  * Testdaten-Vorlage „Nikolaus-Turnier TEST“ (Hauptlinie des Durchstichs, `meilenstein-setup-nikolaus.md`):
- * das echte Turnier der Turnierleitung als Daten für den lokalen Testlauf und die CI. Sa 28.11.2026, Start 16:30,
+ * das echte Turnier der Turnierleitung als Daten für den lokalen Testlauf und die CI. Turniertag morgen, Start 16:30,
  * Bergader Arena, Veranstalter TSV Waging, D-Jugend, eine Gruppe „Jeder gegen jeden“, 1 Feld, 9 Minuten Spielzeit
  * plus 1 Minute Wechsel, sechs Mannschaften, 15 Spiele (16:30 bis 19:00). Beide Waging-Mannschaften sind als
  * Mannschaften des Veranstalters markiert; die Eröffnung steht auf der Voreinstellung „Veranstalter gegen einen
@@ -13,6 +13,7 @@
  * spielen es durch. Die Einzelwerte stehen hier an EINER Stelle (testData.ts führt sie durch `export *` mit).
  */
 import { e2eUuid } from './e2eUuid';
+import { helperJoinCupDate } from './helperCupDate';
 
 export const E2E_NIKOLAUS_CUP_ID = e2eUuid('tournament:nikolaus-cup');
 export const E2E_NIKOLAUS_CUP_TITLE = 'Nikolaus-Turnier TEST';
@@ -34,8 +35,12 @@ export interface NikolausCup {
   mitCoAdmin: boolean;
   teamId: (name: (typeof E2E_NIKOLAUS_TEAM_NAMES)[number]) => string;
 }
-/** Sa 28.11.2026, Start 16:30. */
-export const E2E_NIKOLAUS_DATE = '2026-11-28';
+/**
+ * Turniertag der Vorlage: morgen in deutscher Zeit (Start 16:30), nie ein fester Kalendertag. Ein fester Tag läuft ab:
+ * ab 16:25 Ortszeit des Tages greift der Monitor-Vorlauf (@ZM-138), danach ist der Anstoß überfällig (C-TESTVORLAGE-ANSTOSS-28-11).
+ * Der Helfer ist hier nicht beteiligt, aber dieselbe Rechnung wie bei den Helfer-Cups (`helperJoinCupDate`).
+ */
+export const E2E_NIKOLAUS_DATE = helperJoinCupDate(Date.now());
 export const E2E_NIKOLAUS_START_TIME = '16:30';
 export const E2E_NIKOLAUS_END_TIME = '19:00';
 export const E2E_NIKOLAUS_LOCATION = 'Bergader Arena';
