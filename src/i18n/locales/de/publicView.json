@@ -105,7 +105,9 @@
     "criterion": {
       "directComparison": "direkter Vergleich",
       "goalDifference": "Tordifferenz",
-      "goalsFor": "mehr Tore"
+      "goalsFor": "mehr Tore",
+      "goalsAgainst": "weniger Gegentore",
+      "wins": "mehr Siege"
     }
   }
 }

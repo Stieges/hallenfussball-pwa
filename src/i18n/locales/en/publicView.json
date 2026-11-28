@@ -105,7 +105,9 @@
     "criterion": {
       "directComparison": "head-to-head",
       "goalDifference": "goal difference",
-      "goalsFor": "more goals"
+      "goalsFor": "more goals",
+      "goalsAgainst": "fewer goals conceded",
+      "wins": "more wins"
     }
   }
 }

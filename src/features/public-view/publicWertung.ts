@@ -21,20 +21,23 @@ export interface WertungLines {
 /** Trenner zwischen Gliedern: geschütztes Leerzeichen vor „·“, Umbruch nur danach. */
 const SEP = '\u00A0· ';
 
+/** Kennungen, die die echte Tabellenrechnung kennt (groupTable.ts `keyOf`); alles andere wird nie gezeigt, auch nicht über `label`. */
 const NAME_KEY = {
   directComparison: 'wertung.criterion.directComparison',
   goalDifference: 'wertung.criterion.goalDifference',
   goalsFor: 'wertung.criterion.goalsFor',
+  goalsAgainst: 'wertung.criterion.goalsAgainst',
+  wins: 'wertung.criterion.wins',
 } as const;
 
-/** Namen der eingeschalteten Kriterien nach „Punkte“, in der Reihenfolge des Turniers; Unbekanntes nur mit eigener Beschriftung. */
+/**
+ * Namen der Kriterien nach „Punkte“ in der Reihenfolge des Turniers. Nur wenn „Punkte“ eingeschaltet und das erste eingeschaltete
+ * Kriterium ist, sonst leer (die Zeile „Bei Punktgleichheit“ gälte nicht); unbekannte Kennungen entfallen, Nummern zählen nur Gezeigtes.
+ */
 export function tiebreakNames(t: TFunction<'publicView'>, logic: Tournament['placementLogic']): string[] {
-  return logic.flatMap((c) => {
-    if (!c.enabled || c.id === 'points') { return []; }
-    if (c.id in NAME_KEY) { return [t(NAME_KEY[c.id as keyof typeof NAME_KEY])]; }
-    const label = c.label?.trim();
-    return label === undefined || label === '' ? [] : [label];
-  });
+  const on = logic.filter((c) => c.enabled);
+  if (on[0]?.id !== 'points') { return []; }
+  return on.slice(1).flatMap((c) => (c.id in NAME_KEY ? [t(NAME_KEY[c.id as keyof typeof NAME_KEY])] : []));
 }
 
 export function wertungLines(t: TFunction<'publicView'>, tournament: Pick<Tournament, 'pointSystem' | 'placementLogic'>): WertungLines {

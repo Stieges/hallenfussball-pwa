@@ -5,6 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import type { MatchView } from '../../../core/view';
 import type { Tournament } from '../../../types/tournament';
@@ -86,6 +87,32 @@ beforeEach(() => {
 });
 afterEach(() => { vi.unstubAllGlobals(); });
 
+describe('@ZM-221 nur Kennungen der Tabellenrechnung, „Punkte“ zuerst', () => {
+  const mit = (ids: string[]) => ({ ...f1, placementLogic: ids.map((id) => ({ id, enabled: true })) });
+  it('Altdaten „goalDiff“ erscheint nie, auch nicht über label; Nummern zählen nur Gezeigtes', () => {
+    const logic = [{ id: 'points', enabled: true }, { id: 'goalDiff', label: 'Tordifferenz alt', enabled: true }, { id: 'goalsFor', enabled: true }];
+    const l = wertungLines(t, { ...f1, placementLogic: logic });
+    expect(l.tiebreakValue).toBe(`1.${N}mehr Tore`);
+    expect(l.tiebreakShort).toBe('Bei Punktgleichheit: mehr Tore');
+  });
+  it('goalsAgainst und wins haben Namen', () => {
+    expect(wertungLines(t, mit(['points', 'goalsAgainst', 'wins'])).tiebreakShort).toBe('Bei Punktgleichheit: weniger Gegentore, mehr Siege');
+  });
+  it('„Punkte“ nicht zuerst oder aus: keine Zeile „Bei Punktgleichheit“, die Wertung bleibt', () => {
+    const nichtZuerst = wertungLines(t, mit(['goalDifference', 'points', 'goalsFor']));
+    expect(nichtZuerst.tiebreakValue).toBeUndefined();
+    expect(nichtZuerst.tiebreakShort).toBeUndefined();
+    expect(nichtZuerst.pointsValue).toContain('Sieg 3');
+    const aus = wertungLines(t, { ...f1, placementLogic: [{ id: 'points', enabled: false }, { id: 'goalDifference', enabled: true }] });
+    expect(aus.tiebreakValue).toBeUndefined();
+  });
+  it('Kopf: ohne Zeile „Bei Punktgleichheit“, „Wertung“ bleibt', () => {
+    zeige(true, { ...kopf, placementLogic: [{ id: 'goalDifference', enabled: true }, { id: 'points', enabled: true }] });
+    expect(screen.getByTestId('public-head-scoring')).toBeInTheDocument();
+    expect(screen.queryByTestId('public-head-tiebreak')).toBeNull();
+  });
+});
+
 describe('@ZM-221 Einzelheiten unter dem Turniernamen', () => {
   it('aufgeklappt: nach der Spielzeit „Wertung“ und „Bei Punktgleichheit“ mit Nummern', () => {
     zeige(true);
@@ -145,15 +172,25 @@ describe('@ZM-221 Reiter „Tabellen“', () => {
     await renderWith({ ...buildLiveViewTournament(), placementLogic: ohneDirekt }, '?tab=standings');
     expect(screen.getAllByTestId('public-standings-tiebreak')[0]).toHaveTextContent('Bei Punktgleichheit: Tordifferenz, mehr Tore');
   });
-  it('Tabellen für Zuschauer ausgeblendet: keine Zeile, in den Einzelheiten keine Wertung', async () => {
-    const { container } = await renderWith(buildLiveViewTournament({ hideRankingsForPublic: true }), '?tab=standings');
+  it('„Punkte“ nicht zuerst: keine Zeile unter der Tabelle', async () => {
+    const logic = [{ id: 'goalDifference', enabled: true }, { id: 'points', enabled: true }, { id: 'goalsFor', enabled: true }];
+    await renderWith({ ...buildLiveViewTournament(), placementLogic: logic }, '?tab=standings');
     expect(screen.queryByTestId('public-standings-tiebreak')).toBeNull();
-    expect(container.textContent).not.toContain('Bei Punktgleichheit');
-    expect(container.textContent).not.toContain('Wertung:');
+  });
+  it('Tabellen für Zuschauer ausgeblendet: keine Zeile, in den Einzelheiten keine Wertung', async () => {
+    await renderWith(buildLiveViewTournament({ hideRankingsForPublic: true }), '?tab=standings');
+    expect(screen.queryByTestId('public-standings-tiebreak')).toBeNull();
+    // Einzelheiten aufklappen: auch dort keine Wertung (die Einzelheiten sind vor dem ersten Anpfiff offen, sonst per Tipp)
+    if (screen.getByTestId('public-head-when-where').getAttribute('aria-expanded') !== 'true') { await userEvent.click(screen.getByTestId('public-head-when-where')); }
+    expect(screen.getByTestId('public-head-details')).toBeVisible();
+    expect(screen.queryByTestId('public-head-scoring')).toBeNull();
+    expect(screen.queryByTestId('public-head-tiebreak')).toBeNull();
   });
   it('Kindermodus: weder Wertung noch Punktgleichheit auf der Seite', async () => {
-    const { container } = await renderWith(buildLiveViewTournament({ hideScoresForPublic: true }));
-    expect(container.textContent).not.toContain('Bei Punktgleichheit');
-    expect(container.textContent).not.toContain('Wertung:');
+    await renderWith(buildLiveViewTournament({ hideScoresForPublic: true }));
+    if (screen.getByTestId('public-head-when-where').getAttribute('aria-expanded') !== 'true') { await userEvent.click(screen.getByTestId('public-head-when-where')); }
+    expect(screen.getByTestId('public-head-details')).toBeVisible();
+    expect(screen.queryByTestId('public-head-scoring')).toBeNull();
+    expect(screen.queryByTestId('public-head-tiebreak')).toBeNull();
   });
 });

@@ -30,12 +30,12 @@ interface GroupTablesProps {
   renderTieMarker?: (teamId: string, groupId: string) => ReactNode;
   /** Nur bei `public` (@W2A-059): kurze Markierung eines offenen Gleichstands unter dem Teamnamen, ohne Erklärtext. */
   renderPublicTieMarker?: (teamId: string, groupId: string) => ReactNode;
+  /** Zeile unter der Tabelle einer Gruppe (Zuschauer: @ZM-221). */
+  renderGroupFooter?: (groupId: string) => ReactNode;
   /**
    * GA4 A-13c: Zustandsmarken neben dem Gruppennamen (`marks`) und Zähler, gesperrte Taste und Abschluss-Hinweis darunter (`below`);
    * nur bei `app`. `null` = nichts für diese Gruppe.
    */
-  /** Zeile unter der Tabelle einer Gruppe (Zuschauer: @ZM-221). */
-  renderGroupFooter?: (groupId: string) => ReactNode;
   renderGroupState?: (groupId: string) => { marks: ReactNode; below: ReactNode } | null;
 }
 
