@@ -30,7 +30,8 @@ export interface TeamHeadBarProps {
    */
   kompakt?: boolean;
   /**
-   * Beide Namen des Spiels (@SL-245: beide Köpfe in gleicher Schriftgröße, der längste Name entscheidet). Ohne Angabe entscheidet nur der eigene Name.
+   * Beide Namen des Spiels (@SL-245: Laptop/Tablet: beide Köpfe in gleicher Schriftgröße, der längste Name entscheidet; ohne Angabe nur der eigene Name).
+   * Der Handy-Kopf (`kompakt`) ignoriert sie: dort bleibt es wie bisher.
    */
   namen?: readonly string[];
 }
@@ -92,10 +93,10 @@ function Woerter({ name }: { name: string }): ReactElement {
   );
 }
 
-function TeamHeadBarKompakt({ name, label, fill, bib = null, fuellend = false, testId, nameTestId, namen = [name] }: TeamHeadBarProps): ReactElement {
+function TeamHeadBarKompakt({ name, label, fill, bib = null, fuellend = false, testId, nameTestId }: TeamHeadBarProps): ReactElement {
   const text = fillTextColor(fill);
-  const lang = laengstes(namen, (n) => n.length) > LANGER_NAME; // der längste Name beider Köpfe entscheidet (@SL-245)
-  const langesWort = laengstes(namen, laengstesWort) > LANGES_WORT;
+  const lang = name.length > LANGER_NAME; // Handy bleibt wie bisher (@SL-245): jeder Kopf entscheidet nach seinem eigenen Namen
+  const langesWort = laengstesWort(name) > LANGES_WORT;
   const rand = fill.kind === 'vest' ? `calc(${cssVars.spacing.sm} + ${cssVars.spacing.xs})` : cssVars.spacing.sm;
   const kopf: CSSProperties = {
     display: 'block', boxSizing: 'border-box', minWidth: 0, padding: `${cssVars.spacing.xs} ${rand}`, borderRadius: cssVars.borderRadius.md,

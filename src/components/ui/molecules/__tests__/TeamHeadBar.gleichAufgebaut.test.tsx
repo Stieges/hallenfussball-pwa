@@ -92,13 +92,13 @@ describe('TeamHeadBar @SL-245: gleicher Aufbau in beiden Köpfen', () => {
     expect(screen.getByTestId('kopf-name').style.fontSize).not.toBe('var(--font-size-sm)');
   });
 
-  it('@SL-245 gleiche Schrift (Handy): ein langer Name macht beide kompakten Köpfe gleich klein', () => {
+  it('@SL-245 Handy bleibt wie bisher: jeder kompakte Kopf entscheidet nach seinem eigenen Namen (FC Nord bleibt normal, auch wenn der Gegner ein langes Wort hat)', () => {
     const namen = ['FC Nord', WORT_27];
     render(<>
       <TeamHeadBar name="FC Nord" label="Heim" fill={FLAECHE} kompakt testId="heim" nameTestId="heim-name" namen={namen} />
       <TeamHeadBar name={WORT_27} label="Gast" fill={FLAECHE} kompakt testId="gast" nameTestId="gast-name" namen={namen} />
     </>);
-    expect(screen.getByTestId('heim-name').style.fontSize).toBe(screen.getByTestId('gast-name').style.fontSize);
-    expect(screen.getByTestId('heim-name').style.fontSize).toBe('var(--font-size-xs)');
+    expect(screen.getByTestId('heim-name').style.fontSize).toBe('var(--font-size-md)');
+    expect(screen.getByTestId('gast-name').style.fontSize).toBe('var(--font-size-xs)');
   });
 });
