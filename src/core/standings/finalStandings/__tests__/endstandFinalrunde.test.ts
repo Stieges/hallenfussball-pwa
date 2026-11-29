@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import type { Tournament } from '../../../../types/tournament';
 import { computeFinalStandings } from '..';
 import { groupTableValues } from '../tableValues';
-import type { FinalStandingRow, TableValues } from '../types';
+import type { FinalStandingRow, PerGameValues, TableValues } from '../types';
 import {
   H, NAMES, RECORD_KO, TEAMS, finale, hallencup, koMatch, platz3, platz5, platz7, semi1, semi2,
   type HKey, type KoGame, type KoResult,
@@ -36,13 +36,13 @@ const rowOf = (t: Tournament, key: HKey): FinalStandingRow => {
 const groupValues = (t: Tournament, group: 'A' | 'B', key: HKey): TableValues | undefined => groupTableValues(t, group).get(H[key]);
 
 /**
- * Werte je Spiel einer Zeile aus `perGame`. ANNAHME (Form im Type nicht eindeutig, Befund-Hinweis im Bericht): `points`,
- * `goalDiff`, `goals` sind Summen über `games` (K.-O.-Verlierer: Gruppenspiele plus verlorenes K.-o.-Spiel), „je Spiel“ = Summe / games.
+ * Werte je Spiel einer Zeile (`perGame`): Durchschnitte, keine Summen – die gültige Beispielzeile koRound/semi in
+ * `core/standings/__fixtures__/final-standings-shapes.json` (Gleichlauf TS-Schema und SQL-Prüfung) hat goals 1,25 bei games 4.
  */
-function jeSpiel(t: Tournament, key: HKey): { points: number; goalDiff: number; games: number } {
+function jeSpiel(t: Tournament, key: HKey): PerGameValues {
   const perGame = rowOf(t, key).perGame;
   if (perGame === undefined) { throw new Error(`Testlage: ${NAMES[key]} hat keine Werte je Spiel (perGame fehlt)`); }
-  return { points: perGame.points / perGame.games, goalDiff: perGame.goalDiff / perGame.games, games: perGame.games };
+  return perGame;
 }
 
 const penalty = (home: number, away: number): KoResult => ({ score: [2, 2], overtime: [0, 0], penalty: [home, away] });
@@ -121,7 +121,7 @@ describe('@ET-008 ohne Platzierungsspiele: Plätze 3 und 4 nach der Wertung', ()
 });
 
 describe('@ET-009 Wer später ausscheidet, steht vor allen früher Ausgeschiedenen', () => {
-  // Berg: 4 Punkte als Zweiter Gruppe B (2 Siege-Ersatz: Sieg, Remis, Niederlage) – verliert Halbfinale 1; West 4 Punkte als Dritter A.
+  // Berg: 4 Punkte als Zweiter Gruppe B (ein Sieg, ein Remis, eine Niederlage) – verliert Halbfinale 1; West 4 Punkte als Dritter A.
   const groupB = [
     ['mitte', 'berg', 2, 1], ['mitte', 'ufer', 3, 0], ['mitte', 'tal', 3, 0],
     ['berg', 'ufer', 2, 1], ['berg', 'tal', 1, 1], ['ufer', 'tal', 1, 0],
@@ -250,7 +250,7 @@ describe('@ET-014 Ein verlorenes K.-o.-Spiel zählt mit seinem Ergebnis vor dem 
   });
 
   // Dann-Werte je Zeile: „<Punkte> Punkte und die Tore <Tore>“ aus dem Spiel. Süd hat aus der Gruppe 6 Punkte, 5:3 Tore, 3 Spiele;
-  // Summen mit dem Spiel (Annahme siehe `jeSpiel`): Punkte 6 + P, Tore 5 + gf, Tordifferenz 2 + gf − ga, 4 Spiele.
+  // Je Spiel (Durchschnitt über 4 Spiele): Punkte (6 + P) / 4, Tore (5 + gf) / 4, Tordifferenz (2 + gf − ga) / 4.
   it.fails.each<[string, KoResult, number, number, number]>([
     ['1:2 nach der regulären Spielzeit: 0 Punkte, Tore 1:2', { score: [2, 1] }, 0, 1, 2],
     ['nach 1:1 mit 1:2 in der Verlängerung: 0 Punkte, Tore 1:2', { score: [1, 1], overtime: [1, 0] }, 0, 1, 2],
@@ -258,8 +258,11 @@ describe('@ET-014 Ein verlorenes K.-o.-Spiel zählt mit seinem Ergebnis vor dem 
     ['wegen Nichtantritts mit der Wertung 0:2: 0 Punkte, Tore 0:2', { score: [2, 0], forfeit: 'B' }, 0, 0, 2],
   ])('@ET-014 Werte aus dem Spiel %s (C-KO-VERLIERER-NACH-GRUPPENPLATZ)', (_verlauf, suedVerlust, punkte, toreFuer, toreGegen) => {
     const t = hallencup({ ko: [bergRemis, semi2(suedVerlust), finaleMitte] });
-    const perGame = rowOf(t, 'sued').perGame;
-    expect(perGame).toMatchObject({ games: 4, points: 6 + punkte, goals: 5 + toreFuer, goalDiff: 2 + toreFuer - toreGegen });
+    const perGame = jeSpiel(t, 'sued');
+    expect(perGame.games).toBe(4);
+    expect(perGame.points).toBeCloseTo((6 + punkte) / 4, 2);
+    expect(perGame.goals).toBeCloseTo((5 + toreFuer) / 4, 2);
+    expect(perGame.goalDiff).toBeCloseTo((2 + toreFuer - toreGegen) / 4, 2);
   });
 
   it('@ET-014 Gegenbeispiel: das Ergebnis vor dem Strafstoßschießen zählt – Tore des Schießens ändern nichts (3:4 oder 0:9 gleich)', () => {
@@ -308,9 +311,9 @@ describe('@EK-051 Eine Korrektur ohne neuen Sieger ordnet die Ausgeschiedenen im
   });
 
   // ROT: der heutige Weg kennt keine Wertung je Spiel für K.-o.-Verlierer; vorher steht Süd vor Mitte (Reihenfolge der Teams),
-  // erwartet ist Mitte vor Süd (TD −1 gegen −2 je Spiel). Nach der Korrektur auf 5:1 erwartet das Gherkin Süd vor Mitte.
+  // erwartet ist Mitte vor Süd (Tordifferenz je Spiel −1,00 gegen −1,50). Nach der Korrektur auf 5:1 erwartet das Gherkin Süd vor Mitte.
   // Befund C-KO-VERLIERER-NACH-GRUPPENPLATZ (A-19b).
-  it.fails('@EK-051 Mitte (verlor 1:2) steht vor Süd (verlor 2:4); nach der Korrektur von Halbfinale 1 auf 5:1 führt der Endstand Süd vor Mitte, das Finale bleibt unverändert besetzt (C-KO-VERLIERER-NACH-GRUPPENPLATZ)', () => {
+  it.fails('@EK-051 Mitte (verlor 1:2) steht vor Süd (verlor 2:4); nach der Korrektur von Halbfinale 1 auf 5:1 führt der Endstand Süd vor Mitte (C-KO-VERLIERER-NACH-GRUPPENPLATZ)', () => {
     const vorher = placesOf(turnier({ score: [2, 1] }));
     expect(vorher.mitte).toBeLessThan(vorher.sued ?? 0);
     const nachher = placesOf(turnier({ score: [5, 1] }));
