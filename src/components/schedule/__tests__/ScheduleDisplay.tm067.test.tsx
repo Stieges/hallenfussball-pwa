@@ -7,7 +7,7 @@
  * (C-AUSGEFALLEN-OHNE-WERTUNG) und wird hier nicht geprüft. Zuschauer, Monitor und PDF sind nicht geprüft (@TM-067:teil).
  */
 import { describe, it, expect, vi } from 'vitest';
-import { render } from '@testing-library/react';
+import { cleanup, render } from '@testing-library/react';
 
 vi.unmock('i18next');
 vi.unmock('react-i18next');
@@ -31,34 +31,45 @@ const tournament = createMockTournament({
   finalsConfig: { preset: 'top-4' },
 });
 
-/** Finale und Spiel um Platz 3 mit Grund „Hallenzeit abgelaufen“ beendet, Halbfinals offen gelassen (nur die Karten zählen). */
-function cardsAfterSkip(): Record<string, string> {
+const FINALS = ['Finale', 'Spiel um Platz 3'] as const;
+
+/** Spielplan der Verwaltung; `beendet`: Finale und Spiel um Platz 3 mit Grund „Hallenzeit abgelaufen“ beendet. */
+function render067(beendet: boolean): { cards: Record<string, string>; goalsOf: (label: string) => string } {
   const schedule = generateFullSchedule(tournament);
   const current = schedule.allMatches.map((m) =>
-    m.finalType === 'final' || m.finalType === 'thirdPlace'
+    beendet && (m.finalType === 'final' || m.finalType === 'thirdPlace')
       ? { ...m, matchStatus: 'skipped', skippedReason: 'Hallenzeit abgelaufen' }
       : m,
   ) as unknown as Match[];
   const { container } = render(<ScheduleDisplay schedule={schedule} currentMatches={current} view={viewOf(current, teams)} />);
-  const byLabel: Record<string, string> = {};
+  const cards: Record<string, string> = {};
+  const idOf: Record<string, string> = {};
   for (const card of container.querySelectorAll('[data-testid^="final-card-"]')) {
     const id = (card.getAttribute('data-testid') ?? '').replace('final-card-', '');
     const label = current.find((m) => m.id === id)?.label ?? id;
-    byLabel[label] = card.textContent ?? '';
+    cards[label] = card.textContent ?? '';
+    idOf[label] = id;
   }
-  return byLabel;
+  return {
+    cards,
+    goalsOf: (label) => [...container.querySelectorAll(`[data-testid^="final-goals-${idOf[label]}-"]`)].map((el) => el.textContent ?? '').join(''),
+  };
 }
 
 describe('Spielplan der Verwaltung: Finale und Spiel um Platz 3 beendet ohne Ergebnis (@TM-067:teil)', () => {
-  it('@TM-067:teil Finale und Spiel um Platz 3 zeigen keinen Spielstand und sind anders gekennzeichnet als die Halbfinals', () => {
-    const cards = cardsAfterSkip();
-    const open = cards['1. Halbfinale'];
-    for (const label of ['Finale', 'Spiel um Platz 3']) {
-      // ohne Ergebnis: kein „n:m“ außer der Uhrzeit am Kartenanfang, und die Karte unterscheidet sich vom offenen Halbfinale
-      expect(cards[label].replace(/^#\d+•\d{2}:\d{2}/, '')).not.toMatch(/\d+\s*:\s*\d+/);
-      expect(cards[label].replace(label, '').replace(/#\d+•\d{2}:\d{2}/, '')).not.toBe(open.replace('1. Halbfinale', '').replace(/#\d+•\d{2}:\d{2}/, ''));
+  it('@TM-067:teil beendete Karten unterscheiden sich von denselben offenen Karten und zeigen kein Ergebnis, die Halbfinals bleiben gleich', () => {
+    const offen = render067(false);
+    cleanup();
+    const beendet = render067(true);
+
+    for (const label of FINALS) {
+      expect(beendet.cards[label], `${label}: Karte unverändert trotz Beenden`).not.toBe(offen.cards[label]);
+      expect(beendet.goalsOf(label), `${label}: Tore`).not.toMatch(/\d/);
+      expect(beendet.cards[label].replace(/^#\d+•\d{2}:\d{2}/, '')).not.toMatch(/\d+\s*:\s*\d+/);
     }
-    expect(open).not.toBe(cards['Finale']);
+    for (const label of ['1. Halbfinale', '2. Halbfinale']) {
+      expect(beendet.cards[label]).toBe(offen.cards[label]);
+    }
   });
 
   it.todo('@TM-067 C-AUSGEFALLEN-OHNE-WERTUNG Kennzeichnung „nicht ausgetragen“ statt „ausgefallen“ – Begriff ist offene Entscheidung des Product Owners');
