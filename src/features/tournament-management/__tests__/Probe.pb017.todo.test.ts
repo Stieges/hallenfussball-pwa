@@ -11,6 +11,6 @@
  */
 import { describe, it } from 'vitest';
 
-describe('@PB-017 Probe beenden gibt besetzte Plätze der Finalrunde wieder frei', () => {
+describe('Probe beenden gibt besetzte Plätze der Finalrunde wieder frei', () => {
   it.todo('@PB-017 Halbfinale 1 zeigt nach „Probe beenden“ wieder „Erster Gruppe A gegen Zweiter Gruppe B“ (Probe-Modus noch nicht gebaut)');
 });

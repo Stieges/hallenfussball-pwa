@@ -29,8 +29,8 @@ function nachHalbfinals(rest: Record<string, Partial<Match>>): Tournament {
   );
 }
 
-describe('@TM-067 Finalrunde nach „nicht ausgetragen“', () => {
-  it('@TM-067 Finale und Spiel um Platz 3 mit Grund „Hallenzeit abgelaufen“ beendet: die Finalrunde ist abgeschlossen', () => {
+describe('@TM-067:teil Finalrunde nach „nicht ausgetragen“', () => {
+  it('@TM-067:teil Finale und Spiel um Platz 3 mit Grund „Hallenzeit abgelaufen“ beendet: die Finalrunde ist abgeschlossen', () => {
     const t = nachHalbfinals({ 'Spiel um Platz 3': skipped, Finale: skipped });
     expect(phaseState(t, 'finals')).toBe('completed');
     for (const label of ['Spiel um Platz 3', 'Finale']) {
@@ -39,7 +39,7 @@ describe('@TM-067 Finalrunde nach „nicht ausgetragen“', () => {
     }
   });
 
-  it('@TM-067 Gegenbeispiel: nur das Finale „nicht ausgetragen“, Spiel um Platz 3 noch offen: die Finalrunde ist nicht abgeschlossen', () => {
+  it('@TM-067:teil Gegenbeispiel: nur das Finale „nicht ausgetragen“, Spiel um Platz 3 noch offen: die Finalrunde ist nicht abgeschlossen', () => {
     const t = nachHalbfinals({ Finale: skipped });
     expect(phaseState(t, 'finals')).toBe('running');
   });

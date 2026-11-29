@@ -22,20 +22,20 @@ const block = (): HTMLElement => {
   return parent;
 };
 
-describe('@W4-026 Assistent: Feld „Pause bis Finalrunde“', () => {
-  it('@W4-026 ohne Änderung steht die Pause vor der Finalrunde auf 5 Minuten', () => {
+describe('@W4-026:teil Assistent: Feld „Pause bis Finalrunde“', () => {
+  it('@W4-026:teil ohne Änderung steht die Pause vor der Finalrunde auf 5 Minuten', () => {
     render(<GameTimeConfig formData={{}} onUpdate={vi.fn()} phase="finals" />);
     expect(within(block()).getByText(/^5\b/)).toBeInTheDocument();
   });
 
-  it('@W4-026 die Turnierleitung stellt 0 Minuten ein: der Assistent übernimmt 0, ohne es zu verhindern', () => {
+  it('@W4-026:teil die Turnierleitung stellt 0 Minuten ein: der Assistent übernimmt 0, ohne es zu verhindern', () => {
     const onUpdate = vi.fn();
     render(<GameTimeConfig formData={{ breakBetweenPhases: 1 }} onUpdate={onUpdate} phase="finals" />);
     fireEvent.click(within(block()).getByRole('button', { name: '−' }));
     expect(onUpdate).toHaveBeenCalledWith('breakBetweenPhases', 0);
   });
 
-  it('@W4-026 Gegenbeispiel: bei 0 Minuten ist „weniger“ gesperrt, mehr als 0 lässt sich wieder einstellen', () => {
+  it('@W4-026:teil Gegenbeispiel: bei 0 Minuten ist „weniger“ gesperrt, mehr als 0 lässt sich wieder einstellen', () => {
     const onUpdate = vi.fn();
     render(<GameTimeConfig formData={{ breakBetweenPhases: 0 }} onUpdate={onUpdate} phase="finals" />);
     expect(within(block()).getByRole('button', { name: '−' })).toBeDisabled();

@@ -8,7 +8,7 @@
  * Gruppenspiels · (Und Spielplan und PDF zeigen die Pause als eigene Zeile: `ScheduleDisplay.w4026.test.tsx`)
  * · Und stellt sie 0 Minuten ein, beginnt die Finalrunde direkt im nächsten Zeitfenster.
  */
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { TournamentCreationService } from '../../services/TournamentCreationService';
 import type { ITournamentRepository } from '../../repositories/ITournamentRepository';
 import type { Team, Tournament } from '../../../types/tournament';
@@ -42,16 +42,20 @@ async function pauseBeforeFinals(input: Partial<Tournament>): Promise<number> {
   return (firstFinal - lastGroupEnd) / 60_000;
 }
 
-describe('@W4-026 Pause vor der Finalrunde', () => {
-  it('@W4-026 ohne Änderung an der Pause beginnt die Finalrunde 5 Minuten nach dem Ende des letzten Gruppenspiels', async () => {
+afterAll(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('@W4-026:teil Pause vor der Finalrunde', () => {
+  it('@W4-026:teil ohne Änderung an der Pause beginnt die Finalrunde 5 Minuten nach dem Ende des letzten Gruppenspiels', async () => {
     expect(await pauseBeforeFinals(hallencup())).toBe(5);
   });
 
-  it('@W4-026 stellt die Turnierleitung 0 Minuten ein, beginnt die Finalrunde direkt nach dem letzten Gruppenspiel', async () => {
+  it('@W4-026:teil stellt die Turnierleitung 0 Minuten ein, beginnt die Finalrunde direkt nach dem letzten Gruppenspiel', async () => {
     expect(await pauseBeforeFinals(hallencup(0))).toBe(0);
   });
 
-  it.each([10, 20])('@W4-026 Gegenbeispiel: eingestellte Pause von %i Minuten gilt statt der 5 Minuten', async (minutes) => {
+  it.each([10, 20])('@W4-026:teil Gegenbeispiel: eingestellte Pause von %i Minuten gilt statt der 5 Minuten', async (minutes) => {
     expect(await pauseBeforeFinals(hallencup(minutes))).toBe(minutes);
   });
 });

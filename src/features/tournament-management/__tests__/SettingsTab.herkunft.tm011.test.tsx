@@ -23,6 +23,7 @@ vi.mock('../../../hooks/useTournaments', () => ({ useTournaments: () => ({ tourn
 
 import { initRealDeI18n } from '../../../test/realDeI18n';
 import { SettingsTab } from '../SettingsTab';
+import { createMockTournament } from '../../../test/factories';
 
 await initRealDeI18n();
 
@@ -30,16 +31,16 @@ type Status = 'scheduled' | 'running' | 'finished';
 
 /** „Hallencup Nord“ mit Halbfinale 1 (Erster Gruppe A gegen Zweiter Gruppe B); `first` ist der Stand des ersten Spiels. */
 function hallencup(first: Status): Tournament {
-  return {
+  return createMockTournament({
     id: 'hallencup-nord', title: 'Hallencup Nord', status: 'published', groupSystem: 'groupsAndFinals',
     teams: [{ id: 'nord', name: 'FC Nord', group: 'A' }, { id: 'berg', name: 'DJK Berg', group: 'B' }],
     matches: [
       { id: 'g1', matchStatus: first, group: 'A' },
       { id: 'hf1', matchStatus: 'scheduled', isFinal: true, label: '1. Halbfinale' },
-    ],
+    ] as unknown as Tournament['matches'],
     startDate: '2026-11-14', startTime: '09:00', ageClass: 'U11',
     location: { name: 'Halle Nord', city: 'Musterstadt' }, placementLogic: [],
-  } as unknown as Tournament;
+  });
 }
 
 async function openSettings(tournament: Tournament) {
@@ -53,7 +54,7 @@ const herkunftControl = () => screen.queryByRole('button', { name: /Herkunft/ })
 
 beforeEach(() => vi.clearAllMocks());
 
-describe('@TM-011 Wer die Turnierform einstellen darf (Weg „Spielmodus ändern“)', () => {
+describe('Wer die Turnierform einstellen darf (Weg „Spielmodus ändern“)', () => {
   it.each([
     { person: 'Olli', rolle: 'Turnierleitung (Eigentümer)', role: 'owner' },
     { person: 'Maria', rolle: 'Co-Admin', role: 'co-admin' },
@@ -83,9 +84,9 @@ describe('@TM-011 Wer die Turnierform einstellen darf (Weg „Spielmodus ändern
   });
 });
 
-describe('@TM-012 / @TM-014 Nach dem ersten Anpfiff', () => {
+describe('Nach dem ersten Anpfiff', () => {
   it.each<Status>(['running', 'finished'])(
-    '@TM-014 Stand „erstes Spiel angepfiffen“ (%s): die App bietet das Neu-Erzeugen über den Assistenten nicht an',
+    '@TM-014:teil Stand „erstes Spiel angepfiffen“ (%s): die App bietet das Neu-Erzeugen über den Assistenten nicht an',
     async (first) => {
       role.current = 'owner';
       await openSettings(hallencup(first));
@@ -95,7 +96,7 @@ describe('@TM-012 / @TM-014 Nach dem ersten Anpfiff', () => {
     },
   );
 
-  it('@TM-014 Gegenbeispiel: vor dem ersten Anpfiff bietet die App das Neu-Erzeugen über den Assistenten an', async () => {
+  it('@TM-014:teil Gegenbeispiel: vor dem ersten Anpfiff bietet die App das Neu-Erzeugen über den Assistenten an', async () => {
     role.current = 'owner';
     await openSettings(hallencup('scheduled'));
     for (const name of ['Teams bearbeiten', 'Spielmodus ändern', 'Gruppen & Felder']) {

@@ -15,8 +15,8 @@ const GRUND = 'Hallenzeit abgelaufen';
 
 const stateOf = (log: EngineEvent[]) => reduceMatch(log, B07_CTX).state;
 
-describe('@TM-067 Finale und Spiel um Platz 3 mit Grund als „nicht ausgetragen“ beenden', () => {
-  it.each(['Finale', 'Spiel um Platz 3'])('@TM-067 %s (nicht angepfiffen): Eintrag SKIP mit Grund „Hallenzeit abgelaufen“, Zeile „übersprungen“ mit Grund, ohne Ergebnis', async () => {
+describe('@TM-067:teil Finale und Spiel um Platz 3 mit Grund als „nicht ausgetragen“ beenden', () => {
+  it('@TM-067:teil Finale bzw. Spiel um Platz 3 (nicht angepfiffen): Eintrag SKIP mit Grund „Hallenzeit abgelaufen“, Zeile „übersprungen“ mit Grund, ohne Ergebnis', async () => {
     const h = makeHarness([], KICKOFF_AT);
     await h.commands.skip(ID, B07_CTX, 'leitung', GRUND);
 
@@ -30,7 +30,7 @@ describe('@TM-067 Finale und Spiel um Platz 3 mit Grund als „nicht ausgetragen
     });
   });
 
-  it('@TM-067 Gegenbeispiel: ein laufendes Spiel wird nicht „nicht ausgetragen“ beendet, nichts wird gespeichert', async () => {
+  it('@TM-067:teil Gegenbeispiel: ein laufendes Spiel wird nicht „nicht ausgetragen“ beendet, nichts wird gespeichert', async () => {
     const laeuft = makeHarness([kickoff()], KICKOFF_AT + 1000);
     const error: unknown = await laeuft.commands.skip(ID, B07_CTX, 'leitung', GRUND).then(() => null, (caught: unknown) => caught);
     expect(error).toBeInstanceOf(MatchCommandRejectedError);
@@ -38,7 +38,7 @@ describe('@TM-067 Finale und Spiel um Platz 3 mit Grund als „nicht ausgetragen
   });
 });
 
-describe('@TM-068 Ohne Grund wird kein Spiel als „nicht ausgetragen“ beendet', () => {
+describe('Ohne Grund wird kein Spiel als „nicht ausgetragen“ beendet', () => {
   // Offen: `skipSpec(reason?)` und die Serverprüfung (`v_payload ? 'reason'` nur auf Typ string) lassen den Grund weg;
   // eine Bedienung, die den Grund verlangt, gibt es nicht (nur `useMatchSkip`, ohne Einstieg in der Oberfläche).
   it.fails.each([undefined, ''])('@TM-068 C-NICHT-AUSGETRAGEN-OHNE-GRUND Grund %j: die App verlangt einen Grund, das Finale bleibt offen', async (grund) => {

@@ -27,7 +27,8 @@ const teams: Team[] = ['A', 'B'].flatMap((group, g) =>
   [1, 2, 3, 4].map((n) => ({ id: testUuid(g * 10 + n), name: `Team ${group}${n}`, group })),
 );
 
-function planText(phasePause: number): string {
+/** Text der Zeile unmittelbar vor der ersten Karte der Finalrunde (leer, wenn dort nur ein Spiel steht). */
+function rowBeforeFinals(phasePause: number): string {
   const tournament = createMockTournament({
     teams, numberOfTeams: 8, numberOfGroups: 2, numberOfFields: 1, groupSystem: 'groupsAndFinals',
     finalsConfig: { preset: 'top-4' }, breakBetweenPhases: phasePause,
@@ -35,11 +36,13 @@ function planText(phasePause: number): string {
   const schedule = generateFullSchedule(tournament);
   const current = schedule.allMatches as unknown as Match[];
   const { container } = render(<ScheduleDisplay schedule={schedule} currentMatches={current} view={viewOf(current, teams)} />);
-  return container.textContent ?? '';
+  const first = container.querySelector('[data-testid^="final-card-"]');
+  const before = first?.previousElementSibling ?? first?.parentElement?.previousElementSibling ?? null;
+  return before?.textContent ?? '';
 }
 
-describe('@W4-026 Spielplan zeigt die Pause vor der Finalrunde als eigene Zeile', () => {
-  it.fails('@W4-026 C-PHASENPAUSE-OHNE-ZEILE bei 5 Minuten Pause steht zwischen Gruppenspielen und Finalrunde eine Zeile „Pause“', () => {
-    expect(planText(5)).toMatch(/Pause/);
+describe('Spielplan zeigt die Pause vor der Finalrunde als eigene Zeile', () => {
+  it.fails('@W4-026 C-PHASENPAUSE-OHNE-ZEILE bei 5 Minuten Pause steht zwischen letztem Gruppenspiel und erstem Finalspiel eine eigene Zeile „Pause“', () => {
+    expect(rowBeforeFinals(5)).toMatch(/Pause/);
   });
 });
