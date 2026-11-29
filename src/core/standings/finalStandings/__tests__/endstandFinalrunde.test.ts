@@ -163,12 +163,12 @@ describe('@ET-011 Ohne Spiel um Platz 3 entfällt beim Ordnen der direkte Vergle
 
   // ROT: heutiger Weg ordnet Verlierer derselben K.-o.-Runde nach Gruppenplatz (Nord vor Süd); der Record: Wertung je Spiel,
   // ohne direkten Vergleich und ohne Vorrang des Gruppenplatzes. Befund C-FINALRUNDE-AUS-STILLEM-GLEICHSTAND / A-19b.
-  it.fails('@ET-011 Süd ist Dritter und Nord Vierter, weder der direkte Vergleich noch der Gruppenplatz ändert daran etwas', () => {
+  it.fails('@ET-011 Süd ist Dritter und Nord Vierter, weder der direkte Vergleich noch der Gruppenplatz ändert daran etwas (C-FINALRUNDE-AUS-STILLEM-GLEICHSTAND)', () => {
     const t = hallencup({ groupA, ko });
     expect(placesOf(t)).toMatchObject({ sued: 3, nord: 4 });
   });
 
-  it.fails('@ET-011 beide Halbfinal-Verlierer tragen die Herkunft „Verlierer Halbfinale“', () => {
+  it.fails('@ET-011 beide Halbfinal-Verlierer tragen die Herkunft „Verlierer Halbfinale“ (C-FINALRUNDE-AUS-STILLEM-GLEICHSTAND)', () => {
     const t = hallencup({ groupA, ko });
     expect(rowOf(t, 'sued').origin).toEqual({ kind: 'koRound', round: 'semi' });
     expect(rowOf(t, 'nord').origin).toEqual({ kind: 'koRound', round: 'semi' });
@@ -188,7 +188,7 @@ describe('@ET-012 Verlierer derselben K.-o.-Runde – alle Spiele zählen, auch 
   ];
 
   // ROT: gleiche Ursache wie @ET-011 (Gruppenplatz statt Wertung je Spiel); heute steht Süd (Gruppenwertung) vorn.
-  it.fails('@ET-012 Berg (1,50 Punkte, TD 0,00 je Spiel) ist Dritter, Süd (1,50 Punkte, TD −0,25 je Spiel) Vierter', () => {
+  it.fails('@ET-012 Berg (1,50 Punkte, TD 0,00 je Spiel) ist Dritter, Süd (1,50 Punkte, TD −0,25 je Spiel) Vierter (C-FINALRUNDE-AUS-STILLEM-GLEICHSTAND)', () => {
     expect(placesOf(hallencup({ ko }))).toMatchObject({ berg: 3, sued: 4 });
   });
 
@@ -212,7 +212,7 @@ describe('@ET-014 Ein verlorenes K.-o.-Spiel zählt mit seinem Ergebnis vor dem 
     ['1:2 nach der regulären Spielzeit: 0 Punkte, Tore 1:2 (Süd gesamt 6 Punkte, +1) – Berg (7, +1) vorn', { score: [2, 1] }],
     ['1:1 regulär, 1:2 in der Verlängerung: 0 Punkte, Tore 1:2 – Berg vorn', { score: [1, 1], overtime: [1, 0] }],
     ['Nichtantritt mit der Wertung 0:2: 0 Punkte, Tore 0:2 (Süd gesamt 6 Punkte, 0) – Berg vorn', { score: [2, 0], forfeit: 'B' }],
-  ])('@ET-014 %s', (_verlauf, suedVerlust) => {
+  ])('@ET-014 %s (C-FINALRUNDE-AUS-STILLEM-GLEICHSTAND)', (_verlauf, suedVerlust) => {
     expect(dritterNach(suedVerlust)).toMatchObject({ berg: 3, sued: 4 });
   });
 
@@ -244,7 +244,7 @@ describe('@ET-015 Verlierer derselben K.-o.-Runde – ein Remis vor dem Strafsto
   });
 
   // ROT: Herkunft „Verlierer Halbfinale“ fehlt im heutigen Weg (Gruppenplatz), siehe @ET-011.
-  it.fails('@ET-015 beide Verlierer tragen die Herkunft „Verlierer Halbfinale“', () => {
+  it.fails('@ET-015 beide Verlierer tragen die Herkunft „Verlierer Halbfinale“ (C-FINALRUNDE-AUS-STILLEM-GLEICHSTAND)', () => {
     expect(rowOf(hallencup({ ko }), 'sued').origin).toEqual({ kind: 'koRound', round: 'semi' });
   });
 });
@@ -268,7 +268,7 @@ describe('@EK-051 Eine Korrektur ohne neuen Sieger ordnet die Ausgeschiedenen im
 
   // ROT: heute ordnen Gruppenplatz und Gesamtwertung Mitte und Süd (beide Zweite, gleiche Gruppenbilanz) in Eingabereihenfolge;
   // eine Neuordnung nach den K.-o.-Spielen findet nicht statt (A-19b, Befund C-FINALRUNDE-AUS-STILLEM-GLEICHSTAND).
-  it.fails('@EK-051 nach der Korrektur von Halbfinale 1 auf 5:1 für Nord führt der Endstand Süd vor Mitte; das Finale bleibt unverändert besetzt', () => {
+  it.fails('@EK-051 nach der Korrektur von Halbfinale 1 auf 5:1 für Nord führt der Endstand Süd vor Mitte; das Finale bleibt unverändert besetzt (C-FINALRUNDE-AUS-STILLEM-GLEICHSTAND)', () => {
     const vorher = turnier({ score: [2, 1] });
     const nachher = turnier({ score: [5, 1] });
     expect(placesOf(nachher)).toMatchObject({ nord: 1, west: 2 });
@@ -285,7 +285,7 @@ describe('@EK-051 Eine Korrektur ohne neuen Sieger ordnet die Ausgeschiedenen im
 describe('Abnahme hf-xos.5: Endstand mit Finalrunde ist fest, wenn alles entschieden ist', () => {
   // ROT: `legacyStandings` liefert für Gruppen mit Finalrunde immer `provisional` (legacy.ts, Schnitt N); der Abschluss
   // blockt deshalb mit PROVISIONAL (finishPreparation.ts, Befund C-FINALRUNDE-NICHT-ABSCHLIESSBAR, Bündel 6).
-  it.fails('Alle Spiele des Hallencup Nord entschieden → Zustand complete, jedes der 8 Teams genau einmal', () => {
+  it.fails('Alle Spiele des Hallencup Nord entschieden → Zustand complete, jedes der 8 Teams genau einmal (C-FINALRUNDE-NICHT-ABSCHLIESSBAR)', () => {
     const result = computeFinalStandings(hallencup({ ko: [...RECORD_KO] }));
     expect(result.ranking).toHaveLength(8);
     expect(result.state).toBe('complete');
