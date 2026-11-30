@@ -155,7 +155,7 @@ check() { # check <Kategorie> <Name> <erwartet> <erhalten>
     FAILED="$FAILED"$'\n'"$2"
   fi
 }
-offen() { # offen <Name> <Beschreibung>: bekannte Luecke zwischen Anforderung und Server, nicht gewertet, im Bericht genannt
+gap() { # gap <Name> <Beschreibung>: bekannte Luecke zwischen Anforderung und Server (Form "gap": das Zaehlwerkzeug wertet sie als bekannt rot), nicht gewertet, im Bericht genannt
   echo "OFFEN       $1"; echo "    $2"
   OFFEN="$OFFEN"$'\n'"$1"
 }
@@ -423,7 +423,7 @@ pg_1b() { # @TM-155 bis @TM-160
   check P "P-5 @TM-155:teil Verlauf haelt die Leerung mit Person Olli fest, Hinweis released je Spiel, nichts als neu besetzt gesetzt" \
     "auto_advance:olli,auto_advance:olli,release:olli,release:olli|released:A:-/DJK Berg,released:A:-/FC Nord|0" "$(logwho "$t")|$(hinw "$t")|$(neu "$t")"
   if [[ "$(q "SELECT count(*) FROM public.bracket_log WHERE tournament_id = '$t' AND kind = 'release' AND reason IS NULL;")" -gt 0 ]]; then
-    offen "@TM-155:teil Verlauf der Leerung mit Begruendung" \
+    gap "@TM-155:teil Verlauf der Leerung mit Begruendung" \
       "Die release-Zeile im Verlauf traegt Person und Zeit, aber reason ist leer (die Begruendung steht nur im Korrektur-Ereignis). @TM-155 ist damit nur Teil abgedeckt. Befund C-VERLAUF-LEERUNG-OHNE-BEGRUENDUNG (Ziel hf-xos.14)."
   fi
   v0="$(q "SELECT ko.mversion('$f');")"
@@ -431,12 +431,8 @@ pg_1b() { # @TM-155 bis @TM-160
     "$(q "SELECT match_engine.advance_knockout('$m1', NULL, false);")|$(q "SELECT ko.mversion('$f');")"
   check P "P-5 @TM-157:teil Wird danach neu entschieden (Korrektur auf 2:3): Finale Heim DJK Berg, Spiel um Platz 3 Heim FC Nord, die Hinweise sind erledigt" \
     "accepted|$F_BERG|0" "$(rs olli "$m1" CORRECTION 2 3)|$(sides "$t")|$(q "SELECT ko.open_notices('$t');")"
-  if [[ "$(neu "$t")" == "0" ]]; then
-    offen "@TM-157:teil Markierung „neu besetzt“ nach dem Leeren" \
-      "Das Finale zeigt DJK Berg, matches.reassigned_at bleibt aber leer (Verlauf: auto_advance, nicht auto_reassign), weil der Platz vorher leer war. @TM-157 ist damit nur Teil abgedeckt. Befund C-NEUBESETZT-NACH-LEEREN-OHNE-MARKE (Ziel hf-xos.14); Serverzustand heute: neu=0."
-  else
-    check P "P-5 @TM-157:teil das Finale ist als neu besetzt gesetzt (reassigned_at)" ">0" "$(neu "$t")"
-  fi
+  gap "@TM-157:teil Markierung „neu besetzt“ nach dem Leeren" \
+    "Das Finale zeigt DJK Berg, matches.reassigned_at bleibt aber leer (Verlauf: auto_advance, nicht auto_reassign), weil der Platz vorher leer war. @TM-157 ist damit nur Teil abgedeckt. Befund C-NEUBESETZT-NACH-LEEREN-OHNE-MARKE (Ziel hf-xos.14); Serverzustand heute: neu=$(neu "$t")."
   for st in running finished hand; do
     t="$(newko k156$st)"; m1="$(hf1 "$t")"; f="$(fin "$t" final)"
     rs olli "$m1" RESULT_ENTRY 2 1 >/dev/null
@@ -566,7 +562,7 @@ pg_gleich() {
     # Bekannte Abweichung, Entscheidung offen (Bericht): match_engine.match_winner (seit 20261113_003, nicht Teil dieser Migration) wertet einen
     # Strafstoss-Stand auch ohne decided_by = penalty; die Fixture (und getMatchWinner) nennen dort keinen Sieger. Zustand am Server nicht erreichbar.
     if [[ "$got" != "$exp" && "$(jq -r ".rows[$i].name" "$WINNER_FIX")" == "Strafstoß-Stand gesetzt, aber decided_by regular"* ]]; then
-      offen "$name" "SQL nennt $got, die Fixture erwartet $exp: match_winner prueft decided_by nicht (Zustand am Server nicht erreichbar); Befund C-MATCH-WINNER-STRAFSTOSS-BEI-REGULAR (niedrig, Behebung in einer spaeteren Migration; Fixture bleibt)."
+      gap "$name" "SQL nennt $got, die Fixture erwartet $exp: match_winner prueft decided_by nicht (Zustand am Server nicht erreichbar); Befund C-MATCH-WINNER-STRAFSTOSS-BEI-REGULAR (niedrig, Behebung in einer spaeteren Migration; Fixture bleibt)."
     else
       check G "$name" "$exp" "$got"
     fi
@@ -621,10 +617,12 @@ pg_schema_slow() {
 # B: Bestand -- Turniere ohne Finalrunde, komplett gespielt ueber die normalen Server-Funktionen
 # ---------------------------------------------------------------------------------------------------------
 BEST_IDS=""
+BEST_RR_A=""
 bestand_play() { # bestand_play <Suffix>: setzt BEST_IDS (uuid-Liste fuer ko.rows_hash)
   local sfx="$1" rr g2 s so r
   rr="$(q "SELECT harness.instantiate('nikolaus', 'best-rr-$sfx');")"
   q "SELECT ko.set_date('$rr', '$TDATE'::date);" >/dev/null
+  [[ "$sfx" == "a" ]] && BEST_RR_A="$rr"
   entries_d "$rr" olli "$NIKO"
   s="$(state "$rr" '')"
   so="$(dec annahme "$rr" '' shared "TSV Petting,DJK Otting" "TSV Petting,DJK Otting")"
@@ -676,7 +674,8 @@ apply_target() { # apply_target <Datei>: Pruefsumme aller Zeilen vorher/nachher 
 B4_N=0
 pg_bestand4() { # B-4: im Bestand ohne Finalrunde aendert eine Korrektur nur das korrigierte Spiel (kein Schreiben bei Gruppenspielen)
   local rr v0 n1 nl0 nl1 r
-  rr="$(q "SELECT harness.instantiate('nikolaus', 'best-rr-a');")"
+  rr="$BEST_RR_A"   # das in bestand_play a gespielte Turnier (kein zweites instantiate mit derselben Kennung)
+  [[ -n "$rr" ]] || { echo "::error::B-4 braucht bestand_play a vorher." >&2; exit 1; }
   B4_N=$((B4_N + 1))
   v0="$(q "SELECT ko.versions('$rr');")"; nl0="$(q "SELECT count(*) FROM public.bracket_log WHERE tournament_id = '$rr';")"
   r="$(q "SELECT ko.corr_d('maria', '$rr', 'DJK Kammer', 'TSV Waging 1', $((3 + B4_N)), 0);")"
