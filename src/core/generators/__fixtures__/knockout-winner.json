@@ -483,6 +483,163 @@
       "expect": {
         "winner": null
       }
+    },
+    {
+      "name": "Nichtantritt Heimseite (A fehlt) ohne Torvorsprung gewertet 0:0: der Gegner rückt weiter (@TM-061, Entscheidung 5A)",
+      "szenarien": [
+        "@TM-061"
+      ],
+      "row": {
+        "id": "00000000-0000-4000-8000-000000000118",
+        "round": 2,
+        "field": 1,
+        "team_a_id": "00000000-0000-4000-8000-000000000001",
+        "team_b_id": "00000000-0000-4000-8000-000000000002",
+        "is_final": true,
+        "final_type": null,
+        "phase": "semifinal",
+        "match_status": "finished",
+        "score_a": 0,
+        "score_b": 0,
+        "overtime_score_a": null,
+        "overtime_score_b": null,
+        "penalty_score_a": null,
+        "penalty_score_b": null,
+        "decided_by": "forfeit",
+        "forfeit_absent": "A"
+      },
+      "expect": {
+        "winner": "B"
+      }
+    },
+    {
+      "name": "Nichtantritt Gastseite (B fehlt) ohne Torvorsprung gewertet 0:0: der Gegner rückt weiter (@TM-061, Entscheidung 5A)",
+      "szenarien": [
+        "@TM-061"
+      ],
+      "row": {
+        "id": "00000000-0000-4000-8000-000000000119",
+        "round": 2,
+        "field": 1,
+        "team_a_id": "00000000-0000-4000-8000-000000000001",
+        "team_b_id": "00000000-0000-4000-8000-000000000002",
+        "is_final": true,
+        "final_type": null,
+        "phase": "semifinal",
+        "match_status": "finished",
+        "score_a": 0,
+        "score_b": 0,
+        "overtime_score_a": null,
+        "overtime_score_b": null,
+        "penalty_score_a": null,
+        "penalty_score_b": null,
+        "decided_by": "forfeit",
+        "forfeit_absent": "B"
+      },
+      "expect": {
+        "winner": "A"
+      }
+    },
+    {
+      "name": "nicht ausgetragen (skipped) mit Spielstand-Rest 1:0: kein Sieger",
+      "szenarien": [
+        "@TM-067"
+      ],
+      "row": {
+        "id": "00000000-0000-4000-8000-000000000120",
+        "round": 2,
+        "field": 1,
+        "team_a_id": "00000000-0000-4000-8000-000000000001",
+        "team_b_id": "00000000-0000-4000-8000-000000000002",
+        "is_final": true,
+        "final_type": null,
+        "phase": "semifinal",
+        "match_status": "skipped",
+        "score_a": 1,
+        "score_b": 0,
+        "overtime_score_a": null,
+        "overtime_score_b": null,
+        "penalty_score_a": null,
+        "penalty_score_b": null,
+        "decided_by": null
+      },
+      "expect": {
+        "winner": null
+      }
+    },
+    {
+      "name": "beendet 2:0, aber die Gastseite ist leer (offene Paarung): kein Sieger",
+      "szenarien": [
+        "@TM-017"
+      ],
+      "row": {
+        "id": "00000000-0000-4000-8000-000000000121",
+        "round": 2,
+        "field": 1,
+        "team_a_id": "00000000-0000-4000-8000-000000000001",
+        "team_b_id": null,
+        "is_final": true,
+        "final_type": null,
+        "phase": "semifinal",
+        "match_status": "finished",
+        "score_a": 2,
+        "score_b": 0,
+        "overtime_score_a": null,
+        "overtime_score_b": null,
+        "penalty_score_a": null,
+        "penalty_score_b": null,
+        "decided_by": "regular",
+        "origin_b": {
+          "kind": "matchResult",
+          "matchId": "00000000-0000-4000-8000-000000000999",
+          "role": "winner"
+        },
+        "slot_b_source": {
+          "kind": "matchResult",
+          "matchId": "00000000-0000-4000-8000-000000000999",
+          "role": "winner"
+        }
+      },
+      "expect": {
+        "winner": null
+      }
+    },
+    {
+      "name": "beendet 0:2, aber die Heimseite ist leer (offene Paarung): kein Sieger",
+      "szenarien": [
+        "@TM-017"
+      ],
+      "row": {
+        "id": "00000000-0000-4000-8000-000000000122",
+        "round": 2,
+        "field": 1,
+        "team_a_id": null,
+        "team_b_id": "00000000-0000-4000-8000-000000000002",
+        "is_final": true,
+        "final_type": null,
+        "phase": "semifinal",
+        "match_status": "finished",
+        "score_a": 0,
+        "score_b": 2,
+        "overtime_score_a": null,
+        "overtime_score_b": null,
+        "penalty_score_a": null,
+        "penalty_score_b": null,
+        "decided_by": "regular",
+        "origin_a": {
+          "kind": "matchResult",
+          "matchId": "00000000-0000-4000-8000-000000000999",
+          "role": "winner"
+        },
+        "slot_a_source": {
+          "kind": "matchResult",
+          "matchId": "00000000-0000-4000-8000-000000000999",
+          "role": "winner"
+        }
+      },
+      "expect": {
+        "winner": null
+      }
     }
   ]
 }

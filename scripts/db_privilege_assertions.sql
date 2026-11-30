@@ -238,7 +238,9 @@ SELECT 'match-engine-function-count-52',
                                   -- A-21a-S (20261113_003): Abschluss-Hilfen, nur aus Server-Funktionen (lifecycle-helpers-no-client-execute)
                                   AND p.proname NOT IN ('tournament_state', 'match_winner', 'finish_open_items', 'finish_warnings', 'json_int_between', 'json_text_length_between', 'final_standing_row_valid', 'scorer_row_valid', 'final_standings_shape_valid', 'place_numbers_valid', 'final_standings_consistent', 'closed_intake', 'actor_name', 'final_standings_payload')
                                   -- A-35 (20261117_005): Klaerungs-Hilfen, nur aus append_match_events (klaerungsliste-helpers-no-client-execute)
-                                  AND p.proname NOT IN ('rights_change', 'review_store', 'review_repeat', 'review_route', 'review_target_check', 'review_copy', 'revoked_intake'))
+                                  AND p.proname NOT IN ('rights_change', 'review_store', 'review_repeat', 'review_route', 'review_target_check', 'review_copy', 'revoked_intake')
+                                  -- B2 (20261130_001): K.-o.-Weiterrueck-Hilfen, nur aus dem Ausloeser matches_advance_knockout (ko-weiterrueck-functions-no-client-execute)
+                                  AND p.proname NOT IN ('knockout_winner_side', 'advance_knockout'))
               OR (n.nspname = 'public' AND p.proname IN ('match_initial_state', 'match_apply_event',
                   'match_continue', 'match_reduce', 'match_server_state', 'compute_match_state'))))
 UNION ALL
@@ -248,7 +250,9 @@ SELECT 'match-engine-immutable-count-51',
                                   -- A-21a-S (20261113_003): Abschluss-Hilfen, nur aus Server-Funktionen (lifecycle-helpers-no-client-execute)
                                   AND p.proname NOT IN ('tournament_state', 'match_winner', 'finish_open_items', 'finish_warnings', 'json_int_between', 'json_text_length_between', 'final_standing_row_valid', 'scorer_row_valid', 'final_standings_shape_valid', 'place_numbers_valid', 'final_standings_consistent', 'closed_intake', 'actor_name', 'final_standings_payload')
                                   -- A-35 (20261117_005): Klaerungs-Hilfen, nur aus append_match_events (klaerungsliste-helpers-no-client-execute)
-                                  AND p.proname NOT IN ('rights_change', 'review_store', 'review_repeat', 'review_route', 'review_target_check', 'review_copy', 'revoked_intake'))
+                                  AND p.proname NOT IN ('rights_change', 'review_store', 'review_repeat', 'review_route', 'review_target_check', 'review_copy', 'revoked_intake')
+                                  -- B2 (20261130_001): K.-o.-Weiterrueck-Hilfen, nur aus dem Ausloeser matches_advance_knockout (ko-weiterrueck-functions-no-client-execute)
+                                  AND p.proname NOT IN ('knockout_winner_side', 'advance_knockout'))
               OR (n.nspname = 'public' AND p.proname IN ('match_initial_state', 'match_apply_event',
                   'match_continue', 'match_reduce', 'match_server_state', 'compute_match_state'))) AND p.provolatile = 'i')
 UNION ALL
@@ -264,7 +268,9 @@ SELECT 'match-engine-search-path-all-52',
                                   -- A-21a-S (20261113_003): Abschluss-Hilfen, nur aus Server-Funktionen (lifecycle-helpers-no-client-execute)
                                   AND p.proname NOT IN ('tournament_state', 'match_winner', 'finish_open_items', 'finish_warnings', 'json_int_between', 'json_text_length_between', 'final_standing_row_valid', 'scorer_row_valid', 'final_standings_shape_valid', 'place_numbers_valid', 'final_standings_consistent', 'closed_intake', 'actor_name', 'final_standings_payload')
                                   -- A-35 (20261117_005): Klaerungs-Hilfen, nur aus append_match_events (klaerungsliste-helpers-no-client-execute)
-                                  AND p.proname NOT IN ('rights_change', 'review_store', 'review_repeat', 'review_route', 'review_target_check', 'review_copy', 'revoked_intake'))
+                                  AND p.proname NOT IN ('rights_change', 'review_store', 'review_repeat', 'review_route', 'review_target_check', 'review_copy', 'revoked_intake')
+                                  -- B2 (20261130_001): K.-o.-Weiterrueck-Hilfen, nur aus dem Ausloeser matches_advance_knockout (ko-weiterrueck-functions-no-client-execute)
+                                  AND p.proname NOT IN ('knockout_winner_side', 'advance_knockout'))
               OR (n.nspname = 'public' AND p.proname IN ('match_initial_state', 'match_apply_event',
                   'match_continue', 'match_reduce', 'match_server_state', 'compute_match_state'))) AND p.proconfig = ARRAY['search_path=public, pg_temp'])
 UNION ALL
@@ -370,7 +376,9 @@ SELECT 'match-engine-non-b3b-executable-anon-authenticated',
                                   -- A-21a-S (20261113_003): Abschluss-Hilfen, nur aus Server-Funktionen (lifecycle-helpers-no-client-execute)
                                   AND p.proname NOT IN ('tournament_state', 'match_winner', 'finish_open_items', 'finish_warnings', 'json_int_between', 'json_text_length_between', 'final_standing_row_valid', 'scorer_row_valid', 'final_standings_shape_valid', 'place_numbers_valid', 'final_standings_consistent', 'closed_intake', 'actor_name', 'final_standings_payload')
                                   -- A-35 (20261117_005): Klaerungs-Hilfen, nur aus append_match_events (klaerungsliste-helpers-no-client-execute)
-                                  AND p.proname NOT IN ('rights_change', 'review_store', 'review_repeat', 'review_route', 'review_target_check', 'review_copy', 'revoked_intake'))
+                                  AND p.proname NOT IN ('rights_change', 'review_store', 'review_repeat', 'review_route', 'review_target_check', 'review_copy', 'revoked_intake')
+                                  -- B2 (20261130_001): K.-o.-Weiterrueck-Hilfen, nur aus dem Ausloeser matches_advance_knockout (ko-weiterrueck-functions-no-client-execute)
+                                  AND p.proname NOT IN ('knockout_winner_side', 'advance_knockout'))
 UNION ALL
 SELECT 'positive-anon-execute-match-engine-apply-amend',
        coalesce(has_function_privilege('anon', to_regprocedure('match_engine.apply_amend(jsonb,jsonb)'), 'EXECUTE'), false)
@@ -1932,4 +1940,28 @@ SELECT 'zuschauer-zaehlung-netzstoerung-columns',
                             AND position('stoerung_kurz' IN p.prosrc) > 0 AND position('stoerung_lang' IN p.prosrc) > 0
                             AND position('RAISE' IN p.prosrc) = 0
                        FROM pg_proc p WHERE p.oid = to_regprocedure('public.count_public_view(text,text,text,text,boolean)')), false)
+-- ---------------------------------------------------------------------------------------------------------------
+-- B2 (20261130_001_ko_weiterrueck_server.sql, hf-xos.2, @TM-017, @TM-052, @TM-061, @TM-070, @TM-155): Sieger und Verlierer eines
+-- beendeten Finalrunden-Spiels besetzen die Folgespiele am Server. Pruefskript scripts/ko-weiterrueck-check.sh. Vor dem
+-- Live-Einspielen "f" (vom Drift-Check bis dahin ausgelassen).
+-- ---------------------------------------------------------------------------------------------------------------
+-- Die drei neuen Funktionen (zwei Hilfen in match_engine, die Trigger-Funktion in public) sind fuer anon und authenticated nicht
+-- ausfuehrbar (auch nicht ueber PUBLIC), alle mit festem search_path; nur die Trigger-Funktion ist SECURITY DEFINER (Verlauf und
+-- Hinweise haben kein Client-Schreibrecht); der AFTER-UPDATE-Ausloeser auf matches ist da und aktiv.
+UNION ALL
+SELECT 'ko-weiterrueck-functions-no-client-execute',
+       coalesce((SELECT count(*) = 3
+                        AND bool_and(NOT has_function_privilege('anon', p.oid, 'EXECUTE')
+                                     AND NOT has_function_privilege('authenticated', p.oid, 'EXECUTE')
+                                     AND NOT EXISTS (SELECT 1 FROM aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a WHERE a.grantee = 0)
+                                     AND p.proconfig @> ARRAY['search_path=public, pg_temp'])
+                        AND bool_and(p.prosecdef = (p.oid = to_regprocedure('public.matches_advance_knockout()')))
+                   FROM pg_proc p
+                  WHERE p.oid IN (to_regprocedure('match_engine.knockout_winner_side(public.matches)'),
+                                  to_regprocedure('match_engine.advance_knockout(uuid,uuid,boolean)'),
+                                  to_regprocedure('public.matches_advance_knockout()'))), false)
+       AND EXISTS (SELECT 1 FROM pg_trigger t
+                    WHERE t.tgrelid = to_regclass('public.matches') AND t.tgname = 'matches_advance_knockout'
+                      AND NOT t.tgisinternal AND t.tgenabled = 'O'
+                      AND t.tgfoid = to_regprocedure('public.matches_advance_knockout()'))
 ;

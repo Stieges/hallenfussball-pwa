@@ -208,6 +208,10 @@ SQL
 CREATE FUNCTION public.zz_probe_headers() RETURNS text LANGUAGE sql STABLE AS $f$ SELECT current_setting('request.headers', true) $f$;
 GRANT EXECUTE ON FUNCTION public.zz_probe_headers() TO anon, authenticated;
 SQL
+  # Spaetere, fremde Migrationen (AFTER) einmal HIER einspielen, vor der Vorher-Aufnahme: die Rueckweg-Pruefungen vergleichen dann gleich mit gleich und
+  # das Skript bleibt fuer kuenftige Migrations-PRs robust (z. B. 20261130_001, die matches_advance_knockout() anlegt). Voraussetzung: eine Migration in AFTER
+  # haengt nicht von der Zaehlungs-Tabelle ab (heute nur 20261130_001, unabhaengig).
+  local f; for f in ${AFTER[@]+"${AFTER[@]}"}; do psql_stdin < "$f" >/dev/null; done
   schema_dump > "$WORK/schema_vorher.sql"
 }
 
@@ -229,7 +233,6 @@ SQL
 }
 apply_target() { # <datei003|leer> [datei004] [datei1b | - (ohne Stufe 1b)]
   if [[ -n "$1" ]]; then psql_stdin < "$1" >/dev/null; fi
-  local f; for f in ${AFTER[@]+"${AFTER[@]}"}; do psql_stdin < "$f" >/dev/null; done
   if [[ -n "$1" ]]; then psql_stdin < "${2:-$GRANT_FILE}" >/dev/null; fi   # 004: Leserecht der Drift-Check-Rolle (setzt die Tabelle voraus)
   if [[ -n "$1" && "${3:-$NEW_FILE}" != "-" ]]; then psql_stdin < "${3:-$NEW_FILE}" >/dev/null; fi   # 20261126_001: Stufe 1b
   start_rest
