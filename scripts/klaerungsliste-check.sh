@@ -245,10 +245,19 @@ as_json() { q "SELECT harness.as_json('$1'::uuid, $(is_anon "$1"), \$S\$$2\$S\$)
 qr_join() { # qr_join <Geraete-Nutzer> <Name>
   local code req chk
   code="$(as_json "$U_OLLI" "SELECT public.ensure_helper_code('$T_CUP')" | jq -r '.code' 2>/dev/null)"
-  as_json "$1" "SELECT public.request_helper_access('$code', '$2', 'Handy')" >/dev/null
+  local req_res
+  req_res="$(as_json "$1" "SELECT public.request_helper_access('$code', '$2', 'Handy')")"
   req="$(q "SELECT id || '|' || check_number FROM public.tournament_join_requests WHERE tournament_id = '$T_CUP' AND device_user_id = '$1' AND status = 'pending';")"
   chk="${req#*|}"; req="${req%%|*}"
-  as_json "$U_OLLI" "SELECT public.decide_join_request('$req', true, NULL, $chk::smallint)" | jq -r '.memberId' 2>/dev/null
+  local res member
+  res="$(as_json "$U_OLLI" "SELECT public.decide_join_request('$req', true, NULL, $chk::smallint)")"
+  member="$(jq -r '.memberId // empty' <<<"$res" 2>/dev/null || true)"
+  # Laut abbrechen statt sieben Folgefehler: ohne Mitglieds-ID (z. B. Code abgelaufen, EXPIRED) ist der Aufbau kaputt.
+  if [[ ! "$member" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]; then
+    echo "::error::qr_join($2): keine Mitglieds-ID. Anfrage='${req_res:-}' Entscheidung='$res' (Turniertag des Cups muss in der Zukunft liegen, sonst EXPIRED, @HE-010)" >&2
+    exit 1
+  fi
+  echo "$member"
 }
 revoke() { as_json "$U_OLLI" "SELECT public.change_helper_access('$1', 'revoke')" | jq -r '.result // .exception' 2>/dev/null; }
 review_list() { q "SELECT harness.list('$1'::uuid, $(is_anon "$1"));"; }
@@ -360,7 +369,7 @@ VALUES ('$U_OLLI', 'Olli', 'olli@kl.test'), ('$U_MARIA', 'Maria', 'maria@kl.test
        ('$U_TOM_B', 'Tom', 'tom-b@kl.test'), ('$U_TOM_C', 'Tom', 'tom-c@kl.test'), ('$U_TOM_D', 'Tom', 'tom-d@kl.test')
 ON CONFLICT (id) DO UPDATE SET display_name = EXCLUDED.display_name, email = EXCLUDED.email;
 INSERT INTO public.tournaments (id, owner_id, title, date, number_of_teams, group_phase_duration, config, finals_config)
-VALUES ('$T_CUP', '$U_OLLI', 'Live-Cup', '2026-11-28', 6, 10, '{}'::jsonb, '{"tiebreaker": "shootout"}'::jsonb);
+VALUES ('$T_CUP', '$U_OLLI', 'Live-Cup', current_date + 1, 6, 10, '{}'::jsonb, '{"tiebreaker": "shootout"}'::jsonb);
 INSERT INTO public.tournament_collaborators (tournament_id, user_id, role, accepted_at, label) VALUES
   ('$T_CUP', '$U_MARIA', 'co-admin', now(), 'Maria'), ('$T_CUP', '$U_TOM', 'collaborator', now(), 'Tom'),
   ('$T_CUP', '$U_CLARA', 'collaborator', now(), 'Clara'), ('$T_CUP', '$U_TRAINER', 'trainer', now(), 'Trainer Rot'),
