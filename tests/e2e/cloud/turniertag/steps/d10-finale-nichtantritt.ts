@@ -2,8 +2,8 @@
  * D10 Finale + Nichtantritt im Platzierungsspiel (2:0 auf Zuschauer-Seite und /tv).
  * Ablauf nach Spielplan (@TM-144: Spiel um Platz 3 vor dem Finale, Finale zuletzt): erst den Nichtantritt im Spiel um
  * Platz 3 eintragen, dann das Finale regulär spielen (Aufbau für D11 ff.), danach die Wirkung von Platz 3 prüfen.
- * Voraussetzung: D8/D9 (Halbfinale 1 im Strafstoßschießen entschieden); Halbfinale 2 trägt dieser Schritt als Vorbedingung im Spielplan mit 2:1 ein
- * (früher eigener Schritt D9b ohne Szenario), danach besetzt die App Platz 3 und Finale.
+ * Voraussetzung: D8/D9 (Halbfinale 1 im Strafstoßschießen entschieden); Halbfinale 2 ist seit D9e beendet (2:1, im Cockpit abgepfiffen, der Server hat
+ * Platz 3 und Finale besetzt). Nur wenn D9e es nicht getan hat, trägt dieser Schritt es als Vorbedingung im Spielplan mit 2:1 ein (früher eigener Schritt D9b ohne Szenario).
  * Besitzer: A-25 (Nichtantritt als Ergebniseintrag mit Wertungsmerkmal, E-A4) / B-12. Das Weiterrücken nach Nichtantritt im K.-o. (@TM-061,
  * Halbfinale → Finale) prüft dieser Schritt nicht (Nichtantritt im Spiel um Platz 3).
  * Besitzer: A-25/B-12 -- Soll: das Spiel um Platz 3 nimmt `RESULT_ENTRY` mit
@@ -19,13 +19,16 @@ import { appendOwner, eventOf, regularResultEvents } from './playViaRpc';
 import type { StepContext, TurniertagStep } from './types';
 
 /**
- * Vorbedingung: Olli trägt Halbfinale 2 mit 2:1 in der Finalrunden-Tabelle des Spielplans ein. Nur dieser Weg lässt die App die Folgespiele
- * besetzen: die K.-o.-Auflösung läuft im Gerät, das den Eintrag abgeschickt hat (`useKoResolutionAfterAck`), nicht am Server. Ein Ergebnis über die
- * Server-Funktion allein besetzt Platz 3 und Finale nie (Befund C-KO-SIEGER-RUECKT-NICHT-AM-SERVER).
+ * Vorbedingung: Halbfinale 2 steht beendet auf 2:1. Seit D9e (B2, hf-xos.2) ist es das schon, und der Server hat Platz 3 und Finale besetzt. Ist es das nicht
+ * (D9e übersprungen), trägt Olli es in der Finalrunden-Tabelle des Spielplans ein; die Besetzung der Folgespiele macht in beiden Fällen der Server.
  */
 async function halbfinale2(asRole: StepContext['asRole']): Promise<void> {
   const hf2 = findFinalByLabel((await fetchTurniertagBracket()).finals, '2. Halbfinale');
   expect(hf2.team_a_id && hf2.team_b_id, 'Halbfinale 2 ist besetzt (hängt an D8)').toBeTruthy();
+  if (hf2.match_status === 'finished') {
+    expect([hf2.score_a, hf2.score_b], 'Halbfinale 2 steht beendet auf 2:1 (D9e)').toEqual([2, 1]);
+    return;
+  }
   const olli = await asRole('owner');
   await openTurniertagPath(olli, '/schedule');
   await expectPageAnchor(olli.locator('[data-testid="filter-phase"]'), 'Spielplan der Turnierleitung');
@@ -44,11 +47,7 @@ async function halbfinale2(asRole: StepContext['asRole']): Promise<void> {
 
 async function nichtantritt({ anonPage, asRole }: StepContext): Promise<void> {
   await vorbedingung('Halbfinale 2 im Spielplan mit 2:1 eintragen', () => halbfinale2(asRole));
-  // Die App besetzt Platz 3 und das Finale aus den beiden Halbfinal-Ergebnissen (@TM-052): im Gerät, danach in der Cloud.
-  // Achtung, Ursache der Besetzung: Der Sieger von Halbfinale 1 steht nur deshalb im Finale (und der Verlierer im Spiel um Platz 3), weil der
-  // Spielplan-Eintrag von Halbfinale 2 die GANZE Klammer neu auflöst (`slotUpdatesAfterResult` → `resolveBracketAfterPlayoffMatch`, über `enqueueKo`),
-  // nicht weil Halbfinale 1 (D9, Strafstoßschießen im Cockpit-Weg) sein Weiterrücken selbst ausgelöst hätte. Davor war das Finale leer (D9d, Befund
-  // C-KO-SIEGER-RUECKT-NICHT-AM-SERVER). Diese Besetzung ist darum kein Beleg für @TM-052 aus D9.
+  // Platz 3 und das Finale sind aus den beiden Halbfinal-Ergebnissen besetzt (@TM-052): der Server besetzt sie beim Spielende (D9d, D9e).
   await expect.poll(async () => {
     const { finals: spiele } = await fetchTurniertagBracket();
     return ['Spiel um Platz 3', 'Finale'].map((name) => { const m = findFinalByLabel(spiele, name); return Boolean(m.team_a_id && m.team_b_id); });
@@ -83,5 +82,5 @@ async function nichtantritt({ anonPage, asRole }: StepContext): Promise<void> {
 }
 
 export const steps: readonly TurniertagStep[] = [
-  { id: 'D10', title: 'Nichtantritt im Spiel um Platz 3: 2:0 als Wertung', scenarios: ['@W2A-022'], owner: 'A-25/B-12 (Nichtantritt gebaut); Halbfinale 2 trägt Olli im Spielplan ein, die App besetzt Platz 3 und Finale', expectedFail: false, run: nichtantritt },
+  { id: 'D10', title: 'Nichtantritt im Spiel um Platz 3: 2:0 als Wertung', scenarios: ['@W2A-022'], owner: 'A-25/B-12 (Nichtantritt gebaut); Halbfinale 2 ist seit D9e beendet, der Server besetzt Platz 3 und Finale', expectedFail: false, run: nichtantritt },
 ];

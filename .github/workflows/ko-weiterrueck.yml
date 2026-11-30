@@ -1,0 +1,62 @@
+name: KO-Weiterrueck
+
+# B2 (hf-xos.2) K.-o.-Weiterrueck am Server (supabase/migrations/20261130_001_ko_weiterrueck_server.sql).
+# scripts/ko-weiterrueck-check.sh spielt Baseline + alle neueren Migrationen in einen eigenen Wegwerf-Container
+# supabase/postgres und prueft Fail-fast, die Szenarien (@TM-017, @TM-051, @TM-052, @TM-061, @TM-062, @TM-067, @TM-070,
+# @TM-079, @TM-027, @TM-155 bis @TM-160, @EK-015, @EK-017, @EK-051) ueber append_match_events, den Gleichlauf mit
+# knockout-winner.json, Schema, Rechte, den Bestands-Nullbeweis (Turniere ohne Finalrunde mit und ohne die Migration),
+# zweites Einspielen und Rueckweg. Die Gegenprobe beweist, dass der Check Fehler auch erkennt.
+# Pfadfilter: Migrationen, das Skript samt Hilfen, die Spiel-Engine, die Fixtures und der Drift-Check.
+
+# push: main (@TA-022, Plan Werkzeug-Paket 5a): seit „Branch muss aktuell sein“ aus ist, prüft ein PR nicht mehr gegen den
+# neuesten Hauptzweig; das Zusammenspiel zweier PRs zeigt erst der Lauf nach dem Merge (Stopp-Regel: main-ampel.yml).
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/core/match/**'
+      - 'src/core/generators/__fixtures__/knockout-winner.json'
+      - 'src/core/standings/__fixtures__/group-state.json'
+      - 'supabase/migrations/**'
+      - 'supabase/rollbacks/20261130_001_ko_weiterrueck_server_rollback.sql'
+      - 'scripts/ko-weiterrueck-check.sh'
+      - 'scripts/lib/ko-weiterrueck-harness.sql'
+      - 'scripts/lib/group-completion-harness.sql'
+      - 'scripts/lib/migrations-since-baseline.sh'
+      - 'scripts/db_privilege_assertions.sql'
+      - 'scripts/db-drift-check.sh'
+      - '.github/workflows/ko-weiterrueck.yml'
+  pull_request:
+    paths:
+      - 'src/core/match/**'
+      - 'src/core/generators/__fixtures__/knockout-winner.json'
+      - 'src/core/standings/__fixtures__/group-state.json'
+      - 'supabase/migrations/**'
+      - 'supabase/rollbacks/20261130_001_ko_weiterrueck_server_rollback.sql'
+      - 'scripts/ko-weiterrueck-check.sh'
+      - 'scripts/lib/ko-weiterrueck-harness.sql'
+      - 'scripts/lib/group-completion-harness.sql'
+      - 'scripts/lib/migrations-since-baseline.sh'
+      - 'scripts/db_privilege_assertions.sql'
+      - 'scripts/db-drift-check.sh'
+      - '.github/workflows/ko-weiterrueck.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  ko-weiterrueck:
+    name: KO-Weiterrueck (Sieger rueckt am Server weiter, Postgres-Wegwerfcontainer)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: KO-Weiterrueck pruefen
+        # Exit 1 bei jeder Abweichung. Container werden per trap entfernt.
+        run: bash scripts/ko-weiterrueck-check.sh
+
+      - name: Gegenprobe (ohne die Migration und je Mutation M1-M15, MB1 muss die erwartete Pruefung ROT sein)
+        run: bash scripts/ko-weiterrueck-check.sh --gegenprobe

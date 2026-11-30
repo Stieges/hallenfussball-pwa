@@ -212,6 +212,11 @@ pending_assertions_for() {
       echo "zuschauer-zaehlung-ci-schema-reader-select"
       # Werkzeugkette: Leserecht der Drift-Check-Rolle auf public_view_counts (ohne es scheitert pg_dump live); Beweis in scripts/zuschauer-zaehlung-check.sh
       ;;
+    20261130_001_ko_weiterrueck_server.sql)
+      echo "ko-weiterrueck-functions-no-client-execute"
+      # B2 (hf-xos.2): drei neue Funktionen und ein Ausloeser auf matches; Verhalten in scripts/ko-weiterrueck-check.sh. Die Zaehlungen der
+      # match_engine-Assertionen (52/51/52) und die Liste der B3b-Hilfen nehmen die zwei neuen Hilfen aus (gleiche Zahl vor und nach dem Einspielen).
+      ;;
     20261118_005_endstand_tabellenwerte.sql)
       # R3-5b: nur CREATE OR REPLACE match_engine.final_standing_row_valid (tableValues) -- keine eigene Rechte-Assertion
       ;;
@@ -885,6 +890,8 @@ PRIVILEGE_ASSERTION_NAMES=(
   "zuschauer-zaehlung-os-browser-derive-function"
   # Zuschauer-Zaehlung Stufe 1c (20261127_001_zuschauer_zaehlung_netzstoerung.sql, @RZ-033 bis @RZ-036): gleicher Block am Ende von db_privilege_assertions.sql
   "zuschauer-zaehlung-netzstoerung-columns"
+  # K.-o.-Weiterrueck am Server (20261130_001_ko_weiterrueck_server.sql, @TM-017, @TM-052, @TM-061, @TM-070, @TM-155): gleicher Block am Ende von db_privilege_assertions.sql
+  "ko-weiterrueck-functions-no-client-execute"
 )
 
 if [[ -n "${SUPABASE_DB_READONLY_URL:-}" ]]; then

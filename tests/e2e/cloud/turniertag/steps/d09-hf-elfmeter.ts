@@ -4,11 +4,12 @@
  * Besitzer: B-09/A-14 -- Soll: Halbfinale 1 (besetzt durch D8) endet 1:1, es geht in die eingestellte Entscheidung
  * (Strafstoßschießen), nach den Schüssen steht `decided_by = 'penalty'` mit Strafstoß-Tabelle.
  * Sichtbares Soll (B-15/B-21): die Zuschauer-Seite zeigt Halbfinale 1 mit 1:1 und Strafstoß-Vermerk.
- * Die Besetzung des Finales mit dem Sieger (@TM-052) prüft der eigene Schritt D9d weiter unten (erwartet rot).
+ * Die Besetzung des Finales mit dem Sieger (@TM-052) prüft der eigene Schritt D9d weiter unten, die Besetzung beim Abpfiff im
+ * Cockpit auf einem zweiten Gerät (@TM-017, @TM-027) der Schritt D9e (B2, hf-xos.2: der Server besetzt die Folgespiele selbst).
  */
 import { expect } from '@playwright/test';
 import { E2E_TURNIERTAG_SHARE_CODE } from '../../testData';
-import { fetchTurniertagBracket, findFinalByLabel, SOLL_TIMEOUT_MS, vorbedingung } from './shared';
+import { fetchTurniertagBracket, fetchTurniertagTeams, finalrundeLabelOf, findFinalByLabel, openSpielplanFinalrunde, SOLL_TIMEOUT_MS, vorbedingung } from './shared';
 import { appendOwner, eventOf, regularResultEvents } from './playViaRpc';
 import type { StepContext, TurniertagStep } from './types';
 
@@ -40,13 +41,10 @@ async function halbfinaleElfmeter({ anonPage }: StepContext): Promise<void> {
 
 /**
  * @TM-052 Teil 2 („Dann ist im Finale die Heimseite …“): Halbfinale 1 ist im Strafstoßschießen entschieden (D9). Dann gehört der Sieger auf die Heimseite des
- * Finales und der Verlierer auf die Heimseite des Spiels um Platz 3. Die Auflösung der K.-o.-Klammer startet in der App aber nur im Gerät (Client), über
- * `enqueueKo` (Spielplan-Eintrag, Nichtantritt, Cockpit-Korrektur), nicht beim regulären Spielende oder Strafstoßschießen im Cockpit; am Server rückt nichts nach.
- * ACHTUNG, Grenze dieses Schritts: D9 beendet Halbfinale 1 über die Server-Funktion (`appendOwner`), ohne Client. Darum wird D9d NUR grün, wenn die Klammer
- * am SERVER aufgelöst wird. Ein Fix im Client (z. B. `enqueueKo` beim Spielende im Cockpit) lässt D9d erwartet rot; dann muss der Schritt angepasst werden
- * (Halbfinale 1 über das Cockpit-Gerät der Turnierleitung zu Ende spielen). Das ist hier nicht sauber möglich: D9 bleibt unverändert (@SL-053, @W2A-007),
- * und Halbfinale 1 ist dort schon beendet.
- * Der Schritt steht vor D10, das Halbfinale 2 im Spielplan einträgt und dabei die ganze Klammer neu auflöst – danach wäre die Besetzung kein Beleg mehr.
+ * Finales und der Verlierer auf die Heimseite des Spiels um Platz 3. Seit B2 (hf-xos.2) besetzt der SERVER die Folgespiele selbst, sobald ein Finalrunden-Spiel
+ * beendet ist (Ausloeser matches_advance_knockout auf matches, Migration 20261130_001). D9 beendet Halbfinale 1 über die Server-Funktion (`appendOwner`), ohne
+ * Client; der Schritt prüft deshalb genau die Besetzung am Server, ohne dass ein Gerät etwas auslöst.
+ * Der Schritt steht vor D10, das Halbfinale 2 zu Ende bringt – davor ist nur die Heimseite des Finales (Sieger Halbfinale 1) besetzt.
  */
 async function siegerRuecktNach(): Promise<void> {
   // Aufbau, den der Schritt nicht prüft: die Spiele sind lesbar, Halbfinale 1 ist entschieden, und die Herkunft der Seiten ist wie im Szenario
@@ -62,14 +60,63 @@ async function siegerRuecktNach(): Promise<void> {
     return halbfinale1;
   });
   // D9: Heim trifft dreimal, Gast einmal (A✓ B✓ A✓ B✗ A✓) – Sieger ist die Heimseite von Halbfinale 1, Verlierer die Gastseite.
-  // Mit Zeitgrenze abgelesen (wie D9): eine spätere Auflösung am Server darf einen Moment brauchen.
+  // Mit Zeitgrenze abgelesen (wie D9).
   await expect.poll(async () => {
     const { finals } = await fetchTurniertagBracket();
     return [findFinalByLabel(finals, 'Finale').team_a_id, findFinalByLabel(finals, 'Spiel um Platz 3').team_a_id];
   }, { message: 'Heimseite des Finales = Sieger, Heimseite von Platz 3 = Verlierer von Halbfinale 1', timeout: SOLL_TIMEOUT_MS }).toEqual([hf1.team_a_id, hf1.team_b_id]);
 }
 
+/**
+ * @TM-017, @TM-052, @TM-027 (B2): Das Halbfinale 2 wird im Cockpit abgepfiffen (hier über die Server-Funktion `append_match_events`, wie das Cockpit sie ruft:
+ * Anpfiff, Tore, Abpfiff). Die Turnierleitung (zweites Gerät, Spielplan der Finalrunde schon offen) gibt NICHTS ein; trotzdem ist das Finale mit dem Sieger
+ * beider Halbfinale besetzt und das Spiel um Platz 3 mit beiden Verlierern, am Server, auf dem Gerät der Turnierleitung (nach erneutem Öffnen des Spielplans, das
+ * Gerät hat dafür nichts eingegeben) und auf der Zuschauer-Seite.
+ * Grenze: Im Turniertag-Cup ist ein Helfer kein Mitglied (D3b); darum schreibt dieser Schritt als Eigentümer, ohne das Gerät der Turnierleitung zu bedienen. Dass
+ * auch ein Helfer-Gerät die Besetzung auslöst (kein Recht auf die Paarung nötig), belegt scripts/ko-weiterrueck-check.sh (P-1 @TM-017, Tom im Cockpit).
+ * Danach ist Halbfinale 2 beendet (2:1 für die Heimseite); D10 trägt es nicht mehr im Spielplan ein, sondern überspringt diese Vorbedingung.
+ */
+async function helferPfeiftHalbfinale2Ab({ anonPage, asRole }: StepContext): Promise<void> {
+  const { hf1, hf2 } = await vorbedingung('Halbfinale 1 entschieden (D9), Halbfinale 2 besetzt und nicht gespielt, die Heimseite des Finales ist besetzt', async () => {
+    const { finals } = await fetchTurniertagBracket();
+    const halbfinale1 = findFinalByLabel(finals, '1. Halbfinale');
+    const halbfinale2 = findFinalByLabel(finals, '2. Halbfinale');
+    expect(halbfinale2.team_a_id && halbfinale2.team_b_id, 'Halbfinale 2 ist besetzt (hängt an D8)').toBeTruthy();
+    expect(halbfinale2.match_status, 'Halbfinale 2 ist noch nicht gespielt').not.toBe('finished');
+    expect(findFinalByLabel(finals, 'Finale').team_b_id, 'die Gastseite des Finales (Sieger Halbfinale 2) ist noch leer').toBeNull();
+    return { hf1: halbfinale1, hf2: halbfinale2 };
+  });
+  // Gerät der Turnierleitung: Spielplan der Finalrunde ist offen, bevor das Cockpit abpfeift; die Turnierleitung gibt danach nichts ein.
+  const olli = await asRole('owner');
+  await openSpielplanFinalrunde(olli);
+  const cockpit = await appendOwner(hf2.id, regularResultEvents(hf2, 2, 1));
+  expect(cockpit.results.map((r) => r.status), 'Anpfiff, Tore und Abpfiff werden angenommen').toEqual(cockpit.results.map(() => 'accepted'));
+  // Heimseite des Halbfinales 2 gewinnt 2:1: Finale = Sieger Halbfinale 1 gegen Sieger Halbfinale 2, Platz 3 = Verlierer gegen Verlierer.
+  await expect.poll(async () => {
+    const { finals } = await fetchTurniertagBracket();
+    const finale = findFinalByLabel(finals, 'Finale');
+    const platz3 = findFinalByLabel(finals, 'Spiel um Platz 3');
+    return [finale.team_a_id, finale.team_b_id, platz3.team_a_id, platz3.team_b_id];
+  }, { message: 'Finale = Sieger beider Halbfinale, Spiel um Platz 3 = beide Verlierer, ohne Eingabe der Turnierleitung', timeout: SOLL_TIMEOUT_MS * 3 })
+    .toEqual([hf1.team_a_id, hf2.team_a_id, hf1.team_b_id, hf2.team_b_id]);
+  const { finals } = await fetchTurniertagBracket();
+  const teams = new Map((await fetchTurniertagTeams()).map((t) => [t.id, t.name]));
+  const name = (id: string | null): string => teams.get(id ?? '') ?? '?';
+  const finale = findFinalByLabel(finals, 'Finale');
+  const erwartet = `${name(finale.team_a_id)} gegen ${name(finale.team_b_id)}`;
+  // Gerät der Turnierleitung: nach erneutem Öffnen steht das Finale besetzt im Spielplan (nichts eingegeben).
+  await openSpielplanFinalrunde(olli);
+  await expect.poll(() => finalrundeLabelOf(olli, finale, finals), { message: 'Finale im Spielplan der Turnierleitung', timeout: SOLL_TIMEOUT_MS * 5 }).toBe(erwartet);
+  // Zuschauer-Seite: das Finale zeigt beide Teams.
+  await anonPage.goto(`/#/live/${E2E_TURNIERTAG_SHARE_CODE}`);
+  const zeile = anonPage.locator('tr').filter({ hasText: /\bFinale\b/ }).first();
+  await expect(zeile, 'Zeile des Finales auf der Zuschauer-Seite').toBeVisible({ timeout: SOLL_TIMEOUT_MS * 3 });
+  await expect(zeile).toContainText(name(finale.team_a_id), { timeout: SOLL_TIMEOUT_MS });
+  await expect(zeile).toContainText(name(finale.team_b_id), { timeout: SOLL_TIMEOUT_MS });
+}
+
 export const steps: readonly TurniertagStep[] = [
   { id: 'D9', title: 'Halbfinale unentschieden: Strafstoßschießen entscheidet', scenarios: ['@SL-053', '@W2A-007'], owner: 'B-09/A-14', expectedFail: false, run: halbfinaleElfmeter },
-  { id: 'D9d', title: 'Nach dem Strafstoßschießen von Halbfinale 1 steht dessen Sieger im Finale auf der Heimseite', scenarios: ['@TM-052'], befunde: ['C-KO-SIEGER-RUECKT-NICHT-AM-SERVER'], owner: 'Auflösung der K.-o.-Klammer beim Spielende am SERVER (nur sie macht den Schritt grün; ein Fix im Client, enqueueKo, lässt ihn rot – dann Schritt auf den Client-Weg umbauen)', expectedFail: true, run: siegerRuecktNach },
+  { id: 'D9d', title: 'Nach dem Strafstoßschießen von Halbfinale 1 steht dessen Sieger im Finale auf der Heimseite', scenarios: ['@TM-052'], owner: 'B2 (hf-xos.2): der Server besetzt die Folgespiele beim Spielende (Migration 20261130_001)', expectedFail: false, run: siegerRuecktNach },
+  { id: 'D9e', title: 'Halbfinale 2 wird im Cockpit abgepfiffen: das Finale ist besetzt, ohne Eingabe der Turnierleitung, auf allen Geräten', scenarios: ['@TM-017', '@TM-052', '@TM-027'], owner: 'B2 (hf-xos.2): der Server besetzt die Folgespiele beim Spielende (Migration 20261130_001)', expectedFail: false, run: helferPfeiftHalbfinale2Ab },
 ];
