@@ -26,7 +26,7 @@
 #
 # Aufruf:
 #   bash scripts/ko-weiterrueck-check.sh                 normaler Lauf, Exit 0 nur ohne Abweichung
-#   bash scripts/ko-weiterrueck-check.sh --gegenprobe    ohne Migration (OHNE) und je Mutation M1 ... M15, MB1 (ohne M4); Exit 0 NUR, wenn
+#   bash scripts/ko-weiterrueck-check.sh --gegenprobe    ohne Migration (OHNE) und je Mutation M1 ... M15, MB1, MB2 (ohne M4); Exit 0 NUR, wenn
 #                                                        jede Variante ihre Pruefung rot faerbt (GEGENPROBE_NUR="M3 M9" schraenkt ein)
 #   bash scripts/ko-weiterrueck-check.sh --ohne-migration alle Proben ohne Migration (muessen rot sein), Exit 0, wenn das so ist
 #   RACE_RUNS=10 bash scripts/ko-weiterrueck-check.sh    weniger Wiederholungen der Wiederholungsprobe (Vorgabe 20)
@@ -74,6 +74,7 @@ fi
 source "$REPO_ROOT/scripts/lib/migrations-since-baseline.sh"
 NEWER_RAW="$(migrations_newer_than_baseline "$MIGRATIONS_DIR" "$BASELINE_FILE")" || exit 1
 BEFORE=()
+AFTER=()
 SEEN_TARGET=0
 while IFS= read -r line; do
   [[ -z "$line" ]] && continue
@@ -82,8 +83,7 @@ while IFS= read -r line; do
   elif [[ "$SEEN_TARGET" -eq 0 ]]; then
     BEFORE+=("$line")
   else
-    echo "::error::Es gibt eine Migration NACH $TARGET_NAME ($(basename "$line")); das Skript nimmt die Ziel-Migration als letzte." >&2
-    exit 1
+    AFTER+=("$line")   # spaetere Migrationen: nach der Ziel-Migration einspielen (wie group-completion-check.sh)
   fi
 done <<< "$NEWER_RAW"
 
@@ -418,20 +418,24 @@ pg_1b() { # @TM-155 bis @TM-160
   local t m1 f p3 st v0 hand
   t="$(newko k155)"; m1="$(hf1 "$t")"; f="$(fin "$t" final)"
   rs olli "$m1" RESULT_ENTRY 2 1 >/dev/null
-  check P "P-5 @TM-155 Korrektur 2:1 auf 2:2 ohne Entscheidung (Finale und Spiel um Platz 3 nicht angepfiffen): beide zeigen wieder die Herkunft" \
+  check P "P-5 @TM-155:teil Korrektur 2:1 auf 2:2 ohne Entscheidung (Finale und Spiel um Platz 3 nicht angepfiffen): beide zeigen wieder die Herkunft" \
     "accepted|$F_FRESH" "$(rs olli "$m1" CORRECTION 2 2)|$(sides "$t")"
-  check P "P-5 @TM-155 Verlauf haelt die Leerung mit Person Olli fest, Hinweis released je Spiel, nichts als neu besetzt gesetzt" \
+  check P "P-5 @TM-155:teil Verlauf haelt die Leerung mit Person Olli fest, Hinweis released je Spiel, nichts als neu besetzt gesetzt" \
     "auto_advance:olli,auto_advance:olli,release:olli,release:olli|released:A:-/DJK Berg,released:A:-/FC Nord|0" "$(logwho "$t")|$(hinw "$t")|$(neu "$t")"
+  if [[ "$(q "SELECT count(*) FROM public.bracket_log WHERE tournament_id = '$t' AND kind = 'release' AND reason IS NULL;")" -gt 0 ]]; then
+    offen "@TM-155:teil Verlauf der Leerung mit Begruendung" \
+      "Die release-Zeile im Verlauf traegt Person und Zeit, aber reason ist leer (die Begruendung steht nur im Korrektur-Ereignis). @TM-155 ist damit nur Teil abgedeckt. Befund C-VERLAUF-LEERUNG-OHNE-BEGRUENDUNG (Ziel hf-xos.14)."
+  fi
   v0="$(q "SELECT ko.mversion('$f');")"
-  check P "P-5 @TM-155 Idempotenz: der Aufruf noch einmal leert nichts (0 Seiten), Version bleibt" "0|$v0" \
+  check P "P-5 @TM-155:teil Idempotenz: der Aufruf noch einmal leert nichts (0 Seiten), Version bleibt" "0|$v0" \
     "$(q "SELECT match_engine.advance_knockout('$m1', NULL, false);")|$(q "SELECT ko.mversion('$f');")"
-  check P "P-5 @TM-157 Wird danach neu entschieden (Korrektur auf 2:3): Finale Heim DJK Berg, Spiel um Platz 3 Heim FC Nord, die Hinweise sind erledigt" \
+  check P "P-5 @TM-157:teil Wird danach neu entschieden (Korrektur auf 2:3): Finale Heim DJK Berg, Spiel um Platz 3 Heim FC Nord, die Hinweise sind erledigt" \
     "accepted|$F_BERG|0" "$(rs olli "$m1" CORRECTION 2 3)|$(sides "$t")|$(q "SELECT ko.open_notices('$t');")"
   if [[ "$(neu "$t")" == "0" ]]; then
-    offen "@TM-157 Markierung „neu besetzt“ nach dem Leeren" \
+    offen "@TM-157:teil Markierung „neu besetzt“ nach dem Leeren" \
       "Das Finale zeigt DJK Berg, matches.reassigned_at bleibt aber leer (Verlauf: auto_advance, nicht auto_reassign), weil der Platz vorher leer war. @TM-157 ist damit nur Teil abgedeckt. Befund C-NEUBESETZT-NACH-LEEREN-OHNE-MARKE (Ziel hf-xos.14); Serverzustand heute: neu=0."
   else
-    check P "P-5 @TM-157 Teil: das Finale ist als neu besetzt gesetzt (reassigned_at)" ">0" "$(neu "$t")"
+    check P "P-5 @TM-157:teil das Finale ist als neu besetzt gesetzt (reassigned_at)" ">0" "$(neu "$t")"
   fi
   for st in running finished hand; do
     t="$(newko k156$st)"; m1="$(hf1 "$t")"; f="$(fin "$t" final)"
@@ -487,7 +491,7 @@ pg_misc() { # @TM-067 und Abschluss
   q "ALTER TABLE public.matches DISABLE TRIGGER matches_guard_closed;
      UPDATE public.matches SET match_status = 'finished', score_a = 2, score_b = 0, decided_by = 'regular' WHERE id = '$m2';
      ALTER TABLE public.matches ENABLE TRIGGER matches_guard_closed;" >/dev/null
-  check T "T-4 nach dem Turnierabschluss: auch ein am Schutz vorbei beendetes Halbfinale 2 besetzt das Finale nicht (Pruefung im Ausloeser)" \
+  check T "T-4 nach dem Turnierabschluss: auch ein am Schutz vorbei beendetes Halbfinale 2 besetzt das Finale nicht (die Sperre kommt von guard_closed auf bracket_log und bracket_notices)" \
     "$F_NORD|auto_advance,auto_advance" "$(sides "$t")|$(logk "$t")"
 }
 
@@ -598,7 +602,13 @@ PRIV_NAMES_KO="ko-weiterrueck-functions-no-client-execute"
 pg_schema_slow() {
   local priv names_sql names_sh
   priv="$( { echo "GRANT ci_schema_reader TO postgres; SET ROLE ci_schema_reader;"; cat "$REPO_ROOT/scripts/db_privilege_assertions.sql"; } | psql_value 2>&1)" || priv="nicht ausfuehrbar: $priv"
-  check S "S-6 Rechte-Assertionen: keine Zeile |f (alle Migrationen eingespielt)" "" "$(grep -v '|t$' <<<"$priv" || true)"
+  # Assertions spaeterer Migrationen (AFTER, laufen erst am Ende) laut Zuordnung im Drift-Check auslassen
+  local later="" f n
+  for f in ${AFTER[@]+"${AFTER[@]}"}; do
+    n="$(awk -v pat="    $(basename "$f"))" '$0 == pat {f = 1; next} f && /echo "/ {sub(/^[^"]*"/, ""); sub(/".*$/, ""); print; exit} f && /;;/ {exit}' "$REPO_ROOT/scripts/db-drift-check.sh")"
+    later="$later $n"
+  done
+  check S "S-6 Rechte-Assertionen: keine Zeile |f (ausser Zeilen spaeterer Migrationen)" "" "$(grep -v '|t$' <<<"$priv" | grep -vE "^($(echo "x $later" | tr ' ' '|'))\\|" || true)"
   check S "S-6 die neue Assertion fuer die drei Funktionen ist vorhanden und |t" "$PRIV_NAMES_KO|t" "$(grep -E "^($PRIV_NAMES_KO)\|" <<<"$priv" | paste -sd, -)"
   names_sql="$(grep -E '^[a-z0-9-]+\|[tf]$' <<<"$priv" | cut -d'|' -f1 | sort)"
   names_sh="$(awk '/^PRIVILEGE_ASSERTION_NAMES=\(/{f=1; next} f && /^\)/{exit} f' "$REPO_ROOT/scripts/db-drift-check.sh" | grep -oE '^  "[a-z0-9-]+"' | tr -d ' "' | sort)"
@@ -637,7 +647,7 @@ bestand_play() { # bestand_play <Suffix>: setzt BEST_IDS (uuid-Liste fuer ko.row
 }
 best_hash() { q "SELECT ko.rows_hash($BEST_IDS);"; }
 best_facts() { # Bestand ohne Finalrunde: kein Finalspiel, kein Verlauf der K.-o.-Besetzung, keine Hinweise
-  q "SELECT (SELECT count(*) FROM public.matches WHERE tournament_id = ANY ($BEST_IDS) AND is_final) || '|' || (SELECT count(*) FROM public.bracket_log WHERE tournament_id = ANY ($BEST_IDS) AND kind IN ('auto_advance', 'auto_reassign', 'release')) || '|' || (SELECT count(*) FROM public.bracket_notices WHERE tournament_id = ANY ($BEST_IDS)) || '|' || (SELECT count(*) FROM public.matches WHERE tournament_id = ANY ($BEST_IDS) AND match_status = 'finished');"
+  q "SELECT (SELECT count(*) FROM public.matches WHERE tournament_id = ANY ($BEST_IDS) AND is_final) || '|' || (SELECT count(*) FROM public.bracket_log WHERE tournament_id = ANY ($BEST_IDS) AND kind IN ('auto_advance', 'auto_reassign', 'release')) || '|' || (SELECT count(*) FROM public.bracket_notices WHERE tournament_id = ANY ($BEST_IDS)) || '|' || (SELECT count(*) FROM public.matches WHERE tournament_id = ANY ($BEST_IDS) AND match_status = 'finished') || '|' || (SELECT count(*) FROM public.matches WHERE tournament_id = ANY ($BEST_IDS) AND reassigned_at IS NOT NULL);"
 }
 
 # ---------------------------------------------------------------------------------------------------------
@@ -663,6 +673,16 @@ apply_target() { # apply_target <Datei>: Pruefsumme aller Zeilen vorher/nachher 
   h1="$(q "SELECT ko.all_rows_hash();")"
   ZERO_CHANGE="exit=$ec|$([[ "$h0" == "$h1" ]] && echo "gleich" || echo "verschieden")"
 }
+B4_N=0
+pg_bestand4() { # B-4: im Bestand ohne Finalrunde aendert eine Korrektur nur das korrigierte Spiel (kein Schreiben bei Gruppenspielen)
+  local rr v0 n1 nl0 nl1 r
+  rr="$(q "SELECT harness.instantiate('nikolaus', 'best-rr-a');")"
+  B4_N=$((B4_N + 1))
+  v0="$(q "SELECT ko.versions('$rr');")"; nl0="$(q "SELECT count(*) FROM public.bracket_log WHERE tournament_id = '$rr';")"
+  r="$(q "SELECT ko.corr_d('maria', '$rr', 'DJK Kammer', 'TSV Waging 1', $((3 + B4_N)), 0);")"
+  n1="$(q "SELECT ko.changed('$rr', '$v0');")"; nl1="$(q "SELECT count(*) FROM public.bracket_log WHERE tournament_id = '$rr';")"
+  check B "B-4 Bestand ohne Finalrunde: eine Korrektur aendert genau ein Spiel und schreibt keine Zeile in den Verlauf der Besetzung" "accepted|1|0" "$r|$n1|$((nl1 - nl0))"
+}
 pg_zero() {
   check B "B-1 das Einspielen der Migration aendert keine Zeile (matches, tournaments, bracket_log, bracket_notices: Pruefsumme und Zeilenzahlen vorher = nachher)" \
     "exit=0|gleich" "$ZERO_CHANGE"
@@ -672,11 +692,11 @@ pg_zero() {
 run_group() {
   case "$1" in
     basis) pg_basis ;; cockpit) pg_cockpit ;; ss) pg_052 ;; nt) pg_061 ;; korr) pg_korrektur ;; ob) pg_1b ;;
-    misc) pg_misc ;; mehr) pg_mehr ;; gleich) pg_gleich ;; sfast) pg_schema_fast ;; zero) pg_zero ;;
+    misc) pg_misc ;; mehr) pg_mehr ;; gleich) pg_gleich ;; sfast) pg_schema_fast ;; zero) pg_zero ;; b4) pg_bestand4 ;;
     race) run_races "$2" ;;
   esac
 }
-ALL_GROUPS="gleich basis cockpit ss nt korr ob misc mehr sfast zero"
+ALL_GROUPS="gleich basis cockpit ss nt korr ob misc mehr sfast zero b4"
 
 # --- Mutationen (Gegenprobe) ------------------------------------------------------------------------------
 mutate() { # mutate <Name> -- Migration mit genau einer Aenderung auf stdout (jede Ersetzung muss genau einmal greifen)
@@ -702,6 +722,8 @@ M = {
   "M13": [("        AND (   (NEW.match_status = \x27finished\x27\n                 AND (NEW.match_status,", "        AND (   (true\n                 AND (NEW.match_status,")],
   "M14": [("coalesce(f.slot_a_source, f.origin_a)", "f.slot_a_source"), ("coalesce(f.slot_b_source, f.origin_b)", "f.slot_b_source")],
   "M15": [("       AND s.place_src ->> \x27matchId\x27 = v_m.id::text\n", "       AND s.place_src ->> \x27matchId\x27 IS NOT NULL\n")],
+  "MB2": [("  BEGIN\n    PERFORM match_engine.advance_knockout(", "  UPDATE public.matches SET version = coalesce(version, 0) + 1 WHERE tournament_id = NEW.tournament_id;\n  BEGIN\n    PERFORM match_engine.advance_knockout("),
+          ("  WHEN (coalesce(NEW.is_final, false)\n", "  WHEN (true\n")],
   "MB1": [("\nCOMMIT;\n", "\nUPDATE public.tournaments SET title = title || \x27.\x27;\nCOMMIT;\n")],
 }
 for frm, to in M[os.environ["MUT_KEY"]]:
@@ -730,6 +752,7 @@ variant_groups() {
     M14) echo "korr" ;;
     M15) echo "korr" ;;
     MB1) echo "zero" ;;
+    MB2) echo "b4 sfast" ;;
   esac
 }
 expected_red() {
@@ -742,7 +765,7 @@ expected_red() {
     M5) echo "T-3 gesperrtes Folgespiel: das Spielende zaehlt immer" ;;
     M6) echo "T-3 gesperrtes Folgespiel: das Spielende zaehlt immer" ;;
     M7) echo "P-1 @TM-017 Olli traegt Halbfinale 1 mit 2:1 ein" ;;
-    M8) echo "P-5 @TM-155 Korrektur" ;;
+    M8) echo "P-5 @TM-155:teil Korrektur" ;;
     M9) echo "P-5 @TM-158" ;;
     M10) echo "S-3 Eigenschaften matches_advance_knockout" ;;
     M11) echo "S-3 Eigenschaften matches_advance_knockout" ;;
@@ -751,11 +774,12 @@ expected_red() {
     M14) echo "P-9 @TM-079" ;;
     M15) echo "P-6 @TM-070 Korrektur 2:1 auf 2:3" ;;
     MB1) echo "B-1 das Einspielen" ;;
+    MB2) echo "B-4 Bestand ohne Finalrunde" ;;
   esac
 }
 
 if [[ "$MODE" == "gegenprobe" || "$MODE" == "ohne" ]]; then
-  VARIANTS=(OHNE M1 M2 M3 M5 M6 M7 M8 M9 M10 M11 M12 M13 M14 M15 MB1)
+  VARIANTS=(OHNE M1 M2 M3 M5 M6 M7 M8 M9 M10 M11 M12 M13 M14 M15 MB1 MB2)
   [[ "$MODE" == "ohne" ]] && VARIANTS=(OHNE)
   if [[ -n "${GEGENPROBE_NUR:-}" ]]; then read -r -a VARIANTS <<<"$GEGENPROBE_NUR"; fi
   start_container gegenprobe
@@ -832,6 +856,7 @@ COUNTS_BEFORE="$(counts "$(schema_public)")"
 echo "Migration einspielen..." >&2
 apply_target "$TARGET_FILE"
 pg_zero
+pg_bestand4
 check B "B-2 Bestand ohne Finalrunde (Gruppe mit 6 Teams jeder gegen jeden, zwei Gruppen), vorher gespielt: nach dem Einspielen weiter kein Finalspiel, kein Verlauf der K.-o.-Besetzung, kein Hinweis" \
   "$BEST_A_FACTS" "$(BEST_IDS="$BEST_A_IDS" best_facts)"
 check S "S-0 Katalogzaehlung: Zuwachs in public = 1 Funktion (matches_advance_knockout), 1 Trigger, sonst nichts" "functions:1 triggers:1 tables:0 columns:0 policies:0 indexes:0 rls_tables:0" \
@@ -872,7 +897,7 @@ echo "    ohne die Migration: $HASH_OHNE"
 echo "    mit der Migration:  $HASH_MIT"
 check B "B-3 dieselbe Nachbildung (Gruppe mit 6 Teams jeder gegen jeden, zwei Gruppen, ohne Finalrunde; alle Spiele, Gruppenabschluss, je eine Korrektur) mit und ohne die Migration: Inhalt von matches, tournaments (inkl. change_revision), bracket_log, bracket_notices identisch" \
   "$HASH_OHNE" "$HASH_MIT"
-check B "B-3 dieselben Eckzahlen (Finalspiele|Verlauf K.-o.|Hinweise|beendete Spiele) mit und ohne die Migration" "$FACTS_OHNE" "$FACTS_MIT"
+check B "B-3 dieselben Eckzahlen (Finalspiele|Verlauf K.-o.|Hinweise|beendete Spiele|Spiele mit reassigned_at) mit und ohne die Migration" "$FACTS_OHNE" "$FACTS_MIT"
 
 # --- W: idempotent --------------------------------------------------------------------------------------------------
 DATA_W="$(q "SELECT ko.all_rows_hash();")"
@@ -901,6 +926,14 @@ check X "X-1 nach dem Rueckweg: keine der drei Funktionen, kein Ausloeser; beset
   "$(q "SELECT count(*) FROM pg_proc WHERE proname IN ('knockout_winner_side', 'advance_knockout', 'matches_advance_knockout');")|$(q "SELECT count(*) FROM pg_trigger WHERE tgname = 'matches_advance_knockout';")|$([[ "$(q "SELECT count(*) FROM public.bracket_log WHERE kind = 'auto_advance';")" -gt 0 ]] && echo ja || echo nein)"
 psql_stdin < "$TARGET_FILE"
 check X "X-2 danach erneut einspielbar (Schema = erstes Einspielen)" "identisch" "$([[ "$(schema_dump)" == "$DUMP_AFTER" ]] && echo identisch || echo verschieden)"
+
+# --- spaetere Migrationen (neuer als die Ziel-Migration) laufen danach durch (Zahl: ${#AFTER[@]}); kein Bruch bei kuenftigen Migrations-PRs
+A_EXIT=0
+for f in ${AFTER[@]+"${AFTER[@]}"}; do
+  set +e; psql_stdin < "$f" >/dev/null 2>&1; ec=$?; set -e
+  [[ "$ec" -eq 0 ]] || { A_EXIT=$ec; echo "    spaetere Migration scheitert: $(basename "$f")"; }
+done
+check W "W-2 spaetere Migrationen nach der Ziel-Migration (Zahl: ${#AFTER[@]}) laufen durch" "0" "$A_EXIT"
 
 summary
 if [[ -n "$OFFEN" ]]; then

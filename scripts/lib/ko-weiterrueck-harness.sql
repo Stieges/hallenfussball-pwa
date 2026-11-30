@@ -184,14 +184,14 @@ BEGIN
 END $fn$;
 
 -- Inhalt der Tabellen matches, tournaments, bracket_log, bracket_notices fuer die Turniere p_tids als Pruefsumme je Tabelle,
--- ohne Zeitstempel-Spalten (jede Spalte vom Typ timestamp/timestamptz) und ohne Zaehler-Ids der Verlaufstabellen.
+-- ohne Zeitstempel-Spalten (jede Spalte vom Typ timestamp/timestamptz; nur ob matches.reassigned_at gesetzt ist, wird verglichen) und ohne Zaehler-Ids der Verlaufstabellen.
 CREATE OR REPLACE FUNCTION ko.rows_hash(p_tids uuid[]) RETURNS text LANGUAGE plpgsql AS $fn$
 DECLARE
   v_mt text[] := ARRAY(SELECT column_name::text FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'matches' AND data_type LIKE 'timestamp%');
   v_tt text[] := ARRAY(SELECT column_name::text FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'tournaments' AND data_type LIKE 'timestamp%');
   v_m text; v_t text; v_l text; v_n text; v_cnt text;
 BEGIN
-  SELECT coalesce(md5(string_agg((to_jsonb(m) - v_mt)::text, '|' ORDER BY m.id)), 'leer'), count(*)::text INTO v_m, v_cnt
+  SELECT coalesce(md5(string_agg(((to_jsonb(m) - v_mt) || jsonb_build_object('reassigned_at_gesetzt', m.reassigned_at IS NOT NULL))::text, '|' ORDER BY m.id)), 'leer'), count(*)::text INTO v_m, v_cnt
     FROM public.matches m WHERE m.tournament_id = ANY (p_tids);
   SELECT coalesce(md5(string_agg((to_jsonb(t) - v_tt)::text, '|' ORDER BY t.id)), 'leer') INTO v_t FROM public.tournaments t WHERE t.id = ANY (p_tids);
   SELECT coalesce(md5(string_agg((to_jsonb(l) - 'id' - 'created_at')::text, '|' ORDER BY l.id)), 'leer') INTO v_l
@@ -233,5 +233,11 @@ BEGIN
                                   'reason', 'Korrektur', 'basedOn', v_base))));
 END;
 $fn$;
+
+-- Pruefsumme (Spiel-ID, Version) je Spiel eines Turniers und Zahl der geaenderten Spiele gegenueber einem frueheren Stand
+CREATE OR REPLACE FUNCTION ko.versions(p_tid uuid) RETURNS text LANGUAGE sql VOLATILE AS $fn$
+  SELECT coalesce(string_agg(id::text || '=' || coalesce(version, 0), ',' ORDER BY id), '') FROM public.matches WHERE tournament_id = p_tid $fn$;
+CREATE OR REPLACE FUNCTION ko.changed(p_tid uuid, p_before text) RETURNS integer LANGUAGE sql VOLATILE AS $fn$
+  SELECT count(*)::integer FROM (SELECT unnest(string_to_array(ko.versions(p_tid), ',')) EXCEPT SELECT unnest(string_to_array(p_before, ','))) x $fn$;
 
 GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA ko TO anon, authenticated, service_role;
