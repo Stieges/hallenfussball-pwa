@@ -1,8 +1,8 @@
 /**
  * Endstand des Turniers (A-19a, Plan `plan-endstand-abschluss.md` § 3, Schnittstelle für A-21a-C1, B-33, B-23):
  * - `computeFinalStandings`: Endstand, wie er gerade steht – bei Jeder gegen jeden nach dem Gruppenabschluss fest
- *   (`complete`), sonst vorläufig (@ET-042, @TM-058); mit Finalrunde oder mehreren Gruppen in Schnitt N vorläufig über den
- *   heutigen Weg (Schnitt F, Daniel F12).
+ *   (`complete`), sonst vorläufig (@ET-042, @TM-058); mit Finalrunde fest, wenn alles entschieden ist (`finalRound.ts`,
+ *   B5b); mehrere Gruppen ohne Finalrunde vorläufig über den heutigen Weg (Schnitt F, Daniel F12).
  * - `readFinalStandings`: Ist ein gespeicherter Endstand da (Turnier abgeschlossen), gilt nur er – nie eine Neuberechnung
  *   (R-EA-9, @ET-045); sonst der vorläufige.
  * Rein, ohne React.
@@ -12,6 +12,7 @@ import type { EngineEventsById } from '../../../utils/calculations';
 import { hasFinalRound } from '../../../utils/openPlacements';
 import { groupIds } from '../../services/GroupCompletionService';
 import type { TableTournament } from '../tournamentTable';
+import { finalRoundStandings } from './finalRound';
 import { legacyStandings } from './legacy';
 import { roundRobinStandings } from './roundRobin';
 import type { ComputedFinalStandings, FinalStandingsSnapshot, ReadFinalStandings } from './types';
@@ -32,7 +33,7 @@ export function computeFinalStandings(t: FinalStandingsTournament, _engineEvents
   if (!hasFinalRound(t) && groups.length === 1) {
     return roundRobinStandings(t, groups[0]);
   }
-  return legacyStandings(t);
+  return hasFinalRound(t) ? finalRoundStandings(t) : legacyStandings(t);
 }
 
 /** Gespeicherter Endstand, wenn vorhanden – sonst der vorläufige (R-EA-9). */
