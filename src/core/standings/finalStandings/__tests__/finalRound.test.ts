@@ -1,6 +1,6 @@
 /**
  * Endstand mit Finalrunde, Rechenkern (Bündel B5b, hf-xos.13): Record `2026-10-01_endstand-und-torschuetzen`
- * @ET-011 bis @ET-015 (Wertung je Spiel, exakt), geteilter Platz bei völliger Gleichheit, Reihenfolge der Runden, Zustand `complete`
+ * @ET-010, @ET-011 bis @ET-015, @ET-017 bis @ET-019 (Wertung je Spiel, exakt), geteilter Platz bei völliger Gleichheit, Reihenfolge der Runden, Zustand `complete`
  * nur bei voll entschiedener Finalrunde, und Bestandsschutz: Turniere OHNE Finalrunde liefern denselben Endstand wie vor B5b.
  */
 import { describe, expect, it } from 'vitest';
@@ -51,7 +51,7 @@ describe('B5b Verlierer derselben K.-o.-Runde teilen den Platz, wenn die Wertung
   // Berg (Gruppe 6 Punkte, 5:4) verliert Halbfinale 1 0:1, Süd (6 Punkte, 5:3) verliert Halbfinale 2 0:2: beide 6 Punkte, +0, 5 Tore in 4 Spielen.
   const ko = [semi1({ score: [1, 0] }), semi2({ score: [2, 0] }), finale({ score: [1, 0] })];
 
-  it('@ET-018-Form für K.-o.-Verlierer: Berg und Süd beide auf Platz 3, der Nächste auf Platz 5; die Platzziffern folgen der Regel', () => {
+  it('Form von @ET-018 für K.-o.-Verlierer (Record: Platz teilen): Berg und Süd beide auf Platz 3, der Nächste auf Platz 5; die Platzziffern folgen der Regel', () => {
     const t = hallencup({ ko });
     expect(rowOf(t, 'berg').place).toBe(3);
     expect(rowOf(t, 'sued').place).toBe(3);
@@ -145,6 +145,42 @@ function alterWeg(t: Parameters<typeof computeFinalStandings>[0]): ReturnType<ty
   const groups = groupIds(t);
   return !hasFinalRound(t) && groups.length === 1 ? roundRobinStandings(t, groups[0]) : legacyStandings(t);
 }
+
+describe('B5b Bestandsschutz mit FEST erwarteten Endständen (unabhängig vom Code des alten Weges)', () => {
+  const D6 = 'M–N 1:0; M–U 2:0; M–S 1:0; M–W 3:1; M–O 1:0; N–U 1:1; N–S 2:0; N–W 1:0; N–O 4:0; U–S 0:1; U–W 2:2; U–O 1:0; S–W 1:0; S–O 0:0; W–O 2:1';
+  // von Hand: Mitte 15, Nord 10, Süd 7, Ufer 5, West 4, Ost 1 Punkte
+  const SECHS: Array<[string, number]> = [['SG Mitte', 1], ['FC Nord', 2], ['SV Süd', 3], ['VfB Ufer', 4], ['TSV West', 5], ['SC Ost', 6]];
+
+  it('1 Gruppe, 6 Teams, alle Spiele entschieden: Plätze wie von Hand gerechnet, vorläufig bis zum Abschluss der Gruppe', () => {
+    const result = computeFinalStandings(jgj('MNUSWO', D6));
+    expect(result.state).toBe('provisional');
+    expect(result.ranking.map((row) => [row.teamName, row.place])).toEqual(SECHS);
+  });
+
+  it('1 Gruppe, 6 Teams, Gruppe abgeschlossen: fest, dieselben Plätze, Herkunft Platz der Tabelle, Punkte aus der Tabelle', () => {
+    const result = computeFinalStandings(completeGroup(jgj('MNUSWO', D6)));
+    expect(result.state).toBe('complete');
+    expect(result.ranking.map((row) => [row.teamName, row.place, row.tableValues?.points])).toEqual(
+      [['SG Mitte', 1, 15], ['FC Nord', 2, 10], ['SV Süd', 3, 7], ['VfB Ufer', 4, 5], ['TSV West', 5, 4], ['SC Ost', 6, 1]]);
+    expect(result.ranking.every((row, i) => row.origin.kind === 'groupPlace' && row.origin.place === i + 1)).toBe(true);
+  });
+
+  it('Nikolaus-Format (echt erzeugt): Petting und Otting offen gleichauf auf 3, vorläufig', () => {
+    const result = computeFinalStandings(tournamentFromFixture('nikolaus'));
+    expect(result.state).toBe('provisional');
+    expect(result.ranking.map((row) => [row.teamName, row.place])).toEqual([
+      ['DJK Kammer', 1], ['TSV Waging 1', 2], ['TSV Petting', 3], ['DJK Otting', 3], ['TSV 1921 Fridolfing', 5], ['TSV Waging 2', 6],
+    ]);
+  });
+
+  it('2 Gruppen ohne Finalrunde: bleibt vorläufig, Gruppenplatz zuerst (Ersten, Zweiten, Dritten, Vierten)', () => {
+    const result = computeFinalStandings(hallencup({ ko: [] }));
+    expect(result.state).toBe('provisional');
+    expect(result.ranking.map((row) => [row.teamName, row.place])).toEqual([
+      ['SG Mitte', 1], ['FC Nord', 2], ['SV Süd', 3], ['DJK Berg', 4], ['TSV West', 5], ['VfB Ufer', 6], ['TuS Tal', 7], ['SC Ost', 8],
+    ]);
+  });
+});
 
 describe('B5b Bestandsschutz: Turniere ohne Finalrunde liefern denselben Endstand wie vor der Änderung', () => {
   const DATEN_6 = 'M–N 1:0; M–U 2:0; M–S 1:0; M–W 3:1; M–O 1:0; N–U 1:1; N–S 2:0; N–W 1:0; N–O 4:0; U–S 0:1; U–W 2:2; U–O 1:0; S–W 1:0; S–O 0:0; W–O 2:1';

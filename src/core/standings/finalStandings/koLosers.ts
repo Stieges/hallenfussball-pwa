@@ -38,12 +38,17 @@ export interface Tally {
 
 type TallyTournament = Pick<Tournament, 'matches' | 'pointSystem' | 'forfeitScore' | 'placementLogic'>;
 
+/** Runde eines K.-o.-Spiels ohne Platzierungsspiel aus `phase`; `undefined`, wenn es keine solche Runde ist oder die Phase fehlt (Altdaten). */
+export function koRoundOf(match: Match): KoRound | undefined {
+  return match.isFinal === true && match.finalType === undefined && match.phase !== undefined ? ROUND_OF_PHASE[match.phase] : undefined;
+}
+
 /** Runde, in der das Team ausgeschieden ist (spätestes verlorenes K.-o.-Spiel ohne Platzierungsspiel); sonst nicht enthalten. */
 export function koLossRounds(matches: readonly Match[]): Map<string, KoRound> {
   const rounds = new Map<string, KoRound>();
   for (const match of matches) {
-    const round = match.phase === undefined ? undefined : ROUND_OF_PHASE[match.phase];
-    const winner = match.isFinal === true && match.finalType === undefined && round !== undefined ? getMatchWinner(match) : null;
+    const round = koRoundOf(match);
+    const winner = round !== undefined ? getMatchWinner(match) : null;
     if (round === undefined || winner === null) {
       continue;
     }
