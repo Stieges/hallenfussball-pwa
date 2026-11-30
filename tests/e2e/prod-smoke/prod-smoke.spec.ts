@@ -4,7 +4,7 @@
  * Zwei Modi (PROD_SMOKE_MODE):
  *  - "kurz" (Vorgabe, bei jedem Deploy, @RT-001/@RT-002): NUR LESEN. Version, Anmelden, das dauerhafte Turnier
  *    "ZZ-Rauchtest-Dauer" des Testkontos im Cockpit öffnen (ohne Anpfiff), Zuschauer-Link ohne Anmeldung.
- *  - "voll" (täglich und von Hand, @RT-003): legt EIN Wegwerf-Turnier "ZZ-Rauchtest-<Zeit>" an, festlegen, anpfeifen, Tor,
+ *  - "voll" (nur von Hand, @RT-003): legt EIN Wegwerf-Turnier "ZZ-Rauchtest-<Zeit>" an, festlegen, anpfeifen, Tor,
  *    abpfeifen, Zuschauer-Link zeigt exakt "1:0". Hinterlässt eine Zeile (Aufräumen: scripts/prod-smoke-cleanup.sql).
  * Ohne Zugangsdaten wird übersprungen (@RT-005). Fristriegel (@RT-007) und Adress-Erlaubnisliste (@RT-008) stehen in
  * playwright.prod-smoke.config.ts / scripts/lib/prodSmokeGuards.ts; keine Spur/kein Video (@RT-006) ebenda.

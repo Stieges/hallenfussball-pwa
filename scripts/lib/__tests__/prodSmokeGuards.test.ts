@@ -33,9 +33,10 @@ describe('Adress-Erlaubnisliste des Produktions-Rauchtests', () => {
 describe('Workflow des Produktions-Rauchtests', () => {
   const workflow = readFileSync(path.join(__dirname, '..', '..', '..', '.github', 'workflows', 'prod-smoke.yml'), 'utf8');
 
-  it('@RT-004 ein Deploy startet den Kurzlauf, der Volllauf kommt nur vom Zeitplan oder von Hand', () => {
-    expect(workflow).toContain("(github.event_name == 'schedule' && 'voll' || 'kurz')");
-    expect(workflow).toMatch(/schedule:\s*\n\s*- cron:/);
+  it('@RT-004 ein Deploy startet den Kurzlauf, der Volllauf kommt nur von Hand, nie von einem Zeitplan', () => {
+    expect(workflow).toContain("github.event_name == 'workflow_dispatch' && github.event.inputs.mode || 'kurz'");
+    expect(workflow).not.toMatch(/^\s*schedule:/m);
+    expect(workflow).not.toContain('cron:');
   });
 
   it('@RT-006 hochgeladen werden nur Bilder und die Fehlerbeschreibung, nie Spur, Video oder der ganze Ordner', () => {

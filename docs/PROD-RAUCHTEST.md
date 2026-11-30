@@ -7,7 +7,7 @@ Zwei Läufe:
 | Lauf | Wann | Was | Schreibt? |
 |---|---|---|---|
 | **Kurz** (`PROD_SMOKE_MODE=kurz`) | nach jedem erfolgreichen Produktions-Deploy | Version prüfen, anmelden, das dauerhafte Turnier `ZZ-Rauchtest-Dauer` im Cockpit öffnen (ohne Anpfiff), Zuschauer-Link ohne Anmeldung | nein |
-| **Voll** (`PROD_SMOKE_MODE=voll`) | einmal täglich (04:35 UTC) und von Hand | Wegwerf-Turnier `ZZ-Rauchtest-<Zeit>` anlegen, festlegen, anpfeifen, Tor, abpfeifen, Zuschauer-Link zeigt genau `1:0` | ja, eine Turnier-Zeile je Lauf |
+| **Voll** (`PROD_SMOKE_MODE=voll`) | nur von Hand auf Zuruf des Product Owners (kein Zeitplan mehr, seit 30.11.2026) | Wegwerf-Turnier `ZZ-Rauchtest-<Zeit>` anlegen, festlegen, anpfeifen, Tor, abpfeifen, Zuschauer-Link zeigt genau `1:0` | ja, eine Turnier-Zeile je Lauf; hinterlässt ein Test-Turnier, danach Aufräumen per `scripts/prod-smoke-cleanup.sql` nach Freigabe |
 
 **Befristet:** E2E gegen die Produktion ist bis einschließlich 31.01.2027 erlaubt (am 30.11.2026 verlängert, vorher 15.11.2026). Ab dem 01.02.2027 wird jeder Lauf rot mit „Rauchtest gegen Produktion abgelaufen (Freigabe bis 31.01.2027)“. Dann `.github/workflows/prod-smoke.yml` abschalten.
 
@@ -27,7 +27,7 @@ Das Passwort liest das Skript aus dem macOS-Schlüsselbund („Hallenfussball Te
 
 ## Im CI
 
-`.github/workflows/prod-smoke.yml`: Deploy (`deployment_status`, nur Production, success) startet den Kurzlauf, der Zeitplan und „Run workflow“ den Volllauf (bei Hand-Start wählbar).
+`.github/workflows/prod-smoke.yml`: Deploy (`deployment_status`, nur Production, success) startet den Kurzlauf, nur „Run workflow“ (von Hand) den Volllauf (bei Hand-Start wählbar); einen Zeitplan gibt es nicht.
 
 Benötigte Repository-Secrets (Einstellungen, Secrets and variables, Actions):
 
