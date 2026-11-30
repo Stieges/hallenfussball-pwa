@@ -9,7 +9,7 @@ Zwei Läufe:
 | **Kurz** (`PROD_SMOKE_MODE=kurz`) | nach jedem erfolgreichen Produktions-Deploy | Version prüfen, anmelden, das dauerhafte Turnier `ZZ-Rauchtest-Dauer` im Cockpit öffnen (ohne Anpfiff), Zuschauer-Link ohne Anmeldung | nein |
 | **Voll** (`PROD_SMOKE_MODE=voll`) | einmal täglich (04:35 UTC) und von Hand | Wegwerf-Turnier `ZZ-Rauchtest-<Zeit>` anlegen, festlegen, anpfeifen, Tor, abpfeifen, Zuschauer-Link zeigt genau `1:0` | ja, eine Turnier-Zeile je Lauf |
 
-**Befristet:** E2E gegen die Produktion ist bis einschließlich 15.11.2026 erlaubt. Ab dem 16.11. wird jeder Lauf rot mit „Rauchtest gegen Produktion abgelaufen (Freigabe bis 15.11.)“. Dann `.github/workflows/prod-smoke.yml` abschalten.
+**Befristet:** E2E gegen die Produktion ist bis einschließlich 31.01.2027 erlaubt (am 30.11.2026 verlängert, vorher 15.11.2026). Ab dem 01.02.2027 wird jeder Lauf rot mit „Rauchtest gegen Produktion abgelaufen (Freigabe bis 31.01.2027)“. Dann `.github/workflows/prod-smoke.yml` abschalten.
 
 ## Einmal vorab: das Dauer-Turnier
 
@@ -42,7 +42,7 @@ Fehlen sie, überspringt der Workflow den Test mit einer Meldung (Job bleibt gr�
 
 ## Aufräumen
 
-Ein angepfiffenes Turnier kann die App nicht mehr löschen (@LZ-003, Schutz in der Datenbank). Jeder Volllauf hinterlässt deshalb ein Wegwerf-Turnier; der Test nennt es am Ende (`RESTBESTAND: …`, im CI in der Zusammenfassung). Wöchentlich und am 15.11. abschließend: `scripts/prod-smoke-cleanup.sql` im SQL-Editor (erst Vorschau, dann Löschen). Es trifft nur Turniere des Testkontos coadmin-test2 (Eigentümer-Kennung fest im SQL) und lässt `ZZ-Rauchtest-Dauer` stehen.
+Ein angepfiffenes Turnier kann die App nicht mehr löschen (@LZ-003, Schutz in der Datenbank). Jeder Volllauf hinterlässt deshalb ein Wegwerf-Turnier; der Test nennt es am Ende (`RESTBESTAND: …`, im CI in der Zusammenfassung). Wöchentlich und am 31.01.2027 abschließend: `scripts/prod-smoke-cleanup.sql` im SQL-Editor (erst Vorschau, dann Löschen). Es trifft nur Turniere des Testkontos coadmin-test2 (Eigentümer-Kennung fest im SQL) und lässt `ZZ-Rauchtest-Dauer` stehen.
 
 ## Bekannte Grenzen
 

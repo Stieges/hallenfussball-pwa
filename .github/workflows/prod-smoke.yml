@@ -6,7 +6,7 @@ name: Prod Smoke
 #  - Nach jedem erfolgreichen Vercel-Deploy der Produktion (deployment_status): KURZLAUF, nur lesen (@RT-001, @RT-004).
 #  - Einmal täglich (schedule) und von Hand (workflow_dispatch): VOLLLAUF mit Wegwerf-Turnier (@RT-003).
 # Fehlen die Secrets PROD_SMOKE_EMAIL / PROD_SMOKE_PASSWORD, wird mit klarer Meldung ÜBERSPRUNGEN (Job grün, @RT-005).
-# Nach dem 15.11.2026 wird der Lauf ROT (@RT-007); dann diese Datei abschalten.
+# Nach dem 31.01.2027 wird der Lauf ROT (@RT-007); dann diese Datei abschalten. (Am 30.11.2026 vom Product Owner von 15.11.2026 auf 31.01.2027 verlängert.)
 # Ablage nach einem Fehlschlag: nur Bilder und error-context.md, nie Spur oder Video (@RT-006); das Repository ist öffentlich.
 
 on:
@@ -57,9 +57,9 @@ jobs:
     steps:
       - name: Frist und Adresse prüfen (zuerst, vor allem anderen)
         run: |
-          if [ "$(date -u +%Y%m%d)" -gt 20261115 ]; then
-            echo "::error title=Rauchtest abgelaufen::Rauchtest gegen Produktion abgelaufen (Freigabe bis 15.11.)"
-            echo "### Rauchtest gegen Produktion abgelaufen (Freigabe bis 15.11.)" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$(date -u +%Y%m%d)" -gt 20270131 ]; then
+            echo "::error title=Rauchtest abgelaufen::Rauchtest gegen Produktion abgelaufen (Freigabe bis 31.01.2027)"
+            echo "### Rauchtest gegen Produktion abgelaufen (Freigabe bis 31.01.2027)" >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
           if [ -n "$PROD_SMOKE_BASE_URL" ] && ! printf '%s' "$PROD_SMOKE_BASE_URL" | grep -Eq '^https://hallenfussball-pwa(-[a-z0-9-]+)?\.vercel\.app/?$'; then

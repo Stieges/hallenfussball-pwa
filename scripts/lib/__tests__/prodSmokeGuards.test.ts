@@ -1,15 +1,15 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ABGELAUFEN_MELDUNG, pruefeAdresse, pruefeFrist } from '../prodSmokeGuards';
+import { ABGELAUFEN_MELDUNG, FREIGABE_BIS_UTC, pruefeAdresse, pruefeFrist } from '../prodSmokeGuards';
 
 describe('Frist des Produktions-Rauchtests', () => {
-  it('@RT-007 am 15.11.2026 (UTC, letzter Tag) läuft er noch', () => {
-    expect(() => { pruefeFrist(new Date('2026-11-15T23:59:59Z')); }).not.toThrow();
+  it('@RT-007 am 31.01.2027 (UTC, letzter Tag) läuft er noch', () => {
+    expect(() => { pruefeFrist(new Date('2027-01-31T23:59:59Z')); }).not.toThrow();
   });
 
-  it('@RT-007 ab dem 16.11.2026 scheitert er mit der Abgelaufen-Meldung', () => {
-    expect(() => { pruefeFrist(new Date('2026-11-16T00:00:00Z')); }).toThrow(ABGELAUFEN_MELDUNG);
+  it('@RT-007 ab dem 01.02.2027 scheitert er mit der Abgelaufen-Meldung', () => {
+    expect(() => { pruefeFrist(new Date('2027-02-01T00:00:00Z')); }).toThrow(ABGELAUFEN_MELDUNG);
   });
 });
 
@@ -50,7 +50,16 @@ describe('Workflow des Produktions-Rauchtests', () => {
   });
 
   it('@RT-007 der Fristriegel ist der erste Schritt und bricht rot ab', () => {
-    expect(workflow.indexOf('20261115')).toBeLessThan(workflow.indexOf('PROD_SMOKE_EMAIL" ]'));
-    expect(workflow).toContain('Rauchtest gegen Produktion abgelaufen (Freigabe bis 15.11.)');
+    expect(workflow.indexOf('20270131')).toBeLessThan(workflow.indexOf('PROD_SMOKE_EMAIL" ]'));
+    expect(workflow).toContain('Rauchtest gegen Produktion abgelaufen (Freigabe bis 31.01.2027)');
+  });
+
+  it('@RT-007 Workflow und Skript führen dieselbe Frist und dieselbe Meldung', () => {
+    const schluessel = FREIGABE_BIS_UTC.replaceAll('-', '');
+    expect(workflow).toContain(`-gt ${schluessel}`);
+    expect(workflow).toContain(ABGELAUFEN_MELDUNG);
+    const skript = readFileSync(path.join(__dirname, '..', '..', 'prod-smoke.sh'), 'utf8');
+    expect(skript).toContain(`-gt ${schluessel}`);
+    expect(skript).toContain(ABGELAUFEN_MELDUNG);
   });
 });

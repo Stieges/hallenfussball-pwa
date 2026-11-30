@@ -7,11 +7,11 @@
 # Nutzung:  bash scripts/prod-smoke.sh [kurz|voll] [E-Mail]
 #   kurz (Vorgabe): nur lesen, öffnet das dauerhafte Turnier "ZZ-Rauchtest-Dauer"
 #   voll:           legt ein Wegwerf-Turnier "ZZ-Rauchtest-..." an und spielt es durch (hinterlässt eine Zeile)
-# Erlaubt nur bis 15.11.2026 (Freigabe Daniel), nur Testkonto.
+# Erlaubt nur bis 31.01.2027 (Freigabe Daniel, verlängert am 30.11.2026), nur Testkonto.
 set -euo pipefail
 
-if [ "$(date -u +%Y%m%d)" -gt 20261115 ]; then
-  echo "Rauchtest gegen Produktion abgelaufen (Freigabe bis 15.11.)" >&2
+if [ "$(date -u +%Y%m%d)" -gt 20270131 ]; then
+  echo "Rauchtest gegen Produktion abgelaufen (Freigabe bis 31.01.2027)" >&2
   exit 1
 fi
 
