@@ -1,8 +1,9 @@
 /**
  * Bündel B5 (hf-xos.5): Endstand für Gruppen mit Finalrunde, Record `2026-10-01_endstand-und-torschuetzen`
  * @ET-003, @ET-006, @ET-008 bis @ET-012, @ET-014, @ET-015 und `2026-10-02_ergebnisse-korrigieren` @EK-051.
- * Tests aus dem Gherkin des Records, nicht am Code abgelesen. Rot gegen den heutigen Weg (`legacyStandings`: Gruppenplatz
- * statt Wertung je Spiel für Verlierer derselben K.-o.-Runde, Teil F / A-19b) = `it.fails` mit Befund-Hinweis.
+ * Tests aus dem Gherkin des Records, nicht am Code abgelesen. Seit B5b (hf-xos.13, `finalRound.ts`, `koLosers.ts`) alle grün; bis
+ * dahin waren die Tests zu Verlierern derselben K.-o.-Runde und zum Zustand `complete` als `it.fails` mit Befund-Hinweis markiert
+ * (C-KO-VERLIERER-NACH-GRUPPENPLATZ, C-FINALRUNDE-NICHT-ABSCHLIESSBAR). Offen bleiben die `it.todo` (@ET-006, @EK-051 Korrekturdienst).
  */
 import { describe, expect, it } from 'vitest';
 import type { Tournament } from '../../../../types/tournament';
@@ -111,8 +112,7 @@ describe('@ET-008 Welche Plätze aus Spielen und welche nach der Wertungsreihenf
 });
 
 describe('@ET-008 ohne Platzierungsspiele: Plätze 3 und 4 nach der Wertung', () => {
-  // ROT: heute Herkunft Gruppenplatz statt „Verlierer Halbfinale“ (koRound), Befund C-KO-VERLIERER-NACH-GRUPPENPLATZ.
-  it.fails('@ET-008 Auswahl keine: Plätze 3 und 4 entstehen nach der Wertungsreihenfolge (Herkunft Verlierer Halbfinale) (C-KO-VERLIERER-NACH-GRUPPENPLATZ)', () => {
+  it('@ET-008 Auswahl keine: Plätze 3 und 4 entstehen nach der Wertungsreihenfolge (Herkunft Verlierer Halbfinale)', () => {
     const t = hallencup({ ko: [semi1({ score: [2, 1] }), semi2({ score: [3, 0] }), finale({ score: [1, 0] })] });
     const rows = computeFinalStandings(t).ranking;
     expect(rows.find((row) => row.place === 3)?.origin.kind).toBe('koRound');
@@ -181,14 +181,12 @@ describe('@ET-011 Ohne Spiel um Platz 3 entfällt beim Ordnen der direkte Vergle
     expect(groupValues(t, 'A', 'sued')).toMatchObject({ points: 6, goalDiff: 5 });
   });
 
-  // ROT: heutiger Weg ordnet Verlierer derselben K.-o.-Runde nach Gruppenplatz (Nord vor Süd); der Record: Wertung je Spiel,
-  // ohne direkten Vergleich und ohne Vorrang des Gruppenplatzes. Befund C-KO-VERLIERER-NACH-GRUPPENPLATZ / A-19b.
-  it.fails('@ET-011 Süd ist Dritter und Nord Vierter, weder der direkte Vergleich noch der Gruppenplatz ändert daran etwas (C-KO-VERLIERER-NACH-GRUPPENPLATZ)', () => {
+  it('@ET-011 Süd ist Dritter und Nord Vierter, weder der direkte Vergleich noch der Gruppenplatz ändert daran etwas', () => {
     const t = hallencup({ groupA, ko });
     expect(placesOf(t)).toMatchObject({ sued: 3, nord: 4 });
   });
 
-  it.fails('@ET-011 beide Halbfinal-Verlierer tragen die Herkunft „Verlierer Halbfinale“ (C-KO-VERLIERER-NACH-GRUPPENPLATZ)', () => {
+  it('@ET-011 beide Halbfinal-Verlierer tragen die Herkunft „Verlierer Halbfinale“', () => {
     const t = hallencup({ groupA, ko });
     expect(rowOf(t, 'sued').origin).toEqual({ kind: 'koRound', round: 'semi' });
     expect(rowOf(t, 'nord').origin).toEqual({ kind: 'koRound', round: 'semi' });
@@ -207,12 +205,11 @@ describe('@ET-012 Verlierer derselben K.-o.-Runde – alle Spiele zählen, auch 
     finale({ score: [1, 0] }),
   ];
 
-  // ROT: gleiche Ursache wie @ET-011 (Gruppenplatz statt Wertung je Spiel); heute steht Süd (Gruppenwertung) vorn.
-  it.fails('@ET-012 Berg (1,50 Punkte, TD 0,00 je Spiel) ist Dritter, Süd (1,50 Punkte, TD −0,25 je Spiel) Vierter (C-KO-VERLIERER-NACH-GRUPPENPLATZ)', () => {
+  it('@ET-012 Berg (1,50 Punkte, TD 0,00 je Spiel) ist Dritter, Süd (1,50 Punkte, TD −0,25 je Spiel) Vierter', () => {
     expect(placesOf(hallencup({ ko }))).toMatchObject({ berg: 3, sued: 4 });
   });
 
-  it.fails('@ET-012 Werte je Spiel: Berg 1,50 Punkte und Tordifferenz 0,00, Süd 1,50 Punkte und −0,25 (4 Spiele) (C-KO-VERLIERER-NACH-GRUPPENPLATZ)', () => {
+  it('@ET-012 Werte je Spiel: Berg 1,50 Punkte und Tordifferenz 0,00, Süd 1,50 Punkte und −0,25 (4 Spiele)', () => {
     const t = hallencup({ ko });
     expect(jeSpiel(t, 'berg')).toMatchObject({ games: 4 });
     expect(jeSpiel(t, 'berg').points).toBeCloseTo(1.5, 2);
@@ -236,12 +233,11 @@ describe('@ET-014 Ein verlorenes K.-o.-Spiel zählt mit seinem Ergebnis vor dem 
   const dritterNach = (suedVerlust: KoResult): Partial<Record<HKey, number>> =>
     placesOf(hallencup({ ko: [bergRemis, semi2(suedVerlust), finaleMitte] }));
 
-  // ROT: der heutige Weg ordnet Verlierer derselben Runde nach Gruppenwertung (Süd 6/+2 vor Berg 6/+1), nicht nach Spielen.
-  it.fails.each<[string, KoResult]>([
+  it.each<[string, KoResult]>([
     ['1:2 nach der regulären Spielzeit: 0 Punkte, Tore 1:2 (Süd gesamt 6 Punkte, +1) – Berg (7, +1) vorn', { score: [2, 1] }],
     ['1:1 regulär, 1:2 in der Verlängerung: 0 Punkte, Tore 1:2 – Berg vorn', { score: [1, 1], overtime: [1, 0] }],
     ['Nichtantritt mit der Wertung 0:2: 0 Punkte, Tore 0:2 (Süd gesamt 6 Punkte, 0) – Berg vorn', { score: [2, 0], forfeit: 'B' }],
-  ])('@ET-014 %s (C-KO-VERLIERER-NACH-GRUPPENPLATZ)', (_verlauf, suedVerlust) => {
+  ])('@ET-014 %s', (_verlauf, suedVerlust) => {
     expect(dritterNach(suedVerlust)).toMatchObject({ berg: 3, sued: 4 });
   });
 
@@ -251,12 +247,12 @@ describe('@ET-014 Ein verlorenes K.-o.-Spiel zählt mit seinem Ergebnis vor dem 
 
   // Dann-Werte je Zeile: „<Punkte> Punkte und die Tore <Tore>“ aus dem Spiel. Süd hat aus der Gruppe 6 Punkte, 5:3 Tore, 3 Spiele;
   // Je Spiel (Durchschnitt über 4 Spiele): Punkte (6 + P) / 4, Tore (5 + gf) / 4, Tordifferenz (2 + gf − ga) / 4.
-  it.fails.each<[string, KoResult, number, number, number]>([
+  it.each<[string, KoResult, number, number, number]>([
     ['1:2 nach der regulären Spielzeit: 0 Punkte, Tore 1:2', { score: [2, 1] }, 0, 1, 2],
     ['nach 1:1 mit 1:2 in der Verlängerung: 0 Punkte, Tore 1:2', { score: [1, 1], overtime: [1, 0] }, 0, 1, 2],
     ['nach 1:1 nach Verlängerung mit 3:4 im Strafstoßschießen: 1 Punkt, Tore 1:1', { score: [1, 1], overtime: [0, 0], penalty: [4, 3] }, 1, 1, 1],
     ['wegen Nichtantritts mit der Wertung 0:2: 0 Punkte, Tore 0:2', { score: [2, 0], forfeit: 'B' }, 0, 0, 2],
-  ])('@ET-014 Werte aus dem Spiel %s (C-KO-VERLIERER-NACH-GRUPPENPLATZ)', (_verlauf, suedVerlust, punkte, toreFuer, toreGegen) => {
+  ])('@ET-014 Werte aus dem Spiel %s', (_verlauf, suedVerlust, punkte, toreFuer, toreGegen) => {
     const t = hallencup({ ko: [bergRemis, semi2(suedVerlust), finaleMitte] });
     const perGame = jeSpiel(t, 'sued');
     expect(perGame.games).toBe(4);
@@ -285,7 +281,7 @@ describe('@ET-015 Verlierer derselben K.-o.-Runde – ein Remis vor dem Strafsto
     expect(placesOf(hallencup({ ko }))).toMatchObject({ sued: 3, berg: 4 });
   });
 
-  it.fails('@ET-015 Werte je Spiel: Süd 1,75 Punkte, Berg 1,50 Punkte (je 4 Spiele); nicht 1,50 wie bei „Niederlage ohne Punkt“ (C-KO-VERLIERER-NACH-GRUPPENPLATZ)', () => {
+  it('@ET-015 Werte je Spiel: Süd 1,75 Punkte, Berg 1,50 Punkte (je 4 Spiele); nicht 1,50 wie bei „Niederlage ohne Punkt“', () => {
     const t = hallencup({ ko });
     expect(jeSpiel(t, 'sued').games).toBe(4);
     expect(jeSpiel(t, 'sued').points).toBeCloseTo(1.75, 2);
@@ -293,8 +289,7 @@ describe('@ET-015 Verlierer derselben K.-o.-Runde – ein Remis vor dem Strafsto
     expect(jeSpiel(t, 'berg').points).toBeCloseTo(1.5, 2);
   });
 
-  // ROT: Herkunft „Verlierer Halbfinale“ fehlt im heutigen Weg (Gruppenplatz), siehe @ET-011.
-  it.fails('@ET-015 beide Verlierer tragen die Herkunft „Verlierer Halbfinale“ (C-KO-VERLIERER-NACH-GRUPPENPLATZ)', () => {
+  it('@ET-015 beide Verlierer tragen die Herkunft „Verlierer Halbfinale“', () => {
     expect(rowOf(hallencup({ ko }), 'sued').origin).toEqual({ kind: 'koRound', round: 'semi' });
   });
 });
@@ -310,10 +305,7 @@ describe('@EK-051 Eine Korrektur ohne neuen Sieger ordnet die Ausgeschiedenen im
     ko: [semi1(hf1, 'nord', 'mitte'), semi2({ score: [4, 2] }, 'west', 'sued'), finale({ score: [1, 0] }, 'nord', 'west')],
   });
 
-  // ROT: der heutige Weg kennt keine Wertung je Spiel für K.-o.-Verlierer; vorher steht Süd vor Mitte (Reihenfolge der Teams),
-  // erwartet ist Mitte vor Süd (Tordifferenz je Spiel −1,00 gegen −1,50). Nach der Korrektur auf 5:1 erwartet das Gherkin Süd vor Mitte.
-  // Befund C-KO-VERLIERER-NACH-GRUPPENPLATZ (A-19b).
-  it.fails('@EK-051 Mitte (verlor 1:2) steht vor Süd (verlor 2:4); nach der Korrektur von Halbfinale 1 auf 5:1 führt der Endstand Süd vor Mitte (C-KO-VERLIERER-NACH-GRUPPENPLATZ)', () => {
+  it('@EK-051 Mitte (verlor 1:2) steht vor Süd (verlor 2:4); nach der Korrektur von Halbfinale 1 auf 5:1 führt der Endstand Süd vor Mitte', () => {
     const vorher = placesOf(turnier({ score: [2, 1] }));
     expect(vorher.mitte).toBeLessThan(vorher.sued ?? 0);
     const nachher = placesOf(turnier({ score: [5, 1] }));
@@ -327,9 +319,7 @@ describe('@EK-051 Eine Korrektur ohne neuen Sieger ordnet die Ausgeschiedenen im
 });
 
 describe('Abnahme hf-xos.5: Endstand mit Finalrunde ist fest, wenn alles entschieden ist', () => {
-  // ROT: `legacyStandings` liefert für Gruppen mit Finalrunde immer `provisional` (legacy.ts, Schnitt N); der Abschluss
-  // blockt deshalb mit PROVISIONAL (finishPreparation.ts, Befund C-FINALRUNDE-NICHT-ABSCHLIESSBAR, Bündel 6).
-  it.fails('Abnahme hf-xos.5 (kein Szenario im Record, ET-042 nennt nur „vorläufig vor dem Abschluss“): alle Spiele des Hallencup Nord entschieden → Zustand complete, jedes der 8 Teams genau einmal (C-FINALRUNDE-NICHT-ABSCHLIESSBAR)', () => {
+  it('Abnahme hf-xos.5 (kein Szenario im Record, ET-042 nennt nur „vorläufig vor dem Abschluss“): alle Spiele des Hallencup Nord entschieden → Zustand complete, jedes der 8 Teams genau einmal', () => {
     const result = computeFinalStandings(hallencup({ ko: [...RECORD_KO] }));
     expect(result.ranking).toHaveLength(8);
     expect(result.state).toBe('complete');

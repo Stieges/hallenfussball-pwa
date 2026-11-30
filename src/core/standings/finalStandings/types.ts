@@ -20,7 +20,12 @@ export type PlaceOrigin =
   /** Nur im vorläufigen Endstand: Platzierungsspiel noch offen. */
   | { kind: 'open'; finalType?: FinalType };
 
-/** Werte je Spiel (Ausgeschiedene derselben K.-o.-Runde, Teil F). */
+/**
+ * Werte je Spiel (Ausgeschiedene derselben K.-o.-Runde, Teil F). Es sind Durchschnitte, keine Summen: `points`, `goalDiff` und
+ * `goals` sind durch `games` geteilt (Entscheidung Product Owner 30.11.2026; Form laut Gleichlauf-Datei
+ * `__fixtures__/final-standings-shapes.json`, dort goals 1,25 bei games 4). Verglichen wird exakt über Summen, nie über
+ * diese gerundeten Werte (`koLosers.ts`).
+ */
 export interface PerGameValues {
   points: number;
   goalDiff: number;
