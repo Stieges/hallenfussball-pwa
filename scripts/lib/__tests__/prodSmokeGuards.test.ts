@@ -89,6 +89,18 @@ describe('Spec des Produktions-Rauchtests', () => {
     expect(zuschauer).toContain('toBeGreaterThanOrEqual(1)');
   });
 
+  it('@RT-001 @RT-002 das Cockpit gilt als geladen über die sichtbare Tafel, nie über ein scoreboard-state-Sichtbarkeitsprüfung mit .first()', () => {
+    expect(spec).not.toMatch(/getByTestId\('scoreboard-state'\)[^;]*\.first\(\)/);
+    expect(spec).not.toMatch(/\.or\(page\.getByTestId\('scoreboard-state'\)\)/);
+    expect(spec).not.toMatch(/scoreboard-state'\)\)\.toBeVisible/);
+    expect(spec).toContain("getByTestId('scoreboard-state')).toBeAttached()");
+    expect(spec).toContain("expect(page.getByTestId('scoreboard')).toBeVisible");
+  });
+
+  it('@RT-005 der Name des Test-Blocks sagt nicht „übersprungen“, obwohl getestet wird', () => {
+    expect(spec).toContain("test.describe('Rauchtest Produktion', ");
+  });
+
   it('@RT-001 der Kurzlauf legt nichts an: kein schedule, keine Anlage- und Anpfiff-Schritte im Kurzlauf', () => {
     const kurz = spec.slice(spec.indexOf('@RT-001 @RT-002'), spec.indexOf('@RT-003 Volllauf'));
     expect(kurz).not.toMatch(/turnierAnlegen|match-start-button'\)\.click|tippeTor|abpfiffHalten|loeschenWennMoeglich/);

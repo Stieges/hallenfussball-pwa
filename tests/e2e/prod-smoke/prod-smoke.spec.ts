@@ -170,7 +170,7 @@ async function pruefeZuschauer(browser: Browser, code: string, titel: string, er
   try {
     const seite = await zuschauer.newPage();
     await seite.goto(`/#/live/${code}`);
-    await expect(seite.getByText(titel).first()).toBeVisible({ timeout: 30_000 });
+    await expect(seite.getByText(titel).filter({ visible: true }).first()).toBeVisible({ timeout: 30_000 });
     // Beleg, dass die Sperre greift: die App schickt die Zählung noch auf diesem Weg und der Aufruf wurde abgefangen.
     await expect.poll(() => zaehlung.abgefangen(), {
       message: 'Zähl-Aufruf nicht abgefangen: heißt die Server-Funktion noch count_public_view?', timeout: 15_000,
@@ -185,6 +185,17 @@ async function pruefeZuschauer(browser: Browser, code: string, titel: string, er
   } finally {
     await zuschauer.close();
   }
+}
+
+/**
+ * Das Cockpit ist geladen, auch wenn das Spiel noch nicht angepfiffen ist (Dauer-Turnier). `scoreboard` ist die Tafel
+ * (ScoreboardArea.tsx testId="scoreboard"), `scoreboard-state` das Zustandsfeld (Scoreboard.tsx, ein aria-live-Element, ohne Anpfiff leer
+ * und daher nie „sichtbar“, nur im DOM), `scoreboard-clock` bzw. `scoreboard-empty` der Inhalt der Tafel (Uhr bei einem Spiel, Hinweis ohne Spiel).
+ */
+async function expectCockpitGeladen(page: Page): Promise<void> {
+  await expect(page.getByTestId('scoreboard')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('scoreboard-state')).toBeAttached();
+  await expect(page.getByTestId('scoreboard-clock').or(page.getByTestId('scoreboard-empty'))).toBeVisible();
 }
 
 /** Findet die Karte des dauerhaften Turniers auf der Startseite und liefert seine Kennung. */
@@ -216,7 +227,8 @@ async function findeDauerTurnier(page: Page): Promise<string> {
   return kennung;
 }
 
-test.describe('Rauchtest Produktion (@RT-005 ohne Zugangsdaten übersprungen)', () => {
+test.describe('Rauchtest Produktion', () => {
+  // @RT-005: ohne Zugangsdaten wird übersprungen (nur dann; mit Zugangsdaten läuft der Test wirklich)
   test.skip(EMAIL === '' || PASSWORD === '', '@RT-005 PROD_SMOKE_EMAIL / PROD_SMOKE_PASSWORD fehlen -- Rauchtest übersprungen.');
 
   test('@RT-001 @RT-002 Kurzlauf: Version, Anmelden, Dauer-Turnier im Cockpit, Zuschauer-Link (nur lesen)', async ({ browser, baseURL }) => {
@@ -230,8 +242,7 @@ test.describe('Rauchtest Produktion (@RT-005 ohne Zugangsdaten übersprungen)', 
       const id = await test.step('Dauer-Turnier finden', async () => findeDauerTurnier(page));
       await test.step('Cockpit öffnet ohne Anpfiff', async () => {
         await page.goto(`/#/tournament/${id}/live`);
-        await expect(page.getByTestId('scoreboard-state').or(page.getByTestId('match-start-button'))
-          .or(page.getByTestId('match-pause-button')).or(page.getByTestId('match-resume-button')).first()).toBeVisible({ timeout: 30_000 });
+        await expectCockpitGeladen(page);
       });
       await test.step('Zuschauer-Link zeigt das Turnier ohne Anmeldung', async () => {
         await pruefeZuschauer(browser, await leseZuschauerCode(page, id), DAUER_TITEL);
@@ -266,7 +277,7 @@ test.describe('Rauchtest Produktion (@RT-005 ohne Zugangsdaten übersprungen)', 
         await expect(page.getByTestId('match-pause-button')).toBeVisible({ timeout: 20_000 });
         await tippeTor(page, 'home');
         await abpfiffHalten(page);
-        await expect(page.getByTestId('match-start-button').or(page.getByTestId('scoreboard-state')).first()).toBeVisible({ timeout: 20_000 });
+        await expect(page.getByTestId('scoreboard')).toBeVisible({ timeout: 20_000 });
       });
 
       await test.step('Zuschauer-Link (ohne Anmeldung) zeigt das Turnier und genau 1:0', async () => {
