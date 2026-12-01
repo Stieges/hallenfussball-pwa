@@ -63,4 +63,37 @@ describe('Workflow des Produktions-Rauchtests', () => {
     expect(skript).toContain(`-gt ${schluessel}`);
     expect(skript).toContain(ABGELAUFEN_MELDUNG);
   });
+
+  it('@RT-004 Hand-Start ist standardmäßig der Kurzlauf; „voll“ ist als Ausnahme beschrieben', () => {
+    const eingabe = workflow.slice(workflow.indexOf('mode:'), workflow.indexOf('base_url:'));
+    expect(eingabe).toContain("default: 'kurz'");
+    expect(eingabe).not.toContain("default: 'voll'");
+    expect(eingabe).toContain('ausdrücklichen Zuruf');
+  });
+});
+
+describe('Spec des Produktions-Rauchtests', () => {
+  const spec = readFileSync(path.join(__dirname, '..', '..', '..', 'tests', 'e2e', 'prod-smoke', 'prod-smoke.spec.ts'), 'utf8');
+
+  it('@RT-001 die Zuschauer-Zählung wird im Zuschauer-Kontext vor dem Öffnen abgefangen (Kurz- und Volllauf)', () => {
+    const zuschauer = spec.slice(spec.indexOf('async function pruefeZuschauer'));
+    expect(spec).toContain("route('**/rest/v1/rpc/count_public_view'");
+    expect(zuschauer.indexOf('sperreZuschauerZaehlung(zuschauer)')).toBeGreaterThan(-1);
+    expect(zuschauer.indexOf('sperreZuschauerZaehlung(zuschauer)')).toBeLessThan(zuschauer.indexOf('seite.goto'));
+  });
+
+  it('@RT-001 der Kurzlauf legt nichts an: kein schedule, keine Anlage- und Anpfiff-Schritte im Kurzlauf', () => {
+    const kurz = spec.slice(spec.indexOf('@RT-001 @RT-002'), spec.indexOf('@RT-003 Volllauf'));
+    expect(kurz).not.toMatch(/turnierAnlegen|match-start-button'\)\.click|tippeTor|abpfiffHalten|loeschenWennMoeglich/);
+  });
+
+  it('@RT-001 Wartezeiten wirken: kein isVisible mit timeout (wird von Playwright ignoriert)', () => {
+    expect(spec).not.toMatch(/isVisible\(\{\s*timeout/);
+  });
+
+  it('@RT-001 das Dauer-Turnier wird per exaktem Titel gesucht, nicht per Teiltext', () => {
+    expect(spec).toContain('getByText(DAUER_TITEL, { exact: true })');
+    expect(spec).not.toMatch(/hasText:\s*DAUER_TITEL/);
+    expect(spec).toContain('mehr als ein Dauer-Turnier');
+  });
 });

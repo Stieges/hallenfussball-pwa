@@ -15,9 +15,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'Lauf: voll (Wegwerf-Turnier) oder kurz (nur lesen)'
+        description: 'Lauf: kurz (nur lesen, Standard) oder voll. ACHTUNG: voll legt ein Wegwerf-Turnier in der Produktion an und ist nur auf ausdrücklichen Zuruf zu wählen'
         required: false
-        default: 'voll'
+        default: 'kurz'
         type: choice
         options: [voll, kurz]
       base_url:

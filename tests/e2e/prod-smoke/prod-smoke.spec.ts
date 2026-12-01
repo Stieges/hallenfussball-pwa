@@ -12,7 +12,7 @@
  * Aufräumen im Volllauf: „Turnier löschen“ ist ein Weich-Löschen und nach dem ersten Anpfiff gar nicht mehr angeboten (@LZ-003).
  * Die Turnier-Kennung steht immer in der Ausgabe (auch bei Fehlschlag).
  */
-import { test, expect, type Browser, type Page, type BrowserContext } from '@playwright/test';
+import { test, expect, type Browser, type Page, type BrowserContext, type Locator } from '@playwright/test';
 import { t } from '../helpers/i18n';
 import { tippeTor } from '../helpers/cockpitNeu';
 import { abpfiffHalten } from '../helpers/abpfiff';
@@ -32,6 +32,23 @@ async function setzeEinwilligung(context: BrowserContext): Promise<void> {
   });
 }
 
+/** Wartet wirklich bis `timeout` auf Sichtbarkeit (die Frist von `isVisible` wird ignoriert). */
+async function wirdSichtbar(ort: Locator, timeout: number): Promise<boolean> {
+  return ort.waitFor({ state: 'visible', timeout }).then(() => true, () => false);
+}
+
+/**
+ * Der Zuschauer-Aufruf schreibt sonst eine Zählung in die Produktion (`count_public_view`, @RZ-026). Die Antwort 204 ohne Inhalt
+ * verträgt der Aufrufer (er wertet das Ergebnis des POST nicht aus, siehe publicViewCount.ts). Zählt, was ankam und was abgefangen wurde.
+ */
+async function sperreZuschauerZaehlung(context: BrowserContext): Promise<{ gesehen: () => number; abgefangen: () => number }> {
+  let gesehen = 0;
+  let abgefangen = 0;
+  context.on('request', (r) => { if (r.url().includes('/rest/v1/rpc/count_public_view')) { gesehen += 1; } });
+  await context.route('**/rest/v1/rpc/count_public_view', (route) => { abgefangen += 1; return route.fulfill({ status: 204, body: '' }); });
+  return { gesehen: () => gesehen, abgefangen: () => abgefangen };
+}
+
 /** Eines der Bündel, die index.html einbindet oder vorlädt, trägt die Version (Sentry-Release `hallenfussball-pwa@<8 Zeichen>`). */
 async function ausgelieferteVersion(page: Page): Promise<string | null> {
   const html = await (await page.request.get('/')).text();
@@ -48,9 +65,9 @@ async function anmelden(page: Page): Promise<void> {
   await page.goto('/#/');
   await page.waitForLoadState('networkidle');
   const email = page.locator('[data-testid="login-email-input"]');
-  if (!(await email.isVisible({ timeout: 1000 }).catch(() => false))) {
+  if (!(await wirdSichtbar(email, 1000))) {
     const handy = page.locator('[data-testid="auth-mobile-button"]');
-    if (await handy.isVisible({ timeout: 2000 }).catch(() => false)) {
+    if (await wirdSichtbar(handy, 2000)) {
       await handy.click({ force: true });
       await page.locator('[data-testid="bottomsheet-login"]').click();
     } else {
@@ -108,7 +125,7 @@ async function loeschenWennMoeglich(page: Page, id: string): Promise<boolean> {
   await page.goto(`/#/tournament/${id}/admin/danger-zone`);
   await page.waitForLoadState('networkidle');
   const knopf = page.locator('[data-testid="danger-zone-delete"]');
-  if (!(await knopf.isVisible({ timeout: 10_000 }).catch(() => false))) { return false; }
+  if (!(await wirdSichtbar(knopf, 10_000))) { return false; }
   await knopf.click();
   const eingabe = page.getByRole('dialog').locator('input[type="text"]');
   const wort = await eingabe.getAttribute('placeholder');
@@ -148,10 +165,13 @@ async function leseZuschauerCode(page: Page, turnierId: string): Promise<string>
 async function pruefeZuschauer(browser: Browser, code: string, titel: string, ergebnis?: string): Promise<void> {
   const zuschauer = await browser.newContext();
   await setzeEinwilligung(zuschauer);
+  const zaehlung = await sperreZuschauerZaehlung(zuschauer);
   try {
     const seite = await zuschauer.newPage();
     await seite.goto(`/#/live/${code}`);
     await expect(seite.getByText(titel).first()).toBeVisible({ timeout: 30_000 });
+    // Kein Zähl-Aufruf darf das Netz erreichen: jeder gesehene Aufruf wurde vom Abfangen beantwortet.
+    expect(zaehlung.gesehen(), 'Zähl-Aufrufe der Zuschauer-Seite, die nicht abgefangen wurden').toBe(zaehlung.abgefangen());
     if (ergebnis !== undefined) {
       // Ergebnis-Knopf der Spielkarte (match-circle-<id>), beendet, genau "1:0" -- keine Uhrzeit kann das treffen.
       const kreis = seite.locator('[data-testid^="match-circle-"][data-match-status="finished"]');
@@ -167,14 +187,24 @@ async function findeDauerTurnier(page: Page): Promise<string> {
   await page.goto('/#/');
   await page.waitForLoadState('networkidle');
   await expect(page.locator('[data-testid="auth-avatar-button"]')).toBeVisible({ timeout: 30_000 });
-  const karte = page.locator('[data-testid^="tournament-card-"]', { hasText: DAUER_TITEL }).first();
-  if (!(await karte.isVisible({ timeout: 5000 }).catch(() => false))) {
+  // Exakter Titelvergleich: nur Karten, deren Titel genau DAUER_TITEL lautet (nicht "ZZ-Rauchtest-Dauer 2" o. ä.).
+  const karten = page.locator('[data-testid^="tournament-card-"]').filter({ has: page.getByText(DAUER_TITEL, { exact: true }) });
+  if (!(await wirdSichtbar(karten.first(), 5000))) {
     // eingeklappte Abschnitte öffnen
     const zu = page.locator('[data-testid^="section-"] [aria-expanded="false"]');
     for (let i = 0; i < await zu.count(); i++) { await zu.nth(i).click().catch(() => undefined); }
   }
-  if (!(await karte.isVisible({ timeout: 10_000 }).catch(() => false))) {
+  if (!(await wirdSichtbar(karten.first(), 10_000))) {
     throw new Error(`Das Dauer-Turnier "${DAUER_TITEL}" fehlt im Testkonto. Einmal anlegen und festlegen (Checkliste Daniel, Abschnitt Rauchtest).`);
+  }
+  if (await karten.count() > 1) {
+    throw new Error(`Es gibt mehr als ein Dauer-Turnier "${DAUER_TITEL}" im Testkonto (${await karten.count()} Karten). Nur eines darf stehen.`);
+  }
+  const karte = karten.first();
+  // Besitz: die Karte zeigt ein Rollen-Etikett (tournament-role-<id>) nur, wenn das Konto NICHT Eigentümer ist (TournamentCard: showRole).
+  // Fehlt das Etikett, ist das Konto Eigentümer (oder die Rolle ist unbekannt) – mehr zeigt die Oberfläche ohne Schreibzugriff nicht.
+  if (await karte.locator('[data-testid^="tournament-role-"]').count() > 0) {
+    throw new Error(`Das Dauer-Turnier "${DAUER_TITEL}" gehört nicht dem angemeldeten Testkonto (Rollen-Etikett auf der Karte).`);
   }
   const kennung = /^tournament-card-(.+)$/.exec(await karte.getAttribute('data-testid') ?? '')?.[1];
   if (!kennung) { throw new Error('Kennung des Dauer-Turniers nicht lesbar'); }
