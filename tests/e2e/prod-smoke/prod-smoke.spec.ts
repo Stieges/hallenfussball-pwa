@@ -163,13 +163,18 @@ async function leseZuschauerCode(page: Page, turnierId: string): Promise<string>
 
 /** Zuschauer ohne Anmeldung (frischer Kontext): zeigt das Turnier; optional genau das Ergebnis eines beendeten Spiels. */
 async function pruefeZuschauer(browser: Browser, code: string, titel: string, ergebnis?: string): Promise<void> {
-  const zuschauer = await browser.newContext();
+  // Service Worker gesperrt: keine Anfrage kann am Abfangen vorbei über einen Service Worker laufen.
+  const zuschauer = await browser.newContext({ serviceWorkers: 'block' });
   await setzeEinwilligung(zuschauer);
   const zaehlung = await sperreZuschauerZaehlung(zuschauer);
   try {
     const seite = await zuschauer.newPage();
     await seite.goto(`/#/live/${code}`);
     await expect(seite.getByText(titel).first()).toBeVisible({ timeout: 30_000 });
+    // Beleg, dass die Sperre greift: die App schickt die Zählung noch auf diesem Weg und der Aufruf wurde abgefangen.
+    await expect.poll(() => zaehlung.abgefangen(), {
+      message: 'Zähl-Aufruf nicht abgefangen: heißt die Server-Funktion noch count_public_view?', timeout: 15_000,
+    }).toBeGreaterThanOrEqual(1);
     // Kein Zähl-Aufruf darf das Netz erreichen: jeder gesehene Aufruf wurde vom Abfangen beantwortet.
     expect(zaehlung.gesehen(), 'Zähl-Aufrufe der Zuschauer-Seite, die nicht abgefangen wurden').toBe(zaehlung.abgefangen());
     if (ergebnis !== undefined) {

@@ -82,6 +82,13 @@ describe('Spec des Produktions-Rauchtests', () => {
     expect(zuschauer.indexOf('sperreZuschauerZaehlung(zuschauer)')).toBeLessThan(zuschauer.indexOf('seite.goto'));
   });
 
+  it('@RT-001 der Zuschauer-Kontext sperrt Service Worker und belegt per Poll, dass mindestens ein Zähl-Aufruf abgefangen wurde', () => {
+    const zuschauer = spec.slice(spec.indexOf('async function pruefeZuschauer'));
+    expect(zuschauer).toContain("browser.newContext({ serviceWorkers: 'block' })");
+    expect(zuschauer).toContain('expect.poll(() => zaehlung.abgefangen()');
+    expect(zuschauer).toContain('toBeGreaterThanOrEqual(1)');
+  });
+
   it('@RT-001 der Kurzlauf legt nichts an: kein schedule, keine Anlage- und Anpfiff-Schritte im Kurzlauf', () => {
     const kurz = spec.slice(spec.indexOf('@RT-001 @RT-002'), spec.indexOf('@RT-003 Volllauf'));
     expect(kurz).not.toMatch(/turnierAnlegen|match-start-button'\)\.click|tippeTor|abpfiffHalten|loeschenWennMoeglich/);
