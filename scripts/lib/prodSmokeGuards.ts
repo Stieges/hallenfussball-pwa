@@ -2,10 +2,10 @@
  * Schutzriegel des Produktions-Rauchtests (@RT-007, @RT-008). Reine Funktionen, damit sie ohne Browser prüfbar sind.
  */
 
-/** Letzter Tag, an dem E2E gegen die Produktion erlaubt ist (Freigabe Daniel 2026-10-22). */
-export const FREIGABE_BIS_UTC = '2026-11-15';
+/** Letzter Tag, an dem E2E gegen die Produktion erlaubt ist (Freigabe Daniel 2026-10-22, verlängert am 2026-11-30). */
+export const FREIGABE_BIS_UTC = '2027-01-31';
 
-export const ABGELAUFEN_MELDUNG = 'Rauchtest gegen Produktion abgelaufen (Freigabe bis 15.11.)';
+export const ABGELAUFEN_MELDUNG = 'Rauchtest gegen Produktion abgelaufen (Freigabe bis 31.01.2027)';
 
 /** Die Produktion und ihre Vercel-Vorschau-Adressen; nur dorthin gehen Zugangsdaten. */
 const ERLAUBTE_ADRESSE = /^https:\/\/hallenfussball-pwa(-[a-z0-9-]+)?\.vercel\.app\/?$/;
