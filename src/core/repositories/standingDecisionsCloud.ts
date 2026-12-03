@@ -35,7 +35,7 @@ async function writeConfigField(
     throw new OptimisticLockError(CONFLICT);
   }
   const current = row.config !== null && typeof row.config === 'object' && !Array.isArray(row.config) ? row.config : {};
-  const config = { ...current, [field]: value } as unknown as Json;
+  const config = { ...current, [field]: value } as unknown as NonNullable<Json>;
   // Eine Zeile ohne Version (`version IS NULL`, etwa vom Seed des Durchstichs) gilt als Version 0; `.eq('version', 0)` träfe sie nie.
   const target = client.from('tournaments')
     .update({ config, version: expectedVersion + 1, updated_at: new Date().toISOString() })
