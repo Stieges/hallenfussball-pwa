@@ -7,8 +7,7 @@
  *  - der Rückweg nennt jedes Objekt, das die Migration anlegt,
  *  - die zwei Hilfen in match_engine sind aus den Zählungen der Engine-Assertionen ausgenommen (52/51/52), die neue Assertion
  *    steht in SQL-Datei, Namensliste und Zuordnung des Drift-Checks,
- *  - PENDING-LIVE nennt die Migration, bis sie im DB-Fenster eingespielt ist (dann entfernt der Controller die Zeile und passt den
- *    letzten Test an, wie bei 20261110_006).
+ *  - PENDING-LIVE nennt die Migration nicht mehr: sie ist am 03.12.2026 eingespielt (sonst ließe der Drift-Check die Assertion aus).
  * Nichts wird hier eingespielt.
  */
 import { describe, it, expect } from 'vitest';
@@ -77,9 +76,9 @@ describe('B2 Rechte-Assertionen, Drift-Check und PENDING-LIVE', () => {
     expect(drift).toContain(`    ${MIGRATION_NAME})\n      echo "${ASSERTION}"`);
   });
 
-  it('PENDING-LIVE nennt die Migration (bis zum Einspielen im DB-Fenster)', () => {
+  it('keine PENDING-LIVE-Zeile: 20261130_001 ist live (eingespielt 03.12.2026) – sonst ließe der Drift-Check die Assertion aus', () => {
     const lines = text('supabase/migrations/PENDING-LIVE.txt').split('\n').map((l) => l.replace(/#.*/, '').trim()).filter(Boolean);
-    expect(lines.filter((l) => l.startsWith(`${MIGRATION_NAME} `))).toHaveLength(1);
+    expect(lines.filter((l) => l.startsWith(`${MIGRATION_NAME} `))).toHaveLength(0);
   });
 
   it('der Workflow ko-weiterrueck.yml läuft bei Migrationen, dem Skript, den Spiel-Engine-Pfaden und der Gleichlauf-Fixture', () => {
