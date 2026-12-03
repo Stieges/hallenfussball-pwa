@@ -812,10 +812,10 @@ export function mapTournamentToSupabase(
     group_phase_break: tournament.groupPhaseBreakDuration ?? null,
     final_round_duration: tournament.finalRoundGameDuration ?? null,
     final_round_break: tournament.finalRoundBreakDuration ?? null,
-    point_system: tournament.pointSystem as unknown as Json,
+    point_system: tournament.pointSystem as unknown as NonNullable<Json>,
     finals_config: (tournament.finalsConfig ?? null) as unknown as Json,
     referee_config: (tournament.refereeConfig ?? null) as unknown as Json,
-    config: config as unknown as Json,
+    config: config as unknown as NonNullable<Json>,
     deleted_at: tournament.deletedAt ?? null,
     version: tournament.version ?? 1, // BP-1 C-TURNIER-VERSION-NULL: nie eine Zeile ohne Version (Backfill + NOT NULL: DB-Fenster)
   };

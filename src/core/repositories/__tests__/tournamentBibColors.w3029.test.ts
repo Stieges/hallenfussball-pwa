@@ -18,7 +18,7 @@ const ORANGE = '#FF6600';
 const hallencup = (extra: Partial<Tournament>): Tournament => ({ ...mapTournamentFromSupabase(createTournamentRow({ id: testUuid(901) }), [], []), ...extra });
 const rundreise = (t: Tournament): Tournament => {
   const { tournamentRow } = mapTournamentToSupabase(t, 'owner-1');
-  return mapTournamentFromSupabase({ ...createTournamentRow({ id: t.id }), config: tournamentRow.config ?? null }, [], []);
+  return mapTournamentFromSupabase({ ...createTournamentRow({ id: t.id }), config: tournamentRow.config ?? {} }, [], []);
 };
 const ausConfig = (config: object): Tournament => mapTournamentFromSupabase({ ...createTournamentRow({ id: testUuid(902) }), config: config as never }, [], []);
 

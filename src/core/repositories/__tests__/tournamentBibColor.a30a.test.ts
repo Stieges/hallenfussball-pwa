@@ -26,7 +26,7 @@ function hallencup(bibColor?: string): Tournament {
 /** Speichern (Mapper → Zeile) und aus der Cloud laden (Zeile → Mapper), wie ein zweites Gerät. */
 function rundreise(t: Tournament): Tournament {
   const { tournamentRow } = mapTournamentToSupabase(t, 'owner-1');
-  return mapTournamentFromSupabase({ ...createTournamentRow({ id: t.id }), config: tournamentRow.config ?? null }, [], []);
+  return mapTournamentFromSupabase({ ...createTournamentRow({ id: t.id }), config: tournamentRow.config ?? {} }, [], []);
 }
 
 const teams = [
