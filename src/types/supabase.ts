@@ -2321,7 +2321,10 @@ export type Database = {
         Args: { p_key: string }
         Returns: Json
       }
-      gathering_screen_new_key: { Args: never; Returns: string }
+      gathering_screen_new_key: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       gathering_screen_reason: {
         Args: { p_gathering_id: string; p_tournament_id: string }
         Returns: string
@@ -2335,7 +2338,7 @@ export type Database = {
         Returns: {
           change_revision: number
           completed_at: string | null
-          config: Json
+          config: NonNullable<Json>
           created_at: string | null
           date: string
           deleted_at: string | null
@@ -2359,7 +2362,7 @@ export type Database = {
           number_of_groups: number | null
           number_of_teams: number
           owner_id: string
-          point_system: Json
+          point_system: NonNullable<Json>
           referee_config: Json | null
           share_code: string | null
           share_code_created_at: string | null
@@ -2397,8 +2400,11 @@ export type Database = {
           title: string
         }[]
       }
-      generate_helper_code: { Args: never; Returns: string }
-      generate_share_code: { Args: never; Returns: string }
+      generate_helper_code: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      generate_share_code: { Args: Record<PropertyKey, never>; Returns: string }
       hall_checked_fields: {
         Args: { p_fields: number[]; p_tournament_id: string }
         Returns: number[]
@@ -2428,7 +2434,10 @@ export type Database = {
         Args: { p_name: string; p_op: string }
         Returns: boolean
       }
-      hall_sound_purge_ended: { Args: never; Returns: number }
+      hall_sound_purge_ended: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       hall_sound_settings_set: {
         Args: {
           p_end_custom_path: string
@@ -2512,7 +2521,7 @@ export type Database = {
         Returns: boolean
       }
       is_reading_member: { Args: { p_tournament_id: string }; Returns: boolean }
-      is_real_account: { Args: never; Returns: boolean }
+      is_real_account: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_tournament_admin: {
         Args: { p_tournament_id: string }
         Returns: boolean
@@ -2691,7 +2700,7 @@ export type Database = {
         Args: { p_open_requests?: string; p_tournament_id: string }
         Returns: Json
       }
-      server_time: { Args: never; Returns: Json }
+      server_time: { Args: Record<PropertyKey, never>; Returns: Json }
       set_gathering_on_screen: {
         Args: { p_on: boolean; p_tournament_id: string }
         Returns: Json
