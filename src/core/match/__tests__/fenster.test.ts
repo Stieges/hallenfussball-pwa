@@ -7,7 +7,8 @@ import { describe, expect, it } from 'vitest';
 import { initialState } from '../applyEvent';
 import { continueLog } from '../reduceMatch';
 import type { EngineEvent, MatchContext, MatchRules } from '../types';
-import { rueckgaengigOffen, vorigesSpielOffen, wiederherstellenOffen, zuletztErfasst, type FeldSpiel } from '../fenster';
+import type { NextCandidate } from '../../models/nextMatch';
+import { rueckgaengigOffen, vorigesSpielOffen, wiederherstellenOffen, zuletztErfasst } from '../fenster';
 import { ZEIT } from '../zeitfenster';
 
 const s = (sekunden: number): number => sekunden * 1000;
@@ -33,7 +34,7 @@ describe('@AE-062 Jedes Ereignis hat sein eigenes 45-Sekunden-Fenster', () => {
   const rueckgaengigLinks = T0 + s(20);
 
   it.each([['„Rückgängig“'], ['Strg+Z']])(
-    '@AE-062 Aktion %s beim Foul links: das Foul rechts behält sein Rückgängig bis einschließlich 45 Sekunden nach seiner Erfassung',
+    '@AE-062 Aktion %s (Regel-Ebene: Taste erst PR-10, beide Zeilen prüfen dieselbe Regel) beim Foul links: das Foul rechts behält sein Rückgängig bis einschließlich 45 Sekunden nach seiner Erfassung',
     () => {
       expect(rueckgaengigOffen(foulRechts, foulRechts + s(45))).toBe(true);
       expect(rueckgaengigOffen(foulRechts, foulRechts + s(46))).toBe(false);
@@ -135,20 +136,57 @@ describe('@AE-064 „Neuestes“ heißt zuletzt erfasst, nicht größte Minute',
 });
 
 describe('@AE-059 Die Frist für Änderungen ohne Grund endet mit dem Abpfiff des nächsten Spiels auf demselben Feld', () => {
-  const spiel6: FeldSpiel = { nummer: 6, feld: 1, abgepfiffen: true };
+  const OFFEN: NextCandidate['slotA'] = { kind: 'pending', source: { kind: 'groupRank', group: 'A', rank: 1 } };
+  const UM = (minuten: number): Date => new Date(T0 + minuten * 60_000);
+  /** Spiel mit Nummer, Feld, Anstoß (Minuten nach T0) und Status; Runde 1. */
+  const spielAm = (matchNumber: number, field: number, minuten: number, matchStatus: NextCandidate['matchStatus']): NextCandidate => ({
+    id: `spiel-${matchNumber}`,
+    field,
+    round: 1,
+    slot: undefined,
+    matchNumber,
+    scheduledTime: UM(minuten),
+    matchStatus,
+    slotA: OFFEN,
+    slotB: OFFEN,
+  });
+  const spiel6 = spielAm(6, 1, 0, 'finished');
 
   it.each([
-    ['zwischen dem Abpfiff von Spiel 6 und dem Anpfiff von Spiel 8 auf Feld 1', [spiel6, { nummer: 8, feld: 1, abgepfiffen: false }], false, true],
-    ['Spiel 8 läuft auf Feld 1', [spiel6, { nummer: 8, feld: 1, abgepfiffen: false }], false, true],
-    ['Spiel 8 auf Feld 1 ist abgepfiffen', [spiel6, { nummer: 8, feld: 1, abgepfiffen: true }], false, false],
-    ['auf Feld 2 läuft Spiel 7, auf Feld 1 noch nichts', [spiel6, { nummer: 7, feld: 2, abgepfiffen: false }], false, true],
-    ['Spiel 6 war das letzte Spiel des Turniers', [spiel6], false, true],
-  ] as Array<[string, FeldSpiel[], boolean, boolean]>)('@AE-059 Lage „%s“', (_lage, spiele, abgeschlossen, ohneGrund) => {
-    expect(vorigesSpielOffen(spiel6, spiele, abgeschlossen)).toBe(ohneGrund);
+    ['Z1 zwischen dem Abpfiff von Spiel 6 und dem Anpfiff von Spiel 8 auf Feld 1 (Spiel 8 angesetzt)', [spiel6, spielAm(8, 1, 20, 'scheduled')], true],
+    ['Z2 Spiel 8 läuft auf Feld 1', [spiel6, spielAm(8, 1, 20, 'running')], true],
+    ['Z3 Spiel 8 auf Feld 1 ist abgepfiffen', [spiel6, spielAm(8, 1, 20, 'finished')], false],
+    ['Z4 auf Feld 2 läuft Spiel 7, auf Feld 1 noch nichts (Spiel 7 auf Feld 2 zählt nicht)', [spiel6, spielAm(7, 2, 10, 'finished')], true],
+    ['Z5 Spiel 6 war das letzte Spiel des Turniers', [spiel6], true],
+  ] as Array<[string, NextCandidate[], boolean]>)('@AE-059 Zeile %s -> ohne Grund: %s', (_lage, spiele, ohneGrund) => {
+    expect(vorigesSpielOffen(spiel6, spiele, false)).toBe(ohneGrund);
+  });
+
+  it('@AE-059 Zeile 1 gegen Zeile 2: nur der Status des nächsten Spiels entscheidet nicht, solange es nicht abgepfiffen ist (angesetzt und laufend gleich)', () => {
+    expect(vorigesSpielOffen(spiel6, [spiel6, spielAm(8, 1, 20, 'scheduled')], false)).toBe(vorigesSpielOffen(spiel6, [spiel6, spielAm(8, 1, 20, 'running')], false));
+  });
+
+  it('@AE-059 Gegenbeispiel umgeplant: Spiel 9 liegt per Uhrzeit vor Spiel 8 auf Feld 1 – die Frist endet mit dem Abpfiff von Spiel 9, nicht von Spiel 8', () => {
+    const spiele = [spiel6, spielAm(8, 1, 40, 'scheduled'), spielAm(9, 1, 20, 'finished')];
+    expect(vorigesSpielOffen(spiel6, spiele, false)).toBe(false);
+  });
+
+  it('@AE-059 Gegenbeispiel umgeplant, andersherum: Spiel 8 (Nummer) ist abgepfiffen, liegt aber nach Spiel 9 – das nächste ist Spiel 9, die Frist bleibt offen', () => {
+    const spiele = [spiel6, spielAm(8, 1, 40, 'finished'), spielAm(9, 1, 20, 'scheduled')];
+    expect(vorigesSpielOffen(spiel6, spiele, false)).toBe(true);
+  });
+
+  it('@AE-059 Gegenbeispiel ausgefallenes Folgespiel: Spiel 8 ist ausgefallen (nie abgepfiffen), Spiel 10 auf demselben Feld ist abgepfiffen – die Frist ist zu', () => {
+    const spiele = [spiel6, spielAm(8, 1, 20, 'skipped'), spielAm(10, 1, 40, 'finished')];
+    expect(vorigesSpielOffen(spiel6, spiele, false)).toBe(false);
+  });
+
+  it('@AE-059 Gegenbeispiel ausgefallenes Folgespiel: ist nur Spiel 8 ausgefallen und kein weiteres Spiel folgt, gilt die Frist wie beim letzten Spiel bis zum Abschluss', () => {
+    expect(vorigesSpielOffen(spiel6, [spiel6, spielAm(8, 1, 20, 'skipped')], false)).toBe(true);
   });
 
   it('@AE-059 Feld 2 zählt nicht: ein abgepfiffenes Spiel 7 auf Feld 2 beendet die Frist von Spiel 6 auf Feld 1 nicht', () => {
-    expect(vorigesSpielOffen(spiel6, [spiel6, { nummer: 7, feld: 2, abgepfiffen: true }], false)).toBe(true);
+    expect(vorigesSpielOffen(spiel6, [spiel6, spielAm(7, 2, 10, 'finished')], false)).toBe(true);
   });
 
   it('@AE-059 letztes Spiel des Turniers: bis zum Abschluss, danach nicht mehr', () => {

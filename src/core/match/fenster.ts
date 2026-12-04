@@ -8,6 +8,7 @@
  * - `abpfiffRueckgaengigAngebot` (@AP-015): ob das Cockpit nach dem Abpfiff „Rückgängig“ anbietet.
  * - `zuletztErfasst` (@AE-064): „neuestes“ heißt zuletzt erfasst, nicht größte Minute.
  */
+import { playOrderCompare, type NextCandidate } from '../models/nextMatch';
 import { ZEIT } from './zeitfenster';
 
 /** @AE-024, @AE-062: Rückgängig bis einschließlich 45 Sekunden nach der Erfassung dieses Ereignisses. */
@@ -22,7 +23,12 @@ export interface WiederherstellenLage {
   abgepfiffen: boolean;
 }
 
-/** @AE-027: bis einschließlich 45 Sekunden nach dem Rückgängig, nicht nach der Erfassung; Anpfiff des Folgespiels oder Abpfiff beenden es. */
+/**
+ * @AE-027: bis einschließlich 45 Sekunden nach dem Rückgängig, nicht nach der Erfassung; Anpfiff des Folgespiels oder Abpfiff beenden es.
+ * `abgepfiffen` heißt: das Spiel ist seit dem Rückgängig abgepfiffen. Ein erst nach dem Abpfiff gemachtes Rückgängig
+ * (Turnierleitung, Foul, @AE-030) bekäme sonst ein offenes Fenster, obwohl die Engine das neue Ereignis in `finished`
+ * ablehnt: die Oberfläche verknüpft `wiederherstellenOffen && anbieten(...).ok`.
+ */
 export function wiederherstellenOffen(rueckgaengigAt: number, jetzt: number, lage: WiederherstellenLage): boolean {
   return jetzt - rueckgaengigAt <= ZEIT.rueckgaengigEreignis && !lage.folgespielAngepfiffen && !lage.abgepfiffen;
 }
@@ -50,25 +56,22 @@ export function zuletztErfasst(ereignisse: readonly ErfasstesEreignis[]): Erfass
   return neuestes;
 }
 
-export interface FeldSpiel {
-  nummer: number;
-  feld: number;
-  abgepfiffen: boolean;
-}
-
 /**
  * @AE-059: die Frist für Änderungen ohne Grund am vorigen Spiel endet mit dem Abpfiff des nächsten Spiels
- * auf demselben Feld (nächste höhere Nummer, gleiches Feld); andere Felder zählen nicht. Gibt es kein
- * nächstes Spiel auf dem Feld, gilt die Frist bis zum Abschluss des Turniers.
+ * auf demselben Feld. „Nächstes“ gilt in der Spielreihenfolge des Projekts (`playOrderCompare`: Uhrzeit, Runde,
+ * Slot, Spielnummer; Nummern bleiben beim Verschieben stehen, @SL-049), nicht über die Spielnummer. Ein ausgefallenes
+ * Spiel wird nie abgepfiffen und zählt nicht als nächstes (@SL-117; offene Frage an den Product Owner, ob das für
+ * diese Frist so gewollt ist). Andere Felder zählen nicht. Gibt es kein nächstes Spiel auf dem Feld, gilt die Frist
+ * bis zum Abschluss des Turniers. `spiele` normalisiert `nextCandidateOf`; „abgepfiffen“ heißt `matchStatus: 'finished'`.
  */
-export function vorigesSpielOffen(spiel: FeldSpiel, spiele: readonly FeldSpiel[], turnierAbgeschlossen: boolean): boolean {
+export function vorigesSpielOffen(spiel: NextCandidate, spiele: readonly NextCandidate[], turnierAbgeschlossen: boolean): boolean {
   if (turnierAbgeschlossen) {
     return false;
   }
   const naechstes = spiele
-    .filter((anderes) => anderes.feld === spiel.feld && anderes.nummer > spiel.nummer)
-    .sort((a, b) => a.nummer - b.nummer)[0];
-  return !naechstes?.abgepfiffen;
+    .filter((anderes) => anderes.id !== spiel.id && anderes.field === spiel.field && anderes.matchStatus !== 'skipped' && playOrderCompare(anderes, spiel) > 0)
+    .sort(playOrderCompare)[0];
+  return naechstes?.matchStatus !== 'finished';
 }
 
 export type AbpfiffEnde = 'vonHand' | 'zeitablauf';

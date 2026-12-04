@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { applyEvent, continueLog, initialState, type Actor, type EngineEvent, type MatchContext, type MatchRules, type MatchState } from '../../';
+import { wiederherstellenId } from '../wiederherstellenId';
 import { anbieten, anbietenEreignis, type AnbietenAktion, type AnbietenGrund, type NachtragTyp } from '../anbieten';
 
 const ctx: MatchContext = { matchId: 'm-anbieten', teamAId: 'teamA', teamBId: 'teamB' };
@@ -209,9 +210,34 @@ describe('anbieten – Zellen der Matrix (Engine heute, Plan Abschnitt 4d)', () 
     }
   });
 
-  it('Wiederherstellen übernimmt Rechenzeit, Abschnitt, Team und Angaben (Nummer) des Ziels und trägt die feste ID', () => {
-    const spiel = PHASEN.laeuft();
-    const probe = anbietenEreignis(spiel.state, wiederherstellen('r_g3'), 'helper', spiel.jetzt);
-    expect('ereignis' in probe && probe.ereignis).toMatchObject({ type: 'GOAL', teamId: A, section: 1, clockMs: s(30) });
+  it('@AE-027 Zeile 1: Wiederherstellen stellt das Tor mit seiner Zeit und Nummer her (feste ID, Nummer 7 im Zustand)', () => {
+    const g = ev('GOAL', 10, 1, s(10), { teamId: A, payload: { playerNumber: 7 } });
+    const r = { ...ev('RETRACT', 20, 1, s(20), { targetId: g.id }), id: 'r_nummer' };
+    const start = ev('MATCH_START', 0, 1, null, { payload: { rules: regeln({}) } });
+    const state = continueLog(initialState(ctx), [start, g, r], ctx).state;
+    const probe = anbietenEreignis(state, { art: 'wiederherstellen', rueckgaengigId: 'r_nummer' }, 'helper', T0 + s(30));
+    expect('ereignis' in probe).toBe(true);
+    if (!('ereignis' in probe)) {
+      return;
+    }
+    expect(probe.ereignis.id).toBe(wiederherstellenId('r_nummer'));
+    expect(probe.ereignis.clockMs).toBe(s(10));
+    expect(probe.ereignis.payload.playerNumber).toBe(7);
+    const danach = applyEvent(state, probe.ereignis, ctx);
+    expect(danach.status).toBe('accepted');
+    if (danach.status === 'accepted') {
+      expect(danach.state.details[probe.ereignis.id]?.playerNumber).toBe(7);
+      expect(danach.state.scores[A].regular).toBe(1);
+    }
+  });
+
+  it('@AE-027 Zeile 1: eine per AMEND geänderte Nummer (9) kommt beim Wiederherstellen mit, nicht die ursprüngliche (7)', () => {
+    const g = ev('GOAL', 10, 1, s(10), { teamId: A, payload: { playerNumber: 7 } });
+    const a = ev('AMEND', 15, 1, null, { targetId: g.id, payload: { playerNumber: 9 } });
+    const r = { ...ev('RETRACT', 20, 1, s(20), { targetId: g.id }), id: 'r_amend' };
+    const start = ev('MATCH_START', 0, 1, null, { payload: { rules: regeln({}) } });
+    const state = continueLog(initialState(ctx), [start, g, a, r], ctx).state;
+    const probe = anbietenEreignis(state, { art: 'wiederherstellen', rueckgaengigId: 'r_amend' }, 'helper', T0 + s(30));
+    expect('ereignis' in probe && probe.ereignis.payload.playerNumber).toBe(9);
   });
 });

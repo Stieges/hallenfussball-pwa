@@ -1,5 +1,5 @@
 {
-  "title": "Charakterisierung: Wiederherstellen mit fester ID – dieselbe ID von zwei Geräten ergibt ein Ereignis, das zweite ist ein duplicate – erwartet: accepted, dann duplicate (zweites Gerät, anderes `at`)",
+  "title": "Charakterisierung: Wiederherstellen mit fester ID – dieselbe ID von zwei Geräten ergibt ein Ereignis (mit Nummer 7), das zweite ist ein duplicate – erwartet: accepted (Tor mit Nummer 7), dann duplicate (zweites Gerät, anderes `at`)",
   "szenario": null,
   "ctx": {
     "matchId": "match-72b",
@@ -38,7 +38,9 @@
       "section": 1,
       "clockMs": 100000,
       "teamId": "teamA",
-      "payload": {},
+      "payload": {
+        "playerNumber": 7
+      },
       "actorUser": "helper"
     },
     {
@@ -60,7 +62,9 @@
       "section": 1,
       "clockMs": 100000,
       "teamId": "teamA",
-      "payload": {},
+      "payload": {
+        "playerNumber": 7
+      },
       "actorUser": "helper"
     },
     {
@@ -71,7 +75,9 @@
       "section": 1,
       "clockMs": 100000,
       "teamId": "teamA",
-      "payload": {},
+      "payload": {
+        "playerNumber": 7
+      },
       "actorUser": "helper"
     }
   ],

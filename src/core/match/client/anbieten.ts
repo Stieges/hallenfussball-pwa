@@ -39,7 +39,7 @@ const NACHTRAG_TYPEN: ReadonlySet<EventType> = new Set<EventType>([
 ]);
 
 const TOR_TYPEN: ReadonlySet<EventType> = new Set<EventType>(['GOAL', 'OWN_GOAL']);
-/** Nach dem Abpfiff bis F-18 gesperrt, obwohl die Engine ein Rückgängig der Turnierleitung annähme. */
+/** Vorläufig bis F-18 (Plan 4d, nicht Anforderung): nach dem Abpfiff gesperrt, obwohl die Engine ein Rückgängig der Turnierleitung annähme. */
 const NACH_ABPFIFF_GESPERRT: ReadonlySet<EventType> = new Set<EventType>([
   'YELLOW_CARD',
   'YELLOW_RED_CARD',
@@ -66,6 +66,7 @@ export type AnbietenGrund =
   | 'strafstossschiessen'
   | 'beendetKeineTore'
   | 'beendetKeinNeuerEintrag'
+  /** Vorläufig bis F-18 (Plan 4d): Karte, Zeitstrafe, Wechsel nach dem Abpfiff. */
   | 'beendetKarteWechselGesperrt'
   | 'veralteterStand'
   | 'nichtErlaubt';

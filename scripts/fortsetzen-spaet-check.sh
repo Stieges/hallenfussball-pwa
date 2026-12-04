@@ -27,8 +27,9 @@
 #   Z3 (PR-09 Task 9.6, @ZM-180 Zeile 3 „verspaetetes Rueckgaengig ohne Netz nach dem Anpfiff des Folgespiels bleibt beendet,
 #      Eintrag in der Klaerungsliste“): Abpfiff, das Folgespiel desselben Felds wird angepfiffen, danach trifft ein REOPEN ein.
 #      Helfer (Tom, Ankunft 5 Minuten nach dem Abpfiff): HARTER Test A8. Turnierleitung (Olli): heute oeffnet der Server ohne Frist
-#      das alte Spiel wieder -- die Zeile wird als „BEKANNTER BEFUND @ZM-180 Z. 3 - PR-28“ ausgegeben und laesst das Skript NICHT
-#      fehlschlagen (Ist-Beweis, kein Weg geaendert); wird der Befund behoben, meldet das Skript „BEFUND BEHOBEN“.
+#      das alte Spiel wieder -- die Zeile wird als „BEKANNTER BEFUND C-REOPEN-NACH-FOLGESPIEL“ ausgegeben und laesst das Skript NICHT
+#      fehlschlagen (Ist-Beweis, kein Weg geaendert); wird der Befund behoben, meldet das Skript „BEFUND BEHOBEN“. Weicht das Ergebnis vom Soll UND vom
+#      bekannten Ist-Wert ab, ist es ein Fehler (Befund C-REOPEN-NACH-FOLGESPIEL; Fall Z3-H2: Helfer-Fortsetzen nach 60 s).
 #
 # Aufrufoptionen:
 #   bash scripts/fortsetzen-spaet-check.sh                      normaler Lauf, Exit 0 nur ohne Abweichung
@@ -182,14 +183,20 @@ check() { # check <Kategorie> <Name> <erwartet> <erhalten>
   fi
 }
 BEFUNDE=0
-befund() { # befund <Name> <Sollwert laut Anforderung> <Istwert heute> -- bekannter Befund: weicht ab = Hinweis, nie ein Fehler
-  if [[ "$2" == "$3" ]]; then
-    echo "BEFUND BEHOBEN  [Z3] $1 -- die Zeile erfuellt die Anforderung, den Befund im Plan (PR-28) abhaken"
-  else
+# befund <Name> <Kennung> <Soll laut Anforderung> <bekannter Ist-Wert heute> <erhalten> -- drei Ausgaenge:
+#   erhalten = Soll          -> „BEFUND BEHOBEN“ (Eintrag in der Befundliste abhaken)
+#   erhalten = bekannter Ist -> „BEKANNTER BEFUND <Kennung>“ (kein Fehler, Zaehler)
+#   alles andere             -> Abweichung (Kategorie A), Exit != 0 -- der Fall ist aus einem anderen Grund schiefgelaufen
+befund() {
+  if [[ "$5" == "$3" ]]; then
+    echo "BEFUND BEHOBEN  [$2] $1 -- die Zeile erfuellt die Anforderung, den Befund abhaken"
+  elif [[ "$5" == "$4" ]]; then
     BEFUNDE=$((BEFUNDE + 1))
-    echo "BEKANNTER BEFUND @ZM-180 Z. 3 - PR-28  [Z3] $1"
-    echo "    Anforderung: $2"
-    echo "    heute:       $3"
+    echo "BEKANNTER BEFUND $2  $1"
+    echo "    Anforderung: $3"
+    echo "    heute:       $5"
+  else
+    check A "$1 -- weder Soll noch bekannter Ist-Wert ($2)" "$3 oder $4" "$5"
   fi
 }
 total_dev() { local s=0 d; for d in "${DEVS[@]}"; do s=$((s + d)); done; echo "$s"; }
@@ -198,7 +205,7 @@ reset_counts() { DEVS=(0 0 0 0 0 0 0); OKS=(0 0 0 0 0 0 0); FAILED=""; }
 summary() {
   local i line=""
   for i in "${!CATS[@]}"; do line="$line ${CATS[$i]} ${OKS[$i]}/$((OKS[i] + DEVS[i]))"; done
-  echo "Zusammenfassung (OK/gesamt):$line -- Abweichungen: $(total_dev) -- bekannte Befunde (PR-28, kein Fehler): $BEFUNDE"
+  echo "Zusammenfassung (OK/gesamt):$line -- Abweichungen: $(total_dev) -- bekannte Befunde (kein Fehler): $BEFUNDE"
 }
 
 uuid_for() {
@@ -489,10 +496,20 @@ run_probes() {
   start_next z3l-folge 13 >/dev/null
   take="$(q "SELECT harness.take('$U_OLLI', 13, '$D_OLLI');")"
   out="$(reopen "$U_OLLI" "$D_OLLI" z3l "$end")"
+  check A "Z3-L Feldsteuerung fuer die Turnierleitung uebernommen" "taken" "$take"
   befund "Z3-L Turnierleitung oeffnet nach dem Anpfiff des Folgespiels: Soll Spiel bleibt beendet + Eintrag in der Klaerungsliste" \
-    "finished|t" \
+    "C-REOPEN-NACH-FOLGESPIEL" "finished|t" "running|f" \
     "$(state_of "$out" | cut -d'|' -f1)|$(q "SELECT count(*) > 0 FROM public.match_reviews WHERE match_id = '$(M z3l)';")"
-  [[ "$take" == "taken" ]] || echo "::warning::Z3-L Feldsteuerung nicht uebernommen: $take"
+
+  # Helfer-Fall Z3-H2: das Fortsetzen kommt schon ca. 60 Sekunden nach dem Abpfiff an (innerhalb der 120 Sekunden), das Folgespiel
+  # desselben Felds laeuft. Der Server prueft nur die Zeit, nicht das Folgespiel -> Ist-Beweis als bekannter Befund.
+  end="$(end_match z3h2 14 60)"
+  start_next z3h2-folge 14 >/dev/null
+  out="$(reopen "$U_TOM" "$D_TOM" z3h2 "$end")"
+  befund "Z3-H2 Helfer, Fortsetzen nach 60 s, Folgespiel laeuft: Soll Spiel bleibt beendet + Eintrag in der Klaerungsliste" \
+    "C-REOPEN-NACH-FOLGESPIEL" "finished|t" "running|f" \
+    "$(state_of "$out" | cut -d'|' -f1)|$(q "SELECT count(*) > 0 FROM public.match_reviews WHERE match_id = '$(M z3h2)';")"
+  echo "Z3-H2 Rohantwort: $(results "$out") | Spielzeile: $(row "$(M z3h2)") | Folgespiel: $(q "SELECT match_status FROM public.matches WHERE id = '$(M z3h2-folge)';")"
 }
 
 # Rechte-Assertions als ci_schema_reader; neue Namen; Namensliste = db-drift-check.sh; Zuordnung.
