@@ -27,28 +27,53 @@ describe('nummerAendern', () => {
     expect(Object.keys(danach.accepted)).toHaveLength(Object.keys(state.accepted).length + 1);
   });
 
-  it('@AE-005 Taste „9“ der Schnellauswahl: die Nummer 9 gilt sofort', () => {
-    const ergebnis = aendern(mitTor(), 9);
-    expect(ergebnis).toMatchObject({ ok: true, ereignis: { payload: { playerNumber: 9 } } });
+  it('@AE-005 Taste „9“ bei einem Tor ohne Nummer: die Nummer 9 gilt sofort, nichts anderes ändert sich (Regel; die Markierung der Taste ist Fläche, PR-11)', () => {
+    const state = bauen([anpfiff(regeln()), ev('ohne', 'GOAL', 60, 1, 60_000, { teamId: A })]);
+    const ergebnis = aendern(state, 9, 'helper', 'ohne');
+    expect(ergebnis).toMatchObject({ ok: true, ereignis: { type: 'AMEND', targetId: 'ohne', payload: { playerNumber: 9 } } });
+    if (!ergebnis.ok) {return;}
+    const danach = anwenden(state, ergebnis.ereignis);
+    expect(danach.details.ohne).toEqual({ playerNumber: 9 });
+    expect(danach.goals).toEqual(state.goals);
   });
 
-  it.each([21, 99])('@AE-005 „Andere Nr.“: die Nummer %i über 20 ist möglich', (nummer) => {
-    expect(aendern(mitTor(), nummer)).toMatchObject({ ok: true, ereignis: { payload: { playerNumber: nummer } } });
+  it('@AE-005 „Andere Nr.“: die Nummer 21 über 20 ist möglich', () => {
+    expect(aendern(mitTor(), 21)).toMatchObject({ ok: true, ereignis: { payload: { playerNumber: 21 } } });
+  });
+
+  it('@SL-172 Zeile „7“: zählt mit #7 (der Befehl übernimmt die 7 unverändert)', () => {
+    const state = bauen([anpfiff(regeln()), ev('tor', 'GOAL', 60, 1, 60_000, { teamId: A, payload: { playerNumber: 9 } })]);
+    const ergebnis = aendern(state, 7);
+    expect(ergebnis).toMatchObject({ ok: true, ereignis: { payload: { playerNumber: 7 } } });
+    if (!ergebnis.ok) {return;}
+    expect(anwenden(state, ergebnis.ereignis).details.tor.playerNumber).toBe(7);
+  });
+
+  it('@SL-172 Zeile „99“: zählt mit #99 (obere Grenze)', () => {
+    const ergebnis = aendern(mitTor(), 99);
+    expect(ergebnis).toMatchObject({ ok: true, ereignis: { payload: { playerNumber: 99 } } });
+    if (!ergebnis.ok) {return;}
+    expect(anwenden(mitTor(), ergebnis.ereignis).details.tor.playerNumber).toBe(99);
   });
 
   it('@AE-005 @SL-172 Grenze unten: die Nummer 1 ist möglich', () => {
     expect(aendern(mitTor(), 1)).toMatchObject({ ok: true, ereignis: { payload: { playerNumber: 1 } } });
   });
 
-  it('@AE-005 @SL-172 Aber 0 ist keine Nummer: abgelehnt, nichts gebaut', () => {
+  it('@AE-005 @SL-172 Zeile „0“: Aber 0 ist keine Nummer: abgelehnt, nichts gebaut', () => {
     expect(aendern(mitTor(), 0)).toEqual({ ok: false, grund: 'ungueltigeNummer' });
   });
 
-  it('@AE-005 @SL-172 Grenze oben: 100 ist keine Nummer', () => {
+  it('@AE-005 @SL-172 Zeile „100“: 100 ist keine Nummer', () => {
     expect(aendern(mitTor(), 100)).toEqual({ ok: false, grund: 'ungueltigeNummer' });
   });
 
-  it.each([-1, 9.5, Number.NaN])('@SL-172 %s ist keine Nummer', (nummer) => {
+  it('@SL-172 Zeile „7a“: keine ganze Zahl; die Fläche parst „7a“ zu NaN, der Befehl lehnt NaN ab (Ersatz für eine Texteingabe, die erst die Fläche kennt)', () => {
+    expect(Number('7a')).toBeNaN();
+    expect(aendern(mitTor(), Number('7a'))).toEqual({ ok: false, grund: 'ungueltigeNummer' });
+  });
+
+  it.each([-1, 9.5])('@SL-172 %s ist keine Nummer (weitere Randfälle)', (nummer) => {
     expect(aendern(mitTor(), nummer)).toEqual({ ok: false, grund: 'ungueltigeNummer' });
   });
 
@@ -67,7 +92,7 @@ describe('nummerAendern', () => {
       expect(nummerAendern(spiel.state, ctx, { zielId: 'g1', nummer: 9, akteur: 'helper', jetzt: spiel.jetzt, ereignisId: 'neu' }).ok).toBe(true);
     });
 
-    it('Zeile 3 „abgepfiffen“: ein Helfer ändert eine gesetzte Nummer nicht, nur die Turnierleitung', () => {
+    it('Zeile 3 „abgepfiffen“: ein Helfer ändert eine gesetzte Nummer nicht, nur die Turnierleitung (gilt für gesetzte Nummern; ein leeres Feld: Nachtrag nach @SL-061, siehe nächster Test, Frage an den Product Owner)', () => {
       const spiel = PHASEN.beendet();
       const eingabe = { zielId: 'g1', nummer: 9, jetzt: spiel.jetzt, ereignisId: 'neu' };
       expect(nummerAendern(spiel.state, ctx, { ...eingabe, akteur: 'helper' })).toEqual({ ok: false, grund: 'nurTurnierleitung' });

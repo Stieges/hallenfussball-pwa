@@ -17,6 +17,8 @@ function loesche(phase: string, zielId: string, akteur: Actor = 'helper') {
   return { spiel, ergebnis: loeschen(spiel.state, ctx, { zielId, akteur, jetzt: spiel.jetzt, ereignisId: 'neu' }) };
 }
 
+const aenderung = ev('aend', 'AMEND', 250, 1, null, { targetId: 'g1', payload: { playerNumber: 9 } });
+
 describe('loeschen', () => {
   it('läuft: baut ein RETRACT mit der übergebenen ID; Anwenden nimmt das Tor aus dem Stand', () => {
     const { spiel, ergebnis } = loesche('laeuft', 'g1');
@@ -77,6 +79,14 @@ describe('loeschen', () => {
   it('ein unbekanntes Ziel und ein schon rückgängig gemachtes Ereignis sind gesperrt, mit Grund', () => {
     expect(loesche('laeuft', 'gibt-es-nicht').ergebnis).toEqual({ ok: false, grund: 'unbekanntesZiel' });
     expect(loesche('laeuft', 'g3').ergebnis).toEqual({ ok: false, grund: 'schonZurueckgenommen' });
+  });
+
+  it('Review PR-603 L3: Anpfiff, Änderung (AMEND) und Uhr-Korrektur sind keine Ziele von „Löschen“', () => {
+    const spiel = PHASEN.laeuft();
+    const mit = anwenden(spiel.state, aenderung);
+    for (const zielId of ['start', 'aend']) {
+      expect(loeschen(mit, ctx, { zielId, akteur: 'helper', jetzt: spiel.jetzt, ereignisId: 'neu' }), zielId).toEqual({ ok: false, grund: 'nichtErlaubt' });
+    }
   });
 
   it('Review PR-601 C4: in der Halbzeitpause nennt der Befehl „veralteterStand“ statt „halbzeitpause“, wenn die Engine das ablehnt', () => {

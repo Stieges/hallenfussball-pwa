@@ -28,8 +28,6 @@ export type WiederherstellenErgebnis =
   | { ok: true; ereignis: EngineEvent }
   | { ok: false; grund: BefehlGrund; zaehltInVerlaengerung?: true };
 
-const TOR_TYPEN: ReadonlySet<string> = new Set(['GOAL', 'OWN_GOAL']);
-
 export function wiederherstellen(state: MatchState, ctx: MatchContext, eingabe: WiederherstellenEingabe): WiederherstellenErgebnis {
   const aktion = { art: 'wiederherstellen', rueckgaengigId: eingabe.rueckgaengigId } as const;
   const probe = anbietenEreignis(state, aktion, eingabe.akteur, eingabe.jetzt);
@@ -37,7 +35,8 @@ export function wiederherstellen(state: MatchState, ctx: MatchContext, eingabe: 
     return { ok: false, grund: probe.ok ? 'nichtErlaubt' : probe.grund };
   }
   if (verlaengerungGesperrt(state)) {
-    const tor = probe.ziel !== null && TOR_TYPEN.has(probe.ziel.type) ? state.goals.find((eintrag) => eintrag.id === probe.ziel?.id) : undefined;
+    // `state.goals` enthält nur Tore und Eigentore, auch zurückgenommene (mit ihrer Phase)
+    const tor = state.goals.find((eintrag) => eintrag.id === probe.ziel?.id);
     const laeuftVerlaengerung = state.phase === 'overtime' && (state.status === 'running' || state.status === 'paused');
     const regulaer = laeuftVerlaengerung && tor?.phase === 'regular';
     return regulaer ? { ok: false, grund: 'f17Offen', zaehltInVerlaengerung: true } : { ok: false, grund: 'f17Offen' };

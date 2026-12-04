@@ -4,6 +4,12 @@
  * Ein Befehl baut das Engine-Ereignis, probiert es mit `applyEvent` aus und gibt es nur zurück, wenn die
  * Engine es annimmt; sonst steht ein Sperrgrund da. Die Befehle entscheiden nichts: offene Fragen
  * (F-17, F-18) erscheinen als Sperrgrund, nie als eigene Regel. Kein Aufrufer in der Oberfläche.
+ *
+ * Reihenfolge der Sperrgründe (einheitlich, damit PR-10/11/13 denselben Hinweis zeigen):
+ * 1. Eingabe, die in sich ungültig ist (Nummer außerhalb 1 bis 99; nur `nummerAendern`, vor Ziel und Phase);
+ * 2. Phase und Ziel nach `anbieten` und die Sperre F-17 (nur Nachtragen/Wiederherstellen);
+ * 3. Minute: ungültig, nach Spielende, Zukunft (nur `nachtragen`); in `nachtragen` kommt die Nummer nach der Phase.
+ * Ein Ereignis, das `applyEvent` am Ende doch ablehnt, heißt `nichtErlaubt`.
  */
 import type { EngineEvent } from '../../types';
 import type { AnbietenGrund } from '../anbieten';

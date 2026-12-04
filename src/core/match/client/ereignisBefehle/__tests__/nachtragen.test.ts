@@ -113,12 +113,17 @@ describe('nachtragen @AE-052 Ein nachgetragenes Tor ändert Stand und Zwischenst
     if (!ergebnis.ok) {return;}
     const danach = anwenden(state, ergebnis.ereignis);
     expect([effectiveScoreFor(danach, A), effectiveScoreFor(danach, B)]).toEqual([1, 1]);
-    let zwischenstand = { [A]: 0, [B]: 0 };
-    const verlauf = [...danach.goals].sort((x, y) => x.atMs - y.atMs).map((tor) => {
-      zwischenstand = { ...zwischenstand, [tor.scoringTeamId]: zwischenstand[tor.scoringTeamId as keyof typeof zwischenstand] + 1 };
-      return `${zwischenstand[A]}:${zwischenstand[B]}`;
-    });
-    expect(verlauf).toEqual(['0:1', '1:1']);
+    // Feste Werte: das nachgetragene Tor (SV Süd) steht bei 2:00 vor dem Tor von FC Nord bei 5:00; die Zwischenstände 0:1 und 1:1
+    // zeigt die Anzeige (PR-13), hier zählt die Rechenzeit, aus der sie entstehen.
+    expect(danach.goals.map((tor) => [tor.scoringTeamId, tor.atMs])).toEqual([[A, 300_000], [B, 120_000]]);
+  });
+
+  it('ein Foul der 3. Minute in der 2. Halbzeit nachgetragen: Rechenzeit 2:00 im Abschnitt 1 (nicht im laufenden Abschnitt 2)', () => {
+    const state = zweiteHalbzeit();
+    const ergebnis = trage(state, 850, { typ: 'FOUL', teamId: B, minute: 3 });
+    expect(ergebnis).toMatchObject({ ok: true, ereignis: { clockMs: 120_000, section: 1 } });
+    if (!ergebnis.ok) {return;}
+    expect(anwenden(state, ergebnis.ereignis).fouls).toEqual([expect.objectContaining({ clockMs: 120_000, section: 1 })]);
   });
 
   it('der Foul-Zähler rechnet mit der Rechenzeit: ein nachgetragenes Foul steht bei 2:00', () => {
@@ -132,10 +137,10 @@ describe('nachtragen @AE-052 Ein nachgetragenes Tor ändert Stand und Zwischenst
 
 describe('nachtragen @AE-053 Eine nachgetragene Zeitstrafe läuft rechnerisch ab der angegebenen Minute', () => {
   /** Zeitstrafe von 2 Minuten in der 4. Minute (Rechenzeit 3:00) für FC Nord bei gespielten `gespielt` Sekunden. */
-  function strafe(vorher: Parameters<typeof ev>[], gespielt: number) {
+  function strafe(vorher: Parameters<typeof ev>[], gespielt: number, endsOnGoal?: boolean) {
     const log = [anpfiff(regeln()), ...vorher.map((args) => ev(...args)), ev('pause', 'PAUSE', gespielt, 1, gespielt * 1000)];
     const state = bauen(log);
-    const ergebnis = nachtragen(state, ctx, { typ: 'TIME_PENALTY', teamId: A, minute: 4, dauerSekunden: 120, akteur: 'helper', jetzt: jetztBei(gespielt + 10), ereignisId: 'strafe' });
+    const ergebnis = nachtragen(state, ctx, { typ: 'TIME_PENALTY', teamId: A, minute: 4, dauerSekunden: 120, endsOnGoal, akteur: 'helper', jetzt: jetztBei(gespielt + 10), ereignisId: 'strafe' });
     if (!ergebnis.ok) {throw new Error(`gesperrt: ${ergebnis.grund}`);}
     const danach = anwenden(state, ergebnis.ereignis);
     const zeit = elapsedAt(danach.clock, jetztBei(gespielt + 10));
@@ -154,7 +159,14 @@ describe('nachtragen @AE-053 Eine nachgetragene Zeitstrafe läuft rechnerisch ab
     expect(penaltyRemainingMs(danach.penalties[0], zeit)).toBe(50_000);
   });
 
-  it('Zeile 3 (gespielt 4:10, Gegentor bei 3:40): ist schon beendet (@SL-030), ohne Unterzahl', () => {
+  it('@AE-053 Gegenprobe (@W2A-015, @W2A-080): Regel „endet bei Gegentor“ aus, Gegentor bei 3:40 beendet die nachgetragene Strafe NICHT; Rest 0:50 bei 4:10', () => {
+    const { danach, laufend, zeit } = strafe([['gegentor', 'GOAL', 220, 1, 220_000, { teamId: B }]], 250, false);
+    expect(danach.penalties[0]).toMatchObject({ id: 'strafe', endsOnGoal: false });
+    expect(laufend.map((p) => p.id)).toEqual(['strafe']);
+    expect(penaltyRemainingMs(danach.penalties[0], zeit)).toBe(50_000);
+  });
+
+  it('Zeile 3 (gespielt 4:10, Gegentor bei 3:40, Regel an): ist schon beendet (@SL-030), ohne Unterzahl', () => {
     const { danach, laufend } = strafe([['gegentor', 'GOAL', 220, 1, 220_000, { teamId: B }]], 250);
     expect(danach.penalties).toHaveLength(1);
     expect(laufend).toEqual([]);
@@ -210,7 +222,7 @@ describe('nachtragen: Angaben', () => {
     expect(anwenden(state, ergebnis.ereignis).details.nachtrag.playerNumber).toBe(12);
   });
 
-  it.each([0, 100])('Nummer %i ist keine Nummer', (nummer) => {
+  it.each([0, 100])('@SL-172 Nummer %i beim Nachtragen ist keine Nummer', (nummer) => {
     expect(trage(laufend(), 200, { nummer })).toEqual({ ok: false, grund: 'ungueltigeNummer' });
   });
 

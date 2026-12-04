@@ -42,4 +42,12 @@ describe('rechenzeitVonMinute (Spiel 2 mal 10 Minuten)', () => {
   it('ein Spiel ohne Spielzeit hat keine Minute', () => {
     expect(rechenzeitVonMinute(1, { sections: 1, sectionSeconds: 0 })).toEqual({ ok: false, grund: 'minuteNachSpielende' });
   });
+
+  it('Abschnitt von 450 Sekunden (keine ganze Minute): Minute 8 beginnt bei 7:00 noch im Abschnitt 1, Minute 9 bei 8:00 im Abschnitt 2 (Abweichung von „Minute <= Abschnittsdauer“, der Anfang der Minute entscheidet)', () => {
+    const mass = { sections: 2, sectionSeconds: 450 };
+    expect(rechenzeitVonMinute(8, mass)).toEqual({ ok: true, clockMs: 420_000, section: 1 });
+    expect(rechenzeitVonMinute(9, mass)).toEqual({ ok: true, clockMs: 480_000, section: 2 });
+    expect(rechenzeitVonMinute(15, mass)).toEqual({ ok: true, clockMs: 840_000, section: 2 });
+    expect(rechenzeitVonMinute(16, mass)).toEqual({ ok: false, grund: 'minuteNachSpielende' });
+  });
 });

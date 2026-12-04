@@ -16,7 +16,7 @@ import type { Actor, EngineEvent, MatchContext, MatchState } from '../../types';
 import { anbieten, type NachtragTyp } from '../anbieten';
 import { gesperrt, nummerGueltig, type BefehlErgebnis } from './befehlTypen';
 import { rechenzeitVonMinute } from './minute';
-import { veralteterStandVorPhase, verlaengerungGesperrt } from './sperrgrund';
+import { verlaengerungGesperrt } from './sperrgrund';
 
 export interface NachtragenEingabe {
   typ: NachtragTyp;
@@ -27,6 +27,8 @@ export interface NachtragenEingabe {
   nummer?: number;
   /** Nur Zeitstrafe: Dauer in Sekunden; ohne Angabe gilt die Regel des Spiels. */
   dauerSekunden?: number;
+  /** Nur Zeitstrafe: Regel „endet bei Gegentor“ aus der Turnierregel (@W2A-013/@W2A-015); ohne Angabe gilt „an“ wie in der Engine. */
+  endsOnGoal?: boolean;
   akteur: Actor;
   jetzt: number;
   /** ID des neuen Ereignisses (vom Aufrufer, eine UUID). */
@@ -49,10 +51,7 @@ export function nachtragen(state: MatchState, ctx: MatchContext, eingabe: Nachtr
   let section = state.section;
   let clockMs = gespielt;
   if (eingabe.minute !== null) {
-    if (state.rules === null) {
-      return gesperrt('nichtErlaubt');
-    }
-    const rechenzeit = rechenzeitVonMinute(eingabe.minute, state.rules);
+    const rechenzeit = rechenzeitVonMinute(eingabe.minute, { sections: state.rules?.sections ?? 1, sectionSeconds: state.rules?.sectionSeconds ?? 0 });
     if (!rechenzeit.ok) {
       return gesperrt(rechenzeit.grund);
     }
@@ -69,6 +68,9 @@ export function nachtragen(state: MatchState, ctx: MatchContext, eingabe: Nachtr
   if (eingabe.dauerSekunden !== undefined) {
     payload.durationSeconds = eingabe.dauerSekunden;
   }
+  if (eingabe.endsOnGoal !== undefined) {
+    payload.endsOnGoal = eingabe.endsOnGoal;
+  }
   const ereignis: EngineEvent = {
     id: eingabe.ereignisId,
     type: eingabe.typ,
@@ -81,7 +83,7 @@ export function nachtragen(state: MatchState, ctx: MatchContext, eingabe: Nachtr
   };
   const probe = applyEvent(state, ereignis, ctx);
   if (probe.status !== 'accepted') {
-    return gesperrt(veralteterStandVorPhase(state, ctx, ereignis, 'nichtErlaubt'));
+    return gesperrt('nichtErlaubt');
   }
   return { ok: true, ereignis };
 }

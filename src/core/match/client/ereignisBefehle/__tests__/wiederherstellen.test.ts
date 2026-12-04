@@ -117,8 +117,8 @@ describe('wiederherstellen', () => {
     expect(zwei.ereignis.id).toBe(eins.ereignis.id);
     expect(zwei.ereignis.payload).not.toEqual(eins.ereignis.payload);
     const ergebnis = continueLog(mitAenderung, [eins.ereignis, zwei.ereignis], ctx);
-    // Die Engine erkennt nur Wiederholungen mit gleichem Inhalt; der Server (dedupe_key samt Payload) meldet ID_CONFLICT.
-    expect(ergebnis.results[1].status).not.toBe('duplicate');
+    // Die Engine erkennt nur Wiederholungen mit gleichem Inhalt (reduceMatch.ts); bei gleicher ID und anderem Inhalt lehnt sie ab.
+    expect(ergebnis.results[1]).toMatchObject({ status: 'rejected', code: 'ID_CONFLICT' });
   });
 
   describe('Matrix 4d', () => {
