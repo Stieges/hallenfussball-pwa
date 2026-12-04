@@ -1,0 +1,23 @@
+/*
+ * Eintrittsdatei von Tailwind 4 (Plan Schritt 1, @GS-001, @GS-010, @GS-013).
+ *
+ * Bewusst nur zwei Schichten, KEIN Preflight (Entscheidung T-1 des Product Owners, 04.12.2026): der Bestand
+ * (26 CSS-Module und global.css) bleibt unverändert und ungeschichtet; ungeschichtete Regeln schlagen jede Schicht.
+ * Noch keine Token, keine Namensliste: Schritt 1 ändert nichts Sichtbares. Die Anbindung an die Design-Tokens folgt in Schritt 2.
+ * Das Bauziel (Chrome 109) und `optimize: false` stehen in vite.config.ts.
+ */
+@layer theme, base, components, utilities;
+
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+
+/* Klassen werden nur in Programmdateien unter src gesucht, nicht in Tests und Fixtures (@GS-013). */
+@source "../";
+@source not "../**/__tests__";
+@source not "../test";
+@source not "../**/*.test.*";
+
+/* Keine Standardskala: "initial" steht VOR jeder später eingebundenen Namensliste (sonst setzt es sie zurück). */
+@theme {
+  --*: initial;
+}
