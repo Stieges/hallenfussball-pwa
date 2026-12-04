@@ -19,20 +19,20 @@ describe('Cockpit-Adapter: genaue Zeit am Ereignis (@AE-021, @AE-023)', () => {
     expect(regulaereSpielminute(events[0])).toBe(13);
   });
 
-  it('@AE-021 Gegenbeispiel Zt2: clockMs bleibt in ms (599900), timestampSeconds rundet auf 599 – die Minute folgt clockMs', () => {
-    const log = [start(), goal('g1', 'teamA', 2000, 599_900)];
-    const [event] = toRuntimeEvents(reduceMatch(log, ctx).state, log, ctx);
-    expect(event.clockMs).toBe(599_900);
-    expect(event.timestampSeconds).toBe(599);
+  it('@AE-021 Zt2: clockMs bleibt in ms am Ereignis (timestampSeconds ist die abgerundete Sekunde), die Minute wechselt bei 60000 ms', () => {
+    const log = [start(), goal('g1', 'teamA', 2000, 59_999), goal('g2', 'teamA', 2500, 60_000)];
+    const [vorher, nachher] = toRuntimeEvents(reduceMatch(log, ctx).state, log, ctx);
+    expect([vorher.clockMs, vorher.timestampSeconds]).toEqual([59_999, 59]);
+    expect([regulaereSpielminute(vorher), regulaereSpielminute(nachher)]).toEqual([1, 2]);
   });
 
-  it('ohne gespeicherte Zeit (clockMs null) steht kein clockMs am Ereignis', () => {
+  it('@AE-021 ohne gespeicherte Zeit (clockMs null) steht kein clockMs am Ereignis', () => {
     const log = [start(), ev({ id: 'g1', type: 'GOAL', at: 2000, teamId: 'teamA', clockMs: null, payload: {} })];
     const [event] = toRuntimeEvents(reduceMatch(log, ctx).state, log, ctx);
     expect(event.clockMs).toBeUndefined();
   });
 
-  it('zurückgenommene Einträge (@SL-184 „rückgängig gemacht“) tragen clockMs und Abschnitt ebenfalls', () => {
+  it('@SL-184 zurückgenommene Einträge (@SL-184 „rückgängig gemacht“) tragen clockMs und Abschnitt ebenfalls', () => {
     const log = [
       start(),
       ev({ id: 'g1', type: 'GOAL', at: 2000, teamId: 'teamB', clockMs: 652_000, section: 2, payload: {} }),
@@ -44,7 +44,7 @@ describe('Cockpit-Adapter: genaue Zeit am Ereignis (@AE-021, @AE-023)', () => {
     expect(regulaereSpielminute(retracted)).toBe(11);
   });
 
-  it('verworfener Klärungseintrag (Protokollform) trägt clockMs und Abschnitt', () => {
+  it('@AE-023 verworfener Klärungseintrag (Protokollform) trägt clockMs und Abschnitt', () => {
     const source = ev({ id: 'x', type: 'GOAL', at: 2000, teamId: 'teamA', clockMs: 192_000, section: 1, payload: {} });
     const event = toProtocolEvent(source, ctx, { home: 1, away: 0 });
     expect([event?.clockMs, event?.section]).toEqual([192_000, 1]);
@@ -52,13 +52,13 @@ describe('Cockpit-Adapter: genaue Zeit am Ereignis (@AE-021, @AE-023)', () => {
 });
 
 describe('Cockpit-Adapter: Regeln für die Spielminute am Abschnittsende (@AE-022)', () => {
-  it('nach dem Anpfiff nennt die Ansicht Abschnitte und reguläre Spielzeit (2 mal 600 s → 1200000 ms)', () => {
+  it('@AE-022 nach dem Anpfiff nennt die Ansicht Abschnitte und reguläre Spielzeit (2 mal 600 s → 1200000 ms)', () => {
     const log = [start()];
     const view = toLiveMatchView(reduceMatch(log, ctx).state, meta, clock, log);
     expect(view.minutenRegeln).toEqual({ abschnitte: 2, regulaerEndeMs: 1_200_000 });
   });
 
-  it('Gegenbeispiel: vor dem Anpfiff sind die Regeln unbekannt, kein erfundener Wert', () => {
+  it('@AE-022 Gegenbeispiel: vor dem Anpfiff sind die Regeln unbekannt, kein erfundener Wert', () => {
     const view = toLiveMatchView(initialState(ctx), meta, clock, []);
     expect(view.minutenRegeln).toBeUndefined();
   });

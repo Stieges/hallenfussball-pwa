@@ -85,7 +85,7 @@ export function EventList({
     const teamName = event.payload.teamName ?? getTeamName(event.payload.teamId);
     // @ZM-002/@ZM-021: „Tor FC Nord, Nr. 9, 3.“, „Zeitstrafe SV Süd, Nr. 5, 4.“, „Gelbe Karte SV Süd, Nr. 5“
     const numberInfo = event.payload.playerNumber ? t('matchSummary.events.playerNumber', { number: String(event.payload.playerNumber) }) : '';
-    const minute = String(eventMinute(event, minutenRegeln));
+    const minute = eventMinute(event, minutenRegeln);
 
     switch (event.type) {
       case 'GOAL': {

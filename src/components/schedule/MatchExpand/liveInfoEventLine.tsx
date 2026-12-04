@@ -4,7 +4,7 @@
  * @ZM-021 „Gelbe Karte SV Süd, Nr. 5“ (ohne Uhrzeit).
  */
 import type { ReactNode } from 'react';
-import { regulaereSpielminute, type MinutenEreignis, type MinutenRegeln } from '../../../core/match/spielminute';
+import { regulaereSpielminuteKurz, type MinutenEreignis, type MinutenRegeln } from '../../../core/match/spielminute';
 import { cardKindOf } from '../../../utils/cardKind';
 import { FOUL_SYMBOL } from '../../../utils/eventSymbols';
 import { KartenSymbol } from '../../ui/atoms/KartenSymbol';
@@ -14,8 +14,10 @@ import type { MatchEvent, Team } from './LiveInfoExpand';
  * @ZM-002/@ZM-003/@AE-023: Spielminute als laufende Nummer („13.“ für 12:20), nicht als Uhrzeit; dieselbe Zahl wie
  * im Cockpit (`spielminute.ts`), gerechnet aus der genauen Zeit des Ereignisses.
  */
-export function eventMinute(event: MinutenEreignis, regeln?: MinutenRegeln | null): number {
-  return regulaereSpielminute(event, regeln);
+export function eventMinute(event: MinutenEreignis, regeln?: MinutenRegeln | null): string {
+  const { kurz } = regulaereSpielminuteKurz(event, regeln);
+  // „13.“ als laufende Nummer; nach verspätetem Pfiff „10(+1)“ ohne Punkt
+  return kurz.includes('(') ? kurz : `${kurz}.`;
 }
 
 /** Tor, Zeitstrafe und Karten tragen alles in der Zeile (@ZM-002, @ZM-021), keine Uhrzeit rechts; Wechsel und Foul behalten sie. */
@@ -49,7 +51,7 @@ export function getEventLabel(event: MatchEvent, homeTeam: Team, awayTeam: Team,
   // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- Empty teamName should use fallback
   const teamName = event.teamName || (event.teamId === homeTeam.id ? homeTeam.name : awayTeam.name);
   const numberInfo = event.playerNumber ? t('matchExpand.liveInfo.playerNumber', { number: String(event.playerNumber) }) : '';
-  const minute = String(eventMinute(event, regeln));
+  const minute = eventMinute(event, regeln);
 
   switch (event.type) {
     case 'GOAL':

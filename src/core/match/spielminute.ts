@@ -6,10 +6,12 @@
  * `clockMs` in Millisekunden plus der Abschnitt, nie gerundete Sekunden. Rein, ohne React.
  *
  * Grenzen:
- * - Ende eines Abschnitts (genau 10:00 bei 2 mal 10 Minuten, auch die Halbzeitpause, auch ein bis zu einer
- *   Minute zu später Abpfiff) gehört zur letzten Minute dieses Abschnitts („10'“); die erste Sekunde des nächsten Abschnitts ist die
- *   „11'“. Das braucht die Abschnittslänge (`abschnitte` und `regulaerEndeMs`); ohne sie zählt nur
- *   „angefangene Minute“ (2:00 bis 2:59 ist die 3. Minute).
+ * - Ende eines Abschnitts (genau 10:00 bei 2 mal 10 Minuten, auch die Halbzeitpause) gehört zur letzten Minute dieses
+ *   Abschnitts („10'“); die erste Sekunde des nächsten Abschnitts ist die „11'“. Das braucht die Abschnittslänge
+ *   (`abschnitte` und `regulaerEndeMs`); ohne sie zählt nur „angefangene Minute“ (2:00 bis 2:59 ist die 3. Minute).
+ * - Verspäteter Pfiff in der regulären Zeit: ein Ereignis nach dem eingestellten Ende seines Abschnitts steht als
+ *   „<letzte Minute des Abschnitts>(+n)“, n = jede angefangene Minute darüber („10(+1)“ bei 10:30). Entschieden
+ *   (Daniel 04.12.2026): 10:30 → „10(+1)“, genau 11:00 → „10(+1)“, 11:00,001 → „10(+2)“, 2. Halbzeit 20:30 → „20(+1)“.
  * - Verlängerung: „<letzte reguläre Minute>(+n)“, n zählt ab dem Anpfiff der Verlängerung
  *   (`verlaengerungAbMs`), Bezugspunkt der Zahl vor dem Plus ist die eingestellte reguläre Spielzeit
  *   (`regulaerEndeMs`, Zt4), nicht ein verspäteter regulärer Abpfiff.
@@ -17,8 +19,6 @@
  */
 
 const MS_JE_MINUTE = 60_000;
-/** Ein Abpfiff, der bis zu einer Minute nach dem eingestellten Ende des Abschnitts kommt (Gherkin: 40 s zu spät), bleibt in dessen letzter Minute. */
-const SPAETER_ABPFIFF_MS = 60_000;
 
 export type SpielminutePhase = 'regular' | 'overtime' | 'shootout';
 
@@ -37,9 +37,11 @@ export interface SpielminuteEingabe {
 }
 
 export interface Spielminute {
-  /** Anzeigetext: „13'“ regulär, „20(+2)“ in der Verlängerung (ohne Apostroph, ohne Punkt). */
+  /** Anzeigetext: „13'“ regulär, „20(+2)“ in der Verlängerung und nach verspätetem Pfiff (ohne Apostroph, ohne Punkt). */
   text: string;
-  /** Zahl der Minute (Verlängerung: letzte reguläre Minute plus n). */
+  /** Wie `text`, ohne Apostroph: „13“ bzw. „10(+1)“ (für Zuschauer-Seite „13.“, Export, Klärungsliste). */
+  kurz: string;
+  /** Zahl der Minute (mit „(+n)“: letzte Minute des Abschnitts plus n). */
   zahl: number;
 }
 
@@ -47,22 +49,24 @@ function angefangeneMinute(ms: number): number {
   return Math.floor(ms / MS_JE_MINUTE) + 1;
 }
 
-function regulaereZahl(eingabe: SpielminuteEingabe, clockMs: number): number {
+/** Reguläre Minute: Zahl und Nachspiel `plus` (0 = keines); `plus > 0` heißt „<zahl>(+plus)“. */
+function regulaereMinute(eingabe: SpielminuteEingabe, clockMs: number): { zahl: number; plus: number } {
   if (clockMs <= 0) {
-    return 1;
+    return { zahl: 1, plus: 0 };
   }
   const { abschnitte, regulaerEndeMs, abschnitt } = eingabe;
-  const abschnittBekannt = abschnitt !== null && abschnitt !== undefined;
-  if (abschnittBekannt && abschnitte !== null && abschnitte !== undefined && abschnitte > 0 && regulaerEndeMs !== null && regulaerEndeMs > 0) {
-    const laenge = regulaerEndeMs / abschnitte;
+  if (abschnitt !== null && abschnitt !== undefined && abschnitte !== null && abschnitte !== undefined && abschnitte > 0
+    && regulaerEndeMs !== null && regulaerEndeMs > 0) {
     const nummer = Math.min(Math.max(abschnitt, 1), abschnitte);
-    const abschnittEnde = nummer * laenge;
-    // Ein Ereignis am Ende seines Abschnitts (Abpfiff, Halbzeitpause, höchstens eine Minute zu später Abpfiff) bleibt in dessen letzter Minute.
-    if (clockMs >= abschnittEnde && clockMs - abschnittEnde <= SPAETER_ABPFIFF_MS) {
-      return Math.ceil(abschnittEnde / MS_JE_MINUTE);
+    const abschnittEnde = nummer * (regulaerEndeMs / abschnitte);
+    const letzte = Math.ceil(abschnittEnde / MS_JE_MINUTE);
+    if (clockMs > abschnittEnde) {
+      // verspäteter Pfiff: jede angefangene Minute über dem Ende; genau am Ende gibt es kein Nachspiel
+      return { zahl: letzte, plus: Math.ceil((clockMs - abschnittEnde) / MS_JE_MINUTE) };
     }
+    return { zahl: Math.min(angefangeneMinute(clockMs), letzte), plus: 0 };
   }
-  return angefangeneMinute(clockMs);
+  return { zahl: angefangeneMinute(clockMs), plus: 0 };
 }
 
 /** Spielminute eines Ereignisses; `null` ohne Zeit und im Strafstoßschießen. */
@@ -79,10 +83,12 @@ export function spielminute(eingabe: SpielminuteEingabe): Spielminute | null {
     const letzte = Math.ceil(regulaerEndeMs / MS_JE_MINUTE);
     const ab = eingabe.verlaengerungAbMs ?? regulaerEndeMs;
     const n = angefangeneMinute(Math.max(0, clockMs - ab));
-    return { text: `${letzte}(+${n})`, zahl: letzte + n };
+    return { text: `${letzte}(+${n})`, kurz: `${letzte}(+${n})`, zahl: letzte + n };
   }
-  const zahl = regulaereZahl(eingabe, clockMs);
-  return { text: `${zahl}'`, zahl };
+  const { zahl, plus } = regulaereMinute(eingabe, clockMs);
+  return plus > 0
+    ? { text: `${zahl}(+${plus})`, kurz: `${zahl}(+${plus})`, zahl: zahl + plus }
+    : { text: `${zahl}'`, kurz: String(zahl), zahl };
 }
 
 /** Das, was ein Ereignis an jeder Anzeige mitbringt: genaue Zeit, wenn vorhanden, sonst nur Sekunden (Altbestand). */
@@ -111,15 +117,16 @@ export function inVerlaengerung(section: number | null | undefined, regeln: Minu
 
 /**
  * Reguläre Spielminute eines Ereignisses für Zuschauer-Seite, Export und die Texte der Klärungsliste
- * (überall dieselbe Zahl wie im Cockpit). Ohne `clockMs` fällt sie auf die ganzen Sekunden zurück.
+ * (überall dieselbe Minute wie im Cockpit). Ohne `clockMs` fällt sie auf die ganzen Sekunden zurück.
  * Die Verlängerung zeigt bis PR-25 weiter die durchlaufende Zahl; „20(+n)“ kommt dort mit allen Ansichten zugleich.
  */
-export function regulaereSpielminute(ereignis: MinutenEreignis, regeln?: MinutenRegeln | null): number {
+export function regulaereSpielminuteKurz(ereignis: MinutenEreignis, regeln?: MinutenRegeln | null): Spielminute {
   const clockMs = ereignis.clockMs ?? (ereignis.timestampSeconds === null || ereignis.timestampSeconds === undefined
     ? null
     : ereignis.timestampSeconds * 1000);
   if (clockMs !== null && inVerlaengerung(ereignis.section, regeln)) {
-    return angefangeneMinute(Math.max(0, clockMs));
+    const zahl = angefangeneMinute(Math.max(0, clockMs));
+    return { text: `${zahl}'`, kurz: String(zahl), zahl };
   }
   const minute = spielminute({
     clockMs,
@@ -129,5 +136,10 @@ export function regulaereSpielminute(ereignis: MinutenEreignis, regeln?: Minuten
     verlaengerungAbMs: null,
     abschnitte: regeln?.abschnitte ?? null,
   });
-  return minute === null ? 1 : minute.zahl;
+  return minute ?? { text: "1'", kurz: '1', zahl: 1 };
+}
+
+/** Zahl der regulären Spielminute (mit „(+n)“: letzte Minute plus n); für Vergleiche, nicht für die Anzeige. */
+export function regulaereSpielminute(ereignis: MinutenEreignis, regeln?: MinutenRegeln | null): number {
+  return regulaereSpielminuteKurz(ereignis, regeln).zahl;
 }

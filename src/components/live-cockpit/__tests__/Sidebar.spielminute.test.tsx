@@ -29,33 +29,28 @@ vi.mock('react-i18next', async () => {
 const REGELN = { abschnitte: 2, regulaerEndeMs: 20 * 60_000 } as const;
 const ms = (minuten: number, sekunden: number) => (minuten * 60 + sekunden) * 1000;
 
-const tor = (id: string, clockMs: number | undefined, section: number | undefined, teamId = 'petting', timestampSeconds = Math.floor((clockMs ?? 0) / 1000)): RuntimeMatchEvent => ({
+const tor = (id: string, clockMs: number | undefined, section: number | undefined, teamId = 'nord', timestampSeconds = Math.floor((clockMs ?? 0) / 1000)): RuntimeMatchEvent => ({
   id,
   timestampSeconds,
   ...(clockMs === undefined ? {} : { clockMs }),
   ...(section === undefined ? {} : { section }),
   type: 'GOAL',
-  payload: { teamId, teamName: teamId === 'petting' ? 'TSV Petting' : 'DJK Otting', playerNumber: 7 },
+  payload: { teamId, teamName: teamId === 'nord' ? 'FC Nord' : 'SV Süd', playerNumber: 7 },
   scoreAfter: { home: 1, away: 0 },
 });
 
 function sidebar(events: RuntimeMatchEvent[], retracted: RuntimeMatchEvent[] = [], minutenRegeln: typeof REGELN | null = REGELN) {
   render(
-    <Sidebar events={events} retractedEvents={retracted} homeTeamName="TSV Petting" awayTeamName="DJK Otting"
-      homeTeamId="petting" awayTeamId="otting" minutenRegeln={minutenRegeln ?? undefined} />,
+    <Sidebar events={events} retractedEvents={retracted} homeTeamName="FC Nord" awayTeamName="SV Süd"
+      homeTeamId="nord" awayTeamId="sued" minutenRegeln={minutenRegeln ?? undefined} />,
   );
 }
-
-const zeitVon = (id: string): string => {
-  const zeile = document.querySelector(`[data-testid="${id}"]`);
-  return zeile?.textContent ?? '';
-};
 
 describe('@SL-184 @AE-021 Zeit jeder Zeile ist die Spielminute, durchlaufend über das ganze Spiel', () => {
   it('@SL-184 Tor bei gespielter Zeit 3:12 (1. Halbzeit) steht als 4\', Tor bei 2:05 der 2. Halbzeit als 13\', das rückgängig gemachte bei 0:52 als 11\'', () => {
     sidebar(
       [tor('t1', ms(3, 12), 1), tor('t2', ms(10, 0) + ms(2, 5), 2)],
-      [tor('t3', ms(10, 0) + ms(0, 52), 2, 'otting')],
+      [tor('t3', ms(10, 0) + ms(0, 52), 2, 'sued')],
     );
     expect(screen.getByText("4'")).toBeTruthy();
     expect(screen.getByText("13'")).toBeTruthy();
@@ -76,9 +71,17 @@ describe('@SL-184 @AE-021 Zeit jeder Zeile ist die Spielminute, durchlaufend üb
     expect(screen.getByText("13'")).toBeTruthy();
   });
 
-  it('@AE-021 Zt2: die Minute rechnet aus clockMs, nicht aus den gerundeten Sekunden – 9:59,9 (599 s) ist 10\'', () => {
-    sidebar([tor('t1', 599_900, 1)]);
-    expect(screen.getByText("10'")).toBeTruthy();
+  it('@AE-021 Zt2: die Minute wechselt genau bei 60.000 ms – 59.999 ms ist 1\', 60.000 ms ist 2\'', () => {
+    sidebar([tor('t1', 59_999, 1), tor('t2', 60_000, 1)]);
+    expect(screen.getByText("1'")).toBeTruthy();
+    expect(screen.getByText("2'")).toBeTruthy();
+  });
+
+  it('@AE-022 Tor bei 10:30 nach verspätetem Pfiff steht als „10(+1)“, genau 11:00 ebenso, 11:00,001 als „10(+2)“; 20:30 in der 2. Halbzeit als „20(+1)“', () => {
+    sidebar([tor('t1', ms(10, 30), 1), tor('t2', ms(11, 0), 1), tor('t3', ms(11, 0) + 1, 1), tor('t4', ms(20, 30), 2)]);
+    expect(screen.getAllByText('10(+1)')).toHaveLength(2);
+    expect(screen.getByText('10(+2)')).toBeTruthy();
+    expect(screen.getByText('20(+1)')).toBeTruthy();
   });
 
   it('@AE-022 Grenze: Ereignis bei genau 10:00 in Abschnitt 1 (Halbzeitpause) steht als 10\', in der ersten Sekunde der 2. Halbzeit als 11\'', () => {
@@ -93,17 +96,17 @@ describe('@SL-184 @AE-021 Zeit jeder Zeile ist die Spielminute, durchlaufend üb
     expect(screen.queryByText(/^2[0-9]'$/)).toBeNull();
   });
 
-  it('Altbestand ohne clockMs (nur ganze Sekunden): die Minute rechnet aus den Sekunden, 740 s → 13\'', () => {
-    sidebar([tor('t1', undefined, undefined, 'petting', 740)], [], null);
+  it('@AE-021 Altbestand ohne clockMs (nur ganze Sekunden): die Minute rechnet aus den Sekunden, 740 s → 13\'', () => {
+    sidebar([tor('t1', undefined, undefined, 'nord', 740)], [], null);
     expect(screen.getByText("13'")).toBeTruthy();
   });
 
   it('@AE-023 Handy: das Blatt „Verlauf“ nennt dieselbe Minute wie die Seitenleiste', () => {
     render(
-      <EventLogBottomSheet isOpen onClose={() => undefined} events={[tor('t1', ms(12, 20), 2)]} homeTeamName="TSV Petting"
-        awayTeamName="DJK Otting" homeTeamId="petting" awayTeamId="otting" minutenRegeln={REGELN} />,
+      <EventLogBottomSheet isOpen onClose={() => undefined} events={[tor('t1', ms(12, 20), 2)]} homeTeamName="FC Nord"
+        awayTeamName="SV Süd" homeTeamId="nord" awayTeamId="sued" minutenRegeln={REGELN} />,
     );
     expect(screen.getByText("13'")).toBeTruthy();
-    expect(zeitVon('event-row-retracted')).toBe('');
+    expect(screen.queryByText('12:20')).toBeNull();
   });
 });

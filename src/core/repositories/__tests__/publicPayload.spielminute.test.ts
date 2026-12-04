@@ -20,13 +20,13 @@ describe('öffentliche Antwort → Ereignis mit genauer Zeit und Abschnitt (@AE-
     expect(regulaereSpielminute(event)).toBe(13);
   });
 
-  it('@AE-021 Zt2: die Minute folgt clock_ms, nicht den auf Sekunden gerundeten Werten (599900 ms → 10)', () => {
-    const [event] = toPublicRuntimeEvents(S7, [tor('t1', 599_900, 1)], sides);
-    expect(event.timestampSeconds).toBe(599);
-    expect(event.clockMs).toBe(599_900);
+  it('@AE-021 Zt2: clock_ms bleibt in ms am Ereignis, die Minute wechselt genau bei 60000 ms (59999 → 1, 60000 → 2)', () => {
+    const [vorher, nachher] = toPublicRuntimeEvents(S7, [tor('t1', 59_999, 1), tor('t2', 60_000, 1)], sides);
+    expect([vorher.clockMs, nachher.clockMs]).toEqual([59_999, 60_000]);
+    expect([regulaereSpielminute(vorher), regulaereSpielminute(nachher)]).toEqual([1, 2]);
   });
 
-  it('Gegenbeispiel: ohne section und clock_ms (null) trägt das Ereignis keines von beiden', () => {
+  it('@AE-023 Gegenbeispiel: ohne section und clock_ms (null) trägt das Ereignis keines von beiden', () => {
     const [event] = toPublicRuntimeEvents(S7, [tor('t1', null, null)], sides);
     expect(event.clockMs).toBeUndefined();
     expect(event.section).toBeUndefined();

@@ -138,7 +138,7 @@ describe('describeEvent', () => {
   it('liefert Typ, Team A und Minute fuer Tor frueh im Spiel', () => {
     const desc = describeEvent(makeEntry(), TEAMS);
     expect(desc.key).toBe('outbox.eventLine.teamAndMinute');
-    expect(desc.values).toEqual({ typeKey: 'outbox.eventType.goal', team: 'A', minute: 12 });
+    expect(desc.values).toEqual({ typeKey: 'outbox.eventType.goal', team: 'A', minute: '12' });
   });
 
   it('ordnet teamBId als Team B zu', () => {
@@ -165,9 +165,9 @@ describe('describeEvent', () => {
   });
 
   it('Minute wird aus clockMs als Spielminute gebildet', () => {
-    expect(describeEvent(makeEntry({ clockMs: 45_000 }), TEAMS).values.minute).toBe(1);
-    expect(describeEvent(makeEntry({ clockMs: 0 }), TEAMS).values.minute).toBe(1);
-    expect(describeEvent(makeEntry({ clockMs: 25 * 60_000 + 30_000 }), TEAMS).values.minute).toBe(26);
+    expect(describeEvent(makeEntry({ clockMs: 45_000 }), TEAMS).values.minute).toBe('1');
+    expect(describeEvent(makeEntry({ clockMs: 0 }), TEAMS).values.minute).toBe('1');
+    expect(describeEvent(makeEntry({ clockMs: 25 * 60_000 + 30_000 }), TEAMS).values.minute).toBe('26');
   });
 
   it('jeder Ereignistyp hat einen Typ-Schluessel in de und en', () => {

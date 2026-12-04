@@ -5,7 +5,7 @@
  * Jede Zeile von @AE-021 und die Grenzzeilen von @AE-022 laufen mit und ohne bekannte Abschnittslänge.
  */
 import { describe, expect, it } from 'vitest';
-import { inVerlaengerung, minutenRegeln, regulaereSpielminute, spielminute, type SpielminuteEingabe } from '../spielminute';
+import { inVerlaengerung, minutenRegeln, regulaereSpielminute, regulaereSpielminuteKurz, spielminute, type SpielminuteEingabe } from '../spielminute';
 
 const MIN = 60_000;
 const ms = (minuten: number, sekunden = 0) => minuten * MIN + sekunden * 1000;
@@ -25,19 +25,19 @@ const BEIDE = [false, true] as const;
 describe('@AE-021 Spielminute durchlaufend über das ganze Spiel (angefangene Minuten)', () => {
   describe.each(BEIDE)('Abschnittslänge bekannt: %s', (mitRegeln) => {
     it('@AE-021 vorwärts, 1. Halbzeit, gespielt 0:30 → 1\'', () => {
-      expect(regulaer(ms(0, 30), 1, mitRegeln)).toEqual({ text: "1'", zahl: 1 });
+      expect(regulaer(ms(0, 30), 1, mitRegeln)).toEqual({ text: "1'", kurz: '1', zahl: 1 });
     });
     it('@AE-021 vorwärts, 1. Halbzeit, gespielt 9:59 → 10\'', () => {
-      expect(regulaer(ms(9, 59), 1, mitRegeln)).toEqual({ text: "10'", zahl: 10 });
+      expect(regulaer(ms(9, 59), 1, mitRegeln)).toEqual({ text: "10'", kurz: '10', zahl: 10 });
     });
     it('@AE-021 vorwärts, 2. Halbzeit, gespielt 2:05 (kumulativ 12:05) → 13\'', () => {
-      expect(regulaer(ms(10) + ms(2, 5), 2, mitRegeln)).toEqual({ text: "13'", zahl: 13 });
+      expect(regulaer(ms(10) + ms(2, 5), 2, mitRegeln)).toEqual({ text: "13'", kurz: '13', zahl: 13 });
     });
     it('@AE-021 rückwärts, 2. Halbzeit, Restzeit 6:10, also gespielt 3:50 (kumulativ 13:50) → 14\'', () => {
-      expect(regulaer(ms(10) + ms(3, 50), 2, mitRegeln)).toEqual({ text: "14'", zahl: 14 });
+      expect(regulaer(ms(10) + ms(3, 50), 2, mitRegeln)).toEqual({ text: "14'", kurz: '14', zahl: 14 });
     });
     it('@AE-021 vorwärts, 1. Halbzeit, gespielt 2:30 (2:00 bis 2:59 ist die 3. Minute) → 3\'', () => {
-      expect(regulaer(ms(2, 30), 1, mitRegeln)).toEqual({ text: "3'", zahl: 3 });
+      expect(regulaer(ms(2, 30), 1, mitRegeln)).toEqual({ text: "3'", kurz: '3', zahl: 3 });
     });
   });
 
@@ -68,15 +68,41 @@ describe('@AE-021 Spielminute durchlaufend über das ganze Spiel (angefangene Mi
 
 describe('@AE-022 Grenzen der Spielminute', () => {
   it('@AE-022 genau am Ende der 1. Halbzeit (gespielt 10:00) → 10\' (nicht 11\')', () => {
-    expect(regulaer(ms(10), 1, true)).toEqual({ text: "10'", zahl: 10 });
+    expect(regulaer(ms(10), 1, true)).toEqual({ text: "10'", kurz: '10', zahl: 10 });
   });
 
-  it('@AE-022 in der Halbzeitpause (Uhr steht bei 10:00, Abschnitt 1) → 10\'', () => {
+  it('@AE-022 in der Halbzeitpause → 10\' (die Uhr steht dort auf dem Ende des Abschnitts, Abschnitt 1: dieselbe Eingabe wie „genau 10:00“)', () => {
     expect(regulaer(ms(10), 1, true)?.text).toBe("10'");
   });
 
-  it('@AE-022 Gegenbeispiel Halbzeitpause nach verspätetem Abpfiff (10:04, Abschnitt 1) bleibt 10\'', () => {
-    expect(regulaer(ms(10, 4), 1, true)?.text).toBe("10'");
+  it('@AE-022 Gegenbeispiel: eine Sekunde vor dem Ende der 1. Halbzeit (9:59) ist ebenfalls 10\', 10:00,001 aber schon Nachspiel 10(+1)', () => {
+    expect(regulaer(ms(9, 59), 1, true)?.text).toBe("10'");
+    expect(regulaer(ms(10) + 1, 1, true)?.text).toBe('10(+1)');
+  });
+
+  // Entschieden (Daniel 04.12.2026, Frage M1 „Tor bei 10:30 nach verspätetem Pfiff“: „10(+1)“; Rechenregel bestätigt „Ja Vorschlag passt“)
+  it('@AE-022 1. Halbzeit, Tor bei 10:30 nach verspätetem Pfiff → 10(+1)', () => {
+    expect(regulaer(ms(10, 30), 1, true)).toEqual({ text: '10(+1)', kurz: '10(+1)', zahl: 11 });
+  });
+
+  it('@AE-022 Gegenbeispiel zu 10:30: weder 10\' (gedeckelt) noch 11\' (angefangene Minute) – ohne Regeln bleibt es mangels Abschnittslänge bei 11', () => {
+    expect(regulaer(ms(10, 30), 1, true)?.text).not.toBe("10'");
+    expect(regulaer(ms(10, 30), 1, true)?.text).not.toBe("11'");
+    expect(regulaer(ms(10, 30), 1, false)?.text).toBe("11'");
+  });
+
+  // Bestätigt (Daniel 04.12.2026, „Ja Vorschlag passt“): letzte Minute des Abschnitts plus jede angefangene Minute darüber
+  it('@AE-022 1. Halbzeit, Tor bei genau 11:00 → 10(+1)', () => {
+    expect(regulaer(ms(11), 1, true)?.text).toBe('10(+1)');
+  });
+
+  it('@AE-022 1. Halbzeit, Tor eine Tausendstelsekunde nach 11:00 → 10(+2) (keine Lücke: nach 10(+1) kommt 10(+2), nicht 12\')', () => {
+    expect(regulaer(ms(11) + 1, 1, true)?.text).toBe('10(+2)');
+  });
+
+  it('@AE-022 2. Halbzeit, Tor bei gespielt 20:30 nach verspätetem Pfiff → 20(+1); genau 20:00 bleibt 20\'', () => {
+    expect(regulaer(ms(20, 30), 2, true)?.text).toBe('20(+1)');
+    expect(regulaer(ms(20), 2, true)?.text).toBe("20'");
   });
 
   it('@AE-022 Gegenbeispiel erste Sekunde der 2. Halbzeit (10:00,5 und genau 10:00 im Abschnitt 2) ist die 11. Minute', () => {
@@ -84,18 +110,12 @@ describe('@AE-022 Grenzen der Spielminute', () => {
     expect(regulaer(ms(10), 2, true)?.text).toBe("11'");
   });
 
-  it('@AE-022 Gegenbeispiel: ohne Abschnittslänge zählt nur die angefangene Minute (10:00 im Abschnitt 1 wäre dort 11) – deshalb reichen die Aufrufer die Regeln durch', () => {
+  it('@AE-022 Gegenbeispiel: ohne Abschnittslänge zählt nur die angefangene Minute (10:00 im Abschnitt 1 wäre dort 11) – deshalb reichen alle Aufrufer die Regeln durch (@AE-023)', () => {
     expect(regulaer(ms(10), 1, false)?.zahl).toBe(11);
   });
 
-  it('@AE-022 Ende der 2. Halbzeit (20:00, Abschnitt 2) bleibt 20\', ein verspäteter regulärer Abpfiff (20:40) ebenso', () => {
+  it('@AE-022 Ende der 2. Halbzeit (gespielt 20:00, Abschnitt 2) bleibt 20\'', () => {
     expect(regulaer(ms(20), 2, true)?.text).toBe("20'");
-    expect(regulaer(ms(20, 40), 2, true)?.text).toBe("20'");
-  });
-
-  it('@AE-022 Gegenbeispiel: mehr als eine Minute nach dem eingestellten Ende des Abschnitts zählt weiter (11:20 im Abschnitt 1 → 12\')', () => {
-    expect(regulaer(ms(11, 20), 1, true)?.text).toBe("12'");
-    expect(regulaer(ms(10, 59), 1, true)?.text).toBe("10'");
   });
 
   it('@AE-022 in der 2. Minute der Verlängerung (Spiel von 2 mal 10 Minuten) → 20(+2)', () => {
@@ -144,14 +164,20 @@ describe('Hilfen für die Anzeigen (@AE-023: dieselbe Zahl überall)', () => {
     expect(regulaereSpielminute({ clockMs: ms(21, 30), section: 3 }, REGELN)).toBe(22);
   });
 
-  it('inVerlaengerung: Abschnitt größer als die regulären Abschnitte, nur mit bekannten Regeln', () => {
+  it('@AE-023 Kurzform für Zuschauer, Export und Texte: „13“, bei 10:30 „10(+1)“, in der Verlängerung die durchlaufende Zahl', () => {
+    expect(regulaereSpielminuteKurz({ clockMs: ms(12, 20), section: 2 }, REGELN).kurz).toBe('13');
+    expect(regulaereSpielminuteKurz({ clockMs: ms(10, 30), section: 1 }, REGELN).kurz).toBe('10(+1)');
+    expect(regulaereSpielminuteKurz({ clockMs: ms(21, 30), section: 3 }, REGELN).kurz).toBe('22');
+  });
+
+  it('@AE-023 inVerlaengerung: Abschnitt größer als die regulären Abschnitte, nur mit bekannten Regeln', () => {
     expect(inVerlaengerung(3, REGELN)).toBe(true);
     expect(inVerlaengerung(2, REGELN)).toBe(false);
     expect(inVerlaengerung(3, null)).toBe(false);
     expect(inVerlaengerung(undefined, REGELN)).toBe(false);
   });
 
-  it('minutenRegeln: Abschnitte mal Dauer in ms, unbrauchbare Werte ergeben null', () => {
+  it('@AE-023 minutenRegeln: Abschnitte mal Dauer in ms, unbrauchbare Werte ergeben null', () => {
     expect(minutenRegeln(2, 600)).toEqual({ abschnitte: 2, regulaerEndeMs: ms(20) });
     expect(minutenRegeln(0, 600)).toBeNull();
     expect(minutenRegeln(2, 0)).toBeNull();

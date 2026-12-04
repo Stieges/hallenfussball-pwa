@@ -5,6 +5,7 @@
 import type { Match } from '../../types/tournament';
 import { DEFAULT_CLOCK_MODE } from '../match/clockDisplay';
 import { serverRules } from '../match/client/serverRules';
+import { minutenRegeln, type MinutenRegeln } from '../match/spielminute';
 import { normalizeKitColor, shownBibSide, wornColors } from '../models/kit';
 import { slotTeamId } from '../models/matchSlot';
 import { resolveBoxColors } from '../models/scoreBoxColors';
@@ -103,6 +104,20 @@ export function clockRulesOf(match: Match, input: TournamentViewInput): Spectato
 }
 
 /**
+ * Abschnitte und reguläre Spielzeit des Spiels für die Spielminute (@AE-021 bis @AE-023): eine Quelle für Zuschauer-Seite
+ * (laufend und beendet), Export, Klärungsliste und Ablehnungstext; `null` bei unbrauchbaren Einstellungen.
+ */
+function minutenRegelnFeld(match: Match, input: TournamentViewInput): { minutenRegeln?: MinutenRegeln } {
+  const regeln = minutenRegelnOf(match, input);
+  return regeln === null ? {} : { minutenRegeln: regeln };
+}
+
+export function minutenRegelnOf(match: Match, input: TournamentViewInput): MinutenRegeln | null {
+  const rules = clockRulesOf(match, input);
+  return minutenRegeln(rules.sections, rules.sectionSeconds);
+}
+
+/**
  * Kastenfarben (Spielanzeige 2.1): getragene Farbe (`wornColors`, @W3-028) nach der Einstellung „Anzeige für Zuschauer“.
  * Streifen der Weste (Review A5): Trikotfarbe beim Anpfiff, bis D.1 die aktuelle Teamfarbe der Leibchen-Seite; erst wenn
  * beides fehlt, die Standardfarbe der Seite (D-3). D.1 setzt `match.kit?.shirt ??` davor (bis dahin Lücke @ZM-163).
@@ -150,6 +165,7 @@ function matchView(match: Match, input: TournamentViewInput, options: ViewOption
     badge: matchBadgeModel({ status, ...(detail === undefined ? {} : { engine: detail }), ...(kickoff === undefined ? {} : { kickoff }) }),
     ...(detail === undefined ? {} : { engine: detail }),
     ...(isLive(status) ? { clockRules: clockRulesOf(match, input) } : {}),
+    ...minutenRegelnFeld(match, input),
     home: sideView(match, 'A', sides),
     away: sideView(match, 'B', sides),
     boxes,

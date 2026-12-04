@@ -922,14 +922,15 @@ SQL
   check P "@AE-023 @ZM-180 Z. 1 Tor bei 12:20, Spiel beendet: die Antwort nennt beendet, 1:0 und das Tor mit clock_ms 740000, Abschnitt 2" \
     "finished|1:0|740000|2" \
     "$(jq -r '"\(.match_status)|\(.score_a):\(.score_b)"' <<<"$m" 2>/dev/null)|$(jq -r '"\(.clock_ms)|\(.section)"' <<<"$ev_row" 2>/dev/null)"
-  check P "@AE-023 daraus folgt auf der Zuschauer-Seite die 13. Minute (angefangene Minute der durchlaufenden Zeit)" "13" \
+  # Nur die Antwort wird hier geprüft; die Rechnung der App (Mapper -> Minute 13) schließt publicPayload.spielminute.test.ts mit denselben Werten.
+  check P "@AE-023 die Antwort trägt clock_ms und Abschnitt, aus denen die App die 13. Minute rechnet (hier nur nachgerechnet: angefangene Minute von 740000 ms)" "13" \
     "$(jq -r '((.clock_ms / 60000) | floor) + 1' <<<"$ev_row" 2>/dev/null)"
   ev GOAL "$(E minute-tor-alt)" "{\"at\":5500,\"section\":2,\"clockMs\":700000,\"teamId\":\"$SC_OST\",\"payload\":{\"playerNumber\":3}}"
   send "$U_TOM" "$S_MINUTE" >/dev/null
   m="$(match_of "$(pub anon null)" "$S_MINUTE")"
-  check P "@ZM-180 Z. 1 ein älterer Stand nach dem Ende ändert nichts: weiter beendet, 1:0, genau ein Tor, Minute 13" \
-    "finished|1:0|1|13" \
-    "$(jq -r '"\(.match_status)|\(.score_a):\(.score_b)|\([.events[]? | select(.type == "GOAL")] | length)|\((([.events[]? | select(.type == "GOAL")][0].clock_ms / 60000) | floor) + 1)"' <<<"$m" 2>/dev/null)"
+  check P "@ZM-180 Z. 1 ein älterer Stand nach dem Ende ändert nichts: weiter beendet, 1:0, genau ein Tor, weiter clock_ms 740000 im Abschnitt 2" \
+    "finished|1:0|1|740000|2" \
+    "$(jq -r '"\(.match_status)|\(.score_a):\(.score_b)|\([.events[]? | select(.type == "GOAL")] | length)|\([.events[]? | select(.type == "GOAL")][0].clock_ms)|\([.events[]? | select(.type == "GOAL")][0].section)"' <<<"$m" 2>/dev/null)"
 }
 
 summary() {

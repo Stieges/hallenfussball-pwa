@@ -22,7 +22,7 @@ export {
 } from './penalties';
 export { redCardSuspensions, type SperrHinweis, type SuspensionMatchRef } from './suspensions';
 export {
-  inVerlaengerung, minutenRegeln, regulaereSpielminute, spielminute,
+  inVerlaengerung, minutenRegeln, regulaereSpielminute, regulaereSpielminuteKurz, spielminute,
   type MinutenEreignis, type MinutenRegeln, type Spielminute, type SpielminuteEingabe, type SpielminutePhase,
 } from './spielminute';
 export { shootoutWinner } from './handlers/shootout';

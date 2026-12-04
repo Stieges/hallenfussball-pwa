@@ -30,7 +30,8 @@ import { useMatchEntryGuard } from '../../../../hooks/useMatchEntryGuard';
 import { keepResultsOnRestore } from './restoreKeepingResults';
 import { exportStatisticsToPDF } from '../../../../lib/pdfStatisticsExporter';
 import i18next from 'i18next';
-import { exportMinute, exportMinutenRegeln } from './exportMinute';
+import { exportMinute } from './exportMinute';
+import { minutenRegelnOf } from '../../../../core/view/tournamentView';
 
 // =============================================================================
 // PROPS
@@ -554,7 +555,7 @@ export function ExportsCategory({
                   round: number;
                   homeTeam: { id: string | null; name: string };
                   guestTeam: { id: string | null; name: string };
-                  minute: number;
+                  minute: number | string;
                   type: string;
                   team: { id?: string; name: string };
                   playerNumber?: number;
@@ -588,7 +589,7 @@ export function ExportsCategory({
                   // Filter Events Logic
                   const relevantEvents = eventsForMatch(match, engineEventsById).filter(e => selectedEventTypes.includes(e.type));
                   const sortedEvents = [...relevantEvents].sort((a, b) => a.timestampSeconds - b.timestampSeconds);
-                  const minutenRegeln = exportMinutenRegeln(match, tournament);
+                  const minutenRegeln = minutenRegelnOf(match, tournament);
 
                   sortedEvents.forEach(event => {
                     let details = '';

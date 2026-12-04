@@ -49,9 +49,16 @@ describe('@AE-023 Zuschauer-Seite nennt dieselbe Spielminute', () => {
     expect(screen.getByText('Tor FC Nord, 11.')).toBeTruthy();
   });
 
-  it('@AE-021 Zt2: 9:59,9 (nur 599 ganze Sekunden) → „10.“, nicht „9.“', () => {
-    zeigen([tor('g1', 599_900, 1)]);
-    expect(screen.getByText('Tor FC Nord, 10.')).toBeTruthy();
+  it('@AE-021 Zt2: die Minute wechselt genau bei 60.000 ms – 59.999 ms → „1.“, 60.000 ms → „2.“', () => {
+    zeigen([tor('g1', 59_999, 1), tor('g2', 60_000, 1)]);
+    expect(screen.getByText('Tor FC Nord, 1.')).toBeTruthy();
+    expect(screen.getByText('Tor FC Nord, 2.')).toBeTruthy();
+  });
+
+  it('@AE-023 @AE-022 Tor bei 10:30 nach verspätetem Pfiff → „10(+1)“ ohne Punkt, genau 11:00 ebenso, danach „10(+2)“', () => {
+    zeigen([tor('g1', 630_000, 1), tor('g2', 660_000, 1), tor('g3', 660_001, 1)]);
+    expect(screen.getAllByText('Tor FC Nord, 10(+1)')).toHaveLength(2);
+    expect(screen.getByText('Tor FC Nord, 10(+2)')).toBeTruthy();
   });
 
   it('@AE-022 Verlängerung bleibt bis PR-25 die durchlaufende Zahl („22.“), nicht „20(+2)“ (Befund R3-12c)', () => {
