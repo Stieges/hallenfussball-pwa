@@ -17,7 +17,7 @@ import { engineCupTarget, expectSeededEngineMatch, openCockpit } from './engineH
 import { engineCupIds } from './testData';
 
 const LABEL = '[data-testid="scoreboard-clock-label"]';
-const RAHMEN = '[data-testid="scoreboard-rahmen"]';
+const TAFEL = '[data-testid="scoreboard"]';
 const SEIT = /angehalten seit (\d+):(\d{2})/;
 
 /** Sekunden aus „angehalten seit m:ss“; `null`, solange der Text nicht steht. */
@@ -42,7 +42,7 @@ test.describe('@AP-020 Angehaltene Uhr auf dem zweiten Gerät', () => {
     await openCockpit(tom, ids.tournamentId, ids.matchId);
 
     for (const seite of [olli, tom]) {
-      await expect(seite.locator(RAHMEN)).toHaveAttribute('data-angehalten', 'true', { timeout: 15000 });
+      await expect(seite.locator(TAFEL)).toHaveAttribute('data-zustand', 'angehalten', { timeout: 15000 });
       await expect(seite.locator(LABEL)).toHaveText(SEIT, { timeout: 15000 });
     }
     const [beiOlli, beiTom] = [await seitSekunden(olli), await seitSekunden(tom)];
@@ -57,6 +57,6 @@ test.describe('@AP-020 Angehaltene Uhr auf dem zweiten Gerät', () => {
     const nachNeuladen = await seitSekunden(tom);
     expect(nachNeuladen ?? 0).toBeGreaterThanOrEqual(23);
     expect(Math.abs((nachNeuladen ?? 0) - ((await seitSekunden(olli)) ?? 0))).toBeLessThanOrEqual(1);
-    await expect(tom.locator(RAHMEN)).toHaveAttribute('data-angehalten', 'true');
+    await expect(tom.locator(TAFEL)).toHaveAttribute('data-zustand', 'angehalten');
   });
 });

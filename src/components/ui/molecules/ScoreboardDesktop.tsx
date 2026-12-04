@@ -64,7 +64,7 @@ export function ScoreboardDesktop({ model, stufe, meldezeile, onHelferAnfragen, 
   );
 
   return (
-    <section data-testid={testId} data-size="wide" data-stufe={stufe} className={`${styles.tafel} ${desktop.tafel}`}>
+    <section data-testid={testId} data-size="wide" data-stufe={stufe} data-zustand={uhr?.steht ? 'angehalten' : 'normal'} className={`${styles.tafel} ${desktop.tafel}`}>
       <div className={desktop.kopf}>
         <span aria-live="polite" data-testid={id('state')} style={{ display: 'inline-flex', minWidth: 0 }}>
           {model.ueberfaelligText
@@ -93,7 +93,7 @@ export function ScoreboardDesktop({ model, stufe, meldezeile, onHelferAnfragen, 
           {model.leerAnzeige.untertitel && <div className={desktop.unterzeile}>{model.leerAnzeige.untertitel}</div>}
         </div>
       ) : (
-        <div className={`${desktop.stand} ${uhr?.steht ? styles.angehalten : ''}`} data-testid={id('rahmen')} data-angehalten={String(uhr?.steht ?? false)}>
+        <div className={`${desktop.stand} ${uhr?.steht ? styles.angehalten : ''}`} data-testid={id('rahmen')}>
           <div className={desktop.kaesten}>
             {seite(model.links, 'links')}
             <span className={desktop.doppelpunkt} aria-hidden="true" data-testid={id('colon')}>:</span>

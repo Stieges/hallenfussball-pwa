@@ -128,7 +128,7 @@ function ScoreboardKompakt({ model, size, stufe, meldezeile, onHelferAnfragen, t
   );
 
   return (
-    <section data-testid={testId} data-size={size} data-stufe={stufe} className={styles.tafel} style={tafel}>
+    <section data-testid={testId} data-size={size} data-stufe={stufe} data-zustand={uhr?.steht ? 'angehalten' : 'normal'} className={styles.tafel} style={tafel}>
       <div style={kopf}>
         <span aria-live="polite" data-testid={id('state')} style={{ display: 'inline-flex', minWidth: 0 }}>
           {model.ueberfaelligText
@@ -154,7 +154,7 @@ function ScoreboardKompakt({ model, size, stufe, meldezeile, onHelferAnfragen, t
           {model.leerAnzeige.untertitel && <div style={klein}>{model.leerAnzeige.untertitel}</div>}
         </div>
       ) : (
-        <div style={mitte} className={uhr?.steht ? styles.angehalten : undefined} data-testid={id('rahmen')} data-angehalten={String(uhr?.steht ?? false)}>
+        <div style={mitte} className={uhr?.steht ? styles.angehalten : undefined} data-testid={id('rahmen')}>
           {seite(model.links, 'links')}
           {gestapelt && <span style={doppelpunkt} aria-hidden="true" data-testid={id('colon')}>:</span>}
           <div style={uhrFlaeche} data-testid={id('clock')} data-schlussphase={String(uhr?.schlussphase ?? false)} data-steht={String(uhr?.steht ?? false)}>

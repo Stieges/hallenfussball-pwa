@@ -114,7 +114,7 @@ describe('Scoreboard', () => {
     const laeuft = screen.getByTestId('scoreboard-rahmen').getAttribute('style');
     rerender(<Scoreboard model={{ ...model, uhr: { ...model.uhr!, steht: true, hervorgehoben: true, label: 'Uhr steht' } }} size="compact" meldezeile={null} testId="scoreboard" />);
     const steht = screen.getByTestId('scoreboard-rahmen');
-    expect(steht.className).toMatch(/angehalten/);
+    expect(screen.getByTestId('scoreboard')).toHaveAttribute('data-zustand', 'angehalten');
     expect(steht.style.padding).toBe('');
     expect(steht.style.border).toBe('');
     expect(laeuft).not.toMatch(/padding|border:/);

@@ -36,6 +36,7 @@ const ZWEI_ABSCHNITTE = { groupPhaseGameDuration: 12, gamePeriods: 2, halftimeBr
 const GERAETE: [string, number][] = [['Laptop 1280 px', 1280], ['Handy 390 px', 390]];
 const zu = (ms: number): void => { vi.setSystemTime(T0 + ms); };
 const breite = (px: number): void => { Object.defineProperty(window, 'innerWidth', { writable: true, configurable: true, value: px }); };
+const tafel = (): HTMLElement => screen.getByTestId('scoreboard');
 const rahmen = (): HTMLElement => screen.getByTestId('scoreboard-rahmen');
 const zeile = (): HTMLElement => screen.getByTestId('scoreboard-clock-label');
 const zustand = (): HTMLElement => screen.getByTestId('scoreboard-state');
@@ -58,7 +59,7 @@ async function anhalten(user: Nutzer): Promise<void> {
   await waitFor(() => expect(zustand()).toHaveTextContent('Live'));
   zu(192_000);
   await user.click(screen.getByTestId('match-pause-button'));
-  await waitFor(() => expect(rahmen()).toHaveAttribute('data-angehalten', 'true'));
+  await waitFor(() => expect(tafel()).toHaveAttribute('data-zustand', 'angehalten'));
 }
 
 describe.each(GERAETE)('Angehaltene Uhr am %s', (_name, px) => {
@@ -67,14 +68,16 @@ describe.each(GERAETE)('Angehaltene Uhr am %s', (_name, px) => {
   it('@AP-018 die Uhr steht bei 3:12: gestrichelter Rahmen um Stand und Uhr, daneben „angehalten seit 0:23“, und die Sekunden zählen mit', async () => {
     const user = userEvent.setup();
     render(<Harness turnier={ZWEI_ABSCHNITTE} />); await anhalten(user);
-    expect(rahmen().className).toMatch(/angehalten/);
     expect(rahmen()).toContainElement(screen.getByTestId('scoreboard-clock'));
     expect(rahmen()).toContainElement(screen.getByTestId('scoreboard-box-links'));
+    expect(rahmen()).toContainElement(screen.getByTestId('scoreboard-box-rechts'));
+    // die Uhr steht bei 3:12 gespielter Zeit: Restzeit im 6-Minuten-Abschnitt 2:48
+    expect(screen.getByTestId('scoreboard-clock-rest')).toHaveTextContent('2:48');
     zu(192_000 + 23_000);
     await waitFor(() => expect(zeile()).toHaveTextContent('angehalten seit 0:23'));
     zu(192_000 + 24_000);
     await waitFor(() => expect(zeile()).toHaveTextContent('angehalten seit 0:24'));
-    expect(screen.getByTestId('scoreboard-clock-rest')).toHaveTextContent(/^\d+:\d{2}$/);
+    expect(screen.getByTestId('scoreboard-clock-rest')).toHaveTextContent('2:48');
   });
 
   it('@AP-018 „Weiter“ ist die hervorgehobene Taste (Haupttaste) bei angehaltener Uhr', async () => {
@@ -91,8 +94,7 @@ describe.each(GERAETE)('Angehaltene Uhr am %s', (_name, px) => {
     zu(192_000 + 23_000);
     await waitFor(() => expect(zeile()).toHaveTextContent('angehalten seit 0:23'));
     await user.click(screen.getByTestId('match-resume-button'));
-    await waitFor(() => expect(rahmen()).toHaveAttribute('data-angehalten', 'false'));
-    expect(rahmen().className).not.toMatch(/angehalten/);
+    await waitFor(() => expect(tafel()).toHaveAttribute('data-zustand', 'normal'));
     expect(screen.getByTestId('scoreboard-clock')).toHaveAttribute('data-steht', 'false');
     expect(screen.queryByText(/angehalten seit/)).toBeNull();
     expect(screen.getByTestId('match-pause-button')).toBeInTheDocument();
@@ -118,7 +120,7 @@ describe('@AP-019 Den Rahmen gibt es nur bei einer Pause im laufenden Abschnitt'
   it('@AP-019 pausiert, im laufenden Abschnitt: steht der Rahmen', async () => {
     const user = userEvent.setup();
     render(<Harness turnier={ZWEI_ABSCHNITTE} />); await anhalten(user);
-    expect(rahmen()).toHaveAttribute('data-angehalten', 'true');
+    expect(tafel()).toHaveAttribute('data-zustand', 'angehalten');
   });
 
   it('@AP-019 in der Halbzeitpause: steht kein Rahmen', async () => {
@@ -128,15 +130,14 @@ describe('@AP-019 Den Rahmen gibt es nur bei einer Pause im laufenden Abschnitt'
     await waitFor(() => expect(zustand()).toHaveTextContent('Live'));
     zu(360_000);
     await waitFor(() => expect(zustand()).toHaveTextContent('Halbzeit'));
-    expect(rahmen()).toHaveAttribute('data-angehalten', 'false');
-    expect(rahmen().className).not.toMatch(/angehalten/);
+    expect(tafel()).toHaveAttribute('data-zustand', 'normal');
     expect(screen.queryByText(/angehalten seit/)).toBeNull();
   });
 
   it('@AP-019 noch nicht angepfiffen: steht kein Rahmen', async () => {
     render(<Harness turnier={ZWEI_ABSCHNITTE} />);
     await screen.findByTestId('match-start-button');
-    expect(screen.queryByTestId('scoreboard-rahmen')?.getAttribute('data-angehalten') ?? 'false').toBe('false');
+    expect(screen.queryByTestId('scoreboard')?.getAttribute('data-zustand') ?? 'normal').toBe('normal');
     expect(screen.queryByText(/angehalten seit/)).toBeNull();
   });
 
@@ -152,7 +153,7 @@ describe('@AP-019 Den Rahmen gibt es nur bei einer Pause im laufenden Abschnitt'
     await waitFor(() => expect(zustand()).toHaveTextContent('Live'));
     zu(780_000 + 360_000);
     await waitFor(() => expect(zustand()).toHaveTextContent('Ende'));
-    expect(screen.queryByTestId('scoreboard-rahmen')?.getAttribute('data-angehalten') ?? 'false').toBe('false');
+    expect(screen.queryByTestId('scoreboard')?.getAttribute('data-zustand') ?? 'normal').toBe('normal');
     expect(screen.queryByText(/angehalten seit/)).toBeNull();
   });
 });
