@@ -183,6 +183,7 @@ MEND_FILE=""
 # 20261118_009 (C-REOPEN-NACH-ABPFIFF-SPAET): fasst append_match_events neu (Basis 20261117_005, spaetes Fortsetzen -> Klaerung).
 # Das erneute Einspielen von 20261117_005 in der Idempotenz-Kette stellte die alte Fassung wieder her -- danach wieder einspielen.
 FS_FILE=""
+FOLGE_FILE=""
 # 20261119_001 (A1 Veranstaltung): fasst tournaments_guard_lifecycle (c_free + gathering_id) und public_view.public_payload
 # neu -- das erneute 20261113_003 in der Idempotenz-Kette stellte den Waechter ohne gathering_id wieder her (Assertion
 # gatherings-guards), deshalb danach wieder einspielen. Setzt 20261113_003 und 20261117_104 voraus.
@@ -250,6 +251,11 @@ while IFS= read -r line; do
   if [[ "$(basename "$line")" == "20261118_009_fortsetzen_spaet.sql" ]]; then
     [[ "$MODE" == "without-sw" ]] && continue
     FS_FILE="$line"
+  fi
+  # 20261204_001 (C-REOPEN-NACH-FOLGESPIEL) setzt 20261118_009 voraus (Fail-fast) -- ohne SW faellt sie ebenfalls weg.
+  if [[ "$(basename "$line")" == "20261204_001_fortsetzen_nach_folgespiel.sql" ]]; then
+    [[ "$MODE" == "without-sw" ]] && continue
+    FOLGE_FILE="$line"
   fi
   if [[ "$(basename "$line")" == "20261119_001_gatherings.sql" ]]; then
     [[ "$MODE" == "without-sw" ]] && continue
@@ -340,6 +346,8 @@ if [[ "$MODE" != "without-migration" ]]; then
   if [[ -n "$A35_FILE" && "$MODE" != "without-sw" ]]; then psql_stdin < "$A35_FILE"; fi
   # 20261118_009: seit dort steht die juengste Fassung von append_match_events (Basis _005 + spaetes Fortsetzen).
   if [[ -n "$FS_FILE" && "$MODE" != "without-sw" ]]; then psql_stdin < "$FS_FILE"; fi
+  # 20261204_001: seit dort steht die juengste Fassung von append_match_events (Basis _009 + Folgespiel-Weiche).
+  if [[ -n "$FOLGE_FILE" && "$MODE" != "without-sw" ]]; then psql_stdin < "$FOLGE_FILE"; fi
   # R8: 20261028_005 oben setzt matches_bump_change_revision auf die Fassung ohne original_start zurueck.
   if [[ -n "$R8_FILE" ]]; then psql_stdin < "$R8_FILE"; fi
   # M1: 20261028_001 oben setzt server_rules auf die Fassung mit 120 s/5 Schuetzen zurueck.
@@ -369,6 +377,8 @@ if [[ "$MODE" == "gegenprobe" ]]; then
   [[ -n "$A35_FILE" ]] && NEWEST_APPEND_FILE="$A35_FILE"
   # 20261118_009: seit dort steht die juengste Fassung -- diese Datei wird mutiert (falls vorhanden).
   [[ -n "$FS_FILE" ]] && NEWEST_APPEND_FILE="$FS_FILE"
+  # 20261204_001: seit dort steht die juengste Fassung -- diese Datei wird mutiert (falls vorhanden).
+  [[ -n "$FOLGE_FILE" ]] && NEWEST_APPEND_FILE="$FOLGE_FILE"
   HITS="$(grep -c "has_tournament_permission(v_tournament_id, 'leadMatches')" "$NEWEST_APPEND_FILE" || true)"
   if [[ "$HITS" -ne 1 ]]; then
     echo "::error::Gegenprobe: Akteurszeile nicht genau einmal gefunden ($HITS)." >&2

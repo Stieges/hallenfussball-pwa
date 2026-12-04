@@ -1,7 +1,7 @@
 /**
  * 20261204_001 „Fortsetzen nach dem Folgespiel“ (Befund C-REOPEN-NACH-FOLGESPIEL, @ZM-180 Z. 3, @SL-146 Z. 2, @SL-258):
  * Diff-Wächter der Migration. Den Szenario-Beweis gegen echtes Postgres führt scripts/fortsetzen-spaet-check.sh
- * (Wegwerf-Container, Fälle Z3-L, Z3-H2, A8, G7 bis G23, Gegenprobe M7 bis M14); dieser Wächter hält fest:
+ * (Wegwerf-Container, Fälle Z3-L, Z3-H2, A8, G7 bis G24, Gegenprobe M7 bis M15); dieser Wächter hält fest:
  *  - append_match_events = Fassung 20261118_009 + NUR hinzugefügte Zeilen (40), Basisdatei unverändert (SHA-256),
  *  - Fail-fast: genau die beiden Funktionstext-Prüfsummen (md5 des Funktionskörpers: 20261118_009 und diese Fassung),
  *  - die Weiche zur Klärungsliste steht NACH der Rechenfunktion und nach der Weiche von 009; die Abfrage nach dem Folgespiel
@@ -116,5 +116,15 @@ describe('20261204_001: Drift-Check (Rechte-Assertion, PENDING-LIVE)', () => {
     expect(parts).toHaveLength(3);
     expect(parts[1]).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(parts[2]).toMatch(/^[0-9a-f]{40}$/);
+  });
+});
+
+describe('20261204_001: Container-Beweis in der CI', () => {
+  it('ein eigener Workflow führt das Skript samt beider Gegenproben aus (Szenario-Beweis nicht nur lokal)', () => {
+    const workflow = readFileSync(resolve(ROOT, '.github/workflows/fortsetzen-folgespiel.yml'), 'utf8');
+    expect(workflow).toContain('bash scripts/fortsetzen-spaet-check.sh\n');
+    expect(workflow).toContain('bash scripts/fortsetzen-spaet-check.sh --without-migration');
+    expect(workflow).toContain('bash scripts/fortsetzen-spaet-check.sh --gegenprobe');
+    expect(workflow).toContain("'supabase/migrations/**'");
   });
 });

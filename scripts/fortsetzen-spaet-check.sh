@@ -196,6 +196,7 @@ U_OLLI="$(uuid_for user:olli)"; U_TOM="$(uuid_for user:tom)"
 D_OLLI="$(uuid_for device:olli-tablet)"; D_TOM="$(uuid_for device:tom-handy)"
 T_CUP="$(uuid_for tournament:live-cup)"
 TN="$(uuid_for team:fc-nord)"; TS="$(uuid_for team:sv-sued)"
+T_ZWEI="$(uuid_for tournament:zweites-turnier)"
 MONITOR_ID="halle-feld-1"
 SHARE_CODE="LIVE11"
 E() { uuid_for "event:$1"; }
@@ -494,7 +495,7 @@ run_probes() {
   out="$(reopen "$U_TOM" "$D_TOM" z3h2 "$end")"
   z3_checks "Z3-H2 @ZM-180 Z. 3 / @SL-258 B1 / @SL-146 Z. 2 (Helfer, Ankunft 60 s, Folgespiel laeuft)" z3h2 z3h2-folge Tom "$out" FOLLOW_MATCH_STARTED
 
-  # --- G7 bis G23: Grenzen der Folgespiel-Regel (Plan 6.1) ------------------------------------------------------------------------
+  # --- G7 bis G24: Grenzen der Folgespiel-Regel (Plan 6.1) ------------------------------------------------------------------------
   # G7 @AP-015 / @SL-258: das Folgespiel laeuft auf einem ANDEREN Feld -> das Fortsetzen wird angewendet (Helfer und Turnierleitung).
   end="$(end_match g7 21 60)"; start_next g7-folge 22 >/dev/null
   out="$(reopen "$U_TOM" "$D_TOM" g7 "$end")"
@@ -595,6 +596,10 @@ run_probes() {
   check G "G18 Ausweg: die Turnierleitung beendet das haengende Spiel" "accepted|finished" "$(results "$out")|$(state_of "$out" | cut -d'|' -f1)"
   out="$(reopen "$U_TOM" "$D_TOM" g18 "$end" -2)"
   check G "G18 danach (das beendete Spiel wurde frueher angepfiffen) wird ein neues Fortsetzen angenommen" "accepted|running" "$(results "$out")|$(state_of "$out" | cut -d'|' -f1)"
+  # G19 = REGRESSIONSSCHUTZ, kein Beweis der neuen Regel: ein REOPEN mit aelterer Steuer-Epoche wird von match_engine.review_route
+  # (20261117_005) VOR der Rechenfunktion zur Klaerung gelegt (REOPEN ist kein Aufzeichnungstyp -> review, CONTROL_LOST,
+  # why STATUS_EVENT, nie auto). Der neue Zweig 20261204_001 wird auf diesem Weg gar nicht durchlaufen; der Fall waere auch OHNE die
+  # Migration gruen und faerbt keine Mutation der Gegenprobe. Er haelt nur fest: der Uebernahme-Weg bleibt beendet (@ZM-180 Z. 3).
   # G19: Uebernahme-Weg: Tom tippt das Fortsetzen mit Steuer-Epoche 1, Olli uebernimmt das Feld und pfeift das Folgespiel an, danach kommt Toms Meldung an.
   # Erwartung aus dem Gherkin: Spiel bleibt beendet, die Meldung liegt zur Klaerung. Der genaue Grund (CONTROL_LOST oder AFTER_END) wird nur angezeigt.
   end="$(end_match g19 39 60)"
@@ -602,7 +607,7 @@ run_probes() {
   add_match g19-folge 39 12
   send "$U_OLLI" "$D_OLLI" "$(M g19-folge)" "$(evj MATCH_START "$(E g19-folge-start)" "$(now_ms)" null)" >/dev/null
   out="$(send "$U_TOM" "$D_TOM" "$(M g19)" "$(evj REOPEN "$(E g19-fortsetzen)" "$(( end + 20000 ))" 560000 | jq -c '.controlEpoch = 1')")"
-  check G "G19 @ZM-180 Z. 3 Uebernahme-Weg: Meldung kommt nach dem Anpfiff durch die Leitung an: Stand bleibt beendet, Folgespiel laeuft, kein Hinweis (notice)" "taken|review|finished|running|0" \
+  check G "G19 Regressionsschutz (laeuft ueber CONTROL_LOST, nicht ueber den neuen Zweig) @ZM-180 Z. 3 Uebernahme-Weg: Meldung kommt nach dem Anpfiff durch die Leitung an: Stand bleibt beendet, Folgespiel laeuft, kein Hinweis (notice)" "taken|review|finished|running|0" \
     "$take|$(results "$out" | cut -d: -f1)|$(state_of "$out" | cut -d'|' -f1)|$(q "SELECT match_status FROM public.matches WHERE id = '$(M g19-folge)';")|$(q "SELECT count(*) FROM public.match_reviews WHERE match_id = '$(M g19)' AND kind = 'notice';")"
   check G "G19 die Turnierleitung findet die Meldung in der Klaerungsliste, offen (Grund laut Server: $(results "$out"); Eintrag: $(reviews_of "$(M g19)"))" "review" \
     "$(list_for "$U_OLLI" "$(E g19-fortsetzen)" | cut -d: -f1)"
@@ -617,6 +622,19 @@ run_probes() {
   out="$(send "$U_TOM" "$D_TOM" "$(M g21)" "$(evj REOPEN "$(E g21-fortsetzen)" "$(( end + 10000 ))" 560000)")"
   check G "G21 rechtzeitig getippt (Tippzeit vor dem Anpfiff des Folgespiels), danach angekommen: review AFTER_END, bleibt beendet" "t|review:AFTER_END|finished" \
     "$(q "SELECT (SELECT client_time FROM public.match_events WHERE id = '$(E g21-folge-start)') > to_timestamp($(( end + 10000 )) / 1000.0);")|$(results "$out")|$(state_of "$out" | cut -d'|' -f1)"
+  # G24 (ohne Kennung, Grenzfall Turniergrenze -- keine Beispielzeile von @SL-258/@ZM-180 traegt ihn): ein Spiel mit GLEICHER Feldnummer in einem
+  # ANDEREN Turnier laeuft -> das Fortsetzen wird angewendet (Feldnummern gelten je Turnier). Das laufende Fremdspiel ist gebaut
+  # (Wegwerf-Container, direkter Eintrag; die Regel liest nur matches).
+  end="$(end_match g24 44 60)"
+  q "SET session_replication_role = replica;
+     INSERT INTO public.tournaments (id, owner_id, title, date, number_of_teams, group_phase_duration)
+       VALUES ('$T_ZWEI', '$U_OLLI', 'Zweites Turnier', '2026-11-28', 2, 10) ON CONFLICT (id) DO NOTHING;
+     INSERT INTO public.matches (id, tournament_id, round, field, team_a_id, team_b_id, match_number, scheduled_start, group_letter, match_status, actual_start)
+       VALUES ('$(M g24-fremd)', '$T_ZWEI', 1, 44, '$TN', '$TS', 12, '14:00', 'A', 'running', now());
+     SET session_replication_role = origin;" >/dev/null
+  out="$(reopen "$U_TOM" "$D_TOM" g24 "$end")"
+  check G "G24 Grenzfall Turniergrenze (ohne Kennung): gleiche Feldnummer in anderem Turnier laeuft: Fortsetzen angenommen, keine Klaerung" \
+    "running|accepted|running|" "$(q "SELECT match_status FROM public.matches WHERE id = '$(M g24-fremd)';")|$(results "$out")|$(state_of "$out" | cut -d'|' -f1)|$(reviews_of "$(M g24)")"
   # G22 (Grenze R2-1, kein Gherkin): Anpfiff und Fortsetzen DESSELBEN Spiels in einem Aufruf, ein anderes Spiel des Felds ist schon beendet: actual_start
   # dieses Spiels ist am Aufrufbeginn noch leer, es zaehlt nur „laeuft/pausiert“ -> angenommen. Bekannte Grenze, dokumentiert.
   end_match g22-b 43 300 >/dev/null
@@ -684,6 +702,7 @@ if [[ "$MODE" == "gegenprobe" ]]; then
     "M11|das Feld wird nicht beachtet (jedes Spiel des Turniers)|AND m2.field = v_match.field AND m2.id <> v_match.id|AND m2.id <> v_match.id"
     "M12|Wertung zuruecknehmen wird mitgesperrt|IF v_event ->> 'type' = 'REOPEN' AND NOT v_forfeit_reopen THEN\n          SELECT m2.id|IF v_event ->> 'type' = 'REOPEN' THEN\n          SELECT m2.id"
     "M13|falscher Grund (CONTROL_LOST statt AFTER_END)|                                                v_uid, p_device_id, 'AFTER_END',\n                                                jsonb_build_object('why', 'FOLLOW_MATCH_STARTED'|                                                v_uid, p_device_id, 'CONTROL_LOST',\n                                                jsonb_build_object('why', 'FOLLOW_MATCH_STARTED'"
+    "M15|das Turnier wird nicht beachtet (gleiche Feldnummer in anderem Turnier)|WHERE m2.tournament_id = v_match.tournament_id AND m2.field = v_match.field|WHERE m2.field = v_match.field"
     "M14|Fail-fast laesst fremde Fassung durch|  IF md5(v_append) NOT IN |  IF false AND md5(v_append) NOT IN "
   )
   not_killed=()

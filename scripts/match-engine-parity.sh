@@ -137,6 +137,7 @@ A35_MIGRATION="20261117_005_klaerungsliste.sql"
 A35_FILE=""
 # 20261118_009 (C-REOPEN-NACH-ABPFIFF-SPAET): juengste Fassung von append_match_events -- nach dem erneuten 005 wieder einspielen.
 FS_FILE=""
+FOLGE_FILE=""
 # 20261119_001 (A1 Veranstaltung): fasst tournaments_guard_lifecycle (c_free + gathering_id) neu -- nach dem erneuten
 # 20261113_003 wieder einspielen (Assertion gatherings-guards). Optional: fehlt die Datei, entfaellt sie.
 GA_FILE=""
@@ -195,6 +196,7 @@ while IFS= read -r line; do
     "$MEND_MIGRATION") MEND_FILE="$line" ;;
     "$A35_MIGRATION") A35_FILE="$line" ;;
     20261118_009_fortsetzen_spaet.sql) FS_FILE="$line" ;;
+    20261204_001_fortsetzen_nach_folgespiel.sql) FOLGE_FILE="$line" ;;
     20261119_001_gatherings.sql) GA_FILE="$line" ;;
     20261124_002_leibchen_schritt2.sql) K2A_FILE="$line" ;;
   esac
@@ -282,6 +284,7 @@ reapply_after_sb() {
   if [[ -n "$A21AS_FILE" ]]; then psql_stdin < "$A21AS_FILE"; fi
   if [[ -n "$A35_FILE" ]]; then psql_stdin < "$A35_FILE"; fi
   if [[ -n "$FS_FILE" ]]; then psql_stdin < "$FS_FILE"; fi
+  if [[ -n "$FOLGE_FILE" ]]; then psql_stdin < "$FOLGE_FILE"; fi
 }
 
 echo "Baseline + ${#NEWER_MIGRATIONS[@]} neuere Migration(en) einspielen..." >&2
