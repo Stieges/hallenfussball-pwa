@@ -147,6 +147,9 @@ export const E2E_ENGINE_CUPS = [
   leibchenCup('LEIBCHENC', 'untouched'),
   leibchenCup('LEIBCHENLIVE', 'running'),
   runningCup('SPIELPLANHELFER'),
+  // @AP-018, @AP-020: die Leitung hat die Uhr vor 23 s (seit dem Seed-Lauf) angehalten -- zwei Geräte zeigen Rahmen und „angehalten seit …“
+  // aus demselben PAUSE-Ereignis (uhr-angehalten.cloud.spec.ts; der Test schreibt nichts).
+  runningCup('UHRSTEHT', true, [START, GOAL_HOME, { key: 'pause', type: 'PAUSE', atOffsetMs: -23_000 }]),
   finishedCup('SCHREIBWEG'),
   // @FU-084 (präzisiert 24.10.) / @FU-116 Z. 2: ein Tor nach dem Ende legt der Server zur Klärung ab -- der Test
   // hinterlässt einen Klärungseintrag und braucht deshalb ein eigenes Turnier (der Cup SCHREIBWEG bleibt unberührt).

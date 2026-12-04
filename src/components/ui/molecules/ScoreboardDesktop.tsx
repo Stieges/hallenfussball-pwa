@@ -39,7 +39,8 @@ export function ScoreboardDesktop({ model, stufe, meldezeile, onHelferAnfragen, 
   const icon = iconSizeValues.xs;
   const hoehe = zeileHoehe(true);
   const nurLabel = stufe === 'knapp'; // Variante a (@SL-181): unter 720 px Fensterhöhe nur „Heim“/„Gast“ über dem Kasten
-  const markierung = uhr?.steht ? cssVars.colors.scoreboardHighlight : uhr?.ton === 'ok' ? cssVars.colors.scoreboardOk : null;
+  // Die angehaltene Uhr trägt den Rahmen um Stand und Uhr (@AP-018, `styles.angehalten`), keine Warnfarbe an der Uhr selbst
+  const markierung = uhr?.ton === 'ok' && !uhr.steht ? cssVars.colors.scoreboardOk : null;
   const uhrFarbe = uhr?.schlussphase ? cssVars.colors.scoreboardFinalPhase : uhr?.ton === 'ok' ? cssVars.colors.scoreboardOk : uhr?.ton === 'gedaempft' ? cssVars.colors.scoreboardTextMuted : cssVars.colors.scoreboardText;
   // Gleiche Rahmenbreite beider Kästen (Entscheidung Daniel 15.10.)
   const pairFrame = model.links.kasten && model.rechts.kasten
@@ -92,7 +93,7 @@ export function ScoreboardDesktop({ model, stufe, meldezeile, onHelferAnfragen, 
           {model.leerAnzeige.untertitel && <div className={desktop.unterzeile}>{model.leerAnzeige.untertitel}</div>}
         </div>
       ) : (
-        <>
+        <div className={`${desktop.stand} ${uhr?.steht ? styles.angehalten : ''}`} data-testid={id('rahmen')} data-angehalten={String(uhr?.steht ?? false)}>
           <div className={desktop.kaesten}>
             {seite(model.links, 'links')}
             <span className={desktop.doppelpunkt} aria-hidden="true" data-testid={id('colon')}>:</span>
@@ -103,7 +104,7 @@ export function ScoreboardDesktop({ model, stufe, meldezeile, onHelferAnfragen, 
               className={desktop.uhr} data-testid={id('clock')} data-schlussphase={String(uhr.schlussphase)} data-steht={String(uhr.steht)}
               style={markierung ? { outline: `calc(${cssVars.borderWidth.thin} * 2) dashed ${markierung}`, outlineOffset: cssVars.spacing.xs } : undefined}
             >
-              {uhr.label && <div className={desktop.etikett}>{uhr.steht && <TafelIcons.Pause size={icon} />}{uhr.label}</div>}
+              {uhr.label && <div className={desktop.etikett}>{uhr.steht && <TafelIcons.Pause size={icon} />}<span data-testid={id('clock-label')}>{uhr.label}</span></div>}
               {uhr.vorsatz
                 ? <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: cssVars.spacing.xs }}><span style={{ ...uhrZahl(uhrFarbe), fontSize: `calc(${String(uhrZahl(uhrFarbe).fontSize)} * 0.5)` }} data-testid={id('clock-vorsatz')}>{uhr.vorsatz}</span><ClockDigits text={uhr.rest} style={uhrZahl(uhrFarbe)} testId={id('clock-rest')} /></div>
                 : <ClockDigits text={uhr.rest} style={uhrZahl(uhrFarbe)} testId={id('clock-rest')} />}
@@ -112,11 +113,12 @@ export function ScoreboardDesktop({ model, stufe, meldezeile, onHelferAnfragen, 
               {uhr.gespielt === null && <div className={desktop.unterzeile} data-testid={id('clock-sub')}>{uhr.unterzeile}</div>}
             </div>
           )}
-        </>
+        </div>
       )}
       {!model.leerAnzeige && (
         <div style={nurVorlesen} role="group" aria-live="polite" aria-label={model.ariaStand} data-testid={id('score')}>{model.links.tore}:{model.rechts.tore}</div>
       )}
+      <div style={nurVorlesen} role="status" aria-live="polite" data-testid={id('ansage')}>{model.uhrAnsage ?? ''}</div>
       {((model.quittungText ?? '') !== '' || model.hinweise.length > 0) && (
         <div className={desktop.meldungen}>
           {model.quittungText && (

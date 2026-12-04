@@ -52,6 +52,8 @@ export interface ScoreboardModel {
   /** Kopfzeile am Laptop (@SL-180): „Spiel 3 · Feld 1 · 2. Halbzeit · Gespielt 4:06“; Teile ohne Wert entfallen. */
   kopfText?: string | null;
   hinweise: string[];
+  /** Ansage für Bildschirmleser, wenn die Uhr angehalten wird (@AP-023, `role="status"`); leer/fehlt: nichts angesagt. */
+  uhrAnsage?: string | null;
   /** Vor dem Anpfiff bei gleicher oder zu ähnlicher Trikotfarbe (@SL-196, @SL-137): steht in der Kopfzeile statt des Turniernamens. */
   farbHinweis?: string | null;
   eintraegeWartenText: string | null;
