@@ -1,7 +1,7 @@
 /**
  * Befehl nachtragen (PR-11a Task 11a.4): @AE-050 (vier Zeilen), @AE-073, @AE-051, @AE-052, @AE-053 (drei Zeilen),
- * @AE-022 (Grenzfall genau 10:00 mit dem Wert des Gherkin), dazu die Matrix 4d und F-17 (Verlängerung, Pause davor,
- * Strafstoßschießen: gesperrt „Frage F-17 offen“, keine eigene Regel). Spiel 2 mal 10 Minuten, Fake-Uhr = Wanduhr `jetzt`.
+ * @AE-022 (Grenzfall genau 10:00 mit dem Wert des Gherkin), dazu die Matrix 4d und @AE-075 (Verlängerung: Tor und Eigentor der
+ * regulären Zeit gesperrt, Pause davor und Strafstoßschießen mit echtem Phasengrund). Spiel 2 mal 10 Minuten, Fake-Uhr = Wanduhr `jetzt`.
  * Der Zähler „Foul“ und die Zwischenstände rechnet die Engine aus der Rechenzeit; die Anzeige „0:1 vor 1:0“ ist PR-13.
  */
 import { describe, expect, it } from 'vitest';
@@ -206,35 +206,44 @@ describe('nachtragen: Matrix 4d', () => {
     expect(probe('beendet', 'FOUL')).toEqual({ ok: false, grund: 'beendetKeinNeuerEintrag' });
   });
 
-  describe('F-17 (Weg b, Entscheidung des Product Owners): nur Tore der regulären Zeit in der laufenden Verlängerung gesperrt', () => {
+  describe('@AE-075 Während der Verlängerung sind Tore der regulären Zeit gegen Nachtragen gesperrt (Hinweis „über die Korrektur“)', () => {
     const verlaengerung = (typ: NachtragTyp, minute: number | null) => {
       const spiel = PHASEN.verlaengerung();
       return nachtragen(spiel.state, ctx, { typ, teamId: A, minute, akteur: 'helper', jetzt: spiel.jetzt, ereignisId: 'nachtrag' });
     };
 
-    it('@AE-050 Tor mit Minute (reguläre Zeit) in der Verlängerung: gesperrt „F-17 offen“', () => {
-      expect(verlaengerung('GOAL', 3)).toEqual({ ok: false, grund: 'f17Offen' });
+    it('@AE-075 Zeile „ein vergessenes Tor der regulären Zeit nachtragen“: gesperrt (Minute der regulären Zeit)', () => {
+      expect(verlaengerung('GOAL', 3)).toEqual({ ok: false, grund: 'regulaeresTorInVerlaengerung' });
     });
-    it('@AE-051 Eigentor mit Minute (reguläre Zeit) in der Verlängerung: gesperrt „F-17 offen“', () => {
-      expect(verlaengerung('OWN_GOAL', 3)).toEqual({ ok: false, grund: 'f17Offen' });
+    it('@AE-075 Zeile „ein Tor der regulären Zeit nachtragen“, Eigentor: ebenfalls gesperrt', () => {
+      expect(verlaengerung('OWN_GOAL', 3)).toEqual({ ok: false, grund: 'regulaeresTorInVerlaengerung' });
     });
-    it('@AE-050 Tor mit leerer Minute (jetzt = Verlängerungstor) in der Verlängerung: erlaubt', () => {
-      expect(verlaengerung('GOAL', null).ok).toBe(true);
+    it.each([0, 21])('@AE-075 Minute %i in der Verlängerung bei einem Tor: der Grund „regulaeresTorInVerlaengerung“ kommt vor der Minutenprüfung', (minute) => {
+      expect(verlaengerung('GOAL', minute)).toEqual({ ok: false, grund: 'regulaeresTorInVerlaengerung' });
     });
-    it('@AE-050 Foul mit Minute in der Verlängerung: erlaubt (nicht von F-17 betroffen)', () => {
-      expect(verlaengerung('FOUL', 3)).toMatchObject({ ok: true, ereignis: { clockMs: 120_000, section: 1 } });
+    it('@AE-075 Zeile „ein Foul der regulären Zeit nachtragen“ (Minute 3): geht wie sonst, Abschnitt 1', () => {
+      expect(verlaengerung('FOUL', 3)).toMatchObject({ ok: true, ereignis: { type: 'FOUL', clockMs: 120_000, section: 1 } });
     });
-    it('@AE-050 Karte, Zeitstrafe und Wechsel in der Verlängerung: erlaubt', () => {
+    it('@AE-075 Zeile „eine Karte der regulären Zeit nachtragen“ (Minute 3): geht wie sonst', () => {
+      expect(verlaengerung('YELLOW_CARD', 3)).toMatchObject({ ok: true, ereignis: { type: 'YELLOW_CARD', clockMs: 120_000, section: 1 } });
+    });
+    it('@AE-075 Zeile „eine Zeitstrafe der regulären Zeit nachtragen“ (Minute 3): geht wie sonst', () => {
+      expect(verlaengerung('TIME_PENALTY', 3)).toMatchObject({ ok: true, ereignis: { type: 'TIME_PENALTY', clockMs: 120_000, section: 1 } });
+    });
+    it('@AE-075 Zeile „ein Tor der Verlängerung nachtragen“ (Minute leer = jetzt): geht wie sonst', () => {
+      expect(verlaengerung('GOAL', null)).toMatchObject({ ok: true, ereignis: { type: 'GOAL' } });
+    });
+    it('Karte, Zeitstrafe und Wechsel mit leerer Minute in der Verlängerung: erlaubt', () => {
       for (const typ of ['YELLOW_CARD', 'TIME_PENALTY', 'SUBSTITUTION'] as const) {
         expect(verlaengerung(typ, null).ok, typ).toBe(true);
       }
     });
-    it('Pause vor der Verlängerung: der echte Grund, nicht „F-17 offen“', () => {
+    it('Pause vor der Verlängerung: der echte Phasengrund', () => {
       const spiel = PHASEN.pauseVorVerlaengerung();
       const ergebnis = nachtragen(spiel.state, ctx, { typ: 'GOAL', teamId: A, minute: null, akteur: 'helper', jetzt: spiel.jetzt, ereignisId: 'nachtrag' });
       expect(ergebnis).toEqual({ ok: false, grund: 'pauseVorVerlaengerung' });
     });
-    it('Strafstoßschießen: der echte Grund, nicht „F-17 offen“', () => {
+    it('Strafstoßschießen: der echte Phasengrund', () => {
       const spiel = PHASEN.strafstossschiessen();
       const ergebnis = nachtragen(spiel.state, ctx, { typ: 'FOUL', teamId: A, minute: null, akteur: 'helper', jetzt: spiel.jetzt, ereignisId: 'nachtrag' });
       expect(ergebnis).toEqual({ ok: false, grund: 'strafstossschiessen' });

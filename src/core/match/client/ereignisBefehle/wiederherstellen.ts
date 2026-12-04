@@ -5,7 +5,7 @@
  * aus `state.details`; zwei Geräte bauen dieselbe ID, der Server nimmt das zweite als Wiederholung (Fixture 72b).
  * Die 45 Sekunden prüft `wiederherstellenOffen` (`fenster.ts`), nicht dieser Befehl: die Oberfläche verknüpft beides.
  *
- * Laufende Verlängerung: ein Tor oder Eigentor der REGULÄREN Zeit ist gesperrt mit „Frage F-17 offen“ und dem Hinweis
+ * Laufende Verlängerung: ein Tor oder Eigentor der REGULÄREN Zeit ist gesperrt (@AE-075, Hinweis „über die Korrektur“) und trägt den Hinweis
  * `zaehltInVerlaengerung` (die Engine zählte es als Verlängerungstor). Alles andere entscheidet `anbieten`; Pause vor der
  * Verlängerung und Strafstoßschießen nennen ihren echten Phasengrund.
  *
@@ -42,7 +42,7 @@ export function wiederherstellen(state: MatchState, ctx: MatchContext, eingabe: 
   // `state.goals` enthält nur Tore und Eigentore, auch zurückgenommene (mit ihrer Phase)
   const tor = state.goals.find((eintrag) => eintrag.id === probe.ziel?.id);
   if (verlaengerungLaeuft(state) && tor?.phase === 'regular') {
-    return { ok: false, grund: 'f17Offen', zaehltInVerlaengerung: true };
+    return { ok: false, grund: 'regulaeresTorInVerlaengerung', zaehltInVerlaengerung: true };
   }
   return { ok: true, ereignis: probe.ereignis };
 }

@@ -5,8 +5,7 @@
  *   jede Ablehnung als Phasengrund, auch `STALE_BASE`. Der Befehl fragt die Engine noch einmal und nennt
  *   `veralteterStand`, wenn genau das der Grund ist (ohne `anbieten.ts` zu ändern).
  * - `verlaengerungLaeuft` (F-17, Entscheidung des Product Owners „nur Tore der regulären Zeit“): In der laufenden
- *   Verlängerung sperren Nachtragen und Wiederherstellen nur ein Tor oder Eigentor der REGULÄREN Zeit mit „Frage F-17
- *   offen“ (die Engine zählte es als Verlängerungstor). Foul, Karte, Zeitstrafe, Wechsel und Tore der Verlängerung
+ *   Verlängerung sperren Nachtragen und Wiederherstellen nur ein Tor oder Eigentor der REGULÄREN Zeit (@AE-075, „über die Korrektur“) (die Engine zählte es als Verlängerungstor). Foul, Karte, Zeitstrafe, Wechsel und Tore der Verlängerung
  *   entscheidet `anbieten`/die Engine; Pause vor der Verlängerung und Strafstoßschießen nennen ihren echten Phasengrund.
  */
 import { applyEvent } from '../../applyEvent';

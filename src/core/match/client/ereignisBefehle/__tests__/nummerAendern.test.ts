@@ -111,11 +111,40 @@ describe('nummerAendern', () => {
   });
 
   describe('Phasen (die Matrix 4d hat für die Nummer keine eigene Zeile; die Engine nimmt AMEND in jeder Phase)', () => {
-    it.each(Object.keys(PHASEN))('%s: die Nummer eines Tors lässt sich ändern', (phase) => {
+    it.each(Object.keys(PHASEN))('%s: die Nummer eines Tors lässt sich ändern (Verlängerung: siehe @AE-075)', (phase) => {
       const spiel = PHASEN[phase]();
       const akteur: Actor = phase === 'beendet' ? 'leitung' : 'helper';
       expect(nummerAendern(spiel.state, ctx, { zielId: 'g1', nummer: 9, akteur, jetzt: spiel.jetzt, ereignisId: 'neu' }).ok).toBe(true);
     });
+  });
+
+  describe('@AE-075 Während der Verlängerung: Rückennummer ändern bleibt möglich (Entscheidung des Product Owners „V2 b“)', () => {
+    const inVerlaengerung = (zielId: string) => {
+      const spiel = PHASEN.verlaengerung();
+      return nummerAendern(spiel.state, ctx, { zielId, nummer: 9, akteur: 'helper', jetzt: spiel.jetzt, ereignisId: 'neu' });
+    };
+
+    it('@AE-075 Zeile „die Rückennummer eines Tors der regulären Zeit ändern“: geht wie sonst (die Nummer ändert den Stand nicht)', () => {
+      const spiel = PHASEN.verlaengerung();
+      expect(spiel.state.goals.find((tor) => tor.id === 'g1')?.phase).toBe('regular');
+      expect(inVerlaengerung('g1')).toMatchObject({ ok: true, ereignis: { payload: { playerNumber: 9 } } });
+    });
+    it('@AE-075 Zeile „ein Foul der regulären Zeit … ändern“: die Nummer geht wie sonst', () => {
+      expect(inVerlaengerung('f1').ok).toBe(true);
+    });
+    it('@AE-075 Zeile „eine Karte der regulären Zeit … ändern“: die Nummer geht wie sonst', () => {
+      expect(inVerlaengerung('c1').ok).toBe(true);
+    });
+    it('@AE-075 Zeile „eine Zeitstrafe der regulären Zeit … ändern“: die Nummer geht wie sonst', () => {
+      expect(inVerlaengerung('p1').ok).toBe(true);
+    });
+    it('@AE-075 Zeile „ein Tor der Verlängerung … ändern“: die Nummer geht wie sonst', () => {
+      expect(inVerlaengerung('g_ot2').ok).toBe(true);
+    });
+    // Team, Art, Minute und Dauer ändern gehört zu PR-22 (Bearbeiten-Schirm), dort kein Befehl in PR-11a.
+    it.todo('@AE-075 Zeile „Team, Art oder Minute eines Tors der regulären Zeit ändern“ in der Verlängerung: gesperrt, Hinweis „über die Korrektur“ (PR-22, kein Befehl in PR-11a)');
+    it.todo('@AE-075 Zeile „Foul, Karte oder Zeitstrafe der regulären Zeit ändern“: Team, Art, Minute, Dauer gehen wie sonst (PR-22, kein Befehl in PR-11a)');
+    it.todo('@AE-075 Zeile „Tor der Verlängerung ändern“: Team, Art, Minute gehen wie sonst (PR-22, kein Befehl in PR-11a)');
   });
 
   it('ein unbekanntes Ziel, ein rückgängig gemachtes Ereignis und ein Anpfiff sind gesperrt, mit Grund', () => {

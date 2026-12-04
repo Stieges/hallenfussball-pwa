@@ -143,12 +143,12 @@ describe('wiederherstellen', () => {
       }
     });
 
-    it('@AE-027 F-17: Verlängerung, Tor der regulären Zeit gesperrt mit „F-17 offen“ und Hinweis „zählt in Verlängerung“', () => {
-      expect(stelleHer('verlaengerung', 'r_g3').ergebnis).toEqual({ ok: false, grund: 'f17Offen', zaehltInVerlaengerung: true });
+    it('@AE-075 Zeile „ein Eigentor der regulären Zeit wiederherstellen“: gesperrt, Hinweis „zählt als Verlängerungstor“ (über die Korrektur)', () => {
+      expect(stelleHer('verlaengerung', 'r_og').ergebnis).toEqual({ ok: false, grund: 'regulaeresTorInVerlaengerung', zaehltInVerlaengerung: true });
     });
 
-    it('@AE-027 F-17: Verlängerung, Eigentor der regulären Zeit gesperrt mit „F-17 offen“ und Hinweis', () => {
-      expect(stelleHer('verlaengerung', 'r_og').ergebnis).toEqual({ ok: false, grund: 'f17Offen', zaehltInVerlaengerung: true });
+    it('@AE-075 ein Tor der regulären Zeit wiederherstellen: ebenfalls gesperrt, mit Hinweis', () => {
+      expect(stelleHer('verlaengerung', 'r_g3').ergebnis).toEqual({ ok: false, grund: 'regulaeresTorInVerlaengerung', zaehltInVerlaengerung: true });
     });
 
     it('Fixture 72h: der Hinweis stimmt, die Engine zählt dieses Tor tatsächlich als Verlängerungstor', () => {
@@ -161,19 +161,23 @@ describe('wiederherstellen', () => {
       expect(ergebnis.state.scores[A].overtime).toBe(spiel.state.scores[A].overtime + 1);
     });
 
-    it.each([
-      ['Foul', 'r_f2'],
-      ['Karte', 'r_c2'],
-      ['Verlängerungstor', 'r_ot'],
-    ])('@AE-027 F-17: Verlängerung, %s wiederherstellen ist erlaubt (nicht von F-17 betroffen)', (_name, rueckgaengigId) => {
-      expect(stelleHer('verlaengerung', rueckgaengigId).ergebnis.ok).toBe(true);
+    it('@AE-075 Zeile „ein Tor der Verlängerung wiederherstellen“: geht wie sonst', () => {
+      expect(stelleHer('verlaengerung', 'r_ot').ergebnis.ok).toBe(true);
     });
 
-    it('Pause vor der Verlängerung: der echte Grund, nicht „F-17 offen“', () => {
+    it('@AE-075 Zeile „ein Foul der regulären Zeit … wiederherstellen“: geht wie sonst', () => {
+      expect(stelleHer('verlaengerung', 'r_f2').ergebnis.ok).toBe(true);
+    });
+
+    it('@AE-075 Zeile „eine Karte der regulären Zeit … wiederherstellen“: geht wie sonst', () => {
+      expect(stelleHer('verlaengerung', 'r_c2').ergebnis.ok).toBe(true);
+    });
+
+    it('Pause vor der Verlängerung: der echte Phasengrund', () => {
       expect(stelleHer('pauseVorVerlaengerung', 'r_g3').ergebnis).toEqual({ ok: false, grund: 'pauseVorVerlaengerung' });
     });
 
-    it('Strafstoßschießen: der echte Grund, nicht „F-17 offen“', () => {
+    it('Strafstoßschießen: der echte Phasengrund', () => {
       expect(stelleHer('strafstossschiessen', 'r_g3').ergebnis).toEqual({ ok: false, grund: 'strafstossschiessen' });
     });
   });

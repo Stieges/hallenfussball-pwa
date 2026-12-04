@@ -7,7 +7,7 @@
  *
  * Reihenfolge der Sperren: (1) Phase nach
  * `anbieten` (Halbzeitpause: Tor und Foul gesperrt, Karte, Zeitstrafe und Wechsel erlaubt; offene Entscheidung;
- * Pause vor der Verlängerung, Strafstoßschießen, nach dem Abpfiff nichts); (2) Frage F-17 offen: Tor oder Eigentor mit
+ * Pause vor der Verlängerung, Strafstoßschießen, nach dem Abpfiff nichts); (2) @AE-075 regulaeresTorInVerlaengerung: Tor oder Eigentor mit
  * Minute (= reguläre Zeit) in der laufenden Verlängerung; (3) Nummer; (4) Minute ungültig oder nach Spielende; (5) „liegt in der Zukunft“:
  * der Abschnitt der Minute liegt nach dem laufenden Abschnitt oder ihr Anfang nach der gespielten Zeit.
  */
@@ -45,7 +45,7 @@ export function nachtragen(state: MatchState, ctx: MatchContext, eingabe: Nachtr
   }
   // F-17: jede Minute von `minute.ts` ist reguläre Zeit; „leer“ = jetzt wäre ein Verlängerungstor und geht.
   if ((eingabe.typ === 'GOAL' || eingabe.typ === 'OWN_GOAL') && eingabe.minute !== null && verlaengerungLaeuft(state)) {
-    return gesperrt('f17Offen');
+    return gesperrt('regulaeresTorInVerlaengerung');
   }
   if (eingabe.nummer !== undefined && !nummerGueltig(eingabe.nummer)) {
     return gesperrt('ungueltigeNummer');

@@ -3,11 +3,14 @@
  *
  * Ein Befehl baut das Engine-Ereignis, probiert es mit `applyEvent` aus und gibt es nur zurück, wenn die
  * Engine es annimmt; sonst steht ein Sperrgrund da. Die Befehle entscheiden nichts: offene Fragen
- * (F-17, F-18) erscheinen als Sperrgrund, nie als eigene Regel. Kein Aufrufer in der Oberfläche.
+ * (F-18) erscheinen als Sperrgrund, nie als eigene Regel. Kein Aufrufer in der Oberfläche.
  *
  * Reihenfolge der Sperrgründe (einheitlich, damit PR-10/11/13 denselben Hinweis zeigen):
  * 1. Eingabe, die in sich ungültig ist (Nummer außerhalb 1 bis 99; nur `nummerAendern`, vor Ziel und Phase);
- * 2. Phase und Ziel nach `anbieten` und die Sperre F-17 (nur Nachtragen/Wiederherstellen);
+ * 2. Phase und Ziel nach `anbieten`, dann `regulaeresTorInVerlaengerung` (@AE-075: Tor oder Eigentor der regulären Zeit in der
+ *    laufenden Verlängerung, Hinweis „über die Korrektur“; nur Nachtragen/Wiederherstellen). Dieser Grund kommt vor der Minuten-
+ *    prüfung: eine Minute 0 oder 21 meldet in der Verlängerung bei Tor/Eigentor diesen Grund statt `ungueltigeMinute` bzw.
+ *    `minuteNachSpielende` (gesperrt bleibt gesperrt);
  * 3. Minute: ungültig, nach Spielende, Zukunft (nur `nachtragen`); in `nachtragen` kommt die Nummer nach der Phase.
  * Ein Ereignis, das `applyEvent` am Ende doch ablehnt, heißt `nichtErlaubt`.
  */
@@ -23,9 +26,7 @@ export type BefehlGrund =
   /** Minute liegt hinter dem Spielende (z. B. 21 bei 2 mal 10 Minuten, @AE-050). */
   | 'minuteNachSpielende'
   /** Minute liegt in der Zukunft (@AE-073). */
-  | 'liegtInDerZukunft'
-  /** Tor oder Eigentor der regulären Zeit in der laufenden Verlängerung: Frage F-17 offen, keine eigene Regel. */
-  | 'f17Offen';
+  | 'liegtInDerZukunft';
 
 export type BefehlErgebnis = { ok: true; ereignis: EngineEvent } | { ok: false; grund: BefehlGrund };
 

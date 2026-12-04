@@ -81,7 +81,7 @@ describe('loeschen', () => {
     expect(loesche('laeuft', 'g3').ergebnis).toEqual({ ok: false, grund: 'schonZurueckgenommen' });
   });
 
-  it('Review PR-603 L3: Anpfiff, Änderung (AMEND) und Uhr-Korrektur sind keine Ziele von „Löschen“', () => {
+  it('Review PR-603 L3: Anpfiff und Änderung (AMEND) sind keine Ziele von „Löschen“ (Uhr-Korrektur und Korrektur sind es über LOESCHBAR ebenfalls nicht, ohne eigenen Test)', () => {
     const spiel = PHASEN.laeuft();
     const mit = anwenden(spiel.state, aenderung);
     for (const zielId of ['start', 'aend']) {
