@@ -10,6 +10,10 @@ import { expect, test } from '@playwright/test';
 const SEITE = '/tests/e2e/harness/spielminute.html';
 
 test.describe('@AE-023 @AE-021 @SL-184 Spielminute im Cockpit-Verlauf', () => {
+  test.beforeEach(() => {
+    test.skip(!!process.env.CI_E2E_USE_PREVIEW, 'Prüfstand nur am Dev-Server (im gebauten Stand nicht vorhanden)');
+  });
+
   test('@AE-023 Tor bei 12:20 → „13\'“; 3:12 → „4\'“; genau 10:00 → „10\'“; 10:30 → „10(+1)“; Verlängerung bleibt mm:ss', async ({ page }) => {
     await page.goto(`${SEITE}?ansicht=verlauf`);
     const zeiten = page.getByText(/^(\d+'|\d+\(\+\d+\)|\d{2}:\d{2})$/);
@@ -32,6 +36,10 @@ test.describe('@AE-023 @AE-021 @SL-184 Spielminute im Cockpit-Verlauf', () => {
 });
 
 test.describe('@AE-023 Spielminute in der Zuschauer-Ereigniszeile', () => {
+  test.beforeEach(() => {
+    test.skip(!!process.env.CI_E2E_USE_PREVIEW, 'Prüfstand nur am Dev-Server (im gebauten Stand nicht vorhanden)');
+  });
+
   test('@AE-023 Tor bei 12:20 → „Tor SV Süd, #11, 13.“; genau 10:00 → „10.“; 10:30 → „10(+1)“ ohne Punkt', async ({ page }) => {
     await page.goto(`${SEITE}?ansicht=zuschauer`);
 
