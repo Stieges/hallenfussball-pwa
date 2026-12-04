@@ -143,8 +143,12 @@ describe('wiederherstellen', () => {
       }
     });
 
-    it('Verlängerung: Tor der regulären Zeit gesperrt mit „F-17 offen“ und Hinweis „zählt in Verlängerung“', () => {
+    it('@AE-027 F-17: Verlängerung, Tor der regulären Zeit gesperrt mit „F-17 offen“ und Hinweis „zählt in Verlängerung“', () => {
       expect(stelleHer('verlaengerung', 'r_g3').ergebnis).toEqual({ ok: false, grund: 'f17Offen', zaehltInVerlaengerung: true });
+    });
+
+    it('@AE-027 F-17: Verlängerung, Eigentor der regulären Zeit gesperrt mit „F-17 offen“ und Hinweis', () => {
+      expect(stelleHer('verlaengerung', 'r_og').ergebnis).toEqual({ ok: false, grund: 'f17Offen', zaehltInVerlaengerung: true });
     });
 
     it('Fixture 72h: der Hinweis stimmt, die Engine zählt dieses Tor tatsächlich als Verlängerungstor', () => {
@@ -158,12 +162,19 @@ describe('wiederherstellen', () => {
     });
 
     it.each([
-      ['Verlängerung: Foul', 'verlaengerung', 'r_f2'],
-      ['Verlängerung: Verlängerungstor', 'verlaengerung', 'r_ot'],
-      ['Pause vor der Verlängerung', 'pauseVorVerlaengerung', 'r_g3'],
-      ['Strafstoßschießen', 'strafstossschiessen', 'r_g3'],
-    ])('%s: gesperrt mit „F-17 offen“, ohne Hinweis zur Zählung', (_name, phase, rueckgaengigId) => {
-      expect(stelleHer(phase, rueckgaengigId).ergebnis).toEqual({ ok: false, grund: 'f17Offen' });
+      ['Foul', 'r_f2'],
+      ['Karte', 'r_c2'],
+      ['Verlängerungstor', 'r_ot'],
+    ])('@AE-027 F-17: Verlängerung, %s wiederherstellen ist erlaubt (nicht von F-17 betroffen)', (_name, rueckgaengigId) => {
+      expect(stelleHer('verlaengerung', rueckgaengigId).ergebnis.ok).toBe(true);
+    });
+
+    it('Pause vor der Verlängerung: der echte Grund, nicht „F-17 offen“', () => {
+      expect(stelleHer('pauseVorVerlaengerung', 'r_g3').ergebnis).toEqual({ ok: false, grund: 'pauseVorVerlaengerung' });
+    });
+
+    it('Strafstoßschießen: der echte Grund, nicht „F-17 offen“', () => {
+      expect(stelleHer('strafstossschiessen', 'r_g3').ergebnis).toEqual({ ok: false, grund: 'strafstossschiessen' });
     });
   });
 

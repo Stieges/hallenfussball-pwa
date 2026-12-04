@@ -4,8 +4,10 @@
  * - `veralteterStandVorPhase`: `anbieten` meldet in Halbzeitpause, offener Entscheidung und Strafstoßschießen
  *   jede Ablehnung als Phasengrund, auch `STALE_BASE`. Der Befehl fragt die Engine noch einmal und nennt
  *   `veralteterStand`, wenn genau das der Grund ist (ohne `anbieten.ts` zu ändern).
- * - `verlaengerungGesperrt` (F-17, Review 3 R3-15): Verlängerung, Pause davor und Strafstoßschießen
- *   sperren Nachtragen und Wiederherstellen mit „Frage F-17 offen“; nach dem Abpfiff gilt der Grund von `anbieten`.
+ * - `verlaengerungLaeuft` (F-17, Entscheidung des Product Owners „nur Tore der regulären Zeit“): In der laufenden
+ *   Verlängerung sperren Nachtragen und Wiederherstellen nur ein Tor oder Eigentor der REGULÄREN Zeit mit „Frage F-17
+ *   offen“ (die Engine zählte es als Verlängerungstor). Foul, Karte, Zeitstrafe, Wechsel und Tore der Verlängerung
+ *   entscheidet `anbieten`/die Engine; Pause vor der Verlängerung und Strafstoßschießen nennen ihren echten Phasengrund.
  */
 import { applyEvent } from '../../applyEvent';
 import { ERROR_CODES } from '../../types';
@@ -17,6 +19,7 @@ export function veralteterStandVorPhase(state: MatchState, ctx: MatchContext, er
   return ergebnis.status === 'rejected' && ergebnis.code === ERROR_CODES.STALE_BASE ? 'veralteterStand' : grund;
 }
 
-export function verlaengerungGesperrt(state: MatchState): boolean {
-  return state.status !== 'finished' && (state.phase === 'overtime' || state.phase === 'shootout' || state.status === 'shootout');
+/** Die Verlängerung läuft (Uhr läuft oder steht), nicht die Pause davor und nicht das Strafstoßschießen. */
+export function verlaengerungLaeuft(state: MatchState): boolean {
+  return state.phase === 'overtime' && (state.status === 'running' || state.status === 'paused');
 }

@@ -5,9 +5,10 @@
  * als wäre es damals erfasst worden; Minute leer = aktuelle gespielte Zeit im aktuellen Abschnitt. Stand,
  * Zwischenstände, Foul-Zähler und der Ablauf einer Zeitstrafe rechnet die Engine aus dieser Rechenzeit.
  *
- * Reihenfolge der Sperren: (1) Verlängerung, Pause davor, Strafstoßschießen: Frage F-17 offen; (2) Phase nach
+ * Reihenfolge der Sperren: (1) Phase nach
  * `anbieten` (Halbzeitpause: Tor und Foul gesperrt, Karte, Zeitstrafe und Wechsel erlaubt; offene Entscheidung;
- * nach dem Abpfiff nichts); (3) Nummer; (4) Minute ungültig oder nach Spielende; (5) „liegt in der Zukunft“:
+ * Pause vor der Verlängerung, Strafstoßschießen, nach dem Abpfiff nichts); (2) Frage F-17 offen: Tor oder Eigentor mit
+ * Minute (= reguläre Zeit) in der laufenden Verlängerung; (3) Nummer; (4) Minute ungültig oder nach Spielende; (5) „liegt in der Zukunft“:
  * der Abschnitt der Minute liegt nach dem laufenden Abschnitt oder ihr Anfang nach der gespielten Zeit.
  */
 import { applyEvent } from '../../applyEvent';
@@ -16,7 +17,7 @@ import type { Actor, EngineEvent, MatchContext, MatchState } from '../../types';
 import { anbieten, type NachtragTyp } from '../anbieten';
 import { gesperrt, nummerGueltig, type BefehlErgebnis } from './befehlTypen';
 import { rechenzeitVonMinute } from './minute';
-import { verlaengerungGesperrt } from './sperrgrund';
+import { verlaengerungLaeuft } from './sperrgrund';
 
 export interface NachtragenEingabe {
   typ: NachtragTyp;
@@ -38,12 +39,13 @@ export interface NachtragenEingabe {
 export function nachtragen(state: MatchState, ctx: MatchContext, eingabe: NachtragenEingabe): BefehlErgebnis {
   const gespielt = elapsedAt(state.clock, eingabe.jetzt);
   const aktion = { art: 'nachtragen', typ: eingabe.typ, teamId: eingabe.teamId, section: state.section, clockMs: gespielt } as const;
-  if (verlaengerungGesperrt(state)) {
-    return gesperrt('f17Offen');
-  }
   const angebot = anbieten(state, ctx, aktion, eingabe.akteur, eingabe.jetzt);
   if (!angebot.ok) {
     return gesperrt(angebot.grund);
+  }
+  // F-17: jede Minute von `minute.ts` ist reguläre Zeit; „leer“ = jetzt wäre ein Verlängerungstor und geht.
+  if ((eingabe.typ === 'GOAL' || eingabe.typ === 'OWN_GOAL') && eingabe.minute !== null && verlaengerungLaeuft(state)) {
+    return gesperrt('f17Offen');
   }
   if (eingabe.nummer !== undefined && !nummerGueltig(eingabe.nummer)) {
     return gesperrt('ungueltigeNummer');

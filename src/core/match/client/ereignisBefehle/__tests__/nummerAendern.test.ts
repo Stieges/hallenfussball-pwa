@@ -92,14 +92,14 @@ describe('nummerAendern', () => {
       expect(nummerAendern(spiel.state, ctx, { zielId: 'g1', nummer: 9, akteur: 'helper', jetzt: spiel.jetzt, ereignisId: 'neu' }).ok).toBe(true);
     });
 
-    it('Zeile 3 „abgepfiffen“: ein Helfer ändert eine gesetzte Nummer nicht, nur die Turnierleitung (gilt für gesetzte Nummern; ein leeres Feld: Nachtrag nach @SL-061, siehe nächster Test, Frage an den Product Owner)', () => {
+    it('Zeile 3 „abgepfiffen“: ein Helfer ändert eine GESETZTE Nummer nicht, nur die Turnierleitung (Entscheidung des Product Owners)', () => {
       const spiel = PHASEN.beendet();
       const eingabe = { zielId: 'g1', nummer: 9, jetzt: spiel.jetzt, ereignisId: 'neu' };
       expect(nummerAendern(spiel.state, ctx, { ...eingabe, akteur: 'helper' })).toEqual({ ok: false, grund: 'nurTurnierleitung' });
       expect(nummerAendern(spiel.state, ctx, { ...eingabe, akteur: 'leitung' }).ok).toBe(true);
     });
 
-    it('nach dem Abpfiff füllt ein Helfer ein leeres Feld (Nachtrag-Regel von amend.ts), ändert es dann aber nicht mehr', () => {
+    it('Zeile 3 „abgepfiffen“: ein Helfer trägt eine LEER gebliebene Nummer noch ein (Nachtrag nach @SL-061, Entscheidung des Product Owners), ändert sie dann aber nicht mehr', () => {
       const spiel = PHASEN.beendet();
       const eingabe = { zielId: 'g2', nummer: 8, akteur: 'helper' as const, jetzt: spiel.jetzt, ereignisId: 'neu' };
       const ergebnis = nummerAendern(spiel.state, ctx, eingabe);

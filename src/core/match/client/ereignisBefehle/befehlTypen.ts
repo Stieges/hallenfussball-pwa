@@ -24,7 +24,7 @@ export type BefehlGrund =
   | 'minuteNachSpielende'
   /** Minute liegt in der Zukunft (@AE-073). */
   | 'liegtInDerZukunft'
-  /** Verlängerung, Pause davor, Strafstoßschießen: Frage F-17 offen, keine eigene Regel. */
+  /** Tor oder Eigentor der regulären Zeit in der laufenden Verlängerung: Frage F-17 offen, keine eigene Regel. */
   | 'f17Offen';
 
 export type BefehlErgebnis = { ok: true; ereignis: EngineEvent } | { ok: false; grund: BefehlGrund };

@@ -1,7 +1,7 @@
 /**
  * Spiele je Phase (Plan Abschnitt 4d, Matrix Phase × Aktion) für die Tests der Ereignis-Befehle. Kein Test.
  * Ereignisse (Team A = FC Nord, B = SV Süd): g1 Tor A #7, g2 Tor B, f1 Foul A, c1 Gelb A, p1 Zeitstrafe A,
- * w1 Wechsel A; g3 Tor A #5, f2 Foul B, c2 Gelb B #11, jeweils wieder rückgängig (r_g3, r_f2, r_c2).
+ * w1 Wechsel A; g3 Tor A #5, f2 Foul B, c2 Gelb B #11, og Eigentor B, jeweils wieder rückgängig (r_g3, r_f2, r_c2, r_og).
  */
 import type { EngineEvent, MatchRules, MatchState } from '../../..';
 import { anpfiff, bauen, ev, regeln, sek, T0 } from './spielAufbau';
@@ -24,9 +24,11 @@ function vorspann(): EngineEvent[] {
     ev('g3', 'GOAL', 170, 1, 170_000, { teamId: 'FC-Nord', payload: { playerNumber: 5 } }),
     ev('f2', 'FOUL', 175, 1, 175_000, { teamId: 'SV-Sued' }),
     ev('c2', 'YELLOW_CARD', 180, 1, 180_000, { teamId: 'SV-Sued', payload: { playerNumber: 11 } }),
+    ev('og', 'OWN_GOAL', 185, 1, 185_000, { teamId: 'SV-Sued' }),
     rueck('r_g3', 'g3', 200),
     rueck('r_f2', 'f2', 201),
     rueck('r_c2', 'c2', 202),
+    rueck('r_og', 'og', 203),
   ];
 }
 

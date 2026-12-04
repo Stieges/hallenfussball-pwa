@@ -5,8 +5,9 @@
  * aus `state.details`; zwei Geräte bauen dieselbe ID, der Server nimmt das zweite als Wiederholung (Fixture 72b).
  * Die 45 Sekunden prüft `wiederherstellenOffen` (`fenster.ts`), nicht dieser Befehl: die Oberfläche verknüpft beides.
  *
- * Verlängerung, Pause davor, Strafstoßschießen: gesperrt mit „Frage F-17 offen“; fällt dort ein Tor der
- * regulären Zeit an, steht `zaehltInVerlaengerung` (die Engine zählte es als Verlängerungstor): Information, keine Entscheidung.
+ * Laufende Verlängerung: ein Tor oder Eigentor der REGULÄREN Zeit ist gesperrt mit „Frage F-17 offen“ und dem Hinweis
+ * `zaehltInVerlaengerung` (die Engine zählte es als Verlängerungstor). Alles andere entscheidet `anbieten`; Pause vor der
+ * Verlängerung und Strafstoßschießen nennen ihren echten Phasengrund.
  *
  * Randfall (Review PR-601, C5): zwei Geräte mit unterschiedlichem `state.details` desselben Ziels (etwa die
  * Nummer nur auf einem Gerät nachgetragen) bauen die gleiche ID mit anderem Inhalt; der Server antwortet dann
@@ -15,7 +16,7 @@
 import { anbieten, anbietenEreignis } from '../anbieten';
 import type { Actor, EngineEvent, MatchContext, MatchState } from '../../types';
 import type { BefehlGrund } from './befehlTypen';
-import { veralteterStandVorPhase, verlaengerungGesperrt } from './sperrgrund';
+import { veralteterStandVorPhase, verlaengerungLaeuft } from './sperrgrund';
 
 export interface WiederherstellenEingabe {
   /** ID des RETRACT-Ereignisses, das wiederhergestellt wird. */
@@ -34,16 +35,14 @@ export function wiederherstellen(state: MatchState, ctx: MatchContext, eingabe: 
   if ('ok' in probe) {
     return { ok: false, grund: probe.ok ? 'nichtErlaubt' : probe.grund };
   }
-  if (verlaengerungGesperrt(state)) {
-    // `state.goals` enthält nur Tore und Eigentore, auch zurückgenommene (mit ihrer Phase)
-    const tor = state.goals.find((eintrag) => eintrag.id === probe.ziel?.id);
-    const laeuftVerlaengerung = state.phase === 'overtime' && (state.status === 'running' || state.status === 'paused');
-    const regulaer = laeuftVerlaengerung && tor?.phase === 'regular';
-    return regulaer ? { ok: false, grund: 'f17Offen', zaehltInVerlaengerung: true } : { ok: false, grund: 'f17Offen' };
-  }
   const angebot = anbieten(state, ctx, aktion, eingabe.akteur, eingabe.jetzt);
   if (!angebot.ok) {
     return { ok: false, grund: veralteterStandVorPhase(state, ctx, probe.ereignis, angebot.grund) };
+  }
+  // `state.goals` enthält nur Tore und Eigentore, auch zurückgenommene (mit ihrer Phase)
+  const tor = state.goals.find((eintrag) => eintrag.id === probe.ziel?.id);
+  if (verlaengerungLaeuft(state) && tor?.phase === 'regular') {
+    return { ok: false, grund: 'f17Offen', zaehltInVerlaengerung: true };
   }
   return { ok: true, ereignis: probe.ereignis };
 }
