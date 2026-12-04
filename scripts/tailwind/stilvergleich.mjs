@@ -7,7 +7,7 @@
 //
 // Aufrufe:
 //   node scripts/tailwind/stilvergleich.mjs erfassen --wurzel <worktree> --aus <datei.json> [--themen dark,light,high-contrast]
-//        [--ansichten alle|pflicht] [--nur id,id] [--profil handy-390] [--fokus] [--voll]
+//        [--ansichten alle|pflicht] [--nur id,id] [--profil handy-390[,desktop-1440]] [--nur-app] [--fokus] [--voll]
 //   node scripts/tailwind/stilvergleich.mjs vergleichen <basis.json> <zweig.json>   (Exit 1 bei jeder Abweichung)
 //   node scripts/tailwind/stilvergleich.mjs --basis <worktree-main> --ansichten alle --themen dark,light,high-contrast --fokus
 //        (erfasst beide Seiten nacheinander im selben Prozess und vergleicht; der Zweig ist das Arbeitsverzeichnis)
@@ -21,10 +21,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { createServer } from 'node:net'
 import { chromium } from '@playwright/test'
 import { erfasseStile } from './stilvergleich-seite.mjs'
-import { eigenschaftsUnterschiede, summeAbweichungen, vergleicheLaeufe } from './stilvergleich-kern.mjs'
+import { eigenschaftsUnterschiede, sammleProbleme, summeAbweichungen, vergleicheLaeufe } from './stilvergleich-kern.mjs'
 
 const HIER = dirname(fileURLToPath(import.meta.url))
-const ANSICHTEN = join(HIER, '..', 'visual-metrics', 'ansichten.json')
 const AUSSCHLUSS = join(HIER, 'stilvergleich-ausschluss.json')
 const THEMEN = ['dark', 'light', 'high-contrast']
 const FESTE_ZEIT = '2026-12-04T10:00:00'
@@ -48,6 +47,7 @@ function parse(argv) {
     else if (a === '--ansichten') o.ansichten = wert()
     else if (a === '--nur') o.nur = new Set(wert().split(','))
     else if (a === '--profil') o.profil = wert()
+    else if (a === '--nur-app') o.nurApp = true
     else if (a === '--ausschluss') o.ausschlussDatei = resolve(wert())
     else if (a === '--fokus') o.fokus = true
     else if (a === '--voll') o.voll = true
@@ -99,7 +99,7 @@ async function ladeProfile(wurzel) {
 }
 
 /** Vorbedingungen wie in messen.mjs: Klick, warte:<ms>, fill:<sel>::<text>, scroll:oben. */
-async function fuehreVorbedingungen(page, klicks, probleme, id, vorwaerts) {
+async function fuehreVorbedingungen(page, klicks, probleme, id, vorwaerts, hinweise) {
   // Die Seitenuhr steht fest (Bestimmtheit). Manche Bausteine sperren sich nach dem Öffnen für Millisekunden
   // (z. B. 300 ms, @SL-021) und vergleichen dazu Date.now(): darum rückt die feste Uhr bei jedem Schritt um eine
   // feste Zeit vor, bei "warte:<ms>" um diese Zeit. So bleibt der Lauf wiederholbar.
@@ -126,6 +126,7 @@ async function fuehreVorbedingungen(page, klicks, probleme, id, vorwaerts) {
       try {
         await page.locator(k).last().click({ timeout: 5000 })
         await page.waitForLoadState('networkidle')
+        hinweise.push(`${id}: Klick auf ${k} nur mit dem letzten Treffer (Rückfall)`)
       } catch {
         probleme.push(`${id}: Klick auf ${k} nicht möglich`)
       }
@@ -137,19 +138,23 @@ export async function erfasse(o, stand = process.stderr) {
   const wurzel = o.wurzel
   const daten = JSON.parse(readFileSync(join(wurzel, 'scripts', 'visual-metrics', 'ansichten.json'), 'utf8'))
   let liste = daten.ansichten.filter((a) => o.ansichten === 'alle' || a.gruppen.includes(o.ansichten))
+  if (o.nurApp) liste = liste.filter((a) => a.profil === 'app')
   if (o.nur) liste = liste.filter((a) => o.nur.has(a.id))
   const ausschluss = ladeAusschluss(o.ausschlussDatei)
   const { leseSaat, installiereSaat } = await ladeSaatHelfer(wurzel)
   const PROFILE = await ladeProfile(wurzel)
   const app = await starteApp(wurzel, 'dist')
   const browser = await chromium.launch()
-  const ergebnis = { werkzeug: 'scripts/tailwind/stilvergleich.mjs', wurzel, zeit: new Date().toISOString(), themen: o.themen, fokus: o.fokus, voll: o.voll, ansichten: {}, probleme: [] }
+  const ergebnis = { werkzeug: 'scripts/tailwind/stilvergleich.mjs', wurzel, zeit: new Date().toISOString(), themen: o.themen, fokus: o.fokus, voll: o.voll, ansichten: {}, probleme: [], hinweise: [] }
   const start = Date.now()
   try {
-    for (const a of liste) {
-      const profilName = a.profil === 'app' ? o.profil : a.profil === 'monitor' ? 'monitor-1080-rand0' : a.profil
+    // App-Ansichten laufen in jedem Profil der Liste (`--profil handy-390,desktop-1440`); bei mehreren Profilen steht es im Schlüssel.
+    const profilListe = String(o.profil).split(',').filter(Boolean)
+    const eintraege = liste.flatMap((a) => (a.profil === 'app' ? profilListe : [a.profil === 'monitor' ? 'monitor-1080-rand0' : a.profil]).map((profilName) => ({ a, profilName })))
+    for (const { a, profilName } of eintraege) {
       const profil = PROFILE[profilName]
       if (!profil) { ergebnis.probleme.push(`${a.id}: Profil ${profilName} unbekannt`); continue }
+      const schluesselId = a.profil === 'app' && profilListe.length > 1 ? `${a.id}@${profilName}` : a.id
       const saatName = a.saat === false ? null : typeof a.saat === 'string' ? a.saat : daten.saat
       const saat = saatName ? leseSaat(saatName) : null
       for (const thema of o.themen) {
@@ -174,10 +179,10 @@ export async function erfasse(o, stand = process.stderr) {
         }, { t: thema, schluessel: THEMA_SCHLUESSEL })
         if (saat) await installiereSaat(ctx, saat)
         const page = await ctx.newPage()
-        const id = `${a.id}|${thema}`
+        const id = `${schluesselId}|${thema}`
         try {
           await page.goto(new URL(a.app, app.basisUrl).href, { waitUntil: 'networkidle' })
-          await fuehreVorbedingungen(page, a.klick, ergebnis.probleme, id, vorwaerts)
+          await fuehreVorbedingungen(page, a.klick, ergebnis.probleme, id, vorwaerts, ergebnis.hinweise)
           try {
             await page.locator(a.erwarte).first().waitFor({ state: 'visible', timeout: 10000 })
           } catch {
@@ -201,7 +206,7 @@ export async function erfasse(o, stand = process.stderr) {
         }
         await ctx.close()
       }
-      stand.write(`  ${a.id} fertig (${Math.round((Date.now() - start) / 1000)} s)\n`)
+      stand.write(`  ${schluesselId} fertig (${Math.round((Date.now() - start) / 1000)} s)\n`)
     }
   } finally {
     await browser.close()
@@ -259,6 +264,16 @@ function druckeEigenschaften(basis, zweig, ausgabe) {
   }
 }
 
+/** Vergleich plus Probleme beider Läufe: Probleme werden ausgegeben und zählen als Fehler (Exit 1). */
+export function bewerte(basis, zweig, ausgabe = process.stdout) {
+  const summe = berichte(basis, zweig, ausgabe)
+  const probleme = sammleProbleme(basis, zweig)
+  ausgabe.write(`Probleme: ${probleme.length} (Basis ${(basis.probleme ?? []).length}, Zweig ${(zweig.probleme ?? []).length})\n${probleme.map((p) => `  PROBLEM ${p}`).join('\n')}${probleme.length ? '\n' : ''}`)
+  const rueckfaelle = [...(basis.hinweise ?? []), ...(zweig.hinweise ?? [])]
+  if (rueckfaelle.length) ausgabe.write(`Rückfälle beim Klicken: ${rueckfaelle.length}\n${rueckfaelle.map((h) => `  HINWEIS ${h}`).join('\n')}\n`)
+  return summe > 0 || probleme.length > 0 ? 1 : 0
+}
+
 async function main(argv) {
   const o = parse(argv)
   if (o.befehl === 'erfassen') {
@@ -272,13 +287,13 @@ async function main(argv) {
   if (o.befehl === 'vergleichen') {
     const [a, b] = o.rest
     if (!a || !b) throw new Error('vergleichen braucht zwei Dateien')
-    return berichte(JSON.parse(readFileSync(a, 'utf8')), JSON.parse(readFileSync(b, 'utf8'))) > 0 ? 1 : 0
+    return bewerte(JSON.parse(readFileSync(a, 'utf8')), JSON.parse(readFileSync(b, 'utf8')))
   }
   if (o.basis) {
     const zweigWurzel = resolve(HIER, '..', '..')
     const basis = await erfasse({ ...o, wurzel: o.basis })
     const zweig = await erfasse({ ...o, wurzel: zweigWurzel })
-    return berichte(basis, zweig) > 0 ? 1 : 0
+    return bewerte(basis, zweig)
   }
   throw new Error('Aufruf: erfassen | vergleichen | --basis <worktree>')
 }

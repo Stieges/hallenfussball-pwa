@@ -3,7 +3,7 @@
  * Sperrliste für Chrome 109. Jeder Test arbeitet mit einem kleinen, selbst gebauten `dist`-Ordner (Fixture) und
  * wird bei falscher Umsetzung rot; dazu eine Gegenprobe mit der benannten Bestands-Ausnahme.
  */
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -134,6 +134,29 @@ describe('@GS-010 benannte Bestands-Ausnahme: text-wrap in ScoreboardDesktop.mod
   });
 });
 
+describe('@GS-010 Ausnahmen und Baseline sind festgenagelt', () => {
+  it('@GS-010 jede Ausnahme hat einen Wert, und eine Ausnahme ohne Wert gibt nichts frei', () => {
+    for (const a of grenzenDatei.ausnahmen) expect(a.wert, a.merkmal).toBeTruthy();
+    const ohneWert: Grenzen = { ausnahmen: [{ merkmal: 'text-wrap', anzahl: 5, grund: 'x', datei: 'y' }], baseline: {} };
+    expect(css('.a{text-wrap:balance}', ohneWert).fehler).toHaveLength(1);
+  });
+
+  it('@GS-010 die Datei der text-wrap-Ausnahme enthält die Zeile genau so oft wie erlaubt', () => {
+    const ausnahme = grenzenDatei.ausnahmen.find((a) => a.merkmal === 'text-wrap');
+    const quelle = readFileSync(join(WURZEL, ausnahme?.datei ?? 'fehlt'), 'utf8').replace(/\s/g, '');
+    expect(quelle.split('text-wrap:balance').length - 1).toBe(ausnahme?.anzahl);
+  });
+
+  it('@GS-010 die Baseline der Mischfarben steht fest (Erhöhung nur mit Review): monitor-display 10, design-tokens 1, sonst nichts', () => {
+    expect(grenzenDatei.baseline).toEqual({ 'design-tokens': { 'color-mix': 1 }, 'monitor-display': { 'color-mix': 10 } });
+  });
+
+  it('@GS-010 die Paketprüfung läuft im postbuild jedes Baus', () => {
+    const paket = JSON.parse(readFileSync(join(WURZEL, 'package.json'), 'utf8')) as { scripts: Record<string, string> };
+    expect(paket.scripts.postbuild).toContain('node scripts/check-css-bundle.mjs dist');
+  });
+});
+
 describe('@GS-010 benannte Ausnahme: Merkmalsabfrage im Rückfall @layer properties von Tailwind', () => {
   const rueckfall = '@layer properties{@supports (((-webkit-hyphens:none)) and (not (margin-trim:block))) or ((-moz-orient:inline) and (not (color:rgb(from red r g b)))){*,:before,:after,::backdrop{--tw-shadow:0 0 #0000}}}';
 
@@ -155,10 +178,10 @@ describe('@GS-010 benannte Ausnahme: Merkmalsabfrage im Rückfall @layer propert
 
 describe('@GS-010 Bestand: im Quell-CSS steht nur die benannte Ausnahme (Messschritt 26)', () => {
   function* cssDateien(ordner: string): Generator<string> {
-    for (const name of readdirSync(ordner)) {
-      const pfad = join(ordner, name);
-      if (statSync(pfad).isDirectory()) yield* cssDateien(pfad);
-      else if (name.endsWith('.css')) yield pfad;
+    for (const eintrag of readdirSync(ordner, { withFileTypes: true })) {
+      const pfad = join(ordner, eintrag.name);
+      if (eintrag.isDirectory()) yield* cssDateien(pfad);
+      else if (eintrag.name.endsWith('.css')) yield pfad;
     }
   }
 
@@ -212,9 +235,10 @@ describe('@GS-001 neuere Laufzeit-Funktionen (E-11): build.target ergänzt keine
   it('@GS-001 Stand main: kein Treffer in den Programmdateien unter src', () => {
     const treffer: string[] = [];
     const geh = (ordner: string): void => {
-      for (const name of readdirSync(ordner)) {
+      for (const eintrag of readdirSync(ordner, { withFileTypes: true })) {
+        const name = eintrag.name;
         const pfad = join(ordner, name);
-        if (statSync(pfad).isDirectory()) {
+        if (eintrag.isDirectory()) {
           if (name !== '__tests__' && name !== 'test') geh(pfad);
         } else if (/\.(ts|tsx)$/.test(name) && !/\.(test|spec)\./.test(name)) {
           for (const t of neueFunktionen(readFileSync(pfad, 'utf8'))) treffer.push(`${pfad.slice(WURZEL.length + 1)}: ${t.funktion}`);

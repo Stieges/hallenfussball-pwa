@@ -11,7 +11,8 @@ import { erfasseStile } from '../stilvergleich-seite.mjs';
 import { vergleicheErfassung } from '../stilvergleich-kern.mjs';
 
 type Erfassung = { k: string; h: string }[];
-interface Optionen { ausschluss?: { eigenschaften: { name: string }[] }; voll?: boolean }
+interface AusschlussElement { ansichten: string[]; pfad?: string; eigenschaften: string[] }
+interface Optionen { ausschluss?: { eigenschaften?: { name: string }[]; elemente?: AusschlussElement[] }; voll?: boolean; ansicht?: string }
 const seite = erfasseStile as (o: Optionen) => { elemente: Erfassung };
 const vergleiche = vergleicheErfassung as (a: Erfassung, b: Erfassung) => { abweichend: string[]; nurBasis: string[]; nurZweig: string[] };
 
@@ -70,6 +71,23 @@ describe('@GS-002 Stil-Vergleich im Browser: Gegenbeispiele', () => {
     const c = await erfasse('.k{cursor:pointer}');
     const d = await erfasse('.k{cursor:help}');
     expect(vergleiche(c, d).abweichend).toHaveLength(1);
+  });
+
+  it('@GS-002 ein Element auf der Ausschlussliste (Ansicht + Pfad + Eigenschaft) wird nicht gemeldet, in anderer Ansicht oder an anderem Pfad schon', async () => {
+    const eintrag: AusschlussElement = { ansichten: ['ansicht-a'], pfad: 'html>body[1]>div[1]', eigenschaften: ['cursor'] };
+    const optA = { ausschluss: { elemente: [eintrag] }, ansicht: 'ansicht-a' };
+    const a = await erfasse('.k{cursor:pointer}', KOERPER, optA);
+    const b = await erfasse('.k{cursor:help}', KOERPER, optA);
+    expect(vergleiche(a, b).abweichend).toEqual([]);
+    // andere Ansicht: derselbe Eintrag gilt nicht
+    const optB = { ausschluss: { elemente: [eintrag] }, ansicht: 'ansicht-b' };
+    expect(vergleiche(await erfasse('.k{cursor:pointer}', KOERPER, optB), await erfasse('.k{cursor:help}', KOERPER, optB)).abweichend).toHaveLength(1);
+    // anderer Pfad: gilt nicht
+    const optPfad = { ausschluss: { elemente: [{ ...eintrag, pfad: 'html>body[1]>button[1]' }] }, ansicht: 'ansicht-a' };
+    expect(vergleiche(await erfasse('.k{cursor:pointer}', KOERPER, optPfad), await erfasse('.k{cursor:help}', KOERPER, optPfad)).abweichend).toHaveLength(1);
+    // ohne Pfad: gilt für alle Elemente der Ansicht
+    const optAlle = { ausschluss: { elemente: [{ ansichten: ['ansicht-a'], eigenschaften: ['cursor'] }] }, ansicht: 'ansicht-a' };
+    expect(vergleiche(await erfasse('.k{cursor:pointer}', KOERPER, optAlle), await erfasse('.k{cursor:help}', KOERPER, optAlle)).abweichend).toEqual([]);
   });
 
   it('@GS-002 eine Änderung an ::before wird gefunden', async () => {

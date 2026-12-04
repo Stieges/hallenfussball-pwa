@@ -1,17 +1,18 @@
 /**
  * @GS-002 Bestandsabgleich: die Klassen im Bestand gegen die von Tailwind erzeugten Selektoren.
- * Belegt unter anderem: die entfernte Klasse `md:hidden` in der Spielplan-Anzeige hatte keine Regel (sie war wirkungslos),
- * und kein literaler `className`-Wert im Bestand trifft eine Utility-Klasse von Tailwind.
+ * Belegt unter anderem: die Klasse `md:hidden` der Spielplan-Anzeige hat ihre Regel als CSS-Text im Programmcode
+ * (ScheduleDisplayStyles.tsx) und bleibt unverändert, und kein literaler `className`-Wert im Bestand trifft eine Utility-Klasse von Tailwind.
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error -- ESM-Hilfsmodul ohne Typen
-import { klassenAusCss, literaleKlassen, utilitiesBloecke } from '../bestandsabgleich.mjs';
+import { klassenAusCss, klassenMitRegelImProgrammcode, literaleKlassen, utilitiesBloecke } from '../bestandsabgleich.mjs';
 
 const bloecke = utilitiesBloecke as (css: string) => string[];
 const klassen = klassenAusCss as (css: string) => Set<string>;
 const literale = literaleKlassen as (text: string) => Set<string>;
+const klassenImCode = klassenMitRegelImProgrammcode as (text: string) => Set<string>;
 const WURZEL = resolve(__dirname, '..', '..', '..');
 
 describe('@GS-002 Bestandsabgleich', () => {
@@ -28,10 +29,20 @@ describe('@GS-002 Bestandsabgleich', () => {
     expect([...literale(text)].sort()).toEqual(['fest', 'md:hidden', 'x', 'y', 'z']);
   });
 
-  it('@GS-002 die Spielplan-Anzeige trägt die wirkungslose Klasse md:hidden nicht mehr', () => {
+  it('@GS-002 Regel im Programmcode: eine CSS-Regel in einem Vorlagentext (<style>) wird gefunden', () => {
+    const text = '<style>{`\n  @media (min-width: 769px) {\n    .md\\\\:hidden {\n      display: none !important;\n    }\n  }\n  .schedule-display, .andere { x: 1 }\n`}</style>';
+    expect([...klassenImCode(text)].sort()).toEqual(['andere', 'md:hidden', 'schedule-display']);
+    // Gegenprobe: Punkte in Zahlen, Ausdrücken und Dateinamen sind keine Klassen
+    expect([...klassenImCode('const a = 1.5; const b = x.y.z; import "./f.css"; const c = `a.b ${d.e}`;')]).toEqual([]);
+  });
+
+  it('@GS-002 Regel im Programmcode: die Bestandsregel .md:hidden in ScheduleDisplayStyles.tsx wird gefunden', () => {
+    const quelle = readFileSync(resolve(WURZEL, 'src/components/ScheduleDisplayStyles.tsx'), 'utf8');
+    expect(klassenImCode(quelle).has('md:hidden')).toBe(true);
+  });
+
+  it('@GS-002 die Spielplan-Anzeige behält die Klasse md:hidden (ihre Regel steht im Programmcode, Schritt 1 ändert nichts)', () => {
     const quelle = readFileSync(resolve(WURZEL, 'src/components/ScheduleDisplay.tsx'), 'utf8');
-    expect(quelle).not.toContain('md:hidden');
-    // der Umbau war nur die Klasse: der Rahmen um den Turnierkopf bleibt
-    expect(quelle).toMatch(/\{showTournamentHeader && \(\s*<div>\s*<TournamentHeader/);
+    expect(quelle).toMatch(/\{showTournamentHeader && \(\s*<div className="md:hidden">\s*<TournamentHeader/);
   });
 });

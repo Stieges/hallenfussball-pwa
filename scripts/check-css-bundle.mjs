@@ -8,7 +8,8 @@
 // @supports-Rückfall mitliefert.
 //
 // 1. Alle dist/assets/*.css: jeder Treffer der Sperrliste scheitert mit Datei und Fundstelle,
-//    ausgenommen die benannten Bestands-Ausnahmen (grenzen.ausnahmen, jede mit Grund, wächst nie ohne Review).
+//    ausgenommen die benannten Bestands-Ausnahmen (grenzen.ausnahmen, jede mit Grund und `wert`, wächst nie ohne Review;
+//    eine Ausnahme ohne `wert` gilt nicht, sonst würde sie jedes Vorkommen des Merkmals freigeben).
 // 2. Zählwächter (Review 3, M6): CSS, das als Text in Programmdateien steht, landet im JS-Chunk. Je JS-Chunk
 //    wird die Zahl der Sperrmerkmale gezählt und mit der eingecheckten Baseline verglichen; die Zahl darf nicht steigen.
 //
@@ -121,7 +122,7 @@ export function pruefeDist(distDir, grenzen) {
     for (const merkmal of SPERRLISTE) {
       for (const t of findeImCss(text, merkmal)) {
         gesamt++
-        const ausnahme = (grenzen.ausnahmen ?? []).find((a) => a.merkmal === merkmal.id && (!a.wert || t.auszug.replace(/\s/g, '').includes(a.wert)))
+        const ausnahme = (grenzen.ausnahmen ?? []).find((a) => a.merkmal === merkmal.id && a.wert && t.auszug.replace(/\s/g, '').includes(a.wert))
         if (ausnahme) {
           const n = (verbraucht.get(ausnahme) ?? 0) + 1
           verbraucht.set(ausnahme, n)

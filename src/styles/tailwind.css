@@ -14,6 +14,7 @@
 /* Klassen werden nur in Programmdateien unter src gesucht, nicht in Tests und Fixtures (@GS-013). */
 @source "../";
 @source not "../**/__tests__";
+@source not "../**/__fixtures__";
 @source not "../test";
 @source not "../**/*.test.*";
 

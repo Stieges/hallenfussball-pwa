@@ -29,11 +29,6 @@ export function stilHash(eigenschaften, ausschluss) {
   return hashe(namen.map((n) => `${n}:${eigenschaften[n]}`).join(';'))
 }
 
-/** Ist das Element (nach Schlüsselmuster) auf der Ausschlussliste? */
-export function elementAusgeschlossen(schluesselText, ausschluss = { elemente: [] }) {
-  return (ausschluss.elemente ?? []).some((e) => schluesselText.includes(e.enthaelt))
-}
-
 /**
  * Vergleicht zwei Erfassungen derselben Ansicht (Listen von { k, h }).
  * Gibt { abweichend, nurBasis, nurZweig } zurück: Schlüssel der Elemente mit anderem Stil bzw. nur auf einer Seite.
@@ -83,4 +78,15 @@ export function eigenschaftsUnterschiede(basis, zweig, ausschluss) {
     .filter((n) => !istAusgeklammert(n, ausschluss) && basis[n] !== zweig[n])
     .sort()
     .map((n) => ({ eigenschaft: n, basis: basis[n] ?? null, zweig: zweig[n] ?? null }))
+}
+
+/**
+ * Probleme beider Läufe (Klick nicht möglich, Ansicht nicht sichtbar, Thema nicht gesetzt) als Textzeilen.
+ * Eine Ansicht, die nicht im Zielzustand ankommt, würde sonst auf beiden Seiten denselben falschen Zustand messen und "0" melden.
+ */
+export function sammleProbleme(basis, zweig) {
+  return [
+    ...(basis.probleme ?? []).map((p) => `Basis: ${p}`),
+    ...(zweig.probleme ?? []).map((p) => `Zweig: ${p}`),
+  ]
 }

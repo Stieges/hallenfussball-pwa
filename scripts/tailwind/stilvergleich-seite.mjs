@@ -2,7 +2,7 @@
 // Erfasst die berechneten Stile aller Elemente einer Seite, auch ::before und ::after.
 //
 // optionen: { ausschluss: { eigenschaften: [{name}], elemente: [{ansichten, pfad, eigenschaften}] }, ansicht: string, voll: boolean }
-// Elemente der Ausschlussliste verlieren nur die genannten Eigenschaften, nur in den genannten Ansichten, nur am genannten Pfad.
+// Elemente der Ausschlussliste verlieren nur die genannten Eigenschaften, nur in den genannten Ansichten, nur am genannten Pfad (ohne `pfad`: an allen Elementen dieser Ansichten).
 // Rückgabe: { elemente: [{ k, h }] }  (k = Hash des Pfades, h = Hash der Stile)
 //           oder mit voll: { elemente: [{ pfad, eigenschaften: { name: wert } }] }
 export function erfasseStile(optionen) {
@@ -21,7 +21,7 @@ export function erfasseStile(optionen) {
   const nurHier = (optionen.ausschluss?.elemente ?? []).filter((x) => (x.ansichten ?? []).includes(optionen.ansicht))
   const lies = (el, pseudo, pfad) => {
     const cs = getComputedStyle(el, pseudo)
-    const weg = new Set(nurHier.filter((x) => x.pfad === pfad).flatMap((x) => x.eigenschaften))
+    const weg = new Set(nurHier.filter((x) => !x.pfad || x.pfad === pfad).flatMap((x) => x.eigenschaften))
     const e = {}
     for (let i = 0; i < cs.length; i++) {
       const name = cs[i]
