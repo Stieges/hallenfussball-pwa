@@ -146,8 +146,8 @@ describe('@AP-015 Property: angeboten ⇒ die Engine nimmt das Wiederöffnen (RE
     }
   });
 
-  // BEFUND (F-02, PR-19): das Gherkin verlangt „angeboten“, die Engine lehnt REOPEN eines Helfers nach einem Abpfiff von Hand ab.
-  it.fails('@AP-015 Zeile „von Hand abgepfiffen, Helfer-Gerät mit Steuerrecht“: die Engine nimmt das Fortsetzen durch den Helfer an (rot bis PR-19, F-02)', () => {
+  // BEFUND (F-02, PR-19; Verweis auf den nächstliegenden Befund der Liste, ein eigener Eintrag für „Helfer-Fortsetzen nach Abpfiff von Hand“ steht aus): das Gherkin verlangt „angeboten“, die Engine lehnt REOPEN eines Helfers nach einem Abpfiff von Hand ab.
+  it.fails('@AP-015 Zeile „von Hand abgepfiffen, Helfer-Gerät mit Steuerrecht“: die Engine nimmt das Fortsetzen durch den Helfer an (rot bis PR-19, F-02, Befund C-REOPEN-NACH-ABPFIFF-SPAET)', () => {
     const eine = lage({ sekunden: 20, ende: 'vonHand', rolle: 'steuerndesGeraet' });
     expect(abpfiffRueckgaengigAngebot(eine).angeboten).toBe(true);
     expect(reopenAngenommen(eine, 'helper')).toBe(true);
