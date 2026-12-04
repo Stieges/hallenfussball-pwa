@@ -6,7 +6,7 @@
  */
 import type { CSSProperties, ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
-import { displayLayout } from '../../design-tokens';
+import { displayLayout, mixHex } from '../../design-tokens';
 import type { monitorThemes } from '../../design-tokens';
 import { zeitstrafeRestText, type OeffentlicheZeitstrafen } from '../../core/view';
 import { StrafKreis } from '../ui/atoms/StrafKreis';
@@ -48,10 +48,10 @@ export function LivePenaltyCircles({ side, zeitstrafen, themeColors }: LivePenal
   };
   const farben = {
     ring: themeColors.text,
-    // Alter Browser (@ZM-222): Spur in der Spurfarbe des Zeitbalkens (`progressTrack`, je Thema) statt der Mischfarbe
+    // Alter Browser (@ZM-222): dieselbe deckende Mischfarbe, die der aktuelle Browser aus `color-mix` macht, in JS gerechnet
     spur: kenntFarbMischung()
       ? `color-mix(in srgb, ${themeColors.text} ${layout.penaltyTrackMix}, ${themeColors.background})`
-      : themeColors.progressTrack,
+      : mixHex(themeColors.background, themeColors.text, layout.penaltyTrackShare),
     scheibe: themeColors.background,
     text: themeColors.text,
   };
