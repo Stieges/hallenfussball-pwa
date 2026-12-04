@@ -15,6 +15,17 @@ const layout = displayLayout.scoreArea;
 /** Höchstens so viele Kreise je Kasten (drei passen im freien Band unter der Ziffer, @ZM-192) */
 const MAX_KREISE = 3;
 
+/**
+ * Kennt der Browser `color-mix`? Chromium 109 (alter Hallen-PC) kennt es nicht und verwirft die ganze Verlaufsangabe, der Ring
+ * fehlte (@ZM-222). Ohne `CSS.supports` bleibt es bei der bisherigen Angabe. Bei jedem Aufruf geprüft, damit Tests den Browser nachstellen können.
+ */
+function kenntFarbMischung(): boolean {
+  if (typeof CSS === 'undefined' || typeof CSS.supports !== 'function') {
+    return true;
+  }
+  return CSS.supports('color', 'color-mix(in srgb, red, blue)');
+}
+
 export interface LivePenaltyCirclesProps {
   side: 'home' | 'away';
   zeitstrafen: OeffentlicheZeitstrafen;
@@ -37,7 +48,10 @@ export function LivePenaltyCircles({ side, zeitstrafen, themeColors }: LivePenal
   };
   const farben = {
     ring: themeColors.text,
-    spur: `color-mix(in srgb, ${themeColors.text} ${layout.penaltyTrackMix}, ${themeColors.background})`,
+    // Alter Browser (@ZM-222): Spur in der Spurfarbe des Zeitbalkens (`progressTrack`, je Thema) statt der Mischfarbe
+    spur: kenntFarbMischung()
+      ? `color-mix(in srgb, ${themeColors.text} ${layout.penaltyTrackMix}, ${themeColors.background})`
+      : themeColors.progressTrack,
     scheibe: themeColors.background,
     text: themeColors.text,
   };
