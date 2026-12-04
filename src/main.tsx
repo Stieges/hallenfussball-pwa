@@ -11,6 +11,7 @@ import '@fontsource-variable/inter';
 import '@fontsource/bebas-neue/400.css';
 
 import App from './App';
+import './styles/tailwind.css';
 import './styles/global.css';
 import { initInertPolyfill } from './utils/polyfills/inert';
 import { initSentry, captureBootContext } from './lib/sentry';

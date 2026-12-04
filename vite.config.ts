@@ -4,6 +4,7 @@ import { visualizer } from 'rollup-plugin-visualizer'
 import { VitePWA } from 'vite-plugin-pwa'
 import { sentryVitePlugin } from '@sentry/vite-plugin'
 import { legalCheckPlugin } from './scripts/vite/legalCheckPlugin'
+import tailwindcss from '@tailwindcss/vite'
 
 // Build identifier — short Vercel commit SHA in production, timestamp marker locally.
 // Injected at build time via `define` and consumed by Sentry release-tag + boot-context telemetry.
@@ -24,6 +25,9 @@ export default defineConfig(({ mode }) => ({
   },
   plugins: [
     react(),
+    // Tailwind 4 (@GS-001): eigene Verkleinerung aus. Das Vite-Plugin beachtet build.cssTarget nicht und
+    // übersetzt mit festen, jüngeren Zielen (Chrome 111); Verkleinern und Herunterübersetzen macht allein Vite.
+    tailwindcss({ optimize: false }),
     // @RE-004: Betreiberangaben vollständig? Warnung; mit LEGAL_REQUIRE_COMPLETE=1 (Produktions-Build) bricht der Bau ab
     legalCheckPlugin(),
     // PWA Plugin - Enables offline functionality
@@ -137,6 +141,10 @@ export default defineConfig(({ mode }) => ({
   },
   build: {
     outDir: 'dist',
+    // Bauziel (@GS-001): die Monitor-Seiten laufen auf dem Hallen-PC mit Chrome 109. Gilt für JS und CSS aller Seiten.
+    // Ein Test (src/test/__tests__/buildZiel.test.ts) hält es fest; ein Paketupdate verschiebt es nicht.
+    target: ['chrome109', 'edge109', 'firefox128', 'safari16.4', 'ios16.4'],
+    cssTarget: ['chrome109', 'edge109', 'firefox128', 'safari16.4', 'ios16.4'],
     sourcemap: true,
     chunkSizeWarningLimit: 600, // Erhöht von 500KB auf 600KB
     rollupOptions: {
