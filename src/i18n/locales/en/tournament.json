@@ -1794,7 +1794,8 @@
       "ohneTeam": "{{what}}",
       "minute": "{{line}} · period {{section}}, minute {{minute}}",
       "geraet": "Device {{time}}",
-      "fortsetzenZuSpaet": "Continue arrived too late"
+      "fortsetzenZuSpaet": "Continue arrived too late",
+      "fortsetzenFolgespiel": "Continue arrived when the next match was already running"
     },
     "aufklappen": "Show entries",
     "zuklappen": "Hide entries",

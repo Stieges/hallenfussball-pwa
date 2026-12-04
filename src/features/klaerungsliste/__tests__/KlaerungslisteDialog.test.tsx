@@ -170,6 +170,43 @@ describe('@SL-147 Z. 2 Fortsetzen ohne Netz, nach 5 Minuten angekommen – die T
   });
 });
 
+describe('@SL-258 / @ZM-180 Z. 3 Fortsetzen nach dem Anpfiff eines anderen Spiels desselben Felds – die Turnierleitung findet es in der Klärungsliste', () => {
+  const folgespiel = (eventId: string, author: string) => review({
+    eventId, matchNumber: 11, author, reason: 'AFTER_END', detail: { why: 'FOLLOW_MATCH_STARTED', followMatchId: 'spiel-12' },
+    entry: { type: 'REOPEN', teamId: null, clockMs: 560_000 },
+  });
+  const pruefe = (eventId: string, author: string) => {
+    const { liste } = show([folgespiel(eventId, author)]);
+    expect(liste).toHaveTextContent(`1 Eintrag von ${author}, nach dem Ende angekommen`);
+    expect(liste).toHaveTextContent('Fortsetzen kam an, als das nächste Spiel schon lief');
+    expect(liste).not.toHaveTextContent('Spiel wieder geöffnet');
+    expect(screen.getByTestId(`klaerung-fall-${eventId}-verwerfen`)).toHaveTextContent('Verwerfen');
+    expect(screen.queryByTestId(`klaerung-fall-${eventId}-uebernehmen`)).toBeNull();
+  };
+
+  it('@SL-258 Zeile 1: Spiel 12 läuft, Toms Gerät (auch rechtzeitig getippt) – eigener Satz, nur „Verwerfen“', () => pruefe('fs-1', 'Tom'));
+  it('@SL-258 Zeile 2: Spiel 12 ist pausiert, Toms Gerät – eigener Satz, nur „Verwerfen“', () => pruefe('fs-2', 'Tom'));
+  it('@SL-258 Zeile 3: Spiel 12 ist angepfiffen und schon beendet, Toms Gerät – eigener Satz, nur „Verwerfen“', () => pruefe('fs-3', 'Tom'));
+  it('@SL-258 Zeile 4: Spiel 12 läuft, die Turnierleitung (Olli) – eigener Satz, nur „Verwerfen“', () => pruefe('fs-4', 'Olli'));
+  it('@SL-258 Zeile 5: Spiel 12 angepfiffen und schon beendet, ein Helfer-Gerät – eigener Satz, nur „Verwerfen“', () => pruefe('fs-5', 'Lena'));
+
+  it('@ZM-180 Z. 3: das Spiel 11 steht in der Liste mit Spiel- und Feldangabe', () => {
+    const { liste } = show([folgespiel('fs-6', 'Tom')]);
+    expect(liste).toHaveTextContent('Spiel 11');
+  });
+
+  it('Vorrang: CONTINUE_LATE bleibt „Fortsetzen kam zu spät an“ (Zusatz FOLLOW_MATCH_STARTED nur, wenn nicht zu spät)', () => {
+    const { liste } = show([review({ eventId: 'fs-7', reason: 'AFTER_END', detail: { why: 'CONTINUE_LATE' }, entry: { type: 'REOPEN', teamId: null } })]);
+    expect(liste).toHaveTextContent('Fortsetzen kam zu spät an');
+    expect(liste).not.toHaveTextContent('als das nächste Spiel schon lief');
+  });
+
+  it('Gegenbeispiel: ein anderer Zusatz bei REOPEN behält den Eintragsnamen', () => {
+    const { liste } = show([review({ reason: 'AFTER_END', detail: { why: 'ANDERES' }, entry: { type: 'REOPEN', teamId: null } })]);
+    expect(liste).not.toHaveTextContent('als das nächste Spiel schon lief');
+  });
+});
+
 describe('@FU-037 Eindeutiger Offline-Eintrag wird automatisch einsortiert – Hinweis', () => {
   it('Olli sieht „1 Tor von Tom (Feld 2) nachträglich eingefügt“, ohne Knöpfe', () => {
     show([review({ kind: 'notice', detail: { timing: 'before' } })]);
