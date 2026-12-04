@@ -75,7 +75,7 @@ function freierPort() {
 }
 
 /** Baut den Stand eines Arbeitsverzeichnisses ohne .env (leeres envDir, keine Datenbank) und startet `vite preview`. */
-async function starteApp(wurzel, cacheName) {
+export async function starteApp(wurzel, cacheName) {
   const cache = join(wurzel, 'node_modules', '.cache', 'stilvergleich')
   const envLeer = join(cache, 'env-leer')
   mkdirSync(envLeer, { recursive: true })
@@ -99,7 +99,7 @@ async function ladeProfile(wurzel) {
 }
 
 /** Vorbedingungen wie in messen.mjs: Klick, warte:<ms>, fill:<sel>::<text>, scroll:oben. */
-async function fuehreVorbedingungen(page, klicks, probleme, id, vorwaerts, hinweise) {
+export async function fuehreVorbedingungen(page, klicks, probleme, id, vorwaerts, hinweise) {
   // Die Seitenuhr steht fest (Bestimmtheit). Manche Bausteine sperren sich nach dem Öffnen für Millisekunden
   // (z. B. 300 ms, @SL-021) und vergleichen dazu Date.now(): darum rückt die feste Uhr bei jedem Schritt um eine
   // feste Zeit vor, bei "warte:<ms>" um diese Zeit. So bleibt der Lauf wiederholbar.

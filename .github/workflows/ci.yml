@@ -353,8 +353,9 @@ jobs:
       - name: Haertetest visuelle Messung
         run: npm run test:visual-metrics
 
-      # Gegenbeispiel-Test des Stil-Vergleichs (@GS-002): 8 kleine Fälle mit setContent, ohne App-Bau, wenige Sekunden.
-      # Der Volllauf (98 Ansichten x 3 Themen, ca. 18 Minuten) bleibt ein lokaler Schritt je Tailwind-Paket.
+      # Härtetest des Stil-Vergleichs (@GS-002): 9 kleine Fälle mit setContent (ohne App-Bau, wenige Sekunden) und der
+      # App-Test der Assistent-Vorschau mit Turnierkopf (baut die App einmal, gemessen rund 20 Sekunden).
+      # Der Volllauf (alle Ansichten x 3 Themen, gemessen rund 20 Minuten je Profil) bleibt ein lokaler Schritt je Tailwind-Paket.
       - name: Haertetest Stil-Vergleich
         run: npm run test:stilvergleich
 

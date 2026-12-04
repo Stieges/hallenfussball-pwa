@@ -1,0 +1,10 @@
+{
+  "beschreibung": "Erlaubt-Liste des Bestandsabgleichs (@GS-002): Klassen, die Tailwind erzeugt und für die der Bestand eine Regel hat oder die er verwendet. Jede Zeile braucht eine sachliche Begründung. Änderungen nur mit Review; nichts stillschweigend ergänzen.",
+  "erlaubt": [
+    {
+      "klasse": "tabular-nums",
+      "status": "Vorschlag des Bauagenten, noch nicht vom Product Owner oder Review bestätigt; im Stil-Vergleich noch zu belegen",
+      "grund": "Bestand: nur die globale, unlayerte Regel `.tabular-nums { font-variant-numeric: tabular-nums }` in src/styles/global.css; im Quelltext trägt kein Element die Klasse (Suche in className, Vorlagen und Konstanten, Stand 33765e13f; die Bausteine setzen `fontVariantNumeric: 'tabular-nums'` als Inline-Stil). Tailwind erzeugt dieselbe Klasse in @layer utilities mit gleichem wirksamem Wert (`--tw-numeric-spacing: tabular-nums`, die übrigen --tw-Teile leer). Unlayerte Regeln gewinnen in der Kaskade gegen Regeln in einer Schicht; der Bestand bleibt also wirksam, ein künftiges Element mit der Klasse bekäme denselben Wert."
+    }
+  ]
+}
