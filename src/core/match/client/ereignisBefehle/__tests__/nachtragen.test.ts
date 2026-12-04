@@ -1,0 +1,220 @@
+/**
+ * Befehl nachtragen (PR-11a Task 11a.4): @AE-050 (vier Zeilen), @AE-073, @AE-051, @AE-052, @AE-053 (drei Zeilen),
+ * @AE-022 (Grenzfall genau 10:00 mit dem Wert des Gherkin), dazu die Matrix 4d und F-17 (Verlängerung, Pause davor,
+ * Strafstoßschießen: gesperrt „Frage F-17 offen“, keine eigene Regel). Spiel 2 mal 10 Minuten, Fake-Uhr = Wanduhr `jetzt`.
+ * Der Zähler „Foul“ und die Zwischenstände rechnet die Engine aus der Rechenzeit; die Anzeige „0:1 vor 1:0“ ist PR-13.
+ */
+import { describe, expect, it } from 'vitest';
+import { activePenalties, effectiveScoreFor, penaltyRemainingMs, elapsedAt, type MatchState } from '../../..';
+import type { NachtragTyp } from '../../anbieten';
+import { nachtragen, type NachtragenEingabe } from '../nachtragen';
+import { PHASEN } from './phasen';
+import { A, anpfiff, anwenden, B, bauen, ctx, ev, jetztBei, regeln } from './spielAufbau';
+
+/** Spiel läuft seit der Wanduhr 0: bei `jetzt = jetztBei(n)` sind n Sekunden gespielt. */
+const laufend = (): MatchState => bauen([anpfiff(regeln())]);
+
+function trage(state: MatchState, jetztSek: number, teil: Partial<NachtragenEingabe>) {
+  return nachtragen(state, ctx, { typ: 'GOAL', teamId: A, minute: null, akteur: 'helper', jetzt: jetztBei(jetztSek), ereignisId: 'nachtrag', ...teil });
+}
+
+/** Spiel in der zweiten Halbzeit, `gespielt` Sekunden insgesamt (Anpfiff 2. Halbzeit bei Wanduhr 660 = 600 s gespielt). */
+const zweiteHalbzeit = (): MatchState => bauen([anpfiff(regeln()), ev('hz', 'SECTION_END', 600, 1, 600_000), ev('hz2', 'SECTION_START', 660, 2, 600_000)]);
+
+describe('nachtragen @AE-050 Die Minute beim Nachtragen ist „jetzt“ oder gültig', () => {
+  it('Zeile 1 „leer“: aktuelle gespielte Zeit als Rechenzeit, aktueller Abschnitt', () => {
+    const ergebnis = trage(laufend(), 200, { minute: null });
+    expect(ergebnis).toMatchObject({ ok: true, ereignis: { clockMs: 200_000, section: 1 } });
+  });
+
+  it('Zeile 2 „5“: Rechenzeit 4:00 (Anfang der 5. Minute), als wäre es damals erfasst worden', () => {
+    const state = laufend();
+    const ergebnis = trage(state, 300, { minute: 5 });
+    expect(ergebnis).toMatchObject({ ok: true, ereignis: { type: 'GOAL', clockMs: 240_000, section: 1, teamId: A } });
+    if (!ergebnis.ok) {return;}
+    expect(anwenden(state, ergebnis.ereignis).goals[0].atMs).toBe(240_000);
+  });
+
+  it('Zeile 3 „21“: gesperrt, der Grund nennt das Spielende', () => {
+    expect(trage(zweiteHalbzeit(), 900, { minute: 21 })).toEqual({ ok: false, grund: 'minuteNachSpielende' });
+  });
+
+  it('Zeile 4 „eine Minute später als jetzt“: gesperrt „liegt in der Zukunft“ (die laufende Minute selbst geht)', () => {
+    // gespielt 3:20 = 4. Minute (Anfang 3:00); Minute 5 beginnt bei 4:00 und liegt in der Zukunft
+    expect(trage(laufend(), 200, { minute: 5 })).toEqual({ ok: false, grund: 'liegtInDerZukunft' });
+    expect(trage(laufend(), 200, { minute: 4 })).toMatchObject({ ok: true, ereignis: { clockMs: 180_000 } });
+  });
+
+  it.each([0, -1, 2.5])('Minute %s ist keine Minute', (minute) => {
+    expect(trage(laufend(), 200, { minute })).toEqual({ ok: false, grund: 'ungueltigeMinute' });
+  });
+});
+
+describe('nachtragen @AE-073 Beim Nachtragen ist keine Minute in der Zukunft möglich', () => {
+  it('Spiel steht in der 3. Minute: 9 ist gesperrt „liegt in der Zukunft“', () => {
+    expect(trage(laufend(), 150, { minute: 9 })).toEqual({ ok: false, grund: 'liegtInDerZukunft' });
+  });
+  it('Aber die 3 ist erlaubt (@AE-050)', () => {
+    expect(trage(laufend(), 150, { minute: 3 })).toMatchObject({ ok: true, ereignis: { clockMs: 120_000 } });
+  });
+  it('die 4 beginnt erst bei 3:00 und ist in der 3. Minute noch Zukunft', () => {
+    expect(trage(laufend(), 150, { minute: 4 })).toEqual({ ok: false, grund: 'liegtInDerZukunft' });
+  });
+  it('gespielt genau 3:00: die 4. Minute beginnt jetzt und ist erlaubt (Anfang der Minute = jetzt ist keine Zukunft)', () => {
+    expect(trage(laufend(), 180, { minute: 4 })).toMatchObject({ ok: true, ereignis: { clockMs: 180_000 } });
+  });
+  it('Spiel steht bei 13:10: 15 gesperrt, 14 erlaubt (Rechenzeit 13:00, Abschnitt 2)', () => {
+    const state = zweiteHalbzeit();
+    expect(trage(state, 850, { minute: 15 })).toEqual({ ok: false, grund: 'liegtInDerZukunft' });
+    expect(trage(state, 850, { minute: 14 })).toMatchObject({ ok: true, ereignis: { clockMs: 780_000, section: 2 } });
+  });
+  it('in der 2. Halbzeit liegt Minute 10 im Abschnitt 1 (Rechenzeit 9:00)', () => {
+    expect(trage(zweiteHalbzeit(), 850, { minute: 10 })).toMatchObject({ ok: true, ereignis: { clockMs: 540_000, section: 1 } });
+  });
+});
+
+describe('nachtragen @AE-022 Grenzfall genau 10:00 (Ende der 1. Halbzeit, Halbzeitpause = 10\')', () => {
+  const genauZehn = laufend(); // läuft, bei jetzt = Wanduhr 600 sind genau 10:00 gespielt
+  const halbzeitpause = (): MatchState => bauen([anpfiff(regeln()), ev('hz', 'SECTION_END', 600, 1, 600_000)]);
+
+  it('gespielt genau 10:00: Minute 10 ist erlaubt (Abschnitt 1)', () => {
+    expect(trage(genauZehn, 600, { minute: 10 })).toMatchObject({ ok: true, ereignis: { clockMs: 540_000, section: 1 } });
+  });
+  it('gespielt genau 10:00: Minute 11 ist gesperrt, weil Abschnitt 2 noch nicht läuft', () => {
+    expect(trage(genauZehn, 600, { minute: 11 })).toEqual({ ok: false, grund: 'liegtInDerZukunft' });
+  });
+  it('Halbzeitpause: Minute 10 ist erlaubt (Karte)', () => {
+    expect(trage(halbzeitpause(), 700, { typ: 'YELLOW_CARD', minute: 10 })).toMatchObject({ ok: true, ereignis: { clockMs: 540_000, section: 1 } });
+  });
+  it('Halbzeitpause: Minute 11 ist gesperrt (Karte)', () => {
+    expect(trage(halbzeitpause(), 700, { typ: 'YELLOW_CARD', minute: 11 })).toEqual({ ok: false, grund: 'liegtInDerZukunft' });
+  });
+  it('Halbzeitpause: leer heißt 10:00 im Abschnitt 1 (Karte)', () => {
+    expect(trage(halbzeitpause(), 700, { typ: 'YELLOW_CARD', minute: null })).toMatchObject({ ok: true, ereignis: { clockMs: 600_000, section: 1 } });
+  });
+});
+
+describe('nachtragen @AE-051 Eigentor', () => {
+  it('Art „Eigentor“, Team SV Süd: zählt für FC Nord', () => {
+    const state = laufend();
+    const ergebnis = trage(state, 200, { typ: 'OWN_GOAL', teamId: B, minute: 3 });
+    expect(ergebnis).toMatchObject({ ok: true, ereignis: { type: 'OWN_GOAL', teamId: B } });
+    if (!ergebnis.ok) {return;}
+    const danach = anwenden(state, ergebnis.ereignis);
+    expect([effectiveScoreFor(danach, A), effectiveScoreFor(danach, B)]).toEqual([1, 0]);
+  });
+});
+
+describe('nachtragen @AE-052 Ein nachgetragenes Tor ändert Stand und Zwischenstände späterer Tore', () => {
+  it('Tor SV Süd in der 3. Minute vor dem Tor FC Nord der 6.: Stand 1:1, Rechenzeit 2:00, Reihenfolge 0:1 dann 1:1', () => {
+    const state = bauen([anpfiff(regeln()), ev('nord', 'GOAL', 300, 1, 300_000, { teamId: A })]);
+    const ergebnis = trage(state, 400, { teamId: B, minute: 3 });
+    expect(ergebnis).toMatchObject({ ok: true, ereignis: { clockMs: 120_000 } });
+    if (!ergebnis.ok) {return;}
+    const danach = anwenden(state, ergebnis.ereignis);
+    expect([effectiveScoreFor(danach, A), effectiveScoreFor(danach, B)]).toEqual([1, 1]);
+    let zwischenstand = { [A]: 0, [B]: 0 };
+    const verlauf = [...danach.goals].sort((x, y) => x.atMs - y.atMs).map((tor) => {
+      zwischenstand = { ...zwischenstand, [tor.scoringTeamId]: zwischenstand[tor.scoringTeamId as keyof typeof zwischenstand] + 1 };
+      return `${zwischenstand[A]}:${zwischenstand[B]}`;
+    });
+    expect(verlauf).toEqual(['0:1', '1:1']);
+  });
+
+  it('der Foul-Zähler rechnet mit der Rechenzeit: ein nachgetragenes Foul steht bei 2:00', () => {
+    const state = laufend();
+    const ergebnis = trage(state, 400, { typ: 'FOUL', teamId: B, minute: 3 });
+    expect(ergebnis.ok).toBe(true);
+    if (!ergebnis.ok) {return;}
+    expect(anwenden(state, ergebnis.ereignis).fouls).toEqual([expect.objectContaining({ teamId: B, clockMs: 120_000 })]);
+  });
+});
+
+describe('nachtragen @AE-053 Eine nachgetragene Zeitstrafe läuft rechnerisch ab der angegebenen Minute', () => {
+  /** Zeitstrafe von 2 Minuten in der 4. Minute (Rechenzeit 3:00) für FC Nord bei gespielten `gespielt` Sekunden. */
+  function strafe(vorher: Parameters<typeof ev>[], gespielt: number) {
+    const log = [anpfiff(regeln()), ...vorher.map((args) => ev(...args)), ev('pause', 'PAUSE', gespielt, 1, gespielt * 1000)];
+    const state = bauen(log);
+    const ergebnis = nachtragen(state, ctx, { typ: 'TIME_PENALTY', teamId: A, minute: 4, dauerSekunden: 120, akteur: 'helper', jetzt: jetztBei(gespielt + 10), ereignisId: 'strafe' });
+    if (!ergebnis.ok) {throw new Error(`gesperrt: ${ergebnis.grund}`);}
+    const danach = anwenden(state, ergebnis.ereignis);
+    const zeit = elapsedAt(danach.clock, jetztBei(gespielt + 10));
+    return { danach, laufend: activePenalties(danach, zeit), zeit };
+  }
+
+  it('Zeile 1 (gespielt 8:00): steht im Verlauf bei 4\', ist abgelaufen, keine Unterzahl und keine Restzeit', () => {
+    const { danach, laufend } = strafe([], 480);
+    expect(danach.penalties).toEqual([expect.objectContaining({ id: 'strafe', startMs: 180_000, durationMs: 120_000 })]);
+    expect(laufend).toEqual([]);
+  });
+
+  it('Zeile 2 (gespielt 4:10): läuft mit der Restzeit 0:50 weiter, mit Unterzahl', () => {
+    const { danach, laufend, zeit } = strafe([], 250);
+    expect(laufend.map((p) => p.id)).toEqual(['strafe']);
+    expect(penaltyRemainingMs(danach.penalties[0], zeit)).toBe(50_000);
+  });
+
+  it('Zeile 3 (gespielt 4:10, Gegentor bei 3:40): ist schon beendet (@SL-030), ohne Unterzahl', () => {
+    const { danach, laufend } = strafe([['gegentor', 'GOAL', 220, 1, 220_000, { teamId: B }]], 250);
+    expect(danach.penalties).toHaveLength(1);
+    expect(laufend).toEqual([]);
+  });
+});
+
+describe('nachtragen: Matrix 4d und F-17', () => {
+  const typen: NachtragTyp[] = ['GOAL', 'OWN_GOAL', 'FOUL', 'YELLOW_CARD', 'YELLOW_RED_CARD', 'RED_CARD', 'TIME_PENALTY', 'SUBSTITUTION'];
+  const probe = (phase: string, typ: NachtragTyp) => {
+    const spiel = PHASEN[phase]();
+    return nachtragen(spiel.state, ctx, { typ, teamId: A, minute: null, akteur: 'leitung', jetzt: spiel.jetzt, ereignisId: 'nachtrag' });
+  };
+
+  it.each(['laeuft', 'pausiert'])('%s: alle acht Arten gehen', (phase) => {
+    for (const typ of typen) {
+      expect(probe(phase, typ).ok, typ).toBe(true);
+    }
+  });
+
+  it('Halbzeitpause: Tor, Eigentor und Foul gesperrt (@AE-054 wartet auf F-11)', () => {
+    for (const typ of ['GOAL', 'OWN_GOAL', 'FOUL'] as const) {
+      expect(probe('halbzeitpause', typ), typ).toEqual({ ok: false, grund: 'halbzeitpause' });
+    }
+  });
+
+  it('Halbzeitpause: Karten, Zeitstrafe und Wechsel gehen', () => {
+    for (const typ of ['YELLOW_CARD', 'YELLOW_RED_CARD', 'RED_CARD', 'TIME_PENALTY', 'SUBSTITUTION'] as const) {
+      expect(probe('halbzeitpause', typ).ok, typ).toBe(true);
+    }
+  });
+
+  it('K.-o.-Entscheidung offen: gesperrt', () => {
+    expect(probe('entscheidungOffen', 'GOAL')).toEqual({ ok: false, grund: 'entscheidungOffen' });
+  });
+
+  it('beendet: nichts mehr nachtragen', () => {
+    expect(probe('beendet', 'FOUL')).toEqual({ ok: false, grund: 'beendetKeinNeuerEintrag' });
+  });
+
+  it.each(['verlaengerung', 'pauseVorVerlaengerung', 'strafstossschiessen'])('%s: gesperrt „Frage F-17 offen“, auch bei Foul und Karte (keine eigene Regel)', (phase) => {
+    for (const typ of ['GOAL', 'FOUL', 'YELLOW_CARD'] as const) {
+      expect(probe(phase, typ), typ).toEqual({ ok: false, grund: 'f17Offen' });
+    }
+  });
+});
+
+describe('nachtragen: Angaben', () => {
+  it('Nummer und Dauer gehen ins Ereignis; die Nummer steht danach in state.details', () => {
+    const state = laufend();
+    const ergebnis = trage(state, 200, { typ: 'TIME_PENALTY', nummer: 12, dauerSekunden: 90, minute: 2 });
+    expect(ergebnis).toMatchObject({ ok: true, ereignis: { payload: { playerNumber: 12, durationSeconds: 90 } } });
+    if (!ergebnis.ok) {return;}
+    expect(anwenden(state, ergebnis.ereignis).details.nachtrag.playerNumber).toBe(12);
+  });
+
+  it.each([0, 100])('Nummer %i ist keine Nummer', (nummer) => {
+    expect(trage(laufend(), 200, { nummer })).toEqual({ ok: false, grund: 'ungueltigeNummer' });
+  });
+
+  it('ein Spiel, das nicht läuft (geplant), nimmt nichts an', () => {
+    expect(trage(bauen([]), 200, { minute: 3 })).toEqual({ ok: false, grund: 'nichtErlaubt' });
+  });
+});

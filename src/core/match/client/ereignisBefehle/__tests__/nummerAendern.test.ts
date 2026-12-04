@@ -1,0 +1,103 @@
+/**
+ * Befehl nummerAendern (PR-11a Task 11a.1): Tests aus dem Gherkin, @AE-004, @AE-005 (mit @SL-172), @AE-032.
+ * Grenzen der Nummer: 0, 1, 99, 100 je ein eigener Fall. Engine echt, nichts nachgebaut.
+ */
+import { describe, expect, it } from 'vitest';
+import { effectiveScoreFor, type Actor } from '../../..';
+import { nummerAendern } from '../nummerAendern';
+import { PHASEN } from './phasen';
+import { A, anpfiff, anwenden, B, bauen, ctx, ev, jetztBei, regeln } from './spielAufbau';
+
+const mitTor = () => bauen([anpfiff(regeln()), ev('tor', 'GOAL', 60, 1, 60_000, { teamId: A, payload: { playerNumber: 7 } })]);
+
+function aendern(state: ReturnType<typeof mitTor>, nummer: number, akteur: Actor = 'helper', zielId = 'tor') {
+  return nummerAendern(state, ctx, { zielId, nummer, akteur, jetzt: jetztBei(120), ereignisId: 'neu' });
+}
+
+describe('nummerAendern', () => {
+  it('@AE-004 Eine Änderung gilt sofort: ein AMEND, ohne Speichern; Spiel 11 steht weiter 1:0', () => {
+    const state = mitTor();
+    const ergebnis = aendern(state, 9);
+    expect(ergebnis.ok).toBe(true);
+    if (!ergebnis.ok) {return;}
+    expect(ergebnis.ereignis).toMatchObject({ id: 'neu', type: 'AMEND', targetId: 'tor', payload: { playerNumber: 9 } });
+    const danach = anwenden(state, ergebnis.ereignis);
+    expect(danach.details.tor.playerNumber).toBe(9);
+    expect([effectiveScoreFor(danach, A), effectiveScoreFor(danach, B)]).toEqual([1, 0]);
+    expect(Object.keys(danach.accepted)).toHaveLength(Object.keys(state.accepted).length + 1);
+  });
+
+  it('@AE-005 Taste „9“ der Schnellauswahl: die Nummer 9 gilt sofort', () => {
+    const ergebnis = aendern(mitTor(), 9);
+    expect(ergebnis).toMatchObject({ ok: true, ereignis: { payload: { playerNumber: 9 } } });
+  });
+
+  it.each([21, 99])('@AE-005 „Andere Nr.“: die Nummer %i über 20 ist möglich', (nummer) => {
+    expect(aendern(mitTor(), nummer)).toMatchObject({ ok: true, ereignis: { payload: { playerNumber: nummer } } });
+  });
+
+  it('@AE-005 @SL-172 Grenze unten: die Nummer 1 ist möglich', () => {
+    expect(aendern(mitTor(), 1)).toMatchObject({ ok: true, ereignis: { payload: { playerNumber: 1 } } });
+  });
+
+  it('@AE-005 @SL-172 Aber 0 ist keine Nummer: abgelehnt, nichts gebaut', () => {
+    expect(aendern(mitTor(), 0)).toEqual({ ok: false, grund: 'ungueltigeNummer' });
+  });
+
+  it('@AE-005 @SL-172 Grenze oben: 100 ist keine Nummer', () => {
+    expect(aendern(mitTor(), 100)).toEqual({ ok: false, grund: 'ungueltigeNummer' });
+  });
+
+  it.each([-1, 9.5, Number.NaN])('@SL-172 %s ist keine Nummer', (nummer) => {
+    expect(aendern(mitTor(), nummer)).toEqual({ ok: false, grund: 'ungueltigeNummer' });
+  });
+
+  it('@SL-172 die Nummernprüfung kommt vor der Zielprüfung', () => {
+    expect(aendern(mitTor(), 0, 'helper', 'gibt-es-nicht')).toEqual({ ok: false, grund: 'ungueltigeNummer' });
+  });
+
+  describe('@AE-032 Ein Helfer ändert wie die Leitung, aber nur bis zum Abpfiff', () => {
+    it('Zeile 1 „angepfiffen und läuft“: die Änderung gilt sofort', () => {
+      const spiel = PHASEN.laeuft();
+      expect(nummerAendern(spiel.state, ctx, { zielId: 'g1', nummer: 9, akteur: 'helper', jetzt: spiel.jetzt, ereignisId: 'neu' }).ok).toBe(true);
+    });
+
+    it('Zeile 2 „in der Halbzeitpause“: die Änderung gilt sofort', () => {
+      const spiel = PHASEN.halbzeitpause();
+      expect(nummerAendern(spiel.state, ctx, { zielId: 'g1', nummer: 9, akteur: 'helper', jetzt: spiel.jetzt, ereignisId: 'neu' }).ok).toBe(true);
+    });
+
+    it('Zeile 3 „abgepfiffen“: ein Helfer ändert eine gesetzte Nummer nicht, nur die Turnierleitung', () => {
+      const spiel = PHASEN.beendet();
+      const eingabe = { zielId: 'g1', nummer: 9, jetzt: spiel.jetzt, ereignisId: 'neu' };
+      expect(nummerAendern(spiel.state, ctx, { ...eingabe, akteur: 'helper' })).toEqual({ ok: false, grund: 'nurTurnierleitung' });
+      expect(nummerAendern(spiel.state, ctx, { ...eingabe, akteur: 'leitung' }).ok).toBe(true);
+    });
+
+    it('nach dem Abpfiff füllt ein Helfer ein leeres Feld (Nachtrag-Regel von amend.ts), ändert es dann aber nicht mehr', () => {
+      const spiel = PHASEN.beendet();
+      const eingabe = { zielId: 'g2', nummer: 8, akteur: 'helper' as const, jetzt: spiel.jetzt, ereignisId: 'neu' };
+      const ergebnis = nummerAendern(spiel.state, ctx, eingabe);
+      expect(ergebnis.ok).toBe(true);
+      if (!ergebnis.ok) {return;}
+      const danach = anwenden(spiel.state, ergebnis.ereignis);
+      expect(nummerAendern(danach, ctx, { ...eingabe, nummer: 9, ereignisId: 'neu2' })).toEqual({ ok: false, grund: 'nurTurnierleitung' });
+    });
+  });
+
+  describe('Phasen (die Matrix 4d hat für die Nummer keine eigene Zeile; die Engine nimmt AMEND in jeder Phase)', () => {
+    it.each(Object.keys(PHASEN))('%s: die Nummer eines Tors lässt sich ändern', (phase) => {
+      const spiel = PHASEN[phase]();
+      const akteur: Actor = phase === 'beendet' ? 'leitung' : 'helper';
+      expect(nummerAendern(spiel.state, ctx, { zielId: 'g1', nummer: 9, akteur, jetzt: spiel.jetzt, ereignisId: 'neu' }).ok).toBe(true);
+    });
+  });
+
+  it('ein unbekanntes Ziel, ein rückgängig gemachtes Ereignis und ein Anpfiff sind gesperrt, mit Grund', () => {
+    const spiel = PHASEN.laeuft();
+    const probe = (zielId: string) => nummerAendern(spiel.state, ctx, { zielId, nummer: 9, akteur: 'helper', jetzt: spiel.jetzt, ereignisId: 'neu' });
+    expect(probe('gibt-es-nicht')).toEqual({ ok: false, grund: 'unbekanntesZiel' });
+    expect(probe('g3')).toEqual({ ok: false, grund: 'schonZurueckgenommen' });
+    expect(probe('start')).toEqual({ ok: false, grund: 'nichtErlaubt' });
+  });
+});
