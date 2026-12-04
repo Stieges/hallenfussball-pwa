@@ -30,6 +30,7 @@ import { useMatchEntryGuard } from '../../../../hooks/useMatchEntryGuard';
 import { keepResultsOnRestore } from './restoreKeepingResults';
 import { exportStatisticsToPDF } from '../../../../lib/pdfStatisticsExporter';
 import i18next from 'i18next';
+import { exportMinute, exportMinutenRegeln } from './exportMinute';
 
 // =============================================================================
 // PROPS
@@ -587,6 +588,7 @@ export function ExportsCategory({
                   // Filter Events Logic
                   const relevantEvents = eventsForMatch(match, engineEventsById).filter(e => selectedEventTypes.includes(e.type));
                   const sortedEvents = [...relevantEvents].sort((a, b) => a.timestampSeconds - b.timestampSeconds);
+                  const minutenRegeln = exportMinutenRegeln(match, tournament);
 
                   sortedEvents.forEach(event => {
                     let details = '';
@@ -640,7 +642,7 @@ export function ExportsCategory({
                         round: match.round,
                         homeTeam: { id: matchSideTeamId(match, 'A') ?? null, name: homeTeamName },
                         guestTeam: { id: matchSideTeamId(match, 'B') ?? null, name: guestTeamName },
-                        minute: Math.floor(event.timestampSeconds / 60) + 1,
+                        minute: exportMinute(event, minutenRegeln).json,
                         type: event.type,
                         team: { id: event.payload.teamId, name: teamName },
                         playerNumber: event.payload.playerNumber,
@@ -669,7 +671,7 @@ export function ExportsCategory({
                         match.round,
                         homeTeamName,
                         guestTeamName,
-                        Math.floor(event.timestampSeconds / 60) + 1 + "'",
+                        exportMinute(event, minutenRegeln).csv,
                         eventTypeLabel,
                         csvTeamName,
                         player,

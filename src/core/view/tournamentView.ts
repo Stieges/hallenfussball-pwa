@@ -88,7 +88,7 @@ function usableDetail(match: Match, input: TournamentViewInput): MatchBadgeEngin
 }
 
 /** Abschnitte und Längen wie beim Anpfiff (`serverRules`, gleiche Eingabe wie die Engine), für die Restzeit ohne Feinstatus. */
-function clockRulesOf(match: Match, input: TournamentViewInput): SpectatorClockRules {
+export function clockRulesOf(match: Match, input: TournamentViewInput): SpectatorClockRules {
   const rules = serverRules({
     durationMinutes: null, phase: match.phase ?? null, finalType: match.finalType ?? null,
     groupPhaseDuration: input.groupPhaseGameDuration ?? null, finalRoundDuration: input.finalRoundGameDuration ?? null,

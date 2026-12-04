@@ -43,7 +43,7 @@ export function entryLine(t: TFunction, review: MatchReview, teamName: TeamNameO
     : typeof nr === 'number'
       ? t('tournament:klaerung.zeile.mitNummer', { what, team, nr })
       : t('tournament:klaerung.zeile.team', { what, team });
-  const minute = minuteFromClock(review.entry.clockMs);
+  const minute = minuteFromClock(review.entry.clockMs, review.entry.section);
   return minute === null || review.entry.section === null
     ? line
     : t('tournament:klaerung.zeile.minute', { line, section: review.entry.section, minute });

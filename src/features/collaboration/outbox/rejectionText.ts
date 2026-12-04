@@ -3,6 +3,7 @@
  * Reine Funktionen ohne i18n-Zugriff: sie liefern nur Schluessel und Werte.
  */
 import type { RejectedEntry } from '../../../core/match/client/matchCopy';
+import { regulaereSpielminute } from '../../../core/match/spielminute';
 import type { EventType, MatchContext } from '../../../core/match/types';
 
 /** Team-Zuordnung fuer „Tor Team A/B“ (optional, ohne bleibt Team unbestimmt). */
@@ -96,12 +97,12 @@ export function rejectionReasonKey(code: string): string {
   return REASON_KEYS[code] ?? UNKNOWN_REASON_KEY;
 }
 
-/** Spielminute (1-basiert) aus der Spieluhr; `null`, solange keine Uhr laeuft. */
-export function minuteFromClock(clockMs: number | null | undefined): number | null {
+/** Spielminute (1-basiert, @AE-023: dieselbe Zahl wie Cockpit, Zuschauer-Seite und Export) aus der Spieluhr; `null`, solange keine Uhr laeuft. */
+export function minuteFromClock(clockMs: number | null | undefined, section?: number | null): number | null {
   if (clockMs === null || clockMs === undefined) {
     return null;
   }
-  return Math.floor(clockMs / 60_000) + 1;
+  return regulaereSpielminute({ clockMs, section });
 }
 
 function sideOf(teamId: string | null | undefined, teams: EventTeams | undefined): 'A' | 'B' | null {
@@ -134,7 +135,7 @@ export function describeEvent(entry: RejectedEntry, teams?: EventTeams, match?: 
     return matchLevelDescription(entry, typeKey, match);
   }
   const team = sideOf(entry.event.teamId, teams);
-  const minute = minuteFromClock(entry.event.clockMs);
+  const minute = minuteFromClock(entry.event.clockMs, entry.event.section);
   if (team !== null && minute !== null) {
     return { key: 'outbox.eventLine.teamAndMinute', values: { typeKey, team, minute } };
   }

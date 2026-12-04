@@ -158,6 +158,7 @@ export function CockpitOverlays(props: CockpitOverlaysProps): ReactElement {
         awayTeamId={match.awayTeam.id}
         onEventEdit={readOnly ? undefined : handlers.editEventFromLog}
         matchId={match.id}
+        minutenRegeln={match.minutenRegeln}
       />
 
       {/* Task R2 Fixrunde 3: `readOnly` (nicht `isLocked`) – Ansehen bleibt erlaubt, nur die Eingaben sperren. */}

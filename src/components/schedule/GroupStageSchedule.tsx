@@ -11,6 +11,7 @@ import { DndContext, DragOverlay, closestCenter } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { cssVars, spacingSemantics, mediaQueries } from '../../design-tokens'
 import { ScheduledMatch } from '../../core/generators';
+import { minutenRegeln } from '../../core/match/spielminute';
 import { RefereeConfig, RuntimeMatchEvent } from '../../types/tournament';
 import type { ScheduleSource } from './scheduleSource';
 import { getGroupShortCode } from '../../utils/displayNames';
@@ -344,6 +345,8 @@ export const GroupStageSchedule: React.FC<GroupStageScheduleProps> = ({
           matchId: e.matchId ?? match.id,
         })) ?? [];
 
+        const clockRulesOfView = matchViewOf(sides, match.id)?.clockRules;
+
         return (
           <LiveInfoExpand
             homeTeam={homeTeam}
@@ -353,6 +356,7 @@ export const GroupStageSchedule: React.FC<GroupStageScheduleProps> = ({
             clock={clockOf?.(match.id) ?? null}
             badge={matchViewOf(sides, match.id)?.badge}
             events={events}
+            minutenRegeln={clockRulesOfView ? minutenRegeln(clockRulesOfView.sections, clockRulesOfView.sectionSeconds) : null}
             onNavigateToCockpit={_editable ? () => handleNavigateToCockpit(match.id) : undefined}
             onEndAndEnter={_editable && canEndRunning && onScoreChange ? () => openQuickEntry(match.id) : undefined}
             onClose={handleExpandClose}

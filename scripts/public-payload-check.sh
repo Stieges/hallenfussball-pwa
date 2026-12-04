@@ -242,6 +242,7 @@ S1="$(uuid_for match:spiel-1)"; S7="$(uuid_for match:spiel-7)"; S8="$(uuid_for m
 HF1="$(uuid_for match:halbfinale-1)"; HF2="$(uuid_for match:halbfinale-2)"; M_WINTER="$(uuid_for match:winter-1)"
 M_DEL="$(uuid_for match:del-1)"; S_NEU="$(uuid_for match:spiel-15-neu)"; T_NEU="$(uuid_for team:fc-neu)"
 S_ZURUECK="$(uuid_for match:spiel-10-anpfiff-zurueck)"
+S_MINUTE="$(uuid_for match:spiel-11-spielminute)"
 E() { uuid_for "event:$1"; }
 SHARE="HCNORD"
 # Fingerabdruck der Grundlage einer Entscheidung wie src/core/standings/decisionBasis (JSON.stringify: points, criteria,
@@ -898,6 +899,39 @@ SQL
     "$(jq -r '"\(.match_status)|\(.timer_start_time)|\(.actual_start)|\(.live_state == null or .live_state.status == "scheduled")"' <<<"$m" 2>/dev/null)"
 }
 
+# @AE-023 @ZM-180 Zeile 1 (PR-01, Auflage R4-4): die Spielminute rechnet die Zuschauer-Seite aus `clock_ms` und `section` der echten
+# Antwort. Tor bei 12:20 der durchlaufenden Spielzeit (2 mal 10 Minuten, 2. Halbzeit), Spiel beendet: die Antwort nennt „beendet“,
+# den Stand 1:0 und die Zeit, aus der die 13. Minute folgt. Danach kommt ein älterer Stand des beendeten Spiels (ein weiteres Tor
+# eines Helfer-Geräts bei 11:40): er ändert weder Stand noch Minute (Zeile 1: der Mapper ändert den Stand nicht). Eigenes Spiel 11,
+# erst nach allen Messungen angelegt; zwei Abschnitte stellt die Turniereinstellung (gamePeriods) für Spiele ein, die danach anfangen.
+run_spielminute_beendet() {
+  psql_stdin <<SQL
+UPDATE public.tournaments SET config = config || '{"gamePeriods":2,"halftimeBreak":1}'::jsonb WHERE id = '$T';
+INSERT INTO public.matches (id, tournament_id, round, field, match_number, scheduled_start, group_letter, phase, team_a_id, team_b_id, duration_minutes)
+VALUES ('$S_MINUTE', '$T', 5, 1, 11, '15:00', 'A', 'groupStage', '$SV_SUED', '$SC_OST', 20);
+SQL
+  local m ev_row
+  ev MATCH_START "$(E minute-start)" '{"at":2000,"clockMs":null}'
+  ev SECTION_END "$(E minute-hz1-ende)" '{"at":3000,"section":1,"clockMs":600000}'
+  ev SECTION_START "$(E minute-hz2-start)" '{"at":4000,"section":2,"clockMs":600000}'
+  ev GOAL "$(E minute-tor)" "{\"at\":5000,\"section\":2,\"clockMs\":740000,\"teamId\":\"$SV_SUED\",\"payload\":{\"playerNumber\":8}}"
+  ev MATCH_END "$(E minute-ende)" '{"at":6000,"section":2,"clockMs":1200000}'
+  send "$U_OLLI" "$S_MINUTE"; need_accepted "Spiel 11 (Tor bei 12:20, beendet)" "accepted,accepted,accepted,accepted,accepted"
+  m="$(match_of "$(pub anon null)" "$S_MINUTE")"
+  ev_row="$(jq -c '[.events[]? | select(.type == "GOAL")][0]' <<<"$m" 2>/dev/null)"
+  check P "@AE-023 @ZM-180 Z. 1 Tor bei 12:20, Spiel beendet: die Antwort nennt beendet, 1:0 und das Tor mit clock_ms 740000, Abschnitt 2" \
+    "finished|1:0|740000|2" \
+    "$(jq -r '"\(.match_status)|\(.score_a):\(.score_b)"' <<<"$m" 2>/dev/null)|$(jq -r '"\(.clock_ms)|\(.section)"' <<<"$ev_row" 2>/dev/null)"
+  check P "@AE-023 daraus folgt auf der Zuschauer-Seite die 13. Minute (angefangene Minute der durchlaufenden Zeit)" "13" \
+    "$(jq -r '((.clock_ms / 60000) | floor) + 1' <<<"$ev_row" 2>/dev/null)"
+  ev GOAL "$(E minute-tor-alt)" "{\"at\":5500,\"section\":2,\"clockMs\":700000,\"teamId\":\"$SC_OST\",\"payload\":{\"playerNumber\":3}}"
+  send "$U_TOM" "$S_MINUTE" >/dev/null
+  m="$(match_of "$(pub anon null)" "$S_MINUTE")"
+  check P "@ZM-180 Z. 1 ein älterer Stand nach dem Ende ändert nichts: weiter beendet, 1:0, genau ein Tor, Minute 13" \
+    "finished|1:0|1|13" \
+    "$(jq -r '"\(.match_status)|\(.score_a):\(.score_b)|\([.events[]? | select(.type == "GOAL")] | length)|\((([.events[]? | select(.type == "GOAL")][0].clock_ms / 60000) | floor) + 1)"' <<<"$m" 2>/dev/null)"
+}
+
 summary() {
   local i
   echo
@@ -1067,6 +1101,7 @@ run_probes
 run_assertions
 run_measurement
 run_anpfiff_zurueck
+run_spielminute_beendet
 
 # --- W: idempotent -----------------------------------------------------------------------------------------------
 stop_rest

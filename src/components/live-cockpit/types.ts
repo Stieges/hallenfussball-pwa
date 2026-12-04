@@ -7,7 +7,7 @@
 
 import type { DiscardedProtocolEntry } from './components/protocolEntries';
 import type { RuntimeMatchEvent } from '../../types/tournament';
-import type { SperrHinweis } from '../../core/match';
+import type { MinutenRegeln, SperrHinweis } from '../../core/match';
 import type { GoalHandlerOptions } from '../../hooks/engineCommandWiringTypes';
 import type { LeerGrund } from './model/cockpitPhase';
 import type { MindestpauseHinweis } from './model/cockpitTypes';
@@ -59,6 +59,8 @@ export interface LiveMatch {
   retractedEvents?: MatchEvent[];
   /** B-50 (@FU-095, B6.3): verworfene Klärungseinträge des Spiels, nur für die Turnierleitung und nur im Protokoll. */
   discardedEntries?: DiscardedProtocolEntry[];
+  /** Abschnitte und reguläre Spielzeit (erst nach dem Anpfiff bekannt): Spielminute am Abschnittsende, Verlängerung bleibt mm:ss (@AE-021, @AE-022). */
+  minutenRegeln?: MinutenRegeln;
 
   // DEF-005: Timer persistence fields
   timerStartTime?: string;
