@@ -250,6 +250,10 @@ pending_assertions_for() {
     20261118_009_fortsetzen_spaet.sql)
       echo "fortsetzen-spaet-append-reopen-review"
       ;;
+    # C-REOPEN-NACH-FOLGESPIEL (@ZM-180 Z. 3, @SL-146 Z. 2): nur CREATE OR REPLACE append_match_events (Fortsetzen nach dem Folgespiel -> Klaerung)
+    20261204_001_fortsetzen_nach_folgespiel.sql)
+      echo "folgespiel-append-reopen-review"
+      ;;
     # A1 Veranstaltung (@VA-011, @VA-021): gatherings, gathering_members, Server-Funktionen, gathering_code in public_payload
     20261119_001_gatherings.sql)
       echo "gatherings-tables-rls-no-client-writes gatherings-select-policy gatherings-rpcs-definer-authenticated-only gatherings-public-read gatherings-guards public-read-core-unchanged"
@@ -850,6 +854,8 @@ PRIVILEGE_ASSERTION_NAMES=(
   "monitor-endstand-public-reopen"
   # C-REOPEN-NACH-ABPFIFF-SPAET (20261118_009, @SL-147 Z. 2, @ZM-180): spaetes Fortsetzen des Helfers -> Klaerungsliste.
   "fortsetzen-spaet-append-reopen-review"
+  # C-REOPEN-NACH-FOLGESPIEL (20261204_001, @ZM-180 Z. 3, @SL-258): Fortsetzen nach dem Anpfiff des Folgespiels -> Klaerungsliste.
+  "folgespiel-append-reopen-review"
   # A1 Veranstaltung (20261119_001_gatherings.sql, @VA-011, @VA-021): Schreiben nur ueber Server-Funktionen.
   "gatherings-tables-rls-no-client-writes"
   "gatherings-select-policy"
