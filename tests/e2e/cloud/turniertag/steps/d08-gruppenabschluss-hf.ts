@@ -14,7 +14,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { fetchEngineRows } from '../../engineHelpers';
-import { expectPageAnchor, fetchTurniertagBracket, fetchTurniertagMatches, fetchTurniertagTeams, openTurniertagPath, SOLL_TIMEOUT_MS, vorbedingung, type TurniertagMatch } from './shared';
+import { ANCHOR_TIMEOUT_MS, expectPageAnchor, fetchTurniertagBracket, fetchTurniertagMatches, fetchTurniertagTeams, openTurniertagPath, SOLL_TIMEOUT_MS, vorbedingung, type TurniertagMatch } from './shared';
 import { appendOwner, finishingEvents, regularResultEvents } from './playViaRpc';
 import { planeGruppenErgebnisse, type FesterStand, type GruppenPlan, type PlanSpiel } from './gruppenabschlussPlan';
 import type { StepContext, TurniertagStep } from './types';
@@ -75,7 +75,10 @@ async function gruppenSeiten(): Promise<Map<string, string | null>> {
  * Gibt Platz 1 und 2 der Tabelle zurück, die der Dialog zeigt (die „gegebene Tabelle“ von @TM-016), als Team-IDs.
  */
 async function gruppeAbschliessen(seite: Page, gruppe: string): Promise<[string, string]> {
-  await seite.locator(`[data-testid="group-close-button-${gruppe}"]`).click({ timeout: SOLL_TIMEOUT_MS });
+  // Der Klick braucht auch im grünen Lauf ein bis zwei Sekunden (CI Lauf 47553758957, zweiter Versuch: 1848 ms für A, 1018 ms für B);
+  // im langsamen ersten Versuch (22 statt 16 Minuten) lief er in die 3 s von SOLL_TIMEOUT_MS. D8 ist gebaut (expectedFail: false),
+  // die kurze Soll-Grenze gilt für noch nicht gebaute Schritte. Deshalb hier die Seitenanker-Grenze statt SOLL_TIMEOUT_MS.
+  await seite.locator(`[data-testid="group-close-button-${gruppe}"]`).click({ timeout: ANCHOR_TIMEOUT_MS });
   const dialog = seite.getByTestId('group-close-dialog');
   await expect(dialog, `Dialog „Gruppe ${gruppe} abschließen“ (kein Gleichstand)`).toBeVisible({ timeout: SOLL_TIMEOUT_MS });
   const namen = await dialog.getByTestId('group-close-ranking').locator('li').evaluateAll((els) =>
