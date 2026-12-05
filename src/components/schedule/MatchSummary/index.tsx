@@ -16,6 +16,7 @@ import { BottomSheet } from '../../ui/BottomSheet';
 import { DialogSurface } from '../../ui/molecules/DialogSurface';
 import { ScoreHeader } from './ScoreHeader';
 import { EventList } from './EventList';
+import type { MinutenRegeln } from '../../../core/match/spielminute';
 import type { RuntimeMatchEvent } from '../../../types/tournament';
 
 // ---------------------------------------------------------------------------
@@ -41,6 +42,8 @@ export interface MatchSummaryProps {
   events: RuntimeMatchEvent[];
   /** Callback to edit an event */
   onEditEvent?: (event: RuntimeMatchEvent) => void;
+  /** Abschnitte und reguläre Spielzeit (@AE-023): dieselbe Spielminute wie im Cockpit, auch bei genau 10:00. */
+  minutenRegeln?: MinutenRegeln | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -58,6 +61,7 @@ function MatchSummaryDialog({
   awayTeamName,
   events,
   onEditEvent,
+  minutenRegeln,
 }: MatchSummaryProps) {
   const { t } = useTranslation('tournament');
 
@@ -155,6 +159,7 @@ function MatchSummaryDialog({
                 homeTeamName={homeTeamName}
                 awayTeamName={awayTeamName}
                 onEventEdit={onEditEvent}
+                minutenRegeln={minutenRegeln}
               />
             </div>
           </div>
@@ -179,6 +184,7 @@ function MatchSummarySheet({
   awayTeamName,
   events,
   onEditEvent,
+  minutenRegeln,
 }: MatchSummaryProps) {
   const { t } = useTranslation('tournament');
 
@@ -228,6 +234,7 @@ function MatchSummarySheet({
               homeTeamName={homeTeamName}
               awayTeamName={awayTeamName}
               onEventEdit={onEditEvent}
+              minutenRegeln={minutenRegeln}
               compact
             />
           </div>

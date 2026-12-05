@@ -6,6 +6,7 @@
  */
 
 import { TeamLogo, TeamColors, CardType } from '../../types/tournament';
+import type { MinutenRegeln } from '../match/spielminute';
 
 // ============================================================================
 // STATUS TYPES
@@ -115,6 +116,12 @@ export interface LiveMatch {
      * (EventLog, Sidebar, EventLogBottomSheet). `events` bleibt ohne Zurueckgenommenes.
      */
     retractedEvents?: MatchEvent[];
+
+    /**
+     * Abschnitte und reguläre Spielzeit laut Spielregeln (erst nach dem Anpfiff bekannt): Der Spielverlauf rechnet damit
+     * die Spielminute am Abschnittsende genau und erkennt Ereignisse der Verlängerung (@AE-021, @AE-022, @AE-023).
+     */
+    minutenRegeln?: MinutenRegeln;
 
     // Tournament Context
     tournamentPhase?: TournamentPhase;

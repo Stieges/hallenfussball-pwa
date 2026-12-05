@@ -14,6 +14,7 @@ import { KEINE_STRAFEN, type StrafenModel } from '../../model/toStrafenModel';
 import { useTranslation } from 'react-i18next';
 import { cssVars } from '../../../../design-tokens'
 import type { ActivePenalty, RuntimeMatchEvent } from '../../../../types/tournament';
+import type { MinutenRegeln } from '../../../../core/match/spielminute';
 import { mergeProtocol, takeRecent, type DiscardedProtocolEntry } from '../protocolEntries';
 import { ProtocolRow } from '../ProtocolRow';
 import { describeGoal } from '../goalDescription';
@@ -39,6 +40,8 @@ export interface SidebarProps {
   onEventEdit?: (event: RuntimeMatchEvent) => void;
   /** UR (@FU-080): Spiel-ID für die Protokoll-Zeilen der Direkteinträge. Ohne ID keine solche Zeile. */
   matchId?: string;
+  /** Abschnitte und reguläre Spielzeit: Spielminute am Abschnittsende; Verlängerung zeigt bis PR-25 mm:ss. */
+  minutenRegeln?: MinutenRegeln;
 }
 
 // ---------------------------------------------------------------------------
@@ -59,6 +62,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   homeTeamId,
   onEventEdit,
   matchId,
+  minutenRegeln,
 }) => {
   const { t } = useTranslation('cockpit');
   const resultEntries = useResultEntryEvents(matchId);
@@ -171,6 +175,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               variant="sidebar"
               isLast={index === recentEvents.length - 1}
               onEventEdit={onEventEdit}
+              minutenRegeln={minutenRegeln}
             />
           ))
         )}

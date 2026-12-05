@@ -3,6 +3,7 @@
  * Reine Funktionen ohne i18n-Zugriff: sie liefern nur Schluessel und Werte.
  */
 import type { RejectedEntry } from '../../../core/match/client/matchCopy';
+import { regulaereSpielminuteKurz, type MinutenRegeln } from '../../../core/match/spielminute';
 import type { EventType, MatchContext } from '../../../core/match/types';
 
 /** Team-Zuordnung fuer „Tor Team A/B“ (optional, ohne bleibt Team unbestimmt). */
@@ -15,6 +16,8 @@ export interface EventMatch {
   away: string;
   teamAId: string;
   teamBId: string;
+  /** Abschnitte und reguläre Spielzeit des Spiels (`minutenRegelnOf`), damit „10:00 im Abschnitt 1“ auch hier „10“ ist (@AE-023). */
+  minutenRegeln?: MinutenRegeln | null;
 }
 
 export interface EventDescription {
@@ -24,7 +27,7 @@ export interface EventDescription {
   values: {
     typeKey: string;
     team: 'A' | 'B' | null;
-    minute: number | null;
+    minute: string | null;
     number?: number;
     home?: string;
     away?: string;
@@ -96,12 +99,15 @@ export function rejectionReasonKey(code: string): string {
   return REASON_KEYS[code] ?? UNKNOWN_REASON_KEY;
 }
 
-/** Spielminute (1-basiert) aus der Spieluhr; `null`, solange keine Uhr laeuft. */
-export function minuteFromClock(clockMs: number | null | undefined): number | null {
+/**
+ * Spielminute (@AE-023: dieselbe Minute wie Cockpit, Zuschauer-Seite und Export) aus der Spieluhr als Text („13“, nach verspätetem
+ * Pfiff „10(+1)“); `null`, solange keine Uhr läuft. Mit den Regeln des Spiels ist 10:00 im Abschnitt 1 die „10“.
+ */
+export function minuteFromClock(clockMs: number | null | undefined, section?: number | null, regeln?: MinutenRegeln | null): string | null {
   if (clockMs === null || clockMs === undefined) {
     return null;
   }
-  return Math.floor(clockMs / 60_000) + 1;
+  return regulaereSpielminuteKurz({ clockMs, section }, regeln).kurz;
 }
 
 function sideOf(teamId: string | null | undefined, teams: EventTeams | undefined): 'A' | 'B' | null {
@@ -134,15 +140,17 @@ export function describeEvent(entry: RejectedEntry, teams?: EventTeams, match?: 
     return matchLevelDescription(entry, typeKey, match);
   }
   const team = sideOf(entry.event.teamId, teams);
-  const minute = minuteFromClock(entry.event.clockMs);
+  const minute = minuteFromClock(entry.event.clockMs, entry.event.section, match?.minutenRegeln);
+  /** Nachspielzeit „10(+1)“ steht ohne Punkt und ohne das Wort „Minute“ (@AE-022). */
+  const nachspiel = minute?.includes('(') === true;
   if (team !== null && minute !== null) {
-    return { key: 'outbox.eventLine.teamAndMinute', values: { typeKey, team, minute } };
+    return { key: nachspiel ? 'outbox.eventLine.teamAndNachspiel' : 'outbox.eventLine.teamAndMinute', values: { typeKey, team, minute } };
   }
   if (team !== null) {
     return { key: 'outbox.eventLine.team', values: { typeKey, team, minute } };
   }
   if (minute !== null) {
-    return { key: 'outbox.eventLine.minute', values: { typeKey, team, minute } };
+    return { key: nachspiel ? 'outbox.eventLine.nachspiel' : 'outbox.eventLine.minute', values: { typeKey, team, minute } };
   }
   return { key: 'outbox.eventLine.plain', values: { typeKey, team, minute } };
 }

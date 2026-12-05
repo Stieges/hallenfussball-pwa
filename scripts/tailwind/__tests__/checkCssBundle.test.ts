@@ -5,7 +5,8 @@
  */
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { compile } from '@tailwindcss/node';
 import { afterAll, describe, expect, it } from 'vitest';
 // @ts-expect-error -- ESM-Hilfsmodul ohne Typen
 import { SPERRLISTE, findeImCss, findeNeueFunktionen, pruefeDist, chunkName } from '../../check-css-bundle.mjs';
@@ -185,9 +186,14 @@ describe('@GS-010 Bestand: im Quell-CSS steht nur die benannte Ausnahme (Messsch
     }
   }
 
+  // Die Quelldateien von Tailwind (Eintrittsdatei, Namensliste, die Eintrittsdatei der Prüfseite unter src/dev) enthalten Direktiven (`@custom-variant … (&:where(…))`, `@theme`),
+  // die der Bau übersetzt; ausgeliefert wird nur die Ausgabe, und die prüft `check-css-bundle` auf dist (siehe Gegenprobe unten).
+  const TAILWIND_QUELLE = /(^|[\\/])(tailwind[^\\/]*|pruefseite)\.css$/;
+
   it('@GS-010 alle Stilbögen unter src haben außer text-wrap in ScoreboardDesktop keinen Treffer der Sperrliste', () => {
     const treffer: string[] = [];
     for (const datei of cssDateien(join(WURZEL, 'src'))) {
+      if (TAILWIND_QUELLE.test(datei)) continue;
       const text = readFileSync(datei, 'utf8');
       for (const m of sperrliste) {
         for (const _t of finde(text, m)) treffer.push(`${datei.slice(WURZEL.length + 1)}: ${m.id}`);
@@ -195,6 +201,22 @@ describe('@GS-010 Bestand: im Quell-CSS steht nur die benannte Ausnahme (Messsch
     }
     expect(treffer).toEqual(['src/components/ui/molecules/ScoreboardDesktop.module.css: text-wrap']);
   }, 60000);
+});
+
+describe('@GS-010 Tailwind-Ausgabe aus der echten Eintrittsdatei (Namensliste, Breakpoints, Themen-Varianten, Schatten)', () => {
+  it('@GS-010 das gebaute CSS mit Token-Klassen, Breakpoint-Varianten, Themen-Varianten und Schatten hat keinen Treffer der Sperrliste außer der benannten Ausnahme', async () => {
+    const pfad = join(WURZEL, 'src', 'styles', 'tailwind.css');
+    const kompiliert = await compile(readFileSync(pfad, 'utf8'), { base: dirname(pfad), onDependency: () => undefined });
+    const ausgabe = kompiliert.build([
+      'bg-primary', 'text-text-primary', 'border-primary', 'p-md', 'gap-lg', 'w-md', 'min-h-(--touch-target-minimum)', 'text-md', 'rounded-lg', 'font-bold',
+      'shadow-md', 'shadow-ring-focus', 'border-w-medium', 'outline-w-thin', 'tablet:flex', 'desktop:hidden', 'ultrawide:block', 'narrow-phone:p-sm',
+      'theme-light:hidden', 'theme-dark:hidden', 'theme-hc:hidden',
+    ]);
+    expect(ausgabe).toContain('theme-light');
+    expect(ausgabe).toContain('@media (width >= 768px)');
+    const r = css(ausgabe, grenzenDatei);
+    expect(r.fehler, r.fehler.join('\n')).toEqual([]);
+  });
 });
 
 describe('@GS-010 Zählwächter für JS-Chunks (Review 3, M6)', () => {

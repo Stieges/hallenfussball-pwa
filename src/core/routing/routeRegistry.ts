@@ -13,7 +13,7 @@ export type RouteName =
   | 'dashboard' | 'archive' | 'trash'
   | 'wizardNew' | 'wizardEdit' | 'admin' | 'tournament'
   | 'publicLive' | 'monitorDisplay' | 'join' | 'helperChooser'
-  | 'authCallback' | 'authConfirm' | 'setPassword' | 'localTest'
+  | 'authCallback' | 'authConfirm' | 'setPassword' | 'localTest' | 'gestaltungPruefseite'
   | 'login' | 'register' | 'invite' | 'settings' | 'profile'
   | 'impressum' | 'datenschutz';
 
@@ -60,6 +60,8 @@ interface RouteDef {
 const DEV_ONLY_ROUTES: readonly RouteDef[] = [
   // App.tsx:305 — path === '/test-live' (DEV-only local test screen)
   { name: 'localTest', pattern: /^\/test-live$/, paramNames: [] },
+  // Prüfseite „Gestaltung“ (Tailwind-Paket Schritt 3, @GS-006, @GS-007): Token-Klassen, Themen, Reihenfolge der Stile
+  { name: 'gestaltungPruefseite', pattern: /^\/entwicklung\/gestaltung$/, paramNames: [] },
 ];
 
 const ROUTES: readonly RouteDef[] = [

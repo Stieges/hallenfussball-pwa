@@ -1125,10 +1125,13 @@ html[data-font-size="x-large"] {
   opacity: 1;
 }
 
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
+/* Rücksetz-Regel in Schicht (@GS-007): ungeschichtet würde sie jede Klasse von Tailwind (p-md, m-sm …) überstimmen; in `base` verliert sie dagegen. */
+@layer base {
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
 }
 
 body {
@@ -1139,16 +1142,6 @@ body {
   -moz-osx-font-smoothing: grayscale;
   background: #0A1628;
   color: #FFFFFF;
-}
-
-/* ===========================================
-   Tabular Figures for Scores, Timers, Tables
-   Inter supports font-variant-numeric for
-   consistent number widths (important for
-   scoreboards and timers)
-   =========================================== */
-.tabular-nums {
-  font-variant-numeric: tabular-nums;
 }
 
 #root {

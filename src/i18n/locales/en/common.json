@@ -209,8 +209,10 @@
     },
     "eventLine": {
       "teamAndMinute": "{{what}} team {{team}}, minute {{minute}}",
+      "teamAndNachspiel": "{{what}} team {{team}}, {{minute}}",
       "team": "{{what}} team {{team}}",
       "minute": "{{what}}, minute {{minute}}",
+      "nachspiel": "{{what}}, {{minute}}",
       "plain": "{{what}}",
       "match": "{{what}} · Match {{number}} · {{home}} – {{away}}",
       "matchScore": "{{what}} · Match {{number}} · {{home}} – {{away}} {{score}}"
