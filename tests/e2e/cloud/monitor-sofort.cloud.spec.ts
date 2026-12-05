@@ -139,12 +139,15 @@ async function anonymerMonitor(context: BrowserContext, tournamentId: string, mo
   return page;
 }
 
+// Ohne Wiederholung greift `on-first-retry` nie: ein roter Versuch soll trotzdem einen Trace liefern.
+// `test.use({ trace })` ist in einer describe-Gruppe verboten (erzwingt einen neuen Worker) und gilt daher für die ganze
+// Datei – das sind genau die drei Tests dieser einen Gruppe, andere Tests gibt es hier nicht.
+test.use({ trace: 'retain-on-failure' });
+
 test.describe('R5 Sofort-Kanal: Monitor ohne Anmeldung folgt dem Cockpit', () => {
   // Jeder Test verbraucht den Seed seines Engine-Cups (`expectSeededEngineMatch` prüft ihn als Erstes); eine Wiederholung
   // scheitert deshalb immer sofort an „Seed verbraucht“ und sagt nichts aus. Ein ehrlicher Versuch statt drei roter.
   test.describe.configure({ retries: 0 });
-  // Ohne Wiederholung greift `on-first-retry` nie: ein roter Versuch soll trotzdem einen Trace liefern.
-  test.use({ trace: 'retain-on-failure' });
 
   // Playwright verlangt syntaktisch ein Destrukturierungs-Muster als erstes Argument.
   // eslint-disable-next-line no-empty-pattern
