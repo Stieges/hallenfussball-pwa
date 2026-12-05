@@ -30,7 +30,12 @@ vi.mock('../useReviewDecision', () => ({ useReviewDecision: () => api }));
 
 const { KlaerungslisteDialog } = await import('../KlaerungslisteDialog');
 
-const tournament = { id: 'live-cup', teams: [{ id: NORD, name: 'FC Nord' }, { id: SUED, name: 'SV Süd' }] } as unknown as Tournament;
+/** Spiel von 2 mal 10 Minuten (Spieldauer 20, 2 Abschnitte): die Regeln der Spielminute kommen aus den Turnier-Einstellungen. */
+const tournament = {
+  id: 'live-cup', teams: [{ id: NORD, name: 'FC Nord' }, { id: SUED, name: 'SV Süd' }],
+  groupPhaseGameDuration: 20, gamePeriods: 2, halftimeBreak: 1,
+  matches: [{ id: 'match-9', round: 1, field: 2, phase: 'groupStage' }],
+} as unknown as Tournament;
 
 function show(reviews: MatchReview[]) {
   const refresh = vi.fn().mockResolvedValue(undefined);
@@ -64,6 +69,31 @@ describe('@FU-038 Unklarer Offline-Eintrag landet in der Klärungsliste', () => 
   it('Gegenbeispiel: ohne offenen Eintrag „Nichts zu klären.“', () => {
     show([review({ decision: { type: 'REVIEW_ACCEPT', eventId: 'd', at: 1, by: 'Olli' } })]);
     expect(screen.getByTestId('klaerungsliste-leer')).toHaveTextContent('Nichts zu klären.');
+  });
+});
+
+describe('@AE-023 @AE-022 Minute in der Klärungsliste wie im Cockpit (Regeln des Spiels aus dem Turnier)', () => {
+  const eintrag = (clockMs: number, section: number) => [review({ eventId: 'tor-minute', entry: { type: 'GOAL', teamId: NORD, clockMs, section } })];
+
+  it('@AE-022 Helfer-Eintrag aus der Halbzeitpause (Abschnitt 1, Uhr genau 10:00) steht als „Abschnitt 1, 10. Minute“, nicht 11', () => {
+    const { liste } = show(eintrag(600_000, 1));
+    expect(liste).toHaveTextContent('Abschnitt 1, 10. Minute');
+    expect(liste).not.toHaveTextContent('11. Minute');
+  });
+
+  it('@AE-023 Eintrag bei 12:20 im Abschnitt 2 steht als „Abschnitt 2, 13. Minute“', () => {
+    expect(show(eintrag(740_000, 2)).liste).toHaveTextContent('Abschnitt 2, 13. Minute');
+  });
+
+  it('@AE-023 @AE-022 Eintrag bei 10:30 nach verspätetem Pfiff steht als „Abschnitt 1, 10(+1)“, ohne Punkt und ohne „Minute“ (F-1)', () => {
+    const liste = show(eintrag(630_000, 1)).liste;
+    expect(liste).toHaveTextContent(/Abschnitt 1, 10\(\+1\)(?!\.)/);
+    expect(liste).not.toHaveTextContent('10(+1). Minute');
+    expect(liste).not.toHaveTextContent('10(+1) Minute');
+  });
+
+  it('@AE-023 @AE-022 Eintrag bei 20:30 im Abschnitt 2 steht als „Abschnitt 2, 20(+1)“ (F-1)', () => {
+    expect(show(eintrag(1_230_000, 2)).liste).toHaveTextContent(/Abschnitt 2, 20\(\+1\)(?!\.)/);
   });
 });
 

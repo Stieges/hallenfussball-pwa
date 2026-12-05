@@ -353,6 +353,7 @@ export const GroupStageSchedule: React.FC<GroupStageScheduleProps> = ({
             clock={clockOf?.(match.id) ?? null}
             badge={matchViewOf(sides, match.id)?.badge}
             events={events}
+            minutenRegeln={matchViewOf(sides, match.id)?.minutenRegeln ?? null}
             onNavigateToCockpit={_editable ? () => handleNavigateToCockpit(match.id) : undefined}
             onEndAndEnter={_editable && canEndRunning && onScoreChange ? () => openQuickEntry(match.id) : undefined}
             onClose={handleExpandClose}
@@ -394,6 +395,7 @@ export const GroupStageSchedule: React.FC<GroupStageScheduleProps> = ({
             homeTeamId={homeTeam.id}
             awayTeamId={awayTeam.id}
             events={events} // Pass events
+            minutenRegeln={matchViewOf(sides, match.id)?.minutenRegeln ?? null}
             onClose={handleExpandClose}
             extraAction={forfeitAction}
           />

@@ -16,6 +16,7 @@ import { useTranslation } from 'react-i18next';
 import { cssVars } from '../../../../design-tokens';
 import { BottomSheet } from '../../../ui/BottomSheet';
 import type { RuntimeMatchEvent } from '../../../../types/tournament';
+import type { MinutenRegeln } from '../../../../core/match/spielminute';
 import { mergeProtocol, type DiscardedProtocolEntry } from '../protocolEntries';
 import { ProtocolRow } from '../ProtocolRow';
 import { describeGoal } from '../goalDescription';
@@ -41,6 +42,8 @@ interface EventLogBottomSheetProps {
   onEventEdit?: (event: RuntimeMatchEvent) => void;
   /** UR (@FU-080): Spiel-ID für die Protokoll-Zeilen der Direkteinträge. Ohne ID keine solche Zeile. */
   matchId?: string;
+  /** Abschnitte und reguläre Spielzeit: Spielminute am Abschnittsende; Verlängerung zeigt bis PR-25 mm:ss. */
+  minutenRegeln?: MinutenRegeln;
 }
 
 // ---------------------------------------------------------------------------
@@ -63,6 +66,7 @@ export function EventLogBottomSheet({
   awayTeamId,
   onEventEdit,
   matchId,
+  minutenRegeln,
 }: EventLogBottomSheetProps) {
   const { t } = useTranslation('cockpit');
   const resultEntries = useResultEntryEvents(matchId);
@@ -167,6 +171,7 @@ export function EventLogBottomSheet({
               variant="sheet"
               editable={isEditable(entry.event)}
               onEventEdit={onEventEdit}
+              minutenRegeln={minutenRegeln}
             />
           ))}
         </div>
