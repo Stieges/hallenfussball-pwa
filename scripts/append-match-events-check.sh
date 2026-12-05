@@ -1444,11 +1444,16 @@ w1_end() { # $1 Spiel, $2 Minuten seit dem Eintreffen des Abpfiffs (Dezimal)
   # Der B2-Guard haelt Engine-Zeilen unveraenderlich -- nur hier im Wegwerf-Container kurz aus (eine Transaktion).
   psql_stdin <<<"BEGIN; ALTER TABLE public.match_events DISABLE TRIGGER match_events_guard_engine_rows; UPDATE public.match_events SET recorded_at = now() - interval '$2 minutes' WHERE id = '$(E "$1-end")'; ALTER TABLE public.match_events ENABLE TRIGGER match_events_guard_engine_rows; COMMIT;"
 }
+# Der Grund steht nur in der Tabelle (die Antwort von review_store enthaelt kein why): 009-Weg CONTINUE_LATE, nicht FOLLOW_MATCH_STARTED.
+review_why() { # $1 Ereignis-Name; gibt den Grund als JSON-String aus
+  jq -Rn --arg w "$(q "SELECT coalesce(detail ->> 'why', '') FROM public.match_reviews WHERE event_id = '$(E "$1")'::uuid;")" '$w'
+}
 w1_end w1a 5
 out="$(call authenticated "$U_HELPER" "$(M w1a)" "$(arr "$(ev REOPEN "$(E w1a-reopen)" '{"at":661000,"clockMs":590000}')")")"
 # 20261118_009 (C-REOPEN-NACH-ABPFIFF-SPAET, @SL-147 geaendert 30.10.): spaeter als 2 Minuten -> Klaerungsliste, bleibt beendet.
 check Sonstiges "@SL-147 Z. 2: ohne Netz gewaehlt, nach 5 Minuten angekommen -> Spiel 11 bleibt beendet, Fortsetzen in der Klaerungsliste" \
-  '.results[0].status == "review" and .results[0].code == "AFTER_END" and .state.status == "finished" and ((.results[0].detail.why // "") != "FOLLOW_MATCH_STARTED")' "$out"
+  '.results[0].status == "review" and .results[0].code == "AFTER_END" and .state.status == "finished"' "$out"
+check Sonstiges "@SL-147 Z. 2: Klaerungseintrag hat den Grund CONTINUE_LATE (009), nicht FOLLOW_MATCH_STARTED" '. == "CONTINUE_LATE"' "$(review_why w1a-reopen)"
 w1_end w1g 1
 out="$(call authenticated "$U_HELPER" "$(M w1g)" "$(arr "$(ev REOPEN "$(E w1g-reopen)" '{"at":621000,"clockMs":590000}')")")"
 check Sonstiges "@SL-147 Z. 1: 20 s nach dem Abpfiff gewaehlt, nach 1 Minute angekommen -> Spiel 11 laeuft weiter" \
@@ -1461,7 +1466,8 @@ out="$(call authenticated "$U_OWNER" "$(M w1b)" "$(arr "$(ev REOPEN "$(E w1b-reo
 check Sonstiges "@SL-147 Gegenstueck: die Turnierleitung oeffnet auch nach 15 Minuten wieder" '.results[0].status == "accepted"' "$out"
 w1_end w1c 11.6
 out="$(call authenticated "$U_HELPER" "$(M w1c)" "$(arr "$(ev REOPEN "$(E w1c-reopen)" '{"at":661000,"clockMs":590000}')")")"
-check Sonstiges "@SL-147 Grenze: 2 min + 10 min Spielraum, nach 11:36 angekommen -> zur Klaerung (20261118_009), nicht abgelehnt" '.results[0].status == "review" and .results[0].code == "AFTER_END" and ((.results[0].detail.why // "") != "FOLLOW_MATCH_STARTED")' "$out"
+check Sonstiges "@SL-147 Grenze: 2 min + 10 min Spielraum, nach 11:36 angekommen -> zur Klaerung (20261118_009), nicht abgelehnt" '.results[0].status == "review" and .results[0].code == "AFTER_END"' "$out"
+check Sonstiges "@SL-147 Grenze: Klaerungseintrag hat den Grund CONTINUE_LATE (009), nicht FOLLOW_MATCH_STARTED" '. == "CONTINUE_LATE"' "$(review_why w1c-reopen)"
 w1_end w1d 12.4
 out="$(call authenticated "$U_HELPER" "$(M w1d)" "$(arr "$(ev REOPEN "$(E w1d-reopen)" '{"at":661000,"clockMs":590000}')")")"
 check Sonstiges "@SL-147 Grenze: nach 12:24 angekommen -> abgelehnt" '.results[0].code == "FORBIDDEN_ACTOR"' "$out"
