@@ -118,6 +118,11 @@ describe('@AE-022 Grenzen der Spielminute', () => {
     expect(regulaer(ms(20), 2, true)?.text).toBe("20'");
   });
 
+  // F-3, Beispielzeile des Records: 2. Halbzeit beginnt 30 s später und endet erst bei 20:30, das Nachspiel zählt ab dem eingestellten Ende 20:00
+  it('@AE-022 F-3 2. Halbzeit endet erst bei 20:30, Tor bei gespielt 20:10 → 20(+1)', () => {
+    expect(regulaer(ms(20, 10), 2, true)?.text).toBe('20(+1)');
+  });
+
   it('@AE-022 Gegenbeispiel erste Sekunde der 2. Halbzeit (10:00,5 und genau 10:00 im Abschnitt 2) ist die 11. Minute', () => {
     expect(regulaer(ms(10) + 500, 2, true)?.text).toBe("11'");
     expect(regulaer(ms(10), 2, true)?.text).toBe("11'");

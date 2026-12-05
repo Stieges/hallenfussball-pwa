@@ -33,25 +33,25 @@ function zeile(lng: 'de' | 'en', e: RejectedEntry, mitTeam = true): string {
   return t(`common:${d.key}`, { lng, what: d.values.typeKey, team: d.values.team, minute: d.values.minute });
 }
 
-describe('@AE-022 Ablehnungstext bei Nachspielzeit (F-1)', () => {
-  it('@AE-022 Team und 10:30 im Abschnitt 1 → DE „Team A, 10(+1)“ ohne Punkt und ohne „Minute“', () => {
+describe('@AE-023 @AE-022 Ablehnungstext bei Nachspielzeit (F-1)', () => {
+  it('@AE-023 @AE-022 Team und 10:30 im Abschnitt 1 → DE „Team A, 10(+1)“ ohne Punkt und ohne „Minute“', () => {
     const text = zeile('de', entry(630_000, 1));
     expect(text).toMatch(/Team A, 10\(\+1\)$/);
     expect(text).not.toMatch(/Minute/);
   });
 
-  it('@AE-022 Team und 10:30 im Abschnitt 1 → EN „team A, 10(+1)“ ohne „minute“', () => {
+  it('@AE-023 @AE-022 Team und 10:30 im Abschnitt 1 → EN „team A, 10(+1)“ ohne „minute“', () => {
     const text = zeile('en', entry(630_000, 1));
     expect(text).toMatch(/team A, 10\(\+1\)$/);
     expect(text).not.toMatch(/minute/i);
   });
 
-  it('@AE-022 20:30 im Abschnitt 2 → „20(+1)“ in DE und EN ohne Wort „Minute“', () => {
+  it('@AE-023 @AE-022 20:30 im Abschnitt 2 → „20(+1)“ in DE und EN ohne Wort „Minute“', () => {
     expect(zeile('de', entry(1_230_000, 2))).toMatch(/20\(\+1\)$/);
     expect(zeile('en', entry(1_230_000, 2))).toMatch(/20\(\+1\)$/);
   });
 
-  it('@AE-022 ohne Team (nur Minute) → „…, 10(+1)“ ohne Punkt und ohne „Minute“', () => {
+  it('@AE-023 @AE-022 ohne Team (nur Minute) → „…, 10(+1)“ ohne Punkt und ohne „Minute“', () => {
     expect(zeile('de', entry(630_000, 1, null), false)).toMatch(/, 10\(\+1\)$/);
     expect(zeile('en', entry(630_000, 1, null), false)).toMatch(/, 10\(\+1\)$/);
   });
