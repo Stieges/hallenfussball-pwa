@@ -3,7 +3,7 @@
  *
  * Features:
  * - Triggered when a new goal event is detected
- * - Shows celebratory animation for 2 seconds
+ * - Shows celebratory animation for 2.5 seconds
  * - Queue system for multiple rapid goals
  * - Positioned on the scoring team's side (left/right)
  * - Accessible: respects prefers-reduced-motion
@@ -24,7 +24,7 @@ export interface GoalAnimationProps {
   goalEvent: GoalEventInfo | null;
   /** Callback to clear the goal event after animation */
   onAnimationComplete: () => void;
-  /** Animation duration in ms (default: 2000) */
+  /** Animation duration in ms (default: 2500) */
   animationDuration?: number;
   /** Sport of the tournament, resolves the term-of-the-goal text ("TOR!" / "KORB!" / ...) */
   sportId?: SportId;
@@ -48,7 +48,7 @@ const CONFETTI_COLORS = colors.confettiColors;
 export const GoalAnimation: React.FC<GoalAnimationProps> = ({
   goalEvent,
   onAnimationComplete,
-  animationDuration = 2000,
+  animationDuration = 2500,
   sportId,
 }) => {
   const { term } = useSportTerms(sportId);
@@ -240,7 +240,7 @@ export const GoalAnimation: React.FC<GoalAnimationProps> = ({
 
       <style>{`
         .goal-celebration-box {
-          animation: goalPop 2s ease-out forwards;
+          animation: goalPop 2.5s ease-out forwards;
         }
 
         .goal-icon {
@@ -305,7 +305,7 @@ export const GoalAnimation: React.FC<GoalAnimationProps> = ({
 
         @media (prefers-reduced-motion: reduce) {
           .goal-celebration-box {
-            animation: goalFadeSimple 2s ease-out forwards;
+            animation: goalFadeSimple 2.5s ease-out forwards;
           }
 
           .goal-icon {
