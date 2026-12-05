@@ -195,17 +195,14 @@ test.describe('R5 Sofort-Kanal: Monitor ohne Anmeldung folgt dem Cockpit', () =>
       expect(amEingang.sichtbar, 'Eingang: Einblendung ist sichtbar, nicht nur im DOM').toBe(true);
       await expect(monitor.getByText('TOR!')).toBeHidden({ timeout: 6_000 });
       // @ZM-083 Feld-Monitor: „kurze Tor-Einblendung (2–3 Sekunden)“. Gemessen wird zwischen Erscheinen und Verschwinden im
-      // DOM. `GoalAnimation` startet den 2-s-Zeitgeber im selben Schritt wie `setIsVisible(true)`, also VOR dem Rendern des
-      // Elements; das Einfügen kommt erst nach dem Render und das Entfernen nach dem nächsten Render. Gemessene Dauer =
-      // 2000 ms − Renderverzug beim Einfügen + Renderverzug beim Entfernen. Auf einem ausgelasteten Runner lag sie schon
-      // bei 1958 ms. Untere Grenze deshalb mit benannter Messzugabe von 150 ms (1850), obere wie bisher mit 500 ms Zugabe.
-      const MESSZUGABE_UNTEN_MS = 150;
+      // DOM. Die Einblendung steht 2,5 s (Vorgabe PO 05.12.), die untere Grenze 2 s braucht deshalb keine Messzugabe mehr;
+      // die obere behält 500 ms Zugabe für Renderverzug auf ausgelasteten Runnern.
       const MESSZUGABE_OBEN_MS = 500;
       const dauer = await expect.poll(async () => (await einblendungen(monitor, '__torMonitor'))[0].weg, { message: 'Verschwinden der Einblendung ist aufgezeichnet' }).not.toBeNull().then(
         async () => { const e = (await einblendungen(monitor, '__torMonitor'))[0]; return (e.weg ?? 0) - e.t; });
       process.stdout.write(`[R5-Messwerte] ${JSON.stringify({ titel: 'erstes Tor: Dauer der Einblendung am Feld-Monitor', dauer_ms: dauer })}\n`);
       testInfo.annotations.push({ type: 'messwerte-dauer', description: String(dauer) });
-      expect(dauer, `Einblendung steht mindestens 2 s (− ${MESSZUGABE_UNTEN_MS} ms Messzugabe)`).toBeGreaterThanOrEqual(2_000 - MESSZUGABE_UNTEN_MS);
+      expect(dauer, 'Einblendung steht mindestens 2 s').toBeGreaterThanOrEqual(2_000);
       expect(dauer, `Einblendung steht höchstens 3 s (+ ${MESSZUGABE_OBEN_MS} ms Messzugabe)`).toBeLessThanOrEqual(3_000 + MESSZUGABE_OBEN_MS);
       await expect(monitor.locator('[data-position="home"]')).toHaveAttribute('aria-label', 'Heim: 2');
 

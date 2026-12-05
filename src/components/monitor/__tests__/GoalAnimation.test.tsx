@@ -4,8 +4,8 @@
  * Tests for goal celebration animation, queue system, and accessibility
  */
 
-import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { render, screen, act } from '@testing-library/react';
 import { GoalAnimation, GoalFlash } from '../GoalAnimation';
 import type { GoalEventInfo } from '../../../hooks/useLiveMatches';
 
@@ -36,6 +36,27 @@ describe('@ZM-087 Tor-Einblendung am Monitor', () => {
   it('Gegenbeispiel: ohne Listenwort bleibt der volle Name („Eintracht Oberweiler-Niederstetten 1919“)', async () => {
     render(<GoalAnimation goalEvent={goalEvent('Eintracht Oberweiler-Niederstetten 1919')} onAnimationComplete={vi.fn()} />);
     expect(await screen.findByText('Eintracht Oberweiler-Niederstetten 1919')).toBeInTheDocument();
+  });
+});
+
+// =============================================================================
+// @ZM-083 Tor-Einblendung am Feld-Monitor steht „2–3 Sekunden“ (Vorgabe PO 05.12.: 2,5 s)
+// =============================================================================
+describe('@ZM-083 Dauer der Tor-Einblendung', () => {
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('@ZM-083 steht nach 2,0 s noch und ist nach spätestens 3,0 s weg', () => {
+    vi.useFakeTimers();
+    const onComplete = vi.fn();
+    render(<GoalAnimation goalEvent={goalEvent('Heimteam')} onAnimationComplete={onComplete} />);
+    expect(screen.getByText('Heimteam')).toBeInTheDocument();
+
+    act(() => { vi.advanceTimersByTime(2_000); });
+    expect(screen.queryByText('Heimteam')).toBeInTheDocument();
+
+    act(() => { vi.advanceTimersByTime(1_000); });
+    expect(screen.queryByText('Heimteam')).not.toBeInTheDocument();
+    expect(onComplete).toHaveBeenCalledTimes(1);
   });
 });
 
