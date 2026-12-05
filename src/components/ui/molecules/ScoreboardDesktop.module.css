@@ -189,3 +189,11 @@
   gap: var(--spacing-xs);
   text-align: center;
 }
+
+/* Stand und Uhr als ein Block (Träger des Rahmens der angehaltenen Uhr, @AP-018); Abstand wie zwischen den übrigen Zeilen der Tafel */
+.stand {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cockpit-tafel-abstand, var(--spacing-sm));
+  min-width: 0;
+}

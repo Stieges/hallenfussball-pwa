@@ -23,6 +23,7 @@ import deSport from '../i18n/locales/de/sport.json';
 import deShort from '../i18n/locales/de/short.json';
 import dePublicView from '../i18n/locales/de/publicView.json';
 import deHelpers from '../i18n/locales/de/helpers.json';
+import deArbeitsplatz from '../i18n/locales/de/arbeitsplatz.json';
 
 export async function initRealDeI18n(): Promise<void> {
   if (i18n.isInitialized && i18n.language === 'de') {return;}
@@ -30,7 +31,7 @@ export async function initRealDeI18n(): Promise<void> {
     lng: 'de',
     fallbackLng: 'de',
     defaultNS: 'common',
-    ns: ['common', 'auth', 'dashboard', 'wizard', 'tournament', 'cockpit', 'monitor', 'settings', 'admin', 'sport', 'short', 'publicView', 'helpers'],
+    ns: ['common', 'auth', 'dashboard', 'wizard', 'tournament', 'cockpit', 'monitor', 'settings', 'admin', 'sport', 'short', 'publicView', 'helpers', 'arbeitsplatz'],
     resources: {
       de: {
         common: deCommon,
@@ -46,6 +47,7 @@ export async function initRealDeI18n(): Promise<void> {
         short: deShort,
         publicView: dePublicView,
         helpers: deHelpers,
+        arbeitsplatz: deArbeitsplatz,
       },
     },
     interpolation: { escapeValue: false },
