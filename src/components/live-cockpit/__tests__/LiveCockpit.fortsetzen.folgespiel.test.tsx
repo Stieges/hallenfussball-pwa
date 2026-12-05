@@ -85,7 +85,23 @@ describe('@SL-075 Z. 1 Nach dem Anpfiff des nächsten Spiels desselben Felds mac
     expect(reopens()).toHaveLength(0);
   });
 
-  it('Gegenbeispiel: Spiel 12 ist noch nicht angepfiffen (oder liegt auf einem anderen Feld oder endete vor Spiel 11) → „Spiel fortsetzen“ bleibt', async () => {
+  it('Gegenbeispiel @AP-015 das nächste Spiel 12 desselben Felds ist noch nicht angepfiffen → „Spiel fortsetzen“ bleibt', async () => {
+    const user = userEvent.setup();
+    render(<Harness turnier={SPIEL_11} folgespielAmFeld={false} />);
+    await vonSelbstBeendetBei21(user);
+    zu(ABPFIFF + 20_000);
+    expect(fortsetzenTaste()).toHaveTextContent('Spiel fortsetzen');
+  });
+
+  it('Gegenbeispiel @AP-015 Feld 2: auf dem anderen Feld 2 ist ein Spiel angepfiffen, Spiel 11 liegt auf Feld 1 → „Spiel fortsetzen“ bleibt', async () => {
+    const user = userEvent.setup();
+    render(<Harness turnier={SPIEL_11} folgespielAmFeld={false} />);
+    await vonSelbstBeendetBei21(user);
+    zu(ABPFIFF + 20_000);
+    expect(fortsetzenTaste()).toHaveTextContent('Spiel fortsetzen');
+  });
+
+  it('Gegenbeispiel ein anderes Spiel desselben Felds endete vor Spiel 11 → „Spiel fortsetzen“ bleibt', async () => {
     const user = userEvent.setup();
     render(<Harness turnier={SPIEL_11} folgespielAmFeld={false} />);
     await vonSelbstBeendetBei21(user);

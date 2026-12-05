@@ -29,21 +29,26 @@ export interface FortsetzenLage {
   folgespielAmFeld?: boolean;
 }
 
-/** Ein Spiel des Felds, wie dieses Gerät es kennt: läuft oder pausiert es, und wann wurde es beendet (Serverzeit in ms, sonst `null`). */
+/**
+ * Ein Spiel des Felds, wie dieses Gerät es kennt: läuft oder pausiert es, und wann wurde es angepfiffen (Zeit des angenommenen
+ * `MATCH_START` in der Engine, Serverzeit in ms; `null`: nie angepfiffen, auch nicht nach Wertung oder Direkteintrag).
+ */
 export interface FeldSpiel {
   id: string;
   laeuft: boolean;
-  beendetAm: number | null;
+  angepfiffenAm: number | null;
 }
 
 /**
- * Steht auf dem Feld ein anderes Spiel im Weg (@SL-075 Z. 1, @SL-258, gleiche Regel wie die Datenbank in `append_match_events`)?
- * Ja, wenn ein anderes Spiel des Felds läuft oder pausiert ist, oder wenn es NACH diesem Spiel angepfiffen und schon beendet ist
- * (es endete nach diesem; ein früher beendetes Spiel des Felds, ein anderes Feld und ein noch nicht angepfiffenes Spiel zählen nicht).
- * Kennt das Gerät das Ende dieses Spiels nicht, zählt nur ein laufendes oder pausiertes Spiel.
+ * Steht auf dem Feld ein anderes Spiel im Weg (@SL-075 Z. 1, @AP-015, @SL-258; gleiche Regel wie die Datenbank in `append_match_events`)?
+ * Ja, wenn ein anderes Spiel des Felds läuft oder pausiert ist, oder wenn es NACH diesem Spiel angepfiffen wurde (Anpfiff später).
+ * Kein Folgespiel: ein früher angepfiffenes Spiel (auch wenn es erst danach endete), ein anderes Feld, ein noch nicht angepfiffenes
+ * Spiel, ein gewertetes oder direkt eingetragenes Spiel (kein Anpfiff). Kennt das Gerät den Anpfiff dieses Spiels nicht, zählt nur ein
+ * laufendes oder pausiertes Spiel.
  */
 export function folgespielAmFeld(dieses: FeldSpiel, andere: readonly FeldSpiel[]): boolean {
-  return andere.some((a) => a.id !== dieses.id && (a.laeuft || (a.beendetAm !== null && dieses.beendetAm !== null && a.beendetAm > dieses.beendetAm)));
+  return andere.some((a) => a.id !== dieses.id
+    && (a.laeuft || (a.angepfiffenAm !== null && dieses.angepfiffenAm !== null && a.angepfiffenAm > dieses.angepfiffenAm)));
 }
 
 export interface RestGrenzen {

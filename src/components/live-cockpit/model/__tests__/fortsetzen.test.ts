@@ -51,24 +51,27 @@ describe('LT-6 Restzeit und Uhrstand', () => {
 
 /**
  * @SL-075 Z. 1 („das nächste Spiel 12 auf demselben Feld ist schon angepfiffen“), @AP-015 („längstens bis zum Anpfiff des nächsten Spiels“):
- * gleiche Regel wie die Datenbank (@SL-258, @SL-146 Z. 2): ein anderes Spiel desselben Felds, das läuft, pausiert ist oder NACH diesem
- * angepfiffen und schon beendet ist. Spiel 11 ist bei 1000 beendet; die Spiele der Liste sind alle auf diesem Feld (andere Felder gibt es hier nicht).
+ * gleiche Regel wie die Datenbank (@SL-258): ein anderes Spiel desselben Felds, das läuft, pausiert ist oder NACH diesem Spiel angepfiffen
+ * wurde (Anpfiff später als der Anpfiff dieses Spiels). Ein Spiel ohne Anpfiff (Wertung, Direkteintrag) sperrt nie. Spiel 11 wurde bei 1000
+ * angepfiffen; die Spiele der Liste sind alle auf diesem Feld (andere Felder gibt es hier nicht).
  */
 describe('@SL-075 Z. 1 / @AP-015 Folgespiel am Feld', () => {
-  const SPIEL_11: FeldSpiel = { id: 'm11', laeuft: false, beendetAm: 1_000 };
-  const spiel = (id: string, laeuft: boolean, beendetAm: number | null): FeldSpiel => ({ id, laeuft, beendetAm });
+  const SPIEL_11: FeldSpiel = { id: 'm11', laeuft: false, angepfiffenAm: 1_000 };
+  const spiel = (id: string, laeuft: boolean, angepfiffenAm: number | null): FeldSpiel => ({ id, laeuft, angepfiffenAm });
 
   it.each([
-    ['@SL-075 Z. 1 das nächste Spiel 12 läuft', [spiel('m12', true, null)]],
-    ['@SL-146 Z. 2 Spiel 12 wurde nach Spiel 11 angepfiffen und ist schon beendet', [spiel('m12', false, 2_000)]],
+    ['@SL-075 Z. 1 das nächste Spiel 12 läuft', [spiel('m12', true, 2_000)]],
+    ['@SL-258 Z. 3 Spiel 12 wurde nach Spiel 11 angepfiffen und ist schon beendet', [spiel('m12', false, 2_000)]],
   ])('Taste gesperrt: %s', (_name, andere) => {
     expect(folgespielAmFeld(SPIEL_11, andere)).toBe(true);
     expect(fortsetzenMoeglich(BEENDET, { ...LAGE, folgespielAmFeld: folgespielAmFeld(SPIEL_11, andere) })).toBe(false);
   });
 
   it.each([
-    ['ein noch nicht angepfiffenes Folgespiel (@AP-015: erst der Anpfiff beendet das Fenster)', [spiel('m12', false, null)]],
-    ['ein Spiel desselben Felds, das VOR Spiel 11 beendet wurde', [spiel('m10', false, 500)]],
+    ['@AP-015 ein noch nicht angepfiffenes Folgespiel (erst der Anpfiff beendet das Fenster)', [spiel('m12', false, null)]],
+    ['@AP-015 Spiel 12 ist als nicht angetreten gewertet oder direkt eingetragen (kein Anpfiff)', [spiel('m12', false, null)]],
+    ['ein Spiel desselben Felds, das VOR Spiel 11 angepfiffen wurde', [spiel('m10', false, 500)]],
+    ['ein Spiel, das vor Spiel 11 angepfiffen und erst danach beendet wurde (kein Folgespiel)', [spiel('m10', false, 900)]],
     ['kein anderes Spiel auf dem Feld (andere Felder gehören nicht in die Liste)', []],
     ['nur Spiel 11 selbst in der Liste', [SPIEL_11]],
   ])('Gegenbeispiel, Taste bleibt: %s', (_name, andere) => {
@@ -76,10 +79,10 @@ describe('@SL-075 Z. 1 / @AP-015 Folgespiel am Feld', () => {
     expect(fortsetzenMoeglich(BEENDET, { ...LAGE, folgespielAmFeld: folgespielAmFeld(SPIEL_11, andere) })).toBe(true);
   });
 
-  it('Gegenbeispiel: Kennt das Gerät das Ende von Spiel 11 nicht, sperrt nur ein laufendes Spiel, kein beendetes', () => {
-    const unbekannt = { ...SPIEL_11, beendetAm: null };
+  it('Gegenbeispiel: Kennt das Gerät den Anpfiff von Spiel 11 nicht, sperrt nur ein laufendes oder pausiertes Spiel', () => {
+    const unbekannt = { ...SPIEL_11, angepfiffenAm: null };
     expect(folgespielAmFeld(unbekannt, [spiel('m12', false, 2_000)])).toBe(false);
-    expect(folgespielAmFeld(unbekannt, [spiel('m12', true, null)])).toBe(true);
+    expect(folgespielAmFeld(unbekannt, [spiel('m12', true, 2_000)])).toBe(true);
   });
 
   it('ohne Angabe „Folgespiel am Feld“ bleibt alles wie bisher (Taste da)', () => {

@@ -1,0 +1,77 @@
+/**
+ * E2E: „Spiel fortsetzen“ entfällt, sobald auf demselben Feld ein anderes Spiel angepfiffen ist (@SL-075 Z. 1, @AP-015).
+ * Gleiche Daten wie cockpit-fortsetzen.spec.ts (Spiel 1 endet nach 2:00 von selbst mit 1:0); einziger Unterschied: Spiel 2 desselben Felds
+ * steht in der Turnierkopie auf `running` (der Anpfiff kam von einem anderen Gerät an) oder noch auf `scheduled`.
+ * Bilder nur, wenn FOLGESPIEL_BILDER gesetzt ist.
+ */
+import type { Page } from '@playwright/test';
+import { test, expect } from '../helpers/test-fixtures';
+import { wartePicker } from '../helpers/cockpitNeu';
+
+const ID = 'e2e-folgespiel-cup';
+const TEAMS = ['f1', 'f2', 'f3', 'f4'].map((n) => `00000000-0000-4000-8000-0000000000${n}`);
+const NAMEN = ['FC Nord', 'SV Süd', 'TSV Ost', 'FC West'];
+const PAARE: Array<[number, number]> = [[0, 1], [2, 3]];
+
+/** Ein Abschnitt zu 2 Minuten: das Spiel endet nach 2:00 von selbst. */
+/** `folgespielStatus`: Stand von Spiel 2 (gleiches Feld) in der Turnierkopie des Geräts. */
+function cup(folgespielStatus: 'scheduled' | 'running') {
+  const date = new Date(Date.now() + 86_400_000).toISOString().split('T')[0];
+  return {
+    id: ID, status: 'published', publishedAt: new Date().toISOString(), sport: 'football', sportId: 'football-indoor',
+    tournamentType: 'classic', mode: 'classic', numberOfFields: 1, numberOfTeams: 4, numberOfGroups: 1, groupSystem: 'roundRobin',
+    groupPhaseGameDuration: 2, groupPhaseBreakDuration: 2, gameDuration: 2, breakDuration: 2, gamePeriods: 1,
+    placementLogic: ['points', 'goalDifference', 'goalsFor'], finals: { enabled: false }, isKidsTournament: false,
+    hideScoresForPublic: false, hideRankingsForPublic: false, resultMode: 'goals', pointSystem: { win: 3, draw: 1, loss: 0 },
+    title: 'Fortsetzen-Cup', ageClass: 'U12', date, timeSlot: '10:00 - 14:00', startDate: date, startTime: '10:00',
+    location: { name: 'Test-Halle' },
+    teams: TEAMS.map((id, i) => ({ id, name: NAMEN[i], group: 'A' })),
+    matches: PAARE.map(([a, b], i) => ({
+      id: `00000000-0000-4000-8000-0000000008${i + 10}`, matchNumber: i + 1, round: i + 1, field: 1, group: 'A', phase: 'groupStage',
+      slotA: { kind: 'team', teamId: TEAMS[a] }, slotB: { kind: 'team', teamId: TEAMS[b] }, matchStatus: i === 1 ? folgespielStatus : 'scheduled',
+      scheduledTime: `${date}T10:${String(i * 4).padStart(2, '0')}:00.000Z`,
+    })),
+    createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+  };
+}
+
+async function bild(page: Page, name: string, projekt: string): Promise<void> {
+  const ordner = process.env.FOLGESPIEL_BILDER;
+  if (ordner) { await page.screenshot({ path: `${ordner}/${name}-${projekt}.png` }); }
+}
+
+/** Spiel 1 anpfeifen, ein Tor für FC Nord, die Uhr bis zum Ablauf vorspulen: das Spiel endet von selbst mit 1:0. */
+async function endetVonSelbst(page: Page): Promise<void> {
+  await page.goto(`/#/tournament/${ID}/live`);
+  await page.getByTestId('match-start-button').click({ timeout: 15000 });
+  await expect(page.getByTestId('match-pause-button')).toBeVisible();
+  await page.getByTestId('goal-button-home').click();
+  await expect(page.getByTestId('scoreboard-box-links')).toHaveText('1');
+  await wartePicker(page);
+  await page.keyboard.press('Escape');
+  await page.clock.fastForward(125_000);
+  await expect(page.getByTestId('scoreboard-state')).toContainText('Ende', { timeout: 10_000 });
+  await expect(page.getByTestId('scoreboard-score')).toHaveText('1:0');
+}
+
+test.describe('Cockpit: kein „Spiel fortsetzen“ nach dem Anpfiff des Folgespiels (@SL-075, @AP-015)', () => {
+  test.beforeEach(async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name.includes('iPhone'), 'Safe-Area-Emulation verdeckt Tasten (wie live-cockpit.spec.ts)');
+    await page.clock.install();
+  });
+
+  test('@AP-015 Gegenbeispiel: Spiel 2 desselben Felds ist noch nicht angepfiffen → im Endstand steht „Spiel fortsetzen“', async ({ page, seedIndexedDB }, testInfo) => {
+    await seedIndexedDB({ tournaments: [cup('scheduled')] });
+    await endetVonSelbst(page);
+    await bild(page, 'folgespiel-nicht-angepfiffen', testInfo.project.name);
+    await expect(page.getByTestId('match-continue-button')).toHaveText(/Spiel fortsetzen/);
+  });
+
+  test('@SL-075 Z. 1 das nächste Spiel 2 auf demselben Feld ist schon angepfiffen, Spiel 1 vor 5 Sekunden beendet → kein „Spiel fortsetzen“, „Weiter“ bleibt', async ({ page, seedIndexedDB }, testInfo) => {
+    await seedIndexedDB({ tournaments: [cup('running')] });
+    await endetVonSelbst(page);
+    await bild(page, 'folgespiel-laeuft', testInfo.project.name);
+    await expect(page.getByTestId('match-next-button')).toBeVisible();
+    await expect(page.getByTestId('match-continue-button')).toHaveCount(0);
+  });
+});
