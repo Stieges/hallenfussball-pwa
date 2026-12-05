@@ -3,6 +3,7 @@ import tseslint from 'typescript-eslint';
 import reactHooks from 'eslint-plugin-react-hooks';
 import reactRefresh from 'eslint-plugin-react-refresh';
 import globals from 'globals';
+import betterTailwind from 'eslint-plugin-better-tailwindcss';
 
 // Local rules als Plugin-Objekt
 import preferCssVars from './eslint-rules/prefer-css-vars.cjs';
@@ -266,6 +267,30 @@ export default tseslint.config(
     files: ['src/hooks/useTableSort.ts'],
     rules: {
       'no-restricted-imports': 'off',
+    },
+  },
+
+  // Tailwind-Klassen (Plan Schritt 4, @GS-003, @GS-006): Plugin als Ergänzung zum eigenen Scan in src/test/__tests__/tailwindWaechter.test.ts
+  // (der Scan ist der Wächter; das Plugin meldet früh im Editor). Nur `*.tsx` unter src, ohne Tests.
+  // Bewusst NICHT aktiv: `no-unknown-classes` – es meldet die 81 Bestandsklassen mit eigener Regel in global.css (referee-assignment-editor …);
+  // Namen prüft stattdessen src/design-tokens/__tests__/tailwindTheme.test.ts.
+  {
+    files: ['src/**/*.tsx'],
+    ignores: ['**/__tests__/**', '**/*.test.tsx'],
+    plugins: { 'better-tailwindcss': betterTailwind },
+    settings: { 'better-tailwindcss': { entryPoint: 'src/styles/tailwind.css' } },
+    rules: {
+      'better-tailwindcss/no-conflicting-classes': 'error',
+      'better-tailwindcss/no-concatenated-classes': 'error',
+      'better-tailwindcss/enforce-consistent-class-order': 'error',
+      'better-tailwindcss/no-restricted-classes': ['error', {
+        restrict: [
+          { pattern: '(^|:)(sm|md|lg|xl|2xl):', message: 'Breakpoint-Name als Variante ist verboten (E-5); erlaubt sind die Namen aus breakpoints.ts.' },
+          { pattern: '^dark:', message: 'Die Variante dark: ist abgelehnt; Themen laufen über data-theme (E-6).' },
+          { pattern: '-\\[', message: 'Freier Wert in eckigen Klammern ist verboten; nur Token-Klassen oder -(--variable) (E-1).' },
+          { pattern: '^tw:', message: 'Das Präfix tw: ist verboten.' },
+        ],
+      }],
     },
   },
 

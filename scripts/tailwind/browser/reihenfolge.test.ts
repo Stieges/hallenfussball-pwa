@@ -102,8 +102,8 @@ describe('@GS-007 Eine Klasse wirkt trotz der allgemeinen Rücksetz-Regel der gl
   });
 });
 
-describe('@GS-008 Doppelweg: Stilbogen-Regel und Klasse für dieselbe Eigenschaft (Regel R1, Verhalten)', () => {
-  it('@GS-008 eine Modul-Klasse schlägt eine Utility für dieselbe Eigenschaft (R1)', async () => {
+describe('Regel R1 (Planinhalt, ohne eigene Kennung; Grundlage zu @GS-008): Stilbogen-Regel und Klasse für dieselbe Eigenschaft', () => {
+  it('R1: eine Modul-Klasse schlägt eine Utility für dieselbe Eigenschaft (die Meldung des Doppelwegs prüft der Wächter-Test)', async () => {
     const { page, schliessen } = await oeffne();
     try {
       // Das Element trägt p-md (16 px) und eine Modul-Klasse mit padding: var(--spacing-xs): der Stilbogen gewinnt, die Klasse ist wirkungslos.
@@ -130,8 +130,8 @@ describe('@GS-006 Die drei Themen wirken auch auf Klassen, zum Beispiel beim Sch
   });
 });
 
-describe('@GS-007 Breakpoints auf der Prüfseite', () => {
-  it('@GS-007 jeder Breakpoint greift bei der erwarteten Breite', async () => {
+describe('Breakpoints auf der Prüfseite (Planinhalt E-5, ohne eigene Kennung)', () => {
+  it('E-5: jeder Breakpoint greift bei der erwarteten Breite', async () => {
     const breiten = JSON.parse(JSON.stringify(readBreakpoints())) as [string, number][];
     expect(breiten).toHaveLength(8);
     for (const [name, breite] of breiten) {

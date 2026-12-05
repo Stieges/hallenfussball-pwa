@@ -217,6 +217,8 @@ mediaQueries.tabletBand // '@media (min-width: 768px) and (max-width: 1024px)'  
 mediaQueries.print      // '@media print'                                      (G3-N N4: Spielplan druckt immer die Tabelle)
 ```
 
+**Achtung, gleicher Name, andere Schwelle (Tailwind):** Die Variante `desktop:` von Tailwind gilt ab `breakpoints.desktop` (1024 px), `mediaQueries.desktop` dagegen ab 769 px (`tablet + 1`). Die Tailwind-Variante `tablet:` (768 px) kommt dem alten `mediaQueries.desktop` am nächsten; `mediaQueries.tabletUp` (481 px) entspricht `mobile:` (480 px). Tabelle und Regeln für Klassen: `.claude/conventions/COMPONENTS.md`, Abschnitt „Tailwind im Atomic Design“; Ansicht aller Token-Klassen: `/entwicklung/gestaltung` (nur `npm run dev`).
+
 **G3-N N1a (Spielplan der Turnierleitung):** `cssVars.sizing.contentMax` 1400 px (größte Breite des Spielplan-Reiters, bisher fest in `ScheduleTab`). Neuer Wert, braucht Daniels Freigabe.
 
 **G3-N N4 (Blatt „Endergebnis“):** `cssVars.sizing.scoreField` 64 px (Tor-Feld im Blatt, Mockup Runde 4; `ScoreDraftInput large`), `cssVars.sizing.dragOverlayMinWidth` 280 px (Mindestbreite der Ziehen-Vorschau eines Spiels am Handy, wie vor dem Umbau der Tokens), `cssVars.borderWidth.strong` 3 px (Rahmen der Ziehen-Vorschau). Neue Werte brauchen Daniels Freigabe; diese drei stehen zur Durchsicht.
