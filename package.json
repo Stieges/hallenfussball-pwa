@@ -39,6 +39,7 @@
     "prepare": "husky",
     "analyze": "npm run build && open dist/stats.html",
     "tokens:check": "node scripts/check-design-token-sync.cjs",
+    "tokens:generate": "node scripts/generate-tailwind-names.cjs",
     "terms:check": "node scripts/check-terminology.cjs",
     "test:env:up": "bash -c 'source scripts/lib/e2e-registration-code.sh && tsx scripts/test-env-check.ts --vorher && supabase start --ignore-health-check && tsx scripts/test-env-check.ts --gesund && bash scripts/local-db-apply.sh'",
     "test:env:down": "supabase stop",

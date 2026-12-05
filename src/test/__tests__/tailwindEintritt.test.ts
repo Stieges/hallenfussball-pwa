@@ -72,6 +72,8 @@ describe('@GS-013 Test-Dateien und Fixtures kommen nicht ins Stilpaket', () => {
         writeFileSync(join(wurzel, pfad), inhalt);
       };
       datei('src/styles/tailwind.css', eintrittText);
+      // die Eintrittsdatei bindet die erzeugte Namensliste ein (Schritt 2); das Wegwerf-Abbild braucht sie ebenfalls
+      datei('src/styles/tailwind-names.generated.css', readFileSync(resolve(WURZEL, 'src/styles/tailwind-names.generated.css'), 'utf8'));
       // Verstoß-Beispiele als zusammengesetzte Zeichenkette in Tests und Fixtures, ein Treffer in einer echten Programmdatei
       datei('src/a/__tests__/x.ts', "const a = 'p-[' + '13px]'; const b = 'p-[13px]';");
       datei('src/test/y.ts', "const a = 'mt-[11px]';");
