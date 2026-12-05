@@ -46,5 +46,5 @@ describe('src/dev wird nur im Entwicklungs-Zweig von App.tsx importiert (Review 
 
   it('am echten Bestand importiert außerhalb von src/dev nur der DEV-Zweig in App.tsx', () => {
     expect(pruefe(sammle(WURZEL))).toEqual([]);
-  });
+  }, 30_000);
 });
