@@ -225,6 +225,30 @@
       "profil": "app"
     },
     {
+      "id": "wizard-vorschau-offen",
+      "titel": "Assistent neues Turnier mit 4 erzeugten Teams: Spielplan-Vorschau geöffnet, mit Turnierkopf (@GS-002; Startdatum 16.01.2027 setzt die feste Uhr des Stil-Vergleichs voraus)",
+      "gruppen": [
+        "stilvergleich"
+      ],
+      "app": "/#/tournament/new",
+      "erwarte": ".schedule-display",
+      "profil": "app",
+      "klick": [
+        "fill:input[placeholder*=\"Hallencup\"]::Probelauf Cup",
+        "fill:input[placeholder*=\"Sporthalle\"]::Probehalle",
+        "fill:input[type=\"date\"]::2027-01-16",
+        "fill:input[type=\"time\"]::09:00",
+        "[data-testid=\"wizard-footer-bar\"] button:has-text(\"Weiter\")",
+        "[data-testid=\"wizard-type-classic\"]",
+        "[data-testid=\"wizard-footer-bar\"] button:has-text(\"Weiter\")",
+        "[data-testid=\"wizard-footer-bar\"] button:has-text(\"Weiter\")",
+        "[data-testid=\"wizard-footer-bar\"] button:has-text(\"Weiter\")",
+        "[data-testid=\"wizard-generate-teams\"]",
+        "[data-testid=\"wizard-footer-bar\"] button:has-text(\"Weiter\")",
+        "[data-testid=\"wizard-show-preview\"]"
+      ]
+    },
+    {
       "id": "verwaltung-spielplan",
       "titel": "Turnierverwaltung: Spielplan",
       "gruppen": [
