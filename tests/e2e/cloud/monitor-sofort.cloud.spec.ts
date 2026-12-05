@@ -53,7 +53,7 @@ async function spurAufzeichnen(page: Page, name: string, selector: string, attr:
   }, { name, selector, attr });
 }
 
-interface Einblendung { t: number; stand: string; weg: number | null }
+interface Einblendung { t: number; stand: string; sichtbar: boolean; weg: number | null }
 
 /**
  * Zeichnet jede Tor-Einblendung („TOR!“) im Browser auf: Zeitpunkt des Erscheinens, `aria-label` des Heim-Stands in
@@ -66,13 +66,21 @@ async function einblendungAufzeichnen(page: Page, name: string): Promise<void> {
     const liste: Einblendung[] = [];
     w[name] = liste;
     const da = (): boolean => (document.body.textContent ?? '').includes('TOR!');
+    /** Ist das Element mit dem Text „TOR!“ wirklich zu sehen (nicht display:none / visibility:hidden)? */
+    const zeigt = (): boolean => {
+      const knoten = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let n = knoten.nextNode(); n !== null; n = knoten.nextNode()) {
+        if ((n.textContent ?? '').includes('TOR!')) { return n.parentElement?.checkVisibility({ visibilityProperty: true }) ?? false; }
+      }
+      return false;
+    };
     let sichtbar = da();
     new MutationObserver(() => {
       const jetzt = da();
       if (jetzt === sichtbar) { return; }
       sichtbar = jetzt;
       if (jetzt) {
-        liste.push({ t: Date.now(), stand: document.querySelector('[data-position="home"]')?.getAttribute('aria-label') ?? '', weg: null });
+        liste.push({ t: Date.now(), sichtbar: zeigt(), stand: document.querySelector('[data-position="home"]')?.getAttribute('aria-label') ?? '', weg: null });
       } else if (liste.length > 0) {
         liste[liste.length - 1].weg = Date.now();
       }
@@ -135,6 +143,8 @@ test.describe('R5 Sofort-Kanal: Monitor ohne Anmeldung folgt dem Cockpit', () =>
   // Jeder Test verbraucht den Seed seines Engine-Cups (`expectSeededEngineMatch` prüft ihn als Erstes); eine Wiederholung
   // scheitert deshalb immer sofort an „Seed verbraucht“ und sagt nichts aus. Ein ehrlicher Versuch statt drei roter.
   test.describe.configure({ retries: 0 });
+  // Ohne Wiederholung greift `on-first-retry` nie: ein roter Versuch soll trotzdem einen Trace liefern.
+  test.use({ trace: 'retain-on-failure' });
 
   // Playwright verlangt syntaktisch ein Destrukturierungs-Muster als erstes Argument.
   // eslint-disable-next-line no-empty-pattern
@@ -168,10 +178,26 @@ test.describe('R5 Sofort-Kanal: Monitor ohne Anmeldung folgt dem Cockpit', () =>
       expect(tor, 'Cockpit zeigt den neuen Stand 2').toBeDefined();
       const amFeld = (await einblendungen(monitor, '__torMonitor'))[0];
       const amEingang = (await einblendungen(eingang, '__torEingang'))[0];
+      // Messwerte VOR den Prüfungen ausgeben, damit auch ein roter Lauf alle Zeitpunkte zeigt (Beleg für den nächsten Wackler).
+      const torDaten = {
+        titel: 'erstes Tor: Einblendung', frist_ms: FRIST_MS, cockpit_t: tor ?? null,
+        feld: { ...amFeld, nach_cockpit_ms: amFeld.t - (tor ?? 0) }, eingang: { ...amEingang, nach_cockpit_ms: amEingang.t - (tor ?? 0) },
+      };
+      await testInfo.attach('messwerte-tor', { body: JSON.stringify(torDaten, null, 2), contentType: 'application/json' });
+      process.stdout.write(`[R5-Messwerte] ${JSON.stringify(torDaten)}\n`);
       expect(amFeld.t - (tor ?? 0), `Feld-Monitor: Einblendung innerhalb ${FRIST_MS} ms`).toBeLessThanOrEqual(FRIST_MS);
       expect(amFeld.stand, 'Feld-Monitor: im Moment der Einblendung steht schon der neue Stand').toBe('Heim: 2');
+      expect(amFeld.sichtbar, 'Feld-Monitor: Einblendung ist sichtbar, nicht nur im DOM').toBe(true);
       expect(amEingang.t - (tor ?? 0), `Eingang: Einblendung innerhalb ${FRIST_MS} ms`).toBeLessThanOrEqual(FRIST_MS);
+      expect(amEingang.sichtbar, 'Eingang: Einblendung ist sichtbar, nicht nur im DOM').toBe(true);
       await expect(monitor.getByText('TOR!')).toBeHidden({ timeout: 6_000 });
+      // @ZM-083 Feld-Monitor: „kurze Tor-Einblendung (2–3 Sekunden)“. Zeiten kommen aus zwei Beobachter-Rückrufen derselben
+      // Seite (Erscheinen/Verschwinden), der Zeitgeber der Einblendung startet erst nach dem Einfügen: untere Grenze exakt
+      // (1 ms Rundung), obere mit 500 ms Zugabe für Last auf dem Runner (Zeitgeber und Beobachter können nur später feuern).
+      const dauer = await expect.poll(async () => (await einblendungen(monitor, '__torMonitor'))[0].weg, { message: 'Verschwinden der Einblendung ist aufgezeichnet' }).not.toBeNull().then(
+        async () => { const e = (await einblendungen(monitor, '__torMonitor'))[0]; return (e.weg ?? 0) - e.t; });
+      expect(dauer, 'Einblendung steht mindestens 2 s').toBeGreaterThanOrEqual(1_999);
+      expect(dauer, 'Einblendung steht höchstens 3 s (+ 500 ms Last-Zugabe)').toBeLessThanOrEqual(3_500);
       await expect(monitor.locator('[data-position="home"]')).toHaveAttribute('aria-label', 'Heim: 2');
 
       const latenzen = await zwanzigTore(olli.page, monitor, 2);
