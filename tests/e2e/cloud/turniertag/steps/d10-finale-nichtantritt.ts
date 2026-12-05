@@ -75,6 +75,7 @@ async function nichtantritt({ anonPage, asRole }: StepContext): Promise<void> {
   // Soll-Wirkung sichtbar (B-12/B-15): 2:0 samt Wertungs-Vermerk auf der Zuschauer-Seite.
   await anonPage.goto(`/#/live/${E2E_TURNIERTAG_SHARE_CODE}`);
   const zeile = anonPage.locator('tr', { hasText: 'Spiel um Platz 3' }).first();
+  await expectPageAnchor(anonPage.getByRole('heading', { level: 1 }).first(), 'Zuschauer-Seite'); // h1 = Turniertitel, erst mit geladenen Daten
   await expect(zeile, 'Zeile von Platz 3 auf der Zuschauer-Seite').toBeVisible({ timeout: SOLL_TIMEOUT_MS });
   await expect(zeile).toHaveText(/2\s*:\s*0/, { timeout: SOLL_TIMEOUT_MS });
   // Die Zuschauer-Seite schreibt „2:0 gewertet“ (@W2A-022: als Wertung gekennzeichnet, nicht als gespieltes Ergebnis).
