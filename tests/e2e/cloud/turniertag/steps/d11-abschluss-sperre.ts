@@ -14,7 +14,7 @@ async function abschluss({ asRole }: StepContext): Promise<void> {
   const ownerPage = await asRole('owner');
   await openTurniertagPath(ownerPage, '/admin/dashboard');
   await expectPageAnchor(ownerPage.getByText('Dashboard', { exact: true }).first(), 'Admin-Kategorie Dashboard');
-  // Gebauter Schritt: erstes Warten nach der Navigation (Klick) mit Ladegrenze statt Soll-Grenze (3 s sind für noch nicht gebaute Schritte; CI-Läufe sind zeitweise langsam, PR #616).
+  // Ladegrenze statt Soll-Grenze, Regel bei ANCHOR_TIMEOUT_MS (shared.ts).
   await ownerPage.getByTestId('tournament-finish-open').click({ timeout: ANCHOR_TIMEOUT_MS });
   // Soll-Wirkung: der Endstand ist fest (Finalrunde: Teil F), der Dialog bietet das Abschließen an – danach ist das Turnier abgeschlossen
   const dialog = ownerPage.getByTestId('finish-dialog');

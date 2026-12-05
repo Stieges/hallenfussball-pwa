@@ -80,8 +80,7 @@ async function gruppeAbschliessen(seite: Page, gruppe: string): Promise<[string,
   // die kurze Soll-Grenze gilt für noch nicht gebaute Schritte. Deshalb hier die Seitenanker-Grenze statt SOLL_TIMEOUT_MS.
   await seite.locator(`[data-testid="group-close-button-${gruppe}"]`).click({ timeout: ANCHOR_TIMEOUT_MS });
   const dialog = seite.getByTestId('group-close-dialog');
-  // Gebauter Schritt: erstes Warten nach dem Klick mit Ladegrenze statt Soll-Grenze (3 s sind für noch nicht gebaute Schritte; CI-Läufe sind zeitweise langsam, PR #616).
-  await expect(dialog, `Dialog „Gruppe ${gruppe} abschließen“ (kein Gleichstand)`).toBeVisible({ timeout: ANCHOR_TIMEOUT_MS });
+  await expect(dialog, `Dialog „Gruppe ${gruppe} abschließen“ (kein Gleichstand)`).toBeVisible({ timeout: SOLL_TIMEOUT_MS });
   const namen = await dialog.getByTestId('group-close-ranking').locator('li').evaluateAll((els) =>
     els.map((li) => (li.children[1]?.firstChild?.textContent ?? '').trim()));
   const ids = new Map((await fetchTurniertagTeams()).map((t) => [t.name, t.id]));

@@ -79,9 +79,9 @@ async function plaetze(seite: Page): Promise<string[]> {
 /** Endstand in Ollis App: Reiter Tabellen → „Endstand“. */
 async function endstandInDerApp(seite: Page): Promise<void> {
   await openTurniertagPath(seite, '/standings');
-  // Gebauter Schritt: erstes Warten nach der Navigation (Klick) mit Ladegrenze statt Soll-Grenze (3 s sind für noch nicht gebaute Schritte; CI-Läufe sind zeitweise langsam, PR #616).
+  // Ladegrenze statt Soll-Grenze, Regel bei ANCHOR_TIMEOUT_MS (shared.ts).
   await seite.getByTestId('tabellen-view-final').click({ timeout: ANCHOR_TIMEOUT_MS });
-  // Gebauter Schritt: erstes Warten nach dem Klick mit Ladegrenze statt Soll-Grenze (3 s sind für noch nicht gebaute Schritte; CI-Läufe sind zeitweise langsam, PR #616).
+  // Ladegrenze statt Soll-Grenze, Regel bei ANCHOR_TIMEOUT_MS (shared.ts).
   await expect(seite.getByTestId('final-standings'), 'Endstand in der App').toHaveAttribute('data-state', 'stored', { timeout: ANCHOR_TIMEOUT_MS });
 }
 
