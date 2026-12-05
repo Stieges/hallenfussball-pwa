@@ -186,9 +186,9 @@ describe('@GS-010 Bestand: im Quell-CSS steht nur die benannte Ausnahme (Messsch
     }
   }
 
-  // Die Quelldateien von Tailwind (Eintrittsdatei, Namensliste) enthalten Direktiven (`@custom-variant … (&:where(…))`, `@theme`),
+  // Die Quelldateien von Tailwind (Eintrittsdatei, Namensliste, die Eintrittsdatei der Prüfseite unter src/dev) enthalten Direktiven (`@custom-variant … (&:where(…))`, `@theme`),
   // die der Bau übersetzt; ausgeliefert wird nur die Ausgabe, und die prüft `check-css-bundle` auf dist (siehe Gegenprobe unten).
-  const TAILWIND_QUELLE = /(^|[\\/])tailwind[^\\/]*\.css$/;
+  const TAILWIND_QUELLE = /(^|[\\/])(tailwind[^\\/]*|pruefseite)\.css$/;
 
   it('@GS-010 alle Stilbögen unter src haben außer text-wrap in ScoreboardDesktop keinen Treffer der Sperrliste', () => {
     const treffer: string[] = [];

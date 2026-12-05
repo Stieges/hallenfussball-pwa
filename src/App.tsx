@@ -43,6 +43,14 @@ import { WizardOpeningNotice, WizardOfflineHint } from './screens/WizardOpeningN
 import { useWizardTournament } from './hooks/useWizardTournament';
 import { HelperStartGate } from './features/helpers/components/HelperStartGate'; // A-17c: Wiedereinstieg @HE-096
 
+// Prüfseite „Gestaltung“ (Tailwind-Paket Schritt 3): gibt es nur im Entwicklungs-Build; im Produktions-Bau entfällt der Import samt Block
+const GestaltungPruefseite = import.meta.env.DEV
+  ? lazyWithRetry(
+    () => import('./dev/gestaltung/GestaltungPruefseite').then(m => ({ default: m.GestaltungPruefseite })),
+    'GestaltungPruefseite'
+  )
+  : null;
+
 // Lazy load screens for better initial load performance
 const DashboardScreen = lazyWithRetry(
   () => import('./screens/DashboardScreen').then(m => ({ default: m.DashboardScreen })),
@@ -136,7 +144,7 @@ const ScreenLoader = () => {
   );
 };
 
-type ScreenType = 'dashboard' | 'create' | 'view' | 'live' | 'login' | 'register' | 'profile' | 'settings' | 'invite' | 'join' | 'helper-chooser' | 'impressum' | 'datenschutz' | 'monitor-display' | 'auth-callback' | 'auth-confirm' | 'set-password' | 'not-found';
+type ScreenType = 'dashboard' | 'create' | 'view' | 'live' | 'login' | 'register' | 'profile' | 'settings' | 'invite' | 'join' | 'helper-chooser' | 'impressum' | 'datenschutz' | 'monitor-display' | 'auth-callback' | 'auth-confirm' | 'set-password' | 'gestaltung' | 'not-found';
 
 function AppContent() {
   const { t } = useTranslation('common');
@@ -374,6 +382,8 @@ function AppContent() {
       setScreen('login');
     } else if (matchedRoute?.name === 'setPassword') {
       setScreen('set-password');
+    } else if (matchedRoute?.name === 'gestaltungPruefseite') {
+      setScreen('gestaltung'); // nur im Entwicklungs-Build registriert (DEV_ONLY_ROUTES)
     } else if (matchedRoute?.name === 'impressum') {
       setScreen('impressum');
     } else if (matchedRoute?.name === 'datenschutz') {
@@ -397,7 +407,7 @@ function AppContent() {
   // Don't block public/display screens with global loading state
   // These screens have their own data loading logic
   // IMPORTANT: Use URL-based detection (defined above) to avoid timing issues with state
-  const isPublicScreenByPath = isMonitorDisplayPath || isPublicLivePath || route?.name === 'join' || route?.name === 'helperChooser' || route?.name === 'invite' || location.pathname === '/test-live';
+  const isPublicScreenByPath = isMonitorDisplayPath || isPublicLivePath || route?.name === 'join' || route?.name === 'helperChooser' || route?.name === 'invite' || route?.name === 'gestaltungPruefseite' || location.pathname === '/test-live';
 
   // Auth screens should not be blocked by tournament loading
   const isAuthScreen = ['login', 'register', 'auth-callback', 'auth-confirm', 'set-password'].includes(screen);
@@ -505,6 +515,8 @@ function AppContent() {
         {screen === 'auth-confirm' && <AuthConfirmPage />}
 
         {screen === 'set-password' && <SetPasswordScreen />}
+
+        {screen === 'gestaltung' && GestaltungPruefseite && <GestaltungPruefseite />}
 
         {screen === 'profile' && (
           <AuthGuard

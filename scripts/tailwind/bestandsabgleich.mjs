@@ -12,7 +12,7 @@
 // in Vorlagen mit `${…}` und in Konstanten (Hinweis: die Schnittmenge ist eine Untergrenze). Regeln in CSS-Modulen
 // (`*.module.css`) zählen nicht: ihre Klassennamen werden beim Bau umbenannt und können nicht zusammenfallen.
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { dirname, join, relative } from 'node:path'
+import { basename, dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ERLAUBT_STANDARD = join(dirname(fileURLToPath(import.meta.url)), 'bestandsabgleich-erlaubt.json')
@@ -55,12 +55,18 @@ export function literaleKlassen(text) {
   return tokens
 }
 
-function* dateien(ordner, endungen) {
+/**
+ * Dateien einer Endung unter `ordner`. Der Ordner `dev` auf oberster Ebene von `src` (Prüfseite „Gestaltung“, Plan Schritt 3) zählt nicht
+ * zum Bestand: er gehört nicht in den ausgelieferten Bau und trägt Tailwind-Klassen mit Absicht (eigene Eintrittsdatei, Haupt-Eintritt schließt ihn aus).
+ */
+function* dateien(ordner, endungen, oberste = true) {
   const liste = Array.isArray(endungen) ? endungen : [endungen]
   for (const eintrag of readdirSync(ordner, { withFileTypes: true })) {
     const pfad = join(ordner, eintrag.name)
-    if (eintrag.isDirectory()) yield* dateien(pfad, liste)
-    else if (liste.some((e) => eintrag.name.endsWith(e))) yield pfad
+    if (eintrag.isDirectory()) {
+      if (oberste && eintrag.name === 'dev' && basename(ordner) === 'src') continue
+      yield* dateien(pfad, liste, false)
+    } else if (liste.some((e) => eintrag.name.endsWith(e))) yield pfad
   }
 }
 
