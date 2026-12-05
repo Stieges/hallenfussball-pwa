@@ -39,8 +39,8 @@ const rechte = vi.hoisted(() => ({ aktiv: new Set<string>() }));
 vi.mock('../../auth/hooks/useCan', () => ({ useCan: (recht: string) => rechte.aktiv.has(recht) }));
 
 vi.mock('../../../components/live-cockpit', () => ({
-  LiveCockpit: (props: { currentMatch?: { id: string } | null; upcomingMatches?: { id: string }[]; onLoadNextMatch?: () => void; istLeitung?: boolean; onKorrigieren?: (matchId: string) => void; endstandSteht?: boolean }) => (
-    <div data-testid="cockpit-stub" data-zeigt={props.currentMatch?.id ?? ''} data-naechstes={props.upcomingMatches?.[0]?.id ?? ''} data-leitung={String(props.istLeitung ?? false)} data-korrigieren={String(props.onKorrigieren !== undefined)} data-endstand-steht={String(props.endstandSteht)}>
+  LiveCockpit: (props: { currentMatch?: { id: string } | null; upcomingMatches?: { id: string }[]; onLoadNextMatch?: () => void; istLeitung?: boolean; onKorrigieren?: (matchId: string) => void; endstandSteht?: boolean; folgespielAmFeld?: boolean }) => (
+    <div data-testid="cockpit-stub" data-zeigt={props.currentMatch?.id ?? ''} data-naechstes={props.upcomingMatches?.[0]?.id ?? ''} data-leitung={String(props.istLeitung ?? false)} data-korrigieren={String(props.onKorrigieren !== undefined)} data-endstand-steht={String(props.endstandSteht)} data-folgespiel={String(props.folgespielAmFeld)}>
       <button type="button" data-testid="weiter" onClick={() => { props.onLoadNextMatch?.(); }}>Weiter</button>
       <button type="button" data-testid="korrigieren" onClick={() => { props.onKorrigieren?.(props.currentMatch?.id ?? ''); }}>Korrigieren</button>
     </div>
@@ -126,6 +126,7 @@ function zeige(abpfiffVor: number | null, initialMatchId?: string) {
   );
 }
 const endstandSteht = (): string | null => screen.getByTestId('cockpit-stub').getAttribute('data-endstand-steht');
+const folgespiel = (): string | null => screen.getByTestId('cockpit-stub').getAttribute('data-folgespiel');
 
 describe('ManagementTab – Endstand nach dem Abpfiff von selbst (B-10a)', () => {
   beforeEach(() => {
@@ -169,6 +170,25 @@ describe('ManagementTab – Endstand nach dem Abpfiff von selbst (B-10a)', () =>
     );
     expect(zeigt()).toBe('m11');
     expect(endstandSteht()).toBe('false');
+  });
+
+  it('@SL-075 Z. 1 Spiel 11 steht im Endstand, das nächste Spiel 12 desselben Felds ist noch nicht angepfiffen: das Cockpit bekommt „kein Folgespiel“ (Taste bleibt)', () => {
+    zeige(5_000);
+    expect(zeigt()).toBe('m11');
+    expect(folgespiel()).toBe('false');
+  });
+
+  it('@SL-075 Z. 1 / @AP-015 der Anpfiff von Spiel 12 kommt von einem anderen Gerät an, während Spiel 11 im Endstand steht: das Cockpit bekommt „Folgespiel am Feld“', () => {
+    const { rerender } = zeige(5_000, 'm11');
+    expect(folgespiel()).toBe('false');
+    mockLiveMatches = new Map(mockLiveMatches).set('m12', { id: 'm12', status: 'RUNNING' } as unknown as LiveMatch);
+    rerender(
+      <MatchEngineContext.Provider value={engineKontext(5_000)}>
+        <ManagementTab tournament={tournament} schedule={schedule} onTournamentUpdate={vi.fn()} onLocalTournamentUpdate={vi.fn()} initialMatchId="m11" />
+      </MatchEngineContext.Provider>,
+    );
+    expect(zeigt()).toBe('m11');
+    expect(folgespiel()).toBe('true');
   });
 
   it('@SL-049 nach den 30 Sekunden zeigt das Cockpit von selbst Spiel 12', () => {
