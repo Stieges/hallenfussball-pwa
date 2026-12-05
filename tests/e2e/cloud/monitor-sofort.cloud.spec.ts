@@ -53,6 +53,37 @@ async function spurAufzeichnen(page: Page, name: string, selector: string, attr:
   }, { name, selector, attr });
 }
 
+interface Einblendung { t: number; stand: string; weg: number | null }
+
+/**
+ * Zeichnet jede Tor-Einblendung („TOR!“) im Browser auf: Zeitpunkt des Erscheinens, `aria-label` des Heim-Stands in
+ * genau diesem Moment und Zeitpunkt des Verschwindens. Muss VOR dem Tipp starten – die Einblendung steht nur 2 s im DOM
+ * (`GoalAnimation`), ein Nachsehen nach dem Tipp verpasst sie auf einem langsamen Runner (Befund C-WACKLER-MONITOR-SOFORT-TOR).
+ */
+async function einblendungAufzeichnen(page: Page, name: string): Promise<void> {
+  await page.evaluate((name) => {
+    const w = window as unknown as Record<string, Einblendung[]>;
+    const liste: Einblendung[] = [];
+    w[name] = liste;
+    const da = (): boolean => (document.body.textContent ?? '').includes('TOR!');
+    let sichtbar = da();
+    new MutationObserver(() => {
+      const jetzt = da();
+      if (jetzt === sichtbar) { return; }
+      sichtbar = jetzt;
+      if (jetzt) {
+        liste.push({ t: Date.now(), stand: document.querySelector('[data-position="home"]')?.getAttribute('aria-label') ?? '', weg: null });
+      } else if (liste.length > 0) {
+        liste[liste.length - 1].weg = Date.now();
+      }
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+  }, name);
+}
+
+async function einblendungen(page: Page, name: string): Promise<Einblendung[]> {
+  return page.evaluate((n) => (window as unknown as Record<string, Einblendung[]>)[n], name);
+}
+
 async function spur(page: Page, name: string): Promise<Spur[]> {
   return page.evaluate((n) => (window as unknown as Record<string, Spur[]>)[n], name);
 }
@@ -101,6 +132,10 @@ async function anonymerMonitor(context: BrowserContext, tournamentId: string, mo
 }
 
 test.describe('R5 Sofort-Kanal: Monitor ohne Anmeldung folgt dem Cockpit', () => {
+  // Jeder Test verbraucht den Seed seines Engine-Cups (`expectSeededEngineMatch` prüft ihn als Erstes); eine Wiederholung
+  // scheitert deshalb immer sofort an „Seed verbraucht“ und sagt nichts aus. Ein ehrlicher Versuch statt drei roter.
+  test.describe.configure({ retries: 0 });
+
   // Playwright verlangt syntaktisch ein Destrukturierungs-Muster als erstes Argument.
   // eslint-disable-next-line no-empty-pattern
   test.beforeEach(async ({}, testInfo) => {
@@ -121,10 +156,21 @@ test.describe('R5 Sofort-Kanal: Monitor ohne Anmeldung folgt dem Cockpit', () =>
       await expect(monitor.locator('[data-position="home"]')).toHaveAttribute('aria-label', 'Heim: 1');
 
       // @ZM-083: ein Tor – der Feld-Monitor (Live-Folie) blendet ein und zeigt zugleich 2, der Eingang blendet ein.
+      // Die Einblendung steht nur 2 s im DOM: Aufzeichnung läuft VOR dem Tipp, geprüft wird danach (nicht „jetzt sichtbar“).
+      await spurAufzeichnen(olli.page, '__cockpitTor', '[data-testid="scoreboard-box-links"]', null);
+      await einblendungAufzeichnen(monitor, '__torMonitor');
+      await einblendungAufzeichnen(eingang, '__torEingang');
       await enterGoal(olli.page, 'home');
       await expect(monitor.locator('[data-position="home"]')).toHaveAttribute('aria-label', 'Heim: 2', { timeout: FRIST_MS + 500 });
-      await expect(monitor.getByText('TOR!')).toBeVisible({ timeout: 1_000 });
-      await expect(eingang.getByText('TOR!')).toBeVisible({ timeout: FRIST_MS + 500 });
+      await expect.poll(async () => (await einblendungen(monitor, '__torMonitor')).length, { message: 'Feld-Monitor blendet das Tor ein', timeout: 10_000 }).toBeGreaterThan(0);
+      await expect.poll(async () => (await einblendungen(eingang, '__torEingang')).length, { message: 'Eingang blendet das Tor ein', timeout: 10_000 }).toBeGreaterThan(0);
+      const tor = erstes(await spur(olli.page, '__cockpitTor'), '2');
+      expect(tor, 'Cockpit zeigt den neuen Stand 2').toBeDefined();
+      const amFeld = (await einblendungen(monitor, '__torMonitor'))[0];
+      const amEingang = (await einblendungen(eingang, '__torEingang'))[0];
+      expect(amFeld.t - (tor ?? 0), `Feld-Monitor: Einblendung innerhalb ${FRIST_MS} ms`).toBeLessThanOrEqual(FRIST_MS);
+      expect(amFeld.stand, 'Feld-Monitor: im Moment der Einblendung steht schon der neue Stand').toBe('Heim: 2');
+      expect(amEingang.t - (tor ?? 0), `Eingang: Einblendung innerhalb ${FRIST_MS} ms`).toBeLessThanOrEqual(FRIST_MS);
       await expect(monitor.getByText('TOR!')).toBeHidden({ timeout: 6_000 });
       await expect(monitor.locator('[data-position="home"]')).toHaveAttribute('aria-label', 'Heim: 2');
 
