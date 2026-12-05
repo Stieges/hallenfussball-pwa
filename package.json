@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "postbuild": "node scripts/check-pdf-font-precache.cjs && node scripts/check-external-hosts.mjs && node scripts/check-css-bundle.mjs dist && node scripts/tailwind/bestandsabgleich.mjs dist",
+    "postbuild": "node scripts/check-pdf-font-precache.cjs && node scripts/check-external-hosts.mjs && node scripts/check-css-bundle.mjs dist && node scripts/tailwind/bestandsabgleich.mjs dist && node scripts/check-dist-ohne-pruefseite.mjs dist",
     "check:css-bundle": "node scripts/check-css-bundle.mjs dist",
     "preview": "vite preview",
     "test:sw-precache": "rm -rf dist-swcheck && VITE_SUPABASE_URL= VITE_SUPABASE_ANON_KEY= vite build --outDir dist-swcheck && node scripts/check-sw-precache.mjs dist-swcheck",
@@ -91,6 +91,7 @@
     "@vitejs/plugin-react": "^6.1.1",
     "@vitest/coverage-v8": "^5.0.1",
     "eslint": "^10.11.0",
+    "eslint-plugin-better-tailwindcss": "4.11.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.7",
     "fake-indexeddb": "^6.2.5",

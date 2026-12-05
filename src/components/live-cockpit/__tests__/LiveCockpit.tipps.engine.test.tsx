@@ -10,6 +10,7 @@ import { initRealDeI18n } from '../../../test/realDeI18n';
 import { Harness } from './engineHarness';
 import { anpfiff, eintraegeImLog, warteSperre } from './engineHarnessSupport';
 import { T0 } from './enginePhaseFixture';
+import { LocalMatchStore } from '../../../core/match/client';
 
 vi.unmock('i18next');
 vi.unmock('react-i18next');
@@ -62,7 +63,10 @@ describe('@SL-124 Ein Eintrag braucht nur wenige Tipps', () => {
     render(<Harness />); await anpfiff(u);
     await waitFor(() => expect(screen.getByTestId('scoreboard-state')).toHaveTextContent('Live'));
     if (name.startsWith('das Zurücknehmen')) {
-      await u.click(screen.getByTestId('foul-button-away')); zu(2_000); // Vorbereitung, zählt nicht
+      await u.click(screen.getByTestId('foul-button-away'));
+      // Erst wenn das Foul in der Engine angekommen ist, darf Rückgängig es treffen (sonst trifft es den Anpfiff; Befund C-TIPPS-ENGINE-WACKELT)
+      await waitFor(() => expect(wirksam(eintraegeImLog(), 'FOUL')).toHaveLength(1));
+      zu(2_000); // Vorbereitung, zählt nicht
     }
     let tipps = 0;
     await ablauf(async (el) => { tipps += 1; await u.click(el); });
@@ -87,6 +91,7 @@ describe('Rückgängig über die Leiste (@SL-066, @SL-038, @SL-109)', () => {
     render(<Harness />); await anpfiff(u);
     await waitFor(() => expect(screen.getByTestId('scoreboard-state')).toHaveTextContent('Live'));
     await u.click(screen.getByTestId('goal-button-home')); await warteSperre(); await u.keyboard('{Escape}');
+    await waitFor(() => expect(screen.getByTestId('scoreboard-score')).toHaveTextContent('1:0')); // das Tor ist in der Engine, bevor Rückgängig es treffen soll
     await u.click(screen.getByTestId('match-pause-button'));
     zu(2_000);
     await u.click(screen.getByTestId('match-undo-button'));
@@ -99,6 +104,7 @@ describe('Rückgängig über die Leiste (@SL-066, @SL-038, @SL-109)', () => {
     render(<Harness />); await anpfiff(u);
     await waitFor(() => expect(screen.getByTestId('scoreboard-state')).toHaveTextContent('Live'));
     await u.click(screen.getByTestId('goal-button-home')); await warteSperre(); await u.keyboard('{Escape}');
+    await waitFor(() => expect(screen.getByTestId('scoreboard-score')).toHaveTextContent('1:0')); // das Tor ist in der Engine, bevor Rückgängig es treffen soll
     zu(2_000);
     await u.click(screen.getByTestId('match-undo-button'));
     await waitFor(() => expect(screen.getByTestId('scoreboard-score')).toHaveTextContent('0:0'));
@@ -127,6 +133,9 @@ describe('Rückgängig über die Leiste (@SL-066, @SL-038, @SL-109)', () => {
       await waitFor(() => expect(screen.getByTestId('scoreboard-state')).toHaveTextContent('Live'));
       zu(5_000);
       await u.click(screen.getByTestId('foul-button-away'));
+      // Rückgängig trifft nur das Foul, wenn es in der Engine angekommen ist: auf Ereignis und Anzeige warten, nicht auf eine Zeitannahme
+      await waitFor(() => expect(wirksam(eintraegeImLog(), 'FOUL')).toHaveLength(1));
+      await waitFor(() => expect(screen.getByTestId('team-fouls-away')).toHaveTextContent('Foul · 1'));
       zu(20_000);
       await u.click(screen.getByTestId('match-undo-button'));
       await waitFor(() => expect(screen.getByTestId('team-fouls-away')).toHaveTextContent('Foul · 0'));
@@ -190,5 +199,40 @@ describe('Rückgängig über die Leiste (@SL-066, @SL-038, @SL-109)', () => {
       expect(screen.getByTestId('scoreboard-state')).toHaveTextContent('Halbzeit');
       expect(screen.getByTestId('match-wiederanpfiff-button')).toBeInTheDocument();
     });
+  });
+});
+
+describe('Rückgängig vor der Speicherung des Eintrags (Befund C-COCKPIT-RUECKGAENGIG-VOR-SPEICHERUNG, @SL-066, @SL-067)', () => {
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  /** Verzögert nur das Speichern von Fouls; alles andere läuft wie im Cockpit. */
+  const foulSpaetSpeichern = (ms: number): void => {
+    for (const name of ['addPending', 'addConfirmedLocal', 'addPendingBatch', 'addConfirmedLocalBatch'] as const) {
+      const original = LocalMatchStore.prototype[name] as (...args: unknown[]) => Promise<void>;
+      vi.spyOn(LocalMatchStore.prototype, name).mockImplementation(async function (this: LocalMatchStore, ...args: unknown[]) {
+        const eintraege = [args[2]].flat() as { type?: string }[];
+        if (eintraege.some((e) => e.type === 'FOUL')) { await new Promise((r) => setTimeout(r, ms)); }
+        return original.apply(this, args);
+      });
+    }
+  };
+
+  // Soll: das eben getippte Foul wird zurückgenommen, der Anpfiff bleibt. Ist-Zustand (Befund): Rückgängig bestimmt sein Ziel aus der
+  // Anzeige, bevor das Foul gespeichert ist, und nimmt den Anpfiff zurück (Log: MATCH_START, RETRACT, FOUL). Rot bis zur Reparatur des Befunds.
+  it.fails('@SL-067 Foul wird mit Verzögerung gespeichert, sofort Rückgängig → das Foul wird zurückgenommen, das Spiel läuft weiter (rot bis C-COCKPIT-RUECKGAENGIG-VOR-SPEICHERUNG)', async () => {
+    foulSpaetSpeichern(300);
+    const u = userEvent.setup();
+    render(<Harness />); await anpfiff(u);
+    await waitFor(() => expect(screen.getByTestId('scoreboard-state')).toHaveTextContent('Live'));
+    zu(5_000);
+    await u.click(screen.getByTestId('foul-button-away'));
+    zu(20_000);
+    await u.click(screen.getByTestId('match-undo-button'));
+    await waitFor(() => expect(wirksam(eintraegeImLog(), 'FOUL')).toHaveLength(1), { timeout: 3000 });
+    await new Promise((r) => setTimeout(r, 300));
+    const retracts = wirksam(eintraegeImLog(), 'RETRACT');
+    expect(retracts).toHaveLength(1);
+    expect(eintraegeImLog().find((e) => e.id === (retracts[0] as { targetId?: string }).targetId)?.type).toBe('FOUL');
+    expect(screen.getByTestId('scoreboard-state')).toHaveTextContent('Live');
   });
 });

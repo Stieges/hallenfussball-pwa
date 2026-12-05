@@ -30,6 +30,11 @@ export interface LiveCockpitLeisteProps extends LiveCockpitFarbenProps {
    * ist das Spiel quittiert (`false`, @SL-075 Z. 1, @SL-162). Ohne Angabe wird nie angeboten (im Zweifel zu, Review #422 🟢 b).
    */
   endstandSteht?: boolean;
+  /**
+   * Auf demselben Feld ist ein anderes Spiel angepfiffen (läuft, pausiert oder nach diesem angepfiffen und beendet, `folgespielAmFeld`): dann entfällt
+   * „Spiel fortsetzen“ (@SL-075 Z. 1, @AP-015); verspätete Meldungen parkt der Server in der Klärungsliste (@SL-146). Ohne Angabe: kein Folgespiel bekannt.
+   */
+  folgespielAmFeld?: boolean;
   /** B-12 (@SL-174): „Nicht angetreten“ unter „Mehr“ (nur Turnierleitung, vor dem Anpfiff); öffnet den Dialog der Verwaltung */
   onNichtAngetreten?(matchId: string): void;
   /**
