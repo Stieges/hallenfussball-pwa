@@ -16,6 +16,8 @@ const path = require('path');
 
 const PFAD_GLOBAL = path.join(__dirname, '..', 'src', 'styles', 'global.css');
 const PFAD_AUSGABE = path.join(__dirname, '..', 'src', 'styles', 'tailwind-names.generated.css');
+/** Klassenliste für die Prüfseite „Gestaltung“ (Plan Schritt 3): jede Token-Klasse als ganze Zeichenkette, damit der Klassen-Scan sie findet. */
+const PFAD_AUSGABE_KLASSEN = path.join(__dirname, '..', 'src', 'dev', 'gestaltung', 'tokenKlassen.generated.ts');
 
 /**
  * Welche Variablen der globalen Stildatei welchen Namensraum von Tailwind bekommen (Präfix der Variable → Präfix des Themas).
@@ -104,6 +106,35 @@ function erzeugeNamen(globalCss) {
   return teile.join('\n');
 }
 
+/** Klassenlisten je Gruppe: `[Gruppenname, Variablen-Präfix, Klassenname aus dem Namen]` in der Reihenfolge der Prüfseite. */
+const KLASSEN_GRUPPEN = [
+  ['farben', '--color-', (n) => `bg-${n}`],
+  ['abstaende', '--spacing-', (n) => `p-${n}`],
+  ['radien', '--border-radius-', (n) => `rounded-${n}`],
+  ['schatten', SCHATTEN_VORPRAEFIX, (n) => `shadow-${SCHATTEN_KLASSENNAMEN[n] ?? n}`],
+  ['schriftgroessen', '--font-size-', (n) => `text-${n}`],
+  ['schriftgewichte', '--font-weight-', (n) => `font-${n}`],
+  ['rahmenbreiten', RAHMEN_VORPRAEFIX, (n) => `border-w-${n}`],
+];
+
+/** Erzeugt den Text der Klassenliste (TypeScript) aus dem Text der globalen Stildatei; nur Namen, keine Werte. */
+function erzeugeKlassenListe(globalCss) {
+  const variablen = wurzelVariablen(globalCss);
+  const teile = [
+    '/*',
+    ' * ERZEUGT von scripts/generate-tailwind-names.cjs (npm run tokens:generate) – nicht von Hand ändern.',
+    ' * Alle Token-Klassen der Prüfseite „Gestaltung“ als ganze Zeichenketten (Tailwind findet nur ganze Klassen im Quelltext).',
+    ' */',
+    'export const TOKEN_KLASSEN = {',
+  ];
+  for (const [gruppe, vorpraefix, klasse] of KLASSEN_GRUPPEN) {
+    const klassen = variablen.filter((v) => v.startsWith(vorpraefix)).map((v) => `'${klasse(v.slice(vorpraefix.length))}'`);
+    teile.push(`  ${gruppe}: [${klassen.join(', ')}],`);
+  }
+  teile.push('} as const;', '');
+  return teile.join('\n');
+}
+
 /**
  * Gleichlauf-Prüfung (@GS-005): stimmt die Namensdatei mit der globalen Stildatei überein? Gibt die Unterschiede als Liste zurück
  * (leer = in Ordnung). Fehlt eine Variable in der Namensdatei oder steht dort ein Name, den die globale Stildatei nicht mehr hat,
@@ -124,19 +155,25 @@ function gleichlaufFehler(globalCss, namenText) {
 }
 
 function main() {
-  const text = erzeugeNamen(fs.readFileSync(PFAD_GLOBAL, 'utf8'));
+  const globalCss = fs.readFileSync(PFAD_GLOBAL, 'utf8');
+  const ausgaben = [[PFAD_AUSGABE, erzeugeNamen(globalCss)], [PFAD_AUSGABE_KLASSEN, erzeugeKlassenListe(globalCss)]];
   if (process.argv.includes('--check')) {
-    const vorhanden = fs.existsSync(PFAD_AUSGABE) ? fs.readFileSync(PFAD_AUSGABE, 'utf8') : '';
-    if (vorhanden !== text) {
-      process.stderr.write('Namensliste veraltet: `npm run tokens:generate` ausführen und die Datei einchecken.\n');
-      process.exit(1);
+    for (const [pfad, text] of ausgaben) {
+      const vorhanden = fs.existsSync(pfad) ? fs.readFileSync(pfad, 'utf8') : '';
+      if (vorhanden !== text) {
+        process.stderr.write(`Namensliste veraltet (${path.relative(process.cwd(), pfad)}): \`npm run tokens:generate\` ausführen und die Datei einchecken.\n`);
+        process.exit(1);
+      }
     }
     return;
   }
-  fs.writeFileSync(PFAD_AUSGABE, text);
-  process.stdout.write(`Namensliste geschrieben: ${path.relative(process.cwd(), PFAD_AUSGABE)}\n`);
+  for (const [pfad, text] of ausgaben) {
+    fs.mkdirSync(path.dirname(pfad), { recursive: true });
+    fs.writeFileSync(pfad, text);
+    process.stdout.write(`Namensliste geschrieben: ${path.relative(process.cwd(), pfad)}\n`);
+  }
 }
 
 if (require.main === module) {main();}
 
-module.exports = { erzeugeNamen, gleichlaufFehler, wurzelVariablen, NAMENSRAEUME, SCHATTEN_VORPRAEFIX, SCHATTEN_KLASSENNAMEN, RAHMEN_VORPRAEFIX, PFAD_AUSGABE };
+module.exports = { erzeugeNamen, erzeugeKlassenListe, gleichlaufFehler, wurzelVariablen, NAMENSRAEUME, SCHATTEN_VORPRAEFIX, SCHATTEN_KLASSENNAMEN, RAHMEN_VORPRAEFIX, PFAD_AUSGABE, PFAD_AUSGABE_KLASSEN };

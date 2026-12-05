@@ -50,6 +50,12 @@ describe('@GS-002 Bestandsabgleich als Sperre (Bau scheitert bei Überschneidung
     expect(r.fehler).toContain('A.tsx');
   });
 
+  it('@GS-002 Klassen der Prüfseite unter src/dev zählen nicht zum Bestand: dieselbe Klasse in src/dev bleibt grün (Exit 0), außerhalb rot (Plan Schritt 3)', () => {
+    const quelle = 'export const A = () => <div className="flex karte">x</div>;';
+    expect(lauf(FLEX, { 'dev/gestaltung/A.tsx': quelle }).exit).toBe(0);
+    expect(lauf(FLEX, { 'dev/gestaltung/A.tsx': quelle, 'B.tsx': quelle }).exit).toBe(1);
+  });
+
   it('@GS-002 eine Regel im Programmcode, deren Klasse Tailwind erzeugt, macht den Abgleich rot (Exit 1)', () => {
     const r = lauf(MD_HIDDEN, { 'Stile.tsx': 'export const S = () => <style>{`\n  @media (min-width: 769px) {\n    .md\\\\:hidden {\n      display: none !important;\n    }\n  }\n`}</style>;' });
     expect(r.exit).toBe(1);
@@ -141,9 +147,8 @@ describe('@GS-002 Bestandsabgleich als Sperre (Bau scheitert bei Überschneidung
     expect(paketPruefung).toBeGreaterThanOrEqual(0);
   });
 
-  it('@GS-002 die eingecheckte Erlaubt-Liste ist lesbar und jede Zeile hat eine Begründung', () => {
+  it('@GS-002 die eingecheckte Erlaubt-Liste ist lesbar und jede Zeile hat eine Begründung (seit Schritt 3 darf sie leer sein)', () => {
     const liste = lade();
-    expect(liste.length).toBeGreaterThan(0);
     for (const z of liste) expect(z.grund.trim().length).toBeGreaterThan(20);
   });
 });

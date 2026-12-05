@@ -18,6 +18,8 @@
 @source not "../**/__fixtures__";
 @source not "../test";
 @source not "../**/*.test.*";
+/* Die Prüfseite „Gestaltung“ (src/dev) hat eine eigene Eintrittsdatei; ihre Klassen gehören nicht ins Produktions-CSS (Plan Schritt 3). */
+@source not "../dev";
 
 /* Keine Standardskala: "initial" steht VOR jeder später eingebundenen Namensliste (sonst setzt es sie zurück). */
 @theme {
