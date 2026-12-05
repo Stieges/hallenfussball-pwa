@@ -2,7 +2,7 @@
  * useFortsetzen (LT-6): „Spiel fortsetzen“ nach dem Abpfiff – ob die Taste steht, das Blatt mit der Restzeit und das Senden.
  *
  * Die Taste steht nur, solange `fortsetzenMoeglich` gilt (30 Sekunden Endstand, nicht nach „Weiter“, Steuerrecht, Engine lässt es
- * zu; @SL-074, @SL-075, @SL-162). Endet das während das Blatt offen ist (30 Sekunden um, „Weiter“, Steuer verloren), schließt es
+ * zu, kein anderes Spiel des Felds angepfiffen; @SL-074, @SL-075, @SL-162). Endet das während das Blatt offen ist (30 Sekunden um, „Weiter“, Steuer verloren, Anpfiff des Folgespiels), schließt es
  * ohne Befehl – ein Fortsetzen nach der Frist schickt das Gerät nie. Gesendet wird ein REOPEN mit dem Uhrstand aus der
  * Restzeit; kommt es erst spät am Server an, legt der Server es zur Klärung (@SL-147, Migration 20261118_009).
  */
@@ -14,6 +14,8 @@ export interface FortsetzenArgs {
   engineView: PhaseView | null;
   kannSteuern: boolean;
   endstandSteht: boolean;
+  /** Auf demselben Feld ist ein anderes Spiel angepfiffen: die Taste entfällt (@SL-075 Z. 1, @AP-015). */
+  folgespielAmFeld?: boolean;
   /** REOPEN mit Uhrstand (absolute Spieluhr, ms); ID des Eintrags oder `null` bei Ablehnung. */
   reopen: (clockMs: number) => Promise<string | null>;
   melde: (stufe: 2 | 3, text: string) => void;
@@ -32,8 +34,8 @@ export interface Fortsetzen {
   bestaetige: (restSekunden: number) => void;
 }
 
-export function useFortsetzen({ engineView, kannSteuern, endstandSteht, reopen, melde, meldung }: FortsetzenArgs): Fortsetzen {
-  const moeglich = fortsetzenMoeglich(engineView, { kannSteuern, endstandSteht });
+export function useFortsetzen({ engineView, kannSteuern, endstandSteht, folgespielAmFeld, reopen, melde, meldung }: FortsetzenArgs): Fortsetzen {
+  const moeglich = fortsetzenMoeglich(engineView, { kannSteuern, endstandSteht, folgespielAmFeld });
   const [offen, setOffen] = useState(false);
   useEffect(() => { if (!moeglich) { setOffen(false); } }, [moeglich]);
 

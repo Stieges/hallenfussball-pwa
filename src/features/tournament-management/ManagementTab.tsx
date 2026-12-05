@@ -31,6 +31,7 @@ import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import { buildSideContext } from '../../components/schedule/matchSides';
 import { useFieldMatchSelection } from './hooks/useFieldMatchSelection';
 import { useEngineMatchInit } from './hooks/useEngineMatchInit';
+import { useFolgespielAmFeld } from './hooks/useFolgespielAmFeld';
 import { useCockpitKorrektur } from './hooks/useCockpitKorrektur';
 import { laeuftAufFeld, useCockpitFieldControl } from './hooks/useCockpitFieldControl';
 import { toMatchSummary } from './model/toMatchSummary';
@@ -132,6 +133,7 @@ export const ManagementTab: React.FC<ManagementTabProps> = ({
   );
   // B-49: Steuer je Feld – fremd gesteuertes Feld nur lesend, „Spielleitung übernehmen“, Halter in der Feldwahl (@FU-026, @FU-027, @HE-049)
   const feldLaeuft = useMemo(() => laeuftAufFeld(fieldMatches.map((m) => m.id), liveMatches, tournament.matches), [fieldMatches, liveMatches, tournament.matches]);
+  const folgespielAmFeld = useFolgespielAmFeld(currentMatchData?.id ?? null, fieldMatches, liveMatches, tournament.matches);
   const steuer = useCockpitFieldControl({
     tournamentId: tournament.id, feld, feldName: t('management.field', { number: feld }), canPlay, istLeitung, feldLaeuft, currentMatch,
   });
@@ -224,6 +226,7 @@ export const ManagementTab: React.FC<ManagementTabProps> = ({
             abgeschlossen={closed}
             onKorrigieren={korrektur.onKorrigieren}
             endstandSteht={currentMatch.id === gehaltenId} // LT-6: „Spiel fortsetzen“ nur, solange der Endstand steht (nicht nach „Weiter“)
+            folgespielAmFeld={folgespielAmFeld} // @SL-075 Z. 1: kein „Spiel fortsetzen“, sobald auf dem Feld ein anderes Spiel angepfiffen ist
             onNichtAngetreten={istLeitung ? (matchId) => { void forfeit.markForfeit(matchId); } : undefined}
             currentMatch={currentMatch}
             kasten={kasten}
