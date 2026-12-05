@@ -87,8 +87,8 @@ export function GestaltungPruefseite(): React.ReactElement | null {
 
       <Abschnitt titel="Reihenfolge der Stile">
         <div className="flex flex-wrap items-start gap-md">
-          <div data-testid="kasten-p-md" className="p-md bg-surface">p-md</div>
-          <div data-testid="kasten-p-md-modul" className={`p-md bg-surface ${modul.doppelweg}`}>p-md + Modul-Klasse (R1)</div>
+          <div data-testid="kasten-p-md" className="bg-surface p-md">p-md</div>
+          <div data-testid="kasten-p-md-modul" className={`bg-surface p-md ${modul.doppelweg}`}>p-md + Modul-Klasse (R1)</div>
           <button data-testid="kasten-fokus" type="button" className="min-h-(--touch-target-minimum) rounded-md bg-surface p-md">rounded-md (Tastaturfokus)</button>
           <div data-testid="kasten-flaeche" className="bg-surface p-md shadow-md">bg-surface shadow-md</div>
           <div
@@ -115,7 +115,7 @@ export function GestaltungPruefseite(): React.ReactElement | null {
       <Abschnitt titel="Schatten"><Muster klassen={TOKEN_KLASSEN.schatten} kasten={(k) => <div className={`${k} h-xxl w-xxl bg-surface`} />} /></Abschnitt>
       <Abschnitt titel="Schriftgrößen"><Muster klassen={TOKEN_KLASSEN.schriftgroessen} kasten={(k) => <span className={k}>Abc 123</span>} /></Abschnitt>
       <Abschnitt titel="Schriftgewichte"><Muster klassen={TOKEN_KLASSEN.schriftgewichte} kasten={(k) => <span className={k}>Abc 123</span>} /></Abschnitt>
-      <Abschnitt titel="Rahmenbreiten"><Muster klassen={TOKEN_KLASSEN.rahmenbreiten} kasten={(k) => <div className={`${k} border-solid h-xxl w-xxl`} />} /></Abschnitt>
+      <Abschnitt titel="Rahmenbreiten"><Muster klassen={TOKEN_KLASSEN.rahmenbreiten} kasten={(k) => <div className={`${k} h-xxl w-xxl border-solid`} />} /></Abschnitt>
     </main>
   );
 }
