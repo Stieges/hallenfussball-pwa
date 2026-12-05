@@ -108,10 +108,12 @@ describe('Rückgängig mit 1-s-Sperre (@SL-108, @SL-107)', () => {
     await starte(user);
     zu(180_000);
     await user.click(screen.getByTestId('foul-button-away'));
+    await waitFor(() => expect(screen.getByTestId('team-fouls-away')).toHaveTextContent('Foul · 1')); // auf den Zustand warten, nicht auf Zeit (C-TIPPS-ENGINE-WACKELT)
     zu(200_000);
     await user.click(screen.getByTestId('goal-button-home'));
     await warteSperre();
     await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.getByTestId('scoreboard-score')).toHaveTextContent('1:0'));
     zu(205_000);
   }
 
