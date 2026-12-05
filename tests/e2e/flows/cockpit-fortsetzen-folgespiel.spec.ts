@@ -63,8 +63,8 @@ test.describe('Cockpit: kein „Spiel fortsetzen“ nach dem Anpfiff des Folgesp
   test('@AP-015 Gegenbeispiel: Spiel 2 desselben Felds ist noch nicht angepfiffen → im Endstand steht „Spiel fortsetzen“', async ({ page, seedIndexedDB }, testInfo) => {
     await seedIndexedDB({ tournaments: [cup('scheduled')] });
     await endetVonSelbst(page);
-    await bild(page, 'folgespiel-nicht-angepfiffen', testInfo.project.name);
     await expect(page.getByTestId('match-continue-button')).toHaveText(/Spiel fortsetzen/);
+    await bild(page, 'folgespiel-nicht-angepfiffen', testInfo.project.name);
   });
 
   test('@SL-075 Z. 1 das nächste Spiel 2 auf demselben Feld ist schon angepfiffen, Spiel 1 vor 5 Sekunden beendet → kein „Spiel fortsetzen“, „Weiter“ bleibt', async ({ page, seedIndexedDB }, testInfo) => {
