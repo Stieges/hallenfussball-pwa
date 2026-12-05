@@ -29,7 +29,8 @@ beforeAll(async () => {
 
 function zeile(lng: 'de' | 'en', e: RejectedEntry, mitTeam = true): string {
   const d = describeEvent(e, mitTeam ? TEAMS : undefined, MATCH);
-  return i18n.t(`common:${d.key}`, { lng, what: d.values.typeKey, team: d.values.team, minute: d.values.minute });
+  const t = i18n.t.bind(i18n) as unknown as (key: string, options: Record<string, unknown>) => string;
+  return t(`common:${d.key}`, { lng, what: d.values.typeKey, team: d.values.team, minute: d.values.minute });
 }
 
 describe('@AE-022 Ablehnungstext bei Nachspielzeit (F-1)', () => {
