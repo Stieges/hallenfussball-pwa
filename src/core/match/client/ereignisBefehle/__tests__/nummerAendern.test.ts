@@ -143,8 +143,8 @@ describe('nummerAendern', () => {
     });
     // Team, Art, Minute und Dauer ändern gehört zu PR-22 (Bearbeiten-Schirm), dort kein Befehl in PR-11a.
     it.todo('@AE-075 Zeile „Team, Art oder Minute eines Tors der regulären Zeit ändern“ in der Verlängerung: gesperrt, Hinweis „über die Korrektur“ (PR-22, kein Befehl in PR-11a)');
-    it.todo('@AE-075 Zeile „Foul, Karte oder Zeitstrafe der regulären Zeit ändern“: Team, Art, Minute, Dauer gehen wie sonst (PR-22, kein Befehl in PR-11a)');
-    it.todo('@AE-075 Zeile „Tor der Verlängerung ändern“: Team, Art, Minute gehen wie sonst (PR-22, kein Befehl in PR-11a)');
+    it.todo('@AE-075 Zeile „ein Foul, eine Karte oder eine Zeitstrafe der regulären Zeit nachtragen oder ändern“, Teil „ändern“ (Team, Art, Minute, Dauer): geht wie sonst (PR-22, kein Befehl in PR-11a)');
+    it.todo('@AE-075 Zeile „ein Tor der Verlängerung nachtragen, ändern oder wiederherstellen“, Teil „ändern“ (Team, Art, Minute): geht wie sonst (PR-22, kein Befehl in PR-11a)');
   });
 
   it('ein unbekanntes Ziel, ein rückgängig gemachtes Ereignis und ein Anpfiff sind gesperrt, mit Grund', () => {
