@@ -14,7 +14,7 @@
 import { expect } from '@playwright/test';
 import { getLocalServiceRoleClient } from '../../helpers';
 import { E2E_TURNIERTAG_SHARE_CODE } from '../../testData';
-import { expectPageAnchor, fetchTurniertagBracket, findFinalByLabel, openTurniertagPath, SOLL_TIMEOUT_MS, vorbedingung } from './shared';
+import { ANCHOR_TIMEOUT_MS, expectPageAnchor, fetchTurniertagBracket, findFinalByLabel, openTurniertagPath, SOLL_TIMEOUT_MS, vorbedingung } from './shared';
 import { appendOwner, eventOf, regularResultEvents } from './playViaRpc';
 import type { StepContext, TurniertagStep } from './types';
 
@@ -75,7 +75,8 @@ async function nichtantritt({ anonPage, asRole }: StepContext): Promise<void> {
   // Soll-Wirkung sichtbar (B-12/B-15): 2:0 samt Wertungs-Vermerk auf der Zuschauer-Seite.
   await anonPage.goto(`/#/live/${E2E_TURNIERTAG_SHARE_CODE}`);
   const zeile = anonPage.locator('tr', { hasText: 'Spiel um Platz 3' }).first();
-  await expect(zeile, 'Zeile von Platz 3 auf der Zuschauer-Seite').toBeVisible({ timeout: SOLL_TIMEOUT_MS });
+  // Gebauter Schritt: erstes Warten nach der Navigation mit Ladegrenze statt Soll-Grenze (3 s sind für noch nicht gebaute Schritte; CI-Läufe sind zeitweise langsam, PR #616).
+  await expect(zeile, 'Zeile von Platz 3 auf der Zuschauer-Seite').toBeVisible({ timeout: ANCHOR_TIMEOUT_MS });
   await expect(zeile).toHaveText(/2\s*:\s*0/, { timeout: SOLL_TIMEOUT_MS });
   // Die Zuschauer-Seite schreibt „2:0 gewertet“ (@W2A-022: als Wertung gekennzeichnet, nicht als gespieltes Ergebnis).
   await expect(zeile, 'Wertungs-Vermerk (Nichtantritt/Wertung)').toHaveText(/gewertet|Wertung|Nichtantritt|kampflos/i, { timeout: SOLL_TIMEOUT_MS });

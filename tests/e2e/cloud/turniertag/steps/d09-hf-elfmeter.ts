@@ -9,7 +9,7 @@
  */
 import { expect } from '@playwright/test';
 import { E2E_TURNIERTAG_SHARE_CODE } from '../../testData';
-import { fetchTurniertagBracket, fetchTurniertagTeams, finalrundeLabelOf, findFinalByLabel, openSpielplanFinalrunde, SOLL_TIMEOUT_MS, vorbedingung } from './shared';
+import { ANCHOR_TIMEOUT_MS, fetchTurniertagBracket, fetchTurniertagTeams, finalrundeLabelOf, findFinalByLabel, openSpielplanFinalrunde, SOLL_TIMEOUT_MS, vorbedingung } from './shared';
 import { neuLaden } from '../../../helpers/neuLaden';
 import { appendOwner, eventOf, regularResultEvents } from './playViaRpc';
 import type { StepContext, TurniertagStep } from './types';
@@ -35,7 +35,8 @@ async function halbfinaleElfmeter({ anonPage }: StepContext): Promise<void> {
   // Strafstoßschießen entschieden (Ergebnis 1:1 plus Strafstoß-Vermerk in derselben Zeile).
   await anonPage.goto(`/#/live/${E2E_TURNIERTAG_SHARE_CODE}`);
   const zeile = anonPage.locator('tr', { hasText: 'Halbfinale 1' }).first();
-  await expect(zeile, 'Zeile von Halbfinale 1 auf der Zuschauer-Seite').toBeVisible({ timeout: SOLL_TIMEOUT_MS });
+  // Gebauter Schritt: erstes Warten nach der Navigation mit Ladegrenze statt Soll-Grenze (3 s sind für noch nicht gebaute Schritte; CI-Läufe sind zeitweise langsam, PR #616).
+  await expect(zeile, 'Zeile von Halbfinale 1 auf der Zuschauer-Seite').toBeVisible({ timeout: ANCHOR_TIMEOUT_MS });
   await expect(zeile).toHaveText(/1\s*:\s*1/, { timeout: SOLL_TIMEOUT_MS });
   await expect(zeile, 'Strafstoß-Ergebnis in Klammern, z. B. (4:3)').toHaveText(/\(\s*\d+\s*:\s*\d+\s*(i\. E\.\s*)?\)|Strafstoß/i, { timeout: SOLL_TIMEOUT_MS });
 }

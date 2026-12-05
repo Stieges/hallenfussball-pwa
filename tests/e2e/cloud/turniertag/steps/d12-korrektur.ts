@@ -11,7 +11,7 @@
  */
 import { expect } from '@playwright/test';
 import { fetchEngineRows, openCockpit } from '../../engineHelpers';
-import { expectPageAnchor, fetchTurniertagBracket, fetchTurniertagMatches, openTurniertagPath, SOLL_TIMEOUT_MS, TURNIERTAG_ID, vorbedingung } from './shared';
+import { ANCHOR_TIMEOUT_MS, expectPageAnchor, fetchTurniertagBracket, fetchTurniertagMatches, openTurniertagPath, TURNIERTAG_ID, vorbedingung } from './shared';
 import type { StepContext, TurniertagStep } from './types';
 
 async function korrekturImSpielplan({ asRole }: StepContext): Promise<void> {
@@ -72,9 +72,11 @@ async function korrekturImCockpit({ asRole }: StepContext): Promise<void> {
   const ownerPage = await asRole('owner');
   await openCockpit(ownerPage, TURNIERTAG_ID, spiel.id);
   await expectPageAnchor(ownerPage.locator('[data-testid="team-name-home"]'), 'Cockpit des Spiels');
-  await ownerPage.getByTestId('match-correct-button').click({ timeout: SOLL_TIMEOUT_MS });
+  // Gebauter Schritt: erstes Warten nach der Navigation (Klick) mit Ladegrenze statt Soll-Grenze (3 s sind für noch nicht gebaute Schritte; CI-Läufe sind zeitweise langsam, PR #616).
+  await ownerPage.getByTestId('match-correct-button').click({ timeout: ANCHOR_TIMEOUT_MS });
   const dialog = ownerPage.getByTestId('cockpit-korrektur-dialog');
-  await expect(dialog, 'die Korrektur öffnet sich').toBeVisible({ timeout: SOLL_TIMEOUT_MS });
+  // Gebauter Schritt: erstes Warten nach dem Klick mit Ladegrenze statt Soll-Grenze (3 s sind für noch nicht gebaute Schritte; CI-Läufe sind zeitweise langsam, PR #616).
+  await expect(dialog, 'die Korrektur öffnet sich').toBeVisible({ timeout: ANCHOR_TIMEOUT_MS });
   await expect(dialog, `Korrektur von Spiel ${spiel.match_number ?? '?'}`).toContainText(`Spiel ${spiel.match_number ?? '?'}`);
   // bisher: das geltende Ergebnis; neu: zwei Zahlenfelder, vorbelegt mit dem bisherigen Stand
   await expect(dialog, 'bisher').toContainText(`${spiel.score_a ?? ''}:${spiel.score_b ?? ''}`);
@@ -83,7 +85,8 @@ async function korrekturImCockpit({ asRole }: StepContext): Promise<void> {
   await ownerPage.getByTestId('cockpit-korrektur-home').fill(String((spiel.score_a ?? 0) + 1));
   await ownerPage.getByTestId('cockpit-korrektur-weiter').click();
   // ... und die Auswahl des Grunds (derselbe Schritt wie im Spielplan)
-  await expect(ownerPage.getByTestId('result-entry-reason'), 'Auswahl des Grunds').toBeVisible({ timeout: SOLL_TIMEOUT_MS });
+  // Gebauter Schritt: erstes Warten nach dem Klick mit Ladegrenze statt Soll-Grenze (3 s sind für noch nicht gebaute Schritte; CI-Läufe sind zeitweise langsam, PR #616).
+  await expect(ownerPage.getByTestId('result-entry-reason'), 'Auswahl des Grunds').toBeVisible({ timeout: ANCHOR_TIMEOUT_MS });
   await ownerPage.getByTestId('result-entry-cancel').click();
   expect((await fetchEngineRows(spiel.id)).filter((row) => row.type === 'CORRECTION').length, 'abgebrochen: keine Korrektur gespeichert').toBe(vorher);
 }

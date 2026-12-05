@@ -14,7 +14,7 @@ import { z } from 'zod';
 import { e2eUuid } from '../../e2eUuid';
 import { restAsRole } from '../../restAsRole';
 import { eventOf } from './playViaRpc';
-import { expectPageAnchor, expectSollMarker } from './shared';
+import { ANCHOR_TIMEOUT_MS, expectPageAnchor, expectSollMarker } from './shared';
 import type { StepContext, TurniertagStep } from './types';
 import { neuLaden } from '../../../helpers/neuLaden';
 
@@ -122,7 +122,8 @@ async function vorbelegungPrivat({ asRole }: StepContext): Promise<void> {
   await expectPageAnchor(seite.getByRole('button', { name: /Tabellenregeln/ }), 'Assistent, Abschnitt Tabellenregeln');
   await seite.getByRole('button', { name: /Tabellenregeln/ }).click();
   const kriterien = seite.getByRole('list', { name: 'Platzierungskriterien, sortierbar' }).getByRole('listitem');
-  await expect(kriterien, 'vier Kriterien').toHaveCount(4, { timeout: SOLL_TIMEOUT_MS });
+  // Gebauter Schritt: erstes Warten nach dem Klick mit Ladegrenze statt Soll-Grenze (3 s sind für noch nicht gebaute Schritte; CI-Läufe sind zeitweise langsam, PR #616).
+  await expect(kriterien, 'vier Kriterien').toHaveCount(4, { timeout: ANCHOR_TIMEOUT_MS });
   const namen = await kriterien.evaluateAll((els) => els.map((el) => (el.getAttribute('aria-label') ?? '').replace(/, Position.*$/, '')));
   expect(namen, 'Reihenfolge bei Punktgleichheit').toEqual(['Punkte', 'Direkter Vergleich', 'Tordifferenz', 'Erzielte Tore']);
   await expect(seite.getByRole('button', { name: 'Kriterium deaktivieren' }), 'alle vier sind aktiv').toHaveCount(4);
@@ -239,7 +240,8 @@ async function gruppeAbschliessen({ asRole }: StepContext): Promise<void> {
   await expect(seite.getByTestId('group-close-suggestion'), 'abgeschlossen: kein Vorschlag mehr').toHaveCount(0, { timeout: SOLL_TIMEOUT_MS });
   await openNikolausPath(seite, '/standings');
   await seite.getByText('Gesamtplatzierung', { exact: true }).first().click();
-  await expect(seite.getByTestId('group-state-all'), 'Zustand „abgeschlossen“').toHaveText('abgeschlossen', { timeout: SOLL_TIMEOUT_MS });
+  // Gebauter Schritt: erstes Warten nach dem Klick mit Ladegrenze statt Soll-Grenze (3 s sind für noch nicht gebaute Schritte; CI-Läufe sind zeitweise langsam, PR #616).
+  await expect(seite.getByTestId('group-state-all'), 'Zustand „abgeschlossen“').toHaveText('abgeschlossen', { timeout: ANCHOR_TIMEOUT_MS });
   await expect(seite.getByTestId('group-reopen-all')).toBeVisible();
   await expect(seite.getByTestId('tie-accept-withdraw'), 'nach dem Abschluss kein Zurücknehmen mehr (@W2A-070)').toHaveCount(0);
 }
