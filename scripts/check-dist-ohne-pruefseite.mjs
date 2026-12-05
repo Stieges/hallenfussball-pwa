@@ -2,7 +2,7 @@
 // Prüft, dass der Produktions-Bau (`dist`) nichts von der Prüfseite „Gestaltung“ (src/dev/gestaltung) enthält (Review PR 610, B2).
 // Die Seite gibt es nur im Entwicklungs-Build (DEV_ONLY_ROUTES, Import hinter import.meta.env.DEV); ein Chunk, eine Zeichenkette oder eine
 // Klasse der Seite im `dist` hieße: der Dev-Zweig wurde nicht entfernt. Aufruf: node scripts/check-dist-ohne-pruefseite.mjs <dist>
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
 /** Marken der Seite: Kennung im Quelltext, Klassen der Kästen, Name der erzeugten Liste, Adresse der Route, Name der Datei. */
@@ -33,8 +33,11 @@ export function pruefeDist(distDir) {
     // `stats.html` ist die Bündel-Auswertung von rollup-plugin-visualizer (liegt im dist): sie nennt auch den beim Bau wieder verworfenen Chunk der Seite,
     // ohne dass die Datei oder ihr Inhalt ausgeliefert wird. Geprüft werden Dateinamen (oben), Skript, Stilbogen, Seiten, Manifeste und Quellen der Source-Maps.
     if (datei === 'stats.html') continue
-    if (!/\.(?:js|css|html|json|map|webmanifest|txt)$/.test(pfad) || statSync(pfad).size > 20 * 1024 * 1024) continue
-    const text = readFileSync(pfad, 'utf8')
+    if (!/\.(?:js|css|html|json|map|webmanifest|txt)$/.test(pfad)) continue
+    // Einmal lesen und die Größe am Puffer prüfen (kein statSync vor dem Lesen: Dateisystem-Wettlauf, CodeQL js/file-system-race).
+    const puffer = readFileSync(pfad)
+    if (puffer.length > 20 * 1024 * 1024) continue
+    const text = puffer.toString('utf8')
     if (pfad.endsWith('.map')) {
       // Source-Maps tragen den Quelltext aller Module (sourcesContent), auch den Importsatz in App.tsx; geprüft werden nur die Quellen (sources).
       let quellen = []

@@ -16,11 +16,17 @@ import { dirname, join, relative, resolve } from 'node:path'
 import { compile } from '@tailwindcss/node'
 
 /**
- * Ausnahmen: nur mit Begründung. Jede Zeile `{ datei, befund }` (befund = Teil von Klasse oder Grund der Meldung).
+ * Ausnahmen: eng und mit Begründung. Jede Zeile `{ datei, klasse, grund }`: `klasse` ist die Fundstelle genau so, wie der Wächter sie meldet
+ * (Gleichheit, kein Teilstring), `grund` ist Pflicht (leer unterdrückt nichts). Eine Ausnahme ohne Treffer ist veraltet (`veralteteAusnahmen`,
+ * Test rot); die Anzahl ist im Test festgeschrieben, jede Erweiterung fällt im Diff auf.
  * Einzige Zeile: die Prüfseite „Gestaltung“ zeigt die Regel R1 mit Absicht an einem Kasten (p-md plus Modul-Klasse, Test in
  * scripts/tailwind/browser/reihenfolge.test.ts misst, dass die Modul-Klasse gewinnt); der Kasten ist der Beleg für R1 und nur im Entwicklungs-Build.
  */
-export const AUSNAHMEN = [{ datei: 'src/dev/gestaltung/GestaltungPruefseite.tsx', befund: 'p-md + modul.doppelweg' }]
+export const AUSNAHMEN = [{
+  datei: 'src/dev/gestaltung/GestaltungPruefseite.tsx',
+  klasse: 'p-md + modul.doppelweg',
+  grund: 'Kasten der Prüfseite, der Regel R1 (Doppelweg) vorführt; nur im Entwicklungs-Build',
+}]
 
 const BREAKPOINT_NAMEN = new Set(['sm', 'md', 'lg', 'xl', '2xl'])
 const PALETTE = 'slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose'
@@ -28,7 +34,7 @@ const PALETTE_MUSTER = new RegExp(`(?:^|-)(?:${PALETTE})-\\d{2,3}(?:$|/)`)
 const THEMEN_VARIANTEN = new Set(['theme-light', 'theme-dark', 'theme-hc'])
 const FARB_PRAEFIXE = ['bg', 'text', 'border', 'fill', 'stroke', 'outline', 'ring', 'decoration', 'accent', 'caret', 'divide', 'placeholder', 'from', 'via', 'to']
 /** Orte, an denen Klassen stehen dürfen (E-3). */
-export const ERLAUBTE_ORTE = /(?:^|\/)(?:ui\/atoms|ui\/molecules|layout|dev)\//
+export const ERLAUBTE_ORTE = /^src\/(?:components\/(?:ui\/(?:atoms|molecules)|layout)|dev)\//
 
 /** Teilt ein Token an `:` (nicht in `[]` oder `()`). Letztes Element ist die Utility. */
 export function teileToken(token) {
@@ -287,6 +293,24 @@ function istFarbKlasse(token, farben) {
 }
 
 /**
+ * Misst je Token, ob der (kumulative) Übersetzer eine Regel erzeugt: die Ausgabe wird länger. Wirft `build`, gilt das Token als „nicht erzeugt“
+ * und die Messung bleibt unverändert (sonst würde das nächste Token falsch gemessen, Review PR 611, H2).
+ */
+export function machErzeugtFuer(build, startLaenge) {
+  const erzeugt = new Map()
+  let laenge = startLaenge
+  return (token) => {
+    if (!erzeugt.has(token)) {
+      let neu = null
+      try { neu = build(token).length } catch { neu = null }
+      erzeugt.set(token, neu !== null && neu !== laenge)
+      if (neu !== null) laenge = neu
+    }
+    return erzeugt.get(token)
+  }
+}
+
+/**
  * Baut den Kontext: die Eintrittsdatei von Tailwind wird einmal übersetzt; `erzeugtFuer(tokens)` sagt je Token, ob Tailwind eine Regel erzeugt,
  * `eigenschaften(token)` liefert die Eigenschaften-Familien der Utility.
  */
@@ -297,17 +321,7 @@ export async function ladeKontext(wurzel) {
   const kompiliert = await uebersetze()
   const global = readFileSync(resolve(wurzel, 'src/styles/global.css'), 'utf8')
   // `build` des Übersetzers ist kumulativ (jede Klasse kommt zur Ausgabe hinzu): ein Token erzeugt eine Regel, wenn die Ausgabe wächst.
-  const erzeugt = new Map()
-  let laenge = kompiliert.build([]).length
-  const erzeugtFuer = (token) => {
-    if (!erzeugt.has(token)) {
-      let css = ''
-      try { css = kompiliert.build([token]) } catch { css = '' }
-      erzeugt.set(token, css.length !== laenge)
-      laenge = css.length
-    }
-    return erzeugt.get(token)
-  }
+  const erzeugtFuer = machErzeugtFuer((token) => kompiliert.build([token]), kompiliert.build([]).length)
   const eigenschaften = async (token) => {
     const frisch = await uebersetze()
     return eigenschaftenDerUtility(frisch.build([token]))
@@ -320,6 +334,22 @@ export async function ladeKontext(wurzel) {
  * [{ datei, zeile, klasse, grund }], ohne die in AUSNAHMEN geführten.
  */
 export async function scanneQuellen(quellen, ctx, ausnahmen = AUSNAHMEN) {
+  const befunde = await scanneRoh(quellen, ctx)
+  return befunde.filter((b) => !ausnahmen.some((a) => trifft(a, b)))
+}
+
+/** Eine Ausnahme trifft einen Befund: gleiche Datei, genau gleiche Klasse, Begründung vorhanden. */
+function trifft(a, b) {
+  return typeof a.grund === 'string' && a.grund.trim() !== '' && a.datei === b.datei && a.klasse === b.klasse
+}
+
+/** Ausnahmen, die am gegebenen Bestand keinen Befund unterdrücken (veraltet, oder ohne Begründung). */
+export async function veralteteAusnahmen(quellen, ctx, ausnahmen = AUSNAHMEN) {
+  const roh = await scanneRoh(quellen, ctx)
+  return ausnahmen.filter((a) => !roh.some((b) => trifft(a, b)))
+}
+
+async function scanneRoh(quellen, ctx) {
   const befunde = []
   const melde = (datei, zeile, klasse, grund) => befunde.push({ datei, zeile, klasse, grund })
   for (const { datei, text } of quellen) {
@@ -358,7 +388,7 @@ export async function scanneQuellen(quellen, ctx, ausnahmen = AUSNAHMEN) {
       }
     }
   }
-  return befunde.filter((b) => !ausnahmen.some((a) => a.datei === b.datei && `${b.klasse} ${b.grund}`.includes(a.befund)))
+  return befunde
 }
 
 /** CSS-Text des Stilbogens: aus den übergebenen Quellen (Tests) oder von der Platte. */

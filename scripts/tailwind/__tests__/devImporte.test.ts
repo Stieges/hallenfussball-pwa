@@ -6,10 +6,11 @@
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error -- ESM-Hilfsmodul ohne Typen
-import { pruefeDevImporte, sammleQuellenFuerDevImporte } from '../dev-importe.mjs';
+import { devImporte, pruefeDevImporte, sammleQuellenFuerDevImporte } from '../dev-importe.mjs';
 
 interface Quelle { datei: string; text: string }
 const pruefe = pruefeDevImporte as (q: Quelle[]) => string[];
+const zaehle = devImporte as (q: Quelle[]) => { datei: string; ziel: string }[];
 const sammle = sammleQuellenFuerDevImporte as (wurzel: string) => Quelle[];
 const WURZEL = resolve(__dirname, '..', '..', '..');
 
@@ -44,7 +45,17 @@ describe('src/dev wird nur im Entwicklungs-Zweig von App.tsx importiert (Review 
     expect(pruefe([{ datei: 'src/screens/X.tsx', text: "import { y } from '../core/dev/helfer';\n" }])).toEqual([]);
   });
 
+  it('beim Sammeln werden Tests und src/dev schon ausgelassen (Review PR 611, H7)', () => {
+    const quellen = sammle(WURZEL);
+    expect(quellen.length).toBeGreaterThan(100);
+    expect(quellen.filter((q) => /__tests__|\.test\.|^src\/dev\//.test(q.datei)).map((q) => q.datei)).toEqual([]);
+  });
+
+  it('Positiv-Kontrolle: im echten Bestand importiert genau src/App.tsx aus src/dev (genau einmal)', () => {
+    expect(zaehle(sammle(WURZEL)).map((x) => x.datei)).toEqual(['src/App.tsx']);
+  });
+
   it('am echten Bestand importiert außerhalb von src/dev nur der DEV-Zweig in App.tsx', () => {
     expect(pruefe(sammle(WURZEL))).toEqual([]);
-  }, 30_000);
+  });
 });

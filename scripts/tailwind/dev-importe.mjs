@@ -20,6 +20,19 @@ function loese(datei, ziel) {
   return normalize(join(dirname(datei), ziel)).replace(/\\/g, '/')
 }
 
+/** Alle Importe aus `src/dev` außerhalb von `src/dev` und Tests: [{ datei, ziel }] (Positiv-Kontrolle für den Bestandslauf). */
+export function devImporte(quellen) {
+  const liste = []
+  for (const { datei, text } of quellen) {
+    if (datei.startsWith('src/dev/') || /__tests__|\.test\./.test(datei)) continue
+    for (const { ziel } of importe(text)) {
+      const pfad = loese(datei, ziel)
+      if (pfad && /^src\/dev(?:\/|$)/.test(pfad)) liste.push({ datei, ziel })
+    }
+  }
+  return liste
+}
+
 /** Befunde als Texte `datei: Grund`; quellen = [{ datei (relativ, mit /), text }]. */
 export function pruefeDevImporte(quellen) {
   const befunde = []
@@ -36,14 +49,15 @@ export function pruefeDevImporte(quellen) {
   return befunde
 }
 
-/** Alle `.ts`/`.tsx` unter `src` (ohne Tests). */
+/** Alle `.ts`/`.tsx` unter `src`, ohne Tests und ohne `src/dev` (schon beim Sammeln ausgelassen). */
 export function sammleQuellenFuerDevImporte(wurzel) {
   const liste = []
   const lauf = (ordner) => {
     for (const e of readdirSync(ordner, { withFileTypes: true })) {
       const pfad = join(ordner, e.name)
-      if (e.isDirectory()) { if (e.name !== 'node_modules') lauf(pfad) }
-      else if (/\.(?:ts|tsx)$/.test(e.name)) liste.push({ datei: relative(wurzel, pfad).replace(/\\/g, '/'), text: readFileSync(pfad, 'utf8') })
+      const rel = relative(wurzel, pfad).replace(/\\/g, '/')
+      if (e.isDirectory()) { if (e.name !== 'node_modules' && e.name !== '__tests__' && rel !== 'src/dev') lauf(pfad) }
+      else if (/\.(?:ts|tsx)$/.test(e.name) && !/\.test\./.test(e.name)) liste.push({ datei: relative(wurzel, pfad).replace(/\\/g, '/'), text: readFileSync(pfad, 'utf8') })
     }
   }
   lauf(join(wurzel, 'src'))

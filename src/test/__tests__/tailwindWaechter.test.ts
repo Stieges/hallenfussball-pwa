@@ -6,7 +6,7 @@
 import { resolve } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 // @ts-expect-error -- ESM-Hilfsmodul ohne Typen
-import { AUSNAHMEN, ladeKontext, sammleQuellen, scanneQuellen } from '../../../scripts/tailwind/waechter-scan.mjs';
+import { AUSNAHMEN, ladeKontext, machErzeugtFuer, sammleQuellen, scanneQuellen, veralteteAusnahmen } from '../../../scripts/tailwind/waechter-scan.mjs';
 
 interface Quelle { datei: string; text: string }
 interface Befund { datei: string; zeile: number; klasse: string; grund: string }
@@ -15,7 +15,10 @@ const WURZEL = resolve(__dirname, '..', '..', '..');
 const lade = ladeKontext as (wurzel: string) => Promise<Ctx>;
 const scanne = scanneQuellen as (q: Quelle[], ctx: Ctx, ausnahmen?: unknown[]) => Promise<Befund[]>;
 const sammle = sammleQuellen as (wurzel: string) => Quelle[];
-const ausnahmen = AUSNAHMEN as { datei: string; befund: string }[];
+interface Ausnahme { datei: string; klasse: string; grund: string }
+const ausnahmen = AUSNAHMEN as Ausnahme[];
+const veraltete = veralteteAusnahmen as (q: Quelle[], ctx: Ctx, a: Ausnahme[]) => Promise<Ausnahme[]>;
+const erzeugtMit = machErzeugtFuer as (build: (t: string) => string, start: number) => (t: string) => boolean;
 
 let ctx: Ctx;
 beforeAll(async () => { ctx = await lade(WURZEL); }, 120000);
@@ -88,8 +91,9 @@ describe('@GS-003 Eine Klasse mit freiem Wert lässt den Wächter rot werden', (
 
   it('@GS-003 eine Ausnahme aus der Liste unterdrückt genau diesen Befund, mit Begründung', async () => {
     const q = tsx(k('z-', '10'));
-    expect(await scanne(q, ctx, [{ datei: BAUSTEIN, befund: 'nackte Zahl' }])).toEqual([]);
-    expect(await scanne(q, ctx, [{ datei: 'src/andere.tsx', befund: 'nackte Zahl' }])).toHaveLength(1);
+    const klasse = (await scanne(q, ctx, []))[0].klasse;
+    expect(await scanne(q, ctx, [{ datei: BAUSTEIN, klasse, grund: 'Test' }])).toEqual([]);
+    expect(await scanne(q, ctx, [{ datei: 'src/andere.tsx', klasse, grund: 'Test' }])).toHaveLength(1);
   });
 });
 
@@ -175,14 +179,69 @@ describe('@GS-016 Klassen stehen nur in Bausteinen', () => {
     }
   });
 
+  it('@GS-016 ein Ordner namens layout oder dev an anderer Stelle als src/components/layout und src/dev ist kein erlaubter Ort', async () => {
+    for (const pfad of ['src/features/x/layout/Fixture.tsx', 'src/features/x/dev/Fixture.tsx', 'src/screens/ui/atoms/Fixture.tsx', 'src/components/x/ui/molecules/Fixture.tsx', 'src/components/dev/Fixture.tsx']) {
+      const b = await scanne(seite(pfad), ctx, []);
+      expect(b, pfad).toHaveLength(1);
+      expect(b[0].grund).toContain('E-3');
+    }
+  });
+
   it('@GS-016 eine Seite mit nur Bestandsklassen (keine Tailwind-Klasse) bleibt grün', async () => {
     expect(await scanne([{ datei: 'src/screens/Fixture.tsx', text: 'export const A = () => <div className="karte karte--aktiv">x</div>;\n' }], ctx, [])).toEqual([]);
   });
 });
 
+describe('Ausnahmen sind eng (Review PR 611, W2)', () => {
+  const kasten = k('p-', 'md');
+  const quelle = (): Quelle[] => [{ datei: 'src/screens/Fixture.tsx', text: `export const A = () => <div className="${kasten}">x</div>;\n` }];
+
+  it('eine Ausnahme unterdrückt nur den Befund mit exakt dieser Klasse in dieser Datei', async () => {
+    const roh = await scanne(quelle(), ctx, []);
+    expect(roh).toHaveLength(1);
+    const klasse = roh[0].klasse;
+    expect(await scanne(quelle(), ctx, [{ datei: 'src/screens/Fixture.tsx', klasse, grund: 'Test' }])).toEqual([]);
+    expect(await scanne(quelle(), ctx, [{ datei: 'src/screens/Fixture.tsx', klasse: klasse.slice(0, 1), grund: 'Test' }])).toHaveLength(1);
+    expect(await scanne(quelle(), ctx, [{ datei: 'src/screens/Andere.tsx', klasse, grund: 'Test' }])).toHaveLength(1);
+  });
+
+  it('eine Ausnahme ohne Begründung unterdrückt nichts', async () => {
+    const roh = await scanne(quelle(), ctx, []);
+    expect(await scanne(quelle(), ctx, [{ datei: 'src/screens/Fixture.tsx', klasse: roh[0].klasse, grund: '' }])).toHaveLength(1);
+  });
+
+  it('eine veraltete Ausnahme (ohne Treffer) wird gefunden, eine wirksame nicht', async () => {
+    const roh = await scanne(quelle(), ctx, []);
+    const wirksam = { datei: 'src/screens/Fixture.tsx', klasse: roh[0].klasse, grund: 'Test' };
+    const veraltet = { datei: 'src/screens/Fixture.tsx', klasse: 'gibt-es-nicht', grund: 'Test' };
+    expect(await veraltete(quelle(), ctx, [wirksam, veraltet])).toEqual([veraltet]);
+  });
+});
+
+describe('Längenmessung des Übersetzers (Review PR 611, H2)', () => {
+  it('ein Fehler beim Übersetzen verfälscht die Messung des nächsten Tokens nicht', () => {
+    let css = 'a';
+    const build = (t: string): string => {
+      if (t === 'kaputt') {throw new Error('Übersetzer');}
+      if (t === 'wirkt') {css += 'b';}
+      return css;
+    };
+    const erzeugt = erzeugtMit(build, css.length);
+    expect(erzeugt('kaputt')).toBe(false);
+    expect(erzeugt('wirkungslos')).toBe(false);
+    expect(erzeugt('wirkt')).toBe(true);
+    expect(erzeugt('wirkt')).toBe(true);
+  });
+});
+
 describe('Wächter am echten Bestand (@GS-003, @GS-016)', () => {
-  it('@GS-003 kein Befund unter src außer den benannten Ausnahmen; jede Ausnahme hat Datei und Begründung', async () => {
-    for (const a of ausnahmen) { expect(a.datei.length).toBeGreaterThan(0); expect(a.befund.length).toBeGreaterThan(0); }
+  it('die Ausnahmen sind genau eine, mit Datei, exakter Klasse und Begründung, und jede wirkt am Bestand', async () => {
+    expect(ausnahmen).toHaveLength(1);
+    for (const a of ausnahmen) { expect(a.datei.length).toBeGreaterThan(0); expect(a.klasse.length).toBeGreaterThan(0); expect(a.grund.length).toBeGreaterThan(10); }
+    expect(await veraltete(sammle(WURZEL), ctx, ausnahmen)).toEqual([]);
+  }, 120000);
+
+  it('@GS-003 kein Befund unter src außer den benannten Ausnahmen', async () => {
     const quellen = sammle(WURZEL);
     expect(quellen.length).toBeGreaterThan(100);
     const b = await scanne(quellen, ctx);
