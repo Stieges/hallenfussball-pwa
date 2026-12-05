@@ -62,7 +62,10 @@ describe('@SL-124 Ein Eintrag braucht nur wenige Tipps', () => {
     render(<Harness />); await anpfiff(u);
     await waitFor(() => expect(screen.getByTestId('scoreboard-state')).toHaveTextContent('Live'));
     if (name.startsWith('das Zurücknehmen')) {
-      await u.click(screen.getByTestId('foul-button-away')); zu(2_000); // Vorbereitung, zählt nicht
+      await u.click(screen.getByTestId('foul-button-away'));
+      // Erst wenn das Foul in der Engine angekommen ist, darf Rückgängig es treffen (sonst trifft es den Anpfiff; Befund C-TIPPS-ENGINE-WACKELT)
+      await waitFor(() => expect(wirksam(eintraegeImLog(), 'FOUL')).toHaveLength(1));
+      zu(2_000); // Vorbereitung, zählt nicht
     }
     let tipps = 0;
     await ablauf(async (el) => { tipps += 1; await u.click(el); });
@@ -87,6 +90,7 @@ describe('Rückgängig über die Leiste (@SL-066, @SL-038, @SL-109)', () => {
     render(<Harness />); await anpfiff(u);
     await waitFor(() => expect(screen.getByTestId('scoreboard-state')).toHaveTextContent('Live'));
     await u.click(screen.getByTestId('goal-button-home')); await warteSperre(); await u.keyboard('{Escape}');
+    await waitFor(() => expect(screen.getByTestId('scoreboard-score')).toHaveTextContent('1:0')); // das Tor ist in der Engine, bevor Rückgängig es treffen soll
     await u.click(screen.getByTestId('match-pause-button'));
     zu(2_000);
     await u.click(screen.getByTestId('match-undo-button'));
@@ -99,6 +103,7 @@ describe('Rückgängig über die Leiste (@SL-066, @SL-038, @SL-109)', () => {
     render(<Harness />); await anpfiff(u);
     await waitFor(() => expect(screen.getByTestId('scoreboard-state')).toHaveTextContent('Live'));
     await u.click(screen.getByTestId('goal-button-home')); await warteSperre(); await u.keyboard('{Escape}');
+    await waitFor(() => expect(screen.getByTestId('scoreboard-score')).toHaveTextContent('1:0')); // das Tor ist in der Engine, bevor Rückgängig es treffen soll
     zu(2_000);
     await u.click(screen.getByTestId('match-undo-button'));
     await waitFor(() => expect(screen.getByTestId('scoreboard-score')).toHaveTextContent('0:0'));
@@ -127,6 +132,9 @@ describe('Rückgängig über die Leiste (@SL-066, @SL-038, @SL-109)', () => {
       await waitFor(() => expect(screen.getByTestId('scoreboard-state')).toHaveTextContent('Live'));
       zu(5_000);
       await u.click(screen.getByTestId('foul-button-away'));
+      // Rückgängig trifft nur das Foul, wenn es in der Engine angekommen ist: auf Ereignis und Anzeige warten, nicht auf eine Zeitannahme
+      await waitFor(() => expect(wirksam(eintraegeImLog(), 'FOUL')).toHaveLength(1));
+      await waitFor(() => expect(screen.getByTestId('team-fouls-away')).toHaveTextContent('Foul · 1'));
       zu(20_000);
       await u.click(screen.getByTestId('match-undo-button'));
       await waitFor(() => expect(screen.getByTestId('team-fouls-away')).toHaveTextContent('Foul · 0'));
