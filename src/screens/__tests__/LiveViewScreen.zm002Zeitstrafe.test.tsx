@@ -37,7 +37,7 @@ function mitZeitstrafe(): Row {
   return reply;
 }
 
-/** Zusätzliche Ereignisse in Spiel 9: Tor Heim ohne Nummer in Minute 12, Tor Heim #7 bei genau 60 s (Minute 2), Gelbe Karte Gast #5. (Die Liste zeigt nur die 5 jüngsten.) */
+/** Zusätzliche Ereignisse in Spiel 9: Tor Heim ohne Nummer in Minute 12 (11:20 der durchlaufenden Zeit, 2. Halbzeit; im Abschnitt 1 wäre es seit @AE-022 „10(+2)“), Tor Heim #7 bei genau 60 s (Minute 2), Gelbe Karte Gast #5. (Die Liste zeigt nur die 5 jüngsten.) */
 function mitWeiterenEreignissen(): Row {
   const reply = mitZeitstrafe();
   reply.matches = (reply.matches as Row[]).map((m) => (Number(m.match_number) === RUNNING_MATCH_NUMBER
@@ -45,7 +45,7 @@ function mitWeiterenEreignissen(): Row {
       ...m,
       events: [
         ...(m.events as Row[]),
-        { id: '11111111-2222-4333-8444-666666666661', type: 'GOAL', team_id: m.team_a_id, section: 1, clock_ms: 680_000 },
+        { id: '11111111-2222-4333-8444-666666666661', type: 'GOAL', team_id: m.team_a_id, section: 2, clock_ms: 680_000 },
         { id: '11111111-2222-4333-8444-666666666662', type: 'GOAL', team_id: m.team_a_id, section: 1, clock_ms: 60_000, number: 7 },
         { id: '11111111-2222-4333-8444-666666666663', type: 'YELLOW_CARD', team_id: m.team_b_id, section: 1, clock_ms: 90_000, number: 5 },
       ],

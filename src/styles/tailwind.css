@@ -1,0 +1,48 @@
+/*
+ * Eintrittsdatei von Tailwind 4 (Plan Schritt 1, @GS-001, @GS-010, @GS-013).
+ *
+ * Bewusst nur zwei Schichten, KEIN Preflight (Entscheidung T-1 des Product Owners, 04.12.2026): der Bestand
+ * (26 CSS-Module und global.css) bleibt unverändert und ungeschichtet; ungeschichtete Regeln schlagen jede Schicht.
+ * Schritt 2 (@GS-003, @GS-005, @GS-006): Die Namen der Design-Tokens werden als Verweise (`var(--…)`) eingebunden, ohne Werte; die
+ * Werte und die drei Themen kommen allein aus global.css. Breakpoints stehen als Bildpunkte aus breakpoints.ts (Namen ohne sm/md/lg/xl/2xl, E-5).
+ * Das Bauziel (Chrome 109) und `optimize: false` stehen in vite.config.ts.
+ */
+@layer theme, base, components, utilities;
+
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+
+/* Klassen werden nur in Programmdateien unter src gesucht, nicht in Tests und Fixtures (@GS-013). */
+@source "../";
+@source not "../**/__tests__";
+@source not "../**/__fixtures__";
+@source not "../test";
+@source not "../**/*.test.*";
+
+/* Keine Standardskala: "initial" steht VOR jeder später eingebundenen Namensliste (sonst setzt es sie zurück). */
+@theme {
+  --*: initial;
+}
+
+/* Die Namensliste (erzeugt aus global.css: `npm run tokens:generate`) steht NACH "initial": initial setzt sonst alles zurück. */
+@import "./tailwind-names.generated.css";
+
+/* Breakpoints aus src/design-tokens/breakpoints.ts (Bildpunkte, Mindestbreite; ein Test hält beide gleich). Nicht sm, md, lg, xl, 2xl (E-5). */
+@theme {
+  --breakpoint-narrow-phone: 360px;
+  --breakpoint-compact-header: 400px;
+  --breakpoint-mobile: 480px;
+  --breakpoint-sheet: 600px;
+  --breakpoint-tablet: 768px;
+  --breakpoint-desktop: 1024px;
+  --breakpoint-wide: 1280px;
+  --breakpoint-ultrawide: 1536px;
+}
+
+/*
+ * Themen-Varianten nur für Unterschiede im Aufbau, nie für Farbe (E-6): sie hängen am Attribut data-theme, das useTheme setzt
+ * (light, dark, high-contrast). Keine Variante `dark:` mit Klassen-Selektor: das wäre eine zweite Wahrheit neben data-theme.
+ */
+@custom-variant theme-light (&:where([data-theme="light"], [data-theme="light"] *));
+@custom-variant theme-dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+@custom-variant theme-hc (&:where([data-theme="high-contrast"], [data-theme="high-contrast"] *));

@@ -17,7 +17,8 @@ import type { MatchReview } from '../../core/match/review/matchReviewTypes';
 import { buildReviewCases, buildReviewNotices, type ReviewCase } from '../../core/match/review/reviewCases';
 import type { ReviewDecision } from '../../core/match/review/reviewDecision';
 import { ReviewCaseCard } from './ReviewCaseCard';
-import { decisionLine, matchLine, noticeText, outcomeText, type OutboxTone } from './reviewTexts';
+import { decisionLine, matchLine, noticeText, outcomeText, type MinutenRegelnOf, type OutboxTone } from './reviewTexts';
+import { minutenRegelnOf } from '../../core/view/tournamentView';
 import { useLooseT } from './useLooseT';
 import { useReviewDecision } from './useReviewDecision';
 
@@ -63,6 +64,12 @@ export function KlaerungslisteDialog({ isOpen, onClose, tournament, reviews, ref
     return tournament.teams.find((team) => team.id.toLowerCase() === teamId.toLowerCase())?.name ?? null;
   }, [tournament.teams]);
 
+  // Regeln der Spielminute je Spiel aus den Turnier-Einstellungen: dieselbe Minute wie im Cockpit (@AE-023)
+  const regelnOf = useCallback<MinutenRegelnOf>((matchId) => {
+    const match = tournament.matches.find((m) => m.id.toLowerCase() === matchId.toLowerCase());
+    return match === undefined ? null : minutenRegelnOf(match, tournament);
+  }, [tournament]);
+
   const basisFor = (reviewCase: ReviewCase) => {
     const entry = api.entryFor(reviewCase.matchId);
     const state = api.stateFor(reviewCase.matchId);
@@ -91,6 +98,7 @@ export function KlaerungslisteDialog({ isOpen, onClose, tournament, reviews, ref
             key={reviewCase.key}
             reviewCase={reviewCase}
             teamName={teamName}
+            regelnOf={regelnOf}
             basis={basisFor(reviewCase)}
             now={api.serverNow}
             busy={busyCase !== null}
@@ -116,7 +124,7 @@ export function KlaerungslisteDialog({ isOpen, onClose, tournament, reviews, ref
             <ul style={list}>
               {decided.map((review) => (
                 <li key={review.eventId} style={small} data-testid={`klaerung-verlauf-${review.eventId}`}>
-                  {decisionLine(t, review, teamName)}
+                  {decisionLine(t, review, teamName, regelnOf)}
                   {matchLine(t, review.matchNumber, null) && <span> · {matchLine(t, review.matchNumber, null)}</span>}
                 </li>
               ))}

@@ -85,6 +85,7 @@ export function LegacyPlayArea(props: LegacyPlayAreaProps): ReactElement {
             // ausgeblendet (`undefined`), nicht bei beendetem Spiel allein.
             onEventEdit={sidebar.onEventEdit}
             matchId={match.id}
+            minutenRegeln={match.minutenRegeln}
           />
         </div>
         {karte}
