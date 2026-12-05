@@ -1,6 +1,6 @@
 /**
  * @GS-002 Ansicht mit geöffneter Spielplan-Vorschau des Assistenten (Nachreview PR 605, Auflage 1): `ScheduleDisplay` zeigt dort
- * den Turnierkopf in einem Rahmen mit der Klasse `md:hidden`, dessen Regel als CSS-Text in `ScheduleDisplayStyles.tsx` steht
+ * den Turnierkopf in einem Rahmen mit der Klasse `schedule-kopf-nur-mobil` (bis 2.0e `md:hidden`), dessen Regel als CSS-Text in `ScheduleDisplayStyles.tsx` steht
  * (ab 769 Bildpunkten ausgeblendet). Der Test baut die App wie der Stil-Vergleich (ohne .env, ohne Datenbank), öffnet die Ansicht
  * `wizard-vorschau-offen` aus `scripts/visual-metrics/ansichten.json` mit ihren Bedienschritten und liest die berechneten Stile.
  * Lauf: `npm run test:stilvergleich` (braucht Chromium und baut die App einmal).
@@ -37,7 +37,7 @@ afterAll(async () => {
   await app?.stop();
 });
 
-/** Öffnet die Ansicht bei der Breite und liest den Rahmen des Turnierkopfes (Klasse `md:hidden`). */
+/** Öffnet die Ansicht bei der Breite und liest den Rahmen des Turnierkopfes (Klasse `schedule-kopf-nur-mobil`). */
 async function kopfBei(breite: number): Promise<Kopf> {
   if (!ansicht) { throw new Error('Ansicht wizard-vorschau-offen fehlt in ansichten.json'); }
   const ctx = await browser.newContext({ viewport: { width: breite, height: 900 }, locale: 'de-DE', timezoneId: 'Europe/Berlin', reducedMotion: 'reduce', serviceWorkers: 'block' });
@@ -53,7 +53,7 @@ async function kopfBei(breite: number): Promise<Kopf> {
     expect(probleme).toEqual([]);
     await page.locator(ansicht.erwarte).first().waitFor({ state: 'visible', timeout: 15000 });
     return await page.evaluate((): Kopf => {
-      const rahmen = document.querySelector('.md\\:hidden');
+      const rahmen = document.querySelector('.schedule-kopf-nur-mobil');
       if (!rahmen) { return { vorhanden: false, imSpielplan: false, display: '', hoehe: 0 }; }
       return { vorhanden: true, imSpielplan: rahmen.closest('.schedule-display') !== null, display: getComputedStyle(rahmen).display, hoehe: rahmen.getBoundingClientRect().height };
     });
@@ -65,7 +65,7 @@ async function kopfBei(breite: number): Promise<Kopf> {
 describe('@GS-002 Spielplan-Vorschau des Assistenten: Turnierkopf', () => {
   it('@GS-002 die Ansicht mit offener Vorschau enthält den Turnierkopf bei 390 Bildpunkten sichtbar und bei 1440 ausgeblendet', async () => {
     const handy = await kopfBei(390);
-    expect(handy.vorhanden, 'Rahmen md:hidden in der geöffneten Vorschau').toBe(true);
+    expect(handy.vorhanden, 'Rahmen schedule-kopf-nur-mobil in der geöffneten Vorschau').toBe(true);
     expect(handy.imSpielplan).toBe(true);
     expect(handy.display).not.toBe('none');
     expect(handy.hoehe).toBeGreaterThan(0);

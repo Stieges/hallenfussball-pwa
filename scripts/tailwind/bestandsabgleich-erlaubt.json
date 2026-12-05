@@ -3,8 +3,8 @@
   "erlaubt": [
     {
       "klasse": "tabular-nums",
-      "status": "Vorschlag des Bauagenten, noch nicht vom Product Owner oder Review bestätigt; im Stil-Vergleich noch zu belegen",
-      "grund": "Bestand: nur die globale, unlayerte Regel `.tabular-nums { font-variant-numeric: tabular-nums }` in src/styles/global.css; im Quelltext trägt kein Element die Klasse (Suche in className, Vorlagen und Konstanten, Stand 33765e13f; die Bausteine setzen `fontVariantNumeric: 'tabular-nums'` als Inline-Stil). Tailwind erzeugt dieselbe Klasse in @layer utilities mit gleichem wirksamem Wert (`--tw-numeric-spacing: tabular-nums`, die übrigen --tw-Teile leer). Unlayerte Regeln gewinnen in der Kaskade gegen Regeln in einer Schicht; der Bestand bleibt also wirksam, ein künftiges Element mit der Klasse bekäme denselben Wert."
+      "status": "bestätigt (Review PR 607)",
+      "grund": "Bestand: nur die globale, unlayerte Regel `.tabular-nums { font-variant-numeric: tabular-nums }` in src/styles/global.css; im Quelltext trägt kein Element die Klasse (Suche in className, Vorlagen und Konstanten, Stand 33765e13f; die Bausteine setzen `fontVariantNumeric: 'tabular-nums'` als Inline-Stil). Tailwind erzeugt dieselbe Klasse in @layer utilities (`--tw-numeric-spacing: tabular-nums`, die übrigen --tw-Teile leer). Gleicher Wert, solange keine weitere Zahlen-Klasse (z. B. `ordinal`) am selben Element steht; die Bestandsregel ohne Schicht gewinnt gegen jede Regel in einer Schicht. Heute trägt kein Element eine der beiden Klassen, also keine Wirkung. Die tote Bestandsregel entfällt in Schritt 3, dann auch diese Zeile."
     }
   ]
 }
