@@ -36,13 +36,18 @@ describe('@GS-002 Bestandsabgleich', () => {
     expect([...klassenImCode('const a = 1.5; const b = x.y.z; import "./f.css"; const c = `a.b ${d.e}`;')]).toEqual([]);
   });
 
-  it('@GS-002 Regel im Programmcode: die Bestandsregel .md:hidden in ScheduleDisplayStyles.tsx wird gefunden', () => {
+  it('@GS-002 Regel im Programmcode: die Bestandsregel .schedule-kopf-nur-mobil in ScheduleDisplayStyles.tsx wird gefunden (Umbenennung 2.0e)', () => {
     const quelle = readFileSync(resolve(WURZEL, 'src/components/ScheduleDisplayStyles.tsx'), 'utf8');
-    expect(klassenImCode(quelle).has('md:hidden')).toBe(true);
+    expect(klassenImCode(quelle).has('schedule-kopf-nur-mobil')).toBe(true);
+    expect(klassenImCode(quelle).has('md:hidden')).toBe(false);
   });
 
-  it('@GS-002 die Spielplan-Anzeige behält die Klasse md:hidden (ihre Regel steht im Programmcode, Schritt 1 ändert nichts)', () => {
-    const quelle = readFileSync(resolve(WURZEL, 'src/components/ScheduleDisplay.tsx'), 'utf8');
-    expect(quelle).toMatch(/\{showTournamentHeader && \(\s*<div className="md:hidden">\s*<TournamentHeader/);
+  it('@GS-002 die Spielplan-Anzeige trägt den umbenannten Rahmen des Turnierkopfes, in beiden Dateien derselbe Name, md:hidden kommt nirgends mehr vor (E-5)', () => {
+    const anzeige = readFileSync(resolve(WURZEL, 'src/components/ScheduleDisplay.tsx'), 'utf8');
+    const stile = readFileSync(resolve(WURZEL, 'src/components/ScheduleDisplayStyles.tsx'), 'utf8');
+    expect(anzeige).toMatch(/\{showTournamentHeader && \(\s*<div className="schedule-kopf-nur-mobil">\s*<TournamentHeader/);
+    expect(anzeige).not.toContain('md:hidden');
+    expect(stile).not.toContain('md\\\\:hidden');
+    expect(stile).toMatch(/\$\{mediaQueries\.desktop\}\s*\{\s*\.schedule-kopf-nur-mobil\s*\{\s*display:\s*none !important;/);
   });
 });

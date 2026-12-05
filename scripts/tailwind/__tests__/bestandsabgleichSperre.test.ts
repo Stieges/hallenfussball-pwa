@@ -39,6 +39,8 @@ function lauf(utilities: string, src: Record<string, string>, erlaubt?: unknown,
 
 const FLEX = '.flex{display:flex}';
 const MD_HIDDEN = '.md\\:hidden{display:none}';
+/** Name der Klasse nach der Umbenennung 2.0e (kein Tailwind-Breakpoint-Name mehr, E-5). */
+const KOPF_NUR_MOBIL = '.schedule-kopf-nur-mobil{display:none}';
 
 describe('@GS-002 Bestandsabgleich als Sperre (Bau scheitert bei Überschneidung)', () => {
   it('@GS-002 eine Bestandsklasse gleich einer Tailwind-Klasse macht den Abgleich rot (Exit 1)', () => {
@@ -55,11 +57,16 @@ describe('@GS-002 Bestandsabgleich als Sperre (Bau scheitert bei Überschneidung
     expect(r.fehler).toContain('Regel im Programmcode');
   });
 
-  it('@GS-002 dieselbe Regel in der echten ScheduleDisplayStyles.tsx macht den Abgleich rot, sobald Tailwind md:hidden erzeugt (Fall K1 des Reviews PR 605)', () => {
-    const r = lauf(MD_HIDDEN, {}, undefined, join(WURZEL, 'src'));
+  it('@GS-002 dieselbe Regel in der echten ScheduleDisplayStyles.tsx macht den Abgleich rot, sobald Tailwind die Klasse erzeugen würde (Fall K1 des Reviews PR 605, Klasse seit 2.0e umbenannt)', () => {
+    const r = lauf(KOPF_NUR_MOBIL, {}, undefined, join(WURZEL, 'src'));
     expect(r.exit).toBe(1);
-    expect(r.fehler).toContain('.md:hidden');
+    expect(r.fehler).toContain('.schedule-kopf-nur-mobil');
     expect(r.fehler).toContain('ScheduleDisplayStyles.tsx');
+  });
+
+  it('@GS-002 die alte Klasse md:hidden hat im Bestand keine Regel und keine Verwendung mehr (Breakpoint-Name frei, E-5)', () => {
+    const r = lauf(MD_HIDDEN, {}, undefined, join(WURZEL, 'src'));
+    expect(r.exit).toBe(0);
   });
 
   it('@GS-002 eine Regel in einem globalen Stilblatt, deren Klasse Tailwind erzeugt, macht den Abgleich rot (Exit 1)', () => {
@@ -97,6 +104,32 @@ describe('@GS-002 Bestandsabgleich als Sperre (Bau scheitert bei Überschneidung
     const r = lauf(FLEX, { 'A.tsx': 'export const A = () => <div className="flex">x</div>;' }, { erlaubt: [{ klasse: 'flex', grund: '  ' }] });
     expect(r.exit).toBe(2);
     expect(r.fehler).toContain('ohne Begründung');
+  });
+
+  it('@GS-002 kein @layer-utilities-Block im gebauten CSS, obwohl src/styles/tailwind.css existiert: Exit 2 statt stiller Ruhe (Empfehlung Review PR 607)', () => {
+    const ordner = mkdtempSync(join(tmpdir(), 'bestandsabgleich-'));
+    aufraeumen.push(ordner);
+    mkdirSync(join(ordner, 'dist', 'assets'), { recursive: true });
+    mkdirSync(join(ordner, 'src', 'styles'), { recursive: true });
+    writeFileSync(join(ordner, 'dist', 'assets', 'a-abc123.css'), '@layer base{.basis{x:1}}.flex{display:flex}');
+    writeFileSync(join(ordner, 'src', 'styles', 'tailwind.css'), '@layer theme, base, components, utilities;');
+    writeFileSync(join(ordner, 'src', 'A.tsx'), 'export const A = () => <div className="flex">x</div>;');
+    const liste = join(ordner, 'erlaubt.json');
+    writeFileSync(liste, JSON.stringify({ erlaubt: [] }));
+    const r = spawnSync('node', [SKRIPT, join(ordner, 'dist'), join(ordner, 'src'), '--erlaubt', liste], { encoding: 'utf8' });
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('kein "@layer utilities"-Block');
+  });
+
+  it('@GS-002 ohne src/styles/tailwind.css (Tailwind nicht eingebunden) bleibt ein CSS ohne Utilities-Block grün (Gegenprobe zu Exit 2)', () => {
+    const ordner = mkdtempSync(join(tmpdir(), 'bestandsabgleich-'));
+    aufraeumen.push(ordner);
+    mkdirSync(join(ordner, 'dist', 'assets'), { recursive: true });
+    mkdirSync(join(ordner, 'src'), { recursive: true });
+    writeFileSync(join(ordner, 'dist', 'assets', 'a-abc123.css'), '.basis{x:1}');
+    const liste = join(ordner, 'erlaubt.json');
+    writeFileSync(liste, JSON.stringify({ erlaubt: [] }));
+    expect(spawnSync('node', [SKRIPT, join(ordner, 'dist'), join(ordner, 'src'), '--erlaubt', liste], { encoding: 'utf8' }).status).toBe(0);
   });
 
   it('@GS-002 der Bau (postbuild) führt den Bestandsabgleich aus, hinter der Paketprüfung', () => {

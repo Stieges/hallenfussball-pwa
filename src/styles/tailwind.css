@@ -3,7 +3,8 @@
  *
  * Bewusst nur zwei Schichten, KEIN Preflight (Entscheidung T-1 des Product Owners, 04.12.2026): der Bestand
  * (26 CSS-Module und global.css) bleibt unverändert und ungeschichtet; ungeschichtete Regeln schlagen jede Schicht.
- * Noch keine Token, keine Namensliste: Schritt 1 ändert nichts Sichtbares. Die Anbindung an die Design-Tokens folgt in Schritt 2.
+ * Schritt 2 (@GS-003, @GS-005, @GS-006): Die Namen der Design-Tokens werden als Verweise (`var(--…)`) eingebunden, ohne Werte; die
+ * Werte und die drei Themen kommen allein aus global.css. Breakpoints stehen als Bildpunkte aus breakpoints.ts (Namen ohne sm/md/lg/xl/2xl, E-5).
  * Das Bauziel (Chrome 109) und `optimize: false` stehen in vite.config.ts.
  */
 @layer theme, base, components, utilities;
@@ -22,3 +23,26 @@
 @theme {
   --*: initial;
 }
+
+/* Die Namensliste (erzeugt aus global.css: `npm run tokens:generate`) steht NACH "initial": initial setzt sonst alles zurück. */
+@import "./tailwind-names.generated.css";
+
+/* Breakpoints aus src/design-tokens/breakpoints.ts (Bildpunkte, Mindestbreite; ein Test hält beide gleich). Nicht sm, md, lg, xl, 2xl (E-5). */
+@theme {
+  --breakpoint-narrow-phone: 360px;
+  --breakpoint-compact-header: 400px;
+  --breakpoint-mobile: 480px;
+  --breakpoint-sheet: 600px;
+  --breakpoint-tablet: 768px;
+  --breakpoint-desktop: 1024px;
+  --breakpoint-wide: 1280px;
+  --breakpoint-ultrawide: 1536px;
+}
+
+/*
+ * Themen-Varianten nur für Unterschiede im Aufbau, nie für Farbe (E-6): sie hängen am Attribut data-theme, das useTheme setzt
+ * (light, dark, high-contrast). Keine Variante `dark:` mit Klassen-Selektor: das wäre eine zweite Wahrheit neben data-theme.
+ */
+@custom-variant theme-light (&:where([data-theme="light"], [data-theme="light"] *));
+@custom-variant theme-dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+@custom-variant theme-hc (&:where([data-theme="high-contrast"], [data-theme="high-contrast"] *));

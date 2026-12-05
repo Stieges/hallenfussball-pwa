@@ -4,13 +4,14 @@
 // Bestand eine Regel hat (CSS-Text in .ts/.tsx, Regel in einem globalen Stilblatt unter src), außer die Klasse steht mit
 // Begründung in `bestandsabgleich-erlaubt.json`. Läuft im `postbuild`, also in jedem Bau (lokal, CI-Job „Build“, Hosting).
 // Aufruf: node scripts/tailwind/bestandsabgleich.mjs <distDir> [<srcDir>] [--erlaubt <datei>] [--ausfuehrlich]
-// Exit: 0 keine unerlaubte Überschneidung · 1 Überschneidung · 2 falscher Aufruf oder fehlerhafte Erlaubt-Liste
+// Exit: 0 keine unerlaubte Überschneidung · 1 Überschneidung · 2 falscher Aufruf, fehlerhafte Erlaubt-Liste oder (bei vorhandener
+// src/styles/tailwind.css) kein `@layer utilities`-Block im gebauten CSS
 //
 // "Erzeugte Selektoren" = Klassen aus dem Block `@layer utilities` des gebauten CSS (Tailwinds Ausgabe).
 // Erfasst werden `className="…"`, `className={'…'}` und Vorlagen ohne `${`. NICHT erfasst: Klassen in `clsx(…)`,
 // in Vorlagen mit `${…}` und in Konstanten (Hinweis: die Schnittmenge ist eine Untergrenze). Regeln in CSS-Modulen
 // (`*.module.css`) zählen nicht: ihre Klassennamen werden beim Bau umbenannt und können nicht zusammenfallen.
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -133,8 +134,12 @@ export function pruefeSperre(r, erlaubt) {
 
 export function abgleich(distDir, srcDir) {
   const erzeugt = new Set()
+  let zahlBloecke = 0
   for (const datei of dateien(join(distDir, 'assets'), '.css')) {
-    for (const block of utilitiesBloecke(readFileSync(datei, 'utf8'))) for (const k of klassenAusCss(block)) erzeugt.add(k)
+    for (const block of utilitiesBloecke(readFileSync(datei, 'utf8'))) {
+      zahlBloecke++
+      for (const k of klassenAusCss(block)) erzeugt.add(k)
+    }
   }
   const verwendet = new Map()
   for (const datei of dateien(srcDir, '.tsx')) {
@@ -168,7 +173,7 @@ export function abgleich(distDir, srcDir) {
   const regelnImStilblatt = [...regelnImBlatt].map(([klasse, dat]) => ({ klasse, dateien: dat, vonTailwindErzeugt: erzeugt.has(klasse), verwendet: verwendet.has(klasse) })).sort((a, b) => a.klasse.localeCompare(b.klasse))
   const regelnImProgrammcode = [...regelnImCode].map(([klasse, dat]) => ({ klasse, dateien: dat, vonTailwindErzeugt: erzeugt.has(klasse), verwendet: verwendet.has(klasse) })).sort((a, b) => a.klasse.localeCompare(b.klasse))
   const schnittmenge = [...verwendet].filter(([t]) => erzeugt.has(t)).map(([klasse, dat]) => ({ klasse, dateien: dat.length, dateiListe: dat }))
-  return { erzeugt: [...erzeugt].sort(), regelnImProgrammcode, regelnImStilblatt, zahlLiterale: verwendet.size, schnittmenge: schnittmenge.sort((a, b) => a.klasse.localeCompare(b.klasse)) }
+  return { zahlBloecke, erzeugt: [...erzeugt].sort(), regelnImProgrammcode, regelnImStilblatt, zahlLiterale: verwendet.size, schnittmenge: schnittmenge.sort((a, b) => a.klasse.localeCompare(b.klasse)) }
 }
 
 function main(argv) {
@@ -193,6 +198,12 @@ function main(argv) {
     return 2
   }
   const r = abgleich(dist, src)
+  // Stille Ruhe verhindern (Review PR 607): ist Tailwind eingebunden, muss das gebaute CSS einen `@layer utilities`-Block haben.
+  // Fehlt er (etwa weil die Verkleinerung die Schicht umbenennt oder auflöst), wäre die Sperre sonst grün, ohne etwas zu prüfen.
+  if (r.zahlBloecke === 0 && existsSync(join(src, 'styles', 'tailwind.css'))) {
+    process.stderr.write(`Bestandsabgleich: kein "@layer utilities"-Block im gebauten CSS (${join(dist, 'assets')}), obwohl ${join(src, 'styles', 'tailwind.css')} existiert. Die Sperre würde nichts prüfen; Bau oder Schichtname prüfen.\n`)
+    return 2
+  }
   const p = pruefeSperre(r, erlaubt)
   const aus = (t) => process.stdout.write(t)
   aus(`Bestandsabgleich: ${r.erzeugt.length} von Tailwind erzeugte Selektoren (@layer utilities), ${r.zahlLiterale} literale Klassen im Bestand, ${r.regelnImProgrammcode.length} Klassen mit Regel im Programmcode, ${r.regelnImStilblatt.length} mit Regel in globalen Stilblättern.\n`)
