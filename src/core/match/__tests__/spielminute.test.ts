@@ -80,6 +80,19 @@ describe('@AE-022 Grenzen der Spielminute', () => {
     expect(regulaer(ms(10) + 1, 1, true)?.text).toBe('10(+1)');
   });
 
+  // F-2 (PO 05.12.2026 „F1-3 passt“): steht die Uhr in der Pause nach verspätetem Pfiff bei 10:30, bleibt es „10(+1)“
+  it('@AE-022 F-2 Halbzeitpause mit Uhr bei 10:30 (verspäteter Pfiff) → 10(+1)', () => {
+    expect(regulaer(ms(10, 30), 1, true)?.text).toBe('10(+1)');
+  });
+
+  // F-3 (PO 05.12.2026): das Nachspiel zählt ab dem eingestellten Ende, in der 2. Halbzeit ab gespielt 20:00
+  it('@AE-022 F-3 Nachspiel zählt ab dem eingestellten Ende: 20:00 → 20\', 20:00,001 → 20(+1), 21:00 → 20(+1), 21:00,001 → 20(+2)', () => {
+    expect(regulaer(ms(20), 2, true)?.text).toBe("20'");
+    expect(regulaer(ms(20) + 1, 2, true)?.text).toBe('20(+1)');
+    expect(regulaer(ms(21), 2, true)?.text).toBe('20(+1)');
+    expect(regulaer(ms(21) + 1, 2, true)?.text).toBe('20(+2)');
+  });
+
   // Entschieden (Daniel 04.12.2026, Frage M1 „Tor bei 10:30 nach verspätetem Pfiff“: „10(+1)“; Rechenregel bestätigt „Ja Vorschlag passt“)
   it('@AE-022 1. Halbzeit, Tor bei 10:30 nach verspätetem Pfiff → 10(+1)', () => {
     expect(regulaer(ms(10, 30), 1, true)).toEqual({ text: '10(+1)', kurz: '10(+1)', zahl: 11 });

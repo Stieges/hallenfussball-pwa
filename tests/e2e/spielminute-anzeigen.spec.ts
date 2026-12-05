@@ -54,6 +54,6 @@ test.describe('@AE-023 Spielminute in der Zuschauer-Ereigniszeile', () => {
     await page.goto(`${SEITE}?ansicht=zuschauer`);
     const zuschauer = await page.getByText(/Tor SV Süd, #11, \d+\.$/).innerText();
 
-    expect(cockpit.replace("'", '')).toBe(zuschauer.match(/(\d+)\.$/)?.[1]);
+    expect(cockpit.replaceAll("'", '')).toBe(zuschauer.match(/(\d+)\.$/)?.[1]);
   });
 });

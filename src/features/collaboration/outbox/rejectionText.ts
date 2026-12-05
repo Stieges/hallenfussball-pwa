@@ -141,14 +141,16 @@ export function describeEvent(entry: RejectedEntry, teams?: EventTeams, match?: 
   }
   const team = sideOf(entry.event.teamId, teams);
   const minute = minuteFromClock(entry.event.clockMs, entry.event.section, match?.minutenRegeln);
+  /** Nachspielzeit „10(+1)“ steht ohne Punkt und ohne das Wort „Minute“ (@AE-022). */
+  const nachspiel = minute?.includes('(') === true;
   if (team !== null && minute !== null) {
-    return { key: 'outbox.eventLine.teamAndMinute', values: { typeKey, team, minute } };
+    return { key: nachspiel ? 'outbox.eventLine.teamAndNachspiel' : 'outbox.eventLine.teamAndMinute', values: { typeKey, team, minute } };
   }
   if (team !== null) {
     return { key: 'outbox.eventLine.team', values: { typeKey, team, minute } };
   }
   if (minute !== null) {
-    return { key: 'outbox.eventLine.minute', values: { typeKey, team, minute } };
+    return { key: nachspiel ? 'outbox.eventLine.nachspiel' : 'outbox.eventLine.minute', values: { typeKey, team, minute } };
   }
   return { key: 'outbox.eventLine.plain', values: { typeKey, team, minute } };
 }

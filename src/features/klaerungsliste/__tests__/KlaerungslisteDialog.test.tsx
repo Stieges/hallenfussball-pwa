@@ -85,8 +85,15 @@ describe('@AE-023 @AE-022 Minute in der Klärungsliste wie im Cockpit (Regeln de
     expect(show(eintrag(740_000, 2)).liste).toHaveTextContent('Abschnitt 2, 13. Minute');
   });
 
-  it('@AE-022 Eintrag bei 10:30 nach verspätetem Pfiff steht als „Abschnitt 1, 10(+1). Minute“ (Schreibweise 10(+1))', () => {
-    expect(show(eintrag(630_000, 1)).liste).toHaveTextContent('Abschnitt 1, 10(+1). Minute');
+  it('@AE-022 Eintrag bei 10:30 nach verspätetem Pfiff steht als „Abschnitt 1, 10(+1)“, ohne Punkt und ohne „Minute“ (F-1)', () => {
+    const liste = show(eintrag(630_000, 1)).liste;
+    expect(liste).toHaveTextContent(/Abschnitt 1, 10\(\+1\)(?!\.)/);
+    expect(liste).not.toHaveTextContent('10(+1). Minute');
+    expect(liste).not.toHaveTextContent('10(+1) Minute');
+  });
+
+  it('@AE-022 Eintrag bei 20:30 im Abschnitt 2 steht als „Abschnitt 2, 20(+1)“ (F-1)', () => {
+    expect(show(eintrag(1_230_000, 2)).liste).toHaveTextContent(/Abschnitt 2, 20\(\+1\)(?!\.)/);
   });
 });
 

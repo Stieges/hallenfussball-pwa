@@ -1793,6 +1793,7 @@
       "team": "{{what}} {{team}}",
       "ohneTeam": "{{what}}",
       "minute": "{{line}} · period {{section}}, minute {{minute}}",
+      "nachspiel": "{{line}} · period {{section}}, {{minute}}",
       "geraet": "Device {{time}}",
       "fortsetzenZuSpaet": "Continue arrived too late"
     },

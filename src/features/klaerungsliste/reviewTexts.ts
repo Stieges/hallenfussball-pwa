@@ -50,7 +50,7 @@ export function entryLine(t: TFunction, review: MatchReview, teamName: TeamNameO
   const minute = minuteFromClock(review.entry.clockMs, review.entry.section, regelnOf?.(review.matchId));
   return minute === null || review.entry.section === null
     ? line
-    : t('tournament:klaerung.zeile.minute', { line, section: review.entry.section, minute });
+    : t(minute.includes('(') ? 'tournament:klaerung.zeile.nachspiel' : 'tournament:klaerung.zeile.minute', { line, section: review.entry.section, minute });
 }
 
 /** „Gerät 12:04“ (Gerätezeit des Eintrags), `null` ohne Zeit. */
