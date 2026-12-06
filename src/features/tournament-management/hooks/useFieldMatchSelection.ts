@@ -30,7 +30,7 @@ export interface FieldMatchSelection {
   setFeld: (n: number) => void;
   fieldMatches: ScheduledMatch[];
   currentMatchData: ScheduledMatch | undefined;
-  /** Die noch offenen Spiele des Felds ohne das gezeigte, in Spielfolge (Tafel „Nächstes:“): das erste ist das Ziel von „Weiter“ und der Karte der Leibchen. */
+  /** Die noch offenen, nicht angepfiffenen Spiele des Felds ohne das gezeigte, in Spielfolge (Tafel „Nächstes:“, @SL-259). */
   folgende: ScheduledMatch[];
   /** Das gewählte Spiel zurücksetzen (`null`: automatisch das laufende oder nächste Spiel). */
   waehleSpiel: (id: string | null) => void;
@@ -150,7 +150,16 @@ export function useFieldMatchSelection(p: FieldMatchSelectionParams): FieldMatch
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `offeneImFeld` hängt nur an `kandidaten` und `feld`
   }, [currentMatchData, kandidaten, feld, schreibeFeld, quittiere]);
 
-  const folgende = useMemo(() => offeneImFeld(currentMatchData?.id), [kandidaten, feld, currentMatchData?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // „Nächstes“ zeigt nie ein angepfiffenes Spiel (@SL-259): läuft oder ruht es (Engine oder Turnierkopie), ist es nicht mehr „nächstes“; beendete sind schon ausgenommen
+  const folgende = useMemo(() => {
+    const angepfiffen = (m: ScheduledMatch): boolean => {
+      const status = liveMatches.get(m.id)?.status;
+      if (status === 'RUNNING' || status === 'PAUSED' || status === 'FINISHED') { return true; }
+      const kopie = kandidaten.find((k) => k.id === m.id)?.matchStatus;
+      return kopie === 'running' || kopie === 'paused';
+    };
+    return offeneImFeld(currentMatchData?.id).filter((m) => !angepfiffen(m));
+  }, [kandidaten, feld, currentMatchData?.id, liveMatches]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return { feld, setFeld, fieldMatches, currentMatchData, folgende, waehleSpiel: setSelectedMatchId, ladeNaechstes, endstandPause, gehaltenId };
 }
