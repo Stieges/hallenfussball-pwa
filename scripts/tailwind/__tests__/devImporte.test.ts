@@ -14,6 +14,9 @@ const zaehle = devImporte as (q: Quelle[]) => { datei: string; ziel: string }[];
 const sammle = sammleQuellenFuerDevImporte as (wurzel: string) => Quelle[];
 const WURZEL = resolve(__dirname, '..', '..', '..');
 
+/** Zeitgrenze für Tests, die den ganzen Quellbaum lesen: unter Rechnerlast (Commit-Hook neben anderen Läufen) dauert das länger als die üblichen 5 s; geprüft wird ein Zustand, keine Zeit. */
+const ZEITGRENZE_UNTER_LAST_MS = 30_000;
+
 const DEV_ZWEIG = "const P = import.meta.env.DEV\n  ? lazyWithRetry(\n    () => import('./dev/gestaltung/GestaltungPruefseite').then(m => ({ default: m.X })),\n    'X'\n  )\n  : null;\n";
 
 describe('src/dev wird nur im Entwicklungs-Zweig von App.tsx importiert (Review PR 610, B1)', () => {
@@ -49,13 +52,13 @@ describe('src/dev wird nur im Entwicklungs-Zweig von App.tsx importiert (Review 
     const quellen = sammle(WURZEL);
     expect(quellen.length).toBeGreaterThan(100);
     expect(quellen.filter((q) => /__tests__|\.test\.|^src\/dev\//.test(q.datei)).map((q) => q.datei)).toEqual([]);
-  });
+  }, ZEITGRENZE_UNTER_LAST_MS);
 
   it('Positiv-Kontrolle: im echten Bestand importiert genau src/App.tsx aus src/dev (genau einmal)', () => {
     expect(zaehle(sammle(WURZEL)).map((x) => x.datei)).toEqual(['src/App.tsx']);
-  });
+  }, ZEITGRENZE_UNTER_LAST_MS);
 
   it('am echten Bestand importiert außerhalb von src/dev nur der DEV-Zweig in App.tsx', () => {
     expect(pruefe(sammle(WURZEL))).toEqual([]);
-  });
+  }, ZEITGRENZE_UNTER_LAST_MS);
 });
