@@ -1795,7 +1795,8 @@
       "minute": "{{line}} · period {{section}}, minute {{minute}}",
       "nachspiel": "{{line}} · period {{section}}, {{minute}}",
       "geraet": "Device {{time}}",
-      "fortsetzenZuSpaet": "Continue arrived too late"
+      "fortsetzenZuSpaet": "‘Resume match’ arrived too late",
+      "fortsetzenFolgespiel": "‘Resume match’ too late: field already in use"
     },
     "aufklappen": "Show entries",
     "zuklappen": "Hide entries",
