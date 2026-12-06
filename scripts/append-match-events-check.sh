@@ -183,6 +183,7 @@ MEND_FILE=""
 # 20261118_009 (C-REOPEN-NACH-ABPFIFF-SPAET): fasst append_match_events neu (Basis 20261117_005, spaetes Fortsetzen -> Klaerung).
 # Das erneute Einspielen von 20261117_005 in der Idempotenz-Kette stellte die alte Fassung wieder her -- danach wieder einspielen.
 FS_FILE=""
+FOLGE_FILE=""
 # 20261119_001 (A1 Veranstaltung): fasst tournaments_guard_lifecycle (c_free + gathering_id) und public_view.public_payload
 # neu -- das erneute 20261113_003 in der Idempotenz-Kette stellte den Waechter ohne gathering_id wieder her (Assertion
 # gatherings-guards), deshalb danach wieder einspielen. Setzt 20261113_003 und 20261117_104 voraus.
@@ -250,6 +251,11 @@ while IFS= read -r line; do
   if [[ "$(basename "$line")" == "20261118_009_fortsetzen_spaet.sql" ]]; then
     [[ "$MODE" == "without-sw" ]] && continue
     FS_FILE="$line"
+  fi
+  # 20261204_001 (C-REOPEN-NACH-FOLGESPIEL) setzt 20261118_009 voraus (Fail-fast) -- ohne SW faellt sie ebenfalls weg.
+  if [[ "$(basename "$line")" == "20261204_001_fortsetzen_nach_folgespiel.sql" ]]; then
+    [[ "$MODE" == "without-sw" ]] && continue
+    FOLGE_FILE="$line"
   fi
   if [[ "$(basename "$line")" == "20261119_001_gatherings.sql" ]]; then
     [[ "$MODE" == "without-sw" ]] && continue
@@ -340,6 +346,8 @@ if [[ "$MODE" != "without-migration" ]]; then
   if [[ -n "$A35_FILE" && "$MODE" != "without-sw" ]]; then psql_stdin < "$A35_FILE"; fi
   # 20261118_009: seit dort steht die juengste Fassung von append_match_events (Basis _005 + spaetes Fortsetzen).
   if [[ -n "$FS_FILE" && "$MODE" != "without-sw" ]]; then psql_stdin < "$FS_FILE"; fi
+  # 20261204_001: seit dort steht die juengste Fassung von append_match_events (Basis _009 + Folgespiel-Weiche).
+  if [[ -n "$FOLGE_FILE" && "$MODE" != "without-sw" ]]; then psql_stdin < "$FOLGE_FILE"; fi
   # R8: 20261028_005 oben setzt matches_bump_change_revision auf die Fassung ohne original_start zurueck.
   if [[ -n "$R8_FILE" ]]; then psql_stdin < "$R8_FILE"; fi
   # M1: 20261028_001 oben setzt server_rules auf die Fassung mit 120 s/5 Schuetzen zurueck.
@@ -369,6 +377,8 @@ if [[ "$MODE" == "gegenprobe" ]]; then
   [[ -n "$A35_FILE" ]] && NEWEST_APPEND_FILE="$A35_FILE"
   # 20261118_009: seit dort steht die juengste Fassung -- diese Datei wird mutiert (falls vorhanden).
   [[ -n "$FS_FILE" ]] && NEWEST_APPEND_FILE="$FS_FILE"
+  # 20261204_001: seit dort steht die juengste Fassung -- diese Datei wird mutiert (falls vorhanden).
+  [[ -n "$FOLGE_FILE" ]] && NEWEST_APPEND_FILE="$FOLGE_FILE"
   HITS="$(grep -c "has_tournament_permission(v_tournament_id, 'leadMatches')" "$NEWEST_APPEND_FILE" || true)"
   if [[ "$HITS" -ne 1 ]]; then
     echo "::error::Gegenprobe: Akteurszeile nicht genau einmal gefunden ($HITS)." >&2
@@ -817,11 +827,18 @@ TB="$(uuid_for team:b)"
 {
   tournament_sql "$T_P" '{}' 'null' 10
   echo "INSERT INTO public.teams (id, tournament_id, name) VALUES ('$TA', '$T_P', 'A'), ('$TB', '$T_P', 'B');"
-  for name in r1 r2 r3 r4 i1 i2 c1 c2 k1 k2 s10 s11 g1 perf o1 e1 m4 m1 a1 sk1 sk2 z1 w1a w1b w1c w1d w1e w1f w1g; do
+  for name in r1 r2 r3 r4 i1 i2 c1 c2 k1 k2 s10 s11 g1 perf o1 e1 m4 m1 a1 sk1 sk2 z1; do
     echo "INSERT INTO public.matches (id, tournament_id, round, field, team_a_id, team_b_id, score_a, score_b) VALUES ('$(uuid_for "match:$name")', '$T_P', 1, 1, '$TA', '$TB', NULL, NULL);"
   done
   # A-34: Autorenzeile mit Geraete-ID auf eigenem Feld 2 -- ein Aufruf mit Geraete-ID beansprucht das Feld (Steuer je
   # Feld); die uebrigen Proben (Feld 1, ohne Geraete-ID) pruefen Rechte und Uebergaenge, nicht die Steuer.
+  # @SL-147 (Fristen) und @SL-258 (Folgespiel) sind getrennte Regeln: jedes w1-Spiel hat ein eigenes Feld (11-17), damit kein
+  # anderes Spiel "im Weg" steht und die Frist-Faelle nur die Frist pruefen (Feld 1 haette w1g, laufend, als Folgespiel gezaehlt).
+  w1i=0
+  for name in w1a w1b w1c w1d w1e w1f w1g; do
+    w1i=$((w1i + 1))
+    echo "INSERT INTO public.matches (id, tournament_id, round, field, team_a_id, team_b_id, score_a, score_b) VALUES ('$(uuid_for "match:$name")', '$T_P', 1, $((10 + w1i)), '$TA', '$TB', NULL, NULL);"
+  done
   echo "INSERT INTO public.matches (id, tournament_id, round, field, team_a_id, team_b_id, score_a, score_b) VALUES ('$(uuid_for "match:rdev")', '$T_P', 1, 2, '$TA', '$TB', NULL, NULL);"
 } | psql_stdin
 M() { uuid_for "match:$1"; }
@@ -1427,11 +1444,16 @@ w1_end() { # $1 Spiel, $2 Minuten seit dem Eintreffen des Abpfiffs (Dezimal)
   # Der B2-Guard haelt Engine-Zeilen unveraenderlich -- nur hier im Wegwerf-Container kurz aus (eine Transaktion).
   psql_stdin <<<"BEGIN; ALTER TABLE public.match_events DISABLE TRIGGER match_events_guard_engine_rows; UPDATE public.match_events SET recorded_at = now() - interval '$2 minutes' WHERE id = '$(E "$1-end")'; ALTER TABLE public.match_events ENABLE TRIGGER match_events_guard_engine_rows; COMMIT;"
 }
+# Der Grund steht nur in der Tabelle (die Antwort von review_store enthaelt kein why): 009-Weg CONTINUE_LATE, nicht FOLLOW_MATCH_STARTED.
+review_why() { # $1 Ereignis-Name; gibt den Grund als JSON-String aus
+  jq -Rn --arg w "$(q "SELECT coalesce(detail ->> 'why', '') FROM public.match_reviews WHERE event_id = '$(E "$1")'::uuid;")" '$w'
+}
 w1_end w1a 5
 out="$(call authenticated "$U_HELPER" "$(M w1a)" "$(arr "$(ev REOPEN "$(E w1a-reopen)" '{"at":661000,"clockMs":590000}')")")"
 # 20261118_009 (C-REOPEN-NACH-ABPFIFF-SPAET, @SL-147 geaendert 30.10.): spaeter als 2 Minuten -> Klaerungsliste, bleibt beendet.
 check Sonstiges "@SL-147 Z. 2: ohne Netz gewaehlt, nach 5 Minuten angekommen -> Spiel 11 bleibt beendet, Fortsetzen in der Klaerungsliste" \
   '.results[0].status == "review" and .results[0].code == "AFTER_END" and .state.status == "finished"' "$out"
+check Sonstiges "@SL-147 Z. 2: Klaerungseintrag hat den Grund CONTINUE_LATE (009), nicht FOLLOW_MATCH_STARTED" '. == "CONTINUE_LATE"' "$(review_why w1a-reopen)"
 w1_end w1g 1
 out="$(call authenticated "$U_HELPER" "$(M w1g)" "$(arr "$(ev REOPEN "$(E w1g-reopen)" '{"at":621000,"clockMs":590000}')")")"
 check Sonstiges "@SL-147 Z. 1: 20 s nach dem Abpfiff gewaehlt, nach 1 Minute angekommen -> Spiel 11 laeuft weiter" \
@@ -1445,6 +1467,7 @@ check Sonstiges "@SL-147 Gegenstueck: die Turnierleitung oeffnet auch nach 15 Mi
 w1_end w1c 11.6
 out="$(call authenticated "$U_HELPER" "$(M w1c)" "$(arr "$(ev REOPEN "$(E w1c-reopen)" '{"at":661000,"clockMs":590000}')")")"
 check Sonstiges "@SL-147 Grenze: 2 min + 10 min Spielraum, nach 11:36 angekommen -> zur Klaerung (20261118_009), nicht abgelehnt" '.results[0].status == "review" and .results[0].code == "AFTER_END"' "$out"
+check Sonstiges "@SL-147 Grenze: Klaerungseintrag hat den Grund CONTINUE_LATE (009), nicht FOLLOW_MATCH_STARTED" '. == "CONTINUE_LATE"' "$(review_why w1c-reopen)"
 w1_end w1d 12.4
 out="$(call authenticated "$U_HELPER" "$(M w1d)" "$(arr "$(ev REOPEN "$(E w1d-reopen)" '{"at":661000,"clockMs":590000}')")")"
 check Sonstiges "@SL-147 Grenze: nach 12:24 angekommen -> abgelehnt" '.results[0].code == "FORBIDDEN_ACTOR"' "$out"

@@ -194,6 +194,9 @@ const NOTICE_PAD_Y = '0.4cqh';
 const NOTICE_BORDER = '0.3cqh';
 const NOTICE_LINE_HEIGHT = 1.2;
 
+/** Anteil der Textfarbe in der Spur des Zeitstrafen-Rings (@ZM-182): die EINE Quelle für `penaltyTrackShare` und `penaltyTrackMix` */
+const PENALTY_TRACK_SHARE = 0.22;
+
 /**
  * Display-Layout Konfigurationen
  */
@@ -342,8 +345,10 @@ export const displayLayout = {
     // Ring = 13 % des Durchmessers, Rückennummer = 50 % des Durchmessers
     penaltyRingShare: 0.13,
     penaltyNumberShare: 0.5,
-    // Abgelaufener Teil des Rings: Textfarbe zu 22 % in die Folienfarbe gemischt (deckend, unabhängig von der Kastenfarbe)
-    penaltyTrackMix: '22%',
+    // Abgelaufener Teil des Rings: Textfarbe zu 22 % in die Folienfarbe gemischt (deckend, unabhängig von der Kastenfarbe).
+    // Der Anteil steht nur hier: `penaltyTrackMix` (Prozentangabe für `color-mix`) und `penaltyTrackShare` (Zahl für `mixHex`, alter Browser, @ZM-222)
+    penaltyTrackShare: PENALTY_TRACK_SHARE,
+    penaltyTrackMix: `${Math.round(PENALTY_TRACK_SHARE * 100)}%`,
   },
 } as const;
 

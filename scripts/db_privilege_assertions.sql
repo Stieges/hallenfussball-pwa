@@ -1460,6 +1460,19 @@ SELECT 'fortsetzen-spaet-append-reopen-review',
                         AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
                         AND NOT has_function_privilege('anon', p.oid, 'EXECUTE')
                    FROM pg_proc p WHERE p.oid = to_regprocedure('public.append_match_events(uuid,jsonb,integer,uuid)')), false)
+-- C-REOPEN-NACH-FOLGESPIEL (20261204_001, @ZM-180 Z. 3, @SL-146 Z. 2, @SL-258): ein Fortsetzen (REOPEN), das einem anderen Spiel
+-- desselben Felds im Weg steht (laeuft/pausiert oder nach diesem Spiel angepfiffen), legt append_match_events zur Klaerung
+-- (AFTER_END, Zusatz FOLLOW_MATCH_STARTED) statt es anzuwenden. Die Weiche steht NACH der Rechenfunktion. Vor dem Einspielen: "f".
+UNION ALL
+SELECT 'folgespiel-append-reopen-review',
+       coalesce((SELECT position('20261204_001' IN p.prosrc) > 0
+                        AND position('''FOLLOW_MATCH_STARTED''' IN p.prosrc) > position('public.match_continue(v_state' IN p.prosrc)
+                        AND position('IF v_result ->> ''status'' = ''accepted'' AND v_reopen_follow_id IS NOT NULL THEN' IN p.prosrc) > 0
+                        AND position('20261118_009' IN p.prosrc) > 0
+                        AND p.prosecdef
+                        AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
+                        AND NOT has_function_privilege('anon', p.oid, 'EXECUTE')
+                   FROM pg_proc p WHERE p.oid = to_regprocedure('public.append_match_events(uuid,jsonb,integer,uuid)')), false)
 -- ---------------------------------------------------------------------------------------------------------------
 -- A1 Veranstaltung (20261119_001_gatherings.sql, @VA-011, @VA-021, @VA-019): Schreiben nur ueber Server-Funktionen,
 -- Lesen nur readGathering, oeffentlich nur public_gathering. Vor dem Live-Einspielen: "f" (vom Drift-Check bis dahin ausgelassen).

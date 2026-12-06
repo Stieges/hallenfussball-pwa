@@ -98,7 +98,12 @@ export async function vorbedingung<T>(label: string, aufbau: () => Promise<T>): 
   }
 }
 
-/** Zeitgrenze für den Seitenanker: die Seite darf laden, der Anker soll nicht flackern. */
+/**
+ * Zeitgrenze für den Seitenanker: die Seite darf laden, der Anker soll nicht flackern.
+ * Regel: In gebauten Schritten (`expectedFail: false`) gilt sie für das ERSTE Warten nach einer Navigation oder einem Klick (Laden, Neuaufbau;
+ * CI-Läufe sind zeitweise langsam). Alles danach (Dialog öffnet sich, Zeile, Text, Wert) bleibt bei `SOLL_TIMEOUT_MS`; dort lädt nichts mehr,
+ * ein rotes Ergebnis soll „Zeile fehlt“ zeigen, nicht eine träge Seite verdecken. Vor Zeilen der Zuschauer-Seite zuerst auf deren Überschrift warten.
+ */
 export const ANCHOR_TIMEOUT_MS = 15000;
 
 /**

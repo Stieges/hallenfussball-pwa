@@ -372,15 +372,22 @@ test('Owner löscht ein Turnier mit Spielen UND Ereignissen: wird abgelehnt (B-0
     // DELETE_TOURNAMENT mit 'tournament_started' ab (BEFORE-DELETE-Trigger,
     // 20261004_101_protect_deleted_at.sql), die Zeile bleibt stehen. Analog zu Fall 5 in
     // scripts/protect-matches-with-events-check.sh.
+    // Der Antworttext wird im Abfangpunkt der Route gelesen, bevor die Antwort an die Seite geht.
+    // Ein späteres `response.text()` im Ereignis `response` scheiterte wackelnd mit „Response body is
+    // not available for a response that was navigated away from“, wenn die Seite zwischen Antwort
+    // und Lesen neu aufgebaut wurde (CI PR #614, cloud-mobile). Die Antwort selbst bleibt unverändert.
     const deleteErrorBodies: string[] = [];
-    ownerPage.on('response', (res) => {
-      if (res.request().method() === 'DELETE' && res.url().includes('/rest/v1/tournaments')) {
-        void res.text().then((body) => {
-          if (body) {
-            deleteErrorBodies.push(body);
-          }
-        });
+    await ownerPage.route('**/rest/v1/tournaments*', async (route) => {
+      if (route.request().method() !== 'DELETE') {
+        await route.continue();
+        return;
       }
+      const response = await route.fetch();
+      const body = await response.text();
+      if (body) {
+        deleteErrorBodies.push(body);
+      }
+      await route.fulfill({ response, body });
     });
 
     await ownerPage.goto('/#/');

@@ -7,14 +7,15 @@
 import { expect } from '@playwright/test';
 import { appendAsRole, fetchEngineRows } from '../../engineHelpers';
 import { eventOf } from './playViaRpc';
-import { expectPageAnchor, fetchTurniertagBracket, getRows, openTurniertagPath, SOLL_TIMEOUT_MS, TURNIERTAG_ID } from './shared';
+import { ANCHOR_TIMEOUT_MS, expectPageAnchor, fetchTurniertagBracket, getRows, openTurniertagPath, SOLL_TIMEOUT_MS, TURNIERTAG_ID } from './shared';
 import type { StepContext, TurniertagStep } from './types';
 
 async function abschluss({ asRole }: StepContext): Promise<void> {
   const ownerPage = await asRole('owner');
   await openTurniertagPath(ownerPage, '/admin/dashboard');
   await expectPageAnchor(ownerPage.getByText('Dashboard', { exact: true }).first(), 'Admin-Kategorie Dashboard');
-  await ownerPage.getByTestId('tournament-finish-open').click({ timeout: SOLL_TIMEOUT_MS });
+  // Ladegrenze statt Soll-Grenze, Regel bei ANCHOR_TIMEOUT_MS (shared.ts).
+  await ownerPage.getByTestId('tournament-finish-open').click({ timeout: ANCHOR_TIMEOUT_MS });
   // Soll-Wirkung: der Endstand ist fest (Finalrunde: Teil F), der Dialog bietet das Abschließen an – danach ist das Turnier abgeschlossen
   const dialog = ownerPage.getByTestId('finish-dialog');
   // Wie N7b: erst wenn die Prüfung durch ist („bereit“ oder eine Ablehnung); die Taste „Abschließen“ gibt es schon im Stand „wird geprüft“ (gesperrt).

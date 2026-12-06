@@ -5,6 +5,7 @@
 import type { Match } from '../../types/tournament';
 import { DEFAULT_CLOCK_MODE } from '../match/clockDisplay';
 import { serverRules } from '../match/client/serverRules';
+import { minutenRegeln, type MinutenRegeln } from '../match/spielminute';
 import { normalizeKitColor, shownBibSide, wornColors } from '../models/kit';
 import { slotTeamId } from '../models/matchSlot';
 import { resolveBoxColors } from '../models/scoreBoxColors';
@@ -88,7 +89,7 @@ function usableDetail(match: Match, input: TournamentViewInput): MatchBadgeEngin
 }
 
 /** Abschnitte und Längen wie beim Anpfiff (`serverRules`, gleiche Eingabe wie die Engine), für die Restzeit ohne Feinstatus. */
-function clockRulesOf(match: Match, input: TournamentViewInput): SpectatorClockRules {
+export function clockRulesOf(match: Match, input: TournamentViewInput): SpectatorClockRules {
   const rules = serverRules({
     durationMinutes: null, phase: match.phase ?? null, finalType: match.finalType ?? null,
     groupPhaseDuration: input.groupPhaseGameDuration ?? null, finalRoundDuration: input.finalRoundGameDuration ?? null,
@@ -100,6 +101,20 @@ function clockRulesOf(match: Match, input: TournamentViewInput): SpectatorClockR
     sections: rules.sections, sectionSeconds: rules.sectionSeconds, overtimeSeconds: rules.overtimeSeconds, clockMode: input.matchCockpitSettings?.clockMode ?? DEFAULT_CLOCK_MODE,
     ...(finalPhaseMinutes === undefined ? {} : { finalPhaseMinutes }),
   };
+}
+
+/**
+ * Abschnitte und reguläre Spielzeit des Spiels für die Spielminute (@AE-021 bis @AE-023): eine Quelle für Zuschauer-Seite
+ * (laufend und beendet), Export, Klärungsliste und Ablehnungstext; `null` bei unbrauchbaren Einstellungen.
+ */
+function minutenRegelnFeld(match: Match, input: TournamentViewInput): { minutenRegeln?: MinutenRegeln } {
+  const regeln = minutenRegelnOf(match, input);
+  return regeln === null ? {} : { minutenRegeln: regeln };
+}
+
+export function minutenRegelnOf(match: Match, input: TournamentViewInput): MinutenRegeln | null {
+  const rules = clockRulesOf(match, input);
+  return minutenRegeln(rules.sections, rules.sectionSeconds);
 }
 
 /**
@@ -150,6 +165,7 @@ function matchView(match: Match, input: TournamentViewInput, options: ViewOption
     badge: matchBadgeModel({ status, ...(detail === undefined ? {} : { engine: detail }), ...(kickoff === undefined ? {} : { kickoff }) }),
     ...(detail === undefined ? {} : { engine: detail }),
     ...(isLive(status) ? { clockRules: clockRulesOf(match, input) } : {}),
+    ...minutenRegelnFeld(match, input),
     home: sideView(match, 'A', sides),
     away: sideView(match, 'B', sides),
     boxes,

@@ -42,10 +42,10 @@ const teams = { homeTeamName: 'FC Nord', awayTeamName: 'SV Süd', homeTeamId: 'f
 beforeEach(() => { locale.current = 'de'; });
 
 describe('@SL-022 Eigentor im Protokoll', () => {
-  it('Sidebar: „Eigentor SV Süd, #4“ mit 05:40, keine Zeile „TOR FC Nord“ dafür', () => {
+  it('Sidebar: „Eigentor SV Süd, #4“ mit der Spielminute 6\' (5:40, @AE-021), keine Zeile „TOR FC Nord“ dafür', () => {
     render(<Sidebar events={[eigentor]} {...teams} />);
     expect(screen.getByText(/Eigentor SV Süd, #4/)).toBeTruthy();
-    expect(screen.getByText('05:40')).toBeTruthy();
+    expect(screen.getByText("6'")).toBeTruthy();
     expect(screen.queryByText(/Tor FC Nord/)).toBeNull();
   });
 
@@ -66,10 +66,10 @@ describe('@SL-022 Eigentor im Protokoll', () => {
     expect(screen.getByText(/Eigentor SV Süd, ohne Nummer/)).toBeTruthy();
   });
 
-  it('@SL-019 Tor mit Nummer: „Tor FC Nord, #9“ mit 01:40 in Sidebar und Handy-Liste', () => {
+  it('@SL-019 Tor mit Nummer: „Tor FC Nord, #9“ mit der Spielminute 2\' (1:40, @AE-021) in Sidebar und Handy-Liste', () => {
     const { unmount } = render(<Sidebar events={[normalesTor]} {...teams} />);
     expect(screen.getByText(/Tor FC Nord, #9/)).toBeTruthy();
-    expect(screen.getByText('01:40')).toBeTruthy();
+    expect(screen.getByText("2'")).toBeTruthy();
     expect(screen.queryByText(/Eigentor/)).toBeNull();
     unmount();
     render(<EventLogBottomSheet isOpen onClose={() => undefined} events={[normalesTor]} {...teams} />);

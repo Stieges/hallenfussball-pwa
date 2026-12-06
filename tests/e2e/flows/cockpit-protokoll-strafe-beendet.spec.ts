@@ -97,8 +97,9 @@ test.describe('@SL-242 Zusatz „beendet durch Tor“ im Ereignisprotokoll des C
     await expect(zusatz(page)).toHaveCount(1);
     await expect(zusatz(page)).toHaveText(/^beendet durch Tor\s02:4[0-3]$/); // Gherkin 2:40; die Browser-Uhr läuft zwischen den Sprüngen real weiter
     await zeileSauber(page);
-    // Die Zeit des Zusatzes ist die Zeit der Tor-Zeile (nicht nur ein Muster)
-    const zeitDesTores = (await torZeile(page).innerText()).match(/\d{2}:\d{2}/)![0];
+    // @SL-242 „beendet durch Tor 2:40“ nennt die Spielzeit mm:ss; die Zeile des Tores selbst zeigt seit @AE-021 die Spielminute (2:40 ist die 3. Minute)
+    await expect(torZeile(page)).toContainText("3'");
+    const zeitDesTores = (await zusatz(page).innerText()).match(/\d{2}:\d{2}/)![0];
     await expect(zusatz(page)).toHaveText(new RegExp(`Tor\\s${zeitDesTores}$`));
     await bild(page, `protokoll-strafe-beendet-${testInfo.project.name}`);
     await schliesseProtokoll(page);

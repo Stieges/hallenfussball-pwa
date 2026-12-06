@@ -848,6 +848,12 @@ if [[ "$WITH_A35" -eq 1 && "$WITH_FS_REQ" -eq 1 ]]; then
   echo "Migration einspielen: $(basename "$FS_FILE")" >&2
   psql_stdin < "$FS_FILE"
   MODE_LABEL="$MODE_LABEL + Fortsetzen spaet (20261118_009)"
+  # 20261204_001 (C-REOPEN-NACH-FOLGESPIEL, @ZM-180 Z. 3): nur CREATE OR REPLACE append_match_events, setzt _009 voraus
+  # (Fail-fast); keine Tabelle, keine Policy, keine Rechte. Faellt mit --without-fs ebenfalls weg.
+  FOLGE_FILE="$(find_migration 20261204_001)"
+  echo "Migration einspielen: $(basename "$FOLGE_FILE")" >&2
+  psql_stdin < "$FOLGE_FILE"
+  MODE_LABEL="$MODE_LABEL + Fortsetzen nach Folgespiel (20261204_001)"
 elif [[ "$WITH_A35" -eq 1 ]]; then
   MODE_LABEL="$MODE_LABEL, Fortsetzen-Gegenprobe (ohne 20261118_009)"
 fi

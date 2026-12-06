@@ -1,0 +1,4 @@
+{
+  "beschreibung": "Erlaubt-Liste des Bestandsabgleichs (@GS-002): Klassen, die Tailwind erzeugt und für die der Bestand eine Regel hat oder die er verwendet. Jede Zeile braucht eine sachliche Begründung. Änderungen nur mit Review; nichts stillschweigend ergänzen.",
+  "erlaubt": []
+}

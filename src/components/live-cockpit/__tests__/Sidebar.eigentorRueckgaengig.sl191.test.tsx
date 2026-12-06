@@ -61,11 +61,11 @@ describe('@SL-191 Rückgängig beim Eigentor: Verlauf', () => {
     expect(screen.getAllByText(/Tor FC Nord/i).filter((el) => !el.closest('[data-testid="event-row-retracted"]'))).toHaveLength(1);
   });
 
-  it('@SL-191 @SL-022 C-EIGENTOR-PROTOKOLLZEILE: die durchgestrichene Zeile heißt „Eigentor SV Süd, #4“ mit 05:40', () => {
+  it('@SL-191 @SL-022 C-EIGENTOR-PROTOKOLLZEILE: die durchgestrichene Zeile heißt „Eigentor SV Süd, #4“ mit der Spielminute 6\' (5:40, @AE-021)', () => {
     protokoll();
     const zeile = screen.getByTestId('event-row-retracted');
     expect(zeile.textContent).toContain('Eigentor SV Süd, #4');
     expect(zeile.textContent).not.toMatch(/Tor FC Nord/i);
-    expect(zeile.textContent).toContain('05:40');
+    expect(zeile.textContent).toContain("6'");
   });
 });
