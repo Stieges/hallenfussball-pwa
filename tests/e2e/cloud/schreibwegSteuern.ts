@@ -105,6 +105,8 @@ export async function schreibwegArmieren(context: BrowserContext, art: Betriebsa
         await route.abort('failed').catch(() => undefined); // … die Seite erfährt es nie
         return;
       }
+      // Grenze für PR 4: Ein Neuversuch, der mit einer Anfrage auf `matches` begänne, würde hier als Schlussstufe ausgeführt statt
+      // gehalten (heute beginnt der Neuversuch mit dem PATCH auf `tournaments`, wird also gehalten; der neue Weg ist ein einziger Aufruf).
       if (verlustGesehen) { neuversuch = true; gehalten.push({ route, name }); return; } // Neuversuch: wartet auf den Test
       try {
         const antwort = await route.fetch();

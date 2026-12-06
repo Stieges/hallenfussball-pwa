@@ -1,6 +1,8 @@
 /**
  * tests/e2e/cloud/zeiten-abbruch-mittendrin.cloud.spec.ts — Szenario @FU-140 (`plattform/2026-09-24_fundament-gemeinsamer-stand.md`),
  * Befund C-SPEICHERN-ABBRUCH-MITTENDRIN-FALSCHER-KONFLIKT, Gegenprobe @FU-126; gehört zu @ZP-004 und @FU-007.
+ * Zusätzlich Szenario @FU-142 (verlorene Antwort nach vollständig übernommenem Stand, Befund C-SPEICHERN-ERFOLG-NICHT-GEMERKT-FALSCHER-KONFLIKT)
+ * mit eigenen Dann-Zeilen (`dannPruefen142`).
  *
  * Gegeben Olli hat die Zeiten um 10 Minuten nach hinten verschoben und bestätigt, die Übertragung zum Server hat begonnen,
  * ist aber noch nicht fertig. Wenn sie mittendrin abreißt (je ein Testfall je Beispielzeile des Szenarios), und Ollis Gerät
@@ -152,6 +154,15 @@ const STANDARD_VORBEDINGUNG: Record<Betriebsart, Vorbedingung> = { 'erste-durchl
 const ERSTE_SCHREIBANFRAGE = /^(PATCH|POST|PUT) \/rest\/v1\/(tournaments|rpc\/save_tournament)/;
 const SCHLUSSSTUFE = /^(PATCH|POST|PUT) \/rest\/v1\/(matches|rpc\/save_tournament)/;
 
+/** Vollständig übernommen: jedes Spiel außer dem laufenden Spiel 1 steht auf `[alt+10, alt]`, Spiel 1 ist unverändert. */
+function alleVerschoben(fall: Fall, aktuell: Zeile[]): boolean {
+  return aktuell.every((z) => {
+    const alt = fall.alt.get(z.id) ?? null;
+    if (z.id === fall.vorher[0].id) { return z.scheduled_start === alt && z.original_start === null; }
+    return alt !== null && z.scheduled_start === plus(alt, 10) && z.original_start === alt;
+  });
+}
+
 interface Lage { mittendrin: boolean; durchgelassen: string[]; gehalten: string[]; verloren: string[] }
 
 /** Olli bestätigt und die Übertragung gerät in die verlangte Lage; jede Vorbedingung wird hart geprüft (Meldung beginnt mit „Vorbedingung“). */
@@ -172,8 +183,8 @@ async function bestaetigen(fall: Fall, vorbedingung: Vorbedingung): Promise<Lage
     expect(fall.schreibweg.verlorene()[0], 'Vorbedingung: die verlorene Antwort gehört zur Schlussstufe des Speicherns').toMatch(SCHLUSSSTUFE);
     await expect.poll(async () => {
       const [turnier] = await svc('GET', `/rest/v1/tournaments?id=eq.${fall.id}&select=version`);
-      return Number(turnier.version) === fall.ausgangsversion + 1 && (await zeilen(fall.id)).some((z) => z.original_start !== null);
-    }, { message: 'Vorbedingung: der Server steht auf n+1 und hat die neuen Zeiten', timeout: 10_000, intervals: [250] }).toBe(true);
+      return Number(turnier.version) === fall.ausgangsversion + 1 && alleVerschoben(fall, await zeilen(fall.id));
+    }, { message: 'Vorbedingung: der Server steht auf n+1 und alle zu verschiebenden Spiele stehen auf alt+10', timeout: 10_000, intervals: [250] }).toBe(true);
   }
   return { mittendrin, durchgelassen: fall.schreibweg.durchgelassen(), gehalten: fall.schreibweg.gehaltene(), verloren: fall.schreibweg.verlorene() };
 }
@@ -229,14 +240,8 @@ async function dannPruefen(fall: Fall, ollisSeite: Page, waechter: { stoppen: ()
   expect.soft(monitor.status, `Hallenmonitor zeigt es nach höchstens ${MONITOR_FRIST_MS / 1000} s: ${monitor.status === 'rejected' ? String(monitor.reason).slice(0, 160) : ''}`).toBe('fulfilled');
 
   // Ollis Gerät: keine Ablehnung, kein Konflikt
-  const ollisId = await fetchUserIdByEmail(E2E_USERS.owner.email);
-  const abgelegtVoll = await abgelegteEintraege(ollisSeite, ollisId);
+  const abgelegtVoll = await ollisGeraetPruefen(fall, ollisSeite);
   const abgelegt = abgelegtVoll.map((e) => e.type);
-  expect.soft(abgelegt, 'Ollis Gerät hat nichts als „nicht übernommen“ abgelegt (Fehlerliste der Warteschlange leer)').toEqual([]);
-  await ollisSeite.goto(`/#/tournament/${fall.id}/admin/visibility`);
-  await expect.soft(ollisSeite.locator('[data-testid="sync-status"]'), 'Ollis Gerät: Übertragungsanzeige ohne Fehler').not.toHaveAttribute('data-state', 'error', { timeout: 15_000 });
-  await expect.soft(ollisSeite.getByTestId('sync-status-rejected'), 'Ollis Gerät: keine „nicht übernommen“-Anzeige').toHaveCount(0);
-  await expect.soft(ollisSeite.locator('body'), 'Ollis Gerät: kein „auf einem anderen Gerät geändert“').not.toContainText(KONFLIKT_TEXT);
 
   // Der Server zeigt zu keinem Zeitpunkt eine neue Turnierversion mit den alten Uhrzeiten
   const verstoesse = await waechter.stoppen();
@@ -251,6 +256,55 @@ async function dannPruefen(fall: Fall, ollisSeite: Page, waechter: { stoppen: ()
 }
 
 interface AblaufOptionen { betrieb?: Betriebsart; vorbedingung?: Vorbedingung; versionspruefung?: boolean; nachEreignis?: () => void }
+
+/** Ollis Gerät zeigt weder „nicht übernommen“ noch „auf einem anderen Gerät geändert“ (Fehlerliste leer, Anzeige ohne Fehler); liefert die Fehlerliste. */
+async function ollisGeraetPruefen(fall: Fall, ollisSeite: Page): Promise<Ablage[]> {
+  const ollisId = await fetchUserIdByEmail(E2E_USERS.owner.email);
+  const abgelegtVoll = await abgelegteEintraege(ollisSeite, ollisId);
+  expect.soft(abgelegtVoll.map((e) => e.type), 'Ollis Gerät hat nichts als „nicht übernommen“ abgelegt (Fehlerliste der Warteschlange leer)').toEqual([]);
+  await ollisSeite.goto(`/#/tournament/${fall.id}/admin/visibility`);
+  await expect.soft(ollisSeite.locator('[data-testid="sync-status"]'), 'Ollis Gerät: Übertragungsanzeige ohne Fehler').not.toHaveAttribute('data-state', 'error', { timeout: 15_000 });
+  await expect.soft(ollisSeite.getByTestId('sync-status-rejected'), 'Ollis Gerät: keine „nicht übernommen“-Anzeige').toHaveCount(0);
+  await expect.soft(ollisSeite.locator('body'), 'Ollis Gerät: kein „auf einem anderen Gerät geändert“').not.toContainText(KONFLIKT_TEXT);
+  return abgelegtVoll;
+}
+
+/** Dann-Zeilen von @FU-142: Ollis Gerät erkennt den Stand als seinen eigenen, die Version steht bei n+1, kein Spiel ist doppelt verschoben. */
+async function dannPruefen142(fall: Fall, ollisSeite: Page, testInfo: TestInfo): Promise<void> {
+  const ollisId = await fetchUserIdByEmail(E2E_USERS.owner.email);
+  // Der Neuversuch von Ollis Gerät ist entschieden (Warteschlange leer: übernommen oder als Fehler abgelegt)
+  await expect.poll(() => fetchQueuedMutationTypes(ollisSeite, ollisId), {
+    message: 'Ollis Gerät hat über den Neuversuch entschieden (Warteschlange leer)', timeout: SERVER_FRIST_MS, intervals: [250],
+  }).toEqual([]);
+  const abgelegtVoll = await ollisGeraetPruefen(fall, ollisSeite);
+  const [turnier] = await svc('GET', `/rest/v1/tournaments?id=eq.${fall.id}&select=version`);
+  expect.soft(Number(turnier.version), 'die Version steht am Server weiter bei n+1').toBe(fall.ausgangsversion + 1);
+  const spiele = await zeilen(fall.id);
+  for (const z of spiele.filter((r) => r.id !== fall.vorher[0].id)) {
+    const alt = fall.alt.get(z.id)!;
+    expect.soft([z.scheduled_start, z.original_start], `Spiel ${z.match_number}: genau einmal um 10 Minuten verschoben (kein Spiel doppelt)`).toEqual([plus(alt, 10), alt]);
+  }
+  const beleg = { serverVersionAmEnde: turnier.version, ablagegrund: abgelegtVoll.map((e) => ({ konflikt: e.conflict === true, letzterFehler: String(e.lastError ?? '').slice(0, 160) })), verloren: fall.schreibweg.verlorene().length };
+  await testInfo.attach('beleg', { body: JSON.stringify(beleg, null, 2), contentType: 'application/json' });
+  process.stdout.write(`[FU-142-Beleg] ${JSON.stringify(beleg)}\n`);
+}
+
+/** Ablauf für @FU-142: Server übernimmt alles, die Antwort geht verloren, dann das Ereignis der Beispielzeile. */
+async function ablauf142(browser: Browser, testInfo: TestInfo, ereignis: (fall: Fall) => Promise<Page>, optionen: { vorbedingung?: Vorbedingung; betrieb?: Betriebsart; nachEreignis?: () => void } = {}): Promise<void> {
+  const petraKontext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const monitorKontext = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  let fall: Fall | undefined;
+  try {
+    fall = await aufbauen(browser, optionen.betrieb ?? 'antwort-verlieren', { petraKontext, monitorKontext });
+    await bestaetigen(fall, optionen.vorbedingung ?? 'antwort-verloren');
+    const ollisSeite = await ereignis(fall);
+    optionen.nachEreignis?.();
+    await dannPruefen142(fall, ollisSeite, testInfo);
+  } finally {
+    await safeCleanup('Browser schließen', async () => { await fall?.olli.context.close(); await petraKontext.close(); await monitorKontext.close(); });
+    await safeCleanup('Kopie löschen', async () => { if (fall) { await deleteCup(fall.id); } });
+  }
+}
 
 /** Gemeinsamer Ablauf: aufbauen, bestätigen bis zur verlangten Lage, Ereignis, alle Dann-Zeilen. `ereignis` liefert die Seite, auf der Ollis App danach läuft. */
 async function ablauf(browser: Browser, testInfo: TestInfo, ereignis: (fall: Fall) => Promise<Page>, optionen: AblaufOptionen = {}): Promise<void> {
@@ -341,17 +395,6 @@ async function ereignisGesperrt(fall: Fall): Promise<Page> {
   return page;
 }
 
-/** Ereignis „Antwort geht verloren“: der Verlust selbst steht schon in der Vorbedingung; Ollis Gerät ist danach mit Netz wieder bereit, sein Neuversuch geht zum Server und ist entschieden. */
-async function ereignisAntwortVerloren(fall: Fall): Promise<Page> {
-  const ollisId = await fetchUserIdByEmail(E2E_USERS.owner.email);
-  await fall.schreibweg.weiterleitenGehaltene();
-  await fall.schreibweg.freigeben();
-  await expect.poll(() => fetchQueuedMutationTypes(fall.olli.page, ollisId), {
-    message: 'Ollis Gerät hat über den Neuversuch entschieden (Warteschlange leer)', timeout: SERVER_FRIST_MS, intervals: [250],
-  }).toEqual([]);
-  return fall.olli.page;
-}
-
 /** Ablauf einer Gegenprobe @FU-126: Maria ändert das Turnier wirklich, Ollis Gerät meldet es – auch nach Teilschreiben und nach verlorener Antwort. */
 async function gegenprobe(browser: Browser, testInfo: TestInfo, betrieb: Betriebsart): Promise<void> {
   const petraKontext = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -422,11 +465,17 @@ test.describe('@FU-140 Reißt die Übertragung einer bestätigten Zeitverschiebu
     await ablauf(browser, testInfo, ereignisGesperrt, { nachEreignis: () => { test.fail(true, 'Befund C-SPEICHERN-ABBRUCH-MITTENDRIN-FALSCHER-KONFLIKT'); } });
   });
 
-  // Fünfter Fall (kein Beispiel des Gherkin; Zusatz): der Server übernimmt den Stand vollständig, die Antwort geht verloren
-  // (`antwort-verlieren`, Vorbedingung hart: Server auf n+1 mit neuen Zeiten, Antwort verworfen). Gleiche Dann-Zeilen wie oben.
-  test('@FU-140 Zusatzfall „Antwort geht verloren“: der Server hat alles übernommen, Ollis Gerät erfährt es nicht', async ({ browser }, testInfo) => {
+  // @FU-142: der Server hat den Stand vollständig übernommen (`antwort-verlieren`, Vorbedingung hart: n+1, alle Spiele auf alt+10), die
+  // Antwort geht verloren; je Beispielzeile von @FU-142 ein Test. Eigene Dann-Zeilen (`dannPruefen142`); die Zeile „nie neue Version mit
+  // alten Uhrzeiten“ gehört nicht zu @FU-142 und entfällt.
+  test('@FU-142 Beispiel „Ollis Seite neu geladen wird“, bevor Ollis Gerät die Antwort bekommen hat', async ({ browser }, testInfo) => {
     test.setTimeout(180_000);
-    await ablauf(browser, testInfo, ereignisAntwortVerloren, { betrieb: 'antwort-verlieren', nachEreignis: () => { test.fail(true, 'Befund C-SPEICHERN-ABBRUCH-MITTENDRIN-FALSCHER-KONFLIKT'); } });
+    await ablauf142(browser, testInfo, ereignisNeuladen, { nachEreignis: () => { test.fail(true, 'Befund C-SPEICHERN-ERFOLG-NICHT-GEMERKT-FALSCHER-KONFLIKT'); } });
+  });
+
+  test('@FU-142 Beispiel „Ollis Netz für 5 Sekunden ausfällt“, bevor Ollis Gerät die Antwort bekommen hat', async ({ browser }, testInfo) => {
+    test.setTimeout(180_000);
+    await ablauf142(browser, testInfo, ereignisNetzAusfall, { nachEreignis: () => { test.fail(true, 'Befund C-SPEICHERN-ERFOLG-NICHT-GEMERKT-FALSCHER-KONFLIKT'); } });
   });
 
   // Kontrolle: dieselbe Messung ohne Abbruch (die Übertragung stockt nach der ersten Anfrage nur 3 s). Sie belegt, dass die
@@ -472,7 +521,7 @@ test.describe('@FU-140 Reißt die Übertragung einer bestätigten Zeitverschiebu
     await gegenprobe(browser, testInfo, 'erste-durchlassen');
   });
 
-  test('@FU-140 @FU-126 Gegenprobe nach verlorener Antwort: Marias echte Änderung zwischen den Versuchen wird gemeldet, nicht geschluckt', async ({ browser }, testInfo) => {
+  test('@FU-140 @FU-142 @FU-126 Gegenprobe nach verlorener Antwort: Marias echte Änderung zwischen den Versuchen wird gemeldet, nicht geschluckt', async ({ browser }, testInfo) => {
     test.setTimeout(180_000);
     await gegenprobe(browser, testInfo, 'antwort-verlieren');
   });
@@ -488,10 +537,10 @@ test.describe('@FU-140 Reißt die Übertragung einer bestätigten Zeitverschiebu
     expect(erreicht, 'das Ereignis und `test.fail` wurden nie erreicht').toBe(false);
   });
 
-  test('@FU-140 Vorbedingung „Antwort verloren“ verfehlt: der Lauf ist rot (ungültig), nie „erwartet rot“', async ({ browser }, testInfo) => {
+  test('@FU-142 Vorbedingung „Antwort verloren“ verfehlt: der Lauf ist rot (ungültig), nie „erwartet rot“', async ({ browser }, testInfo) => {
     test.setTimeout(180_000);
     let erreicht = false;
-    await expect(ablauf(browser, testInfo, ereignisAntwortVerloren, { betrieb: 'alle-halten', vorbedingung: 'antwort-verloren', nachEreignis: () => { erreicht = true; } }))
+    await expect(ablauf142(browser, testInfo, ereignisNeuladen, { betrieb: 'alle-halten', vorbedingung: 'antwort-verloren', nachEreignis: () => { erreicht = true; } }))
       .rejects.toThrow(/Vorbedingung: der Server hat geantwortet und die Antwort ist verworfen/);
     expect(erreicht, 'das Ereignis und `test.fail` wurden nie erreicht').toBe(false);
   });
