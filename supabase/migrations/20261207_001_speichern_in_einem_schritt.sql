@@ -4,10 +4,15 @@
 -- Turniers (Zeiten verschieben, Spielplan, Einstellungen, Assistent) laeuft als EIN Aufruf ganz oder gar nicht
 -- (@FU-140; Gegenprobe @FU-126; beruehrt @FU-123, @FU-124, @FU-106, @FU-110, @FU-010, @FU-012, @TM-027, @TM-017, @ZM-180).
 --
--- Inhalt (nur ergaenzend; keine bestehende Funktion, Spalte, Policy oder Zeile wird geaendert):
+-- Inhalt (ergaenzend; einzige Aenderung an Bestehendem: tournaments_guard_lifecycle, woertlich aus 20261119_001, nur c_free
+--   um save_fingerprint erweitert; keine Spalte, Policy oder Zeile wird geaendert):
 --   1. Spalte public.tournaments.save_fingerprint text NULL   Kennung des zuletzt von save_tournament gespeicherten Stands
 --   2. Funktion public.tournaments_clear_save_fingerprint()   Ausloeser-Funktion (SECURITY INVOKER, nur als Ausloeser)
 --      Ausloeser tournaments_clear_save_fingerprint (BEFORE UPDATE): aendert sich die Version ohne save_tournament, wird die Kennung geleert
+--   2b. Abschluss-Sperre tournaments_guard_lifecycle: Fassung 20261119_001 (md5 3958921a7e64a12f2d4b87e530b28d73) woertlich, c_free
+--      um save_fingerprint erweitert (md5 dieser Fassung 4e755fddb31908e3a9ed25b47e09cda2). Ohne das lehnt der Waechter bei einem
+--      abgeschlossenen Turnier jedes Speichern mit der neuen Kennung ab (55000), und ein Versionswechsel des alten Wegs nach einem
+--      neuen Speichern ebenso (die geleerte Kennung zaehlt als Aenderung).
 --   3. Funktion public.save_tournament(...)                    SECURITY INVOKER, nur fuer authenticated
 --
 -- Ablauf von save_tournament (alles in einer Transaktion; Rechte wie bisher, weil INVOKER: dieselben Policies und Schutz-Ausloeser
@@ -25,6 +30,8 @@
 --      @ZM-180, @FU-012), in EINER Satz-Anweisung, nur Zeilen mit Aenderung, nur gesperrte Kennungen. Besetzungsregel @TM-027 gegen
 --      die gesperrte Zeile: ist die Seite lokal offen und am Server besetzt, bleibt der Server-Wert (Zwilling zu keepsRemoteSide).
 --   7. Teams loeschen. Rueckgabe {status, version}.
+-- Eingaben: jede Zeitplan-Zeile traegt alle 18 Spalten (sonst 22023, es wird nie still NULL geschrieben); neue Teams und Spiele tragen die
+--   tournament_id des Aufrufs (sonst 22023).
 -- Zaehlabweichung (0 Zeilen durch RLS, fremde oder verschwundene Kennung): RAISE EXCEPTION P0001, nichts bleibt.
 -- Zeitgrenze: lock_timeout 3 s (Sperr-Wartezeit endet als 55P03, kein Haengen).
 --
@@ -51,6 +58,12 @@ BEGIN
      OR NOT EXISTS (SELECT 1 FROM information_schema.columns
                      WHERE table_schema = 'public' AND table_name = 'tournaments' AND column_name = 'version') THEN
     RAISE EXCEPTION '20261207_001_speichern_in_einem_schritt: Voraussetzungen fehlen -- zuerst die Migrationen bis 20261130_001 einspielen';
+  END IF;
+  -- Nie still eine andere Fassung des Abschluss-Waechters ueberschreiben: Fassung 20261119_001 oder genau die Fassung dieser Datei.
+  IF to_regprocedure('public.tournaments_guard_lifecycle()') IS NULL
+     OR md5((SELECT prosrc FROM pg_proc WHERE oid = 'public.tournaments_guard_lifecycle()'::regprocedure))
+        NOT IN ('3958921a7e64a12f2d4b87e530b28d73', '4e755fddb31908e3a9ed25b47e09cda2') THEN
+    RAISE EXCEPTION '20261207_001_speichern_in_einem_schritt: tournaments_guard_lifecycle hat eine unbekannte Fassung -- erst klaeren';
   END IF;
 END
 $pre$;
@@ -93,6 +106,52 @@ CREATE TRIGGER tournaments_clear_save_fingerprint
   FOR EACH ROW
   WHEN (NEW.version IS DISTINCT FROM OLD.version)
   EXECUTE FUNCTION public.tournaments_clear_save_fingerprint();
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- 2b. Abschluss-Sperre: Fassung 20261119_001 woertlich, c_free um save_fingerprint erweitert
+-- ---------------------------------------------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.tournaments_guard_lifecycle() RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  -- 20261119_001 (@VA-019, @VA-015): gathering_id frei -- Zuordnen, Loesen und Loeschen der Veranstaltung auch nach dem Abschluss.
+  -- 20261207_001 (@FU-140): save_fingerprint frei -- save_tournament setzt die Kennung bei jedem Speichern, der Ausloeser
+  -- tournaments_clear_save_fingerprint leert sie bei einem Versionswechsel des alten Wegs; beides gilt auch nach dem Abschluss.
+  c_free constant text[] := ARRAY['is_public', 'share_code', 'share_code_created_at', 'version', 'updated_at',
+                                  'change_revision', 'owner_id', 'config', 'gathering_id', 'save_fingerprint'];
+  v_switch boolean := coalesce(current_setting('app.lifecycle_write', true), '') = 'on'
+                      AND current_user NOT IN ('authenticated', 'anon');
+  v_skip   text[];
+BEGIN
+  -- W3: Client-Rollen setzen status nur auf 'draft' oder 'published' (completed/live/archived schließen nichts mehr).
+  IF current_user IN ('authenticated', 'anon') AND NEW.status NOT IN ('draft', 'published')
+     AND (TG_OP = 'INSERT' OR NEW.status IS DISTINCT FROM OLD.status) THEN
+    RAISE EXCEPTION 'Nicht erlaubt: status % setzt nur der Server (Turnier %).', NEW.status, NEW.id
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF TG_OP = 'INSERT' THEN
+    NEW.lifecycle_status := 'draft';
+    NEW.finished_at := NULL;
+    RETURN NEW;
+  END IF;
+  IF (NEW.lifecycle_status, NEW.finished_at) IS DISTINCT FROM (OLD.lifecycle_status, OLD.finished_at) AND NOT v_switch THEN
+    RAISE EXCEPTION 'Nicht erlaubt: den Turnier-Zustand setzt nur der Server (Turnier %).', OLD.id
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF OLD.lifecycle_status IN ('finished', 'cancelled') AND NOT v_switch THEN
+    -- standingDecisions hält tournaments_keep_standing_decisions für Client-Rollen ohnehin auf dem Serverwert.
+    v_skip := CASE WHEN current_user IN ('authenticated', 'anon') THEN ARRAY['publicScorers', 'standingDecisions']
+                   ELSE ARRAY['publicScorers'] END;
+    IF to_jsonb(NEW) - c_free IS DISTINCT FROM to_jsonb(OLD) - c_free
+       OR coalesce(NEW.config, '{}'::jsonb) - v_skip IS DISTINCT FROM coalesce(OLD.config, '{}'::jsonb) - v_skip THEN
+      RAISE EXCEPTION 'TOURNAMENT_FINISHED: Turnier ist abgeschlossen (Turnier %).', OLD.id USING ERRCODE = '55000';
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.tournaments_guard_lifecycle() FROM PUBLIC, anon, authenticated;
 
 -- ---------------------------------------------------------------------------------------------------------------
 -- 3. save_tournament
@@ -161,6 +220,20 @@ BEGIN
    LIMIT 1;
   IF v_bad IS NOT NULL THEN
     RAISE EXCEPTION 'save_tournament: unbekannte Spalte %', v_bad USING ERRCODE = '22023';
+  END IF;
+
+  -- Jede Zeitplan-Zeile traegt alle 18 Spalten: ein fehlender Schluessel wuerde sonst NULL schreiben (zum Beispiel slot_a_source)
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(v_matches_sched) e
+              WHERE NOT (e ?& ARRAY['team_a_id', 'team_b_id', 'slot_a_source', 'slot_b_source', 'team_a_placeholder', 'team_b_placeholder',
+                                    'round', 'field', 'slot', 'group_letter', 'is_final', 'final_type', 'label', 'scheduled_start',
+                                    'original_start', 'match_number', 'phase', 'referee_number'])) THEN
+    RAISE EXCEPTION 'save_tournament: eine Spielzeile im Zeitplan hat nicht alle Spalten' USING ERRCODE = '22023';
+  END IF;
+
+  -- Ein Turnier je Aufruf: neue Teams und Spiele gehoeren zum Turnier des Aufrufs
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(v_teams_new || v_matches_new) e
+              WHERE e ->> 'tournament_id' IS DISTINCT FROM p_tournament_id::text) THEN
+    RAISE EXCEPTION 'save_tournament: neues Team oder Spiel mit fremder Turnier-Kennung' USING ERRCODE = '22023';
   END IF;
 
   -- Alle Spiel-Kennungen der Aenderungsmenge (einmal bestimmt, nicht erneut verglichen)
