@@ -28,7 +28,7 @@ import type { Browser, BrowserContext, Page, TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { appendAsRole, fetchUserIdByEmail, newRoleContext } from './engineHelpers';
 import { deleteCup, svc } from './coadminEinsatz';
-import { fetchFailedMutationTypes, safeCleanup } from './helpers';
+import { fetchFailedMutationTypes, queueKeys, safeCleanup } from './helpers';
 import { E2E_USERS } from './testData';
 import { kopie, plus, zeilen, zuschauerZeile, type Zeile } from './zeitenKopie';
 import { schreibwegArmieren, type Betriebsart, type Schreibweg } from './schreibwegSteuern';
@@ -53,6 +53,14 @@ interface Fall {
   petra: Page;
   monitor: Page;
   schreibweg: Schreibweg;
+}
+
+interface Ablage { type?: string; conflict?: boolean; lastError?: string }
+
+/** Fehlerliste der Warteschlange auf Ollis Gerät (Typ, Konfliktkennzeichen, letzter Fehler), wie sie im Speicher liegt. */
+async function abgelegteEintraege(page: Page, userId: string): Promise<Ablage[]> {
+  const roh = await page.evaluate((schluessel) => window.localStorage.getItem(schluessel), queueKeys(userId).failed);
+  return roh === null ? [] : (JSON.parse(roh) as Ablage[]);
 }
 
 /** Spielplan-Seite der Turnierleitung ist offen und bedienbar. */
@@ -103,8 +111,10 @@ async function aufbauen(browser: Browser, betrieb: Betriebsart, fixture: { petra
 }
 
 /** Beobachtet den Server alle 250 ms: eine neue Turnierversion, aber keine neue Uhrzeit, ist ein Verstoß gegen @FU-140. */
-function serverWaechter(fall: Fall): { stoppen: () => Promise<string[]> } {
+async function serverWaechter(fall: Fall): Promise<{ stoppen: () => Promise<string[]> }> {
   const verstoesse: string[] = [];
+  const [start] = await svc('GET', `/rest/v1/tournaments?id=eq.${fall.id}&select=version`);
+  const ausgangsversion = Number(start.version);
   let laeuft = true;
   const lauf = (async () => {
     while (laeuft) {
@@ -113,7 +123,7 @@ function serverWaechter(fall: Fall): { stoppen: () => Promise<string[]> } {
         // Schritt auch die Zeiten da; ein Verstoß ist nur: neue Version, aber später gelesene Zeiten unverändert.
         const [turnier] = await svc('GET', `/rest/v1/tournaments?id=eq.${fall.id}&select=version`);
         const spiele = await zeilen(fall.id);
-        const neueVersion = Number(turnier.version) > 1;
+        const neueVersion = Number(turnier.version) > ausgangsversion;
         const zeitenUnveraendert = spiele.every((z) => z.scheduled_start === fall.alt.get(z.id) && z.original_start === null);
         if (neueVersion && zeitenUnveraendert) {
           verstoesse.push(`${new Date().toISOString()}: Turnierversion ${String(turnier.version)} mit den alten Uhrzeiten`);
@@ -163,7 +173,8 @@ async function dannPruefen(fall: Fall, ollisSeite: Page, waechter: { stoppen: ()
 
   // Ollis Gerät: keine Ablehnung, kein Konflikt
   const ollisId = await fetchUserIdByEmail(E2E_USERS.owner.email);
-  const abgelegt = await fetchFailedMutationTypes(ollisSeite, ollisId);
+  const abgelegtVoll = await abgelegteEintraege(ollisSeite, ollisId);
+  const abgelegt = abgelegtVoll.map((e) => e.type);
   expect.soft(abgelegt, 'Ollis Gerät hat nichts als „nicht übernommen“ abgelegt (Fehlerliste der Warteschlange leer)').toEqual([]);
   await ollisSeite.goto(`/#/tournament/${fall.id}/admin/visibility`);
   await expect.soft(ollisSeite.locator('[data-testid="sync-status"]'), 'Ollis Gerät: Übertragungsanzeige ohne Fehler').not.toHaveAttribute('data-state', 'error', { timeout: 15_000 });
@@ -177,23 +188,27 @@ async function dannPruefen(fall: Fall, ollisSeite: Page, waechter: { stoppen: ()
   }
 
   const [turnier] = await svc('GET', `/rest/v1/tournaments?id=eq.${fall.id}&select=version`);
-  const beleg = { ...mitteilung, serverVersionAmEnde: turnier.version, mitOriginalStart: (await zeilen(fall.id)).filter((z) => z.original_start !== null).length, amServerNachMs: serverNach, abgelegteEintraege: abgelegt, verstoesse: verstoesse.slice(0, 3), anzahlVerstoesse: verstoesse.length };
+  const beleg = { ...mitteilung, serverVersionAmEnde: turnier.version, mitOriginalStart: (await zeilen(fall.id)).filter((z) => z.original_start !== null).length, amServerNachMs: serverNach, abgelegteEintraege: abgelegt, ablagegrund: abgelegtVoll.map((e) => ({ konflikt: e.conflict === true, letzterFehler: String(e.lastError ?? '').slice(0, 160) })), verstoesse: verstoesse.slice(0, 3), anzahlVerstoesse: verstoesse.length };
   await testInfo.attach('beleg', { body: JSON.stringify(beleg, null, 2), contentType: 'application/json' });
   process.stdout.write(`[FU-140-Beleg] ${JSON.stringify(beleg)}\n`);
 }
 
 /** Gemeinsamer Ablauf: aufbauen, bestätigen bis mittendrin, Ereignis, alle Dann-Zeilen. `ereignis` liefert die Seite, auf der Ollis App danach läuft. */
-async function ablauf(browser: Browser, testInfo: TestInfo, ereignis: (fall: Fall) => Promise<Page>, versionspruefung = true): Promise<void> {
+async function ablauf(browser: Browser, testInfo: TestInfo, ereignis: (fall: Fall) => Promise<Page>, optionen: { versionspruefung?: boolean; nachEreignis?: () => void } = {}): Promise<void> {
   const petraKontext = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const monitorKontext = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   let fall: Fall | undefined;
   let waechter: { stoppen: () => Promise<string[]> } | undefined;
   try {
     fall = await aufbauen(browser, 'erste-durchlassen', { petraKontext, monitorKontext });
-    waechter = serverWaechter(fall);
+    waechter = await serverWaechter(fall);
     const lage = await bestaetigenBisMittendrin(fall);
+    // Harte Vorbedingung („Gegeben“): die erste durchgelassene Anfrage ist die Speicher-Anfrage des Turniers, nicht ein fremder Aufruf
+    expect(lage.durchgelassen[0], 'die erste durchgelassene Schreibanfrage ändert das Turnier').toMatch(/^(PATCH|POST|PUT) \/rest\/v1\/(tournaments|rpc\/)/);
     const ollisSeite = await ereignis(fall);
-    await dannPruefen(fall, ollisSeite, waechter, testInfo, { ereignis: testInfo.title.slice(0, 60), ...lage }, versionspruefung);
+    // Aufbau, „mittendrin“ und Ereignis sind hart geprüft und geklappt: erst ab hier darf der bekannte Fehler „erwartet rot“ gelten
+    optionen.nachEreignis?.();
+    await dannPruefen(fall, ollisSeite, waechter, testInfo, { ereignis: testInfo.title.slice(0, 60), ...lage }, optionen.versionspruefung ?? true);
   } finally {
     await safeCleanup('Wächter beenden', async () => { await waechter?.stoppen(); });
     await safeCleanup('Browser schließen', async () => { await fall?.olli.context.close(); await petraKontext.close(); await monitorKontext.close(); });
@@ -207,51 +222,64 @@ test.describe('@FU-140 Reißt die Übertragung einer bestätigten Zeitverschiebu
     test.skip(!testInfo.project.name.includes('desktop'), 'Eigene Turnierkopie, Zuschauer-Seite und Monitor je Fall: nur auf cloud-desktop.');
   });
 
+  // Hinweis zu `test.fail`: Es steht bewusst erst im Rückruf `nachEreignis`, also NACH Aufbau, „mittendrin“ und Ereignis. Scheitert eines
+  // davon, ist der Test normal rot; als „erwartet rot“ zählen nur die Dann-Zeilen (Befund C-SPEICHERN-ABBRUCH-MITTENDRIN-FALSCHER-KONFLIKT).
+
   test('@FU-140 Beispiel „Ollis Seite neu geladen wird“', async ({ browser }, testInfo) => {
     test.setTimeout(180_000);
-    test.fail(true, 'Befund C-SPEICHERN-ABBRUCH-MITTENDRIN-FALSCHER-KONFLIKT');
     await ablauf(browser, testInfo, async (fall) => {
-      const neuesDokument = fall.olli.page.waitForRequest((a) => a.isNavigationRequest() && a.frame() === fall.olli.page.mainFrame());
-      const neu = neuLaden(fall.olli.page);
+      const page = fall.olli.page;
+      await page.evaluate(() => { (window as unknown as { __vorNeuladen: boolean }).__vorNeuladen = true; });
+      const neuesDokument = page.waitForRequest((a) => a.isNavigationRequest() && a.frame() === page.mainFrame());
+      const neu = neuLaden(page);
       await neuesDokument;
       await fall.schreibweg.freigeben();
       await neu;
-      await expect(fall.olli.page.getByTestId('schedule-shift-button')).toBeVisible({ timeout: 20_000 });
-      return fall.olli.page;
-    });
+      await expect(page.getByTestId('schedule-shift-button')).toBeVisible({ timeout: 20_000 });
+      expect(await page.evaluate(() => (window as unknown as { __vorNeuladen?: boolean }).__vorNeuladen), 'die Seite wurde wirklich neu geladen').toBeUndefined();
+      return page;
+    }, { nachEreignis: () => { test.fail(true, 'Befund C-SPEICHERN-ABBRUCH-MITTENDRIN-FALSCHER-KONFLIKT'); } });
   });
 
   test('@FU-140 Beispiel „Ollis Tab geschlossen und die App neu geöffnet wird“', async ({ browser }, testInfo) => {
     test.setTimeout(180_000);
-    test.fail(true, 'Befund C-SPEICHERN-ABBRUCH-MITTENDRIN-FALSCHER-KONFLIKT');
     await ablauf(browser, testInfo, async (fall) => {
-      await fall.olli.page.close();
+      const alt = fall.olli.page;
+      await alt.close();
+      expect(alt.isClosed(), 'der Tab ist geschlossen').toBe(true);
       await fall.schreibweg.freigeben();
       const neu = await fall.olli.context.newPage();
       await spielplanOffen(neu, fall.id);
+      expect(neu === alt, 'die App läuft in einem neuen Tab').toBe(false);
       return neu;
-    });
+    }, { nachEreignis: () => { test.fail(true, 'Befund C-SPEICHERN-ABBRUCH-MITTENDRIN-FALSCHER-KONFLIKT'); } });
   });
 
   test('@FU-140 Beispiel „Ollis Netz für 5 Sekunden ausfällt“', async ({ browser }, testInfo) => {
     test.setTimeout(180_000);
-    test.fail(true, 'Befund C-SPEICHERN-ABBRUCH-MITTENDRIN-FALSCHER-KONFLIKT');
     await ablauf(browser, testInfo, async (fall) => {
+      const page = fall.olli.page;
       await fall.olli.context.setOffline(true);
       await fall.schreibweg.abbrechenGehaltene('internetdisconnected');
-      await fall.olli.page.waitForTimeout(AUSFALL_MS);
+      expect(await page.evaluate(() => navigator.onLine), 'Ollis Gerät ist ohne Netz').toBe(false);
+      await page.waitForTimeout(AUSFALL_MS);
       await fall.schreibweg.freigeben();
       await fall.olli.context.setOffline(false);
-      return fall.olli.page;
-    });
+      await expect.poll(() => page.evaluate(() => navigator.onLine), { message: 'Ollis Gerät hat wieder Netz', timeout: 5_000 }).toBe(true);
+      return page;
+    }, { nachEreignis: () => { test.fail(true, 'Befund C-SPEICHERN-ABBRUCH-MITTENDRIN-FALSCHER-KONFLIKT'); } });
   });
 
   test('@FU-140 Beispiel „Ollis Gerät gesperrt und wieder entsperrt wird“', async ({ browser }, testInfo) => {
     test.setTimeout(180_000);
-    test.fail(true, 'Befund C-SPEICHERN-ABBRUCH-MITTENDRIN-FALSCHER-KONFLIKT');
     await ablauf(browser, testInfo, async (fall) => {
       const page = fall.olli.page;
       const cdp = await fall.olli.context.newCDPSession(page);
+      await page.evaluate(() => {
+        const fenster = window as unknown as { __sichtbarkeit: string[] };
+        fenster.__sichtbarkeit = [];
+        document.addEventListener('visibilitychange', () => { fenster.__sichtbarkeit.push(document.visibilityState); });
+      });
       const sichtbarkeit = (zustand: 'hidden' | 'visible'): Promise<void> => page.evaluate((z) => {
         Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => z });
         Object.defineProperty(document, 'hidden', { configurable: true, get: () => z === 'hidden' });
@@ -264,8 +292,9 @@ test.describe('@FU-140 Reißt die Übertragung einer bestätigten Zeitverschiebu
       await cdp.send('Page.setWebLifecycleState', { state: 'active' });
       await fall.schreibweg.freigeben();
       await sichtbarkeit('visible');
+      expect(await page.evaluate(() => (window as unknown as { __sichtbarkeit: string[] }).__sichtbarkeit), 'die App hat Sperren und Entsperren bemerkt').toEqual(['hidden', 'visible']);
       return page;
-    });
+    }, { nachEreignis: () => { test.fail(true, 'Befund C-SPEICHERN-ABBRUCH-MITTENDRIN-FALSCHER-KONFLIKT'); } });
   });
 
   // Kontrolle: dieselbe Messung ohne Abbruch (die Übertragung stockt nach der ersten Anfrage nur 3 s). Sie belegt, dass die
@@ -278,7 +307,7 @@ test.describe('@FU-140 Reißt die Übertragung einer bestätigten Zeitverschiebu
       await fall.schreibweg.weiterleitenGehaltene();
       await fall.schreibweg.freigeben();
       return fall.olli.page;
-    }, false); // das Stocken selbst lässt die Version kurz ohne neue Zeiten am Server stehen: die Version prüfen nur die Abbruch-Fälle
+    }, { versionspruefung: false }); // das Stocken selbst lässt die Version kurz ohne neue Zeiten am Server stehen: die Version prüfen nur die Abbruch-Fälle
   });
 
   test('@FU-140 @FU-126 Gegenprobe: hat Maria das Turnier inzwischen wirklich auf einem anderen Gerät geändert, meldet Ollis Gerät es', async ({ browser }, testInfo) => {
