@@ -41,6 +41,20 @@ describe('Weg 3 PR 2: Migration save_tournament nur ergänzend, nur für authent
     expect(s).not.toMatch(/\bCREATE\s+OR\s+REPLACE\s+FUNCTION\s+public\.(matches_advance_knockout|complete_group|append_match_events)\b/i);
   });
 
+  it('einzige ersetzte bestehende Funktion: tournaments_guard_lifecycle (Fassung 20261119_001, c_free um save_fingerprint), der Rückweg stellt sie wieder her', () => {
+    const ersetzt = [...sql().matchAll(/CREATE\s+OR\s+REPLACE\s+FUNCTION\s+public\.(\w+)/gi)].map((m) => m[1]).sort();
+    expect(ersetzt).toEqual(['save_tournament', 'tournaments_clear_save_fingerprint', 'tournaments_guard_lifecycle']);
+    const alt = read('supabase/migrations/20261119_001_gatherings.sql');
+    const wacht = (t: string): string => /CREATE OR REPLACE FUNCTION public\.tournaments_guard_lifecycle\(\)[\s\S]*?\$\$;/.exec(t)![0];
+    const neu = wacht(read(`supabase/migrations/${NAME}.sql`));
+    const rueck = wacht(read(`supabase/rollbacks/${NAME}_rollback.sql`));
+    expect(rueck).toBe(wacht(alt));
+    expect(neu).toContain("'gathering_id', 'save_fingerprint'];");
+    // außer der einen freien Spalte und ihrem Kommentar ist der Wächter wörtlich die Fassung aus 20261119_001
+    const ohne = (t: string): string => t.replace(/\s*-- 20261207_001[^\n]*\n(\s*-- [^\n]*\n)?/, '\n').replace(", 'save_fingerprint'", '');
+    expect(ohne(neu).replace(/\s+/g, ' ')).toBe(wacht(alt).replace(/\s+/g, ' '));
+  });
+
   it('SECURITY INVOKER, kein SECURITY DEFINER, EXECUTE nur für authenticated, nichts für anon oder PUBLIC', () => {
     const s = sql();
     expect(s).toMatch(/SECURITY INVOKER/);
@@ -64,7 +78,7 @@ describe('Weg 3 PR 2: Migration save_tournament nur ergänzend, nur für authent
 
 describe('Weg 3 PR 2: Prüfskript trägt die Kennung jeder Planprüfung im Titel', () => {
   const script = read('scripts/speichern-eins-check.sh');
-  const kennungen = ['A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8', 'A9', 'A10', 'A10a', 'A10b', 'A10c', 'A10d', 'A10e', 'A11', 'R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'Z1', 'X-1', 'X-2', 'W-1', 'W-2'];
+  const kennungen = ['A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8', 'A9', 'A10', 'A10a', 'A10b', 'A10c', 'A10d', 'A10e', 'A8d', 'A11', 'A12', 'R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'Z1', 'X-1', 'X-2', 'W-1', 'W-2'];
   for (const k of kennungen) {
     it(`${k} steht im Titel einer Prüfung`, () => {
       const titel = new RegExp(`((check|gap) [A-Z] "${k}[ "])|(label="${k} )`);

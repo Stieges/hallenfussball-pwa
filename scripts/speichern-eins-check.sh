@@ -55,7 +55,7 @@ CURRENT_CONTAINER=""
 WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/speichern-eins-check.XXXXXX")"
 TDATE="$(python3 -c 'import datetime; print(datetime.date.today() + datetime.timedelta(days=1))')"
 # Bekannte Varianten (je EINE absichtliche Aenderung der Migration) und die Pruefgruppe, die sie rot faerben muss
-VARIANTEN="orderby-id:a10 innerjoin:a10a nocount:a10e nofp:a4 notrigger:a9 noregel:a7z definer:r anongrant:s nomust:a6"
+VARIANTEN="orderby-id:a10 innerjoin:a10a nocount:a10e nofp:a4 notrigger:a9 noregel:a7z definer:r anongrant:s nomust:a6 nofree:a8 nocompl:a12 noforeign:a12"
 
 command -v jq >/dev/null 2>&1 || { echo "::error::jq wird benoetigt." >&2; exit 1; }
 for f in "$SV_HARNESS_SQL" "$KO_HARNESS_SQL" "$HARNESS_SQL"; do [[ -f "$f" ]] || { echo "::error::$f fehlt." >&2; exit 1; }; done
@@ -439,6 +439,17 @@ pg_a8() { # Schutz-Ausloeser wirken mit gleichem Code (HF005, 55000, HF002 nicht
   c="$(q "SELECT harness.exec(harness.p('olli'), false, \$S\$UPDATE public.matches SET label = 'x' WHERE id = '$(hf1 "$t")'\$S\$);")"
   note "A8 abgeschlossenes Turnier: Funktion '$r' / einzelne Anfrage '$c' / Fehler: $(q "SELECT sv.err();")"
   check A "A8 abgeschlossenes Turnier: die Funktion lehnt ab, wo die einzelne Anfrage ablehnt (gleiches Ergebnis ok/Fehler)" "$([[ "$c" == error:* ]] && echo error || echo ok)" "$([[ "$r" == error:* ]] && echo error || echo ok)"
+  # A8d (Review B1): abgeschlossenes Turnier, nur freie Spalten bzw. nichts geaendert: wie die einzelne Anfrage ok (Kennung ist eine freie Spalte)
+  t="$(newko a8d)"; q "SELECT ko.close('$t');" >/dev/null; v0="$(ver "$t")"
+  c="$(q "SELECT harness.exec(harness.p('olli'), false, \$S\$UPDATE public.tournaments SET is_public = true, version = version + 1 WHERE id = '$t'\$S\$);")"
+  v0="$(ver "$t")"
+  r="$(save olli "$t" "$v0" fp-a8d "'{}'::jsonb")"
+  check A "A8d abgeschlossenes Turnier, nichts geaendert: save_tournament ok wie die einzelne Anfrage (nur freie Spalten: Version, Kennung)" "ok:$((v0 + 1))|nicht abgelehnt|fp-a8d" "$r|$([[ "$c" == error:* ]] && echo abgelehnt || echo nicht abgelehnt)|$(fpr "$t")"
+  v0="$(ver "$t")"
+  r="$(save olli "$t" "$v0" fp-a8d2 "jsonb_build_object('tournament', jsonb_build_object('is_public', false))")"
+  check A "A8d abgeschlossenes Turnier, nur is_public geaendert: save_tournament ok" "ok:$((v0 + 1))|f" "$r|$(q "SELECT is_public FROM public.tournaments WHERE id = '$t';")"
+  c="$(q "SELECT harness.exec(harness.p('olli'), false, \$S\$UPDATE public.tournaments SET version = version + 1 WHERE id = '$t'\$S\$);")"
+  check A "A8d abgeschlossenes Turnier, Kennung gesetzt, dann hebt der alte Weg die Version: ok (nicht 55000), Kennung geleert" "nicht abgelehnt|-" "$([[ "$c" == error:* ]] && echo "abgelehnt $c" || echo nicht abgelehnt)|$(fpr "$t")"
 }
 
 pg_a9() { # @FU-140: Kennung-Ausloeser
@@ -542,12 +553,36 @@ pg_a10e() { # Zaehlpruefung: gesendete Kennung nicht im Turnier -> RAISE, nichts
   local t t2 v0 s0 s1 r w0 w1 other
   t="$(newko a10e)"; t2="$(newko a10e2)"; v0="$(ver "$t")"
   s0="$(snap "$t")"; w0="$(snap "$t2")"
-  r="$(save olli "$t" "$v0" fp-a10e "jsonb_build_object('matches_sched', sv.patch(sv.sched('$t'), '$(hf1 "$t")', '{\"label\": \"x\"}'::jsonb) || jsonb_build_array(jsonb_build_object('id', gen_random_uuid(), 'label', 'fremd')))")"
+  r="$(save olli "$t" "$v0" fp-a10e "jsonb_build_object('matches_sched', sv.patch(sv.sched('$t'), '$(hf1 "$t")', '{\"label\": \"x\"}'::jsonb) || jsonb_build_array((sv.sched('$t') -> 0) || jsonb_build_object('id', gen_random_uuid(), 'label', 'fremd')))")"
   s1="$(snap "$t")"
   check A "A10e Zaehlpruefung: eine gesendete Spiel-Kennung gibt es im Turnier nicht: P0001, nichts geaendert (auch nicht die Version)" "error:P0001|gleich" "$r|$([[ "$s0" == "$s1" ]] && echo gleich || echo verschieden)"
   other="$(hf1 "$t2")"
-  r="$(save olli "$t" "$v0" fp-a10e2 "jsonb_build_object('matches_sched', sv.sched('$t') || jsonb_build_array(jsonb_build_object('id', '$other', 'label', 'Einbruch')))")"
+  r="$(save olli "$t" "$v0" fp-a10e2 "jsonb_build_object('matches_sched', sv.sched('$t') || jsonb_build_array((sv.sched('$t') -> 0) || jsonb_build_object('id', '$other', 'label', 'Einbruch')))")"
   check A "A10e Zaehlpruefung: Kennung eines Spiels aus einem ANDEREN Turnier: P0001, das fremde Spiel bleibt unveraendert" "error:P0001|gleich" "$r|$([[ "$w0" == "$(snap "$t2")" ]] && echo gleich || echo verschieden)"
+}
+
+# ---------------------------------------------------------------------------------------------------------
+# A12 (Review S1, K1): Eingaben - fehlender Schluessel im Zeitplan, fremde Turnier-Kennung bei neuen Teams und Spielen
+# ---------------------------------------------------------------------------------------------------------
+pg_a12() {
+  local t t2 v0 s0 s1 w0 f r
+  t="$(newko a12)"; t2="$(newko a12b)"; v0="$(ver "$t")"; f="$(fin "$t" final)"
+  s0="$(snap "$t")"
+  r="$(save olli "$t" "$v0" fp-a12 "jsonb_build_object('matches_sched', (SELECT jsonb_agg(CASE WHEN e ->> 'id' = '$f' THEN e - 'slot_a_source' ELSE e END) FROM jsonb_array_elements(sv.sched('$t')) e))")"
+  check A "A12 S1 Zeitplan-Zeile ohne Schluessel slot_a_source (Seite des Finales): 22023, nichts geschrieben (auch nicht die Version)" "error:22023|gleich" "$r|$([[ "$s0" == "$(snap "$t")" ]] && echo gleich || echo verschieden)"
+  r="$(save olli "$t" "$v0" fp-a12b "jsonb_build_object('matches_sched', (SELECT jsonb_agg(e - 'referee_number') FROM jsonb_array_elements(sv.sched('$t')) e))")"
+  check A "A12 S1 alle Zeilen ohne referee_number: 22023, nichts geschrieben" "error:22023|gleich" "$r|$([[ "$s0" == "$(snap "$t")" ]] && echo gleich || echo verschieden)"
+  r="$(save olli "$t" "$v0" fp-a12c "jsonb_build_object('matches_sched', sv.sched('$t'))")"
+  check A "A12 S1 Gegenbeispiel: volle Zeilen (Werte duerfen null sein) werden angenommen" "ok:$((v0 + 1))" "$r"
+  v0="$(ver "$t")"; s0="$(snap "$t")"; w0="$(snap "$t2")"
+  r="$(save olli "$t" "$v0" fp-a12d "jsonb_build_object('teams_new', jsonb_build_array(jsonb_build_object('id', gen_random_uuid(), 'tournament_id', '$t2'::uuid, 'name', 'Fremdes Team')))")"
+  check A "A12 K1 neues Team mit der Turnier-Kennung eines ANDEREN Turniers (gleicher Aufrufer hat dort Rechte): 22023, in keinem der beiden Turniere geaendert" "error:22023|gleich|gleich" \
+    "$r|$([[ "$s0" == "$(snap "$t")" ]] && echo gleich || echo verschieden)|$([[ "$w0" == "$(snap "$t2")" ]] && echo gleich || echo verschieden)"
+  r="$(save olli "$t" "$v0" fp-a12e "jsonb_build_object('matches_new', jsonb_build_array(jsonb_build_object('id', gen_random_uuid(), 'tournament_id', '$t2'::uuid, 'label', 'Fremdes Spiel')))")"
+  check A "A12 K1 neues Spiel mit der Turnier-Kennung eines ANDEREN Turniers: 22023, in keinem der beiden Turniere geaendert" "error:22023|gleich|gleich" \
+    "$r|$([[ "$s0" == "$(snap "$t")" ]] && echo gleich || echo verschieden)|$([[ "$w0" == "$(snap "$t2")" ]] && echo gleich || echo verschieden)"
+  r="$(save olli "$t" "$v0" fp-a12f "jsonb_build_object('teams_new', jsonb_build_array(jsonb_build_object('id', gen_random_uuid(), 'tournament_id', '$t'::uuid, 'name', 'Eigenes Team')))")"
+  check A "A12 K1 Gegenbeispiel: neues Team mit der Kennung des eigenen Turniers wird angenommen" "ok:$((v0 + 1))" "$r"
 }
 
 # ---------------------------------------------------------------------------------------------------------
@@ -651,6 +686,8 @@ pg_s() {
     "$(q "SELECT count(*) FROM pg_trigger WHERE tgname = 'tournaments_clear_save_fingerprint' AND NOT tgisinternal;")|$(q "SELECT CASE WHEN (tgtype & 2) = 2 THEN 'BEFORE' ELSE 'AFTER' END FROM pg_trigger WHERE tgname = 'tournaments_clear_save_fingerprint';")|$(q "SELECT CASE WHEN (tgtype & 1) = 1 THEN 'ROW' ELSE 'STATEMENT' END FROM pg_trigger WHERE tgname = 'tournaments_clear_save_fingerprint';")"
   check S "S-7 der bestehende Ausloeser matches_advance_knockout ist unveraendert (Frage 6 gehoert nicht in diesen PR): Funktionstext = vor der Migration" "$KO_TRG_MD5" \
     "$(q "SELECT md5(prosrc) FROM pg_proc WHERE proname = 'matches_advance_knockout' AND pronamespace = 'public'::regnamespace;")"
+  check S "S-7 tournaments_guard_lifecycle: Fassung dieser Migration (md5 4e755fddb31908e3a9ed25b47e09cda2 = Fassung 20261119_001 mit save_fingerprint in c_free)" "4e755fddb31908e3a9ed25b47e09cda2|ja" \
+    "$(q "SELECT md5(prosrc) FROM pg_proc WHERE oid = 'public.tournaments_guard_lifecycle()'::regprocedure;")|$(q "SELECT CASE WHEN prosrc LIKE '%''gathering_id'', ''save_fingerprint''%' THEN 'ja' ELSE 'nein' END FROM pg_proc WHERE oid = 'public.tournaments_guard_lifecycle()'::regprocedure;")"
   local priv names_sql names_sh later="" later_pat f n
   priv="$( { echo "GRANT ci_schema_reader TO postgres; SET ROLE ci_schema_reader;"; cat "$REPO_ROOT/scripts/db_privilege_assertions.sql"; } | psql_value 2>&1)" || priv="nicht ausfuehrbar: $priv"
   for f in ${AFTER[@]+"${AFTER[@]}"}; do
@@ -714,6 +751,7 @@ complete_a() { # complete_a <tid>: Gruppe A abschliessen (Person Olli), Antwort 
 }
 GC_BAD=""
 GC_VICTIMS=0
+GC_SAVE_VICTIMS=0
 gc_run() { # gc_run <A|B> <G|M> <Nummer>: complete_group (Gruppe A) gleichzeitig zu save_tournament; M = Mischspiel (groupRank + matchResult) mit kleiner Kennung
   local ord="$1" mode="$2" n="$3" t s1 s2 f p3 v0 st opts xcmd ycmd px py rx ry warn got ok=1 why=""
   local nn
@@ -744,17 +782,21 @@ gc_run() { # gc_run <A|B> <G|M> <Nummer>: complete_group (Gruppe A) gleichzeitig
   if [[ "$ok" == "0" && "$mode" == "M" && "$rx" == "ok:$((v0 + 1))" && "$ry" == "error:40P01" && "$got" == "-/-|-" ]]; then
     GC_VICTIMS=$((GC_VICTIMS + 1)); ok=1   # H3: complete_group ist Opfer, sichtbarer Fehler, nichts von complete_group geschrieben, Speichern ok
   fi
+  if [[ "$ok" == "0" && "$mode" == "M" && "$rx" == "error:40P01" && "$ry" == "ok" && "$got" == "FC Nord/-|TSV West" && "$(ver "$t")" == "$v0" ]]; then
+    GC_SAVE_VICTIMS=$((GC_SAVE_VICTIMS + 1)); ok=1   # K2: das Speichern ist Opfer (sichtbares 40P01, nichts geschrieben), complete_group hat voll besetzt
+  fi
   [[ "$ok" == "1" ]] || GC_BAD="$GC_BAD #$ord$mode$n($why)"
 }
 pg_a10g() {
   local i m modes="G M"
   for m in $modes; do
-    GC_BAD=""; GC_VICTIMS=0
+    GC_BAD=""; GC_VICTIMS=0; GC_SAVE_VICTIMS=0
     for ((i = 1; i <= RUNS_A10; i++)); do gc_run A "$m" "$i"; gc_run B "$m" "$i"; done
     if [[ "$m" == "G" ]]; then
       check A "A10b @TM-017 complete_group (Gruppe A) gleichzeitig zu save_tournament (Aenderungsmenge: Halbfinale 1, Platz 3), beide Startreihenfolgen, $RUNS_A10 Laeufe je: kein 40P01, Speichern ok, Halbfinale 1 besetzt" "" "$GC_BAD"
     else
-      check A "A10c H3 Mischspiel (Platz 3: eine Seite groupRank, eine matchResult, kleine Kennung) parallel zu complete_group, beide Startreihenfolgen, $RUNS_A10 Laeufe je: Speichern immer ok, nie ein stiller Verlust; jeder Lauf endet entweder voll besetzt oder mit sichtbarem 40P01 bei complete_group (dann nichts von complete_group geschrieben)" "" "$GC_BAD"
+      check A "A10c H3 Mischspiel (Platz 3: eine Seite groupRank, eine matchResult, kleine Kennung) parallel zu complete_group, beide Startreihenfolgen, $RUNS_A10 Laeufe je: nie ein stiller Verlust; jeder Lauf endet voll besetzt oder mit EINEM sichtbaren 40P01 (Opfer ist entweder complete_group, dann nichts von complete_group geschrieben, oder das Speichern, dann nichts gespeichert); nie ein stiller Verlust" "" "$GC_BAD"
+      [[ "$GC_SAVE_VICTIMS" -eq 0 ]] || note "A10c: in $GC_SAVE_VICTIMS von $((2 * RUNS_A10)) Laeufen war das Speichern das Opfer (sichtbares 40P01, nichts geschrieben, Wiederholung heilt)"
       [[ "$GC_VICTIMS" -eq 0 ]] || gap "A10c H3 BELEGT: Mischspiel verklemmt gegen complete_group in $GC_VICTIMS von $((2 * RUNS_A10)) Laeufen (Opfer: complete_group mit sichtbarem 40P01, Wiederholung heilt; save_tournament nie Opfer)" \
         "Ursache: complete_group sperrt id-aufsteigend, save_tournament nach Stufe; ein Spiel mit groupRank- UND matchResult-Seite und kleinerer Kennung als sein Quellspiel kreuzt beide. Entscheidung offen (nicht Teil dieses PR)."
     fi
@@ -764,11 +806,11 @@ pg_a10g() {
 # ---------------------------------------------------------------------------------------------------------
 # Lauf
 # ---------------------------------------------------------------------------------------------------------
-ALL_GROUPS="a1 a2 a3 a4 a5 a6 a7 a7z a8 a9 a10 a10a a10e a10g a11 r s z"
+ALL_GROUPS="a1 a2 a3 a4 a5 a6 a7 a7z a8 a9 a10 a10a a10e a10g a11 a12 r s z"
 run_group() {
   case "$1" in
     a1) pg_a1 ;; a2) pg_a2 ;; a3) pg_a3 ;; a4) pg_a4 ;; a5) pg_a5 ;; a6) pg_a6 ;; a7) pg_a7 ;; a7z) pg_a7z ;; a8) pg_a8 ;; a9) pg_a9 ;;
-    a10) pg_a10 ;; a10a) pg_a10a ;; a10e) pg_a10e ;; a10g) pg_a10g ;; a11) pg_a11 ;; r) pg_r ;; s) pg_s ;; z) pg_z ;;
+    a10) pg_a10 ;; a10a) pg_a10a ;; a10e) pg_a10e ;; a10g) pg_a10g ;; a11) pg_a11 ;; a12) pg_a12 ;; r) pg_r ;; s) pg_s ;; z) pg_z ;;
     *) echo "::error::Unbekannte Gruppe $1" >&2; exit 2 ;;
   esac
 }
@@ -797,6 +839,9 @@ V = {
   "definer": [("SECURITY INVOKER\nSET search_path = public, pg_temp\nSET lock_timeout = \x273s\x27", "SECURITY DEFINER\nSET search_path = public, pg_temp\nSET lock_timeout = \x273s\x27")],
   "anongrant": [("  TO authenticated;\n\nNOTIFY", "  TO authenticated, anon;\n\nNOTIFY")],
   "nomust": [("      IF p_must_exist THEN", "      IF false THEN")],
+  "nofree": [("\x27config\x27, \x27gathering_id\x27, \x27save_fingerprint\x27];", "\x27config\x27, \x27gathering_id\x27];")],
+  "nocompl": [("WHERE NOT (e ?& ARRAY[\x27team_a_id\x27", "WHERE false AND (e ?& ARRAY[\x27team_a_id\x27")],
+  "noforeign": [("WHERE e ->> \x27tournament_id\x27 IS DISTINCT FROM p_tournament_id::text) THEN", "WHERE false) THEN")],
 }
 for old, new in V[os.environ["VAR"]]:
     if s.count(old) != 1:

@@ -1526,7 +1526,7 @@ SELECT 'gatherings-guards',
                                      'tournaments_touch_gathering_delete', 'gathering_members_guard')), false)
        AND coalesce((SELECT NOT p.prosecdef AND position('NEW.gathering_id := NULL;' IN p.prosrc) > 0
                        FROM pg_proc p WHERE p.oid = to_regprocedure('public.tournaments_protect_gathering_id()')), false)
-       AND coalesce((SELECT position('''config'', ''gathering_id''];' IN p.prosrc) > 0
+       AND coalesce((SELECT position('''config'', ''gathering_id''' IN p.prosrc) > 0   -- seit 20261207_001 folgt save_fingerprint in c_free
                        FROM pg_proc p WHERE p.oid = to_regprocedure('public.tournaments_guard_lifecycle()')), false)
 -- ===============================================================================================================
 -- Hallenton (20261121_001_hallenton.sql, Record Hallenton @HT-022/@HT-044): eigener Block, Pruefskript
