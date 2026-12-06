@@ -79,7 +79,39 @@ export function findeImCss(css, merkmal) {
   for (const m of text.matchAll(muster)) {
     treffer.push({ merkmal: merkmal.id, ...zeileUndSpalte(text, m.index), auszug: ausschnitt(text, m.index) })
   }
+  if (merkmal.id === 'verschachtelung') {
+    for (const index of atRegelnImRegelblock(text)) treffer.push({ merkmal: merkmal.id, ...zeileUndSpalte(text, index), auszug: ausschnitt(text, index) })
+    treffer.sort((a, b) => a.zeile - b.zeile || a.spalte - b.spalte)
+  }
   return treffer
+}
+
+/**
+ * Fundstellen von At-Regeln (`@media`, `@supports`, `@container`, `@layer`, `@scope`, `@starting-style`) innerhalb eines Regelblocks: Verschachtelung
+ * ohne `&` (zum Beispiel `.a{color:red;@media (min-width:1px){color:blue}}`, Chrome 112). Ein At-Block darf nur auf oberster Ebene oder in einem anderen At-Block stehen.
+ */
+export function atRegelnImRegelblock(text) {
+  const funde = []
+  const stapel = [] // je offenem Block: 'regel' oder 'at'
+  let start = 0 // Beginn des Kopfes (Selektor oder At-Regel) des nächsten Blocks
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]
+    if (c === '{') {
+      const kopf = text.slice(start, i).trimStart()
+      const istAt = kopf.startsWith('@')
+      if (istAt && stapel[stapel.length - 1] === 'regel' && /^@(media|supports|container|layer|scope|starting-style)\b/.test(kopf)) {
+        funde.push(start + (i - start - kopf.length))
+      }
+      stapel.push(istAt ? 'at' : 'regel')
+      start = i + 1
+    } else if (c === '}') {
+      stapel.pop()
+      start = i + 1
+    } else if (c === ';') {
+      start = i + 1
+    }
+  }
+  return funde
 }
 
 /** Findet neuere Laufzeit-Funktionen (E-11) im Quelltext; Treffer je Funktion. */

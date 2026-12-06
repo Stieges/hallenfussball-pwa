@@ -5,7 +5,8 @@
  */
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { compile } from '@tailwindcss/node';
 import { afterAll, describe, expect, it } from 'vitest';
 // @ts-expect-error -- ESM-Hilfsmodul ohne Typen
 import { SPERRLISTE, findeImCss, findeNeueFunktionen, pruefeDist, chunkName } from '../../check-css-bundle.mjs';
@@ -46,6 +47,10 @@ describe('@GS-010 Sperrliste: jedes Merkmal lässt die Prüfung anschlagen', () 
     ['light-dark(', '.a{color:light-dark(#fff,#000)}', 'light-dark'],
     ['@scope', '@scope (.card){img{border:0}}', 'scope'],
     ['verschachtelte Regel', '.a{color:red;&:hover{color:blue}}', 'verschachtelung'],
+    ['@media in einem Regelblock (ohne &)', '.a{color:red;@media (min-width:600px){color:blue}}', 'verschachtelung'],
+    ['@supports in einem Regelblock (ohne &)', '.a{color:red;@supports (display:grid){display:grid}}', 'verschachtelung'],
+    ['@container in einem Regelblock (ohne &)', '.a{color:red;@container (min-width:300px){color:blue}}', 'verschachtelung'],
+    ['@layer in einem Regelblock (ohne &)', '.a{color:red;@layer x{color:blue}}', 'verschachtelung'],
     ['field-sizing', '.a{field-sizing:content}', 'field-sizing'],
     ['@starting-style', '.a{opacity:1;@starting-style{opacity:0}}', 'starting-style'],
     ['text-wrap', '.a{text-wrap:balance}', 'text-wrap'],
@@ -66,6 +71,10 @@ describe('@GS-010 Sperrliste: jedes Merkmal lässt die Prüfung anschlagen', () 
   it('@GS-010 ein Treffer mit @supports-Rückfall scheitert trotzdem (bewusst streng)', () => {
     const r = css('.a{color:red}@supports (color:color-mix(in lab,red,red)){.a{color:color-mix(in oklab,red 50%,transparent)}}');
     expect(r.fehler.length).toBeGreaterThan(0);
+  });
+
+  it('@GS-010 @media und @layer neben Regeln (nicht in einem Regelblock) sind keine Verschachtelung', () => {
+    expect(css('@media (min-width:600px){.a{color:red}}@layer base{.b{color:blue}}@supports (display:grid){@media (min-width:1px){.c{display:grid}}}').fehler).toEqual([]);
   });
 
   it('@GS-010 ein Zeichen & in einer Zeichenkette oder einem Kommentar ist keine Verschachtelung', () => {
@@ -185,9 +194,14 @@ describe('@GS-010 Bestand: im Quell-CSS steht nur die benannte Ausnahme (Messsch
     }
   }
 
+  // Die Quelldateien von Tailwind (Eintrittsdatei, Namensliste, die Eintrittsdatei der Prüfseite unter src/dev) enthalten Direktiven (`@custom-variant … (&:where(…))`, `@theme`),
+  // die der Bau übersetzt; ausgeliefert wird nur die Ausgabe, und die prüft `check-css-bundle` auf dist (siehe Gegenprobe unten).
+  const TAILWIND_QUELLE = /(^|[\\/])(tailwind[^\\/]*|pruefseite)\.css$/;
+
   it('@GS-010 alle Stilbögen unter src haben außer text-wrap in ScoreboardDesktop keinen Treffer der Sperrliste', () => {
     const treffer: string[] = [];
     for (const datei of cssDateien(join(WURZEL, 'src'))) {
+      if (TAILWIND_QUELLE.test(datei)) continue;
       const text = readFileSync(datei, 'utf8');
       for (const m of sperrliste) {
         for (const _t of finde(text, m)) treffer.push(`${datei.slice(WURZEL.length + 1)}: ${m.id}`);
@@ -195,6 +209,22 @@ describe('@GS-010 Bestand: im Quell-CSS steht nur die benannte Ausnahme (Messsch
     }
     expect(treffer).toEqual(['src/components/ui/molecules/ScoreboardDesktop.module.css: text-wrap']);
   }, 60000);
+});
+
+describe('@GS-010 Tailwind-Ausgabe aus der echten Eintrittsdatei (Namensliste, Breakpoints, Themen-Varianten, Schatten)', () => {
+  it('@GS-010 das gebaute CSS mit Token-Klassen, Breakpoint-Varianten, Themen-Varianten und Schatten hat keinen Treffer der Sperrliste außer der benannten Ausnahme', async () => {
+    const pfad = join(WURZEL, 'src', 'styles', 'tailwind.css');
+    const kompiliert = await compile(readFileSync(pfad, 'utf8'), { base: dirname(pfad), onDependency: () => undefined });
+    const ausgabe = kompiliert.build([
+      'bg-primary', 'text-text-primary', 'border-primary', 'p-md', 'gap-lg', 'w-md', 'min-h-(--touch-target-minimum)', 'text-md', 'rounded-lg', 'font-bold',
+      'shadow-md', 'shadow-ring-focus', 'border-w-medium', 'outline-w-thin', 'tablet:flex', 'desktop:hidden', 'ultrawide:block', 'narrow-phone:p-sm',
+      'theme-light:hidden', 'theme-dark:hidden', 'theme-hc:hidden', '@container',
+    ]);
+    expect(ausgabe).toContain('theme-light');
+    expect(ausgabe).toContain('@media (width >= 768px)');
+    const r = css(ausgabe, grenzenDatei);
+    expect(r.fehler, r.fehler.join('\n')).toEqual([]);
+  });
 });
 
 describe('@GS-010 Zählwächter für JS-Chunks (Review 3, M6)', () => {
@@ -248,4 +278,24 @@ describe('@GS-001 neuere Laufzeit-Funktionen (E-11): build.target ergänzt keine
     geh(join(WURZEL, 'src'));
     expect(treffer).toEqual([]);
   }, 60000);
+});
+
+describe('@GS-010 Klasse container: verschachtelte Medienabfragen der Tailwind-Ausgabe', () => {
+  const kompiliere = async (): Promise<string> => {
+    const pfad = join(WURZEL, 'src', 'styles', 'tailwind.css');
+    const kompiliert = await compile(readFileSync(pfad, 'utf8'), { base: dirname(pfad), onDependency: () => undefined });
+    return kompiliert.build(['container']);
+  };
+
+  it('@GS-010 die rohe Ausgabe der Klasse container verschachtelt @media im Regelblock und lässt die Prüfung anschlagen (Chrome 112)', async () => {
+    const r = css(await kompiliere());
+    expect(r.fehler.some((f) => f.includes('verschachtelung'))).toBe(true);
+  });
+
+  it('@GS-010 mit dem Bauziel (Chrome 109) übersetzt hat die Klasse container keine Verschachtelung mehr', async () => {
+    const { transform } = await import('lightningcss');
+    const chrome109 = 109 << 16;
+    const unten = transform({ filename: 'container.css', code: Buffer.from(await kompiliere()), targets: { chrome: chrome109 } }).code.toString();
+    expect(css(unten, grenzenDatei).fehler, unten).toEqual([]);
+  });
 });

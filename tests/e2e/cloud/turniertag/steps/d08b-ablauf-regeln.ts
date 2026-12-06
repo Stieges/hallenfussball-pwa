@@ -6,7 +6,7 @@
 import { execFileSync } from 'node:child_process';
 import { expect, type Page } from '@playwright/test';
 import { E2E_TURNIERTAG_SHARE_CODE } from '../../testData';
-import { expectPageAnchor, expectSollMarker, fetchTurniertagBracket, fetchTurniertagTeams, findFinalByLabel, getRows, openTurniertagPath, SOLL_TIMEOUT_MS, TURNIERTAG_ID } from './shared';
+import { ANCHOR_TIMEOUT_MS, expectPageAnchor, expectSollMarker, fetchTurniertagBracket, fetchTurniertagTeams, findFinalByLabel, getRows, openTurniertagPath, SOLL_TIMEOUT_MS, TURNIERTAG_ID } from './shared';
 import type { StepContext, TurniertagStep } from './types';
 
 /** D8b: Team bei einer Absage ersetzen (Reiter Teams), Gleichstand-Entscheidung der Gruppe. */
@@ -79,8 +79,10 @@ async function plaetze(seite: Page): Promise<string[]> {
 /** Endstand in Ollis App: Reiter Tabellen → „Endstand“. */
 async function endstandInDerApp(seite: Page): Promise<void> {
   await openTurniertagPath(seite, '/standings');
-  await seite.getByTestId('tabellen-view-final').click({ timeout: SOLL_TIMEOUT_MS });
-  await expect(seite.getByTestId('final-standings'), 'Endstand in der App').toHaveAttribute('data-state', 'stored', { timeout: SOLL_TIMEOUT_MS });
+  // Ladegrenze statt Soll-Grenze, Regel bei ANCHOR_TIMEOUT_MS (shared.ts).
+  await seite.getByTestId('tabellen-view-final').click({ timeout: ANCHOR_TIMEOUT_MS });
+  // Ladegrenze statt Soll-Grenze, Regel bei ANCHOR_TIMEOUT_MS (shared.ts).
+  await expect(seite.getByTestId('final-standings'), 'Endstand in der App').toHaveAttribute('data-state', 'stored', { timeout: ANCHOR_TIMEOUT_MS });
 }
 
 /**

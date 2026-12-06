@@ -1,0 +1,53 @@
+name: Fortsetzen nach dem Folgespiel
+
+# C-REOPEN-NACH-FOLGESPIEL (supabase/migrations/20261204_001_fortsetzen_nach_folgespiel.sql, @ZM-180 Z. 3, @SL-146 Z. 2, @SL-258)
+# auf 20261118_009 (@SL-147). scripts/fortsetzen-spaet-check.sh spielt Baseline + alle Migrationen bis 20261204_001 in einen eigenen
+# Wegwerf-Container supabase/postgres und prueft Fail-fast, die Faelle Z3-L / Z3-H2 / A8 / G7 bis G24 ueber
+# append_match_events, Monitor- und Zuschauer-Antwort, Schema, Rechte, zweites Einspielen und Rueckweg.
+# Gegenprobe A (ohne die Migration muss A ROT sein) und B (jede Mutation M7 bis M15 muss mindestens eine Pruefung ROT machen).
+# Pfadfilter wie klaerungsliste.yml; push: main wegen @TA-022 (das Zusammenspiel zweier PRs zeigt erst der Lauf nach dem Merge).
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/core/match/**'
+      - 'supabase/migrations/**'
+      - 'supabase/rollbacks/20261204_001_fortsetzen_nach_folgespiel_rollback.sql'
+      - 'scripts/fortsetzen-spaet-check.sh'
+      - 'scripts/lib/migrations-since-baseline.sh'
+      - 'scripts/db_privilege_assertions.sql'
+      - 'scripts/db-drift-check.sh'
+      - '.github/workflows/fortsetzen-folgespiel.yml'
+  pull_request:
+    paths:
+      - 'src/core/match/**'
+      - 'supabase/migrations/**'
+      - 'supabase/rollbacks/20261204_001_fortsetzen_nach_folgespiel_rollback.sql'
+      - 'scripts/fortsetzen-spaet-check.sh'
+      - 'scripts/lib/migrations-since-baseline.sh'
+      - 'scripts/db_privilege_assertions.sql'
+      - 'scripts/db-drift-check.sh'
+      - '.github/workflows/fortsetzen-folgespiel.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  fortsetzen-folgespiel:
+    name: Fortsetzen nach Folgespiel (append_match_events, Postgres-Wegwerfcontainer)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Fortsetzen nach dem Folgespiel pruefen
+        # Exit 1 bei jeder Abweichung. Container wird per trap entfernt.
+        run: bash scripts/fortsetzen-spaet-check.sh
+
+      - name: Gegenprobe A (ohne 20261204_001 muss A ROT sein)
+        run: bash scripts/fortsetzen-spaet-check.sh --without-migration
+
+      - name: Gegenprobe B (jede der Mutationen M7-M15 muss mindestens eine Pruefung ROT machen)
+        run: bash scripts/fortsetzen-spaet-check.sh --gegenprobe

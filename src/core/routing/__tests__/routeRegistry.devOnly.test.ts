@@ -31,3 +31,24 @@ describe('@OB-035 /test-live nur im Entwicklungs-Build', () => {
     expect(matchRoute('/test-live')).toEqual({ name: 'localTest', params: {} });
   });
 });
+
+describe('Prüfseite „Gestaltung“ nur im Entwicklungs-Build (Hilfsmittel des Tailwind-Pakets, ohne eigene Kennung; Muster von @OB-035)', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it('Prüfseite, Prod-Build: /entwicklung/gestaltung ist nicht registriert („Seite nicht gefunden“)', async () => {
+    vi.stubEnv('DEV', false);
+    vi.resetModules();
+    const { matchRoute } = await import('../routeRegistry');
+    expect(matchRoute('/entwicklung/gestaltung')).toBeNull();
+  });
+
+  it('Prüfseite, Gegenbeispiel Dev-Build: /entwicklung/gestaltung ist registriert', async () => {
+    vi.stubEnv('DEV', true);
+    vi.resetModules();
+    const { matchRoute } = await import('../routeRegistry');
+    expect(matchRoute('/entwicklung/gestaltung')).toEqual({ name: 'gestaltungPruefseite', params: {} });
+  });
+});

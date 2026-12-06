@@ -12,6 +12,7 @@ import type { RuntimeMatchEvent } from '../../../types/tournament';
 import { cardKindOf } from '../../../utils/cardKind';
 import { FOUL_SYMBOL } from '../../../utils/eventSymbols';
 import { KartenSymbol } from '../../ui/atoms/KartenSymbol';
+import type { MinutenRegeln } from '../../../core/match/spielminute';
 import { eventMinute } from '../MatchExpand/liveInfoEventLine';
 
 // ---------------------------------------------------------------------------
@@ -26,6 +27,8 @@ interface EventListProps {
   awayTeamName: string;
   onEventEdit?: (event: RuntimeMatchEvent) => void;
   compact?: boolean;
+  /** Abschnitte und reguläre Spielzeit des Spiels, wo bekannt (@AE-022); ohne Angabe zählt nur die angefangene Minute. */
+  minutenRegeln?: MinutenRegeln | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -68,6 +71,7 @@ export function EventList({
   awayTeamName,
   onEventEdit,
   compact = false,
+  minutenRegeln,
 }: EventListProps) {
   const { t } = useTranslation('tournament');
 
@@ -81,7 +85,7 @@ export function EventList({
     const teamName = event.payload.teamName ?? getTeamName(event.payload.teamId);
     // @ZM-002/@ZM-021: „Tor FC Nord, Nr. 9, 3.“, „Zeitstrafe SV Süd, Nr. 5, 4.“, „Gelbe Karte SV Süd, Nr. 5“
     const numberInfo = event.payload.playerNumber ? t('matchSummary.events.playerNumber', { number: String(event.payload.playerNumber) }) : '';
-    const minute = String(eventMinute(event.timestampSeconds));
+    const minute = eventMinute(event, minutenRegeln);
 
     switch (event.type) {
       case 'GOAL': {

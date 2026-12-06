@@ -236,7 +236,7 @@ export const ScheduleDisplay: React.FC<ScheduleDisplayProps> = ({
     <div style={containerStyle} className={showListHead ? 'schedule-display schedule-display--kopf' : 'schedule-display'}>
       {/* Tournament Header - Hidden on Desktop as info is in Top Nav */}
       {showTournamentHeader && (
-        <div className="md:hidden">
+        <div className="schedule-kopf-nur-mobil">
           <TournamentHeader
             schedule={schedule}
             logoUrl={logoUrl}
