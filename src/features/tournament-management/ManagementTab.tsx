@@ -158,7 +158,7 @@ export const ManagementTab: React.FC<ManagementTabProps> = ({
     [lastFinishedMatchData, toSummary]
   );
 
-  // Folgende Spiele: die noch offenen des Felds in der einen Spielfolge (`useFieldMatchSelection.folgende`); das erste ist dasselbe wie bei „Weiter“ und bei der Karte
+  // Folgende Spiele: die noch offenen des Felds in der einen Spielfolge (`useFieldMatchSelection.folgende`); ohne angepfiffene Spiele (@SL-259): läuft Spiel 12 schon anderswo, zeigt „Nächstes“ Spiel 13, „Weiter“ lädt dagegen Spiel 12
   const upcomingMatches = useMemo(() => folgende.map(toSummary), [folgende, toSummary]);
 
   const handleFinishAndReset = useCallback((matchId: string): Promise<string | null> => handleFinish(matchId).then((eventId) => {

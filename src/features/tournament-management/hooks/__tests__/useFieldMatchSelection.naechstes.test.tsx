@@ -23,8 +23,11 @@ function folgende(p: { schedule: GeneratedSchedule; live: ReadonlyMap<string, Li
   const { result } = renderHook(() => useFieldMatchSelection({
     numberOfFields: 1, schedule: p.schedule, liveMatches: p.live, initialMatchId: p.initialMatchId, tournamentMatches: p.tournamentMatches,
   }), { wrapper });
+  gezeigt = result.current.currentMatchData?.id;
   return result.current.folgende.map((m) => m.id);
 }
+/** Das Spiel, das das Cockpit beim letzten Aufruf von `folgende` zeigt. */
+let gezeigt: string | undefined;
 
 const dreiSpiele = plan(['m11', 11], ['m12', 12], ['m13', 13]);
 
@@ -37,7 +40,7 @@ describe('Zeile „Nächstes“ zeigt nie ein angepfiffenes Spiel (@SL-259)', ()
     expect(folgende({ schedule: dreiSpiele, live: karte(['m11', 'RUNNING'], ['m12', 'RUNNING']) })[0]).toBe('m13');
   });
 
-  it('@SL-259 Zeile 2 (angehalten und Anpfiff nur in der Turnierkopie): Nächstes ist Spiel 13', () => {
+  it('@SL-259 Zusatz: Anpfiff steht nur in der Turnierkopie (angehalten) -> Nächstes ist Spiel 13', () => {
     const kopie = [{ id: 'm12', matchStatus: 'paused' }] as unknown as Match[];
     expect(folgende({ schedule: dreiSpiele, live: karte(['m11', 'RUNNING']), tournamentMatches: kopie })[0]).toBe('m13');
   });
@@ -48,6 +51,7 @@ describe('Zeile „Nächstes“ zeigt nie ein angepfiffenes Spiel (@SL-259)', ()
 
   it('@SL-259 Zeile 4: Spiel 11 beendet und per Spielplan geöffnet, Spiel 12 läuft -> Nächstes ist Spiel 13', () => {
     const r = folgende({ schedule: dreiSpiele, live: karte(['m11', 'FINISHED'], ['m12', 'RUNNING']), initialMatchId: 'm11' });
+    expect(gezeigt).toBe('m11');
     expect(r[0]).toBe('m13');
     expect(r).not.toContain('m12');
   });
