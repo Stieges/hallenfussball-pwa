@@ -144,6 +144,18 @@ async function bestaetigenBisMittendrin(fall: Fall): Promise<{ mittendrin: boole
   return { mittendrin, durchgelassen: fall.schreibweg.durchgelassen(), gehalten: fall.schreibweg.gehaltene() };
 }
 
+/** Wartet bis `frist` auf `pruefung`; scheitert sie, misst es noch bis 25 s, wie spät die Anzeige wirklich kam (nur für den Beleg), und wirft den ersten Fehler. */
+async function mitMessung(pruefung: (frist: number) => Promise<void>, frist: number, gemessen: Record<string, number | null>, name: string): Promise<void> {
+  const start = Date.now();
+  try {
+    await pruefung(frist);
+    gemessen[name] = Date.now() - start;
+  } catch (fehler) {
+    try { await pruefung(25_000); gemessen[name] = Date.now() - start; } catch { gemessen[name] = null; }
+    throw fehler;
+  }
+}
+
 /** Alle Dann-Zeilen von @FU-140 nach dem Ereignis; `ollisSeite` ist die Seite, auf der Ollis App danach läuft. */
 async function dannPruefen(fall: Fall, ollisSeite: Page, waechter: { stoppen: () => Promise<string[]> }, testInfo: TestInfo, mitteilung: object, versionspruefung: boolean): Promise<void> {
   const bereit = Date.now();
@@ -158,15 +170,20 @@ async function dannPruefen(fall: Fall, ollisSeite: Page, waechter: { stoppen: ()
 
   // Zuschauer-Seite (kein Neuladen) und Monitor laufen gleichzeitig ab dem Moment, in dem der Server die Zeiten hat
   const zuschauerZeileLoc = await zuschauerZeile(fall.petra, fall.referenz.match_number!);
+  const anzeigeNachMs: Record<string, number | null> = {};
   const [zuschauer, monitor] = await Promise.allSettled([
-    (async () => {
-      await expect(zuschauerZeileLoc, `Zuschauer-Seite: Spiel ${fall.referenz.match_number} groß ${erwartet}`).toContainText(erwartet, { timeout: ZUSCHAUER_FRIST_MS });
-      await expect(zuschauerZeileLoc.getByTestId(`match-original-${fall.referenz.id}`), 'Zuschauer-Seite: klein „(war …)“').toHaveText(`(war ${ursprung})`, { timeout: ZUSCHAUER_FRIST_MS });
-    })(),
-    (async () => {
-      const block = fall.monitor.getByTestId('monitor-match-block').filter({ hasText: `(war ${ursprung})` }).filter({ hasText: erwartet });
-      await expect(block.first(), `Monitor: Spiel ${fall.referenz.match_number} um ${erwartet} mit „(war ${ursprung})“`).toBeVisible({ timeout: MONITOR_FRIST_MS });
-    })(),
+    mitMessung(async (timeout) => {
+      await expect(zuschauerZeileLoc, `Zuschauer-Seite: Spiel ${fall.referenz.match_number} groß ${erwartet}`).toContainText(erwartet, { timeout });
+      await expect(zuschauerZeileLoc.getByTestId(`match-original-${fall.referenz.id}`), 'Zuschauer-Seite: klein „(war …)“').toHaveText(`(war ${ursprung})`, { timeout });
+    }, ZUSCHAUER_FRIST_MS, anzeigeNachMs, 'zuschauer'),
+    mitMessung(async (timeout) => {
+      // Der Monitor zeigt den Spielplan seitenweise („Seite 2 / 3“) und blättert von selbst weiter: Spiel 3 steht nur auf einer der Seiten.
+      // Geprüft wird deshalb jede verschobene Zeile von Feld 1 (neue Uhrzeit groß, „(war alt)“ klein), die gerade zu sehen ist.
+      const verschoben = fall.vorher.filter((z) => z.field === fall.vorher[0].field && z.id !== fall.vorher[0].id);
+      const paare = verschoben.map((z) => `${plus(fall.alt.get(z.id)!, 10).slice(0, 5)}\\s*\\(war ${fall.alt.get(z.id)!.slice(0, 5)}\\)`);
+      const block = fall.monitor.getByTestId('monitor-match-block').filter({ hasText: new RegExp(paare.join('|')) });
+      await expect(block.first(), `Monitor: eine verschobene Zeile von Feld 1 mit neuer Uhrzeit und „(war …)“ (zum Beispiel Spiel ${fall.referenz.match_number} um ${erwartet} mit „(war ${ursprung})“)`).toBeVisible({ timeout });
+    }, MONITOR_FRIST_MS, anzeigeNachMs, 'monitor'),
   ]);
   expect.soft(zuschauer.status, `Zuschauer-Seite zeigt es nach höchstens ${ZUSCHAUER_FRIST_MS / 1000} s ohne Neuladen: ${zuschauer.status === 'rejected' ? String(zuschauer.reason).slice(0, 160) : ''}`).toBe('fulfilled');
   expect.soft(monitor.status, `Hallenmonitor zeigt es nach höchstens ${MONITOR_FRIST_MS / 1000} s: ${monitor.status === 'rejected' ? String(monitor.reason).slice(0, 160) : ''}`).toBe('fulfilled');
@@ -188,7 +205,7 @@ async function dannPruefen(fall: Fall, ollisSeite: Page, waechter: { stoppen: ()
   }
 
   const [turnier] = await svc('GET', `/rest/v1/tournaments?id=eq.${fall.id}&select=version`);
-  const beleg = { ...mitteilung, serverVersionAmEnde: turnier.version, mitOriginalStart: (await zeilen(fall.id)).filter((z) => z.original_start !== null).length, amServerNachMs: serverNach, abgelegteEintraege: abgelegt, ablagegrund: abgelegtVoll.map((e) => ({ konflikt: e.conflict === true, letzterFehler: String(e.lastError ?? '').slice(0, 160) })), verstoesse: verstoesse.slice(0, 3), anzahlVerstoesse: verstoesse.length };
+  const beleg = { ...mitteilung, serverVersionAmEnde: turnier.version, mitOriginalStart: (await zeilen(fall.id)).filter((z) => z.original_start !== null).length, amServerNachMs: serverNach, anzeigeNachMs, abgelegteEintraege: abgelegt, ablagegrund: abgelegtVoll.map((e) => ({ konflikt: e.conflict === true, letzterFehler: String(e.lastError ?? '').slice(0, 160) })), verstoesse: verstoesse.slice(0, 3), anzahlVerstoesse: verstoesse.length };
   await testInfo.attach('beleg', { body: JSON.stringify(beleg, null, 2), contentType: 'application/json' });
   process.stdout.write(`[FU-140-Beleg] ${JSON.stringify(beleg)}\n`);
 }
