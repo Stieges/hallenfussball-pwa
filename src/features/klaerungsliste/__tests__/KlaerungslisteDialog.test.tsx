@@ -150,7 +150,7 @@ describe('Grund im Titel (@FU-017, @HE-056, @HE-080, @FU-130, @FU-116 Z. 2)', ()
 });
 
 describe('@SL-147 Z. 2 Fortsetzen ohne Netz, nach 5 Minuten angekommen – die Turnierleitung findet es in der Klärungsliste', () => {
-  it('@SL-147 Spiel 11: „Fortsetzen kam zu spät an“ von Tom, nur „Verwerfen“, kein „Übernehmen“', () => {
+  it('@SL-147 Spiel 11: „‚Spiel fortsetzen‘ kam zu spät an“ von Tom, nur „Verwerfen“, kein „Übernehmen“', () => {
     const fortsetzen = review({
       eventId: 'fortsetzen-11', matchNumber: 11, reason: 'AFTER_END', detail: { why: 'CONTINUE_LATE', arrivedAfterMs: 300_000 },
       entry: { type: 'REOPEN', teamId: null, clockMs: 560_000 },
@@ -158,7 +158,7 @@ describe('@SL-147 Z. 2 Fortsetzen ohne Netz, nach 5 Minuten angekommen – die T
     const { liste } = show([fortsetzen]);
     expect(liste).toHaveTextContent('1 Eintrag von Tom, nach dem Ende angekommen');
     expect(liste).toHaveTextContent('Spiel 11');
-    expect(liste).toHaveTextContent('Fortsetzen kam zu spät an');
+    expect(liste).toHaveTextContent('‚Spiel fortsetzen‘ kam zu spät an');
     expect(liste).not.toHaveTextContent('Spiel wieder geöffnet');
     expect(screen.getByTestId('klaerung-fall-fortsetzen-11-verwerfen')).toHaveTextContent('Verwerfen');
     expect(screen.queryByTestId('klaerung-fall-fortsetzen-11-uebernehmen')).toBeNull();
@@ -166,7 +166,7 @@ describe('@SL-147 Z. 2 Fortsetzen ohne Netz, nach 5 Minuten angekommen – die T
 
   it('Gegenbeispiel: ein REOPEN ohne CONTINUE_LATE behält den Eintragsnamen', () => {
     const { liste } = show([review({ reason: 'AFTER_END', detail: {}, entry: { type: 'REOPEN', teamId: null } })]);
-    expect(liste).not.toHaveTextContent('Fortsetzen kam zu spät an');
+    expect(liste).not.toHaveTextContent('‚Spiel fortsetzen‘ kam zu spät an');
   });
 });
 
@@ -178,7 +178,7 @@ describe('@SL-258 / @ZM-180 Z. 3 Fortsetzen nach dem Anpfiff eines anderen Spiel
   const pruefe = (eventId: string, author: string) => {
     const { liste } = show([folgespiel(eventId, author)]);
     expect(liste).toHaveTextContent(`1 Eintrag von ${author}, nach dem Ende angekommen`);
-    expect(liste).toHaveTextContent('Fortsetzen kam an, als das nächste Spiel schon lief');
+    expect(liste).toHaveTextContent('‚Spiel fortsetzen‘ zu spät: Feld schon belegt');
     expect(liste).not.toHaveTextContent('Spiel wieder geöffnet');
     expect(screen.getByTestId(`klaerung-fall-${eventId}-verwerfen`)).toHaveTextContent('Verwerfen');
     expect(screen.queryByTestId(`klaerung-fall-${eventId}-uebernehmen`)).toBeNull();
@@ -195,9 +195,9 @@ describe('@SL-258 / @ZM-180 Z. 3 Fortsetzen nach dem Anpfiff eines anderen Spiel
     expect(liste).toHaveTextContent('Spiel 11');
   });
 
-  it('Vorrang: CONTINUE_LATE bleibt „Fortsetzen kam zu spät an“ (Zusatz FOLLOW_MATCH_STARTED nur, wenn nicht zu spät)', () => {
+  it('Vorrang: CONTINUE_LATE bleibt „‚Spiel fortsetzen‘ kam zu spät an“ (Zusatz FOLLOW_MATCH_STARTED nur, wenn nicht zu spät)', () => {
     const { liste } = show([review({ eventId: 'fs-7', reason: 'AFTER_END', detail: { why: 'CONTINUE_LATE' }, entry: { type: 'REOPEN', teamId: null } })]);
-    expect(liste).toHaveTextContent('Fortsetzen kam zu spät an');
+    expect(liste).toHaveTextContent('‚Spiel fortsetzen‘ kam zu spät an');
     expect(liste).not.toHaveTextContent('als das nächste Spiel schon lief');
   });
 
