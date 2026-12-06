@@ -18,6 +18,7 @@ import { TafelIcons } from '../IconsTafel';
 import { MatchStatusBadge } from './MatchStatusBadge';
 import { Abzeichen } from './ScoreboardAbzeichen';
 import { zeileHoehe } from './scoreboardAbzeichenMasse';
+import { RAHMEN_ANGEHALTEN } from './scoreboardRahmen';
 import type { ScoreboardProps, ScoreboardSeite } from './scoreboardTypes';
 import styles from './Scoreboard.module.css';
 import desktop from './ScoreboardDesktop.module.css';
@@ -39,7 +40,7 @@ export function ScoreboardDesktop({ model, stufe, meldezeile, onHelferAnfragen, 
   const icon = iconSizeValues.xs;
   const hoehe = zeileHoehe(true);
   const nurLabel = stufe === 'knapp'; // Variante a (@SL-181): unter 720 px Fensterhöhe nur „Heim“/„Gast“ über dem Kasten
-  // Die angehaltene Uhr trägt den Rahmen um Stand und Uhr (@AP-018, `styles.angehalten`), keine Warnfarbe an der Uhr selbst
+  // Die angehaltene Uhr trägt den Rahmen um Stand und Uhr (@AP-018, Klassen `RAHMEN_ANGEHALTEN`), keine Warnfarbe an der Uhr selbst
   const markierung = uhr?.ton === 'ok' && !uhr.steht ? cssVars.colors.scoreboardOk : null;
   const uhrFarbe = uhr?.schlussphase ? cssVars.colors.scoreboardFinalPhase : uhr?.ton === 'ok' ? cssVars.colors.scoreboardOk : uhr?.ton === 'gedaempft' ? cssVars.colors.scoreboardTextMuted : cssVars.colors.scoreboardText;
   // Gleiche Rahmenbreite beider Kästen (Entscheidung Daniel 15.10.)
@@ -93,7 +94,7 @@ export function ScoreboardDesktop({ model, stufe, meldezeile, onHelferAnfragen, 
           {model.leerAnzeige.untertitel && <div className={desktop.unterzeile}>{model.leerAnzeige.untertitel}</div>}
         </div>
       ) : (
-        <div className={`${desktop.stand} ${uhr?.steht ? styles.angehalten : ''}`} data-testid={id('rahmen')}>
+        <div className={`min-w-0 flex flex-col gap-(--cockpit-tafel-abstand) ${uhr?.steht ? RAHMEN_ANGEHALTEN : ''}`} data-zustand={uhr?.steht ? 'angehalten' : 'normal'} data-testid={id('rahmen')}>
           <div className={desktop.kaesten}>
             {seite(model.links, 'links')}
             <span className={desktop.doppelpunkt} aria-hidden="true" data-testid={id('colon')}>:</span>

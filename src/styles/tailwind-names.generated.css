@@ -289,3 +289,8 @@
 @utility outline-w-strong {
   outline-width: var(--border-width-strong);
 }
+
+/* Abstand des Umrisses vom Rand aus --outline-offset-* (@AP-018, @GS-003). */
+@utility outline-offset-thin {
+  outline-offset: var(--outline-offset-thin);
+}

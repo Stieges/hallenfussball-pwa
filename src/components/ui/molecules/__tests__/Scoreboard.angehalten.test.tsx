@@ -25,6 +25,7 @@ describe.each(GROESSEN)('Scoreboard (%s): angehaltene Uhr', (size) => {
     render(<Scoreboard model={steht} size={size} meldezeile={null} testId="scoreboard" />);
     const rahmen = screen.getByTestId('scoreboard-rahmen');
     expect(screen.getByTestId('scoreboard')).toHaveAttribute('data-zustand', 'angehalten');
+    expect(rahmen).toHaveAttribute('data-zustand', 'angehalten');
     expect(rahmen).toContainElement(screen.getByTestId('scoreboard-clock'));
     expect(rahmen).toContainElement(screen.getByTestId('scoreboard-box-links'));
     expect(rahmen).toContainElement(screen.getByTestId('scoreboard-box-rechts'));
@@ -46,6 +47,7 @@ describe.each(GROESSEN)('Scoreboard (%s): angehaltene Uhr', (size) => {
   it('@AP-019 Gegenbeispiel (laufend, Halbzeitpause, noch nicht angepfiffen, beendet): ohne angehaltene Uhr steht kein Rahmen', () => {
     render(<Scoreboard model={laeuft} size={size} meldezeile={null} testId="scoreboard" />);
     expect(screen.getByTestId('scoreboard')).toHaveAttribute('data-zustand', 'normal');
+    expect(screen.getByTestId('scoreboard-rahmen')).toHaveAttribute('data-zustand', 'normal');
   });
 
   it('@AP-019 ohne Uhr (vor dem Anpfiff, „kein Spiel“) steht kein Rahmen', () => {

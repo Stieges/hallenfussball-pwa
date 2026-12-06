@@ -14,6 +14,7 @@ import { ScoreBox } from './ScoreBox';
 import { ClockDigits } from '../atoms/ClockDigits';
 import { pairFrameStrength } from './scoreBoxStyle';
 import styles from './Scoreboard.module.css';
+import { RAHMEN_ANGEHALTEN } from './scoreboardRahmen';
 import { Icons } from '../Icons';
 import { TafelIcons } from '../IconsTafel';
 import { MatchIcons } from '../IconsMatch';
@@ -92,7 +93,7 @@ function ScoreboardKompakt({ model, size, stufe, meldezeile, onHelferAnfragen, t
     fontVariantNumeric: 'tabular-nums', lineHeight: 1, background: 'transparent', color: cssVars.colors.scoreboardText,
   };
   // Markierung ohne Layoutwirkung (B1: „die Tafel springt nicht“): Outline statt Rand und Innenabstand
-  // Die angehaltene Uhr trägt den Rahmen um Stand und Uhr (@AP-018, `styles.angehalten`), keine Warnfarbe an der Uhr selbst
+  // Die angehaltene Uhr trägt den Rahmen um Stand und Uhr (@AP-018, Klassen `RAHMEN_ANGEHALTEN`), keine Warnfarbe an der Uhr selbst
   const markierung = uhr?.ton === 'ok' && !uhr.steht ? cssVars.colors.scoreboardOk : null;
   const uhrFlaeche: CSSProperties = {
     ...(gestapelt ? { gridColumn: '1 / -1', gridRow: 2, width: '100%' } : { gridColumn: 2, gridRow: 1 }), position: 'relative', textAlign: 'center', minWidth: 0, margin: '0 auto', borderRadius: cssVars.borderRadius.md,
@@ -154,7 +155,7 @@ function ScoreboardKompakt({ model, size, stufe, meldezeile, onHelferAnfragen, t
           {model.leerAnzeige.untertitel && <div style={klein}>{model.leerAnzeige.untertitel}</div>}
         </div>
       ) : (
-        <div style={mitte} className={uhr?.steht ? styles.angehalten : undefined} data-testid={id('rahmen')}>
+        <div style={mitte} className={uhr?.steht ? RAHMEN_ANGEHALTEN : undefined} data-zustand={uhr?.steht ? 'angehalten' : 'normal'} data-testid={id('rahmen')}>
           {seite(model.links, 'links')}
           {gestapelt && <span style={doppelpunkt} aria-hidden="true" data-testid={id('colon')}>:</span>}
           <div style={uhrFlaeche} data-testid={id('clock')} data-schlussphase={String(uhr?.schlussphase ?? false)} data-steht={String(uhr?.steht ?? false)}>

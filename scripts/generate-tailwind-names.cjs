@@ -42,6 +42,8 @@ const SCHATTEN_VORPRAEFIX = '--shadow-';
 const SCHATTEN_KLASSENNAMEN = { focus: 'ring-focus', 'focus-error': 'ring-focus-error' };
 /** Klassen auf der Variable `--border-width-<name>`: `border-w-<name>` und `outline-w-<name>`. */
 const RAHMEN_VORPRAEFIX = '--border-width-';
+/** Klassen auf der Variable `--outline-offset-<name>`: `outline-offset-<name>` (das eingebaute `outline-offset-<n>` ist eine nackte Zahl, @GS-003). */
+const ABSTAND_UMRISS_VORPRAEFIX = '--outline-offset-';
 
 /** Inhalt des ersten `:root`-Blocks (Klammern gezählt). */
 function wurzelBlock(css) {
@@ -82,6 +84,7 @@ function erzeugeNamen(globalCss) {
   }
   const schatten = variablen.filter((n) => n.startsWith(SCHATTEN_VORPRAEFIX));
   const rahmen = variablen.filter((n) => n.startsWith(RAHMEN_VORPRAEFIX));
+  const umrissAbstand = variablen.filter((n) => n.startsWith(ABSTAND_UMRISS_VORPRAEFIX));
   const teile = [
     '/*',
     ' * ERZEUGT von scripts/generate-tailwind-names.cjs (npm run tokens:generate) – nicht von Hand ändern.',
@@ -101,6 +104,9 @@ function erzeugeNamen(globalCss) {
     '/* Rahmen- und Umrissbreiten aus --border-width-* (Zahlen wie `border-2` sind gesperrt, @GS-003). */',
     ...rahmen.map((v) => `@utility border-w-${v.slice(RAHMEN_VORPRAEFIX.length)} {\n  border-width: var(${v});\n}`),
     ...rahmen.map((v) => `@utility outline-w-${v.slice(RAHMEN_VORPRAEFIX.length)} {\n  outline-width: var(${v});\n}`),
+    '',
+    '/* Abstand des Umrisses vom Rand aus --outline-offset-* (@AP-018, @GS-003). */',
+    ...umrissAbstand.map((v) => `@utility outline-offset-${v.slice(ABSTAND_UMRISS_VORPRAEFIX.length)} {\n  outline-offset: var(${v});\n}`),
     '',
   ];
   return teile.join('\n');

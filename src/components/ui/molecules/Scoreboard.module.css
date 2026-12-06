@@ -22,13 +22,3 @@
   --cockpit-kasten: var(--sizing-cockpit-kasten-gross-fluid);
   --cockpit-ziffer: var(--sizing-cockpit-ziffer-gross-fluid);
 }
-
-/*
- * Angehaltene Uhr (@AP-018): gestrichelter Rahmen um Stand und Uhr, ohne Warnfarbe. `border-control` erfüllt 3 : 1 (WCAG 1.4.11);
- * ein Umriss statt Rand, damit die Tafel nicht springt (B1). Der Abstand bleibt innerhalb des Innenabstands der Tafel.
- */
-.angehalten {
-  outline: calc(var(--border-width-thin) * 2) dashed var(--color-border-control);
-  outline-offset: calc(var(--spacing-xs) / 2);
-  border-radius: var(--border-radius-md);
-}
