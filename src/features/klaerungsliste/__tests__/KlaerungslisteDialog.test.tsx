@@ -222,18 +222,18 @@ describe('@SL-258 / @ZM-180 Z. 3 Fortsetzen nach dem Anpfiff eines anderen Spiel
 
   it('@ZM-180 Z. 3: das Spiel 11 steht in der Liste mit Spiel- und Feldangabe', () => {
     const { liste } = show([folgespiel('fs-6', 'Tom')]);
-    expect(liste).toHaveTextContent('Spiel 11');
+    expect(liste).toHaveTextContent('Spiel 11 · Feld 2');
   });
 
   it('Vorrang: CONTINUE_LATE bleibt „‚Spiel fortsetzen‘ kam zu spät an“ (Zusatz FOLLOW_MATCH_STARTED nur, wenn nicht zu spät)', () => {
     const { liste } = show([review({ eventId: 'fs-7', reason: 'AFTER_END', detail: { why: 'CONTINUE_LATE' }, entry: { type: 'REOPEN', teamId: null } })]);
     expect(liste).toHaveTextContent('‚Spiel fortsetzen‘ kam zu spät an');
-    expect(liste).not.toHaveTextContent('als das nächste Spiel schon lief');
+    expect(liste).not.toHaveTextContent('Feld schon belegt');
   });
 
   it('Gegenbeispiel: ein anderer Zusatz bei REOPEN behält den Eintragsnamen', () => {
     const { liste } = show([review({ reason: 'AFTER_END', detail: { why: 'ANDERES' }, entry: { type: 'REOPEN', teamId: null } })]);
-    expect(liste).not.toHaveTextContent('als das nächste Spiel schon lief');
+    expect(liste).not.toHaveTextContent('Feld schon belegt');
   });
 });
 
