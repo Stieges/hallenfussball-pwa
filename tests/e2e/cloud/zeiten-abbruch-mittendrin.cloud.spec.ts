@@ -145,13 +145,18 @@ async function bestaetigenBisMittendrin(fall: Fall): Promise<{ mittendrin: boole
 }
 
 /** Wartet bis `frist` auf `pruefung`; scheitert sie, misst es noch bis 25 s, wie spät die Anzeige wirklich kam (nur für den Beleg), und wirft den ersten Fehler. */
-async function mitMessung(pruefung: (frist: number) => Promise<void>, frist: number, gemessen: Record<string, number | null>, name: string): Promise<void> {
+async function mitMessung(pruefung: (frist: number) => Promise<void>, frist: number, gemessen: Record<string, number | null>, name: string, nachmessen: boolean): Promise<void> {
   const start = Date.now();
   try {
     await pruefung(frist);
     gemessen[name] = Date.now() - start;
   } catch (fehler) {
-    try { await pruefung(25_000); gemessen[name] = Date.now() - start; } catch { gemessen[name] = null; }
+    // Nachmessen nur, wenn die Zeiten am Server angekommen sind; sonst kommt nie etwas an und das Warten kostet nur Laufzeit (Grenze 180 s)
+    if (nachmessen) {
+      try { await pruefung(25_000); gemessen[name] = Date.now() - start; } catch { gemessen[name] = null; }
+    } else {
+      gemessen[name] = null;
+    }
     throw fehler;
   }
 }
@@ -167,6 +172,7 @@ async function dannPruefen(fall: Fall, ollisSeite: Page, waechter: { stoppen: ()
     message: `die Verschiebung steht nach höchstens ${SERVER_FRIST_MS / 1000} s in der Datenbank (matches.original_start)`, timeout: SERVER_FRIST_MS, intervals: [250],
   }).toBe(true);
   const serverNach = Date.now() - bereit;
+  const amServer = (await zeilen(fall.id)).some((z) => z.original_start !== null);
 
   // Zuschauer-Seite (kein Neuladen) und Monitor laufen gleichzeitig ab dem Moment, in dem der Server die Zeiten hat
   const zuschauerZeileLoc = await zuschauerZeile(fall.petra, fall.referenz.match_number!);
@@ -175,7 +181,7 @@ async function dannPruefen(fall: Fall, ollisSeite: Page, waechter: { stoppen: ()
     mitMessung(async (timeout) => {
       await expect(zuschauerZeileLoc, `Zuschauer-Seite: Spiel ${fall.referenz.match_number} groß ${erwartet}`).toContainText(erwartet, { timeout });
       await expect(zuschauerZeileLoc.getByTestId(`match-original-${fall.referenz.id}`), 'Zuschauer-Seite: klein „(war …)“').toHaveText(`(war ${ursprung})`, { timeout });
-    }, ZUSCHAUER_FRIST_MS, anzeigeNachMs, 'zuschauer'),
+    }, ZUSCHAUER_FRIST_MS, anzeigeNachMs, 'zuschauer', amServer),
     mitMessung(async (timeout) => {
       // Der Monitor zeigt den Spielplan seitenweise („Seite 2 / 3“) und blättert von selbst weiter: Spiel 3 steht nur auf einer der Seiten.
       // Geprüft wird deshalb jede verschobene Zeile von Feld 1 (neue Uhrzeit groß, „(war alt)“ klein), die gerade zu sehen ist.
@@ -183,7 +189,7 @@ async function dannPruefen(fall: Fall, ollisSeite: Page, waechter: { stoppen: ()
       const paare = verschoben.map((z) => `${plus(fall.alt.get(z.id)!, 10).slice(0, 5)}\\s*\\(war ${fall.alt.get(z.id)!.slice(0, 5)}\\)`);
       const block = fall.monitor.getByTestId('monitor-match-block').filter({ hasText: new RegExp(paare.join('|')) });
       await expect(block.first(), `Monitor: eine verschobene Zeile von Feld 1 mit neuer Uhrzeit und „(war …)“ (zum Beispiel Spiel ${fall.referenz.match_number} um ${erwartet} mit „(war ${ursprung})“)`).toBeVisible({ timeout });
-    }, MONITOR_FRIST_MS, anzeigeNachMs, 'monitor'),
+    }, MONITOR_FRIST_MS, anzeigeNachMs, 'monitor', amServer),
   ]);
   expect.soft(zuschauer.status, `Zuschauer-Seite zeigt es nach höchstens ${ZUSCHAUER_FRIST_MS / 1000} s ohne Neuladen: ${zuschauer.status === 'rejected' ? String(zuschauer.reason).slice(0, 160) : ''}`).toBe('fulfilled');
   expect.soft(monitor.status, `Hallenmonitor zeigt es nach höchstens ${MONITOR_FRIST_MS / 1000} s: ${monitor.status === 'rejected' ? String(monitor.reason).slice(0, 160) : ''}`).toBe('fulfilled');
@@ -221,7 +227,7 @@ async function ablauf(browser: Browser, testInfo: TestInfo, ereignis: (fall: Fal
     waechter = await serverWaechter(fall);
     const lage = await bestaetigenBisMittendrin(fall);
     // Harte Vorbedingung („Gegeben“): die erste durchgelassene Anfrage ist die Speicher-Anfrage des Turniers, nicht ein fremder Aufruf
-    expect(lage.durchgelassen[0], 'die erste durchgelassene Schreibanfrage ändert das Turnier').toMatch(/^(PATCH|POST|PUT) \/rest\/v1\/(tournaments|rpc\/)/);
+    expect(lage.durchgelassen[0], 'die erste durchgelassene Schreibanfrage ändert das Turnier').toMatch(/^(PATCH|POST|PUT) \/rest\/v1\/tournaments/);
     const ollisSeite = await ereignis(fall);
     // Aufbau, „mittendrin“ und Ereignis sind hart geprüft und geklappt: erst ab hier darf der bekannte Fehler „erwartet rot“ gelten
     optionen.nachEreignis?.();

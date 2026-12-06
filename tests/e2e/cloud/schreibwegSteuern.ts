@@ -1,8 +1,7 @@
 /**
  * tests/e2e/cloud/schreibwegSteuern.ts — legt fest, WANN eine Übertragung an den Server abreißt (statt auf einen
  * zufälligen Zeitpunkt zu hoffen). Fängt im Browser-Kontext jede SCHREIBENDE Anfrage der App an die Datenbank ab
- * (Turnier, Teams, Spiele, Aufrufe `rpc/…`); Lesen (GET) fremde Aufrufe (`rpc/server_time`, `field_control_state`, `report_device_outbox`)
- * und Anmeldung laufen ungestört.
+ * (Turnier, Teams, Spiele); Lesen (GET), alle Aufrufe `rpc/…` und die Anmeldung laufen ungestört.
  *
  * Zwei Betriebsarten:
  * - `alle-halten`: keine Schreibanfrage erreicht den Server, sie bleiben in der Schwebe (die Übertragung hat begonnen, am
@@ -15,12 +14,9 @@
  */
 import type { BrowserContext, Route } from '@playwright/test';
 
-const SCHREIBZIEL = /\/rest\/v1\/(tournaments|matches|teams|rpc\/)/;
+/** Das Speichern des Turniers schreibt nur in diese Tabellen; Aufrufe `rpc/…` (Uhr, Feldsteuerung, Hallenton, Listen …) laufen immer ungestört. */
+const SCHREIBZIEL = /\/rest\/v1\/(tournaments|matches|teams)/;
 const NUR_LESEN = new Set(['GET', 'HEAD', 'OPTIONS']);
-/** Aufrufe `rpc/…`, die nur etwas erfragen (z. B. Berechtigungsprüfung `has_tournament_permission`) und nichts schreiben. */
-const LESENDER_AUFRUF = /\/rest\/v1\/rpc\/(has_|is_|can_|get_|check_)/;
-/** Schreibende Aufrufe der App, die nichts mit dem Speichern des Turniers zu tun haben (Uhr, Feldsteuerung, Ausgangsmeldung). */
-const FREMDER_AUFRUF = /\/rest\/v1\/rpc\/(server_time|field_control_state|report_device_outbox)/;
 
 export type Betriebsart = 'alle-halten' | 'erste-durchlassen';
 export type Abbruchgrund = 'failed' | 'connectionreset' | 'internetdisconnected';
@@ -70,7 +66,7 @@ export async function schreibwegArmieren(context: BrowserContext, art: Betriebsa
 
   await context.route(SCHREIBZIEL, async (route) => {
     const anfrage = route.request();
-    if (frei || NUR_LESEN.has(anfrage.method()) || LESENDER_AUFRUF.test(anfrage.url()) || FREMDER_AUFRUF.test(anfrage.url())) {
+    if (frei || NUR_LESEN.has(anfrage.method())) {
       await route.continue().catch(() => undefined);
       return;
     }
