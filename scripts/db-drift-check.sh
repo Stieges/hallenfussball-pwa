@@ -217,6 +217,10 @@ pending_assertions_for() {
       # B2 (hf-xos.2): drei neue Funktionen und ein Ausloeser auf matches; Verhalten in scripts/ko-weiterrueck-check.sh. Die Zaehlungen der
       # match_engine-Assertionen (52/51/52) und die Liste der B3b-Hilfen nehmen die zwei neuen Hilfen aus (gleiche Zahl vor und nach dem Einspielen).
       ;;
+    # Weg 3 (@FU-140): save_tournament (INVOKER, nur authenticated), Ausloeser-Funktion und Ausloeser auf tournaments, neue Spalte save_fingerprint
+    20261207_001_speichern_in_einem_schritt.sql)
+      echo "speichern-eins-save-tournament-invoker-authenticated-only"
+      ;;
     20261118_005_endstand_tabellenwerte.sql)
       # R3-5b: nur CREATE OR REPLACE match_engine.final_standing_row_valid (tableValues) -- keine eigene Rechte-Assertion
       ;;
@@ -898,6 +902,8 @@ PRIVILEGE_ASSERTION_NAMES=(
   "zuschauer-zaehlung-netzstoerung-columns"
   # K.-o.-Weiterrueck am Server (20261130_001_ko_weiterrueck_server.sql, @TM-017, @TM-052, @TM-061, @TM-070, @TM-155): gleicher Block am Ende von db_privilege_assertions.sql
   "ko-weiterrueck-functions-no-client-execute"
+  # Speichern in einem Schritt (20261207_001_speichern_in_einem_schritt.sql, @FU-140): gleicher Block am Ende von db_privilege_assertions.sql
+  "speichern-eins-save-tournament-invoker-authenticated-only"
 )
 
 if [[ -n "${SUPABASE_DB_READONLY_URL:-}" ]]; then
