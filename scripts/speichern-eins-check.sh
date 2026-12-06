@@ -797,7 +797,7 @@ pg_a10g() {
     else
       check A "A10c H3 Mischspiel (Platz 3: eine Seite groupRank, eine matchResult, kleine Kennung) parallel zu complete_group, beide Startreihenfolgen, $RUNS_A10 Laeufe je: nie ein stiller Verlust; jeder Lauf endet voll besetzt oder mit EINEM sichtbaren 40P01 (Opfer ist entweder complete_group, dann nichts von complete_group geschrieben, oder das Speichern, dann nichts gespeichert); nie ein stiller Verlust" "" "$GC_BAD"
       [[ "$GC_SAVE_VICTIMS" -eq 0 ]] || note "A10c: in $GC_SAVE_VICTIMS von $((2 * RUNS_A10)) Laeufen war das Speichern das Opfer (sichtbares 40P01, nichts geschrieben, Wiederholung heilt)"
-      [[ "$GC_VICTIMS" -eq 0 ]] || gap "A10c H3 BELEGT: Mischspiel verklemmt gegen complete_group in $GC_VICTIMS von $((2 * RUNS_A10)) Laeufen (Opfer: complete_group mit sichtbarem 40P01, Wiederholung heilt; save_tournament nie Opfer)" \
+      [[ "$GC_VICTIMS" -eq 0 ]] || gap "A10c H3 BELEGT: Mischspiel verklemmt gegen complete_group in $GC_VICTIMS von $((2 * RUNS_A10)) Laeufen (Opfer ist entweder complete_group oder das Speichern, jeweils mit sichtbarem 40P01; nichts geht still verloren, Wiederholung heilt)" \
         "Ursache: complete_group sperrt id-aufsteigend, save_tournament nach Stufe; ein Spiel mit groupRank- UND matchResult-Seite und kleinerer Kennung als sein Quellspiel kreuzt beide. Entscheidung offen (nicht Teil dieses PR)."
     fi
   done

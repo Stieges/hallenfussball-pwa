@@ -2002,4 +2002,6 @@ SELECT 'speichern-eins-save-tournament-invoker-authenticated-only',
        AND EXISTS (SELECT 1 FROM pg_attribute a
                     WHERE a.attrelid = to_regclass('public.tournaments') AND a.attname = 'save_fingerprint'
                       AND a.attnum > 0 AND NOT a.attisdropped AND a.atttypid = 'text'::regtype)
+       AND coalesce((SELECT position('''gathering_id'', ''save_fingerprint'']' IN p.prosrc) > 0
+                       FROM pg_proc p WHERE p.oid = to_regprocedure('public.tournaments_guard_lifecycle()')), false)
 ;
