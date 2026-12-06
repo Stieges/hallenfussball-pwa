@@ -1795,7 +1795,8 @@
       "minute": "{{line}} · Abschnitt {{section}}, {{minute}}. Minute",
       "nachspiel": "{{line}} · Abschnitt {{section}}, {{minute}}",
       "geraet": "Gerät {{time}}",
-      "fortsetzenZuSpaet": "Fortsetzen kam zu spät an"
+      "fortsetzenZuSpaet": "‚Spiel fortsetzen‘ kam zu spät an",
+      "fortsetzenFolgespiel": "‚Spiel fortsetzen‘ zu spät: Feld schon belegt"
     },
     "aufklappen": "Einträge zeigen",
     "zuklappen": "Einträge ausblenden",

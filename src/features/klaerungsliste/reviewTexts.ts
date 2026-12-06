@@ -33,11 +33,16 @@ export function matchLine(t: TFunction, matchNumber: number | null, field: numbe
     : t('tournament:klaerung.spiel', { number: matchNumber, field });
 }
 
-/** „Gelbe Karte SV Süd, Nr. 5 · Abschnitt 1, 7. Minute“; ein zu spät angekommenes „Spiel fortsetzen“ als „Fortsetzen kam zu spät an“. */
+/** „Gelbe Karte SV Süd, Nr. 5 · Abschnitt 1, 7. Minute“; ein zu spät angekommenes „Spiel fortsetzen“ als „‚Spiel fortsetzen‘ kam zu spät an“, eines nach dem Anpfiff des Folgespiels als „‚Spiel fortsetzen‘ zu spät: Feld schon belegt“. */
 export function entryLine(t: TFunction, review: MatchReview, teamName: TeamNameOf, regelnOf?: MinutenRegelnOf): string {
   // @SL-147 Z. 2 (Migration 20261118_009): das Spiel wurde NICHT wieder geöffnet – nicht „Spiel wieder geöffnet“ zeigen
   if (review.reason === 'AFTER_END' && review.detail.why === 'CONTINUE_LATE') {
     return t('tournament:klaerung.zeile.fortsetzenZuSpaet');
+  }
+  // @ZM-180 Z. 3, @SL-258 (Migration 20261204_001): das Spiel blieb beendet, weil auf demselben Feld ein anderes Spiel lief,
+  // pausierte oder danach angepfiffen wurde – ebenfalls nicht „Spiel wieder geöffnet“ zeigen (CONTINUE_LATE hat Vorrang, s. o.)
+  if (review.reason === 'AFTER_END' && review.detail.why === 'FOLLOW_MATCH_STARTED') {
+    return t('tournament:klaerung.zeile.fortsetzenFolgespiel');
   }
   const what = t(`common:${eventTypeKey(review.entry.type)}`);
   const team = teamName(review.entry.teamId);
