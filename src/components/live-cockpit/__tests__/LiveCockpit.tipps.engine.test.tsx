@@ -219,7 +219,7 @@ describe('Rückgängig vor der Speicherung des Eintrags (Befund C-COCKPIT-RUECKG
 
   // Soll: das eben getippte Foul wird zurückgenommen, der Anpfiff bleibt. Der Befund (Ziel aus der Anzeige vor dem Speichern, Anpfiff
   // zurückgenommen) ist mit PR-7 behoben: „Rückgängig“ wartet in der gemeinsamen Kette (@SL-260, @SL-261); vorher `it.fails`.
-  it('@SL-067 Foul wird mit Verzögerung gespeichert, sofort Rückgängig → das Foul wird zurückgenommen, das Spiel läuft weiter (Befund C-COCKPIT-RUECKGAENGIG-VOR-SPEICHERUNG behoben)', async () => {
+  it('@SL-067 @SL-261 Foul wird mit Verzögerung gespeichert, sofort Rückgängig → das Foul wird zurückgenommen, das Spiel läuft weiter (Befund C-COCKPIT-RUECKGAENGIG-VOR-SPEICHERUNG behoben)', async () => {
     foulSpaetSpeichern(300);
     const u = userEvent.setup();
     render(<Harness />); await anpfiff(u);
