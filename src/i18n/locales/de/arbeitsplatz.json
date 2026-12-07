@@ -1,0 +1,6 @@
+{
+  "uhr": {
+    "angehaltenSeit": "angehalten seit {{zeit}}",
+    "angehaltenAnsage": "Uhr angehalten"
+  }
+}

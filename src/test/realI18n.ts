@@ -20,6 +20,7 @@ import deSport from '../i18n/locales/de/sport.json';
 import deShort from '../i18n/locales/de/short.json';
 import dePublicView from '../i18n/locales/de/publicView.json';
 import deHelpers from '../i18n/locales/de/helpers.json';
+import deArbeitsplatz from '../i18n/locales/de/arbeitsplatz.json';
 import enCommon from '../i18n/locales/en/common.json';
 import enAuth from '../i18n/locales/en/auth.json';
 import enDashboard from '../i18n/locales/en/dashboard.json';
@@ -33,14 +34,15 @@ import enSport from '../i18n/locales/en/sport.json';
 import enShort from '../i18n/locales/en/short.json';
 import enPublicView from '../i18n/locales/en/publicView.json';
 import enHelpers from '../i18n/locales/en/helpers.json';
+import enArbeitsplatz from '../i18n/locales/en/arbeitsplatz.json';
 
 export type RealLanguage = 'de' | 'en';
 
-const NAMESPACES = ['common', 'auth', 'dashboard', 'wizard', 'tournament', 'cockpit', 'monitor', 'settings', 'admin', 'sport', 'short', 'publicView', 'helpers'];
+const NAMESPACES = ['common', 'auth', 'dashboard', 'wizard', 'tournament', 'cockpit', 'monitor', 'settings', 'admin', 'sport', 'short', 'publicView', 'helpers', 'arbeitsplatz'];
 
 const RESOURCES = {
-  de: { common: deCommon, auth: deAuth, dashboard: deDashboard, wizard: deWizard, tournament: deTournament, cockpit: deCockpit, monitor: deMonitor, settings: deSettings, admin: deAdmin, sport: deSport, short: deShort, publicView: dePublicView, helpers: deHelpers },
-  en: { common: enCommon, auth: enAuth, dashboard: enDashboard, wizard: enWizard, tournament: enTournament, cockpit: enCockpit, monitor: enMonitor, settings: enSettings, admin: enAdmin, sport: enSport, short: enShort, publicView: enPublicView, helpers: enHelpers },
+  de: { common: deCommon, auth: deAuth, dashboard: deDashboard, wizard: deWizard, tournament: deTournament, cockpit: deCockpit, monitor: deMonitor, settings: deSettings, admin: deAdmin, sport: deSport, short: deShort, publicView: dePublicView, helpers: deHelpers, arbeitsplatz: deArbeitsplatz },
+  en: { common: enCommon, auth: enAuth, dashboard: enDashboard, wizard: enWizard, tournament: enTournament, cockpit: enCockpit, monitor: enMonitor, settings: enSettings, admin: enAdmin, sport: enSport, short: enShort, publicView: enPublicView, helpers: enHelpers, arbeitsplatz: enArbeitsplatz },
 };
 
 function options(lng: RealLanguage) {

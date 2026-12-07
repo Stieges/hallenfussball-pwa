@@ -429,10 +429,14 @@
   --sizing-cockpit-fuss-gross-fluid: clamp(var(--sizing-cockpit-fuss-gross), calc(var(--sizing-cockpit-fuss-gross) + (100vh - 800px) * 0.1286), 112px);
   --sizing-cockpit-kopf-gross-fluid: clamp(var(--sizing-cockpit-kopf-gross), calc(var(--sizing-cockpit-kopf-gross) + (100vh - 800px) * 0.0429), 60px);
   --sizing-cockpit-leiste-gross-fluid: clamp(var(--sizing-cockpit-leiste-gross), calc(var(--sizing-cockpit-leiste-gross) + (100vh - 800px) * 0.0714), 80px);
+  /* Bauteil-Standard der Laptop-Tafel (kein allgemeiner Abstand): Zeilenabstand der Tafel; die Stufen (data-stufe) überschreiben ihn an der Tafel, dies gilt ohne Stufe */
+  --cockpit-tafel-abstand: var(--spacing-sm);
   /* Rahmenbreiten: dünn, mittel, kräftig (eine Quelle für `borderWidths` und `cssVars.borderWidth`) */
   --border-width-thin: 1px;
   --border-width-medium: 2px;
   --border-width-strong: 3px;
+  /* Abstand eines Umrisses vom Rand (angehaltene Uhr, @AP-018): halbes Grundmaß, eine Quelle mit spacing-xs */
+  --outline-offset-thin: calc(var(--spacing-xs) / 2);
   --sizing-empty-state-min-height: 300px;
   --sizing-hairline: 1px;
   /* Tafel Live-Cockpit (Mockup, fest): Uhr und Stand über Schrift-Tokens, Meldezeile reine Anzeige */

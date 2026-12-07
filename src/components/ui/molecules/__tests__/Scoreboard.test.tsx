@@ -106,13 +106,16 @@ describe('Scoreboard', () => {
     expect(screen.getByTestId('scoreboard-clock')).toHaveTextContent('angehalten');
   });
 
-  // B1 (Review 2c): „die Tafel springt nicht“ – Markierungen der Uhr dürfen die Höhe nicht ändern
-  it('B1 die Markierung der angehaltenen Uhr hat keine Layoutwirkung: Outline, kein Rand und kein Innenabstand', () => {
+  // B1 (Review 2c): „die Tafel springt nicht“ – Markierungen der Uhr dürfen die Höhe nicht ändern.
+  // ERSETZT durch PR-06 (@AP-018): die angehaltene Uhr trägt den Rahmen jetzt um Stand und Uhr (`scoreboard-rahmen`, Umriss in `border-control`),
+  // nicht mehr einen Umriss in der Hervorhebungsfarbe um die Uhr allein; die Aussage „keine Layoutwirkung“ bleibt.
+  it('B1 die Markierung der angehaltenen Uhr hat keine Layoutwirkung: Umriss, kein Rand und kein Innenabstand', () => {
     const { rerender } = render(<Scoreboard model={model} size="compact" meldezeile={null} testId="scoreboard" />);
-    const laeuft = screen.getByTestId('scoreboard-clock').getAttribute('style');
+    const laeuft = screen.getByTestId('scoreboard-rahmen').getAttribute('style');
     rerender(<Scoreboard model={{ ...model, uhr: { ...model.uhr!, steht: true, hervorgehoben: true, label: 'Uhr steht' } }} size="compact" meldezeile={null} testId="scoreboard" />);
-    const steht = screen.getByTestId('scoreboard-clock');
-    expect(steht.style.outline).toMatch(/dashed/);
+    const steht = screen.getByTestId('scoreboard-rahmen');
+    expect(screen.getByTestId('scoreboard')).toHaveAttribute('data-zustand', 'angehalten');
+    expect(steht).toHaveAttribute('data-zustand', 'angehalten');
     expect(steht.style.padding).toBe('');
     expect(steht.style.border).toBe('');
     expect(laeuft).not.toMatch(/padding|border:/);

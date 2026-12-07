@@ -3,10 +3,11 @@
  * Eigener Scan, unabhängig vom ESLint-Plugin: liest `.tsx` (className-Attribute und Konstanten mit Suffix `Klassen`) und `*.module.css`
  * (`.ts` bewusst nicht, E-10). Die Fixtures setzen verbotene Klassen aus Teilen zusammen, damit Tailwinds Scanner sie nicht als echte Klassen findet.
  */
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 // @ts-expect-error -- ESM-Hilfsmodul ohne Typen
-import { AUSNAHMEN, ladeKontext, machErzeugtFuer, sammleQuellen, scanneQuellen, veralteteAusnahmen } from '../../../scripts/tailwind/waechter-scan.mjs';
+import { AUSNAHMEN, findeKlassenAusdruecke, zerlegeAusdruck, ladeKontext, machErzeugtFuer, sammleQuellen, scanneQuellen, veralteteAusnahmen } from '../../../scripts/tailwind/waechter-scan.mjs';
 
 interface Quelle { datei: string; text: string }
 interface Befund { datei: string; zeile: number; klasse: string; grund: string }
@@ -18,6 +19,8 @@ const sammle = sammleQuellen as (wurzel: string) => Quelle[];
 interface Ausnahme { datei: string; klasse: string; grund: string }
 const ausnahmen = AUSNAHMEN as Ausnahme[];
 const veraltete = veralteteAusnahmen as (q: Quelle[], ctx: Ctx, a: Ausnahme[]) => Promise<Ausnahme[]>;
+const finde = findeKlassenAusdruecke as (text: string) => { zeile: number; quelle: string; ausdruck: string }[];
+const zerlege = zerlegeAusdruck as (ausdruck: string, module: unknown) => { tokens: string[] };
 const erzeugtMit = machErzeugtFuer as (build: (t: string) => string, start: number) => (t: string) => boolean;
 
 let ctx: Ctx;
@@ -67,6 +70,31 @@ describe('@GS-003 Eine Klasse mit freiem Wert lässt den Wächter rot werden', (
 
   it('@GS-003 p-px ist verboten', async () => {
     expect((await befunde(k('p-', 'px'))).map((x) => x.klasse)).toEqual([k('p-', 'px')]);
+  });
+
+  it('@GS-003 outline-offset-2 ist verboten (nackte Zahl, erlaubt ist nur outline-offset-thin aus dem Token)', async () => {
+    expect((await befunde(k('outline-offset-', '2'))).map((x) => x.klasse)).toEqual([k('outline-offset-', '2')]);
+    expect(await befunde('outline-offset-thin')).toEqual([]);
+  });
+
+  it('@AP-018 @GS-003 der Wächter sieht die Rahmen-Klassen der angehaltenen Uhr an beiden Stellen (Konstante und className) und findet nichts Verbotenes', async () => {
+    const soll = ['rounded-md', 'outline-dashed', 'outline-w-medium', 'outline-border-control', 'outline-offset-thin'];
+    const konstante = finde(readFileSync(resolve(WURZEL, 'src/components/ui/molecules/scoreboardRahmen.tsx'), 'utf8')).filter((a) => a.quelle === 'rahmenAngehaltenKlassen');
+    expect(konstante).toHaveLength(1);
+    expect(zerlege(konstante[0].ausdruck, []).tokens).toEqual(soll);
+    for (const datei of ['Scoreboard.tsx', 'ScoreboardDesktop.tsx']) {
+      const text = readFileSync(resolve(WURZEL, 'src/components/ui/molecules', datei), 'utf8');
+      expect(text, `${datei} nutzt die Konstante`).toContain('rahmenAngehaltenKlassen');
+    }
+    const ziel = sammle(WURZEL).filter((q) => q.datei.endsWith('molecules/scoreboardRahmen.tsx') || /molecules\/Scoreboard(Desktop)?\.tsx$/.test(q.datei));
+    expect(ziel).toHaveLength(3);
+    expect(await scanne(ziel, ctx, [])).toEqual([]);
+  });
+
+  it('@AP-018 @GS-003 Gegenprobe: ein verbotener Wert in der Konstante rahmenAngehaltenKlassen macht den Wächter rot', async () => {
+    const text = `export const rahmenAngehaltenKlassen = 'rounded-md ${k('outline-offset-', '2')}';\n`;
+    const b = await scanne([{ datei: 'src/components/ui/molecules/scoreboardRahmen.tsx', text }], ctx, []);
+    expect(b.map((x) => x.klasse)).toEqual([k('outline-offset-', '2')]);
   });
 
   it('@GS-003 ein Präfix tw: ist verboten', async () => {

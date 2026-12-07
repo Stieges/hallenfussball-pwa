@@ -34,7 +34,7 @@ export interface EngineCupSpec {
   form: EngineCupForm;
   events: readonly EngineSeedEventSpec[];
   /** Erwarteter Stand der Spalten nach dem Seed. */
-  expected: { status: 'scheduled' | 'running' | 'finished'; scoreA: number; scoreB: number };
+  expected: { status: 'scheduled' | 'running' | 'paused' | 'finished'; scoreA: number; scoreB: number };
   /** Zusätzliche Mitglieder (Rolle `collaborator`); der Owner ist immer Mitglied. */
   helper: boolean;
 }
@@ -48,13 +48,14 @@ const GOAL_HOME: EngineSeedEventSpec = { key: 'goal-home', type: 'GOAL', side: '
 /** Standardform "running": Anpfiff vor 60 s, Tor Heim vor 30 s -> 1:0. */
 const RUNNING_1_0 = [START, GOAL_HOME] as const;
 
-function runningCup(slug: string, helper = true, events: readonly EngineSeedEventSpec[] = RUNNING_1_0): EngineCupSpec {
+function runningCup(slug: string, helper = true, events: readonly EngineSeedEventSpec[] = RUNNING_1_0, status: 'running' | 'paused' = 'running'): EngineCupSpec {
   return {
     slug,
     title: `Engine-Cup ${slug}`,
     form: 'running',
     events,
-    expected: { status: 'running', scoreA: 1, scoreB: 0 },
+    // nach einem PAUSE setzt der Server `match_status` auf `paused` (match_event_log, Übergang running/PAUSE)
+    expected: { status, scoreA: 1, scoreB: 0 },
     helper,
   };
 }
@@ -147,6 +148,9 @@ export const E2E_ENGINE_CUPS = [
   leibchenCup('LEIBCHENC', 'untouched'),
   leibchenCup('LEIBCHENLIVE', 'running'),
   runningCup('SPIELPLANHELFER'),
+  // @AP-018, @AP-020: die Leitung hat die Uhr vor 23 s (seit dem Seed-Lauf) angehalten -- zwei Geräte zeigen Rahmen und „angehalten seit …“
+  // aus demselben PAUSE-Ereignis (uhr-angehalten.cloud.spec.ts; der Test schreibt nichts).
+  runningCup('UHRSTEHT', true, [START, GOAL_HOME, { key: 'pause', type: 'PAUSE', atOffsetMs: -23_000 }], 'paused'),
   finishedCup('SCHREIBWEG'),
   // @FU-084 (präzisiert 24.10.) / @FU-116 Z. 2: ein Tor nach dem Ende legt der Server zur Klärung ab -- der Test
   // hinterlässt einen Klärungseintrag und braucht deshalb ein eigenes Turnier (der Cup SCHREIBWEG bleibt unberührt).

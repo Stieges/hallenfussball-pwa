@@ -1,0 +1,6 @@
+{
+  "uhr": {
+    "angehaltenSeit": "stopped for {{zeit}}",
+    "angehaltenAnsage": "Clock stopped"
+  }
+}

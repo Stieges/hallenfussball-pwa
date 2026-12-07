@@ -116,6 +116,20 @@ describe('Plan Schritt 2, Messschritt 2 (ohne eigene Kennung, Planinhalt zu @GS-
   });
 });
 
+describe('@AP-018 @GS-003 Umriss-Abstand: outline-offset-<name> aus --outline-offset-*', () => {
+  it('outline-offset-thin gibt in allen drei Themen den Wert des Tokens aus, gleich dem halben spacing-xs', async () => {
+    const { page, schliessen } = await seite(['outline-offset-thin', 'outline-dashed'], '<div id="o" class="outline-offset-thin outline-dashed">x</div>');
+    try {
+      for (const thema of THEMEN) {
+        await setzeThema(page, thema);
+        const soll = await page.evaluate(() => { const e = document.createElement('div'); e.style.width = 'calc(var(--spacing-xs) / 2)'; document.body.appendChild(e); const w = getComputedStyle(e).width; e.remove(); return w; });
+        expect(soll).toMatch(/^\d+(\.\d+)?px$/);
+        expect(await stil(page, '#o', 'outline-offset'), `${thema} outline-offset-thin`).toBe(soll);
+      }
+    } finally { await schliessen(); }
+  });
+});
+
 describe('Plan Schritt 2, Messschritt 3 und 4 (ohne eigene Kennung, Planinhalt zu @GS-003): Klassen ohne Preflight', () => {
   it('Messschritt 3: border und outline ohne Preflight (Ergebnis siehe PR-Text)', async () => {
     const { page, schliessen } = await seite(['border', 'border-solid', 'outline', 'outline-solid'],

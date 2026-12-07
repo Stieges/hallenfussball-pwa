@@ -383,6 +383,32 @@
       "profil": "desktop-1440"
     },
     {
+      "id": "cockpit-angehalten",
+      "titel": "Cockpit: Uhr angehalten, Handy (Finale, Rahmen und „angehalten seit …“, @AP-018)",
+      "gruppen": [
+        "pflicht"
+      ],
+      "app": "/#/tournament/hallencup-messlauf/live?matchId=00000003-0000-4000-8000-000000000016",
+      "erwarte": "[data-testid=\"scoreboard\"]",
+      "profil": "app",
+      "klick": [
+        "[data-testid=\"match-pause-button\"]"
+      ]
+    },
+    {
+      "id": "cockpit-laptop-angehalten",
+      "titel": "Cockpit: Uhr angehalten, Laptop (Finale, Rahmen und „angehalten seit …“, @AP-018)",
+      "gruppen": [
+        "pflicht"
+      ],
+      "app": "/#/tournament/hallencup-messlauf/live?matchId=00000003-0000-4000-8000-000000000016",
+      "erwarte": "[data-testid=\"scoreboard\"]",
+      "profil": "desktop-1440",
+      "klick": [
+        "[data-testid=\"match-pause-button\"]"
+      ]
+    },
+    {
       "id": "cockpit-tasten-uebersicht",
       "titel": "Cockpit: Laptop-Ansicht mit Übersicht der Tastenkürzel (Knopf im Kopf)",
       "gruppen": [

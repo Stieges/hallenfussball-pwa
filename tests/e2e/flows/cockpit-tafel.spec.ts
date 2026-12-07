@@ -117,13 +117,16 @@ test.describe('Cockpit-Tafel', () => {
     await expect(page.getByTestId('scoreboard-state')).toContainText('Live');
     await page.getByTestId('match-pause-button').click();
     await expect(page.getByTestId('scoreboard-clock')).toHaveAttribute('data-steht', 'true');
-    await expect(page.getByTestId('scoreboard-clock')).toContainText('Uhr steht');
+    // ERSETZT durch PR-06 (@AP-018): neben der angehaltenen Uhr steht „angehalten seit m:ss“ statt „Uhr steht“ (Zeit aus dem PAUSE-Ereignis)
+    await expect(page.getByTestId('scoreboard-clock-label')).toContainText(/angehalten seit \d+:\d{2}/);
+    await expect(page.getByTestId('scoreboard')).toHaveAttribute('data-zustand', 'angehalten');
     const beiPause = await page.getByTestId('scoreboard-clock-rest').textContent();
     await page.waitForTimeout(2200);
     expect(await page.getByTestId('scoreboard-clock-rest').textContent()).toBe(beiPause);
 
     await page.getByRole('button', { name: 'Weiter' }).click();
     await expect(page.getByTestId('scoreboard-clock')).toHaveAttribute('data-steht', 'false');
+    await expect(page.getByTestId('scoreboard')).toHaveAttribute('data-zustand', 'normal');
     await expect(async () => {
       expect(await page.getByTestId('scoreboard-clock-rest').textContent()).not.toBe(beiPause);
     }).toPass({ timeout: 5000 });
@@ -136,7 +139,9 @@ test.describe('Cockpit-Tafel', () => {
     const laeuft = await hoehe();
     await page.getByTestId('match-pause-button').click();
     await expect(page.getByTestId('scoreboard-clock')).toHaveAttribute('data-steht', 'true');
-    await expect(page.getByTestId('scoreboard-clock')).toContainText('Uhr steht');
+    // ERSETZT durch PR-06 (@AP-018): neben der angehaltenen Uhr steht „angehalten seit m:ss“ statt „Uhr steht“ (Zeit aus dem PAUSE-Ereignis)
+    await expect(page.getByTestId('scoreboard-clock-label')).toContainText(/angehalten seit \d+:\d{2}/);
+    await expect(page.getByTestId('scoreboard')).toHaveAttribute('data-zustand', 'angehalten');
     expect(await hoehe()).toBe(laeuft);
     await page.getByRole('button', { name: 'Weiter' }).click();
     await expect(page.getByTestId('scoreboard-clock')).toHaveAttribute('data-steht', 'false');
