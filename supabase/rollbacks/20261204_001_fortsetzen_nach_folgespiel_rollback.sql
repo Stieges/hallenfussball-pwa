@@ -5,7 +5,7 @@ SET LOCAL lock_timeout = '5s';
 DO $rw$
 BEGIN
   IF md5(coalesce((SELECT prosrc FROM pg_proc
-                    WHERE oid = to_regprocedure('public.append_match_events(uuid,jsonb,integer,uuid)')), '')) <> '0e551ddbc872d443590586793503463a' THEN
+                    WHERE oid = to_regprocedure('public.append_match_events(uuid,jsonb,integer,uuid)')), '')) NOT IN ('0e551ddbc872d443590586793503463a', 'abd514dc4f21b78f9abd912d880cdd25') THEN
     RAISE EXCEPTION 'Rueckweg 20261204_001: append_match_events nicht in der Fassung 20261204_001 (md5) -- nichts geaendert';
   END IF;
 END
