@@ -117,13 +117,14 @@ describe('Plan Schritt 2, Messschritt 2 (ohne eigene Kennung, Planinhalt zu @GS-
 });
 
 describe('@AP-018 @GS-003 Umriss-Abstand: outline-offset-<name> aus --outline-offset-*', () => {
-  it('outline-offset-thin gibt in allen drei Themen den Wert des Tokens aus, gleich dem halben spacing-xs', async () => {
+  it('[Werkzeug] outline-offset-thin gibt in allen drei Themen den Wert des Tokens aus, gleich --border-width-medium', async () => {
     const { page, schliessen } = await seite(['outline-offset-thin', 'outline-dashed'], '<div id="o" class="outline-offset-thin outline-dashed">x</div>');
     try {
       for (const thema of THEMEN) {
         await setzeThema(page, thema);
-        const soll = await page.evaluate(() => { const e = document.createElement('div'); e.style.width = 'calc(var(--spacing-xs) / 2)'; document.body.appendChild(e); const w = getComputedStyle(e).width; e.remove(); return w; });
-        expect(soll).toMatch(/^\d+(\.\d+)?px$/);
+        const soll = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--border-width-medium').trim());
+        expect(soll).toMatch(/^\d+px$/);
+        expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--outline-offset-thin').trim()), `${thema} Token`).toBe(soll);
         expect(await stil(page, '#o', 'outline-offset'), `${thema} outline-offset-thin`).toBe(soll);
       }
     } finally { await schliessen(); }

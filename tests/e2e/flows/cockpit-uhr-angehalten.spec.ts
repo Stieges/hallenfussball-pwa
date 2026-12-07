@@ -87,7 +87,7 @@ test.describe('Angehaltene Uhr im Cockpit', () => {
     }
   });
 
-  test('@AP-018 die Uhr steht: gestrichelter Rahmen in der Randfarbe der Bedien-Ränder um Stand und Uhr, „angehalten seit …“, „Weiter“ ist die Haupttaste', async ({ page }) => {
+  test('@AP-018 [App] die Uhr steht: gestrichelter Rahmen in der Randfarbe der Bedien-Ränder um Stand und Uhr, „angehalten seit …“, „Weiter“ ist die Haupttaste', async ({ page }) => {
     await page.getByTestId('match-start-button').click();
     await expect(page.getByTestId('scoreboard-state')).toContainText('Live');
     await page.getByTestId('match-pause-button').click();
@@ -95,6 +95,20 @@ test.describe('Angehaltene Uhr im Cockpit', () => {
     await expect(page.getByTestId('scoreboard-clock-label')).toContainText(/angehalten seit \d+:\d{2}/);
     const rahmen = page.getByTestId('scoreboard-rahmen');
     await expect(rahmen).toHaveCSS('outline-style', 'dashed');
+    // Breite, Abstand und Radius über Probeelemente aus den Tokens (kein fester Wert im Test); der Abstand folgt der Rahmenbreite (Weg A)
+    const mass = await page.evaluate(() => {
+      const probe = document.createElement('span');
+      probe.style.width = 'var(--border-width-medium)';
+      probe.style.borderTopLeftRadius = 'var(--border-radius-md)';
+      document.body.appendChild(probe);
+      const stil = getComputedStyle(probe);
+      const ergebnis = { breite: stil.width, radius: stil.borderTopLeftRadius };
+      probe.remove();
+      return ergebnis;
+    });
+    await expect(rahmen).toHaveCSS('outline-width', mass.breite);
+    await expect(rahmen).toHaveCSS('outline-offset', mass.breite);
+    await expect(rahmen).toHaveCSS('border-top-left-radius', mass.radius);
     // Farbe = --color-border-control, aufgelöst über ein Probeelement (kein fester Wert im Test)
     const erwartet = await page.evaluate(() => {
       const probe = document.createElement('span');

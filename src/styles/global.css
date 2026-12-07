@@ -435,8 +435,8 @@
   --border-width-thin: 1px;
   --border-width-medium: 2px;
   --border-width-strong: 3px;
-  /* Abstand eines Umrisses vom Rand (angehaltene Uhr, @AP-018): halbes Grundmaß, eine Quelle mit spacing-xs */
-  --outline-offset-thin: calc(var(--spacing-xs) / 2);
+  /* Abstand eines Umrisses vom Rand (angehaltene Uhr, @AP-018): folgt der Rahmenbreite (mittel), damit Abstand und Rahmen zusammen wandern */
+  --outline-offset-thin: var(--border-width-medium);
   --sizing-empty-state-min-height: 300px;
   --sizing-hairline: 1px;
   /* Tafel Live-Cockpit (Mockup, fest): Uhr und Stand über Schrift-Tokens, Meldezeile reine Anzeige */
