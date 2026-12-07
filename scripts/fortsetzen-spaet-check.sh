@@ -195,8 +195,8 @@ uuid_for() {
   h="$(printf '%s' "fortsetzen-folgespiel-check:$1" | shasum -a 256 | cut -c1-32)"
   echo "${h:0:8}-${h:8:4}-4${h:13:3}-8${h:17:3}-${h:20:12}"
 }
-U_OLLI="$(uuid_for user:olli)"; U_TOM="$(uuid_for user:tom)"
-D_OLLI="$(uuid_for device:olli-tablet)"; D_TOM="$(uuid_for device:tom-handy)"
+U_OLLI="$(uuid_for user:olli)"; U_TOM="$(uuid_for user:tom)"; U_ANNA="$(uuid_for user:anna)"
+D_OLLI="$(uuid_for device:olli-tablet)"; D_TOM="$(uuid_for device:tom-handy)"; D_ANNA="$(uuid_for device:anna-handy)"
 T_CUP="$(uuid_for tournament:live-cup)"
 TN="$(uuid_for team:fc-nord)"; TS="$(uuid_for team:sv-sued)"
 T_ZWEI="$(uuid_for tournament:zweites-turnier)"
@@ -279,13 +279,13 @@ INSERT INTO auth.users (instance_id, id, aud, role, email, encrypted_password, c
                         raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
 SELECT '00000000-0000-0000-0000-000000000000', u.id, 'authenticated', 'authenticated', u.email, 'x', now(),
        '{"provider":"email","providers":["email"]}', '{}', now(), now()
-FROM (VALUES ('$U_OLLI'::uuid, 'olli@fs.test'), ('$U_TOM'::uuid, 'tom@fs.test')) AS u(id, email);
-INSERT INTO public.profiles (id, display_name, email) VALUES ('$U_OLLI', 'Olli', 'olli@fs.test'), ('$U_TOM', 'Tom', 'tom@fs.test')
+FROM (VALUES ('$U_OLLI'::uuid, 'olli@fs.test'), ('$U_TOM'::uuid, 'tom@fs.test'), ('$U_ANNA'::uuid, 'anna@fs.test')) AS u(id, email);
+INSERT INTO public.profiles (id, display_name, email) VALUES ('$U_OLLI', 'Olli', 'olli@fs.test'), ('$U_TOM', 'Tom', 'tom@fs.test'), ('$U_ANNA', 'Anna', 'anna@fs.test')
 ON CONFLICT (id) DO UPDATE SET display_name = EXCLUDED.display_name, email = EXCLUDED.email;
 INSERT INTO public.tournaments (id, owner_id, title, date, number_of_teams, group_phase_duration, is_public, share_code, config)
 VALUES ('$T_CUP', '$U_OLLI', 'Live-Cup', '2026-11-28', 2, 10, true, '$SHARE_CODE', '{"publishedAt": "2026-10-01T00:00:00.000Z", "monitors": [{"id": "$MONITOR_ID", "name": "Halle"}]}'::jsonb);
 INSERT INTO public.tournament_collaborators (tournament_id, user_id, role, accepted_at, label)
-VALUES ('$T_CUP', '$U_TOM', 'collaborator', now(), 'Tom');
+VALUES ('$T_CUP', '$U_TOM', 'collaborator', now(), 'Tom'), ('$T_CUP', '$U_ANNA', 'collaborator', now(), 'Anna');
 INSERT INTO public.teams (id, tournament_id, name) VALUES ('$TN', '$T_CUP', 'FC Nord'), ('$TS', '$T_CUP', 'SV Süd');
 SQL
 }
@@ -663,9 +663,24 @@ run_probes() {
   end="$(end_match z5 45 60)"
   end_match z5-folge 45 20 >/dev/null
   out="$(reopen "$U_TOM" "$D_TOM" z5 "$end")"
-  check A "Z5 [Server] @SL-258 Zeile 5 Spiel 12 nach Spiel 11 angepfiffen und beendet, Helfer-Geraet: review AFTER_END (FOLLOW_MATCH_STARTED), bleibt beendet 2:1; Klaerungsliste offen" \
+  check A "Z5a [Server] @SL-258 Zeile 5 (Teilbeleg: das steuernde Geraet Tom, Weg ueber den neuen Zweig) Spiel 12 nach Spiel 11 angepfiffen und beendet, Helfer-Geraet: review AFTER_END (FOLLOW_MATCH_STARTED), bleibt beendet 2:1; Klaerungsliste offen" \
     "review:AFTER_END|finished|2:1|AFTER_END:REOPEN:FOLLOW_MATCH_STARTED|review:AFTER_END:REOPEN:Tom:offen" \
     "$(results "$out")|$(state_of "$out")|$(reviews_of "$(M z5)")|$(list_for "$U_OLLI" "$(E z5-fortsetzen)")"
+  # Z5b @SL-258 Zeile 5 mit einem ZWEITEN Helfer-Geraet OHNE Steuerrecht (Anna, eigenes Geraet; Tom steuert das Feld): die Steuerpruefung greift VOR dem
+  # neuen Zweig (@SL-146 Z. 3: ohne Steuerrecht lehnt die Datenbank ab); das Spiel bleibt beendet, nichts liegt in der Klaerung. Das ist KEIN Beleg
+  # der Zeile 5 (sie verlangt die Klaerungsliste fuer das steuernde Helfer-Geraet = Z5a), sondern grenzt den Weg ab.
+  end="$(end_match z5b 53 60)"
+  end_match z5b-folge 53 20 >/dev/null
+  out="$(reopen "$U_ANNA" "$D_ANNA" z5b "$end")"
+  check G "Z5b [Server] @SL-146 Zeile 3 (Abgrenzung zu @SL-258 Zeile 5) zweites Helfer-Geraet ohne Steuerrecht (Anna): abgelehnt, bleibt beendet 2:1, kein Klaerungseintrag" \
+    "rejected|finished|2:1|" \
+    "$(results "$out" | cut -d: -f1)|$(state_of "$out")|$(reviews_of "$(M z5b)")"
+  # EQ (K1, Grenzfall ohne Beispielzeile): gleicher Anpfiff beider Spiele -> der Vergleich ist streng (>), das andere Spiel sperrt nicht (praktisch durch die Feldsperre ausgeschlossen).
+  end="$(end_match eq 52 60)"; start_next eq-y 52 >/dev/null
+  q "SET session_replication_role = replica; UPDATE public.matches SET actual_start = (SELECT actual_start FROM public.matches WHERE id = '$(M eq-y)') WHERE id = '$(M eq)'; SET session_replication_role = origin;" >/dev/null
+  out="$(reopen "$U_TOM" "$D_TOM" eq "$end")"
+  check G "EQ [Server] @SL-258-Zusatz gleicher Anpfiff beider Spiele (Spiel 12 laeuft): Fortsetzen angenommen, keine Klaerung (Vergleich ist streng)" \
+    "accepted|running|" "$(results "$out")|$(state_of "$out" | cut -d'|' -f1)|$(reviews_of "$(M eq)")"
   # @SL-263 Zeile 1 (Zusatz, Ende durch Ablauf): Spiel 9 wurde vor Spiel 11 angepfiffen, seine Uhr wurde angehalten, beendet nie.
   start_next z263a-frueher 46 9 >/dev/null
   send "$U_TOM" "$D_TOM" "$(M z263a-frueher)" "$(evj PAUSE "$(E z263a-pause)" "$(now_ms)" 30000)" >/dev/null

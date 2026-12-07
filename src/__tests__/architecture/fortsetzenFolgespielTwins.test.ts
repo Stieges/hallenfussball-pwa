@@ -63,7 +63,7 @@ describe('20261204_001: Diff-Wächter', () => {
     expect(body).toContain("jsonb_build_object('why', 'FOLLOW_MATCH_STARTED', 'followMatchId', v_reopen_follow_id)");
   });
 
-  it('[Server] @SL-258 @SL-263 die Abfrage nach dem Folgespiel: nur Fortsetzen ohne „Wertung zurücknehmen“, Feld des Spiels, ohne ausgefallene Spiele, Anpfiff nach diesem Spiel', () => {
+  it('[Werkzeug] @SL-258 @SL-263 die Abfrage nach dem Folgespiel: nur Fortsetzen ohne „Wertung zurücknehmen“, Feld des Spiels, ohne ausgefallene Spiele, Anpfiff nach diesem Spiel', () => {
     const body = functionBlock(migration, FN).join('\n');
     expect(body).toContain("IF v_event ->> 'type' = 'REOPEN' AND NOT v_forfeit_reopen THEN");
     expect(body).toContain('m2.field = v_match.field AND m2.id <> v_match.id');
@@ -72,7 +72,7 @@ describe('20261204_001: Diff-Wächter', () => {
     expect(body).toContain('v_reopen_follow_id := NULL;');
   });
 
-  it('[Server] @SL-263 Regel D: ein früher angepfiffenes laufendes oder pausiertes Spiel sperrt nicht; laufend/pausiert zählt nur im Rückfall bei unbekanntem Anpfiff; die Meldung nennt das erste später angepfiffene Spiel', () => {
+  it('[Werkzeug] @SL-263 Regel D: ein früher angepfiffenes laufendes oder pausiertes Spiel sperrt nicht; laufend/pausiert zählt nur im Rückfall bei unbekanntem Anpfiff; die Meldung nennt das erste später angepfiffene Spiel', () => {
     const body = functionBlock(migration, FN).join('\n');
     const abfrage = body.slice(body.indexOf('SELECT m2.id INTO v_reopen_follow_id'), body.indexOf('LIMIT 1;', body.indexOf('SELECT m2.id INTO v_reopen_follow_id')));
     // laufend/pausiert steht nur hinter der Bedingung „Anpfiff dieses oder des anderen Spiels unbekannt“
@@ -105,7 +105,7 @@ describe('20261204_001: Drift-Check (Rechte-Assertion, PENDING-LIVE)', () => {
     expect(drift).toContain(`  "${ASSERTION}"`);
   });
 
-  it('[Server] @SL-263 die Assertion beschreibt die Regel D (später angepfiffen), nicht „läuft/pausiert“; sie prüft Kennzeichen, Zusatz nach der Rechenfunktion, die Weiche und die Rechte', () => {
+  it('[Werkzeug] @SL-263 die Assertion beschreibt die Regel D (später angepfiffen), nicht „läuft/pausiert“; sie prüft Kennzeichen, Zusatz nach der Rechenfunktion, die Weiche und die Rechte', () => {
     const start = assertions.indexOf(`SELECT '${ASSERTION}',`);
     const block = assertions.slice(start, assertions.indexOf('-- A1 Veranstaltung', start));
     expect(block).toContain("position('20261204_001' IN p.prosrc) > 0");
