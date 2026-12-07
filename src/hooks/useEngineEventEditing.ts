@@ -165,8 +165,12 @@ export function useEngineEventEditing({ tournamentId, match, readOnly, notify }:
     try {
       const done = await commands.retractLatest(ctx.matchId, ctx, actor);
       const view = context?.engine.view(ctx.matchId);
-      const target = done && view ? describeEventTarget(view.result.state, done.targetId) : null;
-      if (done) {
+      const target = done?.targetId && view ? describeEventTarget(view.result.state, done.targetId) : null;
+      if (done?.reason === 'noEntry') {
+        notify.success(t('engine.retract.nothingToRetract'));
+      } else if (done?.reason === 'alreadyRetracted') {
+        notify.success(t('engine.retract.alreadyRetracted'));
+      } else if (done) {
         notify.success(target ? t('engine.retract.done', { target: targetText(target) }) : t('engine.retract.doneGeneric'));
       }
     } catch (error) {

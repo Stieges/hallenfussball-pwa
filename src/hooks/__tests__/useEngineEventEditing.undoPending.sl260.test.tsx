@@ -58,9 +58,15 @@ async function setup() {
     if (langsam) { await sleep(400); }
     await original(...args);
   });
+  let abschlussVerzoegert = false;
+  const echteMeldung = engine.notifyStoreChange.bind(engine);
+  vi.spyOn(engine, 'notifyStoreChange').mockImplementation(async (id) => {
+    await echteMeldung(id); // die Ansicht kennt den Eintrag, der Befehl ist aber noch nicht fertig (@SL-274)
+    if (abschlussVerzoegert) { await sleep(400); }
+  });
   const wrapper = ({ children }: { children: ReactNode }) => <MatchEngineContext.Provider value={value}>{children}</MatchEngineContext.Provider>;
   const state = () => engine.view(MATCH_ID)!.result.state;
-  return { value, commands, wrapper, state, setNow: (at: number) => { now = at; }, langsam: (an: boolean) => { langsam = an; } };
+  return { value, commands, wrapper, state, setNow: (at: number) => { now = at; }, langsam: (an: boolean) => { langsam = an; }, abschluss: (an: boolean) => { abschlussVerzoegert = an; } };
 }
 
 function matchOf(value: MatchEngineContextValue) {
@@ -74,7 +80,7 @@ function matchOf(value: MatchEngineContextValue) {
 }
 
 function render(h: Awaited<ReturnType<typeof setup>>) {
-  const params = { tournamentId: 't1', match: matchOf(h.value), readOnly: false, notify: { success: vi.fn(), error: vi.fn() } };
+  const params: Parameters<typeof useEngineEventEditing>[0] = { tournamentId: 't1', match: matchOf(h.value), readOnly: false, notify: { success: vi.fn(), error: vi.fn() } };
   return { params, ...renderHook(() => useEngineEventEditing(params), { wrapper: h.wrapper }) };
 }
 
@@ -226,5 +232,118 @@ describe('[App] @SL-107 und @AE-064 „als Nächstes“ gilt nach der Reihenfolg
     await act(async () => { await result.current.undo(); });
     expect(h.state().retracted).toEqual([nachtrag]);
     expect(h.state().retracted).not.toContain(live);
+  });
+});
+
+describe('[App] @SL-273 Endet der wartende Befehl ohne neuen Eintrag, nimmt Rückgängig keinen älteren Eintrag zurück', () => {
+  const Meldung = 'Es gab nichts zurückzunehmen.';
+
+  async function mitTor() {
+    const h = await setup();
+    h.setNow(T0 + 200_000);
+    const torId = (await h.commands.goal(MATCH_ID, CTX, 'leitung', 'teama', false))!;
+    h.setNow(T0 + 210_000);
+    return { h, torId, ...render(h) };
+  }
+
+  it('@SL-273 [App] Beispielzeile 1: zweiter Anpfiff (Spiel läuft schon) -> Meldung „Es gab nichts zurückzunehmen.“, Tor von 3:20 zählt, 1:0', async () => {
+    const { h, torId, result, params } = await mitTor();
+    h.langsam(true);
+    let anpfiff: Promise<string | null> = Promise.resolve(null);
+    act(() => {
+      anpfiff = h.commands.start(MATCH_ID, CTX, 'leitung', RULES);
+      anpfiff.catch(() => undefined);
+    });
+    await act(async () => { await result.current.undo(); });
+    expect(params.notify.success).toHaveBeenCalledWith(Meldung);
+    expect(params.notify.error).not.toHaveBeenCalled();
+    expect(h.state().retracted).toEqual([]);
+    expect(h.state().retracted).not.toContain(torId);
+    expect(effectiveScoreFor(h.state(), 'teama')).toBe(1);
+  });
+
+  it('@SL-273 [App] Beispielzeile 2: zweiter Abpfiff (Spiel schon beendet) -> Meldung „Es gab nichts zurückzunehmen.“, Tor zählt, 1:0', async () => {
+    const h = await setup();
+    h.setNow(T0 + 200_000);
+    const torId = (await h.commands.goal(MATCH_ID, CTX, 'leitung', 'teama', false))!;
+    await h.commands.finish(MATCH_ID, CTX, 'leitung');
+    const { result, params } = render(h);
+    h.langsam(true);
+    act(() => { void h.commands.finish(MATCH_ID, CTX, 'leitung'); });
+    await act(async () => { await result.current.undo(); });
+    expect(params.notify.success).toHaveBeenCalledWith(Meldung);
+    expect(h.state().retracted).toEqual([]);
+    expect(h.state().retracted).not.toContain(torId);
+    expect(effectiveScoreFor(h.state(), 'teama')).toBe(1);
+  });
+
+  it('@SL-273 [App] Gegenprobe: ohne Wartenden nimmt Rückgängig weiter das letzte Tor zurück, ohne die neue Meldung', async () => {
+    const { h, torId, result, params } = await mitTor();
+    await act(async () => { await result.current.undo(); });
+    expect(h.state().retracted).toEqual([torId]);
+    expect(params.notify.success).not.toHaveBeenCalledWith(Meldung);
+  });
+});
+
+describe('[App] @SL-274 Ist der wartende Eintrag schon zurückgenommen, tut Rückgängig nichts weiter und sagt das', () => {
+  it.each([
+    ['ein Foul für SV Süd', (h: Awaited<ReturnType<typeof setup>>) => h.commands.foul(MATCH_ID, CTX, 'leitung', 'teamb')],
+    ['ein Tor für SV Süd', (h: Awaited<ReturnType<typeof setup>>) => h.commands.goal(MATCH_ID, CTX, 'leitung', 'teamb', false)],
+  ])('@SL-274 [App] Beispielzeile „%s“: über Minus zurückgenommen, dann Rückgängig -> eigene Meldung „schon zurückgenommen“, nicht „nicht möglich“, Tor von 3:20 zählt', async (_zeile, eintrag) => {
+    const h = await setup();
+    h.setNow(T0 + 200_000);
+    const torId = (await h.commands.goal(MATCH_ID, CTX, 'leitung', 'teama', false))!;
+    h.setNow(T0 + 210_000);
+    const { result, params, rerender } = render(h);
+    h.abschluss(true);
+    let wartend: Promise<string | null> = Promise.resolve(null);
+    act(() => { wartend = eintrag(h); });
+    await act(async () => { await sleep(100); });
+    params.match = matchOf(h.value); // die Anzeige kennt den Eintrag jetzt (Minus ist tippbar)
+    rerender();
+    const eintragId = h.value.engine.view(MATCH_ID)!.log.at(-1)!.id;
+    await act(async () => {
+      void result.current.remove(eintragId); // der Minus-Weg des Hooks
+      await result.current.undo();
+    });
+    expect(await wartend).toBe(eintragId);
+    expect(params.notify.success).toHaveBeenCalledWith('Dieser Eintrag ist schon zurückgenommen.');
+    expect(params.notify.success).toHaveBeenCalledWith(expect.stringContaining('zurückgenommen'));
+    expect(params.notify.error).not.toHaveBeenCalled(); // keine Meldung „Diese Aktion ist gerade nicht möglich.“
+    expect(h.state().retracted).toEqual([eintragId]);
+    expect(h.state().retracted).not.toContain(torId);
+    expect(effectiveScoreFor(h.state(), 'teama')).toBe(1);
+  });
+});
+
+describe('[App] @SL-274 Gegenprobe und Abpfiff', () => {
+  it('@SL-274 [App] Gegenprobe: ohne Minus nimmt Rückgängig den wartenden Eintrag zurück, mit der Meldung „… zurückgenommen“', async () => {
+    const h = await setup();
+    h.setNow(T0 + 200_000);
+    const torId = (await h.commands.goal(MATCH_ID, CTX, 'leitung', 'teama', false))!;
+    h.setNow(T0 + 210_000);
+    const { result, params } = render(h);
+    h.abschluss(true);
+    let wartend: Promise<string | null> = Promise.resolve(null);
+    act(() => { wartend = h.commands.foul(MATCH_ID, CTX, 'leitung', 'teamb'); });
+    await act(async () => { await sleep(100); await result.current.undo(); });
+    expect(h.state().retracted).toEqual([(await wartend)!]);
+    expect(h.state().retracted).not.toContain(torId);
+    expect(params.notify.success).toHaveBeenCalledWith('Foul zurückgenommen');
+    expect(params.notify.success).not.toHaveBeenCalledWith('Dieser Eintrag ist schon zurückgenommen.');
+  });
+
+  it('@SL-262 [App] Während nur der Abpfiff wartet, steht „wird zurückgenommen …“ nicht', async () => {
+    const h = await setup();
+    h.setNow(T0 + 200_000);
+    await h.commands.goal(MATCH_ID, CTX, 'leitung', 'teama', false);
+    const { result } = render(h);
+    h.langsam(true);
+    let ende: Promise<string | null> = Promise.resolve(null);
+    act(() => { ende = h.commands.finish(MATCH_ID, CTX, 'leitung'); });
+    let zurueck: Promise<void> = Promise.resolve();
+    act(() => { zurueck = result.current.undo(); });
+    expect(result.current.undoPending).toBe(false);
+    await act(async () => { await Promise.all([ende, zurueck]); });
   });
 });

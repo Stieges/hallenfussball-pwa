@@ -52,6 +52,7 @@ export {
   MatchCommandRejectedError,
   PendingEntryNotSavedError,
   type RetractLatestResult,
+  type RetractLatestSkipped,
   type MatchCommandsDeps,
   type MatchCommandsEngine,
   type MatchCommandsStore,
