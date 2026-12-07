@@ -117,6 +117,7 @@ export function createTournamentRow(
     id: 'tournament-1',
     owner_id: 'user-1',
     change_revision: 0,
+    save_fingerprint: null,
     title: 'Test Turnier',
     status: 'draft',
     sport: 'football-indoor',

@@ -5,4 +5,3 @@
 # Format je Zeile: <dateiname> <frist YYYY-MM-DD> <commit-vorher (origin/main vor dem Merge)>
 # Nach dem Einspielen im Fenster entfernt der Controller die Zeile (Freigabe-Unterlage des Pakets, § 2).
 20261204_001_fortsetzen_nach_folgespiel.sql 2026-12-18 ff19832958bff2df40f75eea5703cf615a4a526e
-20261207_001_speichern_in_einem_schritt.sql 2026-12-18 ff19832958bff2df40f75eea5703cf615a4a526e
