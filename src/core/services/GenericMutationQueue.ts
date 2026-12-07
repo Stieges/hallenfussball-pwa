@@ -402,6 +402,9 @@ export class GenericMutationQueue<TType extends string> {
         const [failedItem] = this.failedQueue.splice(index, 1);
         this.saveFailed();
 
+        // @FU-140: „Erneut senden“ nimmt die Marke bewusst nicht mit. Der Eintrag lag erst nach einer eindeutigen Antwort des
+        // Servers (Ablehnung, Konflikt, erschöpfte Versuche) in der Fehlerliste; dies ist ein neuer Wunsch der Leitung und gilt
+        // wieder als unversucht (er bekommt die Marke vor dem Senden erneut).
         // Reset retry count and re-enqueue
         const retriedItem: GenericMutationItem<TType> = {
             id: failedItem.id,
@@ -435,7 +438,7 @@ export class GenericMutationQueue<TType extends string> {
             return 0;
         }
 
-        // Move all failed items back to main queue
+        // Move all failed items back to main queue (ohne Marke „versucht“, Begründung bei retryFailedMutation)
         for (const failedItem of this.failedQueue) {
             const retriedItem: GenericMutationItem<TType> = {
                 id: failedItem.id,
@@ -681,7 +684,10 @@ export class GenericMutationQueue<TType extends string> {
                     continue;
                 }
 
-                // @FU-140 (A1): Marke „versucht“ dauerhaft VOR dem Senden speichern (der Server kann übernehmen, bevor die Antwort kommt)
+                // @FU-140 (A1): Marke „versucht“ dauerhaft VOR dem Senden speichern (der Server kann übernehmen, bevor die Antwort kommt).
+                // Bewusste Grenze (voller Speicher): Nimmt der Speicher die Marke nicht, wird trotzdem gesendet – `persist` meldet
+                // „Gerätespeicher voll“ (A-07i), und @FU-122 verlangt, dass Ungesendetes auch dann rausgeht. Im Arbeitsspeicher gilt
+                // die Marke weiter; nur nach einem Neustart wäre der Eintrag wieder zusammenfassbar (Zustand wie vor PR 3).
                 if (!item.attempted && this.config.attemptMarkTypes?.includes(item.type)) {
                     item.attempted = true;
                     this.save();
