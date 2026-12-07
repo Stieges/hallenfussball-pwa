@@ -53,27 +53,28 @@ const ueberlappt = (a: { x: number; y: number; width: number; height: number }, 
 async function zeitstrafeLaeuftAb({ asRole }: StepContext): Promise<void> {
   // Nur der Anpfiff ist Vorbedingung. Die 20-s-Strafe kommt erst, wenn das Cockpit offen ist (@SL-096: "Toms Cockpit" ist offen),
   // sonst verbraucht das Laden der Seite unter CI-Last die Restzeit (C-E2E-WACKLER-TURNIERTAG-D6Z).
-  const { match, team, teamId } = await vorbedingung('Gruppenspiel 11 anpfeifen', async () => {
+  const { match, team, teamId, start } = await vorbedingung('Gruppenspiel 11 anpfeifen', async () => {
     const { groupMatches } = await fetchTurniertagBracket();
     const gewaehlt = groupMatches[10];
     const start = Date.now() - 6000;
     expect((await appendOwner(gewaehlt.id, [eventOf('MATCH_START', start, start)])).results.map((r) => r.status)).toEqual(['accepted']);
     const name = (await fetchTurniertagTeams()).find((t) => t.id === gewaehlt.team_a_id)?.name;
     expect(name, 'Name des bestraften Teams').toBeTruthy();
-    return { match: gewaehlt, team: name ?? '', teamId: gewaehlt.team_a_id };
+    return { match: gewaehlt, team: name ?? '', teamId: gewaehlt.team_a_id, start };
   });
   const ownerPage = await asRole('owner');
   await openCockpit(ownerPage, TURNIERTAG_ID, match.id);
   await expectPageAnchor(ownerPage.getByText('Aktive Zeitstrafen').first(), 'Liste der aktiven Zeitstrafen');
   const strafeAngelegt = Date.now();
   await vorbedingung('Zeitstrafe von 20 s bei offenem Cockpit eintragen', async () => {
-    const start = strafeAngelegt - 6000;
+    // clockMs = echte Spielzeit beim Eintragen (Anpfiff-Bezug), damit die Ladezeit nicht von der Restzeit abgeht
     const gebucht = await appendOwner(match.id, [eventOf('TIME_PENALTY', strafeAngelegt, start, { teamId, payload: { durationSeconds: 20 } })]);
     expect(gebucht.results.map((r) => r.status)).toEqual(['accepted']);
   });
   const karte = ownerPage.locator('[data-testid^="strafen-karte-"][data-testid$="-titel"]');
   await expect(karte, 'die laufende Strafe steht als Karte da').toHaveCount(1, { timeout: 10000 });
-  const restMs = 20_000 - (Date.now() - strafeAngelegt);
+  // Restzeit auf der Spielzeit gemessen: Strafe begann bei (strafeAngelegt - start), jetzt ist (Date.now() - start)
+  const restMs = 20_000 - ((Date.now() - start) - (strafeAngelegt - start));
   test.info().annotations.push({ type: 'D6z Restzeit beim ersten Karten-Check', description: `${Math.round(restMs / 100) / 10} s von 20 s` });
   await expect(karte).toContainText(team);
   // Soll (@SL-096): nach Ablauf der 20 Sekunden steht die Strafe nicht mehr unter „Aktive Zeitstrafen“ ...
