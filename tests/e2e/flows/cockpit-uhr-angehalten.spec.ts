@@ -95,6 +95,9 @@ test.describe('Angehaltene Uhr im Cockpit', () => {
     await expect(page.getByTestId('scoreboard-clock-label')).toContainText(/angehalten seit \d+:\d{2}/);
     const rahmen = page.getByTestId('scoreboard-rahmen');
     await expect(rahmen).toHaveCSS('outline-style', 'dashed');
+    // Breite und Abstand des Umrisses: Abstand folgt der Rahmenbreite (--border-width-medium = 2px)
+    await expect(rahmen).toHaveCSS('outline-width', '2px');
+    await expect(rahmen).toHaveCSS('outline-offset', '2px');
     // Farbe = --color-border-control, aufgelöst über ein Probeelement (kein fester Wert im Test)
     const erwartet = await page.evaluate(() => {
       const probe = document.createElement('span');
