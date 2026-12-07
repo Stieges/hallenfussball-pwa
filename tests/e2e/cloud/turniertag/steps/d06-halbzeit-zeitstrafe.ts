@@ -11,7 +11,7 @@
  *  - D6z: eine laufende Zeitstrafe verschwindet nach Ablauf aus "Aktive Zeitstrafen", die Meldezeile meldet sie als abgelaufen (B-10b).
  *    Eigenes Spiel: Gruppenspiel 11.
  */
-import { expect } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { fetchEngineRows, openCockpit } from '../../engineHelpers';
 import { appendOwner, eventOf } from './playViaRpc';
 import { expectPageAnchor, fetchTurniertagBracket, fetchTurniertagTeams, TURNIERTAG_ID, vorbedingung } from './shared';
@@ -51,25 +51,30 @@ const ueberlappt = (a: { x: number; y: number; width: number; height: number }, 
  * „Zeitstrafe <Team> … abgelaufen“, ohne Uhr oder Stand zu verdecken.
  */
 async function zeitstrafeLaeuftAb({ asRole }: StepContext): Promise<void> {
-  const { match, team } = await vorbedingung('Gruppenspiel 11 anpfeifen, Zeitstrafe von 20 s eintragen', async () => {
+  // Nur der Anpfiff ist Vorbedingung. Die 20-s-Strafe kommt erst, wenn das Cockpit offen ist (@SL-096: "Toms Cockpit" ist offen),
+  // sonst verbraucht das Laden der Seite unter CI-Last die Restzeit (C-E2E-WACKLER-TURNIERTAG-D6Z).
+  const { match, team, teamId } = await vorbedingung('Gruppenspiel 11 anpfeifen', async () => {
     const { groupMatches } = await fetchTurniertagBracket();
     const gewaehlt = groupMatches[10];
-    const now = Date.now();
-    const start = now - 6000;
-    const events = [
-      eventOf('MATCH_START', start, start),
-      eventOf('TIME_PENALTY', now - 5000, start, { teamId: gewaehlt.team_a_id, payload: { durationSeconds: 20 } }),
-    ];
-    expect((await appendOwner(gewaehlt.id, events)).results.map((r) => r.status)).toEqual(['accepted', 'accepted']);
+    const start = Date.now() - 6000;
+    expect((await appendOwner(gewaehlt.id, [eventOf('MATCH_START', start, start)])).results.map((r) => r.status)).toEqual(['accepted']);
     const name = (await fetchTurniertagTeams()).find((t) => t.id === gewaehlt.team_a_id)?.name;
     expect(name, 'Name des bestraften Teams').toBeTruthy();
-    return { match: gewaehlt, team: name ?? '' };
+    return { match: gewaehlt, team: name ?? '', teamId: gewaehlt.team_a_id };
   });
   const ownerPage = await asRole('owner');
   await openCockpit(ownerPage, TURNIERTAG_ID, match.id);
   await expectPageAnchor(ownerPage.getByText('Aktive Zeitstrafen').first(), 'Liste der aktiven Zeitstrafen');
+  const strafeAngelegt = Date.now();
+  await vorbedingung('Zeitstrafe von 20 s bei offenem Cockpit eintragen', async () => {
+    const start = strafeAngelegt - 6000;
+    const gebucht = await appendOwner(match.id, [eventOf('TIME_PENALTY', strafeAngelegt, start, { teamId, payload: { durationSeconds: 20 } })]);
+    expect(gebucht.results.map((r) => r.status)).toEqual(['accepted']);
+  });
   const karte = ownerPage.locator('[data-testid^="strafen-karte-"][data-testid$="-titel"]');
   await expect(karte, 'die laufende Strafe steht als Karte da').toHaveCount(1, { timeout: 10000 });
+  const restMs = 20_000 - (Date.now() - strafeAngelegt);
+  test.info().annotations.push({ type: 'D6z Restzeit beim ersten Karten-Check', description: `${Math.round(restMs / 100) / 10} s von 20 s` });
   await expect(karte).toContainText(team);
   // Soll (@SL-096): nach Ablauf der 20 Sekunden steht die Strafe nicht mehr unter „Aktive Zeitstrafen“ ...
   await expect(karte, 'abgelaufene Strafe: Karte weg').toHaveCount(0, { timeout: 30000 });
@@ -86,5 +91,5 @@ async function zeitstrafeLaeuftAb({ asRole }: StepContext): Promise<void> {
 
 export const steps: readonly TurniertagStep[] = [
   { id: 'D6', title: 'Halbzeit läuft von selbst: "Halbzeit", Pausen-Restzeit, Wiederanpfiff (Ton: Vitest)', scenarios: ['@SL-005'], owner: 'B-08b/c (gebaut, #263)', expectedFail: false, run: halbzeitVonSelbst },
-  { id: 'D6z', title: 'Zeitstrafe läuft ab: Karte weg, Meldezeile „abgelaufen“, Uhr und Stand frei', scenarios: ['@SL-096'], owner: 'B-10b (gebaut, Meldezeile)', expectedFail: false, run: zeitstrafeLaeuftAb },
+  { id: 'D6z', title: '[App] Zeitstrafe läuft ab: Karte weg, Meldezeile „abgelaufen“, Uhr und Stand frei', scenarios: ['@SL-096'], owner: 'B-10b (gebaut, Meldezeile)', expectedFail: false, run: zeitstrafeLaeuftAb },
 ];
