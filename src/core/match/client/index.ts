@@ -50,6 +50,8 @@ export {
 export {
   MatchCommands,
   MatchCommandRejectedError,
+  PendingEntryNotSavedError,
+  type RetractLatestResult,
   type MatchCommandsDeps,
   type MatchCommandsEngine,
   type MatchCommandsStore,

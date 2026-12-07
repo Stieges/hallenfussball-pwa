@@ -36,6 +36,8 @@ export interface MindestpauseHinweis { teamName: string; minuten: number; mindes
 export interface CockpitControls {
   onUndo?: () => void;
   canUndo: boolean;
+  /** PR-7: „Rückgängig“ läuft (wartet auf das Speichern) – die Leiste zeigt „wird zurückgenommen …“ (@SL-260). */
+  undoPending?: boolean;
   /** Beschriftung mit Ziel („Tor Nr. 7 zurücknehmen“, @SL-038). */
   undoLabel?: string;
   /** Grund, warum Rückgängig gerade nicht geht (G3). */

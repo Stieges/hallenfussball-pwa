@@ -249,6 +249,7 @@ export function useCockpitCommands({ props, settings, tonAn, sound, flows, sides
       onEventLog: () => setShowEventLog(true),
       onMore: () => setShowMore(true),
       canUndo: editing.canUndo,
+      undoPending: editing.undoPending,
       undoLabel: editing.undoLabel,
       undoHint: editing.undoHint,
     },

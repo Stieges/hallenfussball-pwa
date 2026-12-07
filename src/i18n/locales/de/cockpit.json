@@ -526,6 +526,8 @@
       "targetNumbered": "{{kind}} #{{number}}",
       "undoLabel": "{{target}} zurücknehmen",
       "minusAria": "{{target}} für {{teamName}} zurücknehmen",
+      "doneGeneric": "Zurückgenommen",
+      "pendingFailed": "Der Eintrag wurde nicht gespeichert – es wurde nichts zurückgenommen.",
       "done": "{{target}} zurückgenommen"
     },
     "amend": {
@@ -597,6 +599,7 @@
   "leiste": {
     "aria": "Spielsteuerung",
     "rueckgaengig": "Rückgängig",
+    "rueckgaengigWartet": "wird zurückgenommen …",
     "rueckgaengigAria": "Rückgängig: {{ziel}}",
     "anpfiff": "Anpfiff",
     "pause": "Pause",

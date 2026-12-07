@@ -79,6 +79,11 @@ const KIND_BY_TYPE: Partial<Record<EventType, TargetKind>> = {
   CLOCK_ADJUST: 'clockAdjust',
 };
 
+/** PR-7 (@SL-260): Befehle dieser Arten kann „Rückgängig“ zurücknehmen -- nur sie zählen als „zuletzt eingereiht“. */
+export function isRetractableType(type: EventType): boolean {
+  return KIND_BY_TYPE[type] !== undefined;
+}
+
 /** Ein nicht mehr zurücknehmbarer Anpfiff ist kein Hinweis wert (@SL-067: „nimmt Rückgängig nichts zurück“, wie ohne Eintrag). */
 const STILL_GESPERRT: ReadonlySet<EventType> = new Set<EventType>(['MATCH_START']);
 
