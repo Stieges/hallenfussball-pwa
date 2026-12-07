@@ -270,8 +270,8 @@ export class MatchCommands {
    * nie Pause, Halbzeit oder Abpfiff). `null`: es gibt nichts zurückzunehmen.
    */
   retractLatest(matchId: string, ctx: MatchContext, actor: Actor): Promise<RetractLatestResult | null> {
-    const waiting = this.pending.waiting(matchId);
-    return this.enqueue(matchId, async () => {
+    const waiting = this.pending.waiting(ctx.matchId);
+    return this.enqueue(ctx.matchId, async () => {
       let targetId: string | null = null;
       if (waiting) {
         try {
@@ -329,10 +329,10 @@ export class MatchCommands {
    * geworfen, die Kette laeuft mit dem naechsten Eintrag weiter.
    */
   private submit(matchId: string, ctx: MatchContext, actor: Actor, ...specs: CommandSpec[]): CommandResult {
-    const run = this.enqueue(matchId, () => this.submitNow(matchId, ctx, actor, specs));
+    const run = this.enqueue(ctx.matchId, () => this.submitNow(matchId, ctx, actor, specs));
     const last = specs[specs.length - 1];
     if (last !== undefined && isRetractableType(last.type)) {
-      this.pending.track(matchId, run);
+      this.pending.track(ctx.matchId, run);
     }
     return run;
   }

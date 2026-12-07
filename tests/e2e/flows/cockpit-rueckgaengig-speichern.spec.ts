@@ -1,14 +1,12 @@
 /**
- * E2E: „Rückgängig“ wartet aufs Speichern (PR-7, Entscheidung E; @SL-260, @SL-261, @SL-067).
- * Ablauf: Anpfiff -> Foul bei 3:00 -> Tor FC Nord (1:0) -> „Rückgängig“ sofort danach: Die Leiste zeigt „wird zurückgenommen …“
- * (`match-undo-pending`, mindestens 0,5 s), das Tor ist zurückgenommen (0:0), Anpfiff und Foul bleiben, das Spiel läuft weiter.
- * Gegenbeispiel @SL-261: 10 Sekunden nach dem Anpfiff nimmt „Rückgängig“ das Foul zurück, nie den Anpfiff.
- * Die Verzögerung des Speicherns um 400 ms ist in den Ebenen `[Engine]` und `[App]` geprüft (Vitest); hier läuft die echte Oberfläche.
- * Bilder nur, wenn RUECKGAENGIG_BILDER gesetzt ist.
+ * E2E: „Rückgängig“ wartet aufs Speichern (PR-7, Entscheidung E; @SL-260, @SL-261).
+ * Das Speichern ist im Browser um 400 ms verzögert (`verzoegereSpeichern`, wie im Gherkin „im Test: Speichern um 400 Millisekunden
+ * verzögert“): „Rückgängig“ wird direkt nach dem Eintrag getippt, solange er noch „wird gespeichert“ ist. Erwartet: „wird zurückgenommen …“
+ * (`match-undo-pending`) steht, solange gespeichert wird, ist weg, sobald die Rücknahme fertig ist; der Eintrag ist zurückgenommen,
+ * Foul von 3:00 und Anpfiff bleiben, das Spiel läuft weiter. Bilder nur, wenn RUECKGAENGIG_BILDER gesetzt ist.
  */
 import type { Page } from '@playwright/test';
 import { test, expect } from '../helpers/test-fixtures';
-import { tippeTor } from '../helpers/cockpitNeu';
 
 const ID = 'e2e-rueckgaengig-cup';
 const TEAMS = ['f1', 'f2', 'f3', 'f4'].map((n) => `00000000-0000-4000-8000-0000000000${n}`);
@@ -42,51 +40,89 @@ async function bild(page: Page, name: string, projekt: string, breite?: { width:
   await page.screenshot({ path: `${ordner}/${name}-${projekt}.png` });
 }
 
+/**
+ * Verzögert Lese-Schreib-Zugriffe auf IndexedDB um 400 ms, solange `window.__langsamSpeichern` gesetzt ist: das `get` der
+ * Lese-Schreib-Transaktion meldet sein Ergebnis erst nach 400 ms Echtzeit; die Transaktion bleibt über Leseanfragen offen.
+ */
+const VERZOEGERUNG_SKRIPT = `(() => {
+  const echteZeit = performance.now.bind(performance);
+  const urspruenglich = IDBObjectStore.prototype.get;
+  IDBObjectStore.prototype.get = function (schluessel) {
+    const anfrage = urspruenglich.call(this, schluessel);
+    if (!window.__langsamSpeichern || this.transaction.mode !== 'readwrite') { return anfrage; }
+    let behandler = null;
+    Object.defineProperty(anfrage, 'onsuccess', { configurable: true, get() { return behandler; }, set(h) { behandler = h; } });
+    const speicher = this;
+    const start = echteZeit();
+    anfrage.addEventListener('success', (ereignis) => {
+      const warte = () => {
+        if (echteZeit() - start >= 400) { if (behandler) { behandler.call(anfrage, ereignis); } return; }
+        const leer = urspruenglich.call(speicher, '__warten__');
+        leer.onsuccess = warte;
+      };
+      warte();
+    });
+    return anfrage;
+  };
+})();`;
+
+const verzoegereSpeichern = (page: Page, an: boolean) => page.evaluate((v) => { (window as unknown as { __langsamSpeichern: boolean }).__langsamSpeichern = v; }, an);
+
 async function anpfiff(page: Page): Promise<void> {
   await page.goto(`/#/tournament/${ID}/live`);
   await page.getByTestId('match-start-button').click({ timeout: 15000 });
   await expect(page.getByTestId('match-pause-button')).toBeVisible();
 }
 
-async function foul(page: Page): Promise<void> {
+async function foulGespeichert(page: Page): Promise<void> {
   await page.getByTestId('foul-button-away').click();
   await expect(page.getByTestId('match-undo-button')).toBeEnabled();
+  await expect(page.getByTestId('foul-button-away')).toContainText('1');
 }
 
 test.describe('Cockpit: Rückgängig wartet aufs Speichern (PR-7)', () => {
   test.beforeEach(async ({ page, seedIndexedDB }, testInfo) => {
     test.skip(testInfo.project.name.includes('iPhone'), 'Safe-Area-Emulation verdeckt Tasten (wie live-cockpit.spec.ts)');
+    await page.addInitScript(VERZOEGERUNG_SKRIPT); // vor `clock.install`: nimmt die echte Uhr
     await page.clock.install();
     await seedIndexedDB({ tournaments: [cup()] });
   });
 
-  test('@SL-260 Tor, sofort Rückgängig: „wird zurückgenommen …“ steht da, danach 0:0, Spiel läuft weiter', async ({ page }, testInfo) => {
+  test('@SL-260 Tor wird gespeichert (400 ms), sofort Rückgängig: „wird zurückgenommen …“ steht, danach 0:0, Foul und Anpfiff bleiben, Spiel läuft weiter', async ({ page }, testInfo) => {
     await anpfiff(page);
     await page.clock.fastForward(180_000);
-    await foul(page);
-    await tippeTor(page, 'home');
-    await expect(page.getByTestId('scoreboard-score')).toHaveText('1:0');
+    await foulGespeichert(page); // Foul von 3:00, gespeichert
+    await verzoegereSpeichern(page, true);
+    await page.getByTestId('goal-button-home').click(); // das Tor wird gespeichert (400 ms) -- die Anzeige kennt es noch nicht
+    await page.keyboard.press('Escape'); // Nummernauswahl schließen
     await page.getByTestId('match-undo-button').click();
+    await verzoegereSpeichern(page, false);
     await expect(page.getByTestId('match-undo-pending')).toHaveText('wird zurückgenommen …');
-    await bild(page, 'wird-zurueckgenommen', testInfo.project.name);
-    await bild(page, 'wird-zurueckgenommen-1440', testInfo.project.name, { width: 1440, height: 900 });
+    await expect(page.getByTestId('scoreboard-score')).toHaveText('0:0'); // Eintrag noch nicht gespeichert
+    await expect(page.getByTestId('match-undo-button')).not.toHaveAttribute('aria-label', /Foul/); // Ziel ist nicht das Foul
+    await bild(page, 'v2-wird-zurueckgenommen', testInfo.project.name);
+    await bild(page, 'v2-wird-zurueckgenommen-1440', testInfo.project.name, { width: 1440, height: 900 });
+    await expect(page.getByTestId('match-undo-pending')).toHaveCount(0, { timeout: 5000 }); // weg, sobald die Rücknahme fertig ist
     await expect(page.getByTestId('scoreboard-score')).toHaveText('0:0');
-    await page.clock.fastForward(1_000);
-    await expect(page.getByTestId('match-undo-pending')).toHaveCount(0);
+    await expect(page.getByTestId('foul-button-away')).toContainText('1'); // das Foul von 3:00 zählt weiter
     await expect(page.getByTestId('scoreboard-state')).toContainText('Live');
     await expect(page.getByTestId('match-pause-button')).toBeVisible();
+    await bild(page, 'v2-zurueckgenommen', testInfo.project.name);
+    await bild(page, 'v2-zurueckgenommen-1440', testInfo.project.name, { width: 1440, height: 900 });
   });
 
-  test('@SL-261 @SL-067 Anpfiff vor 10 Sekunden: Rückgängig nimmt das Foul zurück, nie den Anpfiff', async ({ page }) => {
+  test('@SL-261 Anpfiff vor 10 Sekunden, Foul wird gespeichert, sofort Rückgängig: das Foul ist zurückgenommen, nie der Anpfiff', async ({ page }) => {
     await anpfiff(page);
     await page.clock.fastForward(10_000);
-    await foul(page);
+    await verzoegereSpeichern(page, true);
+    await page.getByTestId('foul-button-away').click(); // wird gespeichert (400 ms)
     await page.getByTestId('match-undo-button').click();
+    await verzoegereSpeichern(page, false);
     await expect(page.getByTestId('match-undo-pending')).toBeVisible();
-    await page.clock.fastForward(1_000);
-    await expect(page.getByTestId('match-undo-pending')).toHaveCount(0);
+    await expect(page.getByTestId('match-undo-pending')).toHaveCount(0, { timeout: 5000 });
+    await expect(page.getByTestId('foul-button-away')).toContainText('0'); // Foul zurückgenommen
     await expect(page.getByTestId('scoreboard-state')).toContainText('Live');
-    await expect(page.getByTestId('match-start-button')).toHaveCount(0);
+    await expect(page.getByTestId('match-start-button')).toHaveCount(0); // nicht wieder zum Anpfiff bereit
     await expect(page.getByTestId('match-pause-button')).toBeVisible();
   });
 });

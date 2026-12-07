@@ -39,9 +39,6 @@ import {
 
 export type { EditingMatch, EventEditingParams, EventFieldChanges, LegacyEditHandlers, Side, SideState } from './engineEventEditingSupport';
 
-/** PR-7: so lange mindestens steht „wird zurückgenommen …“ (Lesart 0,5 s, @SL-260). */
-export const UNDO_PENDING_MIN_MS = 500;
-
 export function useEngineEventEditing({ tournamentId, match, readOnly, notify }: EventEditingParams) {
   const { t } = useTranslation('cockpit');
   const context = useMatchEngineContextOptional();
@@ -155,7 +152,7 @@ export function useEngineEventEditing({ tournamentId, match, readOnly, notify }:
 
   /**
    * PR-7 (@SL-260 bis @SL-262): „Rückgängig“ reiht sich in die Kette ein und nimmt den zuletzt eingereihten Eintrag zurück;
-   * die Anzeige „wird zurückgenommen …“ steht sofort und mindestens 0,5 s. Ein zweiter Tipp in dieser Zeit zählt nicht (@SL-108).
+   * die Anzeige „wird zurückgenommen …“ steht sofort, solange ein Eintrag wartet, und endet mit der Meldung. Ein zweiter Tipp in dieser Zeit zählt nicht (@SL-108).
    */
   const undo = useCallback(async (): Promise<void> => {
     if (!commands || !match || readOnly || undoRunning.current || !context?.engine.view(match.id.toLowerCase())) {
@@ -163,8 +160,8 @@ export function useEngineEventEditing({ tournamentId, match, readOnly, notify }:
     }
     const ctx: MatchContext = { matchId: match.id.toLowerCase(), teamAId: match.homeTeam.id, teamBId: match.awayTeam.id };
     undoRunning.current = true;
-    setUndoPending(true);
-    const hold = new Promise<void>((resolve) => { setTimeout(resolve, UNDO_PENDING_MIN_MS); });
+    // „wird zurückgenommen …“ nur, wenn wirklich ein Eintrag wartet (@SL-260); es endet mit der Erledigt- oder Fehlermeldung
+    setUndoPending(commands.hasWaitingEntry(ctx.matchId));
     try {
       const done = await commands.retractLatest(ctx.matchId, ctx, actor);
       const view = context?.engine.view(ctx.matchId);
@@ -179,7 +176,7 @@ export function useEngineEventEditing({ tournamentId, match, readOnly, notify }:
       );
     } finally {
       undoRunning.current = false;
-      void hold.then(() => { setUndoPending(false); });
+      setUndoPending(false);
     }
   }, [commands, match, readOnly, context, actor, notify, t, targetText]);
 
@@ -268,7 +265,7 @@ export function useEngineEventEditing({ tournamentId, match, readOnly, notify }:
     canUndo,
     /** Rückgängig-Knopf zeigen: bedienbar ODER gesperrt mit Hinweis (G3). */
     undoVisible: canUndo || undoHint !== undefined,
-    undoLabel: !readOnly && undoSel?.target ? t('engine.retract.undoLabel', { target: targetText(undoSel.target) }) : undefined,
+    undoLabel: !readOnly && !waitingEntry && undoSel?.target ? t('engine.retract.undoLabel', { target: targetText(undoSel.target) }) : undefined,
     undoHint,
     /** PR-7: „Rückgängig“ läuft – die Leiste zeigt „wird zurückgenommen …“ */
     undoPending,

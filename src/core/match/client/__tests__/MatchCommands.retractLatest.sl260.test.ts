@@ -11,6 +11,7 @@ import { LocalMatchStore } from '../LocalMatchStore';
 import { ClockSync } from '../ClockSync';
 import { MatchEngine } from '../MatchEngine';
 import { MatchCommands, PendingEntryNotSavedError } from '../MatchCommands';
+import type { AmendFields } from '../matchCommandTypes';
 import { ctx, RULES } from './fixtures';
 
 const T0 = 1_790_000_000_000;
@@ -29,17 +30,18 @@ async function setup() {
   await engine.ensureMatch(ctx.matchId, ctx);
   const commands = new MatchCommands({ engine, store, sender: { kick: vi.fn(async () => undefined) }, accountId });
   let verzoegert = false;
+  let nurSpiel: string | null = null;
   const original = store.addPending.bind(store);
   vi.spyOn(store, 'addPending').mockImplementation(async (...args) => {
-    if (verzoegert) { await new Promise((resolve) => setTimeout(resolve, SPEICHERN_MS)); }
+    if (verzoegert && (nurSpiel === null || args[1] === nurSpiel)) { await new Promise((resolve) => setTimeout(resolve, SPEICHERN_MS)); }
     await original(...args);
   });
   const state = () => engine.view(ctx.matchId)!.result.state;
   const types = async () => (await store.load(accountId, ctx.matchId))!.pending.map((e) => e.type);
   return {
-    commands, state, types, store, accountId,
+    commands, state, types, store, accountId, engine,
     setNow: (at: number) => { now = at; },
-    langsamSpeichern: (an: boolean) => { verzoegert = an; },
+    langsamSpeichern: (an: boolean, spiel: string | null = null) => { verzoegert = an; nurSpiel = spiel; },
     start: () => commands.start(ctx.matchId, ctx, 'leitung', RULES),
     foul: () => commands.foul(ctx.matchId, ctx, 'helper', ctx.teamBId),
     tor: () => commands.goal(ctx.matchId, ctx, 'helper', ctx.teamAId, false),
@@ -160,28 +162,51 @@ describe('[Engine] @SL-107 / @AE-064 „als Nächstes“ gilt nach der Reihenfol
     expect(retractedIds(h.state())).toEqual([goalId, foulId]);
   });
 
-  it('@AE-064: ein altes Tor wurde geändert, danach ein Foul erfasst -> Rückgängig trifft das Foul, nicht das geänderte Tor', async () => {
+  // Gherkin @AE-064: „ein altes Tor auf die 9. Minute geändert und danach ein Foul erfasst“. AMEND kann heute nur die Rückennummer ändern
+  // (`AmendFields`), nicht die Minute -> der Test steht aus dem Gherkin, ist rot und als `it.fails` markiert (Befund, Bericht an die Hauptsitzung).
+  it.fails('@AE-064 [Engine] ein altes Tor wurde auf die 9. Minute geändert, danach ein Foul -> Rückgängig trifft das Foul, nicht das geänderte Tor', async () => {
     const h = await setup();
     await h.start();
     h.setNow(T0 + 60_000);
     const goalId = (await h.tor())!;
     h.setNow(T0 + 120_000);
-    await h.commands.amend(ctx.matchId, ctx, 'helper', goalId, { playerNumber: 9 }, []);
+    await h.commands.amend(ctx.matchId, ctx, 'helper', goalId, { clockMs: 9 * 60_000 } as unknown as AmendFields, []);
     const foulId = await h.foul();
     const done = await h.zuruecknehmen();
     expect(done?.targetId).toBe(foulId);
     expect(retractedIds(h.state())).not.toContain(goalId);
   });
 
-  it('@AE-064: ein nachgetragenes Tor wird zuletzt erfasst -> Rückgängig nimmt es zurück, das Live-Tor bleibt', async () => {
+  it('@AE-064 [Engine] Nachtrag: ein Tor live erfasst, dann eines in der 1. Minute nachgetragen -> Rückgängig nimmt das Nachgetragene zurück, das Live-Tor bleibt', async () => {
     const h = await setup();
     await h.start();
     h.setNow(T0 + 200_000);
     const live = (await h.tor())!;
     h.setNow(T0 + 210_000);
-    const nachtrag = (await h.tor())!;
+    const nachtrag = (await h.commands.goal(ctx.matchId, ctx, 'helper', ctx.teamAId, false, { clockMs: 30_000 }))!;
     const done = await h.zuruecknehmen();
     expect(done?.targetId).toBe(nachtrag);
+    expect(retractedIds(h.state())).toEqual([nachtrag]);
     expect(retractedIds(h.state())).not.toContain(live);
+  });
+});
+
+describe('[Engine] Plan 3.6 Ein Ergebnis-Eintrag der Turnierleitung hängt nie in der Cockpit-Kette', () => {
+  it('Cockpit-Kette von Spiel A wartet (Tor, 400 ms); die Ergebnis-Eingabe der Leitung für Spiel B (eigene Instanz) wird sofort fertig und ist nie Ziel von Rückgängig', async () => {
+    const h = await setup();
+    const ctxB = { matchId: 'spiel-b', teamAId: 'teamC', teamBId: 'teamD' };
+    await h.engine.ensureMatch(ctxB.matchId, ctxB);
+    await h.start();
+    h.setNow(T0 + 30_000);
+    h.langsamSpeichern(true, ctx.matchId); // nur Spiel A speichert langsam
+    const torA = h.tor();
+    let torFertig = false;
+    void torA.then(() => { torFertig = true; });
+    const andere = new MatchCommands({ engine: h.engine, store: h.store, sender: { kick: vi.fn(async () => undefined) }, accountId: h.accountId });
+    await andere.enterResult(ctxB.matchId, ctxB, 'leitung', { teamC: 2, teamD: 1 }, undefined, false);
+    expect(torFertig).toBe(false); // B ist fertig, obwohl A noch speichert -> B hing nicht in der Kette von A
+    const done = await h.zuruecknehmen();
+    expect(done?.targetId).toBe(await torA);
+    expect(h.state().retracted).toEqual([done!.targetId]);
   });
 });

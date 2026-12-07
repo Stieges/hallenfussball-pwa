@@ -11,6 +11,7 @@ import type { ReactNode } from 'react';
 import { LocalMatchStore, ClockSync, MatchEngine, toLiveMatchView } from '../../core/match/client';
 import { effectiveScoreFor, type Actor, type MatchContext, type MatchRules } from '../../core/match';
 import { MatchEngineContext, type MatchEngineContextValue } from '../../features/match-engine/matchEngineContextInstance';
+import type { AmendFields } from '../../core/match/client';
 import { sharedMatchCommands } from '../../features/match-engine/sharedMatchCommands';
 
 vi.mock('react-i18next', async () => {
@@ -87,6 +88,7 @@ describe('[App] @SL-260 Rückgängig während des Speicherns', () => {
     let tor: Promise<string | null> = Promise.resolve(null);
     act(() => { tor = h.commands.goal(MATCH_ID, CTX, 'leitung', 'teama', false); });
     expect(result.current.canUndo).toBe(true);
+    expect(result.current.undoLabel).toBeUndefined(); // Ziel ist der wartende Eintrag, nicht der angezeigte: allgemeines „Rückgängig“
     let zurueck: Promise<void> = Promise.resolve();
     act(() => { zurueck = result.current.undo(); });
     expect(result.current.undoPending).toBe(true); // sofort, nicht erst nach dem Speichern
@@ -97,8 +99,7 @@ describe('[App] @SL-260 Rückgängig während des Speicherns', () => {
     expect(effectiveScoreFor(h.state(), 'teama')).toBe(0);
     expect(h.state().status).toBe('running');
     expect(params.notify.success).toHaveBeenCalledWith('Tor zurückgenommen');
-    await act(async () => { await sleep(600); });
-    expect(result.current.undoPending).toBe(false);
+    expect(result.current.undoPending).toBe(false); // der Wartetext endet mit der Erledigt-Meldung, nicht später
   });
 
   it('Beispielzeile 2: ein zweites Foul wartet -> nur dieses Foul ist zurückgenommen', async () => {
@@ -196,22 +197,34 @@ describe('[App] @SL-107 und @AE-064 „als Nächstes“ gilt nach der Reihenfolg
     await h.commands.goal(MATCH_ID, CTX, 'leitung', 'teama', false);
     const { result } = render(h);
     await act(async () => { await result.current.undo(); });
-    await act(async () => { await sleep(600); });
     await act(async () => { await result.current.undo(); });
     expect(h.state().retracted).toHaveLength(2);
     expect(effectiveScoreFor(h.state(), 'teama')).toBe(0);
   });
 
-  it('@AE-064: ein altes Tor geändert, danach ein Foul -> die Beschriftung nennt das Foul, nicht das geänderte Tor', async () => {
+  // Gherkin @AE-064: „ein altes Tor auf die 9. Minute geändert“. AMEND ändert heute nur die Rückennummer -> rot, `it.fails` (Befund).
+  it.fails('@AE-064 [App] ein altes Tor auf die 9. Minute geändert, danach ein Foul -> die Beschriftung nennt das Foul, nicht das geänderte Tor', async () => {
     const h = await setup();
     h.setNow(T0 + 60_000);
     const goalId = (await h.commands.goal(MATCH_ID, CTX, 'leitung', 'teama', false))!;
     h.setNow(T0 + 120_000);
-    await h.commands.amend(MATCH_ID, CTX, 'leitung', goalId, { playerNumber: 9 }, []);
+    await h.commands.amend(MATCH_ID, CTX, 'leitung', goalId, { clockMs: 9 * 60_000 } as unknown as AmendFields, []);
     await h.commands.foul(MATCH_ID, CTX, 'leitung', 'teamb');
     const { result } = render(h);
     expect(result.current.undoLabel).toBe('Foul zurücknehmen');
     await act(async () => { await result.current.undo(); });
     expect(h.state().retracted).not.toContain(goalId);
+  });
+
+  it('@AE-064 [App] Nachtrag: ein Tor live, dann eines in der 1. Minute nachgetragen -> Rückgängig nimmt das Nachgetragene zurück', async () => {
+    const h = await setup();
+    h.setNow(T0 + 200_000);
+    const live = (await h.commands.goal(MATCH_ID, CTX, 'leitung', 'teama', false))!;
+    h.setNow(T0 + 210_000);
+    const nachtrag = (await h.commands.goal(MATCH_ID, CTX, 'leitung', 'teama', false, { clockMs: 30_000 }))!;
+    const { result } = render(h);
+    await act(async () => { await result.current.undo(); });
+    expect(h.state().retracted).toEqual([nachtrag]);
+    expect(h.state().retracted).not.toContain(live);
   });
 });
