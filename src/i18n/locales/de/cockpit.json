@@ -528,6 +528,8 @@
       "minusAria": "{{target}} für {{teamName}} zurücknehmen",
       "doneGeneric": "Zurückgenommen",
       "pendingFailed": "Der Eintrag wurde nicht gespeichert – es wurde nichts zurückgenommen.",
+      "nothingToRetract": "Es gab nichts zurückzunehmen.",
+      "alreadyRetracted": "Dieser Eintrag ist schon zurückgenommen.",
       "done": "{{target}} zurückgenommen"
     },
     "amend": {

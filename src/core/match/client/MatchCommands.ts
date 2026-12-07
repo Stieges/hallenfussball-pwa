@@ -12,7 +12,7 @@
  * @see .superpowers/sdd/2026-09-26-pr-c-ausgang/task-C3a-brief.md (v2 Nachtrag, 2.1)
  */
 import type { DetailField } from '../details';
-import type { Actor, EngineEvent, ErrorCode, MatchContext, MatchRules } from '../types';
+import { ERROR_CODES, type Actor, type EngineEvent, type ErrorCode, type MatchContext, type MatchRules } from '../types';
 import type { MatchEngineView } from './MatchEngine';
 import { definedFields, splitFirstTap, timingClock } from './matchCommandStamp';
 import { buildEvents, skipSpec, storeEvents, UNSKIP_SPEC } from './matchCommandsSkip';
@@ -84,6 +84,17 @@ export class PendingEntryNotSavedError extends Error {
 export interface RetractLatestResult {
   id: string;
   targetId: string;
+  reason?: undefined;
+}
+
+/**
+ * @SL-273 / @SL-274: „Rückgängig“ hat bewusst nichts zurückgenommen, und der Grund ist unterscheidbar.
+ * `noEntry`: der wartende Befehl endete ohne neuen Eintrag (noop). `alreadyRetracted`: der wartende Eintrag war schon über Minus zurückgenommen.
+ */
+export interface RetractLatestSkipped {
+  reason: 'noEntry' | 'alreadyRetracted';
+  id?: undefined;
+  targetId?: undefined;
 }
 
 /**
@@ -268,16 +279,34 @@ export class MatchCommands {
    * Eintrag, aufgelöst NACH dessen Speichern; scheitert er, wird nichts zurückgenommen (`PendingEntryNotSavedError`,
    * nie ein älterer Eintrag). Wartet nichts, gilt der letzte zurücknehmbare Eintrag der frischen Ansicht (`undoTarget`,
    * nie Pause, Halbzeit oder Abpfiff). `null`: es gibt nichts zurückzunehmen.
+   * @SL-273: endet der wartende Befehl ohne Eintrag, wird nichts zurückgenommen (`reason: 'noEntry'`, nie ein älterer Eintrag).
+   * @SL-274: ist der wartende Eintrag schon zurückgenommen, wird nichts weiter zurückgenommen (`reason: 'alreadyRetracted'`).
    */
-  retractLatest(matchId: string, ctx: MatchContext, actor: Actor): Promise<RetractLatestResult | null> {
+  retractLatest(matchId: string, ctx: MatchContext, actor: Actor): Promise<RetractLatestResult | RetractLatestSkipped | null> {
     const waiting = this.pending.waiting(ctx.matchId);
+    const rejectionEndsWithoutEntry = this.pending.rejectionEndsWithoutEntry(ctx.matchId);
     return this.enqueue(ctx.matchId, async () => {
       let targetId: string | null = null;
       if (waiting) {
         try {
           targetId = await waiting;
         } catch (error) {
+          if (rejectionEndsWithoutEntry && error instanceof MatchCommandRejectedError && error.code === ERROR_CODES.INVALID_TRANSITION) {
+            return { reason: 'noEntry' };
+          }
           throw new PendingEntryNotSavedError(error);
+        }
+        if (targetId === null) {
+          return { reason: 'noEntry' };
+        }
+        const waitingView = this.deps.engine.view(matchId);
+        if (waitingView?.result.state.retracted.includes(targetId)) {
+          return { reason: 'alreadyRetracted' };
+        }
+        // Ein wartender Abpfiff ist nie Ziel (nur zurücknehmbare Arten): es gilt wie ohne Wartenden der letzte zurücknehmbare Eintrag.
+        const waitedType = waitingView?.log.find((event) => event.id === targetId)?.type;
+        if (waitedType !== undefined && !isRetractableType(waitedType)) {
+          targetId = null;
         }
       }
       if (targetId === null) {
@@ -331,8 +360,9 @@ export class MatchCommands {
   private submit(matchId: string, ctx: MatchContext, actor: Actor, ...specs: CommandSpec[]): CommandResult {
     const run = this.enqueue(ctx.matchId, () => this.submitNow(matchId, ctx, actor, specs));
     const last = specs[specs.length - 1];
-    if (last !== undefined && isRetractableType(last.type)) {
-      this.pending.track(ctx.matchId, run);
+    if (last !== undefined && (isRetractableType(last.type) || last.type === 'MATCH_END')) {
+      // @SL-273: ein abgelehnter (zweiter) Anpfiff speichert nichts -- für „Rückgängig“ ist das „endet ohne Eintrag“, nicht „nicht gespeichert“.
+      this.pending.track(ctx.matchId, run, last.type === 'MATCH_START');
     }
     return run;
   }

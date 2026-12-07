@@ -528,6 +528,8 @@
       "minusAria": "Reverse {{target}} for {{teamName}}",
       "doneGeneric": "Reversed",
       "pendingFailed": "The entry was not saved – nothing was reversed.",
+      "nothingToRetract": "There was nothing to reverse.",
+      "alreadyRetracted": "This entry has already been reversed.",
       "done": "{{target}} reversed"
     },
     "amend": {
