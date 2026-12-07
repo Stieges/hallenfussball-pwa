@@ -203,7 +203,7 @@ describe('[App] @SL-107 und @AE-064 „als Nächstes“ gilt nach der Reihenfolg
   });
 
   // Gherkin @AE-064: „ein altes Tor auf die 9. Minute geändert“. AMEND ändert heute nur die Rückennummer -> rot, `it.fails` (Befund).
-  it.fails('@AE-064 [App] ein altes Tor auf die 9. Minute geändert, danach ein Foul -> die Beschriftung nennt das Foul, nicht das geänderte Tor', async () => {
+  it.fails('@AE-064 C-AMEND-MINUTE-NICHT-AENDERBAR [App] ein altes Tor auf die 9. Minute geändert, danach ein Foul -> die Beschriftung nennt das Foul, nicht das geänderte Tor', async () => {
     const h = await setup();
     h.setNow(T0 + 60_000);
     const goalId = (await h.commands.goal(MATCH_ID, CTX, 'leitung', 'teama', false))!;

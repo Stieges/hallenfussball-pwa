@@ -164,7 +164,7 @@ describe('[Engine] @SL-107 / @AE-064 „als Nächstes“ gilt nach der Reihenfol
 
   // Gherkin @AE-064: „ein altes Tor auf die 9. Minute geändert und danach ein Foul erfasst“. AMEND kann heute nur die Rückennummer ändern
   // (`AmendFields`), nicht die Minute -> der Test steht aus dem Gherkin, ist rot und als `it.fails` markiert (Befund, Bericht an die Hauptsitzung).
-  it.fails('@AE-064 [Engine] ein altes Tor wurde auf die 9. Minute geändert, danach ein Foul -> Rückgängig trifft das Foul, nicht das geänderte Tor', async () => {
+  it.fails('@AE-064 C-AMEND-MINUTE-NICHT-AENDERBAR [Engine] ein altes Tor wurde auf die 9. Minute geändert, danach ein Foul -> Rückgängig trifft das Foul, nicht das geänderte Tor', async () => {
     const h = await setup();
     await h.start();
     h.setNow(T0 + 60_000);
