@@ -117,7 +117,7 @@ describe('Plan Schritt 2, Messschritt 2 (ohne eigene Kennung, Planinhalt zu @GS-
 });
 
 describe('@AP-018 @GS-003 Umriss-Abstand: outline-offset-<name> aus --outline-offset-*', () => {
-  it('outline-offset-thin gibt in allen drei Themen den Wert des Tokens aus, gleich --border-width-medium', async () => {
+  it('[Werkzeug] outline-offset-thin gibt in allen drei Themen den Wert des Tokens aus, gleich --border-width-medium', async () => {
     const { page, schliessen } = await seite(['outline-offset-thin', 'outline-dashed'], '<div id="o" class="outline-offset-thin outline-dashed">x</div>');
     try {
       for (const thema of THEMEN) {
