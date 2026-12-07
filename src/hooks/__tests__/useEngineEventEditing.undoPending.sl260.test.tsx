@@ -80,7 +80,7 @@ function matchOf(value: MatchEngineContextValue) {
 }
 
 function render(h: Awaited<ReturnType<typeof setup>>) {
-  const params = { tournamentId: 't1', match: matchOf(h.value), readOnly: false, notify: { success: vi.fn(), error: vi.fn() } };
+  const params: Parameters<typeof useEngineEventEditing>[0] = { tournamentId: 't1', match: matchOf(h.value), readOnly: false, notify: { success: vi.fn(), error: vi.fn() } };
   return { params, ...renderHook(() => useEngineEventEditing(params), { wrapper: h.wrapper }) };
 }
 
@@ -294,21 +294,56 @@ describe('[App] @SL-274 Ist der wartende Eintrag schon zurückgenommen, tut Rüc
     h.setNow(T0 + 200_000);
     const torId = (await h.commands.goal(MATCH_ID, CTX, 'leitung', 'teama', false))!;
     h.setNow(T0 + 210_000);
-    const { result, params } = render(h);
+    const { result, params, rerender } = render(h);
     h.abschluss(true);
     let wartend: Promise<string | null> = Promise.resolve(null);
     act(() => { wartend = eintrag(h); });
     await act(async () => { await sleep(100); });
+    params.match = matchOf(h.value); // die Anzeige kennt den Eintrag jetzt (Minus ist tippbar)
+    rerender();
     const eintragId = h.value.engine.view(MATCH_ID)!.log.at(-1)!.id;
     await act(async () => {
-      void h.commands.retract(MATCH_ID, CTX, 'leitung', eintragId); // Minus
+      void result.current.remove(eintragId); // der Minus-Weg des Hooks
       await result.current.undo();
     });
     expect(await wartend).toBe(eintragId);
     expect(params.notify.success).toHaveBeenCalledWith('Dieser Eintrag ist schon zurückgenommen.');
+    expect(params.notify.success).toHaveBeenCalledWith(expect.stringContaining('zurückgenommen'));
     expect(params.notify.error).not.toHaveBeenCalled(); // keine Meldung „Diese Aktion ist gerade nicht möglich.“
     expect(h.state().retracted).toEqual([eintragId]);
     expect(h.state().retracted).not.toContain(torId);
     expect(effectiveScoreFor(h.state(), 'teama')).toBe(1);
+  });
+});
+
+describe('[App] @SL-274 Gegenprobe und Abpfiff', () => {
+  it('@SL-274 [App] Gegenprobe: ohne Minus nimmt Rückgängig den wartenden Eintrag zurück, mit der Meldung „… zurückgenommen“', async () => {
+    const h = await setup();
+    h.setNow(T0 + 200_000);
+    const torId = (await h.commands.goal(MATCH_ID, CTX, 'leitung', 'teama', false))!;
+    h.setNow(T0 + 210_000);
+    const { result, params } = render(h);
+    h.abschluss(true);
+    let wartend: Promise<string | null> = Promise.resolve(null);
+    act(() => { wartend = h.commands.foul(MATCH_ID, CTX, 'leitung', 'teamb'); });
+    await act(async () => { await sleep(100); await result.current.undo(); });
+    expect(h.state().retracted).toEqual([(await wartend)!]);
+    expect(h.state().retracted).not.toContain(torId);
+    expect(params.notify.success).toHaveBeenCalledWith('Foul zurückgenommen');
+    expect(params.notify.success).not.toHaveBeenCalledWith('Dieser Eintrag ist schon zurückgenommen.');
+  });
+
+  it('@SL-262 [App] Während nur der Abpfiff wartet, steht „wird zurückgenommen …“ nicht', async () => {
+    const h = await setup();
+    h.setNow(T0 + 200_000);
+    await h.commands.goal(MATCH_ID, CTX, 'leitung', 'teama', false);
+    const { result } = render(h);
+    h.langsam(true);
+    let ende: Promise<string | null> = Promise.resolve(null);
+    act(() => { ende = h.commands.finish(MATCH_ID, CTX, 'leitung'); });
+    let zurueck: Promise<void> = Promise.resolve();
+    act(() => { zurueck = result.current.undo(); });
+    expect(result.current.undoPending).toBe(false);
+    await act(async () => { await Promise.all([ende, zurueck]); });
   });
 });

@@ -9,7 +9,7 @@ import { effectiveScoreFor } from '../../types';
 import { LocalMatchStore } from '../LocalMatchStore';
 import { ClockSync } from '../ClockSync';
 import { MatchEngine } from '../MatchEngine';
-import { MatchCommands, MatchCommandRejectedError } from '../MatchCommands';
+import { MatchCommands, MatchCommandRejectedError, PendingEntryNotSavedError } from '../MatchCommands';
 import { ctx, RULES } from './fixtures';
 
 const T0 = 1_790_000_000_000;
@@ -28,8 +28,10 @@ async function setup() {
   const commands = new MatchCommands({ engine, store, sender: { kick: vi.fn(async () => undefined) }, accountId });
   let verzoegert = false;
   const original = store.addPending.bind(store);
+  let naechstesScheitert = false;
   vi.spyOn(store, 'addPending').mockImplementation(async (...args) => {
     if (verzoegert) { await new Promise((resolve) => setTimeout(resolve, 400)); }
+    if (naechstesScheitert) { naechstesScheitert = false; throw new Error('Speichern fehlgeschlagen'); }
     await original(...args);
   });
   const state = () => engine.view(ctx.matchId)!.result.state;
@@ -41,6 +43,7 @@ async function setup() {
   });
   return {
     commands, state,
+    scheitern: () => { naechstesScheitert = true; },
     abschlussVerzoegern: (an: boolean) => { abschlussVerzoegert = an; },
     letzterEintrag: () => engine.view(ctx.matchId)!.log.at(-1)?.id, setNow: (at: number) => { now = at; },
     langsam: (an: boolean) => { verzoegert = an; },
@@ -129,5 +132,37 @@ describe('[Engine] @SL-274 Ist der wartende Eintrag schon zurückgenommen, tut R
     expect((await h.zuruecknehmen())?.targetId).toBe(foulId);
     h.setNow(T0 + 215_000);
     expect((await h.zuruecknehmen())?.targetId).toBe(torId);
+  });
+});
+
+describe('[Engine] @SL-262 Ein wartender Abpfiff verdrängt den wartenden Eintrag nicht', () => {
+  it('@SL-262 [Engine] Foul wartet und scheitert, danach der Abpfiff -> Rückgängig meldet „nicht gespeichert“, das Tor von 3:20 zählt weiter', async () => {
+    const { h, torId } = await spielMitTor();
+    h.langsam(true);
+    h.scheitern();
+    const foul = h.foul();
+    const abgelehnt = expect(foul).rejects.toThrow();
+    const ende = h.commands.finish(ctx.matchId, ctx, 'leitung');
+    const zurueck = expect(h.zuruecknehmen()).rejects.toBeInstanceOf(PendingEntryNotSavedError);
+    await abgelehnt;
+    await ende;
+    await zurueck;
+    expect(h.state().retracted).toEqual([]);
+    expect(h.state().retracted).not.toContain(torId);
+    expect(h.toreFuerA()).toBe(1);
+  });
+
+  it('@SL-262 [Engine] Gegenprobe: ein Tor wartet und wird gespeichert, danach der Abpfiff -> Ziel bleibt dieses Tor (nicht der Abpfiff, nie das ältere Tor); nach dem Abpfiff ist es nicht mehr zurücknehmbar, nichts wird zurückgenommen', async () => {
+    const { h, torId } = await spielMitTor();
+    h.langsam(true);
+    const zweitesTor = h.tor();
+    const ende = h.commands.finish(ctx.matchId, ctx, 'leitung');
+    const zurueck = expect(h.commands.retractLatest(ctx.matchId, ctx, 'leitung')).rejects.toBeInstanceOf(MatchCommandRejectedError);
+    const zweitesId = (await zweitesTor)!;
+    await ende;
+    await zurueck;
+    expect(zweitesId).not.toBe(torId);
+    expect(h.state().retracted).toEqual([]); // das ältere Tor von 3:20 bleibt unberührt
+    expect(h.toreFuerA()).toBe(2);
   });
 });

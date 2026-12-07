@@ -360,9 +360,13 @@ export class MatchCommands {
   private submit(matchId: string, ctx: MatchContext, actor: Actor, ...specs: CommandSpec[]): CommandResult {
     const run = this.enqueue(ctx.matchId, () => this.submitNow(matchId, ctx, actor, specs));
     const last = specs[specs.length - 1];
-    if (last !== undefined && (isRetractableType(last.type) || last.type === 'MATCH_END')) {
+    if (last !== undefined && isRetractableType(last.type)) {
       // @SL-273: ein abgelehnter (zweiter) Anpfiff speichert nichts -- für „Rückgängig“ ist das „endet ohne Eintrag“, nicht „nicht gespeichert“.
       this.pending.track(ctx.matchId, run, last.type === 'MATCH_START');
+    } else if (last?.type === 'MATCH_END' && !this.pending.waiting(ctx.matchId)) {
+      // @SL-273: ein Abpfiff wird nur mitgeführt, wenn nichts offen ist -- er darf einen wartenden Eintrag nie verdrängen (@SL-262, sonst
+      // fiele Rückgängig nach einem gescheiterten Eintrag auf einen älteren zurück).
+      this.pending.track(ctx.matchId, run, false, true);
     }
     return run;
   }
