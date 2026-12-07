@@ -141,6 +141,7 @@ FOLGE_FILE=""
 # 20261119_001 (A1 Veranstaltung): fasst tournaments_guard_lifecycle (c_free + gathering_id) neu -- nach dem erneuten
 # 20261113_003 wieder einspielen (Assertion gatherings-guards). Optional: fehlt die Datei, entfaellt sie.
 GA_FILE=""
+SV_FILE=""  # Weg 3 PR 2 (20261207_001): fasst tournaments_guard_lifecycle (c_free + save_fingerprint) -- nach dem erneuten 20261119_001 wieder einspielen
 K2A_FILE=""  # Leibchen 2a (20261124_002): Waechter und Anpfiff-Projektion mit kit_decision -- das erneute Einspielen von 20261028_004 setzt sie zurueck
 FIXTURES_DIR="$REPO_ROOT/src/core/match/__fixtures__"
 RULES_DIR="$FIXTURES_DIR/rules"
@@ -198,6 +199,7 @@ while IFS= read -r line; do
     20261118_009_fortsetzen_spaet.sql) FS_FILE="$line" ;;
     20261204_001_fortsetzen_nach_folgespiel.sql) FOLGE_FILE="$line" ;;
     20261119_001_gatherings.sql) GA_FILE="$line" ;;
+    20261207_001_speichern_in_einem_schritt.sql) SV_FILE="$line" ;;
     20261124_002_leibchen_schritt2.sql) K2A_FILE="$line" ;;
   esac
 done <<< "$NEWER_MIGRATIONS_RAW"
@@ -313,6 +315,7 @@ psql_stdin < "$M1_FILE"  # M1: server_rules nach dem erneuten 20261028_001 zurue
 psql_stdin < "$WM_FILE"  # W-M: finish_open_items/final_standings_payload nach dem erneuten 20261113_003 zurueck
 psql_stdin < "$MEND_FILE"  # 008: public_final_standings (Zweig B) nach dem erneuten 20261113_003 zurueck
 if [[ -n "$GA_FILE" ]]; then psql_stdin < "$GA_FILE"; fi  # A1: Abschluss-Sperre mit gathering_id nach dem erneuten 20261113_003 zurueck
+if [[ -n "$SV_FILE" ]]; then psql_stdin < "$SV_FILE"; fi  # Weg 3: save_fingerprint in der Abschluss-Sperre nach dem erneuten 20261119_001 zurueck
 if [[ -n "$K2A_FILE" ]]; then psql_stdin < "$K2A_FILE"; fi  # Leibchen 2a: Waechter/Projektion mit kit_decision nach dem erneuten 20261028_004 zurueck
 
 # C0b-Gegenprobe Phase A: je Kategorie genau eine gezielte Mutation in 20261001 (grep belegt je
@@ -405,6 +408,7 @@ sys.stdout.write(s)' < "$A25B_FILE" | psql_stdin
   psql_stdin < "$WM_FILE"  # W-M: finish_open_items/final_standings_payload nach dem erneuten 20261113_003 zurueck
   psql_stdin < "$MEND_FILE"  # 008: public_final_standings (Zweig B) nach dem erneuten 20261113_003 zurueck
   if [[ -n "$GA_FILE" ]]; then psql_stdin < "$GA_FILE"; fi  # A1: Abschluss-Sperre mit gathering_id nach dem erneuten 20261113_003 zurueck
+  if [[ -n "$SV_FILE" ]]; then psql_stdin < "$SV_FILE"; fi  # Weg 3: save_fingerprint in der Abschluss-Sperre nach dem erneuten 20261119_001 zurueck
   if [[ -n "$K2A_FILE" ]]; then psql_stdin < "$K2A_FILE"; fi  # Leibchen 2a: Waechter/Projektion mit kit_decision nach dem erneuten 20261028_004 zurueck
 }
 
@@ -675,6 +679,7 @@ if [[ "$MODE" == "gegenprobe" ]]; then
   psql_stdin < "$WM_FILE"  # W-M: finish_open_items/final_standings_payload nach dem erneuten 20261113_003 zurueck
   psql_stdin < "$MEND_FILE"  # 008: public_final_standings (Zweig B) nach dem erneuten 20261113_003 zurueck
   if [[ -n "$GA_FILE" ]]; then psql_stdin < "$GA_FILE"; fi  # A1: Abschluss-Sperre mit gathering_id nach dem erneuten 20261113_003 zurueck
+  if [[ -n "$SV_FILE" ]]; then psql_stdin < "$SV_FILE"; fi  # Weg 3: save_fingerprint in der Abschluss-Sperre nach dem erneuten 20261119_001 zurueck
   if [[ -n "$K2A_FILE" ]]; then psql_stdin < "$K2A_FILE"; fi  # Leibchen 2a: Waechter/Projektion mit kit_decision nach dem erneuten 20261028_004 zurueck
   psql_stdin <<'SQL'
 UPDATE public.match_transitions SET actor = 'leitung' WHERE from_status = 'running' AND event_type = 'GOAL';

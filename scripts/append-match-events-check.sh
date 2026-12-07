@@ -188,6 +188,9 @@ FOLGE_FILE=""
 # neu -- das erneute 20261113_003 in der Idempotenz-Kette stellte den Waechter ohne gathering_id wieder her (Assertion
 # gatherings-guards), deshalb danach wieder einspielen. Setzt 20261113_003 und 20261117_104 voraus.
 GA_FILE=""
+# Weg 3 PR 2 (20261207_001): fasst tournaments_guard_lifecycle (c_free + save_fingerprint) neu; setzt die Fassung aus 20261119_001 voraus
+# (Fail-fast), faellt also mit ihr weg (without-sw) und wird nach dem erneuten 20261119_001 wieder eingespielt.
+SV_FILE=""
 while IFS= read -r line; do
   [[ -z "$line" ]] && continue
   if [[ "$(basename "$line")" == "$TARGET_MIGRATION" ]]; then
@@ -260,6 +263,10 @@ while IFS= read -r line; do
   if [[ "$(basename "$line")" == "20261119_001_gatherings.sql" ]]; then
     [[ "$MODE" == "without-sw" ]] && continue
     GA_FILE="$line"
+  fi
+  if [[ "$(basename "$line")" == "20261207_001_speichern_in_einem_schritt.sql" ]]; then
+    [[ "$MODE" == "without-sw" ]] && continue
+    SV_FILE="$line"
   fi
   # A-13b-S: 20261110_006 bringt den Trigger matches_guard_ga4_columns (Erwartung der Trigger-Listen in 9d).
   [[ "$(basename "$line")" == "20261110_006_group_completion.sql" ]] && A13BS_APPLIED=1
@@ -357,6 +364,8 @@ if [[ "$MODE" != "without-migration" ]]; then
   if [[ "$MODE" != "without-sw" ]]; then psql_stdin < "$WM_FILE"; psql_stdin < "$MEND_FILE"; fi
   # A1: das erneute 20261113_003 oben setzt tournaments_guard_lifecycle auf c_free ohne gathering_id zurueck.
   if [[ -n "$GA_FILE" ]]; then psql_stdin < "$GA_FILE"; fi
+  # Weg 3: save_fingerprint in der Abschluss-Sperre (das erneute 20261119_001 stellt die Fassung ohne ihn her)
+  if [[ -n "$SV_FILE" ]]; then psql_stdin < "$SV_FILE"; fi
 fi
 if [[ "$MODE" == "gegenprobe" ]]; then
   # Genau die Akteursermittlung verfaelschen: wer writeMatchData hat, gilt als Turnierleitung.

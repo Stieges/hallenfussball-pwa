@@ -75,7 +75,9 @@ done <<< "$(migrations_newer_than_baseline "$MIGRATIONS_DIR" "$BASELINE_FILE")"
 # A1-Pruefungen V, Z, P, A, T als Rueckfall-Pruefung gegen den Stand MIT ihnen). Hier blieben sie sonst nach dem Rueckweg von
 # A1 stehen (Fremdschluessel auf gatherings) bzw. braeche ihr Fail-fast an jeder Mutation von public_gathering ab.
 #   20261122_001_gathering_screens.sql -> scripts/gathering-screens-check.sh
-OWN_HARNESS_LATER=" 20261122_001_gathering_screens.sql "
+#   20261207_001_speichern_in_einem_schritt.sql -> scripts/speichern-eins-check.sh (fasst tournaments_guard_lifecycle erneut, c_free + save_fingerprint;
+#     der md5-Waechter von 20261119_001 kennt diese Fassung nicht, das Rueckwaerts- und Wiedereinspielen von A1 liefe hier in den Abbruch)
+OWN_HARNESS_LATER=" 20261122_001_gathering_screens.sql 20261207_001_speichern_in_einem_schritt.sql "
 KEPT=()
 for f in ${AFTER[@]+"${AFTER[@]}"}; do [[ "$OWN_HARNESS_LATER" == *" $(basename "$f") "* ]] || KEPT+=("$f"); done
 AFTER=(${KEPT[@]+"${KEPT[@]}"})
