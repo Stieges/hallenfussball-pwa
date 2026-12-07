@@ -20,6 +20,8 @@
 #   P  Positiv-Kontrolle (gilt mit und ohne Migration): @SL-147 Z. 1 (1 Minute) -> laeuft weiter.
 #   F  Fail-fast der Ziel-Migration: fremde oder aeltere Fassung von append_match_events, fehlende Voraussetzung -> Abbruch ohne
 #      Aenderung.
+#   Regel D (Product Owner 06.12.2026, Migration ersetzt): nur ein SPAETER angepfiffenes Spiel sperrt; ein frueher angepfiffenes, noch
+#   laufendes oder pausiertes sperrt nicht (@SL-258, @SL-263). Titel der Pruefungen tragen Kennung und Ebene (`[Server]`, GO-1).
 #   A  @SL-147 Z. 2 + @ZM-180: spaetes Fortsetzen -> Klaerungsliste, Spiel bleibt beendet (Antwort, Zeile, Monitor),
 #      Wiederholung bleibt „review“, die Turnierleitung verwirft bzw. oeffnet selbst; Grenze knapp ueber 2 Minuten. Dazu die
 #      Faelle @ZM-180 Z. 3 / @SL-258 / @SL-146 Z. 2 nach dem Anpfiff des Folgespiels (A8, Z3-L, Z3-H2, G19 ff.), alle HART.
@@ -38,7 +40,7 @@
 # Aufrufoptionen:
 #   bash scripts/fortsetzen-spaet-check.sh                      normaler Lauf, Exit 0 nur ohne Abweichung
 #   bash scripts/fortsetzen-spaet-check.sh --without-migration  Gegenprobe: ohne die Migration muss A rot und P gruen sein
-#   bash scripts/fortsetzen-spaet-check.sh --gegenprobe         je Lauf eine Mutation der Migration (M1-M6); Exit 0 NUR,
+#   bash scripts/fortsetzen-spaet-check.sh --gegenprobe         je Lauf eine Mutation der Migration (M7-M17); Exit 0 NUR,
 #                                                               wenn JEDE Mutation mindestens eine Pruefung rot faerbt
 #   bash scripts/fortsetzen-spaet-check.sh --print-rueckweg     gibt den Rueckweg aus, ohne Container
 #
@@ -71,7 +73,8 @@ CURRENT_CONTAINER=""
 WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/fortsetzen-folgespiel-check.XXXXXX")"
 NEW_ASSERTIONS="folgespiel-append-reopen-review"
 MD5_009="a6f3496ea9773be2f0dd33f2b372d446"
-MD5_NEU="0e551ddbc872d443590586793503463a"
+MD5_ALT="0e551ddbc872d443590586793503463a" # erste, ersetzte Fassung der Datei (nur lokale Stacks)
+MD5_NEU="abd514dc4f21b78f9abd912d880cdd25"
 
 # fn_block <Datei> <Funktionsanfang> -- die Funktion woertlich (CREATE OR REPLACE ... bis zur Zeile "$$;").
 fn_block() { awk -v pat="$2" 'index($0, pat) == 1 {f = 1} f {print} f && $0 == "$$;" {exit}' "$1"; }
@@ -87,7 +90,7 @@ SET LOCAL lock_timeout = '5s';
 DO \$rw\$
 BEGIN
   IF md5(coalesce((SELECT prosrc FROM pg_proc
-                    WHERE oid = to_regprocedure('public.append_match_events(uuid,jsonb,integer,uuid)')), '')) <> '$MD5_NEU' THEN
+                    WHERE oid = to_regprocedure('public.append_match_events(uuid,jsonb,integer,uuid)')), '')) NOT IN ('$MD5_ALT', '$MD5_NEU') THEN
     RAISE EXCEPTION 'Rueckweg 20261204_001: append_match_events nicht in der Fassung 20261204_001 (md5) -- nichts geaendert';
   END IF;
 END
@@ -192,8 +195,8 @@ uuid_for() {
   h="$(printf '%s' "fortsetzen-folgespiel-check:$1" | shasum -a 256 | cut -c1-32)"
   echo "${h:0:8}-${h:8:4}-4${h:13:3}-8${h:17:3}-${h:20:12}"
 }
-U_OLLI="$(uuid_for user:olli)"; U_TOM="$(uuid_for user:tom)"
-D_OLLI="$(uuid_for device:olli-tablet)"; D_TOM="$(uuid_for device:tom-handy)"
+U_OLLI="$(uuid_for user:olli)"; U_TOM="$(uuid_for user:tom)"; U_ANNA="$(uuid_for user:anna)"
+D_OLLI="$(uuid_for device:olli-tablet)"; D_TOM="$(uuid_for device:tom-handy)"; D_ANNA="$(uuid_for device:anna-handy)"
 T_CUP="$(uuid_for tournament:live-cup)"
 TN="$(uuid_for team:fc-nord)"; TS="$(uuid_for team:sv-sued)"
 T_ZWEI="$(uuid_for tournament:zweites-turnier)"
@@ -276,13 +279,13 @@ INSERT INTO auth.users (instance_id, id, aud, role, email, encrypted_password, c
                         raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
 SELECT '00000000-0000-0000-0000-000000000000', u.id, 'authenticated', 'authenticated', u.email, 'x', now(),
        '{"provider":"email","providers":["email"]}', '{}', now(), now()
-FROM (VALUES ('$U_OLLI'::uuid, 'olli@fs.test'), ('$U_TOM'::uuid, 'tom@fs.test')) AS u(id, email);
-INSERT INTO public.profiles (id, display_name, email) VALUES ('$U_OLLI', 'Olli', 'olli@fs.test'), ('$U_TOM', 'Tom', 'tom@fs.test')
+FROM (VALUES ('$U_OLLI'::uuid, 'olli@fs.test'), ('$U_TOM'::uuid, 'tom@fs.test'), ('$U_ANNA'::uuid, 'anna@fs.test')) AS u(id, email);
+INSERT INTO public.profiles (id, display_name, email) VALUES ('$U_OLLI', 'Olli', 'olli@fs.test'), ('$U_TOM', 'Tom', 'tom@fs.test'), ('$U_ANNA', 'Anna', 'anna@fs.test')
 ON CONFLICT (id) DO UPDATE SET display_name = EXCLUDED.display_name, email = EXCLUDED.email;
 INSERT INTO public.tournaments (id, owner_id, title, date, number_of_teams, group_phase_duration, is_public, share_code, config)
 VALUES ('$T_CUP', '$U_OLLI', 'Live-Cup', '2026-11-28', 2, 10, true, '$SHARE_CODE', '{"publishedAt": "2026-10-01T00:00:00.000Z", "monitors": [{"id": "$MONITOR_ID", "name": "Halle"}]}'::jsonb);
 INSERT INTO public.tournament_collaborators (tournament_id, user_id, role, accepted_at, label)
-VALUES ('$T_CUP', '$U_TOM', 'collaborator', now(), 'Tom');
+VALUES ('$T_CUP', '$U_TOM', 'collaborator', now(), 'Tom'), ('$T_CUP', '$U_ANNA', 'collaborator', now(), 'Anna');
 INSERT INTO public.teams (id, tournament_id, name) VALUES ('$TN', '$T_CUP', 'FC Nord'), ('$TS', '$T_CUP', 'SV Süd');
 SQL
 }
@@ -481,19 +484,19 @@ run_probes() {
   end="$(end_match z3h 12 300)"
   start_next z3h-folge 12 >/dev/null
   out="$(reopen "$U_TOM" "$D_TOM" z3h "$end")"
-  z3_checks "A8 @ZM-180 Z. 3 (Helfer, Ankunft 5 Minuten, Folgespiel laeuft)" z3h z3h-folge Tom "$out" CONTINUE_LATE
+  z3_checks "A8 [Server] @SL-258-Zusatz @ZM-180 Z. 3 (Helfer, Ankunft 5 Minuten, Folgespiel laeuft)" z3h z3h-folge Tom "$out" CONTINUE_LATE
   # Z3-L: Turnierleitung (Olli, hat das Feld uebernommen), Folgespiel laeuft, keine Frist fuer die Leitung (@SL-258 B4, @SL-075 Z. 1).
   end="$(end_match z3l 13 300)"
   start_next z3l-folge 13 >/dev/null
   take="$(q "SELECT harness.take('$U_OLLI', 13, '$D_OLLI');")"
   out="$(reopen "$U_OLLI" "$D_OLLI" z3l "$end")"
-  check A "Z3-L Feldsteuerung fuer die Turnierleitung uebernommen" "taken" "$take"
-  z3_checks "Z3-L @ZM-180 Z. 3 / @SL-258 B4 / @SL-075 Z. 1 (Turnierleitung, Folgespiel laeuft)" z3l z3l-folge Olli "$out" FOLLOW_MATCH_STARTED
+  check A "Z4 [Server] @SL-258 Zeile 4 Feldsteuerung fuer die Turnierleitung uebernommen" "taken" "$take"
+  z3_checks "Z4 [Server] @SL-258 Zeile 4 (Z3-L: Spiel 12 laeuft, die Turnierleitung; @SL-075 Z. 1)" z3l z3l-folge Olli "$out" FOLLOW_MATCH_STARTED
   # Z3-H2: Helfer, das Fortsetzen kommt schon 60 Sekunden nach dem Abpfiff an (innerhalb der 120 s), Folgespiel laeuft (@SL-258 B1, @SL-146 Z. 2).
   end="$(end_match z3h2 14 60)"
   start_next z3h2-folge 14 >/dev/null
   out="$(reopen "$U_TOM" "$D_TOM" z3h2 "$end")"
-  z3_checks "Z3-H2 @ZM-180 Z. 3 / @SL-258 B1 / @SL-146 Z. 2 (Helfer, Ankunft 60 s, Folgespiel laeuft)" z3h2 z3h2-folge Tom "$out" FOLLOW_MATCH_STARTED
+  z3_checks "Z3-H2 [Server] @SL-258-Zusatz (Verweis @SL-263 Zeile 3: Spiel 12 laeuft; Helfer, Ankunft 60 s; @SL-146 Z. 2)" z3h2 z3h2-folge Tom "$out" FOLLOW_MATCH_STARTED
 
   # --- G7 bis G24: Grenzen der Folgespiel-Regel (Plan 6.1) ------------------------------------------------------------------------
   # G7 @AP-015 / @SL-258: das Folgespiel laeuft auf einem ANDEREN Feld -> das Fortsetzen wird angewendet (Helfer und Turnierleitung).
@@ -542,11 +545,11 @@ run_probes() {
   end="$(end_match g12 31 60)"
   end_match g12-folge 31 20 >/dev/null
   out="$(reopen "$U_TOM" "$D_TOM" g12 "$end")"
-  check G "G12 @SL-258 B3/B5 Folgespiel angepfiffen und schon beendet: review AFTER_END, Spiel bleibt beendet 2:1" "review:AFTER_END|finished|2:1" \
+  check G "G12 [Server] @SL-258 Zeile 3 (Verweis @SL-263 Zeile 4) Folgespiel angepfiffen und schon beendet: review AFTER_END, Spiel bleibt beendet 2:1" "review:AFTER_END|finished|2:1" \
     "$(results "$out")|$(state_of "$out")"
-  check G "G12 @ZM-180 Spielzeile, Monitor, Zuschauer-Seite beendet 2:1; das Folgespiel ist beendet" "2:1|finished|finished|2:1|finished|2:1|finished" \
+  check G "G12 [Server] @SL-258 Zeile 3 @ZM-180 Spielzeile, Monitor, Zuschauer-Seite beendet 2:1; das Folgespiel ist beendet" "2:1|finished|finished|2:1|finished|2:1|finished" \
     "$(row "$(M g12)")|$(q "SELECT harness.monitor('$(M g12)');")|$(q "SELECT harness.viewer('$(M g12)');")|$(q "SELECT match_status FROM public.matches WHERE id = '$(M g12-folge)';")"
-  check G "G12 Grund und Zusatz AFTER_END:REOPEN:FOLLOW_MATCH_STARTED; Klaerungsliste der Turnierleitung offen" "AFTER_END:REOPEN:FOLLOW_MATCH_STARTED|review:AFTER_END:REOPEN:Tom:offen" \
+  check G "G12 [Server] @SL-258 Zeile 3 Grund und Zusatz AFTER_END:REOPEN:FOLLOW_MATCH_STARTED; Klaerungsliste der Turnierleitung offen" "AFTER_END:REOPEN:FOLLOW_MATCH_STARTED|review:AFTER_END:REOPEN:Tom:offen" \
     "$(reviews_of "$(M g12)")|$(list_for "$U_OLLI" "$(E g12-fortsetzen)")"
   # G13: „Wertung zuruecknehmen“ bei laufendem Folgespiel bleibt unberuehrt (Spiel wird wieder 'scheduled', startet nicht).
   add_match g13 32 11
@@ -572,7 +575,7 @@ run_probes() {
   # G16: ein Spiel mit KLEINERER Nummer wird nach diesem angepfiffen (ausser der Reihe) -> sperrt (es zaehlt der Anpfiff, nicht die Nummer).
   end="$(end_match g16 35 60)"; start_next g16-folge 35 9 >/dev/null
   out="$(reopen "$U_TOM" "$D_TOM" g16 "$end")"
-  check G "G16 @SL-074 Spiel mit kleinerer Nummer nach diesem angepfiffen: review AFTER_END, Spiel bleibt beendet" "review:AFTER_END|finished|AFTER_END:REOPEN:FOLLOW_MATCH_STARTED" \
+  check G "G16 [Server] @SL-258-Zusatz (@SL-074) Spiel mit kleinerer Nummer nach diesem angepfiffen: review AFTER_END, Spiel bleibt beendet" "review:AFTER_END|finished|AFTER_END:REOPEN:FOLLOW_MATCH_STARTED" \
     "$(results "$out")|$(state_of "$out" | cut -d'|' -f1)|$(reviews_of "$(M g16)")"
   # G17 @AE-059 (Gegenstueck Server): ein ausgefallenes Spiel desselben Felds zaehlt nicht. a) ausgefallen ohne Anpfiff; b) ausgefallen MIT spaeterem
   # actual_start (im Wegwerf-Container gebaut: ein echter Weg, ein angepfiffenes Spiel auf 'skipped' zu setzen, existiert nicht).
@@ -586,16 +589,16 @@ run_probes() {
   out="$(reopen "$U_TOM" "$D_TOM" g17b "$end")"
   check G "G17b @AE-059 ausgefallenes Spiel mit spaeterem actual_start (gebaut): Fortsetzen angenommen, keine Klaerung" "accepted|running|" \
     "$(results "$out")|$(state_of "$out" | cut -d'|' -f1)|$(reviews_of "$(M g17b)")"
-  # G18: ein haengendes Spiel (nie beendet, frueher angepfiffen) steht auf 'running' -> sperrt (Fehlausloesung); Ausweg: die Turnierleitung beendet es.
-  start_next g18-haengt 38 >/dev/null
+  # G18 = @SL-263 Zeile 2 (Regel D, 06.12.2026; vorher: sperrte): ein FRUEHER angepfiffenes Spiel desselben Felds, dessen Abpfiff vergessen wurde
+  # (laeuft noch), sperrt das Fortsetzen NICHT. Person laut Record: Olli (Turnierleitung, hat das Feld uebernommen); Spiel 11 endet durch Ablauf
+  # (das Hand-Abpfiff-Gegenstueck zu Zeile 1/2 steht mit PR-5, vor dessen Migration lehnt der Server es ab).
+  start_next g18-haengt 38 9 >/dev/null
   end="$(end_match g18 38 40)"
-  out="$(reopen "$U_TOM" "$D_TOM" g18 "$end")"
-  check G "G18 haengendes laufendes Spiel (frueher angepfiffen): review AFTER_END, Spiel bleibt beendet" "review:AFTER_END|finished|AFTER_END:REOPEN:FOLLOW_MATCH_STARTED" \
-    "$(results "$out")|$(state_of "$out" | cut -d'|' -f1)|$(reviews_of "$(M g18)")"
-  out="$(send "$U_OLLI" "$D_OLLI" "$(M g18-haengt)" "$(evp RESULT_ENTRY "$(E g18-beenden)" "$(now_ms)" null "$(jq -cn --arg a "$TN" --arg b "$TS" '{scores: {($a): 0, ($b): 0}, basedOn: null}')")")"
-  check G "G18 Ausweg: die Turnierleitung beendet das haengende Spiel" "accepted|finished" "$(results "$out")|$(state_of "$out" | cut -d'|' -f1)"
-  out="$(reopen "$U_TOM" "$D_TOM" g18 "$end" -2)"
-  check G "G18 danach (das beendete Spiel wurde frueher angepfiffen) wird ein neues Fortsetzen angenommen" "accepted|running" "$(results "$out")|$(state_of "$out" | cut -d'|' -f1)"
+  take="$(q "SELECT harness.take('$U_OLLI', 38, '$D_OLLI');")"
+  out="$(reopen "$U_OLLI" "$D_OLLI" g18 "$end")"
+  check G "G18 [Server] @SL-263 Zeile 2 (Z2) frueher angepfiffenes Spiel 9 laeuft noch (Abpfiff vergessen), Olli: Fortsetzen angenommen, Spiel 11 laeuft, Spiel 9 unveraendert, keine Klaerung" \
+    "taken|accepted|running|running|" \
+    "$take|$(results "$out")|$(state_of "$out" | cut -d'|' -f1)|$(q "SELECT match_status FROM public.matches WHERE id = '$(M g18-haengt)';")|$(reviews_of "$(M g18)")"
   # G19 = REGRESSIONSSCHUTZ, kein Beweis der neuen Regel: ein REOPEN mit aelterer Steuer-Epoche wird von match_engine.review_route
   # (20261117_005) VOR der Rechenfunktion zur Klaerung gelegt (REOPEN ist kein Aufzeichnungstyp -> review, CONTROL_LOST,
   # why STATUS_EVENT, nie auto). Der neue Zweig 20261204_001 wird auf diesem Weg gar nicht durchlaufen; der Fall waere auch OHNE die
@@ -620,7 +623,7 @@ run_probes() {
   # G21 @ZM-180 Z. 3 „auch wenn rechtzeitig getippt“ / @SL-258 B1: die Tippzeit (Geraetezeit) liegt VOR dem Anpfiff des Folgespiels, die Meldung kommt danach an.
   end="$(end_match g21 41 60)"; start_next g21-folge 41 >/dev/null
   out="$(send "$U_TOM" "$D_TOM" "$(M g21)" "$(evj REOPEN "$(E g21-fortsetzen)" "$(( end + 10000 ))" 560000)")"
-  check G "G21 rechtzeitig getippt (Tippzeit vor dem Anpfiff des Folgespiels), danach angekommen: review AFTER_END, bleibt beendet" "t|review:AFTER_END|finished" \
+  check G "G21 [Server] @SL-258 Zeile 1 (Spiel 12 laeuft, Tom, auch vor dem Anpfiff getippt) rechtzeitig getippt (Tippzeit vor dem Anpfiff des Folgespiels), danach angekommen: review AFTER_END, bleibt beendet" "t|review:AFTER_END|finished" \
     "$(q "SELECT (SELECT client_time FROM public.match_events WHERE id = '$(E g21-folge-start)') > to_timestamp($(( end + 10000 )) / 1000.0);")|$(results "$out")|$(state_of "$out" | cut -d'|' -f1)"
   # G24 (ohne Kennung, Grenzfall Turniergrenze -- keine Beispielzeile von @SL-258/@ZM-180 traegt ihn): ein Spiel mit GLEICHER Feldnummer in einem
   # ANDEREN Turnier laeuft -> das Fortsetzen wird angewendet (Feldnummern gelten je Turnier). Das laufende Fremdspiel ist gebaut
@@ -652,8 +655,63 @@ run_probes() {
   check G "G23 Folgespiel pausiert (Vorbedingung): Pause angenommen, Spielzeile 'paused'" "accepted|paused" \
     "$(results "$out")|$(q "SELECT match_status FROM public.matches WHERE id = '$(M g23-folge)';")"
   out="$(reopen "$U_TOM" "$D_TOM" g23 "$end")"
-  check G "G23 @SL-258 B2 / @ZM-180 Z. 3 Folgespiel pausiert: review AFTER_END, Spiel bleibt beendet 2:1" "review:AFTER_END|finished|2:1|AFTER_END:REOPEN:FOLLOW_MATCH_STARTED" \
+  check G "G23 [Server] @SL-258 Zeile 2 Folgespiel pausiert: review AFTER_END, Spiel bleibt beendet 2:1" "review:AFTER_END|finished|2:1|AFTER_END:REOPEN:FOLLOW_MATCH_STARTED" \
     "$(results "$out")|$(state_of "$out")|$(reviews_of "$(M g23)")"
+  # --- Regel D (Entscheidung des Product Owners 06.12.2026, @SL-258, @SL-263): nur ein SPAETER angepfiffenes Spiel sperrt --------------
+  # Ebene [Server]. Die Spiele enden hier durch Ablauf (Abpfiff von Hand: PR-5, vor dessen Migration lehnt der Server NOT_ENDED_BY_CLOCK ab).
+  # Z5 @SL-258 Zeile 5: Spiel 12 ist nach Spiel 11 angepfiffen und schon beendet, ein Helfer-Geraet (fuer den Server dieselbe Akteursklasse wie Toms Geraet).
+  end="$(end_match z5 45 60)"
+  end_match z5-folge 45 20 >/dev/null
+  out="$(reopen "$U_TOM" "$D_TOM" z5 "$end")"
+  check A "Z5a [Server] @SL-258 Zeile 5 (Teilbeleg: das steuernde Geraet Tom, Weg ueber den neuen Zweig) Spiel 12 nach Spiel 11 angepfiffen und beendet, Helfer-Geraet: review AFTER_END (FOLLOW_MATCH_STARTED), bleibt beendet 2:1; Klaerungsliste offen" \
+    "review:AFTER_END|finished|2:1|AFTER_END:REOPEN:FOLLOW_MATCH_STARTED|review:AFTER_END:REOPEN:Tom:offen" \
+    "$(results "$out")|$(state_of "$out")|$(reviews_of "$(M z5)")|$(list_for "$U_OLLI" "$(E z5-fortsetzen)")"
+  # Z5b @SL-258 Zeile 5 mit einem ZWEITEN Helfer-Geraet OHNE Steuerrecht (Anna, eigenes Geraet; Tom steuert das Feld): die Steuerpruefung greift VOR dem
+  # neuen Zweig (@SL-146 Z. 3: ohne Steuerrecht lehnt die Datenbank ab); das Spiel bleibt beendet, nichts liegt in der Klaerung. Das ist KEIN Beleg
+  # der Zeile 5 (sie verlangt die Klaerungsliste fuer das steuernde Helfer-Geraet = Z5a), sondern grenzt den Weg ab.
+  end="$(end_match z5b 53 60)"
+  end_match z5b-folge 53 20 >/dev/null
+  out="$(reopen "$U_ANNA" "$D_ANNA" z5b "$end")"
+  check G "Z5b [Server] @SL-146 Zeile 3 (Abgrenzung zu @SL-258 Zeile 5) zweites Helfer-Geraet ohne Steuerrecht (Anna): abgelehnt, bleibt beendet 2:1, kein Klaerungseintrag" \
+    "rejected|finished|2:1|" \
+    "$(results "$out" | cut -d: -f1)|$(state_of "$out")|$(reviews_of "$(M z5b)")"
+  # EQ (K1, Grenzfall ohne Beispielzeile): gleicher Anpfiff beider Spiele -> der Vergleich ist streng (>), das andere Spiel sperrt nicht (praktisch durch die Feldsperre ausgeschlossen).
+  end="$(end_match eq 52 60)"; start_next eq-y 52 >/dev/null
+  q "SET session_replication_role = replica; UPDATE public.matches SET actual_start = (SELECT actual_start FROM public.matches WHERE id = '$(M eq-y)') WHERE id = '$(M eq)'; SET session_replication_role = origin;" >/dev/null
+  out="$(reopen "$U_TOM" "$D_TOM" eq "$end")"
+  check G "EQ [Server] @SL-258-Zusatz gleicher Anpfiff beider Spiele (Spiel 12 laeuft): Fortsetzen angenommen, keine Klaerung (Vergleich ist streng)" \
+    "accepted|running|" "$(results "$out")|$(state_of "$out" | cut -d'|' -f1)|$(reviews_of "$(M eq)")"
+  # @SL-263 Zeile 1 (Zusatz, Ende durch Ablauf): Spiel 9 wurde vor Spiel 11 angepfiffen, seine Uhr wurde angehalten, beendet nie.
+  start_next z263a-frueher 46 9 >/dev/null
+  send "$U_TOM" "$D_TOM" "$(M z263a-frueher)" "$(evj PAUSE "$(E z263a-pause)" "$(now_ms)" 30000)" >/dev/null
+  end="$(end_match z263a 46 60)"
+  out="$(reopen "$U_TOM" "$D_TOM" z263a "$end")"
+  check G "Z263-1 [Server] @SL-263-Zusatz Zeile 1 frueher angepfiffenes Spiel 9 pausiert, nie beendet, Tom: Fortsetzen angenommen, Spiel 11 laeuft, Spiel 9 bleibt pausiert, keine Klaerung" \
+    "accepted|running|paused|" \
+    "$(results "$out")|$(state_of "$out" | cut -d'|' -f1)|$(q "SELECT match_status FROM public.matches WHERE id = '$(M z263a-frueher)';")|$(reviews_of "$(M z263a)")"
+  # @SL-263 Zeile 3 (Spiel 12 laeuft nach Spiel 11, Tom) = Z3-H2/A8 oben; @SL-263 Zeile 4 (Spiel 12 beendet) = G12 oben.
+  # Rueckfall bei unbekanntem Anpfiff (beidseitig gleich; gilt nach Vorschlag, Plan 3.2): nur ein laufendes oder pausiertes anderes Spiel sperrt.
+  end="$(end_match rfx 47 60)"; start_next rfx-y 47 >/dev/null
+  q "SET session_replication_role = replica; UPDATE public.matches SET actual_start = NULL WHERE id = '$(M rfx)'; SET session_replication_role = origin;" >/dev/null
+  out="$(reopen "$U_TOM" "$D_TOM" rfx "$end")"
+  check A "RF-X [Server] @SL-258-Zusatz Rueckfall: Anpfiff von Spiel 11 unbekannt, Spiel 12 laeuft: review AFTER_END (FOLLOW_MATCH_STARTED), bleibt beendet" \
+    "review:AFTER_END|finished|AFTER_END:REOPEN:FOLLOW_MATCH_STARTED" "$(results "$out")|$(state_of "$out" | cut -d'|' -f1)|$(reviews_of "$(M rfx)")"
+  end="$(end_match rfy 48 60)"; start_next rfy-y 48 >/dev/null
+  q "SET session_replication_role = replica; UPDATE public.matches SET actual_start = NULL WHERE id = '$(M rfy-y)'; SET session_replication_role = origin;" >/dev/null
+  out="$(reopen "$U_TOM" "$D_TOM" rfy "$end")"
+  check A "RF-Y [Server] @SL-258-Zusatz Rueckfall: Anpfiff von Spiel 12 unbekannt, Spiel 12 laeuft: review AFTER_END (FOLLOW_MATCH_STARTED), bleibt beendet" \
+    "review:AFTER_END|finished|AFTER_END:REOPEN:FOLLOW_MATCH_STARTED" "$(results "$out")|$(state_of "$out" | cut -d'|' -f1)|$(reviews_of "$(M rfy)")"
+  end="$(end_match rfz 49 60)"; end_match rfz-y 49 20 >/dev/null
+  q "SET session_replication_role = replica; UPDATE public.matches SET actual_start = NULL WHERE id = '$(M rfz)'; SET session_replication_role = origin;" >/dev/null
+  out="$(reopen "$U_TOM" "$D_TOM" rfz "$end")"
+  check G "RF-Z [Server] @SL-258-Zusatz Rueckfall: Anpfiff von Spiel 11 unbekannt, Spiel 12 beendet: Fortsetzen angenommen (der Rueckfall sperrt nur laufende/pausierte), keine Klaerung" \
+    "accepted|running|" "$(results "$out")|$(state_of "$out" | cut -d'|' -f1)|$(reviews_of "$(M rfz)")"
+  # Mehrere spaeter angepfiffene Spiele: die Meldung nennt das ERSTE (Spiel 12, nicht 13) -- der Satz der Klaerungsliste heisst „... schon Spiel 12 angepfiffen“.
+  end="$(end_match ord 50 60)"; start_next ord-12 50 12 >/dev/null; start_next ord-13 50 13 >/dev/null
+  out="$(reopen "$U_TOM" "$D_TOM" ord "$end")"
+  check A "ORD [Server] @SL-258-Zusatz Spiel 12 und 13 nach Spiel 11 angepfiffen: review AFTER_END, die Meldung (followMatchId) nennt Spiel 12" \
+    "review:AFTER_END|$(M ord-12)" \
+    "$(results "$out")|$(q "SELECT detail ->> 'followMatchId' FROM public.match_reviews WHERE match_id = '$(M ord)';")"
 }
 
 # Rechte-Assertions als ci_schema_reader; neue Namen; Namensliste = db-drift-check.sh; Zuordnung.
@@ -696,14 +754,16 @@ fi
 if [[ "$MODE" == "gegenprobe" ]]; then
   MUTATIONS=(
     "M7|Zweig entfernt: das Fortsetzen wird nie zur Klaerung gelegt|        IF v_result ->> 'status' = 'accepted' AND v_reopen_follow_id IS NOT NULL THEN|        IF false AND v_result ->> 'status' = 'accepted' AND v_reopen_follow_id IS NOT NULL THEN"
-    "M8|laufende und pausierte Spiele zaehlen nicht (nur actual_start)|             AND (m2.match_status IN ('running', 'paused')\n                  OR (m2.actual_start IS NOT NULL|             AND (false\n                  OR (m2.actual_start IS NOT NULL"
-    "M9|beendetes Folgespiel zaehlt nicht (nur laeuft/pausiert, F3)|                  OR (m2.actual_start IS NOT NULL AND v_match.actual_start IS NOT NULL\n                      AND m2.actual_start > v_match.actual_start))\n|                  OR false)\n"
+    "M8|Rueckfall bei unbekanntem Anpfiff entfernt|                  OR (m2.match_status IN ('running', 'paused')\n                      AND (m2.actual_start IS NULL OR v_match.actual_start IS NULL)))|                  OR false)"
+    "M9|beendetes spaeteres Spiel zaehlt nicht (nur laeuft/pausiert, F3)|(m2.actual_start IS NOT NULL AND v_match.actual_start IS NOT NULL\n                      AND m2.actual_start > v_match.actual_start)|(m2.actual_start IS NOT NULL AND v_match.actual_start IS NOT NULL\n                      AND m2.actual_start > v_match.actual_start AND m2.match_status IN ('running', 'paused'))"
     "M10|ausgefallene Spiele zaehlen mit|             AND m2.match_status IS DISTINCT FROM 'skipped'\n|"
     "M11|das Feld wird nicht beachtet (jedes Spiel des Turniers)|AND m2.field = v_match.field AND m2.id <> v_match.id|AND m2.id <> v_match.id"
     "M12|Wertung zuruecknehmen wird mitgesperrt|IF v_event ->> 'type' = 'REOPEN' AND NOT v_forfeit_reopen THEN\n          SELECT m2.id|IF v_event ->> 'type' = 'REOPEN' THEN\n          SELECT m2.id"
     "M13|falscher Grund (CONTROL_LOST statt AFTER_END)|                                                v_uid, p_device_id, 'AFTER_END',\n                                                jsonb_build_object('why', 'FOLLOW_MATCH_STARTED'|                                                v_uid, p_device_id, 'CONTROL_LOST',\n                                                jsonb_build_object('why', 'FOLLOW_MATCH_STARTED'"
     "M15|das Turnier wird nicht beachtet (gleiche Feldnummer in anderem Turnier)|WHERE m2.tournament_id = v_match.tournament_id AND m2.field = v_match.field|WHERE m2.field = v_match.field"
     "M14|Fail-fast laesst fremde Fassung durch|  IF md5(v_append) NOT IN |  IF false AND md5(v_append) NOT IN "
+    "M16|aelteres laufendes oder pausiertes Spiel sperrt wieder (Regel D gekippt)|             AND (   (m2.actual_start IS NOT NULL AND v_match.actual_start IS NOT NULL|             AND (   (m2.match_status IN ('running', 'paused'))\n                  OR (m2.actual_start IS NOT NULL AND v_match.actual_start IS NOT NULL"
+    "M17|Meldung nennt das LETZTE statt das erste spaeter angepfiffene Spiel|ORDER BY m2.actual_start ASC NULLS LAST, m2.id|ORDER BY m2.actual_start DESC NULLS LAST, m2.id"
   )
   not_killed=()
   for mut in "${MUTATIONS[@]}"; do

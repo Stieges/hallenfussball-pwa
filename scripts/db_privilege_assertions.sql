@@ -1461,8 +1461,10 @@ SELECT 'fortsetzen-spaet-append-reopen-review',
                         AND NOT has_function_privilege('anon', p.oid, 'EXECUTE')
                    FROM pg_proc p WHERE p.oid = to_regprocedure('public.append_match_events(uuid,jsonb,integer,uuid)')), false)
 -- C-REOPEN-NACH-FOLGESPIEL (20261204_001, @ZM-180 Z. 3, @SL-146 Z. 2, @SL-258): ein Fortsetzen (REOPEN), das einem anderen Spiel
--- desselben Felds im Weg steht (laeuft/pausiert oder nach diesem Spiel angepfiffen), legt append_match_events zur Klaerung
--- (AFTER_END, Zusatz FOLLOW_MATCH_STARTED) statt es anzuwenden. Die Weiche steht NACH der Rechenfunktion. Vor dem Einspielen: "f".
+-- desselben Felds im Weg steht (nach diesem Spiel angepfiffen, Regel D @SL-263; ein frueher angepfiffenes, noch laufendes Spiel
+-- sperrt nicht), legt append_match_events zur Klaerung (AFTER_END, Zusatz FOLLOW_MATCH_STARTED) statt es anzuwenden. Die Weiche
+-- steht NACH der Rechenfunktion. Vor dem Einspielen: "f". Nach dem Einspielen muss md5(prosrc) live der Pruefsumme in
+-- 20261204_001 (Fail-fast) entsprechen -- die Pruefung steht in der Freigabe-Unterlage.
 UNION ALL
 SELECT 'folgespiel-append-reopen-review',
        coalesce((SELECT position('20261204_001' IN p.prosrc) > 0

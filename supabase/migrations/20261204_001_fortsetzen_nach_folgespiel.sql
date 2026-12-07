@@ -1,15 +1,19 @@
 -- supabase/migrations/20261204_001_fortsetzen_nach_folgespiel.sql
 -- „Fortsetzen“ (REOPEN) nach dem Anpfiff des Folgespiels: ein beendetes Spiel wird nicht wieder geoeffnet, wenn auf demselben
--- Feld ein anderes Spiel laeuft/pausiert oder nach diesem Spiel angepfiffen wurde; das Fortsetzen liegt zur Klaerung (Grund
--- AFTER_END, Zusatz FOLLOW_MATCH_STARTED). Befund C-REOPEN-NACH-FOLGESPIEL; Szenario @ZM-180 Zeile 3 (Zusammenspiel @FU-133,
--- @SL-146, @SL-147, @FU-038).
+-- Feld ein anderes Spiel NACH diesem Spiel angepfiffen wurde (Regel D, @SL-258, @SL-263); das Fortsetzen liegt zur Klaerung
+-- (Grund AFTER_END, Zusatz FOLLOW_MATCH_STARTED). Ein frueher angepfiffenes, vergessenes Spiel (laeuft noch oder pausiert)
+-- sperrt nicht. Befund C-REOPEN-NACH-FOLGESPIEL; Szenario @ZM-180 Zeile 3 (Zusammenspiel @FU-133, @SL-146, @SL-147, @FU-038).
+-- ERSETZT am 06.12.2026 die nicht eingespielte erste Fassung dieser Datei (Entscheidung des Product Owners; Ausnahme von
+--   „Migrationen nur ergaenzend“, nur fuer diese Datei; Grund: die erste Fassung sperrte auch ein frueher angepfiffenes laufendes
+--   oder pausiertes Spiel, Befund C-FORTSETZEN-SPERRE-ZAEHLT-ALLE-LAUFENDEN).
 -- Inhalt: NUR CREATE OR REPLACE public.append_match_events. Text woertlich aus 20261118_009_fortsetzen_spaet.sql (letzte Fassung)
 --   plus NUR hinzugefuegte Zeilen (Kennzeichen „20261204_001 NEU“): eine Variable, eine Abfrage im Block c2, ein Zweig nach dem
---   Zweig von 009. Keine Zeile der Fassung 009 wird entfernt oder geaendert (40 Zeilen hinzu).
+--   Zweig von 009. Keine Zeile der Fassung 009 wird entfernt oder geaendert.
 -- Keine Tabelle, Spalte, Policy, kein Trigger, keine Rechteaenderung (CREATE OR REPLACE behaelt EXECUTE).
--- Fail-fast: append_match_events nur in der Fassung 20261118_009 (md5 des Funktionstexts a6f3496ea9773be2f0dd33f2b372d446) oder
---   schon in dieser Fassung (md5 0e551ddbc872d443590586793503463a) -- beide LOKAL aus den Dateitexten berechnet, gegen den
---   Container noch zu bestaetigen; jede andere Fassung (auch eine juengere) bricht ohne Aenderung ab.
+-- Fail-fast: append_match_events nur in der Fassung 20261118_009 (md5 des Funktionstexts a6f3496ea9773be2f0dd33f2b372d446),
+--   in der ersten, ersetzten Fassung dieser Datei (md5 0e551ddbc872d443590586793503463a; nur lokale Stacks, die sie schon haben)
+--   oder schon in dieser Fassung (md5 abd514dc4f21b78f9abd912d880cdd25) -- alle LOKAL aus den Dateitexten berechnet; jede andere Fassung (auch eine
+--   juengere) bricht ohne Aenderung ab.
 -- RUECKWEG: supabase/rollbacks/20261204_001_fortsetzen_nach_folgespiel_rollback.sql (Funktion wieder woertlich aus 20261118_009).
 BEGIN;
 SET LOCAL lock_timeout = '5s';
@@ -23,7 +27,7 @@ BEGIN
     RAISE EXCEPTION '20261204_001_fortsetzen_nach_folgespiel: Voraussetzungen fehlen – zuerst 20261118_009 einspielen';
   END IF;
   SELECT prosrc INTO v_append FROM pg_proc WHERE oid = to_regprocedure('public.append_match_events(uuid,jsonb,integer,uuid)');
-  IF md5(v_append) NOT IN ('a6f3496ea9773be2f0dd33f2b372d446', '0e551ddbc872d443590586793503463a') THEN
+  IF md5(v_append) NOT IN ('a6f3496ea9773be2f0dd33f2b372d446', '0e551ddbc872d443590586793503463a', 'abd514dc4f21b78f9abd912d880cdd25') THEN
     RAISE EXCEPTION '20261204_001_fortsetzen_nach_folgespiel: append_match_events hat eine unbekannte Fassung (erwartet 20261118_009 oder diese) – erst klaeren';
   END IF;
 END;
@@ -80,7 +84,7 @@ DECLARE
   -- und dem Eintreffen eines Helfer-REOPEN, wenn er ueber der Frist c_continue_window_ms liegt (sonst NULL).
   v_reopen_late_ms bigint;
   -- 20261204_001 NEU (@ZM-180 Z. 3, C-REOPEN-NACH-FOLGESPIEL): Spiel desselben Felds, das einem Fortsetzen (REOPEN) im Weg steht
-  -- (laeuft/pausiert oder wurde nach diesem Spiel angepfiffen); NULL = keins.
+  -- (wurde nach diesem Spiel angepfiffen; Rueckfall bei unbekanntem Anpfiff: laeuft/pausiert); NULL = keins.
   v_reopen_follow_id uuid;
   -- A-25a (@FU-094, R-A25a-1): K.-o.-Kennzeichen aus derselben Quelle wie die Regeln beim Anpfiff.
   v_knockout boolean;
@@ -339,14 +343,17 @@ BEGIN
           END IF;
         END IF;
 
-        -- 20261204_001 NEU (@ZM-180 Z. 3, @FU-133, @SL-146, C-REOPEN-NACH-FOLGESPIEL): ein Fortsetzen (Helfer UND Turnierleitung)
-        -- oeffnet das beendete Spiel nicht mehr, wenn auf demselben Feld ein anderes Spiel laeuft oder pausiert (auch Abschnitts-
-        -- pause, Entscheidung, Strafstossschiessen: der Zwischenspeicher fuehrt sie als 'paused') oder wenn ein anderes Spiel NACH
-        -- diesem Spiel angepfiffen wurde (matches.actual_start, setzt nur der Server beim angenommenen Anpfiff; laeuft es noch
-        -- oder ist es schon beendet). Wertung und Direkteintrag setzen actual_start nicht und sperren deshalb nie; ein
-        -- zurueckgenommener Anpfiff und das Zuruecksetzen setzen es auf NULL; ausgefallene Spiele zaehlen nie. Fehlt
-        -- actual_start an diesem Spiel (Direkteintrag, Altdaten), gilt nur die Bedingung „laeuft oder pausiert“. Das Zuruecknehmen
-        -- einer Nichtantritt-Wertung (v_forfeit_reopen, Spiel wird 'scheduled') bleibt unberuehrt. Das Feld ist seit c0 gesperrt
+        -- 20261204_001 NEU (@ZM-180 Z. 3, @FU-133, @SL-146, @SL-258, @SL-263, C-REOPEN-NACH-FOLGESPIEL): ein Fortsetzen (Helfer UND
+        -- Turnierleitung) oeffnet das beendete Spiel nicht mehr, wenn auf demselben Feld ein anderes Spiel NACH diesem Spiel
+        -- angepfiffen wurde (matches.actual_start, setzt nur der Server beim angenommenen Anpfiff; das spaetere Spiel laeuft,
+        -- ist pausiert (auch Abschnittspause, Entscheidung, Strafstossschiessen: der Zwischenspeicher fuehrt sie als 'paused')
+        -- oder schon beendet). Ein FRUEHER angepfiffenes Spiel (haengend: Uhr angehalten, Abpfiff vergessen) sperrt NICHT (Regel D,
+        -- @SL-263). Wertung und Direkteintrag setzen actual_start nicht und sperren deshalb nie; ein zurueckgenommener Anpfiff und
+        -- das Zuruecksetzen setzen es auf NULL; ausgefallene Spiele zaehlen nie. Rueckfall bei unbekanntem Anpfiff (dieses ODER das
+        -- andere Spiel ohne actual_start, z. B. Direkteintrag, Altdaten): nur ein laufendes oder pausiertes anderes Spiel sperrt
+        -- (sicher: Klaerungsliste statt falschem Oeffnen); sind beide Anpfiffe bekannt, zaehlt allein der Vergleich. Gemeldet wird
+        -- das ERSTE nach diesem Spiel angepfiffene Spiel (aufsteigend nach actual_start). Das Zuruecknehmen einer
+        -- Nichtantritt-Wertung (v_forfeit_reopen, Spiel wird 'scheduled') bleibt unberuehrt. Das Feld ist seit c0 gesperrt
         -- (field_control FOR UPDATE): ein gleichzeitiger Anpfiff des Folgespiels stellt sich an derselben Zeile an.
         -- Grenze (Review 2, R2-1): actual_start ist die ANKUNFTSZEIT des Anpfiffs am Server, nicht die Spielzeit. Kommen Anpfiffe
         -- verschiedener Spiele nach einem Netzausfall in anderer Reihenfolge an (der Ausgang sendet je Spiel eine eigene Warte-
@@ -358,10 +365,11 @@ BEGIN
             FROM public.matches m2
            WHERE m2.tournament_id = v_match.tournament_id AND m2.field = v_match.field AND m2.id <> v_match.id
              AND m2.match_status IS DISTINCT FROM 'skipped'
-             AND (m2.match_status IN ('running', 'paused')
-                  OR (m2.actual_start IS NOT NULL AND v_match.actual_start IS NOT NULL
-                      AND m2.actual_start > v_match.actual_start))
-           ORDER BY (m2.match_status IN ('running', 'paused')) DESC, m2.actual_start DESC NULLS LAST, m2.id
+             AND (   (m2.actual_start IS NOT NULL AND v_match.actual_start IS NOT NULL
+                      AND m2.actual_start > v_match.actual_start)
+                  OR (m2.match_status IN ('running', 'paused')
+                      AND (m2.actual_start IS NULL OR v_match.actual_start IS NULL)))
+           ORDER BY m2.actual_start ASC NULLS LAST, m2.id
            LIMIT 1;
         END IF;
 
