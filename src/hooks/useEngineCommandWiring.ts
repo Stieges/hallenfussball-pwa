@@ -12,8 +12,9 @@ import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DEFAULT_MATCH_COCKPIT_SETTINGS, type Tournament } from '../types/tournament';
 import type { LiveMatch } from '../core/models/LiveMatch';
-import { MatchCommands, MatchCommandRejectedError, type CommandResult } from '../core/match/client';
+import { MatchCommandRejectedError, type CommandResult, type MatchCommands } from '../core/match/client';
 import type { MatchContext } from '../core/match';
+import { sharedMatchCommands } from '../features/match-engine/sharedMatchCommands';
 import type { MatchEngineContextValue } from '../features/match-engine/matchEngineContextInstance';
 import { useToast } from '../components/ui/Toast/ToastContext';
 import { captureFeatureError } from '../lib/sentry';
@@ -52,12 +53,7 @@ export function useEngineCommandWiring(
     if (!matchEngineContext) {
       return null;
     }
-    return new MatchCommands({
-      engine: matchEngineContext.engine,
-      store: matchEngineContext.store,
-      sender: matchEngineContext.sender,
-      accountId: matchEngineContext.accountId,
-    });
+    return sharedMatchCommands(matchEngineContext);
   }, [matchEngineContext]);
 
   /** W6: faengt die typisierten Fehler, zeigt einen Toast, wirft NICHT in die UI. */

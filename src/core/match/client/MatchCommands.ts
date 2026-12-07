@@ -30,6 +30,8 @@ import type {
   TimePenaltyOptions,
 } from './matchCommandTypes';
 import { matchStartCommand, type StartKit } from './matchStartCommand';
+import { PendingEntries } from './pendingEntries';
+import { isRetractableType, undoTarget } from './retractTargets';
 export type { AmendFields, CardOptions, CommandTiming, FoulOptions, GoalOptions, SubstitutionOptions, TeamScores, TiebreakChoice, TimePenaltyOptions } from './matchCommandTypes';
 
 export interface MatchCommandsEngine {
@@ -70,6 +72,20 @@ export class MatchCommandRejectedError extends Error {
   }
 }
 
+/** PR-7 (@SL-262): der zuletzt eingereihte Eintrag wurde nicht gespeichert -- „Rückgängig“ nimmt nichts zurück (nie einen älteren). */
+export class PendingEntryNotSavedError extends Error {
+  constructor(public readonly cause?: unknown) {
+    super('Der zuletzt eingereihte Eintrag wurde nicht gespeichert');
+    this.name = 'PendingEntryNotSavedError';
+  }
+}
+
+/** PR-7: Ergebnis von `retractLatest` -- der Rücknahme-Eintrag und das, was er zurücknimmt. */
+export interface RetractLatestResult {
+  id: string;
+  targetId: string;
+}
+
 /**
  * Befehle liefern die ID des gespeicherten Eintrags (S4/R4), `null`, wenn nichts gespeichert
  * wurde (noop). Eine Ablehnung wirft `MatchCommandRejectedError`.
@@ -79,6 +95,8 @@ export type CommandResult = Promise<string | null>;
 export class MatchCommands {
   /** A-08b3 (B1, @FU-070): letzter Aufruf je Spiel -- neue Aufrufe warten darauf. */
   private readonly chains = new Map<string, Promise<void>>();
+  /** PR-7 (Entscheidung E): zuletzt eingereihter, noch nicht fertiger Eintrag je Spiel -- Ziel von `retractLatest`. */
+  private readonly pending = new PendingEntries();
 
   constructor(private readonly deps: MatchCommandsDeps) {}
 
@@ -245,6 +263,49 @@ export class MatchCommands {
     return this.submit(matchId, ctx, actor, { type: 'RETRACT', teamId: null, payload: {}, targetId });
   }
 
+  /**
+   * PR-7 (Entscheidung E, @SL-260 bis @SL-262): „Rückgängig“ wartet in der Kette. Ziel ist der zuletzt eingereihte
+   * Eintrag, aufgelöst NACH dessen Speichern; scheitert er, wird nichts zurückgenommen (`PendingEntryNotSavedError`,
+   * nie ein älterer Eintrag). Wartet nichts, gilt der letzte zurücknehmbare Eintrag der frischen Ansicht (`undoTarget`,
+   * nie Pause, Halbzeit oder Abpfiff). `null`: es gibt nichts zurückzunehmen.
+   */
+  retractLatest(matchId: string, ctx: MatchContext, actor: Actor): Promise<RetractLatestResult | null> {
+    const waiting = this.pending.waiting(ctx.matchId);
+    return this.enqueue(ctx.matchId, async () => {
+      let targetId: string | null = null;
+      if (waiting) {
+        try {
+          targetId = await waiting;
+        } catch (error) {
+          throw new PendingEntryNotSavedError(error);
+        }
+      }
+      if (targetId === null) {
+        const view = this.deps.engine.view(matchId);
+        if (!view) {
+          throw new Error(`MatchCommands: keine lokale Kopie fuer Spiel ${matchId}`);
+        }
+        const input = { state: view.result.state, log: view.log, ctx, actor, at: this.deps.engine.serverNow() };
+        targetId = undoTarget(input).target?.id ?? null;
+      }
+      if (targetId === null) {
+        return null;
+      }
+      const id = await this.submitNow(matchId, ctx, actor, [{ type: 'RETRACT', teamId: null, payload: {}, targetId }]);
+      return id === null ? null : { id, targetId };
+    });
+  }
+
+  /** PR-7: wartet ein Eintrag dieses Spiels noch auf das Speichern? (Anzeige „Rückgängig“ bleibt dann bedienbar.) */
+  hasWaitingEntry(matchId: string): boolean {
+    return this.pending.has(matchId);
+  }
+
+  /** PR-7: Anzeigen melden sich an (`useSyncExternalStore`); liefert die Abmeldung. */
+  subscribeWaiting(listener: () => void): () => void {
+    return this.pending.subscribe(listener);
+  }
+
   /** C3b-1 (G10): AMEND sendet nur geaenderte Felder; `clear` nur, wenn nicht leer. */
   amend(
     matchId: string,
@@ -268,8 +329,17 @@ export class MatchCommands {
    * geworfen, die Kette laeuft mit dem naechsten Eintrag weiter.
    */
   private submit(matchId: string, ctx: MatchContext, actor: Actor, ...specs: CommandSpec[]): CommandResult {
+    const run = this.enqueue(ctx.matchId, () => this.submitNow(matchId, ctx, actor, specs));
+    const last = specs[specs.length - 1];
+    if (last !== undefined && isRetractableType(last.type)) {
+      this.pending.track(ctx.matchId, run);
+    }
+    return run;
+  }
+
+  private enqueue<T>(matchId: string, job: () => Promise<T>): Promise<T> {
     const previous = this.chains.get(matchId) ?? Promise.resolve();
-    const run = previous.then(() => this.submitNow(matchId, ctx, actor, specs));
+    const run = previous.then(job);
     const tail = run.then(
       () => undefined,
       () => undefined,

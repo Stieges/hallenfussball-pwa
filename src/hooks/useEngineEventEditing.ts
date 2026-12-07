@@ -10,11 +10,11 @@
  * - G10: AMEND sendet nur geaenderte Felder (`playerNumber` bzw. `clear`), nie `incomplete`.
  * - W6: kein Fehler wird in die UI geworfen, Ablehnung/Speicher-voll werden als Toast gezeigt.
  */
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   LocalStoreFullError,
-  MatchCommands,
+  PendingEntryNotSavedError,
   canAmendField,
   checkRetract,
   describeEventTarget,
@@ -25,6 +25,7 @@ import {
   type TargetInput,
 } from '../core/match/client';
 import type { MatchContext } from '../core/match';
+import { sharedMatchCommands } from '../features/match-engine/sharedMatchCommands';
 import { useMatchEngineContextOptional } from '../features/match-engine/useMatchEngineContext';
 import { useActorRole } from './useActorRole';
 import {
@@ -43,13 +44,15 @@ export function useEngineEventEditing({ tournamentId, match, readOnly, notify }:
   const context = useMatchEngineContextOptional();
   const actor = useActorRole(tournamentId);
 
-  const commands = useMemo(
-    () =>
-      context
-        ? new MatchCommands({ engine: context.engine, store: context.store, sender: context.sender, accountId: context.accountId })
-        : null,
-    [context],
+  // PR-7: eine gemeinsame Kette je Engine-Kontext (Entscheidung E); „Rückgängig“ wartet auf den zuletzt eingereihten Eintrag
+  const commands = useMemo(() => (context ? sharedMatchCommands(context) : null), [context]);
+  const matchKey = match?.id.toLowerCase() ?? null;
+  const waitingEntry = useSyncExternalStore(
+    useCallback((listener: () => void) => (commands ? commands.subscribeWaiting(listener) : () => undefined), [commands]),
+    () => (commands !== null && matchKey !== null ? commands.hasWaitingEntry(matchKey) : false),
   );
+  const [undoPending, setUndoPending] = useState(false);
+  const undoRunning = useRef(false);
 
   /** Engine-Spiel = lokale Kopie mit Ereignissen; sonst Altspiel (Alt-Handler). */
   const engineInput = useMemo((): { input: TargetInput; ctx: MatchContext } | null => {
@@ -147,12 +150,35 @@ export function useEngineEventEditing({ tournamentId, match, readOnly, notify }:
     [match, minusSel, retract],
   );
 
-  const undo = useCallback((): Promise<void> => {
-    if (undoSel) {
-      return undoSel.target ? retract(undoSel.target) : Promise.resolve();
+  /**
+   * PR-7 (@SL-260 bis @SL-262): „Rückgängig“ reiht sich in die Kette ein und nimmt den zuletzt eingereihten Eintrag zurück;
+   * die Anzeige „wird zurückgenommen …“ steht sofort, solange ein Eintrag wartet, und endet mit der Meldung. Ein zweiter Tipp in dieser Zeit zählt nicht (@SL-108).
+   */
+  const undo = useCallback(async (): Promise<void> => {
+    if (!commands || !match || readOnly || undoRunning.current || !context?.engine.view(match.id.toLowerCase())) {
+      return;
     }
-    return Promise.resolve();
-  }, [undoSel, retract]);
+    const ctx: MatchContext = { matchId: match.id.toLowerCase(), teamAId: match.homeTeam.id, teamBId: match.awayTeam.id };
+    undoRunning.current = true;
+    // „wird zurückgenommen …“ nur, wenn wirklich ein Eintrag wartet (@SL-260); es endet mit der Erledigt- oder Fehlermeldung
+    setUndoPending(commands.hasWaitingEntry(ctx.matchId));
+    try {
+      const done = await commands.retractLatest(ctx.matchId, ctx, actor);
+      const view = context?.engine.view(ctx.matchId);
+      const target = done && view ? describeEventTarget(view.result.state, done.targetId) : null;
+      if (done) {
+        notify.success(target ? t('engine.retract.done', { target: targetText(target) }) : t('engine.retract.doneGeneric'));
+      }
+    } catch (error) {
+      notify.error(
+        error instanceof PendingEntryNotSavedError ? t('engine.retract.pendingFailed')
+          : error instanceof LocalStoreFullError ? t('engine.storeFull') : t('engine.invalid'),
+      );
+    } finally {
+      undoRunning.current = false;
+      setUndoPending(false);
+    }
+  }, [commands, match, readOnly, context, actor, notify, t, targetText]);
 
   const remove = useCallback(
     (eventId: string): Promise<void> => {
@@ -222,8 +248,9 @@ export function useEngineEventEditing({ tournamentId, match, readOnly, notify }:
   };
 
   // readOnly sperrt die Bedienung ueber `disabled` im Cockpit; hier zaehlt nur, ob es ein Ziel gibt.
-  const undoHint = readOnly ? undefined : hintOf(undoSel?.blockReason ?? null);
-  const canUndo = undoSel ? undoSel.target !== null : false;
+  // PR-7: wartet ein Eintrag noch aufs Speichern, bleibt „Rückgängig“ bedienbar (das Ziel ist dieser Eintrag, @SL-260)
+  const undoHint = readOnly || waitingEntry ? undefined : hintOf(undoSel?.blockReason ?? null);
+  const canUndo = waitingEntry || (undoSel ? undoSel.target !== null : false);
 
   const sides = { home: sideState('home'), away: sideState('away') };
 
@@ -238,8 +265,10 @@ export function useEngineEventEditing({ tournamentId, match, readOnly, notify }:
     canUndo,
     /** Rückgängig-Knopf zeigen: bedienbar ODER gesperrt mit Hinweis (G3). */
     undoVisible: canUndo || undoHint !== undefined,
-    undoLabel: !readOnly && undoSel?.target ? t('engine.retract.undoLabel', { target: targetText(undoSel.target) }) : undefined,
+    undoLabel: !readOnly && !waitingEntry && undoSel?.target ? t('engine.retract.undoLabel', { target: targetText(undoSel.target) }) : undefined,
     undoHint,
+    /** PR-7: „Rückgängig“ läuft – die Leiste zeigt „wird zurückgenommen …“ */
+    undoPending,
     sides,
     goalHint,
     minus,

@@ -8,8 +8,9 @@
  */
 import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { MatchCommandRejectedError, MatchCommands, type CommandTiming } from '../core/match/client';
+import { MatchCommandRejectedError, type CommandTiming, type MatchCommands } from '../core/match/client';
 import type { MatchContext } from '../core/match';
+import { sharedMatchCommands } from '../features/match-engine/sharedMatchCommands';
 import { useMatchEngineContextOptional } from '../features/match-engine/useMatchEngineContext';
 import { rejectionMessageKey } from './engineCommandWiringHelpers';
 import { useActorRole } from './useActorRole';
@@ -49,13 +50,7 @@ export function useEngineClockCommands({ tournamentId, match, onError }: ClockCo
   const teamAId = match?.homeTeam.id ?? null;
   const teamBId = match?.awayTeam.id ?? null;
 
-  const commands = useMemo(
-    () =>
-      context
-        ? new MatchCommands({ engine: context.engine, store: context.store, sender: context.sender, accountId: context.accountId })
-        : null,
-    [context],
-  );
+  const commands = useMemo(() => (context ? sharedMatchCommands(context) : null), [context]);
   const ctx = useMemo((): MatchContext | null => (matchId && teamAId && teamBId ? { matchId, teamAId, teamBId } : null), [matchId, teamAId, teamBId]);
 
   const run = useCallback(

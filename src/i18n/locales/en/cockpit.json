@@ -526,6 +526,8 @@
       "targetNumbered": "{{kind}} #{{number}}",
       "undoLabel": "Reverse {{target}}",
       "minusAria": "Reverse {{target}} for {{teamName}}",
+      "doneGeneric": "Reversed",
+      "pendingFailed": "The entry was not saved – nothing was reversed.",
       "done": "{{target}} reversed"
     },
     "amend": {
@@ -597,6 +599,7 @@
   "leiste": {
     "aria": "Match controls",
     "rueckgaengig": "Undo",
+    "rueckgaengigWartet": "Undoing …",
     "rueckgaengigAria": "Undo: {{ziel}}",
     "anpfiff": "Kick-off",
     "pause": "Pause",

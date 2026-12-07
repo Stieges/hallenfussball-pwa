@@ -120,7 +120,10 @@ export function ThumbBarArea(p: ThumbBarAreaProps): ReactElement | null {
   const slots = modell.aktionen.map(slotFuer).filter((s): s is ThumbBarSlot => s !== null);
   // Nach dem Abpfiff steht der Hinweis „Korrektur über die Turnierleitung“ nur für Helfer (@HE-043); der Hinweis „Korrektur folgt“ für die
   // Turnierleitung entfällt, sie hat „Korrigieren“ (@SL-159). Die Leiste hat dort kein Rückgängig, ein Grund dafür wäre ohne Platz.
-  const hinweis = modell.hinweis === 'beendetHelfer'
+  // PR-7: „wird zurückgenommen …“ steht sofort, solange „Rückgängig“ auf das Speichern wartet (@SL-260)
+  const hinweis = controls.undoPending
+    ? { text: t('leiste.rueckgaengigWartet'), testId: 'match-undo-pending' }
+    : modell.hinweis === 'beendetHelfer'
     ? { text: t('leiste.beendet'), testId: 'bar-finished' }
     : controls.undoHint && phase.zustand !== 'abgepfiffen' ? { text: controls.undoHint, testId: 'match-undo-hint' } : undefined;
 

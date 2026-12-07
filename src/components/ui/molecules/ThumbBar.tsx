@@ -152,7 +152,7 @@ export function ThumbBar({ ariaLabel, slots, layout, hinweis, tastenChips = true
 
   return (
     <div role="toolbar" aria-label={ariaLabel} data-layout={layout} style={leisteStil(layout)} onFocus={onFocus} onKeyDown={onKeyDown}>
-      {hinweis && <div data-testid={hinweis.testId} style={hinweisStil}>{hinweis.text}</div>}
+      {hinweis && <div data-testid={hinweis.testId} role="status" style={hinweisStil}>{hinweis.text}</div>}
       <div style={reiheStil(layout, slots.length)}>
         {slots.map((slot) =>
           slot.art === 'aktion' ? (
