@@ -31,6 +31,8 @@
  * (generate_typescript_types) erzeugt: Spalten public_view_counts.os_family/browser_family und public_view_agent_families.
  * 2026-11-17 (Zuschauer-Zaehlung 1c, @RZ-033): public_view_counts.outages_long/outages_short von Hand nachgezogen; Migration 20261127_001 ist
  * inzwischen in der Produktion eingespielt (der Drift-Check gegen die Typen belegt die Gleichheit).
+ * 2026-12-07 (Speichern in einem Schritt, @FU-140): nach dem Einspielen von 20261207_001 aus der Produktion per Supabase-MCP
+ * (generate_typescript_types) neu erzeugt: Spalte tournaments.save_fingerprint und Funktion save_tournament.
  */
 export type Json =
   | string
@@ -2053,6 +2055,7 @@ export type Database = {
           owner_id: string
           point_system: NonNullable<Json>
           referee_config: Json | null
+          save_fingerprint: string | null
           share_code: string | null
           share_code_created_at: string | null
           sport: string
@@ -2093,6 +2096,7 @@ export type Database = {
           owner_id: string
           point_system?: NonNullable<Json>
           referee_config?: Json | null
+          save_fingerprint?: string | null
           share_code?: string | null
           share_code_created_at?: string | null
           sport?: string
@@ -2132,6 +2136,7 @@ export type Database = {
           owner_id?: string
           point_system?: NonNullable<Json>
           referee_config?: Json | null
+          save_fingerprint?: string | null
           share_code?: string | null
           share_code_created_at?: string | null
           sport?: string
@@ -2364,6 +2369,7 @@ export type Database = {
           owner_id: string
           point_system: NonNullable<Json>
           referee_config: Json | null
+          save_fingerprint: string | null
           share_code: string | null
           share_code_created_at: string | null
           sport: string
@@ -2698,6 +2704,23 @@ export type Database = {
       }
       rotate_helper_code: {
         Args: { p_open_requests?: string; p_tournament_id: string }
+        Returns: Json
+      }
+      save_tournament: {
+        Args: {
+          p_expected_version: number
+          p_fingerprint: string
+          p_match_delete_ids: string[]
+          p_matches_new: Json
+          p_matches_schedule: Json
+          p_must_exist: boolean
+          p_team_delete_ids: string[]
+          p_team_renames: Json
+          p_teams_changed: Json
+          p_teams_new: Json
+          p_tournament: Json
+          p_tournament_id: string
+        }
         Returns: Json
       }
       server_time: { Args: Record<PropertyKey, never>; Returns: Json }
