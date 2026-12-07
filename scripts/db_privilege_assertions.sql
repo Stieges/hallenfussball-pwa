@@ -1526,7 +1526,7 @@ SELECT 'gatherings-guards',
                                      'tournaments_touch_gathering_delete', 'gathering_members_guard')), false)
        AND coalesce((SELECT NOT p.prosecdef AND position('NEW.gathering_id := NULL;' IN p.prosrc) > 0
                        FROM pg_proc p WHERE p.oid = to_regprocedure('public.tournaments_protect_gathering_id()')), false)
-       AND coalesce((SELECT position('''config'', ''gathering_id''];' IN p.prosrc) > 0
+       AND coalesce((SELECT position('''config'', ''gathering_id''' IN p.prosrc) > 0   -- seit 20261207_001 folgt save_fingerprint in c_free
                        FROM pg_proc p WHERE p.oid = to_regprocedure('public.tournaments_guard_lifecycle()')), false)
 -- ===============================================================================================================
 -- Hallenton (20261121_001_hallenton.sql, Record Hallenton @HT-022/@HT-044): eigener Block, Pruefskript
@@ -1977,4 +1977,31 @@ SELECT 'ko-weiterrueck-functions-no-client-execute',
                     WHERE t.tgrelid = to_regclass('public.matches') AND t.tgname = 'matches_advance_knockout'
                       AND NOT t.tgisinternal AND t.tgenabled = 'O'
                       AND t.tgfoid = to_regprocedure('public.matches_advance_knockout()'))
+-- Speichern in einem Schritt (20261207_001_speichern_in_einem_schritt.sql, Weg 3, @FU-140): save_tournament ist SECURITY INVOKER (die
+-- Policies und Schutz-Ausloeser gelten wie fuer die einzelnen Anfragen), search_path und lock_timeout fest, EXECUTE nur authenticated
+-- (nicht anon, service_role, PUBLIC); die Ausloeser-Funktion hat kein Client-Recht; der Ausloeser leert die Kennung bei fremder
+-- Versionsaenderung. Vor dem Einspielen: "f" (vom Drift-Check bis dahin ausgelassen). Verhalten: scripts/speichern-eins-check.sh.
+UNION ALL
+SELECT 'speichern-eins-save-tournament-invoker-authenticated-only',
+       coalesce((SELECT NOT p.prosecdef
+                        AND p.proconfig @> ARRAY['search_path=public, pg_temp', 'lock_timeout=3s']
+                        AND NOT EXISTS (SELECT 1 FROM aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a WHERE a.grantee = 0)
+                        AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
+                        AND NOT has_function_privilege('anon', p.oid, 'EXECUTE')
+                        AND NOT has_function_privilege('service_role', p.oid, 'EXECUTE')
+                   FROM pg_proc p
+                  WHERE p.oid = to_regprocedure('public.save_tournament(uuid,integer,text,boolean,jsonb,jsonb,jsonb,jsonb,uuid[],jsonb,jsonb,uuid[])')), false)
+       AND coalesce((SELECT NOT has_function_privilege('anon', p.oid, 'EXECUTE')
+                            AND NOT has_function_privilege('authenticated', p.oid, 'EXECUTE')
+                            AND NOT has_function_privilege('service_role', p.oid, 'EXECUTE')
+                       FROM pg_proc p WHERE p.oid = to_regprocedure('public.tournaments_clear_save_fingerprint()')), false)
+       AND EXISTS (SELECT 1 FROM pg_trigger t
+                    WHERE t.tgrelid = to_regclass('public.tournaments') AND t.tgname = 'tournaments_clear_save_fingerprint'
+                      AND NOT t.tgisinternal AND t.tgenabled = 'O'
+                      AND t.tgfoid = to_regprocedure('public.tournaments_clear_save_fingerprint()'))
+       AND EXISTS (SELECT 1 FROM pg_attribute a
+                    WHERE a.attrelid = to_regclass('public.tournaments') AND a.attname = 'save_fingerprint'
+                      AND a.attnum > 0 AND NOT a.attisdropped AND a.atttypid = 'text'::regtype)
+       AND coalesce((SELECT position('''gathering_id'', ''save_fingerprint'']' IN p.prosrc) > 0
+                       FROM pg_proc p WHERE p.oid = to_regprocedure('public.tournaments_guard_lifecycle()')), false)
 ;

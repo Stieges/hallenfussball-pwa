@@ -189,6 +189,8 @@
 #   scripts/rls-role-matrix.sh --without-gathering-screens # Alles ("nachher"), aber OHNE 20261122_001 (A1b Monitore der
 #                                                   # Veranstaltung) -- die Zeilen (rls-matrix.d/spur-zzz-veranstaltung-
 #                                                   # bildschirme.sh) muessen hier ROT sein (Gegenprobe, Exit 0).
+#   scripts/rls-role-matrix.sh --without-save-tournament # Alles ("nachher"), aber OHNE 20261207_001 (Weg 3 PR 2, save_tournament):
+#                                                   # die Spur rls-matrix.d/spur-speichern-eins.sh meldet, dass sie uebersprungen wird.
 #
 # A-27 (brief-A-27.md, R-A27-3): Identitaeten einer anonymen Sitzung (owner-anonymous, anon-device, helper-device,
 # screen-device, anon-coadmin) tragen zusaetzlich den Claim is_anonymous=true (request.jwt.claims, siehe
@@ -315,6 +317,8 @@ WITH_GA_REQ=1
 # A1b Monitore der Veranstaltung: 20261122_001 im Modus "nachher" einspielen (Gegenprobe --without-gathering-screens laesst sie
 # weg; braucht A1).
 WITH_GS_REQ=1
+# Weg 3 PR 2: 20261207_001 (save_tournament, @FU-140) im Modus "nachher" einspielen (Gegenprobe --without-save-tournament laesst sie weg).
+WITH_SV_REQ=1
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -414,6 +418,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --without-gathering-screens)
       WITH_GS_REQ=0
+      shift
+      ;;
+    --without-save-tournament)
+      WITH_SV_REQ=0
       shift
       ;;
     -h|--help)
@@ -881,6 +889,16 @@ if [[ "$WITH_GA" -eq 1 && "$WITH_GS_REQ" -eq 1 ]]; then
   MODE_LABEL="$MODE_LABEL + Bildschirme der Veranstaltung (20261122_001)"
 elif [[ "$WITH_GA" -eq 1 ]]; then
   MODE_LABEL="$MODE_LABEL, Bildschirme-Gegenprobe (ohne 20261122_001)"
+fi
+# Weg 3 PR 2 (@FU-140): save_tournament + Spalte tournaments.save_fingerprint; SECURITY INVOKER, nur EXECUTE fuer authenticated,
+# keine Policy. Die Zeilen stehen in rls-matrix.d/spur-speichern-eins.sh; --without-save-tournament ist die Gegenprobe.
+SV_FILE="$(find_migration 20261207_001)"
+if [[ "$WITH_GS" -eq 1 && "$WITH_SV_REQ" -eq 1 ]]; then
+  echo "Migration einspielen: $(basename "$SV_FILE")" >&2
+  psql_stdin < "$SV_FILE"
+  MODE_LABEL="$MODE_LABEL + Speichern in einem Schritt (20261207_001)"
+elif [[ "$WITH_GS" -eq 1 ]]; then
+  MODE_LABEL="$MODE_LABEL, Speichern-Gegenprobe (ohne 20261207_001)"
 fi
 
 # --- 3. Vor der Matrix belegen: 44 Policies, 13 Tabellen mit RLS (R5b: +2/+1 mit role_permissions,
@@ -2496,7 +2514,7 @@ echo "=== Zusammenfassung — $MODE_LABEL: $MISMATCHES Abweichung(en) von der Ro
 # Gegenprobe-Modi (--baseline-only, --without-hardening, --without-004, --without-r6) sollen
 # Abweichungen zeigen dürfen, ohne dass der Lauf selbst als fehlgeschlagen gilt — dort bleibt es
 # bei Exit 0.
-if [[ "$WITH_MIGRATION" -eq 1 && "$WITH_HARDENING" -eq 1 && "$WITH_PARENT_KEYS" -eq 1 && "$WITH_R6" -eq 1 && "$WITH_R5" -eq 1 && "$WITH_R7" -eq 1 && "$WITH_A11_REQ" -eq 1 && "$WITH_A27_REQ" -eq 1 && "$WITH_A34_REQ" -eq 1 && "$WITH_A25B_REQ" -eq 1 && "$WITH_A16_REQ" -eq 1 && "$WITH_A13BS_REQ" -eq 1 && "$WITH_A21AS_REQ" -eq 1 && "$WITH_SB_REQ" -eq 1 && "$WITH_B48B_REQ" -eq 1 && "$WITH_B14_REQ" -eq 1 && "$WITH_A35_REQ" -eq 1 && "$WITH_WM_REQ" -eq 1 && "$WITH_MEND_REQ" -eq 1 && "$WITH_FS_REQ" -eq 1 && "$WITH_GA_REQ" -eq 1 && "$WITH_GS_REQ" -eq 1 && "$WITH_CA2_REQ" -eq 1 && "$MISMATCHES" -gt 0 ]]; then
+if [[ "$WITH_MIGRATION" -eq 1 && "$WITH_HARDENING" -eq 1 && "$WITH_PARENT_KEYS" -eq 1 && "$WITH_R6" -eq 1 && "$WITH_R5" -eq 1 && "$WITH_R7" -eq 1 && "$WITH_A11_REQ" -eq 1 && "$WITH_A27_REQ" -eq 1 && "$WITH_A34_REQ" -eq 1 && "$WITH_A25B_REQ" -eq 1 && "$WITH_A16_REQ" -eq 1 && "$WITH_A13BS_REQ" -eq 1 && "$WITH_A21AS_REQ" -eq 1 && "$WITH_SB_REQ" -eq 1 && "$WITH_B48B_REQ" -eq 1 && "$WITH_B14_REQ" -eq 1 && "$WITH_A35_REQ" -eq 1 && "$WITH_WM_REQ" -eq 1 && "$WITH_MEND_REQ" -eq 1 && "$WITH_FS_REQ" -eq 1 && "$WITH_GA_REQ" -eq 1 && "$WITH_GS_REQ" -eq 1 && "$WITH_SV_REQ" -eq 1 && "$WITH_CA2_REQ" -eq 1 && "$MISMATCHES" -gt 0 ]]; then
   echo "::error::Default-Modus (nachher) hat $MISMATCHES Abweichung(en) von der Rollentabelle — CI-Gate schlägt fehl." >&2
   exit 1
 fi

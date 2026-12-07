@@ -1,0 +1,13 @@
+{
+  "beschreibung": "Besetzungsregel beim Speichern (@TM-027): eine lokal OFFENE Seite (keine Team-Kennung) setzt eine am Server schon BESETZTE Seite nie zurueck (Team UND Herkunft bleiben, wie sie am Server stehen); eine lokal besetzte Seite gilt immer. Gleiche Zeilen laufen in TypeScript (mapMatchToScheduleUpdate) und in SQL (save_tournament, scripts/speichern-eins-check.sh, Pruefung A7 Zwilling). Teams: A und B stehen fuer zwei Teams des Turniers, null fuer offen; Herkunft: matchResult (Sieger eines Halbfinals) oder null (von Hand besetzt). Erwartung aus dem Gherkin, nie aus dem Code abgelesen.",
+  "szenarien": ["@TM-027", "@FU-140"],
+  "rows": [
+    { "name": "lokal offen mit Herkunft, Server besetzt: der Server-Wert bleibt", "local": { "team": null, "source": "matchResult" }, "server": { "team": "A", "source": "matchResult" }, "expect": "server" },
+    { "name": "lokal offen ohne Herkunft, Server besetzt: der Server-Wert bleibt", "local": { "team": null, "source": null }, "server": { "team": "A", "source": "matchResult" }, "expect": "server" },
+    { "name": "lokal offen, Server von Hand besetzt: der Server-Wert bleibt", "local": { "team": null, "source": "matchResult" }, "server": { "team": "B", "source": null }, "expect": "server" },
+    { "name": "lokal offen, Server offen: der lokale Wert gilt (Herkunft wird geschrieben)", "local": { "team": null, "source": "matchResult" }, "server": { "team": null, "source": "matchResult" }, "expect": "local" },
+    { "name": "lokal anderes Team von Hand, Server besetzt: die Leitung tauscht, der lokale Wert gilt", "local": { "team": "B", "source": null }, "server": { "team": "A", "source": "matchResult" }, "expect": "local" },
+    { "name": "lokal dasselbe Team, Server besetzt: der lokale Wert gilt", "local": { "team": "A", "source": "matchResult" }, "server": { "team": "A", "source": "matchResult" }, "expect": "local" },
+    { "name": "lokal besetzt, Server offen: der lokale Wert gilt", "local": { "team": "A", "source": "matchResult" }, "server": { "team": null, "source": "matchResult" }, "expect": "local" }
+  ]
+}

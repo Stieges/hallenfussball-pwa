@@ -1,0 +1,64 @@
+name: Speichern-in-einem-Schritt
+
+# Weg 3, PR 2 (Plan docs/superpowers/plans/2026-12-06-speichern-in-einem-schritt.md): Server-Funktion save_tournament
+# (supabase/migrations/20261207_001_speichern_in_einem_schritt.sql). scripts/speichern-eins-check.sh spielt Baseline + alle
+# neueren Migrationen in einen eigenen Wegwerf-Container supabase/postgres und prueft @FU-140 (kein Zwischenstand sichtbar,
+# Abbruch mittendrin, already_applied), @FU-126 (conflict, gleichzeitige Aufrufe), @FU-123/@FU-124 (gone, Neuanlage), @FU-012,
+# @TM-027, @TM-017 (deterministische Verklemmungsprobe mit Halter-Sitzung, Sperr-Reihenfolge), @ZM-180, Rechte je Rolle,
+# Schema, Groesse und Zeit, Rueckweg und zweites Einspielen. Die Gegenprobe beweist, dass die Pruefung Fehler auch erkennt
+# (ohne Migration und je Variante, darunter ORDER BY id fuer die Verklemmungsprobe).
+# Pfadfilter: Migrationen, das Skript samt Hilfen, die Fixtures, der Drift-Check.
+
+# push: main (@TA-022, Plan Werkzeug-Paket 5a): das Zusammenspiel zweier PRs zeigt erst der Lauf nach dem Merge.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/**'
+      - 'supabase/rollbacks/20261207_001_speichern_in_einem_schritt_rollback.sql'
+      - 'scripts/speichern-eins-check.sh'
+      - 'scripts/lib/speichern-eins-harness.sql'
+      - 'scripts/lib/ko-weiterrueck-harness.sql'
+      - 'scripts/lib/group-completion-harness.sql'
+      - 'scripts/lib/migrations-since-baseline.sh'
+      - 'src/core/standings/__fixtures__/group-state.json'
+      - 'src/core/repositories/__fixtures__/save-besetzung-regel.json'
+      - 'scripts/db_privilege_assertions.sql'
+      - 'scripts/db-drift-check.sh'
+      - '.github/workflows/speichern-eins.yml'
+  pull_request:
+    paths:
+      - 'supabase/migrations/**'
+      - 'supabase/rollbacks/20261207_001_speichern_in_einem_schritt_rollback.sql'
+      - 'scripts/speichern-eins-check.sh'
+      - 'scripts/lib/speichern-eins-harness.sql'
+      - 'scripts/lib/ko-weiterrueck-harness.sql'
+      - 'scripts/lib/group-completion-harness.sql'
+      - 'scripts/lib/migrations-since-baseline.sh'
+      - 'src/core/standings/__fixtures__/group-state.json'
+      - 'src/core/repositories/__fixtures__/save-besetzung-regel.json'
+      - 'scripts/db_privilege_assertions.sql'
+      - 'scripts/db-drift-check.sh'
+      - '.github/workflows/speichern-eins.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  speichern-eins:
+    name: Speichern in einem Schritt (save_tournament, Postgres-Wegwerfcontainer)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: save_tournament pruefen
+        # Exit 1 bei jeder Abweichung. Container werden per trap entfernt.
+        run: bash scripts/speichern-eins-check.sh
+
+      - name: Gegenprobe (ohne die Migration und je Variante muss die erwartete Pruefung ROT sein)
+        run: |
+          bash scripts/speichern-eins-check.sh --ohne-migration
+          bash scripts/speichern-eins-check.sh --gegenprobe
