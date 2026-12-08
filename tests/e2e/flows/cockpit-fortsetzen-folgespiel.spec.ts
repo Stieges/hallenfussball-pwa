@@ -91,6 +91,7 @@ test.describe('Cockpit: kein „Spiel fortsetzen“ nach dem Anpfiff des Folgesp
   test('[E2E] @SL-263 Zusatz Gegenprobe: Spiel 3 wurde NACH Spiel 1 angepfiffen und läuft (gleiche Saat), Spiel 1 vor 5 Sekunden beendet → „Spiel fortsetzen“ fehlt', async ({ page, seedIndexedDB }) => {
     await seedIndexedDB({ tournaments: [cup('scheduled', true, true)] });
     await endetVonSelbst(page);
+    await expect(page.getByTestId('match-next-button')).toBeVisible(); // Anker: Cockpit steht, erst dann zählt die Abwesenheit
     await expect(page.getByTestId('match-continue-button')).toHaveCount(0);
   });
 });
