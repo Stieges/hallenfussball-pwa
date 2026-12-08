@@ -72,10 +72,11 @@ export function KlaerungslisteDialog({ isOpen, onClose, tournament, reviews, ref
   }, [tournament]);
 
   // Spielnummer des Folgespiels (@SL-265 Z. 4): dieselbe Zählung wie im Spielplan
-  const matchNumberOf = useCallback<MatchNumberOf>((matchId) => {
-    const numbered = ensureMatchNumbers(tournament.matches);
-    return numbered.find((m) => m.id.toLowerCase() === matchId.toLowerCase())?.matchNumber ?? null;
-  }, [tournament.matches]);
+  const numberById = useMemo(
+    () => new Map(ensureMatchNumbers(tournament.matches).map((m) => [m.id.toLowerCase(), m.matchNumber ?? null] as const)),
+    [tournament.matches],
+  );
+  const matchNumberOf = useCallback<MatchNumberOf>((matchId) => numberById.get(matchId.toLowerCase()) ?? null, [numberById]);
 
   const basisFor = (reviewCase: ReviewCase) => {
     const entry = api.entryFor(reviewCase.matchId);

@@ -200,7 +200,7 @@ describe('@SL-147 Z. 2 Fortsetzen ohne Netz, nach 5 Minuten angekommen – die T
   });
 });
 
-describe('@SL-258 / @ZM-180 Z. 3 / @SL-265 Z. 4 Fortsetzen nach dem Anpfiff eines anderen Spiels desselben Felds – die Turnierleitung findet es in der Klärungsliste', () => {
+describe('@SL-258 / @ZM-180 Z. 3 Fortsetzen nach dem Anpfiff eines anderen Spiels desselben Felds – die Turnierleitung findet es in der Klärungsliste', () => {
   /** Spiel 11 (Feld 2) wurde fortgesetzt; Spiel 12 (Feld 2) war schon angepfiffen. Spielnummern kommen aus dem Spielplan. */
   const turnier = {
     ...tournament,
@@ -235,30 +235,6 @@ describe('@SL-258 / @ZM-180 Z. 3 / @SL-265 Z. 4 Fortsetzen nach dem Anpfiff eine
   it('@SL-258 Zeile 4 [Komponente]: Spiel 12 läuft, die Turnierleitung (Olli) – eigener Satz, nur „Verwerfen“', () => pruefe('fs-4', 'Olli'));
   it('@SL-258 Zeile 5 [Komponente]: Spiel 12 angepfiffen und schon beendet, ein Helfer-Gerät – eigener Satz, nur „Verwerfen“', () => pruefe('fs-5', 'Lena'));
 
-  it('@SL-265 Z.4 [Komponente]: Olli liest „Spiel fortsetzen kam an, als auf Feld 2 schon Spiel 12 angepfiffen war“, nicht „Rückgängig“, nicht den alten Satz', () => {
-    const liste = zeigen([folgespiel('fs-z4', 'Olli')]);
-    expect(liste).toHaveTextContent(SATZ);
-    expect(liste).not.toHaveTextContent('Rückgängig');
-    expect(liste).not.toHaveTextContent('Feld schon belegt');
-    expect(liste).not.toHaveTextContent('zu spät:');
-  });
-
-  it('@SL-265 Z.4 [Komponente] Rückfall: Folgespiel nicht auflösbar – Satz ohne Spielnummer, Feld bleibt', () => {
-    const liste = zeigen([folgespiel('fs-r1', 'Olli', {}, { why: 'FOLLOW_MATCH_STARTED', followMatchId: 'unbekannt' })]);
-    expect(liste).toHaveTextContent('Spiel fortsetzen kam an, als auf Feld 2 schon ein späteres Spiel angepfiffen war');
-    expect(liste).not.toHaveTextContent('Rückgängig');
-  });
-
-  it('@SL-265 Z.4 [Komponente] Rückfall: Feld unbekannt – Satz ohne Feld, Spielnummer bleibt', () => {
-    const liste = zeigen([folgespiel('fs-r2', 'Olli', { field: null })]);
-    expect(liste).toHaveTextContent('Spiel fortsetzen kam an, als auf dem Feld schon Spiel 12 angepfiffen war');
-  });
-
-  it('@SL-265 Z.4 [Komponente] Rückfall: weder Feld noch Folgespiel – „… auf dem Feld schon ein späteres Spiel angepfiffen war“', () => {
-    const liste = zeigen([folgespiel('fs-r3', 'Olli', { field: null }, { why: 'FOLLOW_MATCH_STARTED' })]);
-    expect(liste).toHaveTextContent('Spiel fortsetzen kam an, als auf dem Feld schon ein späteres Spiel angepfiffen war');
-  });
-
   it('@ZM-180 Z. 3 [Komponente]: das Spiel 11 steht in der Liste mit Spiel- und Feldangabe', () => {
     const liste = zeigen([folgespiel('fs-6', 'Tom')]);
     expect(liste).toHaveTextContent('Spiel 11 · Feld 2');
@@ -273,6 +249,59 @@ describe('@SL-258 / @ZM-180 Z. 3 / @SL-265 Z. 4 Fortsetzen nach dem Anpfiff eine
   it('Gegenbeispiel [Komponente]: ein anderer Zusatz bei REOPEN behält den Eintragsnamen', () => {
     const liste = zeigen([review({ reason: 'AFTER_END', detail: { why: 'ANDERES' }, entry: { type: 'REOPEN', teamId: null } })]);
     expect(liste).not.toHaveTextContent('angepfiffen war');
+  });
+});
+
+describe('@SL-265 Z.4 Klärungsliste nennt „Spiel fortsetzen“ beim Namen, mit Feld und Folgespiel aus dem Gherkin (Spiel 11 auf Feld 1, Folgespiel 12)', () => {
+  /** Eigene Werte laut Szenario: Spiel 11 und 12 auf Feld 1. */
+  const feld1 = {
+    ...tournament,
+    matches: [
+      { id: 'spiel-11', round: 1, field: 1, phase: 'groupStage', matchNumber: 11 },
+      { id: 'spiel-12', round: 2, field: 1, phase: 'groupStage', matchNumber: 12 },
+    ],
+  } as unknown as Tournament;
+  const zeigen = (reviews: MatchReview[]) => {
+    render(<KlaerungslisteDialog isOpen onClose={vi.fn()} tournament={feld1} reviews={reviews} refresh={vi.fn().mockResolvedValue(undefined)} />);
+    return screen.getByTestId('klaerungsliste');
+  };
+  const fortsetzen = (eventId: string, over: Partial<MatchReview> = {}, detail: Record<string, unknown> = { why: 'FOLLOW_MATCH_STARTED', followMatchId: 'spiel-12' }) => review({
+    eventId, matchId: 'spiel-11', matchNumber: 11, field: 1, author: 'Tom', reason: 'AFTER_END', detail,
+    entry: { type: 'REOPEN', teamId: null, clockMs: 560_000 }, ...over,
+  });
+  const verworfen = (r: MatchReview): MatchReview => ({ ...r, decision: { type: 'REVIEW_DISCARD', eventId: `d-${r.eventId}`, at: Date.UTC(2026, 10, 28, 11, 10), by: 'Olli' } });
+  const SATZ = 'Spiel fortsetzen kam an, als auf Feld 1 schon Spiel 12 angepfiffen war';
+
+  it('@SL-265 Z.4 [Komponente]: Olli liest „Spiel fortsetzen kam an, als auf Feld 1 schon Spiel 12 angepfiffen war“, nicht „Rückgängig“, nicht den alten Satz', () => {
+    const liste = zeigen([fortsetzen('z4-1')]);
+    expect(liste).toHaveTextContent(SATZ);
+    expect(liste).not.toHaveTextContent('Rückgängig');
+    expect(liste).not.toHaveTextContent('Feld schon belegt');
+    expect(liste).not.toHaveTextContent('zu spät:');
+  });
+
+  it('@SL-265 Z.4 [Komponente] Verlauf: ein verworfener Eintrag nennt im Verlauf „Feld 1“ und „Spiel 12“', () => {
+    const liste = zeigen([verworfen(fortsetzen('z4-v'))]);
+    const zeile = within(liste).getByTestId('klaerung-verlauf-z4-v');
+    expect(zeile).toHaveTextContent(SATZ);
+    expect(zeile).toHaveTextContent('verworfen von Olli');
+    expect(zeile).not.toHaveTextContent('Rückgängig');
+  });
+
+  it('@SL-265 Z.4 [Komponente] Rückfall: Folgespiel nicht auflösbar – Satz ohne Spielnummer, Feld bleibt', () => {
+    const liste = zeigen([fortsetzen('z4-r1', {}, { why: 'FOLLOW_MATCH_STARTED', followMatchId: 'unbekannt' })]);
+    expect(liste).toHaveTextContent('Spiel fortsetzen kam an, als auf Feld 1 schon ein späteres Spiel angepfiffen war');
+    expect(liste).not.toHaveTextContent('Rückgängig');
+  });
+
+  it('@SL-265 Z.4 [Komponente] Rückfall: Feld unbekannt – Satz ohne Feld, Spielnummer bleibt', () => {
+    const liste = zeigen([fortsetzen('z4-r2', { field: null })]);
+    expect(liste).toHaveTextContent('Spiel fortsetzen kam an, als auf dem Feld schon Spiel 12 angepfiffen war');
+  });
+
+  it('@SL-265 Z.4 [Komponente] Rückfall: weder Feld noch Folgespiel – „… auf dem Feld schon ein späteres Spiel angepfiffen war“', () => {
+    const liste = zeigen([fortsetzen('z4-r3', { field: null }, { why: 'FOLLOW_MATCH_STARTED' })]);
+    expect(liste).toHaveTextContent('Spiel fortsetzen kam an, als auf dem Feld schon ein späteres Spiel angepfiffen war');
   });
 });
 

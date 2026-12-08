@@ -29,9 +29,10 @@ describe('@SL-265 Z.4 [Einheit] entryLine – Fortsetzen nach Anpfiff des Folges
     expect(zeile(folge(), tDe)).toBe('Spiel fortsetzen kam an, als auf Feld 1 schon Spiel 12 angepfiffen war');
   });
 
-  it('@SL-265 Z.4 [Einheit] DE: ein anderes Feld und Spiel erscheinen im Satz, nichts ist fest', () => {
-    const r = folge({ field: 3 }, { why: 'FOLLOW_MATCH_STARTED', followMatchId: 'spiel-12' });
-    expect(zeile(r, tDe)).toContain('Feld 3');
+  it('@SL-265 Z.4 [Einheit] DE: ein anderes Feld und ein anderes Folgespiel erscheinen im Satz, nichts ist fest', () => {
+    const r = folge({ field: 3 }, { why: 'FOLLOW_MATCH_STARTED', followMatchId: 'spiel-7' });
+    const text = entryLine(tDe, r, () => null, undefined, (id) => (id === 'spiel-7' ? 7 : null));
+    expect(text).toBe('Spiel fortsetzen kam an, als auf Feld 3 schon Spiel 7 angepfiffen war');
   });
 
   it('@SL-265 Z.4 [Einheit] EN: Wortlaut mit Match und Field, ohne „Undo“', () => {
