@@ -37,6 +37,7 @@ const FULL_MATCH: Required<Match> = {
   referee: 3,
   matchStatus: 'finished',
   finishedAt: '2026-11-14T14:40:00.000Z',
+  actualStart: '2026-11-14T14:20:30.000Z', // Regel D: Anpfiff laut Server (@SL-263)
   correctionHistory: [
     {
       timestamp: '2026-11-14T14:45:00.000Z',

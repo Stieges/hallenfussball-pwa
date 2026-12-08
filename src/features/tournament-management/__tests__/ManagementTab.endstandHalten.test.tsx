@@ -276,3 +276,42 @@ describe('ManagementTab – Endstand nach dem Abpfiff von selbst (B-10a)', () =>
   });
 });
 
+describe('ManagementTab – Regel D und „Nächstes“ (@SL-263, @AP-015 Z. 7 und 8, @SL-162)', () => {
+  const planMitSpiel9 = { ...schedule, allMatches: [spiel('m09', 9, false), ...schedule.allMatches] } as unknown as GeneratedSchedule;
+  const vor = (ms: number): number => Date.now() - ms;
+  const anpfiff = (at: number): object => ({ status: 'running', accepted: { s1: { id: 's1', type: 'MATCH_START', at } } });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    rechte.aktiv = new Set(['writeMatchData', 'tournamentSettings', 'leadMatches']);
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    vi.setSystemTime(T0);
+    mockLiveMatches = new Map<string, LiveMatch>([
+      ['m11', { id: 'm11', number: 11, status: 'FINISHED', homeTeam: HOME, awayTeam: AWAY, homeScore: 2, awayScore: 1 } as unknown as LiveMatch],
+    ]);
+  });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('[App] @AP-015 Z. 8 / @SL-263 Z. 2 Spiel 9 wurde vor Spiel 11 angepfiffen und läuft vergessen noch: das Cockpit bekommt „kein Folgespiel“ (Taste „Spiel fortsetzen“ bleibt)', () => {
+    mockLiveMatches = new Map(mockLiveMatches).set('m09', { id: 'm09', status: 'RUNNING' } as unknown as LiveMatch);
+    zeige(5_000, 'm11', { plan: planMitSpiel9, engineSpiele: { m09: anpfiff(vor(2_000_000)) } });
+    expect(zeigt()).toBe('m11');
+    expect(endstandSteht()).toBe('true');
+    expect(folgespiel()).toBe('false');
+  });
+
+  it('[App] @AP-015 Z. 7 / @SL-263 Z. 3 Spiel 12 wurde nach Spiel 11 angepfiffen und läuft: das Cockpit bekommt „Folgespiel am Feld“ (Taste weg)', () => {
+    mockLiveMatches = new Map(mockLiveMatches).set('m12', { id: 'm12', status: 'RUNNING' } as unknown as LiveMatch);
+    zeige(5_000, 'm11', { engineSpiele: { m12: anpfiff(vor(1_000)) } });
+    expect(zeigt()).toBe('m11');
+    expect(folgespiel()).toBe('true');
+  });
+
+  it('[App] @SL-162 Spiel 12 ist schon angepfiffen (läuft, von einem anderen Gerät): „Nächstes Spiel“ springt nicht darauf, sondern auf das nächste noch nicht angepfiffene Spiel 13', () => {
+    mockLiveMatches = new Map(mockLiveMatches).set('m12', { id: 'm12', status: 'RUNNING' } as unknown as LiveMatch).set('m13', { id: 'm13', status: 'NOT_STARTED' } as unknown as LiveMatch);
+    zeige(5_000, 'm11', { engineSpiele: { m12: anpfiff(vor(1_000)) } });
+    expect(naechstes()).toBe('m13');
+    act(() => { fireEvent.click(screen.getByTestId('weiter')); });
+    expect(zeigt()).toBe('m13');
+  });
+});
