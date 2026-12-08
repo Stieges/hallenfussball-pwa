@@ -85,7 +85,7 @@
               },
               {
                 "id": "0000000d-0003-4000-8000-000000000002",
-                "name": "Turn- und Sportverein Ost",
+                "name": "Eintracht Oberweiler-Niederstetten 1919",
                 "group": "A"
               },
               {
@@ -100,7 +100,7 @@
               },
               {
                 "id": "0000000d-0003-4000-8000-000000000005",
-                "name": "Eintracht Oberweiler-Niederstetten 1919",
+                "name": "Turn- und Sportverein Ost",
                 "group": "B"
               },
               {
@@ -121,7 +121,7 @@
             ],
             "matches": [
               {
-                "id": "0000000d-0004-4000-9000-000000000401",
+                "id": "0000000d-0004-4000-9000-000000000701",
                 "round": 1,
                 "field": 1,
                 "slot": 0,
@@ -138,15 +138,15 @@
                 "phase": "groupStage",
                 "scheduledTime": "@jetzt-5760s",
                 "matchNumber": 1,
-                "scoreA": 3,
-                "scoreB": 1,
+                "scoreA": 1,
+                "scoreB": 3,
                 "matchStatus": "finished",
                 "decidedBy": "regular",
                 "finishedAt": "2026-12-07T08:10:00.000Z",
                 "timerElapsedSeconds": 600
               },
               {
-                "id": "0000000d-0004-4000-9000-000000000402",
+                "id": "0000000d-0004-4000-9000-000000000702",
                 "round": 1,
                 "field": 2,
                 "slot": 0,
@@ -163,15 +163,15 @@
                 "phase": "groupStage",
                 "scheduledTime": "@jetzt-5760s",
                 "matchNumber": 2,
-                "scoreA": 2,
-                "scoreB": 2,
+                "scoreA": 3,
+                "scoreB": 1,
                 "matchStatus": "finished",
                 "decidedBy": "regular",
                 "finishedAt": "2026-12-07T08:25:00.000Z",
                 "timerElapsedSeconds": 600
               },
               {
-                "id": "0000000d-0004-4000-9000-000000000403",
+                "id": "0000000d-0004-4000-9000-000000000703",
                 "round": 2,
                 "field": 1,
                 "slot": 1,
@@ -196,7 +196,7 @@
                 "timerElapsedSeconds": 600
               },
               {
-                "id": "0000000d-0004-4000-9000-000000000404",
+                "id": "0000000d-0004-4000-9000-000000000704",
                 "round": 2,
                 "field": 2,
                 "slot": 1,
@@ -221,7 +221,7 @@
                 "timerElapsedSeconds": 600
               },
               {
-                "id": "0000000d-0004-4000-9000-000000000405",
+                "id": "0000000d-0004-4000-9000-000000000705",
                 "round": 3,
                 "field": 1,
                 "slot": 2,
@@ -239,14 +239,14 @@
                 "scheduledTime": "@jetzt-4320s",
                 "matchNumber": 5,
                 "scoreA": 1,
-                "scoreB": 1,
+                "scoreB": 3,
                 "matchStatus": "finished",
                 "decidedBy": "regular",
                 "finishedAt": "2026-12-07T09:10:00.000Z",
                 "timerElapsedSeconds": 600
               },
               {
-                "id": "0000000d-0004-4000-9000-000000000406",
+                "id": "0000000d-0004-4000-9000-000000000706",
                 "round": 3,
                 "field": 2,
                 "slot": 2,
@@ -263,15 +263,15 @@
                 "phase": "groupStage",
                 "scheduledTime": "@jetzt-4320s",
                 "matchNumber": 6,
-                "scoreA": 2,
-                "scoreB": 0,
+                "scoreA": 3,
+                "scoreB": 1,
                 "matchStatus": "finished",
                 "decidedBy": "regular",
                 "finishedAt": "2026-12-07T09:25:00.000Z",
                 "timerElapsedSeconds": 600
               },
               {
-                "id": "0000000d-0004-4000-9000-000000000407",
+                "id": "0000000d-0004-4000-9000-000000000707",
                 "round": 4,
                 "field": 1,
                 "slot": 3,
@@ -287,10 +287,11 @@
                 "isFinal": false,
                 "phase": "groupStage",
                 "scheduledTime": "@jetzt-3600s",
-                "matchNumber": 7
+                "matchNumber": 7,
+                "matchStatus": "scheduled"
               },
               {
-                "id": "0000000d-0004-4000-9000-000000000408",
+                "id": "0000000d-0004-4000-9000-000000000708",
                 "round": 4,
                 "field": 2,
                 "slot": 3,
@@ -306,10 +307,11 @@
                 "isFinal": false,
                 "phase": "groupStage",
                 "scheduledTime": "@jetzt-3600s",
-                "matchNumber": 8
+                "matchNumber": 8,
+                "matchStatus": "scheduled"
               },
               {
-                "id": "0000000d-0004-4000-9000-000000000409",
+                "id": "0000000d-0004-4000-9000-000000000709",
                 "round": 5,
                 "field": 1,
                 "slot": 4,
@@ -325,10 +327,11 @@
                 "isFinal": false,
                 "phase": "groupStage",
                 "scheduledTime": "@jetzt-2880s",
-                "matchNumber": 9
+                "matchNumber": 9,
+                "matchStatus": "scheduled"
               },
               {
-                "id": "0000000d-0004-4000-9000-000000000410",
+                "id": "0000000d-0004-4000-9000-000000000710",
                 "round": 5,
                 "field": 2,
                 "slot": 4,
@@ -344,10 +347,11 @@
                 "isFinal": false,
                 "phase": "groupStage",
                 "scheduledTime": "@jetzt-2880s",
-                "matchNumber": 10
+                "matchNumber": 10,
+                "matchStatus": "scheduled"
               },
               {
-                "id": "0000000d-0004-4000-9000-000000000411",
+                "id": "0000000d-0004-4000-9000-000000000711",
                 "round": 6,
                 "field": 1,
                 "slot": 5,
@@ -363,10 +367,11 @@
                 "isFinal": false,
                 "phase": "groupStage",
                 "scheduledTime": "@jetzt-2160s",
-                "matchNumber": 11
+                "matchNumber": 11,
+                "matchStatus": "scheduled"
               },
               {
-                "id": "0000000d-0004-4000-9000-000000000412",
+                "id": "0000000d-0004-4000-9000-000000000712",
                 "round": 6,
                 "field": 2,
                 "slot": 5,
@@ -382,10 +387,11 @@
                 "isFinal": false,
                 "phase": "groupStage",
                 "scheduledTime": "@jetzt-2160s",
-                "matchNumber": 12
+                "matchNumber": 12,
+                "matchStatus": "scheduled"
               },
               {
-                "id": "0000000d-0004-4000-9000-000000000413",
+                "id": "0000000d-0004-4000-9000-000000000713",
                 "round": 7,
                 "field": 1,
                 "slot": 7,
@@ -419,10 +425,11 @@
                 "phase": "semifinal",
                 "label": "1. Halbfinale",
                 "scheduledTime": "@jetzt-1440s",
-                "matchNumber": 13
+                "matchNumber": 13,
+                "matchStatus": "scheduled"
               },
               {
-                "id": "0000000d-0004-4000-9000-000000000414",
+                "id": "0000000d-0004-4000-9000-000000000714",
                 "round": 7,
                 "field": 2,
                 "slot": 7,
@@ -456,10 +463,11 @@
                 "phase": "semifinal",
                 "label": "2. Halbfinale",
                 "scheduledTime": "@jetzt-1440s",
-                "matchNumber": 14
+                "matchNumber": 14,
+                "matchStatus": "scheduled"
               },
               {
-                "id": "0000000d-0004-4000-9000-000000000415",
+                "id": "0000000d-0004-4000-9000-000000000715",
                 "round": 8,
                 "field": 1,
                 "slot": 8,
@@ -467,7 +475,7 @@
                   "kind": "pending",
                   "source": {
                     "kind": "matchResult",
-                    "matchId": "0000000d-0004-4000-9000-000000000413",
+                    "matchId": "0000000d-0004-4000-9000-000000000713",
                     "role": "loser"
                   }
                 },
@@ -475,18 +483,18 @@
                   "kind": "pending",
                   "source": {
                     "kind": "matchResult",
-                    "matchId": "0000000d-0004-4000-9000-000000000414",
+                    "matchId": "0000000d-0004-4000-9000-000000000714",
                     "role": "loser"
                   }
                 },
                 "originA": {
                   "kind": "matchResult",
-                  "matchId": "0000000d-0004-4000-9000-000000000413",
+                  "matchId": "0000000d-0004-4000-9000-000000000713",
                   "role": "loser"
                 },
                 "originB": {
                   "kind": "matchResult",
-                  "matchId": "0000000d-0004-4000-9000-000000000414",
+                  "matchId": "0000000d-0004-4000-9000-000000000714",
                   "role": "loser"
                 },
                 "isFinal": true,
@@ -494,10 +502,11 @@
                 "finalType": "thirdPlace",
                 "label": "Spiel um Platz 3",
                 "scheduledTime": "@jetzt-720s",
-                "matchNumber": 15
+                "matchNumber": 15,
+                "matchStatus": "scheduled"
               },
               {
-                "id": "0000000d-0004-4000-9000-000000000416",
+                "id": "0000000d-0004-4000-9000-000000000716",
                 "round": 8,
                 "field": 1,
                 "slot": 9,
@@ -505,7 +514,7 @@
                   "kind": "pending",
                   "source": {
                     "kind": "matchResult",
-                    "matchId": "0000000d-0004-4000-9000-000000000413",
+                    "matchId": "0000000d-0004-4000-9000-000000000713",
                     "role": "winner"
                   }
                 },
@@ -513,18 +522,18 @@
                   "kind": "pending",
                   "source": {
                     "kind": "matchResult",
-                    "matchId": "0000000d-0004-4000-9000-000000000414",
+                    "matchId": "0000000d-0004-4000-9000-000000000714",
                     "role": "winner"
                   }
                 },
                 "originA": {
                   "kind": "matchResult",
-                  "matchId": "0000000d-0004-4000-9000-000000000413",
+                  "matchId": "0000000d-0004-4000-9000-000000000713",
                   "role": "winner"
                 },
                 "originB": {
                   "kind": "matchResult",
-                  "matchId": "0000000d-0004-4000-9000-000000000414",
+                  "matchId": "0000000d-0004-4000-9000-000000000714",
                   "role": "winner"
                 },
                 "isFinal": true,
@@ -532,7 +541,8 @@
                 "finalType": "final",
                 "label": "Finale",
                 "scheduledTime": "@jetzt+0s",
-                "matchNumber": 16
+                "matchNumber": 16,
+                "matchStatus": "scheduled"
               }
             ],
             "status": "published",
@@ -576,19 +586,19 @@
       "version": 2,
       "store": "matches",
       "eintraege": {
-        "guest|0000000d-0004-4000-9000-000000000401": {
+        "guest|0000000d-0004-4000-9000-000000000701": {
           "formatVersion": 2,
           "accountId": "guest",
-          "matchId": "0000000d-0004-4000-9000-000000000401",
+          "matchId": "0000000d-0004-4000-9000-000000000701",
           "tournamentId": "arbeitsplatz-abgebrochen",
           "ctx": {
-            "matchId": "0000000d-0004-4000-9000-000000000401",
+            "matchId": "0000000d-0004-4000-9000-000000000701",
             "teamAId": "0000000d-0003-4000-8000-000000000004",
             "teamBId": "0000000d-0003-4000-8000-000000000001"
           },
           "confirmed": [
             {
-              "id": "0000000d-0002-4000-8000-000000401001",
+              "id": "0000000d-0002-4000-8000-000000701001",
               "type": "MATCH_START",
               "actor": "helper",
               "actorUser": "helper",
@@ -611,7 +621,7 @@
               "seq": 1
             },
             {
-              "id": "0000000d-0002-4000-8000-000000401002",
+              "id": "0000000d-0002-4000-8000-000000701002",
               "type": "GOAL",
               "actor": "helper",
               "actorUser": "helper",
@@ -623,7 +633,7 @@
               "seq": 2
             },
             {
-              "id": "0000000d-0002-4000-8000-000000401003",
+              "id": "0000000d-0002-4000-8000-000000701003",
               "type": "GOAL",
               "actor": "helper",
               "actorUser": "helper",
@@ -631,11 +641,11 @@
               "section": 1,
               "clockMs": 220000,
               "payload": {},
-              "teamId": "0000000d-0003-4000-8000-000000000004",
+              "teamId": "0000000d-0003-4000-8000-000000000001",
               "seq": 3
             },
             {
-              "id": "0000000d-0002-4000-8000-000000401004",
+              "id": "0000000d-0002-4000-8000-000000701004",
               "type": "GOAL",
               "actor": "helper",
               "actorUser": "helper",
@@ -643,11 +653,11 @@
               "section": 1,
               "clockMs": 340000,
               "payload": {},
-              "teamId": "0000000d-0003-4000-8000-000000000004",
+              "teamId": "0000000d-0003-4000-8000-000000000001",
               "seq": 4
             },
             {
-              "id": "0000000d-0002-4000-8000-000000401005",
+              "id": "0000000d-0002-4000-8000-000000701005",
               "type": "GOAL",
               "actor": "helper",
               "actorUser": "helper",
@@ -659,7 +669,7 @@
               "seq": 5
             },
             {
-              "id": "0000000d-0002-4000-8000-000000401006",
+              "id": "0000000d-0002-4000-8000-000000701006",
               "type": "MATCH_END",
               "actor": "helper",
               "actorUser": "helper",
@@ -677,19 +687,19 @@
           "review": [],
           "updatedAt": 1796631000000
         },
-        "guest|0000000d-0004-4000-9000-000000000402": {
+        "guest|0000000d-0004-4000-9000-000000000702": {
           "formatVersion": 2,
           "accountId": "guest",
-          "matchId": "0000000d-0004-4000-9000-000000000402",
+          "matchId": "0000000d-0004-4000-9000-000000000702",
           "tournamentId": "arbeitsplatz-abgebrochen",
           "ctx": {
-            "matchId": "0000000d-0004-4000-9000-000000000402",
+            "matchId": "0000000d-0004-4000-9000-000000000702",
             "teamAId": "0000000d-0003-4000-8000-000000000002",
             "teamBId": "0000000d-0003-4000-8000-000000000003"
           },
           "confirmed": [
             {
-              "id": "0000000d-0002-4000-8000-000000402001",
+              "id": "0000000d-0002-4000-8000-000000702001",
               "type": "MATCH_START",
               "actor": "helper",
               "actorUser": "helper",
@@ -712,7 +722,7 @@
               "seq": 1
             },
             {
-              "id": "0000000d-0002-4000-8000-000000402002",
+              "id": "0000000d-0002-4000-8000-000000702002",
               "type": "GOAL",
               "actor": "helper",
               "actorUser": "helper",
@@ -724,7 +734,7 @@
               "seq": 2
             },
             {
-              "id": "0000000d-0002-4000-8000-000000402003",
+              "id": "0000000d-0002-4000-8000-000000702003",
               "type": "GOAL",
               "actor": "helper",
               "actorUser": "helper",
@@ -736,7 +746,7 @@
               "seq": 3
             },
             {
-              "id": "0000000d-0002-4000-8000-000000402004",
+              "id": "0000000d-0002-4000-8000-000000702004",
               "type": "GOAL",
               "actor": "helper",
               "actorUser": "helper",
@@ -744,11 +754,11 @@
               "section": 1,
               "clockMs": 340000,
               "payload": {},
-              "teamId": "0000000d-0003-4000-8000-000000000003",
+              "teamId": "0000000d-0003-4000-8000-000000000002",
               "seq": 4
             },
             {
-              "id": "0000000d-0002-4000-8000-000000402005",
+              "id": "0000000d-0002-4000-8000-000000702005",
               "type": "GOAL",
               "actor": "helper",
               "actorUser": "helper",
@@ -760,7 +770,7 @@
               "seq": 5
             },
             {
-              "id": "0000000d-0002-4000-8000-000000402006",
+              "id": "0000000d-0002-4000-8000-000000702006",
               "type": "MATCH_END",
               "actor": "helper",
               "actorUser": "helper",
@@ -778,19 +788,19 @@
           "review": [],
           "updatedAt": 1796631900000
         },
-        "guest|0000000d-0004-4000-9000-000000000403": {
+        "guest|0000000d-0004-4000-9000-000000000703": {
           "formatVersion": 2,
           "accountId": "guest",
-          "matchId": "0000000d-0004-4000-9000-000000000403",
+          "matchId": "0000000d-0004-4000-9000-000000000703",
           "tournamentId": "arbeitsplatz-abgebrochen",
           "ctx": {
-            "matchId": "0000000d-0004-4000-9000-000000000403",
+            "matchId": "0000000d-0004-4000-9000-000000000703",
             "teamAId": "0000000d-0003-4000-8000-000000000008",
             "teamBId": "0000000d-0003-4000-8000-000000000005"
           },
           "confirmed": [
             {
-              "id": "0000000d-0002-4000-8000-000000403001",
+              "id": "0000000d-0002-4000-8000-000000703001",
               "type": "MATCH_START",
               "actor": "helper",
               "actorUser": "helper",
@@ -813,7 +823,7 @@
               "seq": 1
             },
             {
-              "id": "0000000d-0002-4000-8000-000000403002",
+              "id": "0000000d-0002-4000-8000-000000703002",
               "type": "GOAL",
               "actor": "helper",
               "actorUser": "helper",
@@ -825,7 +835,7 @@
               "seq": 2
             },
             {
-              "id": "0000000d-0002-4000-8000-000000403003",
+              "id": "0000000d-0002-4000-8000-000000703003",
               "type": "MATCH_END",
               "actor": "helper",
               "actorUser": "helper",
@@ -843,19 +853,19 @@
           "review": [],
           "updatedAt": 1796632800000
         },
-        "guest|0000000d-0004-4000-9000-000000000404": {
+        "guest|0000000d-0004-4000-9000-000000000704": {
           "formatVersion": 2,
           "accountId": "guest",
-          "matchId": "0000000d-0004-4000-9000-000000000404",
+          "matchId": "0000000d-0004-4000-9000-000000000704",
           "tournamentId": "arbeitsplatz-abgebrochen",
           "ctx": {
-            "matchId": "0000000d-0004-4000-9000-000000000404",
+            "matchId": "0000000d-0004-4000-9000-000000000704",
             "teamAId": "0000000d-0003-4000-8000-000000000006",
             "teamBId": "0000000d-0003-4000-8000-000000000007"
           },
           "confirmed": [
             {
-              "id": "0000000d-0002-4000-8000-000000404001",
+              "id": "0000000d-0002-4000-8000-000000704001",
               "type": "MATCH_START",
               "actor": "helper",
               "actorUser": "helper",
@@ -878,7 +888,7 @@
               "seq": 1
             },
             {
-              "id": "0000000d-0002-4000-8000-000000404002",
+              "id": "0000000d-0002-4000-8000-000000704002",
               "type": "GOAL",
               "actor": "helper",
               "actorUser": "helper",
@@ -890,7 +900,7 @@
               "seq": 2
             },
             {
-              "id": "0000000d-0002-4000-8000-000000404003",
+              "id": "0000000d-0002-4000-8000-000000704003",
               "type": "GOAL",
               "actor": "helper",
               "actorUser": "helper",
@@ -902,7 +912,7 @@
               "seq": 3
             },
             {
-              "id": "0000000d-0002-4000-8000-000000404004",
+              "id": "0000000d-0002-4000-8000-000000704004",
               "type": "GOAL",
               "actor": "helper",
               "actorUser": "helper",
@@ -914,7 +924,7 @@
               "seq": 4
             },
             {
-              "id": "0000000d-0002-4000-8000-000000404005",
+              "id": "0000000d-0002-4000-8000-000000704005",
               "type": "GOAL",
               "actor": "helper",
               "actorUser": "helper",
@@ -926,7 +936,7 @@
               "seq": 5
             },
             {
-              "id": "0000000d-0002-4000-8000-000000404006",
+              "id": "0000000d-0002-4000-8000-000000704006",
               "type": "MATCH_END",
               "actor": "helper",
               "actorUser": "helper",
@@ -944,19 +954,19 @@
           "review": [],
           "updatedAt": 1796633700000
         },
-        "guest|0000000d-0004-4000-9000-000000000405": {
+        "guest|0000000d-0004-4000-9000-000000000705": {
           "formatVersion": 2,
           "accountId": "guest",
-          "matchId": "0000000d-0004-4000-9000-000000000405",
+          "matchId": "0000000d-0004-4000-9000-000000000705",
           "tournamentId": "arbeitsplatz-abgebrochen",
           "ctx": {
-            "matchId": "0000000d-0004-4000-9000-000000000405",
+            "matchId": "0000000d-0004-4000-9000-000000000705",
             "teamAId": "0000000d-0003-4000-8000-000000000004",
             "teamBId": "0000000d-0003-4000-8000-000000000002"
           },
           "confirmed": [
             {
-              "id": "0000000d-0002-4000-8000-000000405001",
+              "id": "0000000d-0002-4000-8000-000000705001",
               "type": "MATCH_START",
               "actor": "helper",
               "actorUser": "helper",
@@ -979,31 +989,55 @@
               "seq": 1
             },
             {
-              "id": "0000000d-0002-4000-8000-000000405002",
+              "id": "0000000d-0002-4000-8000-000000705002",
               "type": "GOAL",
               "actor": "helper",
               "actorUser": "helper",
-              "at": 1796634180000,
+              "at": 1796634100000,
               "section": 1,
-              "clockMs": 180000,
+              "clockMs": 100000,
               "payload": {},
               "teamId": "0000000d-0003-4000-8000-000000000004",
               "seq": 2
             },
             {
-              "id": "0000000d-0002-4000-8000-000000405003",
+              "id": "0000000d-0002-4000-8000-000000705003",
               "type": "GOAL",
               "actor": "helper",
               "actorUser": "helper",
-              "at": 1796634380000,
+              "at": 1796634220000,
               "section": 1,
-              "clockMs": 380000,
+              "clockMs": 220000,
               "payload": {},
               "teamId": "0000000d-0003-4000-8000-000000000002",
               "seq": 3
             },
             {
-              "id": "0000000d-0002-4000-8000-000000405004",
+              "id": "0000000d-0002-4000-8000-000000705004",
+              "type": "GOAL",
+              "actor": "helper",
+              "actorUser": "helper",
+              "at": 1796634340000,
+              "section": 1,
+              "clockMs": 340000,
+              "payload": {},
+              "teamId": "0000000d-0003-4000-8000-000000000002",
+              "seq": 4
+            },
+            {
+              "id": "0000000d-0002-4000-8000-000000705005",
+              "type": "GOAL",
+              "actor": "helper",
+              "actorUser": "helper",
+              "at": 1796634460000,
+              "section": 1,
+              "clockMs": 460000,
+              "payload": {},
+              "teamId": "0000000d-0003-4000-8000-000000000002",
+              "seq": 5
+            },
+            {
+              "id": "0000000d-0002-4000-8000-000000705006",
               "type": "MATCH_END",
               "actor": "helper",
               "actorUser": "helper",
@@ -1011,29 +1045,29 @@
               "section": 1,
               "clockMs": 600000,
               "payload": {},
-              "seq": 4
+              "seq": 6
             }
           ],
-          "watermarkSeq": 4,
+          "watermarkSeq": 6,
           "acked": [],
           "pending": [],
           "rejected": [],
           "review": [],
           "updatedAt": 1796634600000
         },
-        "guest|0000000d-0004-4000-9000-000000000406": {
+        "guest|0000000d-0004-4000-9000-000000000706": {
           "formatVersion": 2,
           "accountId": "guest",
-          "matchId": "0000000d-0004-4000-9000-000000000406",
+          "matchId": "0000000d-0004-4000-9000-000000000706",
           "tournamentId": "arbeitsplatz-abgebrochen",
           "ctx": {
-            "matchId": "0000000d-0004-4000-9000-000000000406",
+            "matchId": "0000000d-0004-4000-9000-000000000706",
             "teamAId": "0000000d-0003-4000-8000-000000000001",
             "teamBId": "0000000d-0003-4000-8000-000000000003"
           },
           "confirmed": [
             {
-              "id": "0000000d-0002-4000-8000-000000406001",
+              "id": "0000000d-0002-4000-8000-000000706001",
               "type": "MATCH_START",
               "actor": "helper",
               "actorUser": "helper",
@@ -1056,31 +1090,55 @@
               "seq": 1
             },
             {
-              "id": "0000000d-0002-4000-8000-000000406002",
+              "id": "0000000d-0002-4000-8000-000000706002",
               "type": "GOAL",
               "actor": "helper",
               "actorUser": "helper",
-              "at": 1796635080000,
+              "at": 1796635000000,
               "section": 1,
-              "clockMs": 180000,
+              "clockMs": 100000,
               "payload": {},
               "teamId": "0000000d-0003-4000-8000-000000000001",
               "seq": 2
             },
             {
-              "id": "0000000d-0002-4000-8000-000000406003",
+              "id": "0000000d-0002-4000-8000-000000706003",
               "type": "GOAL",
               "actor": "helper",
               "actorUser": "helper",
-              "at": 1796635280000,
+              "at": 1796635120000,
               "section": 1,
-              "clockMs": 380000,
+              "clockMs": 220000,
               "payload": {},
               "teamId": "0000000d-0003-4000-8000-000000000001",
               "seq": 3
             },
             {
-              "id": "0000000d-0002-4000-8000-000000406004",
+              "id": "0000000d-0002-4000-8000-000000706004",
+              "type": "GOAL",
+              "actor": "helper",
+              "actorUser": "helper",
+              "at": 1796635240000,
+              "section": 1,
+              "clockMs": 340000,
+              "payload": {},
+              "teamId": "0000000d-0003-4000-8000-000000000001",
+              "seq": 4
+            },
+            {
+              "id": "0000000d-0002-4000-8000-000000706005",
+              "type": "GOAL",
+              "actor": "helper",
+              "actorUser": "helper",
+              "at": 1796635360000,
+              "section": 1,
+              "clockMs": 460000,
+              "payload": {},
+              "teamId": "0000000d-0003-4000-8000-000000000003",
+              "seq": 5
+            },
+            {
+              "id": "0000000d-0002-4000-8000-000000706006",
               "type": "MATCH_END",
               "actor": "helper",
               "actorUser": "helper",
@@ -1088,10 +1146,10 @@
               "section": 1,
               "clockMs": 600000,
               "payload": {},
-              "seq": 4
+              "seq": 6
             }
           ],
-          "watermarkSeq": 4,
+          "watermarkSeq": 6,
           "acked": [],
           "pending": [],
           "rejected": [],

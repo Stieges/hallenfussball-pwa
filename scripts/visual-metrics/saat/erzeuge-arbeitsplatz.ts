@@ -1,12 +1,18 @@
 /**
  * Erzeuger der Saaten für den Arbeitsplatz (Plan „Arbeitsplatz – erste sichtbare Scheibe“, S-0b; Testdaten für die Messung, keine Verhaltensänderung
- * der App). Je Fall ein Turnier mit 8 Teams (lange Namen `LANG_A`/`LANG_B` wie in allen Saaten), 2 Gruppen, 2 Feldern und Finalrunde:
- *  - `arbeitsplatz-zwei-felder`: auf Feld 1 und auf Feld 2 läuft je ein Spiel (zwei Engine-Kopien)                  (@AB-036, @AB-034, @AB-035)
- *  - `arbeitsplatz-feld2-ohne-spiel`: Feld 1 läuft, Feld 2 steht zwischen den Spielen                                 (@AB-045)
- *  - `arbeitsplatz-abgeschlossen`: Turnier `lifecycleStatus: 'finished'`, alle Spiele beendet, Endstand               (@AB-051 Z. 1, Ü-4 = @AB-067)
- *  - `arbeitsplatz-abgebrochen`: Turnier `lifecycleStatus: 'cancelled'`, ein Teil der Spiele beendet                  (@AB-051 Z. 2, Ü-4 = @AB-067)
+ * der App). Je Fall ein Turnier mit 8 Teams (lange Namen `LANG_A`/`LANG_B` wie in allen Saaten, in jedem laufenden Spiel mindestens einer davon),
+ * 2 Gruppen, 2 Feldern und Finalrunde:
+ *  - `arbeitsplatz-zwei-felder`: auf Feld 1 (2:1, Restzeit 05:00) und Feld 2 (1:0, Restzeit 08:00) läuft je ein Spiel   (@AB-034 Z. 3, @AB-035, @AB-036 Z. 3)
+ *  - `arbeitsplatz-feld2-zwischen-spielen`: Feld 1 läuft (1:0, Restzeit 04:10), auf Feld 2 beginnt das nächste Spiel in 3 Minuten (@AB-034 Z. 2)
+ *  - `arbeitsplatz-feld1-zwischen-spielen`: Feld 2 läuft, auf Feld 1 läuft keins (Spiegelfall)                         (@AB-036 Z. 2)
+ *  - `arbeitsplatz-kein-spiel-laeuft`: zwei Felder, auf keinem läuft ein Spiel, Turnier nicht abgeschlossen          (@AB-036 Z. 4)
+ *  - `arbeitsplatz-feld2-ohne-spiel`: Feld 1 läuft (das Finale), auf Feld 2 steht kein Spiel mehr an               (@AB-045 Z. 1)
+ *  - `arbeitsplatz-abgeschlossen`: Turnier `lifecycleStatus: 'finished'`, alle Spiele beendet, Endstand               (@AB-051 Z. 1, @AB-067 Z. 2)
+ *  - `arbeitsplatz-abgebrochen`: Turnier `lifecycleStatus: 'cancelled'`, ein Teil der Spiele beendet                  (@AB-051 Z. 2, @AB-067 Z. 3)
  * Das Turnier entsteht über die ECHTE Erzeugung (`TournamentCreationService.publish`); Stände entstehen über die echte Spiel-Engine
- * (`wendeEngineAn`). Neu erzeugen: `TZ=Europe/Berlin npx tsx scripts/visual-metrics/saat/erzeuge-arbeitsplatz.ts`. Wird nie von `src/` importiert.
+ * (`wendeEngineAn`). Abhängigkeit: Datenbank-Gerüst und localStorage kommen aus `hallencup-messlauf.json` (ändert sich diese Saat, sind die
+ * Arbeitsplatz-Dateien neu zu erzeugen; der Vergleichstest meldet das). Neu erzeugen: `TZ=Europe/Berlin npx tsx scripts/visual-metrics/saat/erzeuge-arbeitsplatz.ts`.
+ * Wird nie von `src/` importiert.
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -23,21 +29,23 @@ const ZEIT = '2026-12-08T08:00:00.000Z'
 const MINUTEN_JE_SPIEL = 10
 const SEKUNDEN_JE_SLOT = (MINUTEN_JE_SPIEL + 2) * 60
 
-export type ArbeitsplatzArt = 'zwei-felder' | 'feld2-ohne-spiel' | 'abgeschlossen' | 'abgebrochen'
+export type ArbeitsplatzArt = 'zwei-felder' | 'feld2-zwischen-spielen' | 'feld1-zwischen-spielen' | 'kein-spiel-laeuft' | 'feld2-ohne-spiel' | 'abgeschlossen' | 'abgebrochen'
 export interface ArbeitsplatzFall { art: ArbeitsplatzArt; name: string; id: string; code: string; beschreibung: string }
 
 export const FAELLE: ArbeitsplatzFall[] = [
   { art: 'zwei-felder', name: 'arbeitsplatz-zwei-felder', id: 'arbeitsplatz-zwei-felder', code: 'ARBZ26', beschreibung: 'Arbeitsplatz: 2 Felder, auf Feld 1 (2:1, Restzeit 05:00) und auf Feld 2 (1:0, Restzeit 08:00) läuft je ein Spiel, lange Teamnamen.' },
-  { art: 'feld2-ohne-spiel', name: 'arbeitsplatz-feld2-ohne-spiel', id: 'arbeitsplatz-feld2-ohne-spiel', code: 'ARBO26', beschreibung: 'Arbeitsplatz: 2 Felder, auf Feld 1 läuft ein Spiel, Feld 2 steht zwischen den Spielen (nächstes Spiel in drei Minuten).' },
+  { art: 'feld2-zwischen-spielen', name: 'arbeitsplatz-feld2-zwischen-spielen', id: 'arbeitsplatz-feld2-zwischen-spielen', code: 'ARBW26', beschreibung: 'Arbeitsplatz: 2 Felder, auf Feld 1 läuft Spiel 5 (1:0, Restzeit 04:10), auf Feld 2 steht das nächste Spiel bereit und beginnt in drei Minuten (zwischen den Spielen).' },
+  { art: 'feld1-zwischen-spielen', name: 'arbeitsplatz-feld1-zwischen-spielen', id: 'arbeitsplatz-feld1-zwischen-spielen', code: 'ARBE26', beschreibung: 'Arbeitsplatz: 2 Felder, auf Feld 2 läuft ein Spiel (1:0, Restzeit 08:00), auf Feld 1 läuft keins (nächstes Spiel in drei Minuten).' },
+  { art: 'kein-spiel-laeuft', name: 'arbeitsplatz-kein-spiel-laeuft', id: 'arbeitsplatz-kein-spiel-laeuft', code: 'ARBK26', beschreibung: 'Arbeitsplatz: 2 Felder, auf keinem läuft ein Spiel (vier Spiele beendet, nächste in drei Minuten), Turnier nicht abgeschlossen.' },
+  { art: 'feld2-ohne-spiel', name: 'arbeitsplatz-feld2-ohne-spiel', id: 'arbeitsplatz-feld2-ohne-spiel', code: 'ARBO26', beschreibung: 'Arbeitsplatz: 2 Felder, auf Feld 1 läuft das Finale, auf Feld 2 steht kein Spiel mehr an (alle Spiele von Feld 2 beendet).' },
   { art: 'abgeschlossen', name: 'arbeitsplatz-abgeschlossen', id: 'arbeitsplatz-abgeschlossen', code: 'ARBA26', beschreibung: 'Arbeitsplatz: Turnier abgeschlossen (lifecycleStatus finished), alle Spiele beendet, Endstand.' },
   { art: 'abgebrochen', name: 'arbeitsplatz-abgebrochen', id: 'arbeitsplatz-abgebrochen', code: 'ARBB26', beschreibung: 'Arbeitsplatz: Turnier abgebrochen (lifecycleStatus cancelled), die ersten sechs Gruppenspiele beendet, der Rest offen.' },
 ]
 
 const keinSpeicher = { get: () => Promise.resolve(null), save: () => Promise.resolve(), updateMatches: () => Promise.resolve() } as unknown as ITournamentRepository
-const uuid = (n: number): string => `0000000d-0001-4000-8000-${String(n).padStart(12, '0')}`
 const marke = (sekunden: number): string => `@jetzt${sekunden >= 0 ? '+' : '-'}${String(Math.abs(sekunden))}s`
 
-const NAMEN = [LANG_A, 'Turn- und Sportverein Ost', 'FC Nordstadt', 'SV Südpark', LANG_B, 'TSV Westtal', 'BSC Ostring', 'Sportvereinigung Nordheim']
+const NAMEN = [LANG_A, LANG_B, 'FC Nordstadt', 'SV Südpark', 'Turn- und Sportverein Ost', 'TSV Westtal', 'BSC Ostring', 'Sportvereinigung Nordheim']
 
 const seite = (m: Match, s: 'slotA' | 'slotB'): string => {
   const sl = m[s]
@@ -47,7 +55,7 @@ const seite = (m: Match, s: 'slotA' | 'slotB'): string => {
 
 /** Spiele je Feld in Anpfiffreihenfolge (Plätze 0, 1, 2 …) */
 function jeFeld(t: Tournament, feld: number): Match[] {
-  return t.matches.filter((m) => m.field === feld).sort((x, y) => new Date(x.scheduledTime ?? 0).getTime() - new Date(y.scheduledTime ?? 0).getTime() || x.matchNumber - y.matchNumber)
+  return t.matches.filter((m) => m.field === feld).sort((x, y) => new Date(x.scheduledTime ?? 0).getTime() - new Date(y.scheduledTime ?? 0).getTime() || (x.matchNumber ?? 0) - (y.matchNumber ?? 0))
 }
 
 /** Anstoßzeiten relativ zum Laden: je Feld hängt alles an Platz `platz` (läuft seit `vergangen` Sekunden bzw. beginnt in `-vergangen` Sekunden). */
@@ -104,42 +112,53 @@ export async function erzeugeFall(fall: ArbeitsplatzFall): Promise<{ turnier: To
     const e = wendeEngineAn(t, m, ta, tb, plan, start + nr * 900_000)
     ersetze(m, e.match, e.kopie)
   }
-  const gruppe = (): Match[] => t.matches.filter((m) => m.isFinal !== true)
-  const ergebnis = (i: number): [number, number] => [[3, 1], [2, 2], [0, 1], [4, 0], [1, 1], [2, 0]][i % 6] as [number, number]
+  const gruppe = (): Match[] => t.matches.filter((m) => m.isFinal !== true).sort((x, y) => (x.matchNumber ?? 0) - (y.matchNumber ?? 0))
+  const lang = new Set([teams[0].id, teams[1].id])
+  /** Ergebnis Heim:Gast mit Sieger-Seite: wo ein langer Name spielt, gewinnt er (das Finale trägt dann einen), sonst die Heim-Seite */
+  const sieg = (m: Match, gross: number, klein: number): [number, number] => (lang.has(seite(m, 'slotB')) && !lang.has(seite(m, 'slotA')) ? [klein, gross] : [gross, klein])
+  const TABELLE: [number, number][] = [[3, 1], [2, 2], [0, 1], [4, 0], [1, 1], [2, 0]]
+  const gruppenErgebnis = (m: Match, i: number): [number, number] => (lang.has(seite(m, 'slotA')) || lang.has(seite(m, 'slotB')) ? sieg(m, 3, 1) : TABELLE[i % TABELLE.length])
+  const beendeGruppe = (m: Match, i: number): void => { beende(m, ...gruppenErgebnis(m, i), i) }
 
-  if (fall.art === 'zwei-felder' || fall.art === 'feld2-ohne-spiel') {
-    const f1 = jeFeld(t, 1)
-    const f2 = jeFeld(t, 2)
-    f1.slice(0, 2).forEach((m, i) => beende(m, ...ergebnis(i), i))
-    f2.slice(0, 2).forEach((m, i) => beende(m, ...ergebnis(i + 2), i + 2))
-    const platz1 = jeFeld(t, 1)[2]
-    laeuft(platz1, 2, 1, 300, 10)
-    if (fall.art === 'zwei-felder') {
-      laeuft(jeFeld(t, 2)[2], 1, 0, 120, 11)
-      setzeZeiten(t, { 1: { platz: 2, vergangen: 300 }, 2: { platz: 2, vergangen: 120 } })
-    } else {
-      // Feld 2: die Spiele davor sind beendet, das nächste beginnt in drei Minuten (zwischen den Spielen)
-      setzeZeiten(t, { 1: { platz: 2, vergangen: 300 }, 2: { platz: 2, vergangen: -180 } })
-    }
+  const zwischen = { platz: 2, vergangen: -180 }
+  if (fall.art === 'zwei-felder' || fall.art === 'feld2-zwischen-spielen' || fall.art === 'feld1-zwischen-spielen' || fall.art === 'kein-spiel-laeuft') {
+    // je Feld: Spiele 1 und 2 beendet; auf dem dritten Platz läuft ein Spiel (mit langem Namen) oder das Feld steht zwischen den Spielen
+    jeFeld(t, 1).slice(0, 2).forEach((m, i) => { beendeGruppe(m, i) })
+    jeFeld(t, 2).slice(0, 2).forEach((m, i) => { beendeGruppe(m, i + 2) })
+    const f1Laeuft = fall.art === 'zwei-felder' || fall.art === 'feld2-zwischen-spielen'
+    const f2Laeuft = fall.art === 'zwei-felder' || fall.art === 'feld1-zwischen-spielen'
+    const sek1 = fall.art === 'zwei-felder' ? 300 : 350
+    if (f1Laeuft) { const [a, b] = fall.art === 'zwei-felder' ? [2, 1] : [1, 0]; laeuft(jeFeld(t, 1)[2], a, b, sek1, 10) }
+    if (f2Laeuft) { laeuft(jeFeld(t, 2)[2], 1, 0, 120, 11) }
+    setzeZeiten(t, { 1: f1Laeuft ? { platz: 2, vergangen: sek1 } : zwischen, 2: f2Laeuft ? { platz: 2, vergangen: 120 } : zwischen })
   } else if (fall.art === 'abgebrochen') {
-    gruppe().sort((x, y) => x.matchNumber - y.matchNumber).slice(0, 6).forEach((m, i) => beende(m, ...ergebnis(i), i))
+    gruppe().slice(0, 6).forEach((m, i) => { beendeGruppe(m, i) })
+    // aus der Cloud geladene Turniere tragen für offene Spiele `scheduled`
+    t.matches = t.matches.map((m) => (m.matchStatus === undefined ? { ...m, matchStatus: 'scheduled' } : m))
     setzeZeiten(t, { 1: { platz: 3, vergangen: 3600 }, 2: { platz: 3, vergangen: 3600 } })
-    Object.assign(t, { lifecycleStatus: 'cancelled' })
+    t.lifecycleStatus = 'cancelled'
   } else {
-    gruppe().sort((x, y) => x.matchNumber - y.matchNumber).forEach((m, i) => beende(m, ...ergebnis(i), i))
+    gruppe().forEach((m, i) => { beendeGruppe(m, i) })
     schliesseGruppenAb(t)
     t.groupCompletions = t.groupCompletions?.map((c) => ({ ...c, completedAt: ZEIT }))
     const [hf1, hf2] = halbfinaleVon(t)
-    beende(hf1, 2, 1, 20)
-    beende(hf2, 1, 0, 21)
+    beende(hf1, ...sieg(hf1, 2, 1), 20)
+    beende(hf2, ...sieg(hf2, 2, 1), 21)
     resolveBracketAfterPlayoffMatch(t)
     const drittes = t.matches.find((m) => m.finalType === 'thirdPlace')
     const finale = t.matches.find((m) => m.finalType === 'final')
     if (drittes === undefined || finale === undefined) { throw new Error('Finalrunde unvollständig') }
-    beende(drittes, 2, 0, 22)
-    beende(finale, 3, 2, 23)
-    setzeZeiten(t, { 1: { platz: 99, vergangen: 0 }, 2: { platz: 99, vergangen: 0 } })
-    Object.assign(t, { lifecycleStatus: 'finished', finishedAt: ZEIT })
+    beende(drittes, ...sieg(drittes, 2, 0), 22)
+    if (fall.art === 'abgeschlossen') {
+      beende(finale, ...sieg(finale, 3, 2), 23)
+      setzeZeiten(t, { 1: { platz: 99, vergangen: 0 }, 2: { platz: 99, vergangen: 0 } })
+      t.lifecycleStatus = 'finished'
+      t.finishedAt = ZEIT
+    } else {
+      // Feld 2 ist fertig (alle seine Spiele beendet), das Finale läuft auf Feld 1
+      laeuft(t.matches.find((m) => m.id === finale.id) as Match, ...sieg(finale, 1, 0), 300, 23)
+      setzeZeiten(t, { 1: { platz: jeFeld(t, 1).findIndex((m) => m.id === finale.id), vergangen: 300 }, 2: { platz: jeFeld(t, 2).length, vergangen: 0 } })
+    }
   }
   Object.assign(t, { createdAt: ZEIT, updatedAt: ZEIT, publishedAt: ZEIT, date: '@heute', startDate: '@heute' })
   return { turnier: t, kopien }
