@@ -88,25 +88,42 @@ async function editLocationOffline(page: Page, cup: ClonedCup, name: string, use
 }
 
 /**
- * Den wartenden SAVE_TOURNAMENT des Turniers in den Dead-Letter legen (wie nach MAX_RETRIES), mit dem Grund – und die App
- * danach beenden (ohne Netz, `about:blank` lädt nichts nach). Der nächste Seitenaufruf startet sie mit diesem Stand.
- * Sonst hielte die laufende App den Eintrag weiter in ihrer Warteschlange im Speicher und sendete ihn, sobald die Verbindung
- * zurück ist: der verworfene Ort stand dann am Server (Wackler verwerfen-konflikt:177, Traces Lauf 42420718980:
- * PATCH tournaments … version=eq.1 direkt nach setOffline(false)). Die echte App kennt diesen Doppelzustand nicht.
+ * Den wartenden SAVE_TOURNAMENT des Turniers in den Dead-Letter legen (wie nach MAX_RETRIES), mit dem Grund.
+ * Reihenfolge (Wackler hf-5g2, C-E2E-WACKLER-KONFLIKT-DOPPELTE-ZEILE): erst die App beenden (`about:blank`, ohne Netz lädt
+ * nichts nach), dann die Umschreibung als einmaliges Init-Skript vor dem nächsten App-Start einspielen. So schreibt keine
+ * noch laufende Seite den Eintrag zurück in die Warteschlange (sonst stand er beim Start zugleich wartend und abgelegt, wurde
+ * erneut gesendet, scheiterte am Konflikt und stand zweimal in der Liste). Die Marke in `sessionStorage` sorgt dafür, dass
+ * spätere Neuladen den Speicher nicht noch einmal umschreiben. Die echte App kennt diesen Doppelzustand nicht.
  */
 async function intoDeadLetter(page: Page, userId: string, tournamentId: string, reason: { conflict: boolean; lastError: string }): Promise<string> {
   const keys = queueKeys(userId);
-  const entryId = await page.evaluate(({ queueKey, failedKey, id, conflict, lastError }) => {
+  const item = await page.evaluate(({ queueKey, id }) => {
     const queued = JSON.parse(window.localStorage.getItem(queueKey) ?? '[]') as Array<{ id: string; type: string; payload: { id?: string } }>;
-    const item = queued.find((entry) => entry.type === 'SAVE_TOURNAMENT' && entry.payload.id === id);
-    if (!item) { throw new Error('kein wartender SAVE_TOURNAMENT'); }
-    const failed = { ...item, retryCount: 5, failedAt: Date.now(), lastError, ...(conflict ? { conflict: true } : {}) };
-    window.localStorage.setItem(queueKey, JSON.stringify(queued.filter((entry) => entry.id !== item.id)));
-    window.localStorage.setItem(failedKey, JSON.stringify([failed]));
-    return item.id;
-  }, { queueKey: keys.queue, failedKey: keys.failed, id: tournamentId, ...reason });
+    const found = queued.find((entry) => entry.type === 'SAVE_TOURNAMENT' && entry.payload.id === id);
+    if (!found) { throw new Error('kein wartender SAVE_TOURNAMENT'); }
+    return found;
+  }, { queueKey: keys.queue, id: tournamentId });
   await page.goto('about:blank');
-  return entryId;
+  const failed = { ...item, retryCount: 5, failedAt: Date.now(), lastError: reason.lastError, ...(reason.conflict ? { conflict: true } : {}) };
+  await page.context().addInitScript(({ queueKey, failedKey, entry, markKey }) => {
+    if (window.location.protocol === 'about:') { return; }
+    if (window.sessionStorage.getItem(markKey)) { return; }
+    window.sessionStorage.setItem(markKey, '1');
+    const queued = JSON.parse(window.localStorage.getItem(queueKey) ?? '[]') as Array<{ id: string }>;
+    window.localStorage.setItem(queueKey, JSON.stringify(queued.filter((q) => q.id !== entry.id)));
+    window.localStorage.setItem(failedKey, JSON.stringify([entry]));
+  }, { queueKey: keys.queue, failedKey: keys.failed, entry: failed, markKey: `e2e-dead-letter-${item.id}` });
+  return item.id;
+}
+
+/** Vorbedingung nach dem Neuladen: Warteschlange leer, genau ein abgelegter Eintrag mit der erwarteten ID. */
+async function expectOnlyDeadLetter(page: Page, userId: string, entryId: string): Promise<void> {
+  const keys = queueKeys(userId);
+  const state = await page.evaluate(({ queueKey, failedKey }) => ({
+    queue: (JSON.parse(window.localStorage.getItem(queueKey) ?? '[]') as Array<{ id: string }>).map((e) => e.id),
+    failed: (JSON.parse(window.localStorage.getItem(failedKey) ?? '[]') as Array<{ id: string }>).map((e) => e.id),
+  }), { queueKey: keys.queue, failedKey: keys.failed });
+  expect(state, 'Vorbedingung: Warteschlange leer, genau ein abgelegter Eintrag').toEqual({ queue: [], failed: [entryId] });
 }
 
 async function openSchedule(page: Page, cup: ClonedCup): Promise<void> {
@@ -151,6 +168,7 @@ test.describe('Verwerfen und Konflikt in der Liste gestörter Übertragungen (T2
       await openAdmin(maria.page, cup);
       await neuLaden(maria.page);
       await maria.page.waitForLoadState('networkidle');
+      await expectOnlyDeadLetter(maria.page, mariaId, entryId);
       expect((await localCopy(maria.page, cup.id))?.locationName, 'Regel Q: der Eintrag schützt die Kopie').toBe('Marias Halle');
 
       const syncStatus = maria.page.locator('[data-testid="sync-status"]');
@@ -205,6 +223,7 @@ test.describe('Verwerfen und Konflikt in der Liste gestörter Übertragungen (T2
       await openAdmin(olli.page, cup);
       await neuLaden(olli.page);
       await olli.page.waitForLoadState('networkidle');
+      await expectOnlyDeadLetter(olli.page, olliId, entryId);
       // Cockpit einmal mit Verbindung öffnen (ohne Neuladen danach): sein Code-Teil wird verzögert geladen und fehlte
       // später ohne Netz („Lade…“)
       await olli.page.goto(`/#/tournament/${cup.id}/live?matchId=${cup.matchId}`);
