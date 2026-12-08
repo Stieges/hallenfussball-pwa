@@ -28,16 +28,16 @@ describe('@AB-002 Der Aufbau folgt Breite und Drehung des Geräts [Regel]', () =
     expect(aufbauFuer({ breite: 1440, hoehe: 900, quer: true })).toEqual({ aufbau: 'laptop', start: offen });
   });
 
-  // BEFRISTET (Scheibe 3, Handy-Aufbau): Scheibe 1 hat keinen Handy-Aufbau; der Hinweis ersetzt ihn und zaehlt nicht als Erfuellung.
-  it.fails('@AB-002 Zeile 1 [Regel] Handy hoch 390 × 844: Handy-Aufbau (it.fails bis Scheibe 3, Handy-Aufbau)', () => {
+  // BEFRISTET (Scheibe 3, Handy-Aufbau; Befund C-ARBEITSPLATZ-HANDY-AUFBAU-FEHLT, Eintrag in BEFUNDE-HEUTIGER-CODE.md durch die Hauptsitzung): Scheibe 1 hat keinen Handy-Aufbau; der Hinweis ersetzt ihn und zaehlt nicht als Erfuellung.
+  it.fails('@AB-002 Zeile 1 [Regel] Handy hoch 390 × 844: Handy-Aufbau (it.fails bis Scheibe 3, Handy-Aufbau, C-ARBEITSPLATZ-HANDY-AUFBAU-FEHLT)', () => {
     expect(aufbauFuer({ breite: 390, hoehe: 844, quer: false }).aufbau).toBe('handy');
   });
 
-  it.fails('@AB-002 Zeile 2 [Regel] Handy hoch 360 × 640: Handy-Aufbau (it.fails bis Scheibe 3, Handy-Aufbau)', () => {
+  it.fails('@AB-002 Zeile 2 [Regel] Handy hoch 360 × 640: Handy-Aufbau (it.fails bis Scheibe 3, Handy-Aufbau, C-ARBEITSPLATZ-HANDY-AUFBAU-FEHLT)', () => {
     expect(aufbauFuer({ breite: 360, hoehe: 640, quer: false }).aufbau).toBe('handy');
   });
 
-  it.fails('@AB-002 Zeile 3 [Regel] Tablet hoch 768 × 1024: Handy-Aufbau (it.fails bis Scheibe 3, Handy-Aufbau)', () => {
+  it.fails('@AB-002 Zeile 3 [Regel] Tablet hoch 768 × 1024: Handy-Aufbau (it.fails bis Scheibe 3, Handy-Aufbau, C-ARBEITSPLATZ-HANDY-AUFBAU-FEHLT)', () => {
     expect(aufbauFuer({ breite: 768, hoehe: 1024, quer: false }).aufbau).toBe('handy');
   });
 });

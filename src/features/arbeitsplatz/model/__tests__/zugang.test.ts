@@ -65,7 +65,7 @@ describe('@AB-067 Wer die Seite öffnen darf, hängt von Rolle und Lage ab, und 
 describe('@AB-051 Zeile 3 (befristet ausgesetzt bis zur Betrachter-Scheibe) [Regel]', () => {
   // Zeile 3: "Olli hat nur das Recht, Ergebnisse anzusehen": das Cockpit nur zum Lesen. In Scheibe 1 gilt für einen Betrachter
   // "kein Recht" (@AB-067 Zeile 8); der Test wird mit der Betrachter-Scheibe grün (Record, Abschnitt Geparkt: Verantwortlich Daniel).
-  it.fails('@AB-051 Zeile 3 [Regel] Betrachter mit Ansehen-Recht sieht das Cockpit zum Lesen (it.fails bis Betrachter-Scheibe, Record @AB-051 "befristet ausgesetzt")', () => {
+  it.fails('@AB-051 Zeile 3 [Regel] Betrachter mit Ansehen-Recht sieht das Cockpit zum Lesen (it.fails bis Betrachter-Scheibe, Record @AB-051 "befristet ausgesetzt", C-ARBEITSPLATZ-BETRACHTER-SCHEIBE)', () => {
     expect(zugang({ rolle: 'betrachter', laedt: false, unbekannt: false, turnierZustand: 'laeuft' })).toBe('lesen');
   });
 });
