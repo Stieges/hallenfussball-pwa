@@ -82,27 +82,21 @@ describe('@SL-263 Rückfall und Mischfälle: nur gleichartige Zeiten werden verg
   });
 });
 
+/** Z. 2 (pausiert) und Z. 4 (Turnierleitung) stehen in `useFolgespielAmFeld.regelD.test.ts`: dort liegen ihre eigenen Eingaben (Status „pausiert“, Anpfiff laut Kopie). */
 describe('@SL-258 Zusatz „Spiel fortsetzen“ nach dem Anpfiff eines später angepfiffenen Spiels (Taste in der App)', () => {
-  const spaeter = (laeuft: boolean): FeldSpiel => spiel('m12', laeuft, { server: 3_000, engine: 3_000 });
-
-  it('[App] @SL-258 Z. 1 Spiel 12 läuft, Toms Gerät: nicht angeboten', () => {
-    expect(angeboten(ELF, [spaeter(true)])).toBe(false);
+  it('[App] @SL-258 Z. 1 Spiel 12 läuft (Anpfiff laut Server nach Spiel 11), Toms Gerät: nicht angeboten', () => {
+    expect(angeboten(ELF, [spiel('m12', true, { server: 3_000 })])).toBe(false);
   });
 
-  it('[App] @SL-258 Z. 2 Spiel 12 ist pausiert, Toms Gerät: nicht angeboten', () => {
-    expect(angeboten(ELF, [spaeter(true)])).toBe(false);
+  it('[App] @SL-258 Z. 3 Spiel 12 ist nach Spiel 11 angepfiffen und schon beendet (Engine-Zeiten), Toms Gerät: nicht angeboten', () => {
+    expect(angeboten(spiel('m11', false, { engine: 2_000 }), [spiel('m12', false, { engine: 3_000 })])).toBe(false);
   });
 
-  it('[App] @SL-258 Z. 3 Spiel 12 ist nach Spiel 11 angepfiffen und schon beendet, Toms Gerät: nicht angeboten', () => {
-    expect(angeboten(ELF, [spaeter(false)])).toBe(false);
-  });
-
-  it('[App] @SL-258 Z. 4 Spiel 12 läuft, Gerät der Turnierleitung: nicht angeboten', () => {
-    expect(fortsetzenMoeglich(BEENDET, { kannSteuern: true, endstandSteht: true, folgespielAmFeld: folgespielAmFeld(ELF, [spaeter(true)]) })).toBe(false);
-  });
-
-  it('[App] @SL-258 Z. 5 Spiel 12 ist nach Spiel 11 angepfiffen und schon beendet, Helfer-Gerät: nicht angeboten', () => {
-    expect(fortsetzenMoeglich(BEENDET, { kannSteuern: false, endstandSteht: true, folgespielAmFeld: folgespielAmFeld(ELF, [spaeter(false)]) })).toBe(false);
+  it('[App] @SL-258 Z. 5 Spiel 12 ist nach Spiel 11 angepfiffen und schon beendet, Helfer-Gerät: Regel D sperrt, auch wenn das Gerät steuern dürfte; ohne Steuerrecht entfällt die Taste ohnehin', () => {
+    const beendet = spiel('m12', false, { server: 3_000 });
+    expect(folgespielAmFeld(ELF, [beendet])).toBe(true);
+    expect(fortsetzenMoeglich(BEENDET, { kannSteuern: true, endstandSteht: true, folgespielAmFeld: folgespielAmFeld(ELF, [beendet]) })).toBe(false);
+    expect(fortsetzenMoeglich(BEENDET, { kannSteuern: false, endstandSteht: true, folgespielAmFeld: folgespielAmFeld(ELF, [beendet]) })).toBe(false);
   });
 });
 

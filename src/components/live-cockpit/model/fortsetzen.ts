@@ -58,7 +58,9 @@ function spaeterAngepfiffen(dieses: FeldSpiel, andere: FeldSpiel): boolean | nul
  * Steht auf dem Feld ein anderes, nicht ausgefallenes Spiel im Weg? Ja, wenn es SPÄTER angepfiffen wurde als dieses (läuft, ruht oder
  * ist beendet). Ein früher angepfiffenes Spiel sperrt nie, auch wenn es noch läuft („hängend“). Rückfall, wenn sich die Anpfiffe nicht
  * gleichartig vergleichen lassen (einer unbekannt oder Mischfall): es sperrt, wenn das andere Spiel läuft oder pausiert (sicher: der Server
- * parkt ein falsches Fortsetzen in der Klärungsliste, @SL-146, @ZM-180). Kein Folgespiel: ein noch nicht angepfiffenes, ein gewertetes
+ * parkt ein falsches Fortsetzen in der Klärungsliste, @SL-146, @ZM-180).
+ * Mischfall ausdrücklich so gewollt (Plan N5): X nur mit Engine-Zeit, Y nur mit Server-Zeit, Y beendet → keine gleichartigen Zeiten, Y läuft nicht → die Taste
+ * bleibt; kennt der Server beide Zeiten, parkt er das Fortsetzen mit `FOLLOW_MATCH_STARTED` in der Klärungsliste. Das ist kein Fehler. Kein Folgespiel: ein noch nicht angepfiffenes, ein gewertetes
  * oder direkt eingetragenes Spiel (kein Anpfiff), ein ausgefallenes, ein anderes Feld.
  */
 export function folgespielAmFeld(dieses: FeldSpiel, andere: readonly FeldSpiel[]): boolean {

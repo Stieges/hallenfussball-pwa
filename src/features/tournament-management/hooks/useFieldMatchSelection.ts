@@ -10,7 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { GeneratedSchedule, ScheduledMatch } from '../../../core/generators';
 import type { LiveMatch } from '../../../components/live-cockpit/types';
-import { istAngepfiffen } from '../../../core/models/feldAnpfiff';
+import { istAngepfiffen, laeuftOderRuht } from '../../../core/models/feldAnpfiff';
 import { matchesOfFieldInPlayOrder } from '../utils/fieldMatchOrder';
 import { nextCandidateOf, openMatchesInPlayOrder, type NextCandidate, type NextSource } from '../../../core/models/nextMatch';
 import type { Match } from '../../../types/tournament';
@@ -139,22 +139,25 @@ export function useFieldMatchSelection(p: FieldMatchSelectionParams): FieldMatch
 
   // „Nächstes“ zeigt nie ein angepfiffenes Spiel (@SL-259, @SL-162): läuft oder ruht es (Engine oder Turnierkopie), ist es nicht mehr „nächstes“; beendete sind schon ausgenommen.
   // Eine Liste für die Karte „Nächstes“ und für „Nächstes Spiel“ (`ladeNaechstes`), sonst zeigt die Karte ein anderes Spiel, als die Taste lädt (C-ZWEI-TASTEN-WEITER).
-  const folgende = useMemo(() => offeneImFeld(currentMatchData?.id).filter((m) => !istAngepfiffen({
-    liveStatus: liveMatches.get(m.id)?.status, kopieStatus: kandidaten.find((k) => k.id === m.id)?.matchStatus,
-  })), [kandidaten, feld, currentMatchData?.id, liveMatches]); // eslint-disable-line react-hooks/exhaustive-deps
+  const quellenOf = useCallback((id: string) => ({ liveStatus: liveMatches.get(id)?.status, kopieStatus: kandidaten.find((k) => k.id === id)?.matchStatus }), [liveMatches, kandidaten]);
+  const folgende = useMemo(() => offeneImFeld(currentMatchData?.id).filter((m) => !istAngepfiffen(quellenOf(m.id))),
+    [kandidaten, feld, currentMatchData?.id, quellenOf]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const ladeNaechstes = useCallback(() => {
     quittiere(); // das abgepfiffene Spiel kommt nicht zurück (@SL-162)
     const naechstes = folgende[0];
     if (naechstes) { setSelectedMatchId(naechstes.id); return; }
-    const erstes = openMatchesInPlayOrder(kandidaten.filter((k) => k.id !== currentMatchData?.id)).find((k) => k.field !== feld)?.geplant;
+    // Läuft oder ruht auf dem eigenen Feld noch ein Spiel (von einem anderen Gerät angepfiffen, oder hängend), bleibt das Gerät auf dem Feld und zeigt es (S2 des Reviews)
+    if (fieldMatches.some((m) => m.id !== currentMatchData?.id && laeuftOderRuht(quellenOf(m.id)))) { setSelectedMatchId(null); return; }
+    // Feldwechsel nur zu einem Spiel, das noch nicht angepfiffen ist
+    const erstes = openMatchesInPlayOrder(kandidaten.filter((k) => k.id !== currentMatchData?.id && !istAngepfiffen(quellenOf(k.id)))).find((k) => k.field !== feld)?.geplant;
     if (erstes && erstes.field !== feld) {
       schreibeFeld(erstes.field);
       setSelectedMatchId(erstes.id);
     } else {
       setSelectedMatchId(null);
     }
-  }, [folgende, currentMatchData, kandidaten, feld, schreibeFeld, quittiere]);
+  }, [folgende, fieldMatches, currentMatchData, kandidaten, feld, schreibeFeld, quittiere, quellenOf]);
 
   return { feld, setFeld, fieldMatches, currentMatchData, folgende, waehleSpiel: setSelectedMatchId, ladeNaechstes, endstandPause, gehaltenId };
 }
