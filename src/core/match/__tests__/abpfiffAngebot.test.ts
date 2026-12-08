@@ -72,7 +72,7 @@ describe('@AP-015 Rückgängig nach dem Beenden (Regel „angeboten?“, alle ze
     expect(abpfiffRueckgaengigAngebot(lage({ sekunden: 20, folgespiel: 'selbesFeldAngepfiffen' }))).toEqual({ angeboten: false, weg: null });
   });
 
-  it('@AP-015 Zeile 8: 20 s, von Hand, auf Feld 2 angepfiffen, Olli -> bleibt erreichbar, das Fenster gehört zu seinem Feld', () => {
+  it('@AP-015 Zeile 9: 20 s, von Hand, auf Feld 2 angepfiffen, Olli -> bleibt erreichbar, das Fenster gehört zu seinem Feld', () => {
     expect(abpfiffRueckgaengigAngebot(lage({ sekunden: 20, folgespiel: 'feld2Angepfiffen' }))).toEqual({ angeboten: true, restzeitEinstellen: false });
   });
 

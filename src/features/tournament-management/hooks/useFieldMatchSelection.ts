@@ -149,15 +149,17 @@ export function useFieldMatchSelection(p: FieldMatchSelectionParams): FieldMatch
     if (naechstes) { setSelectedMatchId(naechstes.id); return; }
     // Läuft oder ruht auf dem eigenen Feld noch ein Spiel (von einem anderen Gerät angepfiffen, oder hängend), bleibt das Gerät auf dem Feld und zeigt es (S2 des Reviews)
     if (fieldMatches.some((m) => m.id !== currentMatchData?.id && laeuftOderRuht(quellenOf(m.id)))) { setSelectedMatchId(null); return; }
-    // Feldwechsel nur zu einem Spiel, das noch nicht angepfiffen ist
+    // Feldwechsel zum ersten offenen, nicht angepfiffenen Spiel eines anderen Felds. Dieselbe Regel wie auf dem eigenen Feld (M3 des Reviews): läuft oder ruht
+    // auf dem Zielfeld schon ein Spiel, zeigt das Cockpit dieses (keine Auswahl) – nie das wartende Spiel daneben zum Anpfiff (C-ANPFIFF-NEBEN-LAUFENDEM-SPIEL).
     const erstes = openMatchesInPlayOrder(kandidaten.filter((k) => k.id !== currentMatchData?.id && !istAngepfiffen(quellenOf(k.id)))).find((k) => k.field !== feld)?.geplant;
     if (erstes && erstes.field !== feld) {
       schreibeFeld(erstes.field);
-      setSelectedMatchId(erstes.id);
+      const zielLaeuft = schedule.allMatches.some((m) => m.field === erstes.field && laeuftOderRuht(quellenOf(m.id)));
+      setSelectedMatchId(zielLaeuft ? null : erstes.id);
     } else {
       setSelectedMatchId(null);
     }
-  }, [folgende, fieldMatches, currentMatchData, kandidaten, feld, schreibeFeld, quittiere, quellenOf]);
+  }, [folgende, fieldMatches, currentMatchData, kandidaten, feld, schedule.allMatches, schreibeFeld, quittiere, quellenOf]);
 
   return { feld, setFeld, fieldMatches, currentMatchData, folgende, waehleSpiel: setSelectedMatchId, ladeNaechstes, endstandPause, gehaltenId };
 }

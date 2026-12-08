@@ -324,11 +324,19 @@ describe('ManagementTab – Regel D und „Nächstes“ (@SL-263, @SL-162)', () 
     expect(zeigt()).toBe('m12');
   });
 
-  it('[App] @SL-162 Zusatz: der Feldwechsel nimmt kein angepfiffenes Spiel: auf Feld 2 läuft Spiel 22, Spiel 23 wartet: „Nächstes Spiel“ lädt Spiel 23', () => {
+  it('[App] @SL-162 Zusatz: Feldwechsel mit laufendem Spiel auf dem Zielfeld: auf Feld 2 läuft Spiel 22, Spiel 23 wartet: „Nächstes Spiel“ zeigt das laufende Spiel 22, nicht Spiel 23 zum Anpfiff', () => {
     const plan = { ...schedule, allMatches: [spiel('m11', 11, true), { ...spiel('m22', 22, false), field: 2 }, { ...spiel('m23', 23, false), field: 2 }] } as unknown as GeneratedSchedule;
     mockLiveMatches = new Map(mockLiveMatches).set('m22', { id: 'm22', status: 'RUNNING' } as unknown as LiveMatch).set('m23', { id: 'm23', status: 'NOT_STARTED' } as unknown as LiveMatch);
     zeige(5_000, undefined, { plan, turnier: { ...tournament, numberOfFields: 2 }, engineSpiele: { m22: anpfiff(vor(1_000)) } });
     act(() => { fireEvent.click(screen.getByTestId('weiter')); });
-    expect(zeigt()).toBe('m23');
+    expect(zeigt()).toBe('m22');
+  });
+
+  it('[App] @SL-162 Zusatz: Feldwechsel ohne laufendes Spiel auf dem Zielfeld: auf Feld 2 wartet nur Spiel 22: „Nächstes Spiel“ lädt Spiel 22', () => {
+    const plan = { ...schedule, allMatches: [spiel('m11', 11, true), { ...spiel('m22', 22, false), field: 2 }] } as unknown as GeneratedSchedule;
+    mockLiveMatches = new Map(mockLiveMatches).set('m22', { id: 'm22', status: 'NOT_STARTED' } as unknown as LiveMatch);
+    zeige(5_000, undefined, { plan, turnier: { ...tournament, numberOfFields: 2 } });
+    act(() => { fireEvent.click(screen.getByTestId('weiter')); });
+    expect(zeigt()).toBe('m22');
   });
 });
