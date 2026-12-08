@@ -1796,7 +1796,10 @@
       "nachspiel": "{{line}} · Abschnitt {{section}}, {{minute}}",
       "geraet": "Gerät {{time}}",
       "fortsetzenZuSpaet": "‚Spiel fortsetzen‘ kam zu spät an",
-      "fortsetzenFolgespiel": "‚Spiel fortsetzen‘ zu spät: Feld schon belegt"
+      "fortsetzenFolgespiel": "Spiel fortsetzen kam an, als auf Feld {{field}} schon Spiel {{number}} angepfiffen war",
+      "fortsetzenFolgespielOhneNummer": "Spiel fortsetzen kam an, als auf Feld {{field}} schon ein späteres Spiel angepfiffen war",
+      "fortsetzenFolgespielOhneFeld": "Spiel fortsetzen kam an, als auf dem Feld schon Spiel {{number}} angepfiffen war",
+      "fortsetzenFolgespielOhneAngaben": "Spiel fortsetzen kam an, als auf dem Feld schon ein späteres Spiel angepfiffen war"
     },
     "aufklappen": "Einträge zeigen",
     "zuklappen": "Einträge ausblenden",

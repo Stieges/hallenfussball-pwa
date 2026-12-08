@@ -17,7 +17,8 @@ import type { MatchReview } from '../../core/match/review/matchReviewTypes';
 import { buildReviewCases, buildReviewNotices, type ReviewCase } from '../../core/match/review/reviewCases';
 import type { ReviewDecision } from '../../core/match/review/reviewDecision';
 import { ReviewCaseCard } from './ReviewCaseCard';
-import { decisionLine, matchLine, noticeText, outcomeText, type MinutenRegelnOf, type OutboxTone } from './reviewTexts';
+import { decisionLine, matchLine, noticeText, outcomeText, type MatchNumberOf, type MinutenRegelnOf, type OutboxTone } from './reviewTexts';
+import { ensureMatchNumbers } from '../../core/models/matchNumbers';
 import { minutenRegelnOf } from '../../core/view/tournamentView';
 import { useLooseT } from './useLooseT';
 import { useReviewDecision } from './useReviewDecision';
@@ -70,6 +71,13 @@ export function KlaerungslisteDialog({ isOpen, onClose, tournament, reviews, ref
     return match === undefined ? null : minutenRegelnOf(match, tournament);
   }, [tournament]);
 
+  // Spielnummer des Folgespiels (@SL-265 Z. 4): dieselbe Zählung wie im Spielplan
+  const numberById = useMemo(
+    () => new Map(ensureMatchNumbers(tournament.matches).map((m) => [m.id.toLowerCase(), m.matchNumber ?? null] as const)),
+    [tournament.matches],
+  );
+  const matchNumberOf = useCallback<MatchNumberOf>((matchId) => numberById.get(matchId.toLowerCase()) ?? null, [numberById]);
+
   const basisFor = (reviewCase: ReviewCase) => {
     const entry = api.entryFor(reviewCase.matchId);
     const state = api.stateFor(reviewCase.matchId);
@@ -99,6 +107,7 @@ export function KlaerungslisteDialog({ isOpen, onClose, tournament, reviews, ref
             reviewCase={reviewCase}
             teamName={teamName}
             regelnOf={regelnOf}
+            matchNumberOf={matchNumberOf}
             basis={basisFor(reviewCase)}
             now={api.serverNow}
             busy={busyCase !== null}
@@ -124,7 +133,7 @@ export function KlaerungslisteDialog({ isOpen, onClose, tournament, reviews, ref
             <ul style={list}>
               {decided.map((review) => (
                 <li key={review.eventId} style={small} data-testid={`klaerung-verlauf-${review.eventId}`}>
-                  {decisionLine(t, review, teamName, regelnOf)}
+                  {decisionLine(t, review, teamName, regelnOf, matchNumberOf)}
                   {matchLine(t, review.matchNumber, null) && <span> · {matchLine(t, review.matchNumber, null)}</span>}
                 </li>
               ))}
