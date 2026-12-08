@@ -12,9 +12,13 @@ import { assertWholeTournament } from './listEntryGuard';
 import { supabase, isSupabaseConfigured } from '../../lib/supabase';
 import { ITournamentRepository } from './ITournamentRepository';
 import { Tournament, MatchUpdate } from '../models/types';
-import { CloudReadAbortedError, OptimisticLockError, TeamStillReferencedError, TournamentGoneError, RepositoryError, AuthenticationError, UnreadableResponseError, isAbortError, isScheduleTimeRejected, toOriginImmutableError } from '../errors';
+import { CloudReadAbortedError, OptimisticLockError, TournamentGoneError, RepositoryError, AuthenticationError, UnreadableResponseError, isAbortError, isScheduleTimeRejected, toOriginImmutableError } from '../errors';
+import { buildSaveTournamentPlan, type SaveTournamentPlan } from './saveTournamentPlan';
 import { notifyMatchesProtected } from '../services/matchProtectionNotices';
 import type { Database } from '../../types/supabase';
+
+type TournamentInsert = Database['public']['Tables']['tournaments']['Insert'];
+type TeamInsert = Database['public']['Tables']['teams']['Insert'];
 import type { BracketLogEntry } from '../../types/tournament';
 import { writePlacementsToPlayOutToCloud } from './standingDecisionsCloud';
 import {
@@ -284,118 +288,36 @@ export class SupabaseRepository implements ITournamentRepository {
       user.id
     );
 
-    // =========================================================================================
-    // A6 (.superpowers/sdd/2026-09-25-oktober-fundament-helfer/task-A6-brief.md, C-K6; Fixrunde 1,
-    // task-A6-review.md I1/I2, Ruling AN): find PROTECTED matches -- missing from the local
-    // tournament (stale device, a regenerated schedule, ...) but already having match_events, or
-    // a match_status other than 'scheduled'/NULL -- BEFORE any write happens.
-    //
-    // I1: this must run before the tournament row, teams, AND matches are touched. The earlier
-    // version (Fixrunde 0) ran this check only inside step 3 (matches), AFTER step 2 had already
-    // deleted teams missing from the local state. If a protected match's own team was ALSO
-    // missing locally, that team was deleted before the match-level check ever ran -- the match
-    // row itself survived, but `matches.team_a_id`/`team_b_id` (ON DELETE SET NULL, baseline
-    // :1485/:1489) were wiped by the team deletion anyway, silently losing the pairing (and, via
-    // `match_events.team_id`/`team_players`, the scorer attribution) despite the match "surviving".
-    // Fix: compute `protectedTeamIds` here too and exclude them from `teamsToDelete` below.
-    //
-    // I2 (Ruling AN): a protected match no longer makes save() THROW. `save()` completes the
-    // rest of the tournament normally; only the protected match(es) are excluded from
-    // `matchesToDelete`. The caller (MutationQueue) sees this SAVE_TOURNAMENT mutation as a
-    // SUCCESS -- throwing here would count as a failed attempt and, after MAX_RETRIES, dead-letter
-    // the mutation, permanently blocking every later save of this tournament (the queue is FIFO
-    // and keeps re-trying the SAME stale payload). The caller instead learns about the kept
-    // match(es) via `notifyMatchesProtected()` (see `core/services/matchProtectionNotices.ts` for
-    // why this needs its own channel instead of a return value or thrown error) once the save
-    // actually succeeds, below.
-    const { data: existingMatches, error: existingMatchesError } = await getSupabase()
-      .from('matches')
-      .select('id, match_status, match_number, team_a_id, team_b_id')
-      .eq('tournament_id', tournament.id);
+    // Weg 3 (@FU-140): Plan aus Endstand und Serverstand (nur Lesen), geteilt von beiden Schreibwegen (`saveTournamentPlan.ts`).
+    // Geschützte Spiele (A6, I1, I2/Ruling AN) und Namenskollisionen (@FU-086) sind dort bestimmt, bevor irgendetwas geschrieben wird.
+    const plan = await buildSaveTournamentPlan(getSupabase(), tournament.id, { teamRows, matchRows });
 
-    if (existingMatchesError) {
-      console.error('Failed to read existing matches:', existingMatchesError);
-      throw new RepositoryError('saveMatches', existingMatchesError.message, existingMatchesError);
-    }
+    const reachedVersion = await this.saveTournamentLegacy(tournament, options, { tournamentRow, teamRows }, plan);
 
-    const existingMatchIds = new Set((existingMatches ?? []).map((m) => m.id));
-    const newMatchIds = new Set(matchRows.map((m) => m.id));
-    const candidateMatchesToDelete = [...existingMatchIds].filter((id) => !newMatchIds.has(id));
-
-    const matchNumberById = new Map(
-      (existingMatches ?? []).map((m) => [m.id, m.match_number] as const)
-    );
-    let blockedMatchIds: string[] = [];
-    const protectedTeamIds = new Set<string>();
-
-    if (candidateMatchesToDelete.length > 0) {
-      const matchStatusById = new Map(
-        (existingMatches ?? []).map((m) => [m.id, m.match_status] as const)
-      );
-      const matchTeamsById = new Map(
-        (existingMatches ?? []).map((m) => [m.id, [m.team_a_id, m.team_b_id] as const])
-      );
-
-      const { data: eventRows, error: eventsError } = await getSupabase()
-        .from('match_events')
-        .select('match_id')
-        .in('match_id', candidateMatchesToDelete);
-
-      if (eventsError) {
-        console.error('Failed to check match_events before deleting matches:', eventsError);
-        throw new RepositoryError('saveMatches', eventsError.message, eventsError);
-      }
-
-      const matchIdsWithEvents = new Set((eventRows ?? []).map((e) => e.match_id));
-      blockedMatchIds = candidateMatchesToDelete.filter((id) => {
-        const status = matchStatusById.get(id);
-        const isScheduledOrNull = status === 'scheduled' || status === null || status === undefined;
-        return matchIdsWithEvents.has(id) || !isScheduledOrNull;
+    // A6 (I2, Ruling AN): the save succeeded in full -- if any match was kept instead of deleted,
+    // tell whoever is listening (see core/services/matchProtectionNotices.ts for why this can't
+    // be the return value or a thrown error).
+    if (plan.blockedMatchIds.length > 0) {
+      notifyMatchesProtected({
+        tournamentId: tournament.id,
+        matches: plan.blockedMatchIds.map((id) => ({ id, matchNumber: plan.matchNumberById.get(id) ?? null })),
       });
-
-      for (const id of blockedMatchIds) {
-        const [teamAId, teamBId] = matchTeamsById.get(id) ?? [null, null];
-        if (teamAId) { protectedTeamIds.add(teamAId); }
-        if (teamBId) { protectedTeamIds.add(teamBId); }
-      }
     }
+    return reachedVersion;
+  }
 
-    const matchesToDelete = candidateMatchesToDelete.filter((id) => !blockedMatchIds.includes(id));
-
-    const { data: existingTeams, error: existingTeamsError } = await getSupabase()
-      .from('teams')
-      .select('id, name')
-      .eq('tournament_id', tournament.id);
-
-    if (existingTeamsError) {
-      console.error('Failed to read existing teams:', existingTeamsError);
-      throw new RepositoryError('saveTeams', existingTeamsError.message, existingTeamsError);
-    }
-
-    const newTeamIds = new Set(teamRows.map((t) => t.id));
-    const teamsToDelete = (existingTeams ?? [])
-      .map((t) => t.id)
-      .filter((id) => !newTeamIds.has(id) && !protectedTeamIds.has(id));
-
-    // A-05 Fixrunde 1 (@FU-086): Zeigt ein zu speicherndes Spiel noch auf ein Team, das gelöscht würde, setzt
-    // ON DELETE SET NULL die Seite leer, und matches_slot_*_present lehnt mit 23514 ab -- NACH halb
-    // geschriebenem Stand. Der Zustand ist ein Fehler des Aufrufers (Spiele passen nicht zu den Teams):
-    // laut abbrechen, bevor irgendetwas geschrieben wird. TeamStillReferencedError ist nicht transient
-    // (isTransientMutationError), die Warteschlange zählt ihn als Fehlversuch und legt den Eintrag nach
-    // MAX_RETRIES im Dead-Letter ab, statt ihn endlos zu wiederholen.
-    {
-      const doomed = new Set(teamsToDelete);
-      const stillReferenced = matchRows.find(
-        (m) => doomed.has(m.team_a_id ?? '') || doomed.has(m.team_b_id ?? '')
-      );
-      if (stillReferenced) {
-        throw new TeamStillReferencedError(stillReferenced.id ?? '');
-      }
-    }
-
-    // Start transaction-like operation
-    // Note: Supabase doesn't support true transactions in the client,
-    // but we can use RPC for atomic operations if needed
+  /**
+   * Der alte Schreibweg (mehrere Anfragen nacheinander, Version zuerst) – Rückfall, wenn `save_tournament` am Server fehlt oder
+   * das Speichern ohne Version läuft (Weg 3, Plan 3.4). Wörtlich der bisherige Ablauf; der Plan kommt von außen.
+   */
+  private async saveTournamentLegacy(
+    tournament: Tournament,
+    options: { mustExist?: boolean },
+    rows: { tournamentRow: TournamentInsert; teamRows: TeamInsert[] },
+    plan: SaveTournamentPlan,
+  ): Promise<number> {
+    const { tournamentRow, teamRows } = rows;
+    const { teamsToDelete, matchesToDelete, collidingTeams, newMatchRows, existingMatchRows } = plan;
 
     // 1. Persist Tournament (with Optimistic Locking)
     let saveError = null;
@@ -471,11 +393,6 @@ export class SupabaseRepository implements ITournamentRepository {
     // UNIQUE(tournament_id, name) würde mit 23505 ablehnen und die SAVE_TOURNAMENT-Mutation dauerhaft
     // blockieren. Deshalb NUR diese Teams vorher umbenennen (Name + „ ~“ + ID-Anfang); gelöscht werden
     // sie wie bisher in Schritt 4. Zähl-Prüfung wie R5-H1: 0 Zeilen (RLS) scheitert laut.
-    const incomingNames = new Set(teamRows.map((t) => t.name));
-    const deleteIds = new Set(teamsToDelete);
-    const collidingTeams = (existingTeams ?? []).filter(
-      (t) => deleteIds.has(t.id) && typeof t.name === 'string' && incomingNames.has(t.name)
-    );
     for (const team of collidingTeams) {
       const { data: renamed, error: renameError } = await getSupabase()
         .from('teams')
@@ -531,13 +448,6 @@ export class SupabaseRepository implements ITournamentRepository {
     // match state in the cloud. A NEW match has no live state yet, so it is still fully inserted;
     // an EXISTING match is updated with ONLY the schedule columns via
     // `mapMatchToScheduleUpdate` -- never the live/result ones.
-    const newMatchRows = matchRows.filter(
-      (m) => typeof m.id !== 'string' || !existingMatchIds.has(m.id)
-    );
-    const existingMatchRows = matchRows.filter(
-      (m): m is typeof m & { id: string } => typeof m.id === 'string' && existingMatchIds.has(m.id)
-    );
-
     if (newMatchRows.length > 0) {
       // A-36a: origin_a/b (Migration 20261026_001) fehlen in supabase.ts bis zur Regeneration -- Hochcast per Zuweisung.
       const insertRows: Database['public']['Tables']['matches']['Insert'][] = newMatchRows;
@@ -553,9 +463,7 @@ export class SupabaseRepository implements ITournamentRepository {
     }
 
     if (existingMatchRows.length > 0) {
-      const matchTeamsByIdForUpdate = new Map(
-        (existingMatches ?? []).map((m) => [m.id, { team_a_id: m.team_a_id, team_b_id: m.team_b_id }] as const)
-      );
+      const matchTeamsByIdForUpdate = plan.matchTeamsById;
       // A2 Fixrunde 1 (I3, .superpowers/sdd/2026-09-25-oktober-fundament-helfer/task-A2-review.md):
       // the review's OWN suggested fix -- a single batch `upsert()` with only the schedule
       // columns -- turned out to be UNSAFE, not just "geht nicht direkt" for NOT-NULL reasons.
@@ -647,15 +555,6 @@ export class SupabaseRepository implements ITournamentRepository {
       }
     }
 
-    // A6 (I2, Ruling AN): the save succeeded in full -- if any match was kept instead of deleted,
-    // tell whoever is listening (see core/services/matchProtectionNotices.ts for why this can't
-    // be the return value or a thrown error).
-    if (blockedMatchIds.length > 0) {
-      notifyMatchesProtected({
-        tournamentId: tournament.id,
-        matches: blockedMatchIds.map((id) => ({ id, matchNumber: matchNumberById.get(id) ?? null })),
-      });
-    }
     return reachedVersion;
   }
 
