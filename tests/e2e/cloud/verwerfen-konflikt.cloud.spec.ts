@@ -94,6 +94,10 @@ async function editLocationOffline(page: Page, cup: ClonedCup, name: string, use
  * noch laufende Seite den Eintrag zurück in die Warteschlange (sonst stand er beim Start zugleich wartend und abgelegt, wurde
  * erneut gesendet, scheiterte am Konflikt und stand zweimal in der Liste). Die Marke in `sessionStorage` sorgt dafür, dass
  * spätere Neuladen den Speicher nicht noch einmal umschreiben. Die echte App kennt diesen Doppelzustand nicht.
+ * Frühere Fassung desselben Fehlers (Wackler verwerfen-konflikt:177, Traces Lauf 42420718980): PATCH tournaments …
+ * version=eq.1 direkt nach setOffline(false), weil die laufende App den Eintrag noch in ihrer Warteschlange hielt.
+ * Achtung: Das Init-Skript hängt am ganzen Kontext (`context.addInitScript`); öffnete der Test eine zweite Seite im selben
+ * Kontext, würde auch sie den Speicher einmal umschreiben (eigene sessionStorage-Marke je Tab). Diese Spec nutzt eine Seite.
  */
 async function intoDeadLetter(page: Page, userId: string, tournamentId: string, reason: { conflict: boolean; lastError: string }): Promise<string> {
   const keys = queueKeys(userId);
@@ -224,6 +228,7 @@ test.describe('Verwerfen und Konflikt in der Liste gestörter Übertragungen (T2
       await neuLaden(olli.page);
       await olli.page.waitForLoadState('networkidle');
       await expectOnlyDeadLetter(olli.page, olliId, entryId);
+      expect((await cupRow(cup.id)).location_name, 'nichts ging zum Server (auch kein erneuter Versand nach dem Start)').toBe(serverOrt);
       // Cockpit einmal mit Verbindung öffnen (ohne Neuladen danach): sein Code-Teil wird verzögert geladen und fehlte
       // später ohne Netz („Lade…“)
       await olli.page.goto(`/#/tournament/${cup.id}/live?matchId=${cup.matchId}`);

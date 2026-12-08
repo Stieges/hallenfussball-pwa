@@ -308,7 +308,7 @@ npx playwright test flows/new-feature
 
 - CSS-Klassen als Selektoren
 - Hardcoded Timeouts (außer bei Keyboard-Events)
-- `addInitScript` für localStorage (unreliable in CI)
+- `addInitScript` für localStorage ohne Einmal-Marke (läuft bei jeder Navigation und überschreibt den Speicher erneut; mit Marke in `sessionStorage` und vor dem App-Start ist es zulässig, Beispiel `intoDeadLetter` in `cloud/verwerfen-konflikt.cloud.spec.ts`)
 - Mehrere Tests in einem `test()`-Block
 - Tests ohne Assertions
 
