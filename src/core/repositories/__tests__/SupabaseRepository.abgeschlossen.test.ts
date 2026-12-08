@@ -45,7 +45,9 @@ const hoisted = vi.hoisted(() => {
     }
     throw new Error(`unerwartete Tabelle im Test: ${table}`);
   });
-  const supabase = { from, auth: { getUser: () => Promise.resolve({ data: { user: { id: 'user-1' } }, error: null }) } };
+  // Weg 3 PR 4: `save_tournament` gibt es in dieser Umgebung nicht (404, PGRST202) – das Speichern fällt auf den alten Weg zurück, den dieser Test prüft.
+  const rpc = vi.fn(() => Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.save_tournament in the schema cache' } }));
+  const supabase = { from, rpc, auth: { getUser: () => Promise.resolve({ data: { user: { id: 'user-1' } }, error: null }) } };
   return { server, sentConfigs, tournamentsUpdate, supabase };
 });
 

@@ -14,6 +14,7 @@ import { ITournamentRepository } from './ITournamentRepository';
 import { Tournament, MatchUpdate } from '../models/types';
 import { CloudReadAbortedError, OptimisticLockError, TournamentGoneError, RepositoryError, AuthenticationError, UnreadableResponseError, isAbortError, isScheduleTimeRejected, toOriginImmutableError } from '../errors';
 import { buildSaveTournamentPlan, type SaveTournamentPlan } from './saveTournamentPlan';
+import { saveTournamentInOneStep } from './saveTournamentRpc';
 import { notifyMatchesProtected } from '../services/matchProtectionNotices';
 import type { Database } from '../../types/supabase';
 
@@ -292,7 +293,11 @@ export class SupabaseRepository implements ITournamentRepository {
     // Geschützte Spiele (A6, I1, I2/Ruling AN) und Namenskollisionen (@FU-086) sind dort bestimmt, bevor irgendetwas geschrieben wird.
     const plan = await buildSaveTournamentPlan(getSupabase(), tournament.id, { teamRows, matchRows });
 
-    const reachedVersion = await this.saveTournamentLegacy(tournament, options, { tournamentRow, teamRows }, plan);
+    // Weg 3 (@FU-140): normal EIN Aufruf `save_tournament` (ganz oder gar nichts); `undefined` = Rückfall auf den alten Weg
+    // (kein Versionsstand, kein `crypto.subtle`, Funktion fehlt am Server – Plan 3.4).
+    const reachedVersion = (await saveTournamentInOneStep(getSupabase(), {
+      tournament, mustExist: options.mustExist === true, tournamentRow, teamRows, matchRows, plan,
+    })) ?? await this.saveTournamentLegacy(tournament, options, { tournamentRow, teamRows }, plan);
 
     // A6 (I2, Ruling AN): the save succeeded in full -- if any match was kept instead of deleted,
     // tell whoever is listening (see core/services/matchProtectionNotices.ts for why this can't

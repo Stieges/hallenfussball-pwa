@@ -1,17 +1,17 @@
 /**
  * tests/e2e/cloud/schreibwegSteuern.ts — legt fest, WANN eine Übertragung an den Server abreißt (statt auf einen
  * zufälligen Zeitpunkt zu hoffen). Fängt im Browser-Kontext jede SCHREIBENDE Anfrage der App an, mit der das Turnier
- * gespeichert wird, ab: heute PATCH/POST auf `tournaments`, `teams`, `matches` (mehrere Anfragen nacheinander), künftig der
- * eine Aufruf `rpc/save_tournament`. Lesen (GET), die Vorabanfrage (OPTIONS), alle übrigen Aufrufe `rpc/…` (Uhr,
+ * gespeichert wird, ab: der eine Aufruf `rpc/save_tournament` (seit Weg 3 PR 4) und, im Rückfall auf den alten Weg, PATCH/POST auf `tournaments`,
+ * `teams`, `matches` (mehrere Anfragen nacheinander). Lesen (GET), die Vorabanfrage (OPTIONS), alle übrigen Aufrufe `rpc/…` (Uhr,
  * Feldsteuerung, Hallenton, Ereignisse …) und die Anmeldung laufen ungestört.
  *
  * Drei Betriebsarten:
  * - `alle-halten`: keine Schreibanfrage erreicht den Server, sie bleiben in der Schwebe (die Übertragung hat begonnen, am
  *   Server ist noch nichts angekommen).
  * - `erste-durchlassen`: die ERSTE Schreibanfrage geht ganz durch (der Server hat sie beantwortet), alle weiteren bleiben in
- *   der Schwebe. Das ist „mittendrin“: schreibt die App in mehreren Anfragen, ist dann erst ein Teil geschrieben (heute:
- *   Versionsnummer des Turniers, Spielzeiten noch nicht); schreibt sie alles in einem Aufruf (`rpc/save_tournament`), ist
- *   dann schon alles am Server. Die Tests setzen deshalb voraus, dass die erste durchgelassene Schreibanfrage das Turnier
+ *   der Schwebe. Das ist „mittendrin“: schreibt die App in mehreren Anfragen (alter Weg), ist dann erst ein Teil geschrieben
+ *   (Versionsnummer des Turniers, Spielzeiten noch nicht); schreibt sie alles in einem Aufruf (`rpc/save_tournament`, der Normalfall),
+ *   ist dann schon alles am Server. Die Tests setzen deshalb voraus, dass die erste durchgelassene Schreibanfrage das Turnier
  *   ändert, und prüfen das vor dem Ereignis hart.
  * - `antwort-verlieren`: die Schlussstufe des Speicherns (heute die Anfragen auf `matches`, künftig `rpc/save_tournament`)
  *   erreicht den Server und wird dort ausgeführt (`route.fetch()`), die Antwort erreicht die Seite nie (`route.abort('failed')`,
