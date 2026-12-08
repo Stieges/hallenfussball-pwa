@@ -200,40 +200,79 @@ describe('@SL-147 Z. 2 Fortsetzen ohne Netz, nach 5 Minuten angekommen – die T
   });
 });
 
-describe('@SL-258 / @ZM-180 Z. 3 Fortsetzen nach dem Anpfiff eines anderen Spiels desselben Felds – die Turnierleitung findet es in der Klärungsliste', () => {
-  const folgespiel = (eventId: string, author: string) => review({
-    eventId, matchNumber: 11, author, reason: 'AFTER_END', detail: { why: 'FOLLOW_MATCH_STARTED', followMatchId: 'spiel-12' },
-    entry: { type: 'REOPEN', teamId: null, clockMs: 560_000 },
+describe('@SL-258 / @ZM-180 Z. 3 / @SL-265 Z. 4 Fortsetzen nach dem Anpfiff eines anderen Spiels desselben Felds – die Turnierleitung findet es in der Klärungsliste', () => {
+  /** Spiel 11 (Feld 2) wurde fortgesetzt; Spiel 12 (Feld 2) war schon angepfiffen. Spielnummern kommen aus dem Spielplan. */
+  const turnier = {
+    ...tournament,
+    matches: [
+      { id: 'match-9', round: 1, field: 2, phase: 'groupStage', matchNumber: 9 },
+      { id: 'spiel-11', round: 2, field: 2, phase: 'groupStage', matchNumber: 11 },
+      { id: 'spiel-12', round: 3, field: 2, phase: 'groupStage', matchNumber: 12 },
+    ],
+  } as unknown as Tournament;
+  const zeigen = (reviews: MatchReview[]) => {
+    render(<KlaerungslisteDialog isOpen onClose={vi.fn()} tournament={turnier} reviews={reviews} refresh={vi.fn().mockResolvedValue(undefined)} />);
+    return screen.getByTestId('klaerungsliste');
+  };
+  const folgespiel = (eventId: string, author: string, over: Partial<MatchReview> = {}, detail: Record<string, unknown> = { why: 'FOLLOW_MATCH_STARTED', followMatchId: 'spiel-12' }) => review({
+    eventId, matchNumber: 11, author, reason: 'AFTER_END', detail,
+    entry: { type: 'REOPEN', teamId: null, clockMs: 560_000 }, ...over,
   });
+  const SATZ = 'Spiel fortsetzen kam an, als auf Feld 2 schon Spiel 12 angepfiffen war';
   const pruefe = (eventId: string, author: string) => {
-    const { liste } = show([folgespiel(eventId, author)]);
+    const liste = zeigen([folgespiel(eventId, author)]);
     expect(liste).toHaveTextContent(`1 Eintrag von ${author}, nach dem Ende angekommen`);
-    expect(liste).toHaveTextContent('‚Spiel fortsetzen‘ zu spät: Feld schon belegt');
+    expect(liste).toHaveTextContent(SATZ);
     expect(liste).not.toHaveTextContent('Spiel wieder geöffnet');
+    expect(liste).not.toHaveTextContent('Rückgängig');
     expect(screen.getByTestId(`klaerung-fall-${eventId}-verwerfen`)).toHaveTextContent('Verwerfen');
     expect(screen.queryByTestId(`klaerung-fall-${eventId}-uebernehmen`)).toBeNull();
   };
 
-  it('@SL-258 Zeile 1: Spiel 12 läuft, Toms Gerät (auch rechtzeitig getippt) – eigener Satz, nur „Verwerfen“', () => pruefe('fs-1', 'Tom'));
-  it('@SL-258 Zeile 2: Spiel 12 ist pausiert, Toms Gerät – eigener Satz, nur „Verwerfen“', () => pruefe('fs-2', 'Tom'));
-  it('@SL-258 Zeile 3: Spiel 12 ist angepfiffen und schon beendet, Toms Gerät – eigener Satz, nur „Verwerfen“', () => pruefe('fs-3', 'Tom'));
-  it('@SL-258 Zeile 4: Spiel 12 läuft, die Turnierleitung (Olli) – eigener Satz, nur „Verwerfen“', () => pruefe('fs-4', 'Olli'));
-  it('@SL-258 Zeile 5: Spiel 12 angepfiffen und schon beendet, ein Helfer-Gerät – eigener Satz, nur „Verwerfen“', () => pruefe('fs-5', 'Lena'));
+  it('@SL-258 Zeile 1 [Komponente]: Spiel 12 läuft, Toms Gerät (auch rechtzeitig getippt) – eigener Satz, nur „Verwerfen“', () => pruefe('fs-1', 'Tom'));
+  it('@SL-258 Zeile 2 [Komponente]: Spiel 12 ist pausiert, Toms Gerät – eigener Satz, nur „Verwerfen“', () => pruefe('fs-2', 'Tom'));
+  it('@SL-258 Zeile 3 [Komponente]: Spiel 12 ist angepfiffen und schon beendet, Toms Gerät – eigener Satz, nur „Verwerfen“', () => pruefe('fs-3', 'Tom'));
+  it('@SL-258 Zeile 4 [Komponente]: Spiel 12 läuft, die Turnierleitung (Olli) – eigener Satz, nur „Verwerfen“', () => pruefe('fs-4', 'Olli'));
+  it('@SL-258 Zeile 5 [Komponente]: Spiel 12 angepfiffen und schon beendet, ein Helfer-Gerät – eigener Satz, nur „Verwerfen“', () => pruefe('fs-5', 'Lena'));
 
-  it('@ZM-180 Z. 3: das Spiel 11 steht in der Liste mit Spiel- und Feldangabe', () => {
-    const { liste } = show([folgespiel('fs-6', 'Tom')]);
+  it('@SL-265 Z.4 [Komponente]: Olli liest „Spiel fortsetzen kam an, als auf Feld 2 schon Spiel 12 angepfiffen war“, nicht „Rückgängig“, nicht den alten Satz', () => {
+    const liste = zeigen([folgespiel('fs-z4', 'Olli')]);
+    expect(liste).toHaveTextContent(SATZ);
+    expect(liste).not.toHaveTextContent('Rückgängig');
+    expect(liste).not.toHaveTextContent('Feld schon belegt');
+    expect(liste).not.toHaveTextContent('zu spät:');
+  });
+
+  it('@SL-265 Z.4 [Komponente] Rückfall: Folgespiel nicht auflösbar – Satz ohne Spielnummer, Feld bleibt', () => {
+    const liste = zeigen([folgespiel('fs-r1', 'Olli', {}, { why: 'FOLLOW_MATCH_STARTED', followMatchId: 'unbekannt' })]);
+    expect(liste).toHaveTextContent('Spiel fortsetzen kam an, als auf Feld 2 schon ein späteres Spiel angepfiffen war');
+    expect(liste).not.toHaveTextContent('Rückgängig');
+  });
+
+  it('@SL-265 Z.4 [Komponente] Rückfall: Feld unbekannt – Satz ohne Feld, Spielnummer bleibt', () => {
+    const liste = zeigen([folgespiel('fs-r2', 'Olli', { field: null })]);
+    expect(liste).toHaveTextContent('Spiel fortsetzen kam an, als auf dem Feld schon Spiel 12 angepfiffen war');
+  });
+
+  it('@SL-265 Z.4 [Komponente] Rückfall: weder Feld noch Folgespiel – „… auf dem Feld schon ein späteres Spiel angepfiffen war“', () => {
+    const liste = zeigen([folgespiel('fs-r3', 'Olli', { field: null }, { why: 'FOLLOW_MATCH_STARTED' })]);
+    expect(liste).toHaveTextContent('Spiel fortsetzen kam an, als auf dem Feld schon ein späteres Spiel angepfiffen war');
+  });
+
+  it('@ZM-180 Z. 3 [Komponente]: das Spiel 11 steht in der Liste mit Spiel- und Feldangabe', () => {
+    const liste = zeigen([folgespiel('fs-6', 'Tom')]);
     expect(liste).toHaveTextContent('Spiel 11 · Feld 2');
   });
 
-  it('Vorrang: CONTINUE_LATE bleibt „‚Spiel fortsetzen‘ kam zu spät an“ (Zusatz FOLLOW_MATCH_STARTED nur, wenn nicht zu spät)', () => {
-    const { liste } = show([review({ eventId: 'fs-7', reason: 'AFTER_END', detail: { why: 'CONTINUE_LATE' }, entry: { type: 'REOPEN', teamId: null } })]);
+  it('Vorrang [Komponente]: CONTINUE_LATE bleibt „‚Spiel fortsetzen‘ kam zu spät an“ (Zusatz FOLLOW_MATCH_STARTED nur, wenn nicht zu spät)', () => {
+    const liste = zeigen([review({ eventId: 'fs-7', reason: 'AFTER_END', detail: { why: 'CONTINUE_LATE' }, entry: { type: 'REOPEN', teamId: null } })]);
     expect(liste).toHaveTextContent('‚Spiel fortsetzen‘ kam zu spät an');
-    expect(liste).not.toHaveTextContent('Feld schon belegt');
+    expect(liste).not.toHaveTextContent('schon Spiel');
   });
 
-  it('Gegenbeispiel: ein anderer Zusatz bei REOPEN behält den Eintragsnamen', () => {
-    const { liste } = show([review({ reason: 'AFTER_END', detail: { why: 'ANDERES' }, entry: { type: 'REOPEN', teamId: null } })]);
-    expect(liste).not.toHaveTextContent('Feld schon belegt');
+  it('Gegenbeispiel [Komponente]: ein anderer Zusatz bei REOPEN behält den Eintragsnamen', () => {
+    const liste = zeigen([review({ reason: 'AFTER_END', detail: { why: 'ANDERES' }, entry: { type: 'REOPEN', teamId: null } })]);
+    expect(liste).not.toHaveTextContent('angepfiffen war');
   });
 });
 

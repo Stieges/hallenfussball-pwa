@@ -18,7 +18,7 @@ import type { ReviewCase } from '../../core/match/review/reviewCases';
 import type { MatchReview } from '../../core/match/review/matchReviewTypes';
 import { acceptedReviews, decisionsFor, previewDecision, type ReviewDecision, type ReviewPreview } from '../../core/match/review/reviewDecision';
 import type { MatchContext, MatchState } from '../../core/match';
-import { caseTitle, deviceTime, entryLine, matchLine, reasonText, type MinutenRegelnOf, type TeamNameOf, type TFunction } from './reviewTexts';
+import { caseTitle, deviceTime, entryLine, matchLine, reasonText, type MatchNumberOf, type MinutenRegelnOf, type TeamNameOf, type TFunction } from './reviewTexts';
 import { useLooseT } from './useLooseT';
 
 type CardPreview = ReviewPreview | { kind: 'list'; accepted: MatchReview[] };
@@ -28,6 +28,8 @@ export interface ReviewCaseCardProps {
   teamName: TeamNameOf;
   /** Regeln der Spielminute je Spiel (@AE-023); ohne Angabe zählt nur die angefangene Minute. */
   regelnOf?: MinutenRegelnOf;
+  /** Spielnummer zur Spiel-ID (Folgespiel in „Spiel fortsetzen kam an, …“, @SL-265). */
+  matchNumberOf?: MatchNumberOf;
   /** Heutiger Stand und Kontext des Spiels für die Vorschau; `null` = Spiel hier nicht geladen. */
   basis: { state: MatchState; ctx: MatchContext; home: string; away: string } | null;
   now: () => number;
@@ -57,7 +59,7 @@ const checkbox: CSSProperties = { width: cssVars.spacing.lg, height: cssVars.spa
 const lineText: CSSProperties = { minWidth: 0, overflowWrap: 'break-word', fontSize: cssVars.fontSizes.md, color: cssVars.colors.textPrimary };
 const timeText: CSSProperties = { fontSize: cssVars.fontSizes.sm, color: cssVars.colors.textSecondary, fontVariantNumeric: 'tabular-nums' };
 
-export function ReviewCaseCard({ reviewCase, teamName, regelnOf, basis, now, busy, previewOpen, onPreview, onDecide }: ReviewCaseCardProps) {
+export function ReviewCaseCard({ reviewCase, teamName, regelnOf, matchNumberOf, basis, now, busy, previewOpen, onPreview, onDecide }: ReviewCaseCardProps) {
   const t = useLooseT();
   const { units } = reviewCase;
   const multi = reviewCase.count > 1;
@@ -91,7 +93,7 @@ export function ReviewCaseCard({ reviewCase, teamName, regelnOf, basis, now, bus
   const lines = (
     <ul style={list}>
       {units.map((unit) => {
-        const text = unit.reviews.map((r) => entryLine(t, r, teamName, regelnOf)).join(' + ');
+        const text = unit.reviews.map((r) => entryLine(t, r, teamName, regelnOf, matchNumberOf)).join(' + ');
         const time = deviceTime(t, unit.reviews[0]);
         const inner = (
           <span style={lineText}>
@@ -125,7 +127,7 @@ export function ReviewCaseCard({ reviewCase, teamName, regelnOf, basis, now, bus
       {(!multi || open) && lines}
       {shown ? (
         <>
-          <div data-testid={`${testBase}-vorschau`} role="status"><PreviewText t={t} preview={shown} basis={basis} teamName={teamName} regelnOf={regelnOf} /></div>
+          <div data-testid={`${testBase}-vorschau`} role="status"><PreviewText t={t} preview={shown} basis={basis} teamName={teamName} regelnOf={regelnOf} matchNumberOf={matchNumberOf} /></div>
           <DialogActions
             data-testid={`${testBase}-vorschau-tasten`}
             secondary={[{ label: t('tournament:klaerung.zurueck'), onClick: () => onPreview(false), disabled: busy, 'data-testid': `${testBase}-zurueck` }]}
@@ -154,14 +156,14 @@ export function ReviewCaseCard({ reviewCase, teamName, regelnOf, basis, now, bus
   );
 }
 
-function PreviewText({ t, preview, basis, teamName, regelnOf }: { t: TFunction; preview: CardPreview; basis: ReviewCaseCardProps['basis']; teamName: TeamNameOf; regelnOf?: MinutenRegelnOf }) {
+function PreviewText({ t, preview, basis, teamName, regelnOf, matchNumberOf }: { t: TFunction; preview: CardPreview; basis: ReviewCaseCardProps['basis']; teamName: TeamNameOf; regelnOf?: MinutenRegelnOf; matchNumberOf?: MatchNumberOf }) {
   if (preview.kind === 'nothing') {
     return <p style={sub}>{t('tournament:klaerung.vorschau.nichts')}</p>;
   }
   if (preview.kind === 'rejected') {
     return <InlineNotice tone="warn">{reasonText(t, preview.reason)}</InlineNotice>;
   }
-  const list = t('tournament:klaerung.vorschau.uebernommen', { list: preview.accepted.map((r) => entryLine(t, r, teamName, regelnOf)).join(', ') });
+  const list = t('tournament:klaerung.vorschau.uebernommen', { list: preview.accepted.map((r) => entryLine(t, r, teamName, regelnOf, matchNumberOf)).join(', ') });
   if (preview.kind === 'list') {
     return <p style={sub}>{list}</p>;
   }

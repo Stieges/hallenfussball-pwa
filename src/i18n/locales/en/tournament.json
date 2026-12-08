@@ -1796,7 +1796,10 @@
       "nachspiel": "{{line}} · period {{section}}, {{minute}}",
       "geraet": "Device {{time}}",
       "fortsetzenZuSpaet": "‘Resume match’ arrived too late",
-      "fortsetzenFolgespiel": "‘Resume match’ too late: field already in use"
+      "fortsetzenFolgespiel": "‘Resume match’ arrived after match {{number}} had already kicked off on Field {{field}}",
+      "fortsetzenFolgespielOhneNummer": "‘Resume match’ arrived after a later match had already kicked off on Field {{field}}",
+      "fortsetzenFolgespielOhneFeld": "‘Resume match’ arrived after match {{number}} had already kicked off on the field",
+      "fortsetzenFolgespielOhneAngaben": "‘Resume match’ arrived after a later match had already kicked off on the field"
     },
     "aufklappen": "Show entries",
     "zuklappen": "Hide entries",
