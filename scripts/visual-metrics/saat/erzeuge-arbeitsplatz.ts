@@ -6,9 +6,11 @@
  *  - `arbeitsplatz-feld2-zwischen-spielen`: Feld 1 läuft (1:0, Restzeit 04:10), auf Feld 2 beginnt das nächste Spiel in 3 Minuten (@AB-034 Z. 2)
  *  - `arbeitsplatz-feld1-zwischen-spielen`: Feld 2 läuft, auf Feld 1 läuft keins (Spiegelfall)                         (@AB-036 Z. 2)
  *  - `arbeitsplatz-kein-spiel-laeuft`: zwei Felder, auf keinem läuft ein Spiel, Turnier nicht abgeschlossen          (@AB-036 Z. 4)
- *  - `arbeitsplatz-feld2-ohne-spiel`: Feld 1 läuft (das Finale), auf Feld 2 steht kein Spiel mehr an               (@AB-045 Z. 1)
+ *  - `arbeitsplatz-feld2-ohne-spiel`: Feld 1 läuft (das Finale), alle Spiele von Feld 2 sind beendet                 (Festlegung ohne Kennung, Lücke: kein Szenario regelt „Feld fertig, anderes Feld läuft“; Befund C-ARBEITSPLATZ-FELD-FERTIG-ANDERES-LAEUFT. Nicht @AB-045 Z. 1: dort hat Feld 2 *noch* kein Spiel)
  *  - `arbeitsplatz-abgeschlossen`: Turnier `lifecycleStatus: 'finished'`, alle Spiele beendet, Endstand               (@AB-051 Z. 1, @AB-067 Z. 2)
  *  - `arbeitsplatz-abgebrochen`: Turnier `lifecycleStatus: 'cancelled'`, ein Teil der Spiele beendet                  (@AB-051 Z. 2, @AB-067 Z. 3)
+ * `lifecycleStatus`: die laufenden Fälle tragen `fixed`; `cancelled` ist auf dem Server heute nur vorgehalten, die App hat keinen Abbruch-Weg
+ * (der Fall `abgebrochen` bildet einen Zustand ab, den die App heute nicht selbst erzeugen kann).
  * Das Turnier entsteht über die ECHTE Erzeugung (`TournamentCreationService.publish`); Stände entstehen über die echte Spiel-Engine
  * (`wendeEngineAn`). Abhängigkeit: Datenbank-Gerüst und localStorage kommen aus `hallencup-messlauf.json` (ändert sich diese Saat, sind die
  * Arbeitsplatz-Dateien neu zu erzeugen; der Vergleichstest meldet das). Neu erzeugen: `TZ=Europe/Berlin npx tsx scripts/visual-metrics/saat/erzeuge-arbeitsplatz.ts`.
@@ -37,7 +39,7 @@ export const FAELLE: ArbeitsplatzFall[] = [
   { art: 'feld2-zwischen-spielen', name: 'arbeitsplatz-feld2-zwischen-spielen', id: 'arbeitsplatz-feld2-zwischen-spielen', code: 'ARBW26', beschreibung: 'Arbeitsplatz: 2 Felder, auf Feld 1 läuft Spiel 5 (1:0, Restzeit 04:10), auf Feld 2 steht das nächste Spiel bereit und beginnt in drei Minuten (zwischen den Spielen).' },
   { art: 'feld1-zwischen-spielen', name: 'arbeitsplatz-feld1-zwischen-spielen', id: 'arbeitsplatz-feld1-zwischen-spielen', code: 'ARBE26', beschreibung: 'Arbeitsplatz: 2 Felder, auf Feld 2 läuft ein Spiel (1:0, Restzeit 08:00), auf Feld 1 läuft keins (nächstes Spiel in drei Minuten).' },
   { art: 'kein-spiel-laeuft', name: 'arbeitsplatz-kein-spiel-laeuft', id: 'arbeitsplatz-kein-spiel-laeuft', code: 'ARBK26', beschreibung: 'Arbeitsplatz: 2 Felder, auf keinem läuft ein Spiel (vier Spiele beendet, nächste in drei Minuten), Turnier nicht abgeschlossen.' },
-  { art: 'feld2-ohne-spiel', name: 'arbeitsplatz-feld2-ohne-spiel', id: 'arbeitsplatz-feld2-ohne-spiel', code: 'ARBO26', beschreibung: 'Arbeitsplatz: 2 Felder, auf Feld 1 läuft das Finale, auf Feld 2 steht kein Spiel mehr an (alle Spiele von Feld 2 beendet).' },
+  { art: 'feld2-ohne-spiel', name: 'arbeitsplatz-feld2-ohne-spiel', id: 'arbeitsplatz-feld2-ohne-spiel', code: 'ARBO26', beschreibung: 'Arbeitsplatz: 2 Felder, auf Feld 1 läuft das Finale, alle Spiele von Feld 2 sind beendet (Festlegung ohne Kennung).' },
   { art: 'abgeschlossen', name: 'arbeitsplatz-abgeschlossen', id: 'arbeitsplatz-abgeschlossen', code: 'ARBA26', beschreibung: 'Arbeitsplatz: Turnier abgeschlossen (lifecycleStatus finished), alle Spiele beendet, Endstand.' },
   { art: 'abgebrochen', name: 'arbeitsplatz-abgebrochen', id: 'arbeitsplatz-abgebrochen', code: 'ARBB26', beschreibung: 'Arbeitsplatz: Turnier abgebrochen (lifecycleStatus cancelled), die ersten sechs Gruppenspiele beendet, der Rest offen.' },
 ]
@@ -160,6 +162,7 @@ export async function erzeugeFall(fall: ArbeitsplatzFall): Promise<{ turnier: To
       setzeZeiten(t, { 1: { platz: jeFeld(t, 1).findIndex((m) => m.id === finale.id), vergangen: 300 }, 2: { platz: jeFeld(t, 2).length, vergangen: 0 } })
     }
   }
+  if (t.lifecycleStatus === undefined) { t.lifecycleStatus = 'fixed' }
   Object.assign(t, { createdAt: ZEIT, updatedAt: ZEIT, publishedAt: ZEIT, date: '@heute', startDate: '@heute' })
   return { turnier: t, kopien }
 }

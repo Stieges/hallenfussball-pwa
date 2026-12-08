@@ -103,7 +103,7 @@ describe('Saat Arbeitsplatz (S-0b)', () => {
   it('@AB-036 Z. 3 [Saat]: zwei Felder, auf beiden läuft ein Spiel (die Wahl „zuletzt gesehen“ setzt der Test der Ansicht)', () => {
     const n = name('zwei-felder')
     expect(laufend(n).map((m) => m.field).sort()).toEqual([1, 2])
-    expect(turnier(n).lifecycleStatus).not.toBe('finished')
+    expect(turnier(n).lifecycleStatus).toBe('fixed')
   })
 
   it('@AB-036 Z. 2 [Saat]: auf Feld 2 läuft ein Spiel, auf Feld 1 keins', () => {
@@ -119,8 +119,7 @@ describe('Saat Arbeitsplatz (S-0b)', () => {
     const t = turnier(n)
     expect(t.fields).toHaveLength(2)
     expect(laufend(n)).toHaveLength(0)
-    expect(t.lifecycleStatus).not.toBe('finished')
-    expect(t.lifecycleStatus).not.toBe('cancelled')
+    expect(t.lifecycleStatus).toBe('fixed')
     expect(t.matches.some(offen)).toBe(true)
     expect(t.matches.some((m) => m.matchStatus === 'finished')).toBe(true)
   })
@@ -140,7 +139,7 @@ describe('Saat Arbeitsplatz (S-0b)', () => {
     expect(gesehen).toBe(5)
   })
 
-  it('@AB-045 Z. 1 [Saat]: Feld 1 läuft (das Finale), auf Feld 2 steht kein Spiel mehr an (alle Spiele von Feld 2 beendet)', () => {
+  it('Festlegung (ohne Kennung) [Saat]: Feld 2 fertig, Feld 1 läuft (das Finale); alle Spiele von Feld 2 sind beendet', () => {
     const n = name('feld2-ohne-spiel')
     const t = turnier(n)
     expect(t.fields).toHaveLength(2)
