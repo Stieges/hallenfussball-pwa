@@ -90,8 +90,9 @@ async function monitorMitSpielplan(id: string): Promise<string> {
 }
 
 /** Gegeben: Spiel 1 läuft, Zuschauer-Seite und Monitor sind offen, Olli ist im Spielplan und hat „Zeiten verschieben“ bis zur Bestätigung vorbereitet. */
-async function aufbauen(browser: Browser, betrieb: Betriebsart, fixture: { petraKontext: BrowserContext; monitorKontext: BrowserContext }): Promise<Fall> {
+async function aufbauen(browser: Browser, betrieb: Betriebsart, fixture: { petraKontext: BrowserContext; monitorKontext: BrowserContext }, vorbereiten?: (id: string) => Promise<void>): Promise<Fall> {
   const { id, code } = await kopie('abbruch');
+  await vorbereiten?.(id); // „Gegeben“ der Beispielzeile, bevor der Ausgangsstand gelesen wird
   const monitorId = await monitorMitSpielplan(id);
   const vorher = await zeilen(id);
   const alt = new Map(vorher.map((z) => [z.id, z.scheduled_start]));
@@ -331,37 +332,39 @@ const zeitNochmalVerschieben: ZweiteAenderung = async (_fall, seite) => {
   return undefined;
 };
 
-/** Minuten seit Mitternacht aus „hh:mm:ss“. */
-const minuten = (zeit: string): number => { const [h, m] = zeit.split(':').map(Number); return h * 60 + m; };
-
 /**
- * Zweite Änderung B (@FU-141 Zeile 2): ein Spiel von Feld 1 auf Feld 2 legen (Aktionsmenü am Spiel, @SL-193, `changeField`). Die App sperrt
- * das Umlegen bei einem neuen Feldkonflikt (`useScheduleEditActions.ts`, handleFieldChange); gewählt wird deshalb ein Spiel, dessen Startzeit
- * (nach der ersten Verschiebung) von jedem Spiel auf Feld 2 mindestens einen Spielabstand entfernt liegt. Gibt es keins, ist der Fall im
- * Testturnier nicht herstellbar und der Test bricht mit dieser Meldung ab (kein stilles Überspringen).
+ * Gegeben (@FU-141 Zeile 2): „Spiel 18“ liegt auf Feld 1, und Feld 2 ist zu dieser Zeit frei. Im Turniertag-Cup spielen beide Felder gleichzeitig,
+ * die App lehnt das Umlegen dann zu Recht ab („Feld nicht geändert: Feld 2 hat zwei überlappende Spiele“, `useScheduleEditActions.ts`, @SL-193).
+ * Deshalb steht das letzte Spiel auf Feld 1 in der Kopie ganz am Ende des Tages allein (23:00 Uhr); das ist die Ausgangslage der Zeile, nicht
+ * eine Änderung am Verhalten der App.
  */
+async function spielAllein(id: string): Promise<void> {
+  const spiele = await zeilen(id);
+  const letztes = [...spiele].filter((z) => z.field === 1 && z.id !== spiele[0].id).sort((a, b) => (a.match_number ?? 0) - (b.match_number ?? 0)).at(-1);
+  if (!letztes) { throw new Error('kein weiteres Spiel auf Feld 1 im Testturnier'); }
+  await svc('PATCH', `/rest/v1/matches?id=eq.${letztes.id}`, { scheduled_start: '23:00:00' });
+}
+
+/** Zweite Änderung B (@FU-141 Zeile 2): das letzte Spiel von Feld 1 auf Feld 2 legen (Aktionsmenü am Spiel, @SL-193, `changeField`). */
 const spielAufFeld2Legen: ZweiteAenderung = async (fall, seite) => {
-  const jetzt = (z: Zeile): number => minuten(z.scheduled_start!) + (z.id === fall.vorher[0].id ? 0 : 10);
-  const starts = [...new Set(fall.vorher.map(jetzt))].sort((a, b) => a - b);
-  const abstand = Math.min(...starts.slice(1).map((t, i) => t - starts[i]));
-  const auf2 = fall.vorher.filter((z) => z.field === 2);
-  const kandidat = fall.vorher.find((z) => z.id !== fall.vorher[0].id && z.field === 1 && auf2.every((a) => Math.abs(jetzt(a) - jetzt(z)) >= abstand));
-  if (!kandidat) { throw new Error('Kein Spiel auf Feld 1 ohne Feldkonflikt auf Feld 2 im Testturnier: @FU-141 Zeile 2 nicht herstellbar (Sperre in useScheduleEditActions.ts handleFieldChange)'); }
+  const kandidat = [...fall.vorher].filter((z) => z.field === 1 && z.id !== fall.vorher[0].id).sort((a, b) => (a.scheduled_start ?? '').localeCompare(b.scheduled_start ?? '')).at(-1);
+  if (!kandidat) { throw new Error('kein weiteres Spiel auf Feld 1 im Testturnier'); }
   await seite.locator(`[data-testid="match-actions-open-${kandidat.id}"]:visible`).first().click();
   await seite.getByTestId('match-action-changeField').click();
   await seite.getByTestId('match-choice-field-select').selectOption('2');
   await seite.getByTestId('match-choice-field-apply').click();
   await expect(seite.getByTestId('match-choice-field')).toHaveCount(0);
+  await expect(seite.getByText(/Feld nicht geändert/), 'die App hat das Umlegen angenommen (kein Feldkonflikt)').toHaveCount(0);
   return { id: kandidat.id, nummer: 2 };
 };
 
 /** Ablauf für @FU-141: der Server übernimmt die erste Verschiebung, die Antwort geht verloren, Olli verschiebt noch einmal um 5 Minuten, dann ist wieder Netz. */
-async function ablauf141(browser: Browser, testInfo: TestInfo, zweiteAenderung: ZweiteAenderung = zeitNochmalVerschieben): Promise<void> {
+async function ablauf141(browser: Browser, testInfo: TestInfo, zweiteAenderung: ZweiteAenderung = zeitNochmalVerschieben, vorbereiten?: (id: string) => Promise<void>): Promise<void> {
   const petraKontext = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const monitorKontext = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   let fall: Fall | undefined;
   try {
-    fall = await aufbauen(browser, 'antwort-verlieren', { petraKontext, monitorKontext });
+    fall = await aufbauen(browser, 'antwort-verlieren', { petraKontext, monitorKontext }, vorbereiten);
     await bestaetigen(fall, 'antwort-verloren');
     // Olli arbeitet weiter, obwohl er keine Antwort bekam
     const seite = fall.olli.page;
@@ -575,7 +578,7 @@ test.describe('@FU-140 Reißt die Übertragung einer bestätigten Zeitverschiebu
 
   test('@FU-141 Z. 2 [Cloud-E2E] Beispiel „Spiel 18 von Feld 1 auf Feld 2 gelegt“: nach verlorener Antwort kommen beide Änderungen an', async ({ browser }, testInfo) => {
     test.setTimeout(180_000);
-    await ablauf141(browser, testInfo, spielAufFeld2Legen);
+    await ablauf141(browser, testInfo, spielAufFeld2Legen, spielAllein);
   });
 
   // Kontrolle: dieselbe Messung ohne Abbruch (die Übertragung stockt nur 3 s, bevor der eine Aufruf den Server erreicht). Sie belegt, dass die
