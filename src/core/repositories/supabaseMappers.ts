@@ -237,6 +237,7 @@ export function mapMatchFromSupabase(row: MatchRow, tournamentDate: string): Mat
     matchStatus: (row.match_status as MatchStatus | null) ?? 'scheduled',
     liveState: row.live_state ?? undefined,
     finishedAt: row.actual_end ?? undefined,
+    actualStart: row.actual_start ?? undefined, // Regel D (@SL-263): Anpfiff laut Server; nur lesen, `mapMatchToSupabase` sendet ihn nie
     timerStartTime: row.timer_start_time ?? undefined,
     timerPausedAt: row.timer_paused_at ?? undefined,
     timerElapsedSeconds: row.timer_elapsed_seconds ?? undefined,

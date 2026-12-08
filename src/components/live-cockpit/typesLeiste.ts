@@ -31,8 +31,8 @@ export interface LiveCockpitLeisteProps extends LiveCockpitFarbenProps {
    */
   endstandSteht?: boolean;
   /**
-   * Auf demselben Feld ist ein anderes Spiel angepfiffen (läuft, pausiert oder nach diesem angepfiffen und beendet, `folgespielAmFeld`): dann entfällt
-   * „Spiel fortsetzen“ (@SL-075 Z. 1, @AP-015); verspätete Meldungen parkt der Server in der Klärungsliste (@SL-146). Ohne Angabe: kein Folgespiel bekannt.
+   * Auf demselben Feld steht ein SPÄTER angepfiffenes Spiel (läuft, pausiert oder beendet; Regel D, `folgespielAmFeld`): dann entfällt
+   * „Spiel fortsetzen“ (@SL-075 Z. 1, @SL-263, @AP-015); ein früher angepfiffenes, noch laufendes („hängendes“) Spiel sperrt nicht; verspätete Meldungen parkt der Server in der Klärungsliste (@SL-146). Ohne Angabe: kein Folgespiel bekannt.
    */
   folgespielAmFeld?: boolean;
   /** B-12 (@SL-174): „Nicht angetreten“ unter „Mehr“ (nur Turnierleitung, vor dem Anpfiff); öffnet den Dialog der Verwaltung */

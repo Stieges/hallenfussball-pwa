@@ -55,10 +55,12 @@ describe('@W5-025 Eine Kopie fürs Proben startet leer', () => {
   });
 
   it('@W5-025 C-KOPIE-ERGEBNISSE: keine Abschluss-, Entscheidungs-, Verlängerungs-, Timer- oder Korrekturfelder', () => {
-    for (const spiel of kopieVon().matches) {
+    const original = hallencupOstGespielt();
+    original.matches = original.matches.map((spiel) => ({ ...spiel, actualStart: '2026-11-14T14:20:30.000Z' })); // Anpfiff laut Server (Regel D, @SL-263)
+    for (const spiel of kopieVon(original).matches) {
       for (const feld of [
         'finishedAt', 'decidedBy', 'correctionHistory', 'overtimeScoreA', 'overtimeScoreB', 'penaltyScoreA', 'penaltyScoreB',
-        'timerStartTime', 'timerPausedAt', 'timerElapsedSeconds', 'skippedReason', 'skippedAt', 'liveState', 'kit',
+        'timerStartTime', 'timerPausedAt', 'timerElapsedSeconds', 'skippedReason', 'skippedAt', 'liveState', 'kit', 'actualStart',
       ] as const) {
         expect(spiel[feld], feld).toBeUndefined();
       }

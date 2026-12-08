@@ -15,7 +15,8 @@ const PAARE: Array<[number, number]> = [[0, 1], [2, 3]];
 
 /** Ein Abschnitt zu 2 Minuten: das Spiel endet nach 2:00 von selbst. */
 /** `folgespielStatus`: Stand von Spiel 2 (gleiches Feld) in der Turnierkopie des Geräts. */
-function cup(folgespielStatus: 'scheduled' | 'running') {
+/** `haengend`: ein drittes Spiel desselben Felds läuft laut Kopie schon länger (Anpfiff laut Server VOR Spiel 1, dessen Serverzeit die Kopie ebenfalls trägt: gleichartige Zeiten). */
+function cup(folgespielStatus: 'scheduled' | 'running', haengend = false, drittesSpaeter = false) {
   const date = new Date(Date.now() + 86_400_000).toISOString().split('T')[0];
   return {
     id: ID, status: 'published', publishedAt: new Date().toISOString(), sport: 'football', sportId: 'football-indoor',
@@ -30,7 +31,12 @@ function cup(folgespielStatus: 'scheduled' | 'running') {
       id: `00000000-0000-4000-8000-0000000008${i + 10}`, matchNumber: i + 1, round: i + 1, field: 1, group: 'A', phase: 'groupStage',
       slotA: { kind: 'team', teamId: TEAMS[a] }, slotB: { kind: 'team', teamId: TEAMS[b] }, matchStatus: i === 1 ? folgespielStatus : 'scheduled',
       scheduledTime: `${date}T10:${String(i * 4).padStart(2, '0')}:00.000Z`,
-    })),
+      ...(haengend && i === 0 ? { actualStart: `${date}T10:05:00.000Z` } : {}),
+    })).concat(haengend ? [{
+      id: '00000000-0000-4000-8000-000000000899', matchNumber: 3, round: 3, field: 1, group: 'A', phase: 'groupStage',
+      slotA: { kind: 'team', teamId: TEAMS[0] }, slotB: { kind: 'team', teamId: TEAMS[2] }, matchStatus: 'running',
+      scheduledTime: `${date}T10:08:00.000Z`, actualStart: drittesSpaeter ? `${date}T10:20:00.000Z` : `${date}T09:50:00.000Z`,
+    }] : []),
     createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
   };
 }
@@ -72,6 +78,20 @@ test.describe('Cockpit: kein „Spiel fortsetzen“ nach dem Anpfiff des Folgesp
     await endetVonSelbst(page);
     await bild(page, 'folgespiel-laeuft', testInfo.project.name);
     await expect(page.getByTestId('match-next-button')).toBeVisible();
+    await expect(page.getByTestId('match-continue-button')).toHaveCount(0);
+  });
+
+  test('[E2E] @SL-263 Z. 2 Spiel 3 wurde vor Spiel 1 angepfiffen und läuft vergessen noch, Spiel 1 vor 5 Sekunden beendet → „Spiel fortsetzen“ bleibt stehen', async ({ page, seedIndexedDB }, testInfo) => {
+    await seedIndexedDB({ tournaments: [cup('scheduled', true)] });
+    await endetVonSelbst(page);
+    await bild(page, 'folgespiel-haengend', testInfo.project.name);
+    await expect(page.getByTestId('match-continue-button')).toHaveText(/Spiel fortsetzen/);
+  });
+
+  test('[E2E] @SL-263 Zusatz Gegenprobe: Spiel 3 wurde NACH Spiel 1 angepfiffen und läuft (gleiche Saat), Spiel 1 vor 5 Sekunden beendet → „Spiel fortsetzen“ fehlt', async ({ page, seedIndexedDB }) => {
+    await seedIndexedDB({ tournaments: [cup('scheduled', true, true)] });
+    await endetVonSelbst(page);
+    await expect(page.getByTestId('match-next-button')).toBeVisible(); // Anker: Cockpit steht, erst dann zählt die Abwesenheit
     await expect(page.getByTestId('match-continue-button')).toHaveCount(0);
   });
 });

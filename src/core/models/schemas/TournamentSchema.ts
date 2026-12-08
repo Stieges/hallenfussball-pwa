@@ -90,6 +90,7 @@ export const MatchSchema = z.object({
     referee: z.number().optional(),
     matchStatus: z.string().optional(), // 'scheduled' | ...
     finishedAt: z.string().optional(),
+    actualStart: z.string().optional(), // Anpfiff laut Server (Regel D, @SL-263); nur lesen
     timerStartTime: z.string().optional(),
     timerPausedAt: z.string().optional(),
     timerElapsedSeconds: z.number().optional(),

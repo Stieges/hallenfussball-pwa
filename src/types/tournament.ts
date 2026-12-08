@@ -314,6 +314,8 @@ export interface Match {
   matchStatus?: MatchStatus;           // Current match status (default: 'scheduled')
   liveState?: unknown;                 // matches.live_state (Feinstatus für Abzeichen, R-SA8); nur lesen, Form: badgeDetailFromLiveState
   finishedAt?: string;                 // ISO timestamp when match was finished
+  /** Anpfiff laut Server (`matches.actual_start`, ISO): wann der Anpfiff bei der Datenbank ankam. Nur lesen; Regel D (@SL-263) vergleicht ihn mit dem Anpfiff anderer Spiele des Felds. Das Gerät sendet ihn nie. */
+  actualStart?: string;
   correctionHistory?: CorrectionEntry[]; // History of result corrections
 
   // Timer persistence for DEF-005 fix

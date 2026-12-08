@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { GeneratedSchedule, ScheduledMatch } from '../../../core/generators';
 import type { LiveMatch } from '../../../components/live-cockpit/types';
+import { istAngepfiffen, laeuftOderRuht } from '../../../core/models/feldAnpfiff';
 import { matchesOfFieldInPlayOrder } from '../utils/fieldMatchOrder';
 import { nextCandidateOf, openMatchesInPlayOrder, type NextCandidate, type NextSource } from '../../../core/models/nextMatch';
 import type { Match } from '../../../types/tournament';
@@ -136,30 +137,29 @@ export function useFieldMatchSelection(p: FieldMatchSelectionParams): FieldMatch
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `offeneImFeld` hängt nur an `kandidaten` und `feld`
   }, [selectedMatchId, fieldMatches, liveMatches, gehalten.id, kandidaten, feld]);
 
+  // „Nächstes“ zeigt nie ein angepfiffenes Spiel (@SL-259, @SL-162): läuft oder ruht es (Engine oder Turnierkopie), ist es nicht mehr „nächstes“; beendete sind schon ausgenommen.
+  // Eine Liste für die Karte „Nächstes“ und für „Nächstes Spiel“ (`ladeNaechstes`), sonst zeigt die Karte ein anderes Spiel, als die Taste lädt (C-ZWEI-TASTEN-WEITER).
+  const quellenOf = useCallback((id: string) => ({ liveStatus: liveMatches.get(id)?.status, kopieStatus: kandidaten.find((k) => k.id === id)?.matchStatus }), [liveMatches, kandidaten]);
+  const folgende = useMemo(() => offeneImFeld(currentMatchData?.id).filter((m) => !istAngepfiffen(quellenOf(m.id))),
+    [kandidaten, feld, currentMatchData?.id, quellenOf]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const ladeNaechstes = useCallback(() => {
     quittiere(); // das abgepfiffene Spiel kommt nicht zurück (@SL-162)
-    const naechstes = offeneImFeld(currentMatchData?.id)[0];
+    const naechstes = folgende[0];
     if (naechstes) { setSelectedMatchId(naechstes.id); return; }
-    const erstes = openMatchesInPlayOrder(kandidaten.filter((k) => k.id !== currentMatchData?.id)).find((k) => k.field !== feld)?.geplant;
+    // Läuft oder ruht auf dem eigenen Feld noch ein Spiel (von einem anderen Gerät angepfiffen, oder hängend), bleibt das Gerät auf dem Feld und zeigt es (S2 des Reviews)
+    if (fieldMatches.some((m) => m.id !== currentMatchData?.id && laeuftOderRuht(quellenOf(m.id)))) { setSelectedMatchId(null); return; }
+    // Feldwechsel zum ersten offenen, nicht angepfiffenen Spiel eines anderen Felds. Dieselbe Regel wie auf dem eigenen Feld (M3 des Reviews): läuft oder ruht
+    // auf dem Zielfeld schon ein Spiel, zeigt das Cockpit dieses (keine Auswahl) – nie das wartende Spiel daneben zum Anpfiff (C-ANPFIFF-NEBEN-LAUFENDEM-SPIEL).
+    const erstes = openMatchesInPlayOrder(kandidaten.filter((k) => k.id !== currentMatchData?.id && !istAngepfiffen(quellenOf(k.id)))).find((k) => k.field !== feld)?.geplant;
     if (erstes && erstes.field !== feld) {
       schreibeFeld(erstes.field);
-      setSelectedMatchId(erstes.id);
+      const zielLaeuft = schedule.allMatches.some((m) => m.field === erstes.field && laeuftOderRuht(quellenOf(m.id)));
+      setSelectedMatchId(zielLaeuft ? null : erstes.id);
     } else {
       setSelectedMatchId(null);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `offeneImFeld` hängt nur an `kandidaten` und `feld`
-  }, [currentMatchData, kandidaten, feld, schreibeFeld, quittiere]);
-
-  // „Nächstes“ zeigt nie ein angepfiffenes Spiel (@SL-259): läuft oder ruht es (Engine oder Turnierkopie), ist es nicht mehr „nächstes“; beendete sind schon ausgenommen
-  const folgende = useMemo(() => {
-    const angepfiffen = (m: ScheduledMatch): boolean => {
-      const status = liveMatches.get(m.id)?.status;
-      if (status === 'RUNNING' || status === 'PAUSED' || status === 'FINISHED') { return true; }
-      const kopie = kandidaten.find((k) => k.id === m.id)?.matchStatus;
-      return kopie === 'running' || kopie === 'paused';
-    };
-    return offeneImFeld(currentMatchData?.id).filter((m) => !angepfiffen(m));
-  }, [kandidaten, feld, currentMatchData?.id, liveMatches]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [folgende, fieldMatches, currentMatchData, kandidaten, feld, schedule.allMatches, schreibeFeld, quittiere, quellenOf]);
 
   return { feld, setFeld, fieldMatches, currentMatchData, folgende, waehleSpiel: setSelectedMatchId, ladeNaechstes, endstandPause, gehaltenId };
 }

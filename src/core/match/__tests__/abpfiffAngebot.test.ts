@@ -43,7 +43,7 @@ function lage(teil: Partial<AbpfiffLage> & { sekunden: number }): AbpfiffLage {
   };
 }
 
-describe('@AP-015 Rückgängig nach dem Beenden (Regel „angeboten?“, alle zehn Beispielzeilen)', () => {
+describe('@AP-015 Rückgängig nach dem Beenden (Regel „angeboten?“, Beispielzeilen 1–7 und 9–11 des Records; Zeile 8 steht in fortsetzen.regelD.test.ts)', () => {
   it('@AP-015 Zeile 1: 20 s, von Hand abgepfiffen, Folgespiel nicht angepfiffen, Olli -> angeboten, Restzeit von vorher', () => {
     expect(abpfiffRueckgaengigAngebot(lage({ sekunden: 20, ende: 'vonHand', rolle: 'leitung' }))).toEqual({ angeboten: true, restzeitEinstellen: false });
   });
@@ -72,15 +72,15 @@ describe('@AP-015 Rückgängig nach dem Beenden (Regel „angeboten?“, alle ze
     expect(abpfiffRueckgaengigAngebot(lage({ sekunden: 20, folgespiel: 'selbesFeldAngepfiffen' }))).toEqual({ angeboten: false, weg: null });
   });
 
-  it('@AP-015 Zeile 8: 20 s, von Hand, auf Feld 2 angepfiffen, Olli -> bleibt erreichbar, das Fenster gehört zu seinem Feld', () => {
+  it('@AP-015 Zeile 9: 20 s, von Hand, auf Feld 2 angepfiffen, Olli -> bleibt erreichbar, das Fenster gehört zu seinem Feld', () => {
     expect(abpfiffRueckgaengigAngebot(lage({ sekunden: 20, folgespiel: 'feld2Angepfiffen' }))).toEqual({ angeboten: true, restzeitEinstellen: false });
   });
 
-  it('@AP-015 Zeile 9: 20 s, von Hand, „Weiter“ schon getippt, Olli -> bleibt erreichbar („Weiter“ beendet das Fenster nicht)', () => {
+  it('@AP-015 Zeile 10: 20 s, von Hand, „Weiter“ schon getippt, Olli -> bleibt erreichbar („Weiter“ beendet das Fenster nicht)', () => {
     expect(abpfiffRueckgaengigAngebot(lage({ sekunden: 20, weiterGetippt: true }))).toEqual({ angeboten: true, restzeitEinstellen: false });
   });
 
-  it('@AP-015 Zeile 10: 20 s, von Hand, die Turnierleitung hat das Ergebnis korrigiert, Olli -> nicht mehr angeboten', () => {
+  it('@AP-015 Zeile 11: 20 s, von Hand, die Turnierleitung hat das Ergebnis korrigiert, Olli -> nicht mehr angeboten', () => {
     expect(abpfiffRueckgaengigAngebot(lage({ sekunden: 20, ergebnisKorrigiert: true }))).toEqual({ angeboten: false, weg: null });
   });
 });

@@ -226,7 +226,7 @@ export const ManagementTab: React.FC<ManagementTabProps> = ({
             abgeschlossen={closed}
             onKorrigieren={korrektur.onKorrigieren}
             endstandSteht={currentMatch.id === gehaltenId} // LT-6: „Spiel fortsetzen“ nur, solange der Endstand steht (nicht nach „Weiter“)
-            folgespielAmFeld={folgespielAmFeld} // @SL-075 Z. 1: kein „Spiel fortsetzen“, sobald auf dem Feld ein anderes Spiel angepfiffen ist
+            folgespielAmFeld={folgespielAmFeld} // Regel D (@SL-263): kein „Spiel fortsetzen“, sobald auf dem Feld ein später angepfiffenes Spiel steht
             onNichtAngetreten={istLeitung ? (matchId) => { void forfeit.markForfeit(matchId); } : undefined}
             currentMatch={currentMatch}
             kasten={kasten}

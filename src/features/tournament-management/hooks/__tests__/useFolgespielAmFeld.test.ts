@@ -39,7 +39,7 @@ describe('@SL-075 Z. 1 Folgespiel am Feld aus dem, was das Gerät weiß', () => 
     expect(folgespielAmFeldOf('m11', felder, live(['m11', 'FINISHED']), engine({ m11: { start: 500, ende: 1_000 } }), [{ id: 'm12', matchStatus: 'running' }])).toBe(true);
   });
 
-  it('@SL-258 Z. 3 Spiel 12 ist nach Spiel 11 angepfiffen (1500 > 500) und schon beendet → Folgespiel da', () => {
+  it('@SL-258 Zusatz Gerät: Spiel 12 ist nach Spiel 11 angepfiffen (1500 > 500) und schon beendet → Folgespiel da', () => {
     expect(folgespielAmFeldOf('m11', felder, live(['m11', 'FINISHED'], ['m12', 'FINISHED']), engine({ m11: { start: 500, ende: 1_000 }, m12: { start: 1_500, ende: 2_000 } }))).toBe(true);
   });
 
