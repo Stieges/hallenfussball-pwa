@@ -152,6 +152,8 @@ const hoisted = vi.hoisted(() => {
   };
 });
 
+// ohne echte SHA-256-Arbeit (asynchron, außerhalb der Fake-Timer): kein Fingerprint → alter Weg, wie vor PR 4
+vi.mock('../saveFingerprint', () => ({ computeSaveFingerprint: vi.fn(() => Promise.resolve(null)) }));
 vi.mock('../../../lib/supabase', () => ({
   supabase: hoisted.supabaseMock,
   isSupabaseConfigured: true,

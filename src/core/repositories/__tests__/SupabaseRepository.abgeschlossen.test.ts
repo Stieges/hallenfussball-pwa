@@ -62,6 +62,8 @@ vi.mock('../../utils/safeStorage', () => ({
   },
 }));
 vi.mock('../../../lib/sentry', () => ({ captureFeatureError: vi.fn() }));
+// ohne echte SHA-256-Arbeit (asynchron, außerhalb der Fake-Timer): kein Fingerprint → alter Weg, wie vor PR 4
+vi.mock('../saveFingerprint', () => ({ computeSaveFingerprint: vi.fn(() => Promise.resolve(null)) }));
 vi.mock('../../../lib/supabase', () => ({ supabase: hoisted.supabase, isSupabaseConfigured: true }));
 vi.mock('../../match/client/guestEngineEntries', () => ({ hasGuestEngineEntries: vi.fn(async () => false) }));
 

@@ -17,9 +17,6 @@ import { buildSaveTournamentPlan, type SaveTournamentPlan } from './saveTourname
 import { saveTournamentInOneStep } from './saveTournamentRpc';
 import { notifyMatchesProtected } from '../services/matchProtectionNotices';
 import type { Database } from '../../types/supabase';
-
-type TournamentInsert = Database['public']['Tables']['tournaments']['Insert'];
-type TeamInsert = Database['public']['Tables']['teams']['Insert'];
 import type { BracketLogEntry } from '../../types/tournament';
 import { writePlacementsToPlayOutToCloud } from './standingDecisionsCloud';
 import {
@@ -40,6 +37,9 @@ import { readAccountTournamentList, type CloudTournamentList } from './accountTo
 import { shareIfUnshared, type ShareIfUnsharedResult } from './shareIfUnshared';
 import { callDisplayTournament, callPublicTournament } from './publicPayloadRpc';
 import type { PublicReply } from './publicPayload';
+
+type TournamentInsert = Database['public']['Tables']['tournaments']['Insert'];
+type TeamInsert = Database['public']['Tables']['teams']['Insert'];
 
 /** Y2: lehnt die Zeilen-Sicherheit (RLS) ein Update ab, kommt kein Fehler, nur 0 Zeilen -- das darf nie still bleiben. */
 function assertRowAffected(rows: ReadonlyArray<{ id: string }> | null, operation: string, id: string): void {

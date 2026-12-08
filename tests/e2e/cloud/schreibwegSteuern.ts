@@ -13,7 +13,7 @@
  *   (Versionsnummer des Turniers, Spielzeiten noch nicht); schreibt sie alles in einem Aufruf (`rpc/save_tournament`, der Normalfall),
  *   ist dann schon alles am Server. Die Tests setzen deshalb voraus, dass die erste durchgelassene Schreibanfrage das Turnier
  *   ändert, und prüfen das vor dem Ereignis hart.
- * - `antwort-verlieren`: die Schlussstufe des Speicherns (heute die Anfragen auf `matches`, künftig `rpc/save_tournament`)
+ * - `antwort-verlieren`: die Schlussstufe des Speicherns (`rpc/save_tournament`; der Rückfall auf den alten Weg wäre hier ein Fehler)
  *   erreicht den Server und wird dort ausgeführt (`route.fetch()`), die Antwort erreicht die Seite nie (`route.abort('failed')`,
  *   die Seite sieht „Failed to fetch“). Alles davor geht normal durch; jede weitere Schreibanfrage danach (der Neuversuch der
  *   Warteschlange) bleibt in der Schwebe, bis der Test sie freigibt. So steht am Server der vollständig übernommene Stand,

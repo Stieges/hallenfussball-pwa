@@ -90,7 +90,7 @@ describe('@FU-140 [Repo] ein schreibender Aufruf', () => {
     await expect(new SupabaseRepository().save(verschoben(turnierMitVersion(7), 10))).resolves.toBe(8);
 
     expect(rpcMock).toHaveBeenCalledTimes(1);
-    expect(schreibzugriffe, 'keine einzelne Schreibanfrage auf tournaments, teams oder matches').toEqual([]);
+    expect(schreibzugriffe, 'keine Schreibanfrage mit Inhalt auf tournaments oder matches; nur der Realtime-Anstoß (Team mit eigenem Namen), siehe @FU-105 unten').toEqual(['teams.update']);
     const args = letzteArgumente();
     expect(args.p_expected_version).toBe(7);
     expect(args.p_tournament_id).toBe('tournament-1');
@@ -99,6 +99,22 @@ describe('@FU-140 [Repo] ein schreibender Aufruf', () => {
     expect((args.p_teams_changed as unknown[]).length).toBe(2);
     expect((args.p_matches_schedule as Array<{ id: string }>).map((m) => m.id).sort()).toEqual([MATCH_1, MATCH_2].sort());
     expect(typeof args.p_fingerprint).toBe('string');
+  });
+
+  it('@FU-105 [Repo] reine Änderung der Turnierzeile (Ort): nach dem Aufruf geht ein Anstoß an die Teams, damit andere Geräte neu laden (tournaments ist nicht in der Realtime-Publikation)', async () => {
+    const stand: ServerStand = { version: 7, fingerprint: null, aufrufe: 0 };
+    rpcMock.mockImplementation(nachgebauterServer(stand));
+    const ort = { ...turnierMitVersion(7), location: { name: 'Halle Z4-1' } } as Tournament;
+    await expect(new SupabaseRepository().save(ort)).resolves.toBe(8);
+    expect(schreibzugriffe).toEqual(['teams.update']);
+  });
+
+  it('@FU-105 [Repo] legt der Aufruf selbst ein Team an, kommt der Anstoß vom Aufruf: kein zusätzlicher Schreibzugriff', async () => {
+    const stand: ServerStand = { version: 7, fingerprint: null, aufrufe: 0 };
+    rpcMock.mockImplementation(nachgebauterServer(stand));
+    lesen.teams = [{ id: TEAM_A, name: 'FC Nord' }]; // Team B gibt es am Server noch nicht
+    await expect(new SupabaseRepository().save(turnierMitVersion(7))).resolves.toBe(8);
+    expect(schreibzugriffe).toEqual([]);
   });
 
   it('@FU-140 [Repo] Speichern ohne Version bleibt auf dem alten Weg (Upsert), der Aufruf wird nicht versucht', async () => {
@@ -165,7 +181,7 @@ describe('@FU-140 [Repo] Antworten des Servers', () => {
   it('@FU-140 [Repo] already_applied bestätigt die Version, kein Konflikt (die Warteschlange hebt damit wartende Einträge an)', async () => {
     rpcMock.mockResolvedValue({ data: { status: 'already_applied', version: 8 }, error: null });
     await expect(new SupabaseRepository().save(turnierMitVersion(7))).resolves.toBe(8);
-    expect(schreibzugriffe).toEqual([]);
+    expect(schreibzugriffe, 'nur der Realtime-Anstoß, kein Rückfall auf den alten Weg').toEqual(['teams.update']);
   });
 
   it('@FU-126 [Repo] conflict wird zu OptimisticLockError mit unverändertem Text und gilt als eindeutige Ablehnung „conflict“', async () => {
@@ -329,8 +345,13 @@ describe('@FU-140 @FU-142 @FU-141 [Repo] Antwort verloren, danach weiter', () =>
     await repo.save(ersteAenderung).catch(() => undefined);
     expect(stand.version).toBe(8);
 
-    // Die Warteschlange hat die Basis des zweiten Eintrags auf n+1 gehoben (PR 3, rebasePending nach already_applied)
-    const zweite = { ...weitere(ersteAenderung), version: 8 };
+    // Die echte Kette: Neuversuch des ersten Eintrags → already_applied bestätigt die Version (n+1) …
+    const bestaetigt = await repo.save(ersteAenderung);
+    expect(bestaetigt, 'already_applied liefert die Version, kein Fehler').toBe(8);
+    expect(stand.version, 'der Neuversuch hat nichts doppelt gespeichert').toBe(8);
+
+    // … die Warteschlange hebt den wartenden Eintrag auf diese Version (PR 3, rebasePending), dann geht er durch
+    const zweite = { ...weitere(ersteAenderung), version: bestaetigt };
     await expect(repo.save(zweite)).resolves.toBe(9);
     expect(stand.version, 'beide Änderungen am Server, Version n+2').toBe(9);
   });
