@@ -1,13 +1,13 @@
 /**
  * 20261204_001 „Fortsetzen nach dem Folgespiel“ (Befund C-REOPEN-NACH-FOLGESPIEL, @ZM-180 Z. 3, @SL-146 Z. 2, @SL-258, @SL-263):
- * Diff-Wächter der Migration (ersetzte Fassung vom 06.12.2026, Regel D: nur ein SPÄTER angepfiffenes Spiel sperrt; nicht eingespielt). Den Szenario-Beweis gegen echtes Postgres führt scripts/fortsetzen-spaet-check.sh
+ * Diff-Wächter der Migration (ersetzte Fassung vom 06.12.2026, Regel D: nur ein SPÄTER angepfiffenes Spiel sperrt; seit 08.12.2026 in Produktion eingespielt). Den Szenario-Beweis gegen echtes Postgres führt scripts/fortsetzen-spaet-check.sh
  * (Wegwerf-Container, Fälle Z3-L, Z3-H2, A8, G7 bis G24, Regel-D-Fälle, Gegenprobe M7 bis M17); dieser Wächter hält fest:
  *  - append_match_events = Fassung 20261118_009 + NUR hinzugefügte Zeilen (44), Basisdatei unverändert (SHA-256),
  *  - Fail-fast: genau die drei Funktionstext-Prüfsummen (md5 des Funktionskörpers: 20261118_009, die ersetzte erste Fassung dieser Datei, diese Fassung),
  *  - die Weiche zur Klärungsliste steht NACH der Rechenfunktion und nach der Weiche von 009; die Abfrage nach dem Folgespiel
  *    gilt nur für ein Fortsetzen ohne „Wertung zurücknehmen“, zählt ausgefallene Spiele nicht und misst am Feld des Spiels,
  *  - Rückweg = Funktionstext aus 20261118_009 wörtlich, mit Prüfsummen-Wächter auf diese Fassung,
- *  - Rechte-Assertion, Drift-Check-Zuordnung, PENDING-LIVE bis zum Einspielen.
+ *  - Rechte-Assertion, Drift-Check-Zuordnung, PENDING-LIVE ohne Zeile (live seit 08.12.2026).
  */
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -119,17 +119,9 @@ describe('20261204_001: Drift-Check (Rechte-Assertion, PENDING-LIVE)', () => {
     expect(block).toContain("NOT has_function_privilege('anon', p.oid, 'EXECUTE')");
   });
 
-  it('PENDING-LIVE nennt die Migration bis zum Einspielen (Controller entfernt die Zeile; Frist und Stand davor sind wohlgeformt)', () => {
-    const line = pending
-      .split('\n')
-      .map((l) => l.replace(/#.*/, '').trim())
-      .filter(Boolean)
-      .find((l) => l.startsWith(MIGRATION_NAME));
-    expect(line).toBeDefined();
-    const parts = (line ?? '').split(/\s+/);
-    expect(parts).toHaveLength(3);
-    expect(parts[1]).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    expect(parts[2]).toMatch(/^[0-9a-f]{40}$/);
+  it('keine PENDING-LIVE-Zeile: 20261204_001 ist live (eingespielt 08.12.2026) – sonst ließe der Drift-Check die Assertion aus', () => {
+    const lines = pending.split('\n').map((l) => l.replace(/#.*/, '').trim()).filter(Boolean);
+    expect(lines.filter((l) => l.startsWith(`${MIGRATION_NAME} `))).toHaveLength(0);
   });
 });
 
