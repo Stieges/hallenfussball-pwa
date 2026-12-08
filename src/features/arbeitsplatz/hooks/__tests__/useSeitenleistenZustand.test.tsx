@@ -58,3 +58,14 @@ describe('@AB-013 Start nach Platz, danach gilt die Wahl des Geräts [Hook]', ()
     expect(nachNeuladen.result.current.zustand).toEqual({ links: false, rechts: true });
   });
 });
+
+describe('Festlegung ohne Kennung zu @AB-012 [Hook]', () => {
+  it('Festlegung (ohne Kennung) [Hook] schlägt nur das Schreiben fehl, wirkt „Vollbild“ trotzdem für diese Sitzung', () => {
+    vi.mocked(window.localStorage.setItem).mockImplementation(() => {
+      throw new Error('Speicher voll');
+    });
+    const hook = renderHook(() => useSeitenleistenZustand(beideOffen));
+    act(() => hook.result.current.aktion({ art: 'vollbild' }));
+    expect(hook.result.current.zustand).toEqual(beideZu);
+  });
+});

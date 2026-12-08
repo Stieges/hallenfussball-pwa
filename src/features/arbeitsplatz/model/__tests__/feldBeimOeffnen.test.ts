@@ -24,3 +24,12 @@ describe('@AB-036 Beim Öffnen zeigt der Arbeitsplatz das Feld, das Olli am wahr
     expect(feldBeimOeffnen({ ...zweiFelder, adresseFeld: null, felderMitLaufendemSpiel: [], zuletztGesehen: null })).toBe(1);
   });
 });
+
+describe('Festlegung ohne Kennung zu @AB-036 [Regel]', () => {
+  it('Festlegung (ohne Kennung) [Regel] eine ungültige Adresse (abc, 9, 0, leer) gilt als „nennt kein Feld“', () => {
+    for (const adresseFeld of ['abc', '9', '0', '']) {
+      expect(feldBeimOeffnen({ ...zweiFelder, adresseFeld, felderMitLaufendemSpiel: [2], zuletztGesehen: null })).toBe(2);
+      expect(feldBeimOeffnen({ ...zweiFelder, adresseFeld, felderMitLaufendemSpiel: [], zuletztGesehen: null })).toBe(1);
+    }
+  });
+});

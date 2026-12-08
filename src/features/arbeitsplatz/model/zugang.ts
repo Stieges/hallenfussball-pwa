@@ -1,8 +1,10 @@
 /**
- * Zugangsregel der Seite `/tournament/<id>/turniertag` (rein, ohne React): @AB-067 (Ü-4), @AB-051 Zeilen 1 und 2.
+ * Zugangsregel der Seite `/tournament/<id>/turniertag` (rein, ohne React): @AB-067 (Ü-4); @AB-051 Zeilen 1 und 2 (Test in PR-A).
  * Reihenfolge der Prüfung (D-5): lädt, unbekannt, Rolle, Turnierzustand. Grund: bei unbekannter Rolle lässt `useCan` (L7)
  * `writeMatchData` offen; ohne diese Reihenfolge würde die Leitung offline wie ein Helfer umgeleitet statt "lesen".
  */
+
+import type { Tournament } from '../../../types/tournament';
 
 /** Rolle nach Rechten: `leitung` = `leadMatches` (Eigentümer, Co-Admin), `helfer` = Spielbetrieb ohne Leitung, `keine` = nicht angemeldet oder kein Mitglied. */
 export type ZugangRolle = 'leitung' | 'helfer' | 'betrachter' | 'keine';
@@ -29,7 +31,8 @@ export interface ZugangEingabe {
   turnierZustand: TurnierZustand;
 }
 
-export function turnierZustandVon(lifecycleStatus: 'draft' | 'fixed' | 'finished' | 'cancelled' | undefined): TurnierZustand {
+/** `draft` und `fixed` zählen als `laeuft` (der Record kennt nur drei Lagen). */
+export function turnierZustandVon(lifecycleStatus: Tournament['lifecycleStatus']): TurnierZustand {
   if (lifecycleStatus === 'finished') {
     return 'abgeschlossen';
   }

@@ -13,7 +13,7 @@ let sitzung: string | null = null;
 
 function lies(): string | null {
   try {
-    return window.localStorage.getItem(SEITENLEISTEN_SCHLUESSEL);
+    return window.localStorage.getItem(SEITENLEISTEN_SCHLUESSEL) ?? sitzung;
   } catch {
     return sitzung;
   }
@@ -45,11 +45,12 @@ function parse(roh: string | null): SeitenleistenZustand | null {
 }
 
 function schreibe(zustand: SeitenleistenZustand): void {
-  sitzung = JSON.stringify(zustand);
+  const roh = JSON.stringify(zustand);
   try {
-    window.localStorage.setItem(SEITENLEISTEN_SCHLUESSEL, sitzung);
+    window.localStorage.setItem(SEITENLEISTEN_SCHLUESSEL, roh);
+    sitzung = null;
   } catch {
-    /* nur Sitzung */
+    sitzung = roh; // Schreiben scheitert (Speicher voll, privater Modus): der Wert gilt für diese Sitzung
   }
   window.dispatchEvent(new Event(EREIGNIS));
 }

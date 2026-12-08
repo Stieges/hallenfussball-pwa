@@ -47,3 +47,10 @@ describe('@AB-013 Eine aufgeklappte Seitenleiste bleibt offen, bis sie wieder ei
     expect(seitenleistenNach(zustand, { art: 'linksUmklappen' })).toEqual(beideZu);
   });
 });
+
+describe('Festlegung ohne Kennung zu @AB-012 [Regel]', () => {
+  it('Festlegung (ohne Kennung) [Regel] „Vollbild“ klappt bei nur einer offenen Leiste beide ein (Mockup 3f)', () => {
+    expect(seitenleistenNach(nurLinksOffen, { art: 'vollbild' })).toEqual(beideZu);
+    expect(seitenleistenNach({ links: false, rechts: true }, { art: 'vollbild' })).toEqual(beideZu);
+  });
+});

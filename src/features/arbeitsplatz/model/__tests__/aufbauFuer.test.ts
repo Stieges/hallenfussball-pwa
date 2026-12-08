@@ -59,3 +59,25 @@ describe('@AB-013 Bei wenig Platz starten beide Seitenleisten eingeklappt, bei v
     expect(aufbauFuer({ breite: 1200, hoehe: 560, quer: true }).start).toEqual(eingeklappt);
   });
 });
+
+describe('Festlegungen ohne Kennung zu @AB-002 und @AB-013 (Umbruchpunkte „ab 1024 oder ab 768 quer“, Record-Kommentar zu @AB-002) [Regel]', () => {
+  it('Festlegung (ohne Kennung) [Regel] ein hohes Desktop-Fenster 1100 × 1200 bekommt den Laptop-Aufbau', () => {
+    expect(aufbauFuer({ breite: 1100, hoehe: 1200, quer: false }).aufbau).toBe('laptop');
+  });
+
+  it('Festlegung (ohne Kennung) [Regel] 768 quer ist Laptop-Aufbau, 767 quer nicht', () => {
+    expect(aufbauFuer({ breite: 768, hoehe: 500, quer: true }).aufbau).toBe('laptop');
+    expect(aufbauFuer({ breite: 767, hoehe: 500, quer: true }).aufbau).toBe('hinweis');
+  });
+
+  it('Festlegung (ohne Kennung) [Regel] 1023 hoch ist Hinweis, 1024 hoch ist Laptop-Aufbau', () => {
+    expect(aufbauFuer({ breite: 1023, hoehe: 1300, quer: false }).aufbau).toBe('hinweis');
+    expect(aufbauFuer({ breite: 1024, hoehe: 1300, quer: false }).aufbau).toBe('laptop');
+  });
+
+  it('Festlegung (ohne Kennung) [Regel] beide Leisten starten offen ab Breite 1024 und Höhe 600, davor eingeklappt', () => {
+    expect(aufbauFuer({ breite: 1024, hoehe: 600, quer: true }).start).toEqual(offen);
+    expect(aufbauFuer({ breite: 1023, hoehe: 768, quer: true }).start).toEqual(eingeklappt);
+    expect(aufbauFuer({ breite: 1024, hoehe: 599, quer: true }).start).toEqual(eingeklappt);
+  });
+});

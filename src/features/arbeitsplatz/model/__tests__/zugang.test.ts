@@ -70,8 +70,8 @@ describe('@AB-051 Zeile 3 (befristet ausgesetzt bis zur Betrachter-Scheibe) [Reg
   });
 });
 
-describe('Turnierzustand aus dem Lebenszyklus (Hilfsfunktion zu @AB-067 Zeilen 1 bis 3) [Regel]', () => {
-  it('@AB-067 Zeilen 1 bis 3 [Regel] finished ist abgeschlossen, cancelled abgebrochen, alles andere läuft', () => {
+describe('Hilfsregel turnierZustandVon (Zusatz zu @AB-067, ohne eigene Beispielzeile) [Regel]', () => {
+  it('Zusatz (ohne Kennung) [Regel] finished ist abgeschlossen, cancelled abgebrochen, alles andere läuft', () => {
     expect(turnierZustandVon('finished')).toBe('abgeschlossen');
     expect(turnierZustandVon('cancelled')).toBe('abgebrochen');
     expect(turnierZustandVon('fixed')).toBe('laeuft');

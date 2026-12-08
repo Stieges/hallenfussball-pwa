@@ -94,6 +94,7 @@ export {
   breakpointValues,
   cockpitHeightSteps,
   cockpitMinHoehe,
+  heightBreakpointValues,
   mediaQueries,
   containerWidths,
   type BreakpointToken,
