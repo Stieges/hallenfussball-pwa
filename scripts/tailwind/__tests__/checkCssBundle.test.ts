@@ -60,7 +60,7 @@ describe('@GS-010 Sperrliste: jedes Merkmal lässt die Prüfung anschlagen', () 
     ['scripting: none', '@media (scripting:none){.a{display:none}}', 'scripting-none'],
   ];
   for (const [name, eingabe, id] of faelle) {
-    it(`@GS-010 ${name} lässt die Prüfung anschlagen und nennt Datei und Fundstelle`, () => {
+    it(`@GS-010 Zeile 1 [Paket]: ${name} aus der Sperrliste lässt die Prüfung anschlagen`, () => {
       const r = css(eingabe);
       expect(r.fehler.length).toBeGreaterThan(0);
       expect(r.fehler[0]).toContain('a-abc123.css:1:');
@@ -68,9 +68,10 @@ describe('@GS-010 Sperrliste: jedes Merkmal lässt die Prüfung anschlagen', () 
     });
   }
 
-  it('@GS-010 ein Treffer mit @supports-Rückfall scheitert trotzdem (bewusst streng)', () => {
+  it('@GS-010 Zeile 2 [Paket]: ein Treffer scheitert mit Datei und Fundstelle, auch wenn Tailwind einen @supports-Rückfall mitliefert (bewusst streng)', () => {
     const r = css('.a{color:red}@supports (color:color-mix(in lab,red,red)){.a{color:color-mix(in oklab,red 50%,transparent)}}');
     expect(r.fehler.length).toBeGreaterThan(0);
+    expect(r.fehler[0]).toContain('a-abc123.css:1:');
   });
 
   it('@GS-010 @media und @layer neben Regeln (nicht in einem Regelblock) sind keine Verschachtelung', () => {
@@ -86,7 +87,7 @@ describe('@GS-010 Sperrliste: jedes Merkmal lässt die Prüfung anschlagen', () 
     expect(css(sauber).fehler).toEqual([]);
   });
 
-  it('@GS-010 :has( und @container lassen die Prüfung nicht anschlagen (Chrome 105, am Hallen-PC gemessen)', () => {
+  it('@GS-010 Muster [Paket]: :has( und @container im CSS-Text lassen die Prüfung nicht anschlagen (Chrome 105, am Hallen-PC gemessen)', () => {
     expect(css('body:has(.x){overflow:hidden}@container (min-width:20rem){.a{width:50cqw}}').fehler).toEqual([]);
   });
 
@@ -108,7 +109,7 @@ describe('@GS-010 Probe-Baustein: Klassen aus den Gruppen der Sperrliste lassen 
     ['noscript:', '@media (scripting:none){.noscript\\:hidden{display:none}}'],
   ];
   for (const [name, regel] of probe) {
-    it(`@GS-010 Probeklasse ${name} schlägt an`, () => {
+    it(`@GS-010 Muster [Paket]: Beispielausgabe der Probeklasse ${name} schlägt an`, () => {
       expect(css(regel).fehler.length).toBeGreaterThan(0);
     });
   }
@@ -117,27 +118,21 @@ describe('@GS-010 Probe-Baustein: Klassen aus den Gruppen der Sperrliste lassen 
 describe('@GS-010 benannte Bestands-Ausnahme: text-wrap in ScoreboardDesktop.module.css (Regel .name)', () => {
   const ausnahme = grenzenDatei.ausnahmen.find((a) => a.merkmal === 'text-wrap');
 
-  it('@GS-010 die Ausnahme steht mit Datei und Grund in der Ausnahmeliste', () => {
+  it('@GS-010 Muster [Paket]: die Ausnahme steht mit Datei und Grund in der Ausnahmeliste', () => {
     expect(ausnahme?.datei).toBe('src/components/ui/molecules/ScoreboardDesktop.module.css');
     expect(ausnahme?.anzahl).toBe(1);
     expect(ausnahme?.grund.length).toBeGreaterThan(20);
     expect(grenzenDatei.ausnahmen.map((a) => a.merkmal)).toEqual(['text-wrap', 'relative-farbsyntax']);
   });
 
-  it('@GS-010 diese bekannte Stelle lässt die Prüfung nicht anschlagen', () => {
+  it('@GS-010 Zeile 5 [Paket]: die benannte Bestands-Ausnahme text-wrap in ScoreboardDesktop (Regel .name) lässt die Prüfung nicht anschlagen', () => {
     expect(css('._name_x1y2z{text-wrap:balance;overflow:hidden}', grenzenDatei).fehler).toEqual([]);
   });
 
-  it('@GS-010 ein zweites Vorkommen in einer anderen Datei schlägt an', () => {
+  it('@GS-010 Zeile 6 [Paket]: ein zweites Vorkommen von text-wrap (andere Datei, zweite Stelle, anderer Wert) schlägt an, neue Vorkommen bleiben gesperrt', () => {
     const d = dist({ 'a-abc123.css': '._name_x1y2z{text-wrap:balance}', 'b-def456.css': '.titel{text-wrap:balance}' });
     expect(pruefe(d, grenzenDatei).fehler).toHaveLength(1);
-  });
-
-  it('@GS-010 ein zweites Vorkommen an einer zweiten Stelle derselben Datei schlägt an', () => {
     expect(css('._name_x{text-wrap:balance}._andere_y{text-wrap:balance}', grenzenDatei).fehler).toHaveLength(1);
-  });
-
-  it('@GS-010 ein anderer text-wrap-Wert schlägt trotz Ausnahme an (neue Vorkommen bleiben gesperrt)', () => {
     expect(css('._name_x{text-wrap:pretty}', grenzenDatei).fehler).toHaveLength(1);
     expect(css('.a{text-wrap:nowrap}', grenzenDatei).fehler).toHaveLength(1);
   });
@@ -169,7 +164,7 @@ describe('@GS-010 Ausnahmen und Baseline sind festgenagelt', () => {
 describe('@GS-010 benannte Ausnahme: Merkmalsabfrage im Rückfall @layer properties von Tailwind', () => {
   const rueckfall = '@layer properties{@supports (((-webkit-hyphens:none)) and (not (margin-trim:block))) or ((-moz-orient:inline) and (not (color:rgb(from red r g b)))){*,:before,:after,::backdrop{--tw-shadow:0 0 #0000}}}';
 
-  it('@GS-010 die Merkmalsabfrage des Tailwind-Rückfalls (nur eine Abfrage, Anfangswerte) lässt die Prüfung nicht anschlagen', () => {
+  it('@GS-010 Zeile 7 [Paket]: die zweite benannte Ausnahme, die Merkmalsabfrage des Tailwind-Rückfalls (nur eine Abfrage, Anfangswerte), lässt die Prüfung nicht anschlagen', () => {
     expect(css(rueckfall, grenzenDatei).fehler).toEqual([]);
     // ohne die Ausnahme würde sie anschlagen: die Ausnahme ist also wirksam und nötig
     expect(css(rueckfall).fehler).toHaveLength(1);
