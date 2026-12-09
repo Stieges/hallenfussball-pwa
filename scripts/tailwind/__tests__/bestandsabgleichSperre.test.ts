@@ -56,6 +56,18 @@ describe('@GS-002 Bestandsabgleich als Sperre (Bau scheitert bei Überschneidung
     expect(lauf(FLEX, { 'dev/gestaltung/A.tsx': quelle, 'B.tsx': quelle }).exit).toBe(1);
   });
 
+  it('@GS-002 @GS-016 Tailwind-Orte: Klasse nur in ui/molecules verwendet bleibt grün (Exit 0); dieselbe Klasse zusätzlich in einer Bestandsdatei ist rot (Exit 1)', () => {
+    const quelle = 'export const A = () => <div className="flex karte">x</div>;';
+    expect(lauf(FLEX, { 'components/ui/molecules/A.tsx': quelle }).exit).toBe(0);
+    expect(lauf(FLEX, { 'components/ui/atoms/A.tsx': quelle, 'components/layout/B.tsx': quelle }).exit).toBe(0);
+    expect(lauf(FLEX, { 'components/ui/molecules/A.tsx': quelle, 'features/x/B.tsx': quelle }).exit).toBe(1);
+  });
+
+  it('@GS-002 @GS-016 eine Regel `.flex{}` in einem globalen Stilblatt bleibt auch neben einem Tailwind-Ort rot (Exit 1)', () => {
+    const quelle = 'export const A = () => <div className="flex karte">x</div>;';
+    expect(lauf(FLEX, { 'components/ui/molecules/A.tsx': quelle, 'styles/global.css': '.flex { display: flex; }' }).exit).toBe(1);
+  });
+
   it('@GS-002 eine Regel im Programmcode, deren Klasse Tailwind erzeugt, macht den Abgleich rot (Exit 1)', () => {
     const r = lauf(MD_HIDDEN, { 'Stile.tsx': 'export const S = () => <style>{`\n  @media (min-width: 769px) {\n    .md\\\\:hidden {\n      display: none !important;\n    }\n  }\n`}</style>;' });
     expect(r.exit).toBe(1);
