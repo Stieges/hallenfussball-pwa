@@ -41,32 +41,26 @@ function bauzielFehler(text: string): string[] {
 describe('@GS-001 Bauziel (vite.config.ts)', () => {
   const config = gelesen('vite.config.ts');
 
-  it('@GS-001 Bauziel steht ausdrücklich in vite.config.ts', () => {
+  it('@GS-001 Zeile 1 [Konfig]: die Einstellungsdatei nennt als Ziel für Skripte und Stilblätter Chrome 109, Edge 109, Firefox 128, Safari 16.4 und iOS 16.4', () => {
     expect(leseListe(config, 'target'), 'build.target als Listenliteral').toEqual(SOLL_ZIEL);
     expect(leseListe(config, 'cssTarget'), 'build.cssTarget als Listenliteral').toEqual(SOLL_ZIEL);
     expect(bauzielFehler(config)).toEqual([]);
+    // Chrome 109 für die Monitor-Seiten; Safari 16.4, Firefox 128 und iOS 16.4 sind die Untergrenze der übrigen Seiten
+    for (const ziel of SOLL_ZIEL) {
+      expect(leseListe(config, 'target')).toContain(ziel);
+      expect(leseListe(config, 'cssTarget')).toContain(ziel);
+    }
   });
 
-  it('@GS-001 Bauziel nennt chrome109 für Monitor-Seiten', () => {
-    expect(leseListe(config, 'target')).toContain('chrome109');
-    expect(leseListe(config, 'cssTarget')).toContain('chrome109');
-    // Safari 16.4, Firefox 128 und iOS 16.4 sind die Untergrenze der übrigen Seiten
-    for (const ziel of ['edge109', 'firefox128', 'safari16.4', 'ios16.4']) {expect(leseListe(config, 'target')).toContain(ziel);}
-  });
-
-  it('@GS-001 optimize ist ausgeschaltet', () => {
+  it('@GS-001 Zeile 2 [Konfig]: die eigene Verkleinerung von Tailwind ist ausgeschaltet', () => {
     expect(config).toMatch(/tailwindcss\(\s*\{\s*optimize\s*:\s*false\s*\}\s*\)/);
     expect(config).not.toMatch(/optimize\s*:\s*true/);
   });
 
-  it('@GS-001 setzt jemand das Ziel auf Chrome 111, wird der Test rot', () => {
+  it('@GS-001 Zeile 3 [Konfig]: wird das Ziel auf Chrome 111 gesetzt oder entfernt, wird der Test rot', () => {
     expect(bauzielFehler(config), 'Ausgangslage in Ordnung').toEqual([]);
     const geaendert = config.replace(/chrome109/g, 'chrome111');
     expect(bauzielFehler(geaendert).length).toBeGreaterThan(0);
-  });
-
-  it('@GS-001 entfernt jemand das Ziel, wird der Test rot', () => {
-    expect(bauzielFehler(config), 'Ausgangslage in Ordnung').toEqual([]);
     const ohneTarget = config.replace(/\btarget\s*:\s*\[[^\]]*\],?/, '');
     const ohneCssTarget = config.replace(/\bcssTarget\s*:\s*\[[^\]]*\],?/, '');
     expect(bauzielFehler(ohneTarget).length).toBeGreaterThan(0);
@@ -77,7 +71,7 @@ describe('@GS-001 Bauziel (vite.config.ts)', () => {
     expect(bauzielFehler(config.replace(/optimize\s*:\s*false/, 'optimize: true')).length).toBeGreaterThan(0);
   });
 
-  it('@GS-001 ein Paketupdate verschiebt das Ziel nicht still', () => {
+  it('@GS-001 Zeile 4 [Konfig]: ein Paketupdate verschiebt das Ziel nicht still', () => {
     // Das Ziel steht als Liste in der Datei (nicht als Vorgabe des Pakets), und Tailwind ist exakt festgenagelt
     const paket = JSON.parse(gelesen('package.json')) as { devDependencies: Record<string, string> };
     for (const name of ['tailwindcss', '@tailwindcss/vite']) {
