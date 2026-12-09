@@ -71,6 +71,14 @@ async function pruefeBeschriftung(page: Page, karte: boolean) {
   await expect(taste(page, karte)).toHaveAccessibleName('Spiel beenden und Ergebnis eintragen');
 }
 
+/** „klein“: Schrift des Hinweises ist kleiner als die der Taste (Token fontSizes.sm statt der Tastenschrift) */
+async function pruefeKlein(page: Page, karte: boolean, hintId: string) {
+  const px = (loc: ReturnType<typeof taste>) => loc.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  const hinweis = page.getByTestId(hintId);
+  expect(await px(hinweis)).toBeLessThan(await px(taste(page, karte)));
+  expect(await hinweis.evaluate((el) => getComputedStyle(el).fontWeight)).toBe('400');
+}
+
 test.describe('@FU-145 Taste „Beenden“ bei laufendem Spiel', () => {
   test.beforeEach(async ({ seedIndexedDB }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop', 'setzt die Breite selbst (1440 / 390), ein Projekt genügt');
@@ -84,6 +92,7 @@ test.describe('@FU-145 Taste „Beenden“ bei laufendem Spiel', () => {
     await expect(taste(page, false)).toBeDisabled();
     await expect(page.getByTestId(`match-score-save-${HF2}-hint`)).toHaveText('Erst Ergebnis eintragen');
     await expect(taste(page, false)).toHaveAccessibleDescription('Erst Ergebnis eintragen');
+    await pruefeKlein(page, false, `match-score-save-${HF2}-hint`);
     await bild(page, false, `${PREFIX}-laptop-leer`);
   });
 
@@ -93,6 +102,7 @@ test.describe('@FU-145 Taste „Beenden“ bei laufendem Spiel', () => {
     await pruefeBeschriftung(page, true);
     await expect(taste(page, true)).toBeDisabled();
     await expect(page.getByTestId(`final-score-save-${HF2}-hint`)).toHaveText('Erst Ergebnis eintragen');
+    await pruefeKlein(page, true, `final-score-save-${HF2}-hint`);
     await bild(page, true, `${PREFIX}-handy-halb`);
   });
 

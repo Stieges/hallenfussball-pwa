@@ -42,7 +42,7 @@ export const ScoreSaveButton: React.FC<ScoreSaveButtonProps> = ({ testId, disabl
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: cssVars.spacing.xs }}>
       {button}
-      {showHint && <span id={hintId} data-testid={`${testId}-hint`} style={{ color: cssVars.colors.textSecondary, fontSize: cssVars.fontSizes.sm, textAlign: 'center' }}>
+      {showHint && <span id={hintId} data-testid={`${testId}-hint`} style={{ color: cssVars.colors.textSecondary, fontSize: cssVars.fontSizes.sm, fontWeight: cssVars.fontWeights.normal, textAlign: 'center' }}>
         {t('scoreCell.endFirst')}
       </span>}
     </div>

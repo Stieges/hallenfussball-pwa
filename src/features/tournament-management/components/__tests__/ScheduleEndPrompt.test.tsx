@@ -17,7 +17,7 @@ await initRealDeI18n();
 const ende = { kind: 'end' as const, matchNumber: 9, score: '3:1', rest: '2:00', controlledBy: null };
 
 describe('ScheduleEndPrompt (über ScheduleResultEntryPrompt)', () => {
-  it('@FU-112 @SL-195 Titel und Frage wörtlich, „Beenden“ → yes (gefüllte Taste), „Abbrechen“ → Abbruch, kein „Ja“/„Nein“', () => {
+  it('@FU-112 @FU-145 @SL-195 Folgesatz Rückfrage nach „Beenden“ (Ebene Komponente): Titel und Frage wörtlich, „Beenden“ → yes (gefüllte Taste), „Abbrechen“ → Abbruch, kein „Ja“/„Nein“', () => {
     const answer = vi.fn();
     const view = render(<ScheduleResultEntryPrompt prompt={ende} answerPrompt={answer} />);
     expect(view.getByText('Spiel beenden und Ergebnis eintragen')).toBeTruthy();
