@@ -15,6 +15,7 @@ import { useKoResolutionAfterAck } from './useKoResolutionAfterAck';
 import { applySlotUpdates } from './koSlotResolution';
 import { useEngineCatchUpOnCloudChange } from './useEngineCatchUpOnCloudChange';
 import { createPushCoalescer } from './coalescePushes';
+import { subscribeDisplaySignal } from '../core/realtime/displaySignal';
 import { useLifecycleLock } from './useLifecycleLock';
 import { isPublicViewOnlyChange } from '../core/services/lifecycle';
 import { useOptionalToast } from '../components/ui/Toast';
@@ -201,6 +202,15 @@ export function useTournamentManager(tournamentId: string) {
             },
         }
     );
+
+    // @FU-105: Eine reine Änderung der Turnierzeile (Ort, Name, Einstellungen) löst keinen Push aus: `tournaments` steht nicht in der Publikation
+    // `supabase_realtime` (RealtimeService, A-08f3b2), und `save_tournament` ändert nur Zeilen, die sich unterscheiden (kein Team-Push mehr wie beim
+    // alten Voll-Speichern). Den Anstoß liefert der Datenbank-Auslöser `tournaments_signal_display_update` (Migration 20261118_006, live): ein
+    // Signal auf `display:<id>`, das auch angemeldete Geräte empfangen. Dasselbe Lesen über denselben Bündler wie beim Push (kein doppeltes Lesen).
+    // Die Meldung des ersten Beitritts entfällt, denn gerade wurde frisch geladen; ein erneuter Beitritt nach einer Trennung meldet.
+    useEffect(() => (isRealtimeEnabled && tournamentId
+        ? subscribeDisplaySignal(tournamentId, () => { pushCoalescer.trigger(); }, undefined, { ohneErsteMeldung: true })
+        : undefined), [isRealtimeEnabled, tournamentId, pushCoalescer]);
 
     // A-08f-F (@FU-087): Turnier-Kanal unterbrochen -> Spielstand-Quelle alle 5 s nachladen, ohne Hinweis
     useRealtimePollFallback(tournamentChannelStatusKey(tournamentId), isRealtimeEnabled, loadFresh);

@@ -333,10 +333,13 @@ const zeitNochmalVerschieben: ZweiteAenderung = async (_fall, seite) => {
 };
 
 /**
- * Gegeben (@FU-141 Zeile 2): „Spiel 18“ liegt auf Feld 1, und Feld 2 ist zu dieser Zeit frei. Im Turniertag-Cup spielen beide Felder gleichzeitig,
- * die App lehnt das Umlegen dann zu Recht ab („Feld nicht geändert: Feld 2 hat zwei überlappende Spiele“, `useScheduleEditActions.ts`, @SL-193).
- * Deshalb steht das letzte Spiel auf Feld 1 in der Kopie ganz am Ende des Tages allein (23:00 Uhr); das ist die Ausgangslage der Zeile, nicht
- * eine Änderung am Verhalten der App.
+ * Gegeben (@FU-141 Zeile 2): ein Spiel liegt auf Feld 1, und Feld 2 ist zu dieser Zeit frei. Im Turniertag-Cup spielen beide Felder
+ * gleichzeitig; die App lehnt das Umlegen dann ab („Feld nicht geändert: Feld 2 hat zwei überlappende Spiele“,
+ * `useScheduleEditActions.ts` handleFieldChange). Das ist die Konfliktsperre ohne Szenario, Befund
+ * C-ZEITPLAN-FELDWECHSEL-KONFLIKTSPERRE-OHNE-SZENARIO. Deshalb steht das letzte Spiel auf Feld 1 in der Kopie am Ende des Tages allein
+ * (23:00 Uhr). Das ist die Ausgangslage der Zeile, keine Änderung am Verhalten der App. Umgelegt wird dieses Spiel (das letzte auf Feld 1),
+ * nicht das Spiel mit der Nummer 18: Das Beispiel nennt eine Nummer, der Testcup hat eine andere Spielfolge; Gegenstand der Zeile ist
+ * „eine Änderung am Spielplan nach verlorener Antwort“, nicht die Nummer.
  */
 async function spielAllein(id: string): Promise<void> {
   const spiele = await zeilen(id);
@@ -354,6 +357,9 @@ const spielAufFeld2Legen: ZweiteAenderung = async (fall, seite) => {
   await seite.getByTestId('match-choice-field-select').selectOption('2');
   await seite.getByTestId('match-choice-field-apply').click();
   await expect(seite.getByTestId('match-choice-field')).toHaveCount(0);
+  // Anker: die Änderung ist angenommen, wenn neben dem unterwegs befindlichen Eintrag ein zweiter in der Warteschlange liegt
+  const ollisId = await fetchUserIdByEmail(E2E_USERS.owner.email);
+  await expect.poll(async () => (await fetchQueuedMutationTypes(seite, ollisId)).length, { message: 'Umlegen angenommen: zweiter Eintrag in der Warteschlange', timeout: 10_000, intervals: [250] }).toBeGreaterThanOrEqual(2);
   await expect(seite.getByText(/Feld nicht geändert/), 'die App hat das Umlegen angenommen (kein Feldkonflikt)').toHaveCount(0);
   return { id: kandidat.id, nummer: 2 };
 };

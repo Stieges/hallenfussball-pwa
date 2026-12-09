@@ -121,3 +121,33 @@ describe('subscribeDisplaySignal', () => {
     warn.mockRestore();
   });
 });
+
+describe('subscribeDisplaySignal: ohneErsteMeldung (@FU-105)', () => {
+  it('die Meldung des ersten Beitritts entfällt, Signale und ein erneuter Beitritt melden', async () => {
+    const { client, channels } = fakeClient();
+    const onSignal = vi.fn();
+    const off = subscribeDisplaySignal('t-105a', onSignal, client, { ohneErsteMeldung: true });
+    await flush();
+    channels[0].status?.('SUBSCRIBED');
+    expect(onSignal).not.toHaveBeenCalled();
+    channels[0].broadcast?.();
+    expect(onSignal).toHaveBeenCalledTimes(1);
+    channels[0].status?.('SUBSCRIBED'); // erneuter Beitritt nach einer Trennung holt Verpasstes nach
+    expect(onSignal).toHaveBeenCalledTimes(2);
+    off();
+  });
+
+  it('tritt der Zuhörer einem schon beigetretenen Kanal bei, entfällt keine spätere Meldung', async () => {
+    const { client, channels } = fakeClient();
+    const erster = vi.fn();
+    const offErster = subscribeDisplaySignal('t-105b', erster, client);
+    await flush();
+    channels[0].status?.('SUBSCRIBED');
+    const spaeter = vi.fn();
+    const offSpaeter = subscribeDisplaySignal('t-105b', spaeter, client, { ohneErsteMeldung: true });
+    channels[0].status?.('SUBSCRIBED'); // Wiederbeitritt
+    expect(spaeter).toHaveBeenCalledTimes(1);
+    offErster();
+    offSpaeter();
+  });
+});

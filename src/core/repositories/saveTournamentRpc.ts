@@ -120,27 +120,6 @@ function reportFallbackOnce(reason: 'function-missing' | 'no-crypto'): void {
  * Speichert in einem Schritt und liefert die erreichte Version. `undefined` heißt: dieser Weg gilt nicht (kein Versionsstand,
  * keine Kennung ohne `crypto.subtle`, Funktion fehlt am Server) – der Aufrufer nimmt den alten Weg. Wirft wie in der Kopfzeile beschrieben.
  */
-/**
- * Realtime-Anstoß für andere Geräte (Befund C-TURNIERZEILE-OHNE-ANSTOSS, CI-Lauf 48111290016, @FU-105 Z4): Die Tabelle `tournaments` steht nicht
- * in der Publikation `supabase_realtime`, andere Geräte laden nur nach einer Änderung an `teams` oder `matches` neu. Der alte Weg schrieb bei
- * jedem Speichern alle Teams (Upsert) und löste damit den Anstoß aus; `save_tournament` ändert nur Zeilen, die sich unterscheiden. Eine reine
- * Änderung der Turnierzeile (Ort, Name, Einstellungen) bliebe sonst stumm. Deshalb schreibt die App nach dem Aufruf ein Team mit seinem eigenen
- * Namen zurück (ändert keinen Wert; der Server sendet trotzdem die Änderung). Nur wenn der Aufruf selbst keine Teams angelegt, umbenannt oder
- * gelöscht hat (dann kam der Anstoß schon vom Aufruf). Best effort: ein Fehler hier ändert nichts am Ergebnis des Speicherns.
- * Dauerhaft gehört der Anstoß in die Funktion (eigener PR mit Migration); dann entfällt dieser Aufruf.
- */
-async function anstossFuerAndereGeraete(client: SupabaseClient<Database>, call: SaveTournamentCall): Promise<void> {
-  const { plan, teamRows } = call;
-  const teamsBewegt = teamRows.some((t) => !plan.existingTeams.some((e) => e.id === t.id)) || plan.collidingTeams.length > 0 || plan.teamsToDelete.length > 0;
-  const [erstes] = teamRows;
-  if (teamsBewegt || erstes?.id === undefined || erstes.name === undefined) { return; }
-  try {
-    await client.from('teams').update({ name: erstes.name }).eq('id', erstes.id).eq('tournament_id', call.tournament.id);
-  } catch {
-    // Anstoß ist nur ein Hinweis an andere Geräte; sie lesen spätestens beim nächsten Abruf den neuen Stand
-  }
-}
-
 export async function saveTournamentInOneStep(client: SupabaseClient<Database>, call: SaveTournamentCall): Promise<number | undefined> {
   const base = call.tournament.version;
   if (base === undefined || base === null) { return undefined; } // ohne Version bleibt der Upsert des alten Wegs (Plan 3.2)
@@ -163,7 +142,6 @@ export async function saveTournamentInOneStep(client: SupabaseClient<Database>, 
   switch (parsed.data.status) {
     case 'ok':
     case 'already_applied':
-      await anstossFuerAndereGeraete(client, call);
       return parsed.data.version;
     case 'conflict':
       throw new OptimisticLockError('Turnier wurde zwischenzeitlich verändert. Bitte neu laden.');
