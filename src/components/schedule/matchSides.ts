@@ -101,6 +101,11 @@ export function sideDisplay(match: SideMatch, side: 'A' | 'B', ctx: SideContext)
   };
 }
 
+/** Mindestens eine Seite der Paarung ist noch offen („Sieger Halbfinale 1“): ohne beide Teams gibt es keine Eingabe (@TM-154). */
+export function hasOpenSide(match: SideMatch, ctx: SideContext): boolean {
+  return sideDisplay(match, 'A', ctx).pending || sideDisplay(match, 'B', ctx).pending;
+}
+
 /** Nur der Text einer Seite. */
 export function sideName(match: SideMatch, side: 'A' | 'B', ctx: SideContext): string {
   return sideDisplay(match, side, ctx).name;
