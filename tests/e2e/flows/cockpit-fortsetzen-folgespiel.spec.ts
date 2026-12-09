@@ -15,7 +15,8 @@ const PAARE: Array<[number, number]> = [[0, 1], [2, 3]];
 
 /** Ein Abschnitt zu 2 Minuten: das Spiel endet nach 2:00 von selbst. */
 /** `folgespielStatus`: Stand von Spiel 2 (gleiches Feld) in der Turnierkopie des Geräts. */
-/** `haengend`: ein drittes Spiel desselben Felds läuft laut Kopie schon länger (Anpfiff laut Server VOR Spiel 1, dessen Serverzeit die Kopie ebenfalls trägt: gleichartige Zeiten). */
+/** `haengend`: ein drittes Spiel desselben Felds läuft laut Kopie schon länger (Anpfiff laut Server VOR Spiel 1, dessen Serverzeit die Kopie ebenfalls trägt: gleichartige Zeiten).
+ *  `drittesSpaeter`: das dritte Spiel wurde NACH Spiel 1 angepfiffen; die Zeiten sind nicht gleichartig vergleichbar, Regel D sperrt über „läuft“ (Rückfall). */
 function cup(folgespielStatus: 'scheduled' | 'running', haengend = false, drittesSpaeter = false) {
   const date = new Date(Date.now() + 86_400_000).toISOString().split('T')[0];
   return {
@@ -31,7 +32,9 @@ function cup(folgespielStatus: 'scheduled' | 'running', haengend = false, dritte
       id: `00000000-0000-4000-8000-0000000008${i + 10}`, matchNumber: i + 1, round: i + 1, field: 1, group: 'A', phase: 'groupStage',
       slotA: { kind: 'team', teamId: TEAMS[a] }, slotB: { kind: 'team', teamId: TEAMS[b] }, matchStatus: i === 1 ? folgespielStatus : 'scheduled',
       scheduledTime: `${date}T10:${String(i * 4).padStart(2, '0')}:00.000Z`,
-      ...(haengend && i === 0 ? { actualStart: `${date}T10:05:00.000Z` } : {}),
+      // Spiel 1 trägt nur im Fall „Spiel 3 hängt“ einen Anpfiff laut Server; im Fall „Spiel 3 später“ wird Spiel 1 erst im Cockpit angepfiffen (der Server kennt seinen
+      // Anpfiff noch nicht): hätte es hier schon einen früheren Anpfiff, hinge Spiel 1 laut @SL-264/@SL-276 und das Cockpit zeigte statt dessen Spiel 3
+      ...(haengend && !drittesSpaeter && i === 0 ? { actualStart: `${date}T10:05:00.000Z` } : {}),
     })).concat(haengend ? [{
       id: '00000000-0000-4000-8000-000000000899', matchNumber: 3, round: 3, field: 1, group: 'A', phase: 'groupStage',
       slotA: { kind: 'team', teamId: TEAMS[0] }, slotB: { kind: 'team', teamId: TEAMS[2] }, matchStatus: 'running',
