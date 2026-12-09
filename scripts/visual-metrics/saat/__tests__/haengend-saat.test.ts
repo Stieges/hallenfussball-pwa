@@ -11,7 +11,7 @@ import { TournamentSchema } from '../../../../src/core/models/schemas/Tournament
 import { FAELLE, erzeugeDatei } from '../erzeuge-haengend'
 import { NEU_ERZEUGEN, vergleicheSaat } from '../saat-vergleich'
 
-type Spiel = { id: string; matchNumber: number; matchStatus?: string }
+type Spiel = { id: string; matchNumber: number; matchStatus?: string; actualStart?: string }
 type Kopie = { matchId: string; confirmed: { type: string; at: number | string }[] }
 type Datei = { datenbanken: { store: string; eintraege: Record<string, unknown> }[]; kennzahlen: Record<string, unknown> }
 const lies = (name: string): Datei => JSON.parse(readFileSync(join(__dirname, '..', `${name}.json`), 'utf8')) as Datei
@@ -53,6 +53,14 @@ describe('Saat hängendes Spiel (@SL-264, @SL-276)', () => {
     expect(laufend).toEqual([9, 11])
     expect(anpfiffVorMs('haengend-laeuft', 9)).toBe(35 * 60_000)
     expect(anpfiffVorMs('haengend-laeuft', 11)).toBeLessThan(anpfiffVorMs('haengend-laeuft', 9))
+  })
+
+  it('[Saat] @SL-264: jedes angepfiffene Spiel trägt den Anpfiff laut Server (`actualStart`), Spiel 9 früher als Spiel 11 – so erkennt ein Gerät das hängende Spiel ohne geladene Engine', () => {
+    const t = turnier('haengend-laeuft').matches
+    const sek = (nr: number): number => Number(/^@jetzt(-\d+)s$/.exec(t.find((m) => m.matchNumber === nr)?.actualStart ?? '')?.[1])
+    expect(sek(9)).toBe(-35 * 60)
+    expect(sek(11)).toBeGreaterThan(sek(9))
+    expect(t.find((m) => m.matchNumber === 12)?.actualStart).toBeUndefined()
   })
 
   it('[Saat] @SL-276 Zeile 3: Spiel 9 läuft noch, Spiel 11 ist beendet und später angepfiffen', () => {

@@ -94,6 +94,16 @@ export async function erzeugeFall(fall: HaengendFall): Promise<{ turnier: Tourna
   laeuft(gruppe[8], 1, 1, 35 * 60, 300, 20)
   if (fall.art === 'laeuft') { laeuft(gruppe[10], 1, 0, 5 * 60, 240, 21) } else { eben(gruppe[10], 2, 1, 21) }
 
+  // Anpfiff laut Server (`actualStart`, Cloud-Modus): nur damit lässt sich das Spiel 9 mit dem später angepfiffenen Spiel 11 vergleichen, ohne dass die Engine
+  // dieses Geräts Spiel 9 geladen hat (die Engine kennt nur die geöffneten Spiele). Aus dem MATCH_START der Engine-Kopie.
+  const anpfiff = new Map(kopien.map((k) => [k.matchId, k.confirmed.find((e) => e.type === 'MATCH_START')?.at]))
+  const alsMarke = (at: number | string | undefined): string | undefined => {
+    if (typeof at === 'number') { return new Date(at).toISOString() }
+    const ms = typeof at === 'string' ? /^@jetzt-ms([+-]\d+)$/.exec(at) : null
+    return ms === null || ms === undefined ? undefined : marke(Math.round(Number(ms[1]) / 1000))
+  }
+  t.matches = t.matches.map((m) => { const a = alsMarke(anpfiff.get(m.id.toLowerCase())); return a === undefined ? m : { ...m, actualStart: a } })
+
   // Anstoßzeiten relativ zum Laden: Spiel 11 an der Stelle „jetzt“ (läuft seit 5 Minuten bzw. eben beendet), davor und danach im Takt der Slots
   const platz = gruppe.findIndex((m) => m.id === gruppe[10].id)
   const vergangen = fall.art === 'laeuft' ? 5 * 60 : 11 * 60
