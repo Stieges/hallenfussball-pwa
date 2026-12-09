@@ -1148,6 +1148,83 @@
       "erwarte": "[data-testid=\"leibchen-karte\"]",
       "profil": "app",
       "saat": "leibchen-vor-anpfiff"
+    },
+    {
+      "id": "arbeitsplatz-zwei-felder",
+      "titel": "Arbeitsplatz: Phasenleiste und Tafel von Feld 1, zwei Felder laufen, nur ansehen (@AB-001, @AB-004, @AB-066)",
+      "gruppen": [
+        "arbeitsplatz"
+      ],
+      "app": "/#/tournament/arbeitsplatz-zwei-felder/turniertag?f=1",
+      "erwarte": "[data-testid=\"arbeitsplatz-rahmen\"]",
+      "profil": "laptop-1280,desktop-1440,tablet-quer,laptop-1280x800",
+      "saat": "arbeitsplatz-zwei-felder"
+    },
+    {
+      "id": "arbeitsplatz-ipad-pro-hoch",
+      "titel": "Arbeitsplatz: iPad Pro hoch 1024 × 1366 zeigt den Laptop-Aufbau (@AB-069)",
+      "gruppen": [
+        "arbeitsplatz"
+      ],
+      "app": "/#/tournament/arbeitsplatz-zwei-felder/turniertag?f=1",
+      "erwarte": "[data-testid=\"arbeitsplatz-rahmen\"]",
+      "profil": "tablet-1024x1366",
+      "saat": "arbeitsplatz-zwei-felder"
+    },
+    {
+      "id": "arbeitsplatz-feld2-ohne-spiel",
+      "titel": "Arbeitsplatz: Feld 2 fertig, auf Feld 1 läuft das Finale, Taste „Zu Feld 1“ (@AB-070)",
+      "gruppen": [
+        "arbeitsplatz"
+      ],
+      "app": "/#/tournament/arbeitsplatz-feld2-ohne-spiel/turniertag?f=2",
+      "erwarte": "[data-testid=\"arbeitsplatz-rahmen\"]",
+      "profil": "laptop-1280,desktop-1440,tablet-quer,laptop-1280x800",
+      "saat": "arbeitsplatz-feld2-ohne-spiel"
+    },
+    {
+      "id": "arbeitsplatz-kein-spiel-laeuft",
+      "titel": "Arbeitsplatz: auf keinem Feld läuft ein Spiel (@AB-045, @AB-071)",
+      "gruppen": [
+        "arbeitsplatz"
+      ],
+      "app": "/#/tournament/arbeitsplatz-kein-spiel-laeuft/turniertag?f=2",
+      "erwarte": "[data-testid=\"arbeitsplatz-rahmen\"]",
+      "profil": "laptop-1280,desktop-1440",
+      "saat": "arbeitsplatz-kein-spiel-laeuft"
+    },
+    {
+      "id": "arbeitsplatz-abgeschlossen",
+      "titel": "Arbeitsplatz: Turnier abgeschlossen, Endstand nur ansehen (@AB-051 Zeile 1)",
+      "gruppen": [
+        "arbeitsplatz"
+      ],
+      "app": "/#/tournament/arbeitsplatz-abgeschlossen/turniertag?f=1",
+      "erwarte": "[data-testid=\"arbeitsplatz-rahmen\"]",
+      "profil": "laptop-1280,desktop-1440",
+      "saat": "arbeitsplatz-abgeschlossen"
+    },
+    {
+      "id": "arbeitsplatz-abgebrochen",
+      "titel": "Arbeitsplatz: Turnier abgebrochen, Stand nur ansehen (@AB-051 Zeile 2)",
+      "gruppen": [
+        "arbeitsplatz"
+      ],
+      "app": "/#/tournament/arbeitsplatz-abgebrochen/turniertag?f=1",
+      "erwarte": "[data-testid=\"arbeitsplatz-rahmen\"]",
+      "profil": "laptop-1280,desktop-1440",
+      "saat": "arbeitsplatz-abgebrochen"
+    },
+    {
+      "id": "arbeitsplatz-hinweis-handy",
+      "titel": "Arbeitsplatz: Fenster ohne Aufbau, Hinweis mit Knopf zur heutigen Ansicht (@AB-064)",
+      "gruppen": [
+        "arbeitsplatz"
+      ],
+      "app": "/#/tournament/arbeitsplatz-zwei-felder/turniertag?f=1",
+      "erwarte": "[data-testid=\"arbeitsplatz-hinweis-fenster\"]",
+      "profil": "handy-390,tablet-hoch,tablet-768x540",
+      "saat": "arbeitsplatz-zwei-felder"
     }
   ]
 }

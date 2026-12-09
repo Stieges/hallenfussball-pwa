@@ -101,3 +101,20 @@ describe('matchRoute: /helfer (A-17c)', () => {
     expect(matchRoute(path)?.name).not.toBe('helperChooser');
   });
 });
+
+describe('Arbeitsplatz-Route (@AB-001, @AB-068)', () => {
+  it('@AB-001 [Route] /tournament/<id>/turniertag wird als „arbeitsplatz“ erkannt, vor „tournament“', () => {
+    expect(matchRoute('/tournament/abc-123/turniertag')).toMatchObject({ name: 'arbeitsplatz', params: { tournamentId: 'abc-123' } });
+  });
+
+  it('@AB-068 [Route] Der Schalter „aus“ liefert keine Route; die Adresse fiele auf „tournament“ zurück', async () => {
+    const { arbeitsplatzRouten } = await import('../routeRegistry');
+    expect(arbeitsplatzRouten(false)).toEqual([]);
+    expect(arbeitsplatzRouten(true)).toHaveLength(1);
+  });
+
+  it('@AB-068 [Route] Die bestehenden Adressen /live und /schedule bleiben unverändert', () => {
+    expect(matchRoute('/tournament/abc-123/schedule')).toMatchObject({ name: 'tournament', params: { tournamentId: 'abc-123', tab: 'schedule' } });
+    expect(matchRoute('/tournament/abc-123/live')).toMatchObject({ name: 'tournament', params: { tournamentId: 'abc-123', tab: 'live' } });
+  });
+});

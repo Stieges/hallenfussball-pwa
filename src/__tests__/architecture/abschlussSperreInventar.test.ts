@@ -105,7 +105,7 @@ describe('Inventar: Sperre nach dem Abschluss (R3-3, V6)', () => {
     expect(noReason).toEqual([]);
   });
 
-  it('nur CategoryRightGate (öffentliche Ansicht, Unterpunkt „Hallenton“ lesen) und das Admin Center (Menüpunkt „Hallenton“ sichtbar), der Aushang, das Endstand-PDF und der Zustand „abgeschlossen“ der Verwaltung lassen per openAfterClose ein Recht nach dem Abschluss offen (nur kürzen, nie erweitern)', () => {
+  it('nur CategoryRightGate (öffentliche Ansicht, Unterpunkt „Hallenton“ lesen) und das Admin Center (Menüpunkt „Hallenton“ sichtbar), der Aushang, das Endstand-PDF, der Zustand „abgeschlossen“ der Verwaltung und der Zugang des Arbeitsplatzes (lesen nach Abschluss und Abbruch) lassen per openAfterClose ein Recht nach dem Abschluss offen (nur kürzen; Erweiterung nur mit ausdrücklicher Freigabe im Record)', () => {
     const users = sourceFiles
       .filter((f) => /openAfterClose\s*:/.test(f.text) && f.path !== 'src/features/auth/hooks/useCan.ts')
       .map((f) => f.path);
@@ -115,7 +115,10 @@ describe('Inventar: Sperre nach dem Abschluss (R3-3, V6)', () => {
     // Zustand C der Verwaltung (R3-4, Review #394 H-1): `manageLifecycle` ist nach dem Abschluss gesperrt, der Bereich „abgeschlossen“
     // (Endstand, „Nach dem Ende eingetroffen“) liest nur und muss der Turnierleitung trotzdem erscheinen – er schreibt nichts.
     // Endstand-PDF in der Endstand-Ansicht (@DR-048 Z. 3, @DR-011): gibt es erst nach dem Abschluss, druckt nur den gespeicherten Endstand.
+    // Zugang des Arbeitsplatzes (@AB-051 Z. 1 und 2, @AB-067 Z. 2 und 3, erste Scheibe, nur ansehen): die Leitung öffnet `/tournament/<id>/turniertag` nach dem
+    // Abschluss und dem Abbruch und sieht den Endstand; die Seite schreibt nichts (Lint-Wächter, Netzprobe). Bewusste Erweiterung der Liste mit Freigabe im Record.
     expect(users.sort()).toEqual([
+      'src/features/arbeitsplatz/hooks/useArbeitsplatzZugang.ts',
       `${ADMIN}TournamentAdminCenter.tsx`, `${ADMIN}categories/Exports/index.tsx`, `${ADMIN}components/CategoryRightGate.tsx`,
       'src/features/tournament-finish/components/FinalStandingsPdfButton.tsx',
       'src/features/tournament-finish/components/FinishTournamentSection.tsx', `${HOME}ScheduleTab.tsx`,

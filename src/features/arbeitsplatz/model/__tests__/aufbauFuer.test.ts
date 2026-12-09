@@ -81,3 +81,17 @@ describe('Festlegungen ohne Kennung zu @AB-002 und @AB-013 (Umbruchpunkte „ab 
     expect(aufbauFuer({ breite: 1024, hoehe: 599, quer: true }).start).toEqual(eingeklappt);
   });
 });
+
+describe('@AB-069 Der Laptop-Aufbau gilt ab Breite 1024, auch im Hochformat [Regel]', () => {
+  it('@AB-069 Zeile 1 [Regel] iPad Pro hoch 1024 × 1366: Laptop-Aufbau, beide Seitenleisten offen', () => {
+    expect(aufbauFuer({ breite: 1024, hoehe: 1366, quer: false })).toEqual({ aufbau: 'laptop', start: offen });
+  });
+
+  it('@AB-069 Zeile 2 [Regel] Tablet hoch 768 × 1024: kein Laptop-Aufbau (Handy-Aufbau, Scheibe 3)', () => {
+    expect(aufbauFuer({ breite: 768, hoehe: 1024, quer: false }).aufbau).toBe('hinweis');
+  });
+
+  it('@AB-069 Zeile 3 [Regel] Tablet hoch 820 × 1180: kein Laptop-Aufbau (Handy-Aufbau, Scheibe 3)', () => {
+    expect(aufbauFuer({ breite: 820, hoehe: 1180, quer: false }).aufbau).toBe('hinweis');
+  });
+});

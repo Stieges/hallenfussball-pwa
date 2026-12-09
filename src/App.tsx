@@ -64,6 +64,11 @@ const TournamentManagementScreen = lazyWithRetry(
   () => import('./screens/GuardedTournamentManagementScreen').then(m => ({ default: m.GuardedTournamentManagementScreen })),
   'TournamentManagementScreen'
 );
+// Arbeitsplatz (erste sichtbare Scheibe, nur ansehen): Seite „Turniertag“ (Route in `routeRegistry.ts`), Plan 2026-12-05
+const ArbeitsplatzScreen = lazyWithRetry(
+  () => import('./screens/ArbeitsplatzScreen').then(m => ({ default: m.ArbeitsplatzScreen })),
+  'ArbeitsplatzScreen'
+);
 const LiveViewScreen = lazyWithRetry(
   () => import('./screens/LiveViewScreen').then(m => ({ default: m.LiveViewScreen })),
   'LiveViewScreen'
@@ -199,6 +204,8 @@ function AppContent() {
   // src/core/routing/routeRegistry.ts for the full guard and its rationale.
   const isTournamentPath = route?.name === 'tournament';
   const tournamentIdFromUrl = route?.name === 'tournament' ? route.params.tournamentId ?? null : null;
+  // Arbeitsplatz: eigene Route, Zweig, Ladesperre und Fußzeile hängen allein an diesem Namen (4.7 des Plans)
+  const arbeitsplatzTournamentId = route?.name === 'arbeitsplatz' ? route.params.tournamentId ?? null : null;
 
   // Check if current path is a public live view path (/live/:shareCode)
   const isPublicLivePath = route?.name === 'publicLive';
@@ -412,7 +419,8 @@ function AppContent() {
   // Auth screens should not be blocked by tournament loading
   const isAuthScreen = ['login', 'register', 'auth-callback', 'auth-confirm', 'set-password'].includes(screen);
 
-  if (loading && !isPublicScreenByPath && !isAuthScreen) {
+  // Der Arbeitsplatz hat seinen eigenen Ladezustand (@AB-046): kein „Turniere werden geladen“ davor
+  if (loading && !isPublicScreenByPath && !isAuthScreen && arbeitsplatzTournamentId === null) {
     return (
       <div
         style={{
@@ -633,6 +641,9 @@ function AppContent() {
             onNavigateToSettings={() => void navigate('/settings')}
           />
         )}
+
+        {/* Arbeitsplatz: nur ansehen (Plan „erste sichtbare Scheibe“) */}
+        {arbeitsplatzTournamentId && <ArbeitsplatzScreen key={arbeitsplatzTournamentId} tournamentId={arbeitsplatzTournamentId} />}
 
         {/* Live View via Share Code (e.g., /live/ABC123) */}
         {screen === 'live' && liveShareCode && (

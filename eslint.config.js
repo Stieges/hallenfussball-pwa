@@ -232,6 +232,24 @@ export default tseslint.config(
     },
   },
 
+  // Arbeitsplatz, erste Scheibe: NUR ANSEHEN (Plan „erste sichtbare Scheibe“ 4.2, @AB-066). Kein Bedien-Schreibweg, kein zweites Abo der Turnier-Leitung:
+  // `useFieldControl` und `useCockpitFieldControl` (schreiben `take_field_control`), `useLiveMatches` und `ScheduleDisplay` (zweites `subscribe` derselben
+  // Turnier-ID beendet das erste), die Befehls-Verdrahtung. Der Block ERSETZT den globalen (Flat-Config), darum steht das TanStack-Muster hier noch einmal.
+  {
+    files: ['src/features/arbeitsplatz/**/*.ts', 'src/features/arbeitsplatz/**/*.tsx', 'src/screens/ArbeitsplatzScreen.tsx'],
+    ignores: ['**/__tests__/**', '**/*.test.ts', '**/*.test.tsx'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [
+          { group: ['@tanstack/*'], message: 'TanStack Table nur über src/hooks/useTableSort.ts (gekapselter Sortier-Baustein).' },
+          { group: ['**/useFieldControl', '**/useCockpitFieldControl'], message: 'Arbeitsplatz (nur ansehen): kein Schreibweg `take_field_control` (@AB-066).' },
+          { group: ['**/useLiveMatches', '**/components/ScheduleDisplay'], message: 'Arbeitsplatz: kein zweites Abo der Turnier-Leitung; Lese-Quelle ist `useCockpitExecution` (Plan 4.2, Realtime-Falle).' },
+          { group: ['**/useEngineCommandWiring', '**/match/client/MatchCommands'], message: 'Arbeitsplatz (nur ansehen): keine Befehle an die Engine (@AB-066).' },
+        ],
+      }],
+    },
+  },
+
   // Layering-Override: core/ ist framework-free — KEINE features/hooks/components/react Imports
   {
     files: ['src/core/**/*.ts', 'src/core/**/*.tsx'],
