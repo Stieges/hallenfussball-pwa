@@ -857,6 +857,8 @@
     "changedElsewhere": "Ergebnis wurde inzwischen von {{name}} geändert (jetzt {{score}})",
     "changedElsewhereNoName": "Ergebnis wurde inzwischen von einem anderen Gerät geändert (jetzt {{score}})",
     "save": "Ergebnis speichern",
+    "end": "Beenden",
+    "endFirst": "Erst Ergebnis eintragen",
     "keepDraft": "Meine Eingabe behalten",
     "takeOver": "{{score}} einsetzen"
   },

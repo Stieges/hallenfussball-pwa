@@ -383,10 +383,10 @@ describe('@FU-101 Ein zweistelliges Ergebnis lässt sich im Spielplan eintragen'
       expect(onScoreChange).not.toHaveBeenCalled();
     });
 
-    it('@FU-112 die Taste heißt „Spiel beenden und Ergebnis eintragen“ und sendet 3:1 erst auf Antippen', async () => {
+    it('@FU-112 die Taste heißt „Beenden“ und sendet 3:1 erst auf Antippen', async () => {
       const user = userEvent.setup();
       const { onScoreChange, fieldFcNord, fieldSvSued, saveButton } = renderCell({ scoreA: 0, scoreB: 0, isRunning: true });
-      expect(saveButton.textContent).toMatch(/Spiel beenden und Ergebnis eintragen|endAndEnter/);
+      expect(saveButton.textContent).toMatch(/^(Beenden|tournament:scoreCell\.end)$/);
 
       await user.click(fieldFcNord);
       await user.keyboard('3');
