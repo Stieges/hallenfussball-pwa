@@ -118,18 +118,15 @@ describe('@GS-010 Probe-Baustein: Klassen aus den Gruppen der Sperrliste lassen 
 describe('@GS-010 benannte Bestands-Ausnahme: text-wrap in ScoreboardDesktop.module.css (Regel .name)', () => {
   const ausnahme = grenzenDatei.ausnahmen.find((a) => a.merkmal === 'text-wrap');
 
-  it('@GS-010 Muster [Paket]: die Ausnahme steht mit Datei und Grund in der Ausnahmeliste', () => {
+  it('@GS-010 Zeile 5 [Paket]: die benannte Bestands-Ausnahme text-wrap in ScoreboardDesktop (Regel .name) darf mit Datei und Grund in der Ausnahmeliste stehen', () => {
     expect(ausnahme?.datei).toBe('src/components/ui/molecules/ScoreboardDesktop.module.css');
     expect(ausnahme?.anzahl).toBe(1);
     expect(ausnahme?.grund.length).toBeGreaterThan(20);
     expect(grenzenDatei.ausnahmen.map((a) => a.merkmal)).toEqual(['text-wrap', 'relative-farbsyntax']);
   });
 
-  it('@GS-010 Zeile 5 [Paket]: die benannte Bestands-Ausnahme text-wrap in ScoreboardDesktop (Regel .name) lässt die Prüfung nicht anschlagen', () => {
+  it('@GS-010 Zeile 6 [Paket]: die bekannte Bestands-Ausnahme lässt die Prüfung nicht anschlagen, ein zweites Vorkommen von text-wrap (andere Datei, zweite Stelle, anderer Wert) schlägt an, neue Vorkommen bleiben gesperrt', () => {
     expect(css('._name_x1y2z{text-wrap:balance;overflow:hidden}', grenzenDatei).fehler).toEqual([]);
-  });
-
-  it('@GS-010 Zeile 6 [Paket]: ein zweites Vorkommen von text-wrap (andere Datei, zweite Stelle, anderer Wert) schlägt an, neue Vorkommen bleiben gesperrt', () => {
     const d = dist({ 'a-abc123.css': '._name_x1y2z{text-wrap:balance}', 'b-def456.css': '.titel{text-wrap:balance}' });
     expect(pruefe(d, grenzenDatei).fehler).toHaveLength(1);
     expect(css('._name_x{text-wrap:balance}._andere_y{text-wrap:balance}', grenzenDatei).fehler).toHaveLength(1);
@@ -251,13 +248,13 @@ describe('@GS-010 Zählwächter für JS-Chunks (Review 3, M6)', () => {
   });
 });
 
-describe('@GS-001 neuere Laufzeit-Funktionen (E-11): build.target ergänzt keine Funktionen', () => {
-  it('@GS-001 der Wächter findet toSorted, Object.groupBy und Promise.withResolvers', () => {
+describe('E-11 (Plan, ohne Szenario) neuere Laufzeit-Funktionen: build.target ergänzt keine Funktionen', () => {
+  it('E-11 (Plan, ohne Szenario) der Wächter findet toSorted, Object.groupBy und Promise.withResolvers', () => {
     const treffer = neueFunktionen('a.toSorted(); Object.groupBy(x,f); Promise.withResolvers(); b.toReversed()').map((t) => t.funktion);
     expect(treffer).toEqual(expect.arrayContaining(['toSorted', 'Object.groupBy', 'Promise.withResolvers', 'toReversed']));
   });
 
-  it('@GS-001 Stand main: kein Treffer in den Programmdateien unter src', () => {
+  it('E-11 (Plan, ohne Szenario) Stand main: kein Treffer in den Programmdateien unter src', () => {
     const treffer: string[] = [];
     const geh = (ordner: string): void => {
       for (const eintrag of readdirSync(ordner, { withFileTypes: true })) {

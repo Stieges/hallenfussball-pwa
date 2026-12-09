@@ -129,6 +129,19 @@ describe('@GS-011 Auflösung des Import-Graphen (Plan 5a, Review 2, N7)', () => 
     expect(r.dateien).toEqual(expect.arrayContaining(['Eins', 'Zwei', 'Drei'].map((n) => `src/components/ui/atoms/${n}.tsx`)));
   });
 
+  it('@GS-011 eine Sammeldatei, die nach Namen aufgelöst wird, nimmt ihre eigenen Nebenwirkungs-Importe mit (import \'./init\')', () => {
+    const w = baum({
+      [`${MONITOR}/Seite.tsx`]: seite("import { Eins } from '../../components/ui/atoms';"),
+      'src/components/ui/atoms/index.ts': "import './init';\nexport { Eins } from './Eins';\nexport { Zwei } from './Zwei';\n",
+      'src/components/ui/atoms/init.ts': 'export const init = 1;\n',
+      'src/components/ui/atoms/Eins.tsx': baustein('Eins', 'flex'),
+      'src/components/ui/atoms/Zwei.tsx': baustein('Zwei', 'flex'),
+    });
+    const r = sammle(w, [MONITOR]);
+    expect(r.dateien).toContain('src/components/ui/atoms/init.ts');
+    expect(r.dateien).not.toContain('src/components/ui/atoms/Zwei.tsx');
+  });
+
   it('@GS-011 ein dynamischer Import in einer Hüllen-Datei nimmt sein Ziel in die Hülle auf', () => {
     const w = baum({
       [`${MONITOR}/Seite.tsx`]: "export const Lazy = () => import('../../components/Spaeter');\n",
@@ -218,8 +231,12 @@ describe('@GS-010 Probe-Baustein mit echten Tailwind-Klassen, gebaut mit dem Bau
   }
 
   it('@GS-010 Zeile 4 [Paket]: Klassen, die :has( oder @container erzeugen, lassen die Paketprüfung nicht anschlagen', async () => {
-    const r = pruefe(await baueDist([k('has-', 'checked:flex'), k('@', 'container')]), grenzen);
-    expect(r.fehler).toEqual([]);
+    const ordner = await baueDist([k('has-', 'checked:flex'), k('@', 'container'), k('@min-', '[20rem]:flex')]);
+    const gebaut = readFileSync(join(ordner, 'assets', 'probe-abc123.css'), 'utf8');
+    // Die Variante erzeugt wirklich eine Container-Abfrage und :has( (sonst wäre die Probe leer)
+    expect(gebaut).toMatch(/@container\s*\(/);
+    expect(gebaut).toContain(':has(');
+    expect(pruefe(ordner, grenzen).fehler).toEqual([]);
   }, 60000);
 });
 

@@ -3,6 +3,10 @@
 // Die Monitor-Seiten (/display/…) laufen auf dem Hallen-PC mit Chrome 109. Jeder geteilte Baustein, den der Monitor erreicht, darf deshalb nur Klassen
 // tragen, deren Ausgabe Chrome 109 kann. Die Paketprüfung (check-css-bundle) schützt das ganze Stilpaket; die Hülle ist die frühe, dateigenaue Meldung.
 //
+// Nicht in der Hülle (ehrlicher Rest): `main.tsx` und die statisch geladene Hülle von `App.tsx` (Anbieter, Statusleisten, Update-Hinweis) laufen auf
+// `/display/…` mit, liegen aber nicht in den Monitor-Ordnern. Den Start auf `App.tsx` zu legen ließe fast den ganzen Arbeitsplatz in die Hülle
+// fallen. Gedeckt ist der Rest über E-9 (Paketprüfung über das ganze Stilpaket) und E-11 (Laufzeit-Funktionen über ganz `src`, checkCssBundle.test.ts).
+//
 // Startpunkt sind ausdrücklich die Monitor-Ordner (der Einstieg selbst ist ein dynamischer Import in App.tsx). Von dort folgt ein Text-Scan allen
 // statischen Importen (`import … from`, `export … from`, `import 'x'`) und allen dynamischen Importen mit Zeichenkette (`import('x')`), transitiv.
 //   - Pfad-Aliasse `@/…` zeigen auf `src/…` (heute nirgends benutzt, Absicherung).
@@ -125,7 +129,8 @@ export function sammleHuelle(wurzel, start = HUELLE_START) {
       for (const r of reexporte) { const ziel = loeseAuf(wurzel, datei, r.von); if (ziel) verlange(ziel, '*') }
       continue
     }
-    // Sammeldatei mit benannten Importen: nur die tatsächlich verlangten Namen
+    // Sammeldatei mit benannten Importen: nur die tatsächlich verlangten Namen; eigene Nebenwirkungs-Importe (`import './init'`) laufen immer mit
+    for (const i of importe) { if (i.namen === '*') { const ziel = loeseAuf(wurzel, datei, i.von); if (ziel) verlange(ziel, '*') } }
     for (const n of namen) {
       const direkt = reexporte.filter((r) => !r.stern && r.paare.some((p) => p.aussen === n))
       for (const r of direkt) {
@@ -148,7 +153,8 @@ export function sammleHuelle(wurzel, start = HUELLE_START) {
 function exportiertName(wurzel, datei, name) {
   const text = ohneKommentare(readFileSync(resolve(wurzel, datei), 'utf8'))
   if (name === 'default') return /\bexport\s+default\b/.test(text)
-  if (new RegExp(`\\bexport\\s+(?:declare\\s+)?(?:async\\s+)?(?:const|let|var|function\\*?|class|enum)\\s+${name}\\b`).test(text)) return true
+  const maskiert = name.replace(/[$.*+?^${}()|[\]\\]/g, '\\$&')
+  if (new RegExp(`\\bexport\\s+(?:declare\\s+)?(?:async\\s+)?(?:const|let|var|function\\*?|class|enum)\\s+${maskiert}(?![\\w$])`).test(text)) return true
   for (const m of text.matchAll(/\bexport\s+\{([^}]*)\}/g)) if (m[1].split(',').some((s) => s.trim().split(/\s+as\s+/).pop().trim() === name)) return true
   return false
 }
