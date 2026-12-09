@@ -13,6 +13,7 @@ await initRealDeI18n();
 
 import { generateFullSchedule } from '../../../core/generators';
 import type { Match, Team } from '../../../types/tournament';
+import { teamSlot } from '../../../core/models/matchSlot';
 import { createMockTournament } from '../../../test/factories';
 import { testUuid } from '../../../test/testIds';
 import { ScheduleDisplay } from '../../ScheduleDisplay';
@@ -76,16 +77,24 @@ describe('Gegenbeispiel: Gruppenphase bleibt unverändert', () => {
   it('Gruppenspiel 3:1: Spielkarte mit Tore je Zeile, keine Eingabefelder der Finalrunden-Karte', () => {
     expect(groupMatch).toBeDefined();
     const id = (groupMatch as { id: string }).id;
+    // Halbfinale 1 mit zwei festen Teams (Kontrolle: dort gibt es Eingabefelder); die übrigen Finalspiele bleiben offen (@TM-154)
     const currentMatches = aktuell({ [id]: { scoreA: 3, scoreB: 1, matchStatus: 'finished' } });
+    const mitFestemHalbfinale = {
+      ...schedule,
+      phases: schedule.phases.map((phase) => ({
+        ...phase,
+        matches: phase.matches.map((m) => (m.id === HF1.id ? { ...m, slotA: teamSlot(teams[0].id), slotB: teamSlot(teams[1].id) } : m)),
+      })),
+    };
     const { container } = render(
-      <ScheduleDisplay schedule={schedule} currentMatches={currentMatches} view={viewOf(currentMatches, teams)} editable onScoreChange={vi.fn()} />,
+      <ScheduleDisplay schedule={mitFestemHalbfinale} currentMatches={currentMatches} view={viewOf(currentMatches, teams)} editable onScoreChange={vi.fn()} />,
     );
     expect(screen.getByTestId(`match-goals-${id}-home`).textContent).toBe('3');
     expect(screen.getByTestId(`match-goals-${id}-away`).textContent).toBe('1');
     const gruppenKarte = screen.getByTestId(`match-goals-${id}-home`).closest('[data-match-card]');
     expect(gruppenKarte?.querySelector('input')).toBeNull();
     expect(gruppenKarte?.querySelector('[data-testid^="final-score-input"]')).toBeNull();
-    // Finalrunde mit noch offener Paarung (Gruppen nicht entschieden): keine Eingabefelder (@TM-154); die Eingabe bei festen Teams prüft FinalStageSchedule.tm154.test.tsx
-    expect(container.querySelectorAll('[data-testid^="final-score-input"]')).toHaveLength(0);
+    // Finalrunde: nur das Spiel mit zwei festen Teams hat Eingabefelder (@TM-154), die Gruppenkarte keine
+    expect(container.querySelectorAll('[data-testid^="final-score-input"]').length).toBeGreaterThan(0);
   });
 });

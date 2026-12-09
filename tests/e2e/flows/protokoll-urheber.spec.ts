@@ -42,12 +42,12 @@ function papierTurnier(): Record<string, unknown> {
     ],
     matches: [
       {
-        id: SPIEL_9, round: 1, field: 1, phase: 'semifinal', label: 'Halbfinale 1', teamA: SUED, teamB: NORD,
+        id: SPIEL_9, round: 1, field: 1, phase: 'semifinal', isFinal: true, label: 'Halbfinale 1', teamA: SUED, teamB: NORD,
         slotA: { kind: 'team', teamId: SUED }, slotB: { kind: 'team', teamId: NORD },
         matchStatus: 'scheduled', scheduledTime: `${date}T10:00:00.000Z`, time: '10:00',
       },
       {
-        id: FINALE, round: 2, field: 1, phase: 'final', label: 'Finale', teamA: 'TBD', teamB: WEST,
+        id: FINALE, round: 2, field: 1, phase: 'final', isFinal: true, label: 'Finale', teamA: 'TBD', teamB: WEST,
         slotA: { kind: 'pending', source: sieger }, originA: sieger, slotB: { kind: 'team', teamId: WEST },
         matchStatus: 'scheduled', scheduledTime: `${date}T10:30:00.000Z`, time: '10:30',
       },
@@ -65,8 +65,10 @@ async function trageDreiZuEinsEin(page: Page): Promise<void> {
   await page.locator('[data-testid^="match-score-input-"], [data-testid^="final-score-input-"]').filter({ visible: true }).nth(1).fill('1');
   // @FU-101: gespeichert wird nur mit „Ergebnis speichern“
   await page.locator('[data-testid^="match-score-save-"], [data-testid^="final-score-save-"]').filter({ visible: true }).first().click();
-  // Dann ist Spiel 9 beendet: keine Eingabefelder mehr (das Finale hat eine offene Seite)
-  await expect(page.locator('[data-testid^="match-score-input-"], [data-testid^="final-score-input-"]').filter({ visible: true })).toHaveCount(0, { timeout: 10_000 }); // Halbfinale beendet; das Finale bleibt in dieser Hand-Saat offen, also ohne Felder (@TM-154)
+  // Dann ist Spiel 9 beendet: SV Süd (3:1) steht im Finale, nur noch das Finale hat Eingabefelder (@TM-154 Z2 · Browser)
+  await expect(page.getByText('Sieger Halbfinale 1').filter({ visible: true })).toHaveCount(0, { timeout: 10_000 });
+  await expect(page.locator(`[data-testid="final-row-${FINALE}"], [data-testid="final-card-${FINALE}"]`).filter({ visible: true }).filter({ hasText: 'SV Süd' })).toHaveCount(1); // der Sieger steht im Finale
+  await expect(page.locator(`[data-testid="final-row-${FINALE}"], [data-testid="final-card-${FINALE}"]`).filter({ visible: true }).locator('[data-testid^="match-score-input-"], [data-testid^="final-score-input-"]')).toHaveCount(2);
 }
 
 test.describe('@FU-080 Protokoll eines im Spielplan eingetragenen Spiels (Gast, offline)', () => {

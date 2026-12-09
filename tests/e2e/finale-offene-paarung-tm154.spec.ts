@@ -73,6 +73,7 @@ test.describe('@TM-154 Finale mit offener Paarung', () => {
   for (const g of GERAETE) {
     test(`@TM-154 Zeile 1 · Browser · ${g.name}: Platzhalter ohne Tor-Felder, Speichern und „Nicht angetreten“`, async ({ page, seedIndexedDB }, testInfo) => {
       await oeffne(page, seedIndexedDB, 'offen', g.width, g.height);
+      await expect(page.getByText('Sieger Halbfinale 1').locator('visible=true').first()).toBeVisible();
       await expect(page.getByText('Sieger Halbfinale 2').locator('visible=true').first()).toBeVisible();
       await expect(eingabeAmFinale(page)).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Nicht angetreten' }).locator('visible=true')).toHaveCount(0);
