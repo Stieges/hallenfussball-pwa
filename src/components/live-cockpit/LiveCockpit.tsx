@@ -58,6 +58,7 @@ import { useLeibchenBereich } from './hooks/useLeibchenBereich';
 import { useCockpitTon } from './hooks/useCockpitTon';
 import { useCockpitUebergabe } from './hooks/useCockpitUebergabe';
 import { CockpitKopfStreifen } from './areas/CockpitKopfStreifen';
+import { HaengendesSpielZeile } from './areas/HaengendesSpielZeile';
 const NO_SPERREN: readonly SperrHinweis[] = [];
 const NO_TEAMS = { home: { id: '', name: '' }, away: { id: '', name: '' } };
 export const LiveCockpit: React.FC<LiveCockpitProps> = (props) => {
@@ -225,6 +226,8 @@ export const LiveCockpit: React.FC<LiveCockpitProps> = (props) => {
           karte={layout === 'breit' ? leibchen.karte : null}
           kopf={(
             <>
+              {/* @SL-264: das ältere, noch offene Spiel steht als Zeile über der Karte; sie sperrt nichts */}
+              {!wahlVerdeckt && <HaengendesSpielZeile spiele={props.haengendeSpiele ?? []} onPruefen={(id) => { props.onPruefeHaengendes?.(id); }} />}
               {tafel}
               <CockpitKopfStreifen
                 tournamentId={tournamentId} matchId={match.id} feldId={match.fieldId} zustand={phase.zustand} verdeckt={wahlVerdeckt} readOnly={readOnly} fremdGesteuert={Boolean(props.steuerung)}

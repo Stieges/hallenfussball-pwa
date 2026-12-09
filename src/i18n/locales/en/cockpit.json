@@ -479,6 +479,10 @@
   "leer": {
     "keinSpielGewaehlt": "No match selected"
   },
+  "haengend": {
+    "text": "Match {{nummer}} is still open – finish or check",
+    "pruefen": "Check"
+  },
   "extended": {
     "editScoreAria": "Correct score",
     "score": "Score",

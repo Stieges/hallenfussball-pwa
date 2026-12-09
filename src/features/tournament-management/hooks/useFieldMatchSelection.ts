@@ -4,6 +4,8 @@
  * Das Feld steht in der Adresse (`?f=<n>`, URL-ROUTING.md, @OB-030 „Neu laden behält Auswahl“); ungültige Werte gelten als Feld 1.
  * Eine Spielauswahl gibt es nicht mehr (@SL-057): Das Cockpit zeigt das laufende oder das nächste Spiel des Felds; `waehleSpiel`
  * bleibt nur für „Weiter“, das Ende des Spiels und `?matchId=` aus dem Spielplan. `?matchId=` setzt auch das Feld.
+ * Hängt ein älteres Spiel (angepfiffen, nicht beendet, auf dem Feld später ein anderes angepfiffen), zeigt das Cockpit das später angepfiffene Spiel, auch
+ * beendet (@SL-276); das hängende steht als Zeile darüber (`haengende`, @SL-264). Läuft oder ruht sonst ein Spiel, bleibt das Cockpit dabei (@SL-275).
  * Nach dem Abpfiff bleibt das Spiel mit dem Endstand 30 Sekunden stehen, bis „Weiter“ kommt (@SL-152, @SL-162, B-10a, `useEndstandHalten`).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -14,7 +16,11 @@ import { istAngepfiffen, laeuftOderRuht } from '../../../core/models/feldAnpfiff
 import { matchesOfFieldInPlayOrder } from '../utils/fieldMatchOrder';
 import { nextCandidateOf, openMatchesInPlayOrder, type NextCandidate, type NextSource } from '../../../core/models/nextMatch';
 import type { Match } from '../../../types/tournament';
+import type { HaengendesSpiel } from '../../../components/live-cockpit/areas/HaengendesSpielZeile';
 import { useEndstandHalten } from './useEndstandHalten';
+import { feldSpieleOf } from './useFolgespielAmFeld';
+import { anzeigeSpielBeiHaengend, haengendeSpiele } from '../../../components/live-cockpit/model/haengend';
+import { useMatchEngineContextOptional } from '../../match-engine/useMatchEngineContext';
 
 export interface FieldMatchSelectionParams {
   numberOfFields: number;
@@ -31,6 +37,8 @@ export interface FieldMatchSelection {
   setFeld: (n: number) => void;
   fieldMatches: ScheduledMatch[];
   currentMatchData: ScheduledMatch | undefined;
+  /** Die hängenden Spiele des Felds (angepfiffen, nicht beendet, auf dem Feld später ein anderes angepfiffen; @SL-264) in Spielfolge, ohne das gezeigte Spiel selbst. */
+  haengende: HaengendesSpiel[];
   /** Die noch offenen, nicht angepfiffenen Spiele des Felds ohne das gezeigte, in Spielfolge (Tafel „Nächstes:“, @SL-259). */
   folgende: ScheduledMatch[];
   /** Das gewählte Spiel zurücksetzen (`null`: automatisch das laufende oder nächste Spiel). */
@@ -121,9 +129,17 @@ export function useFieldMatchSelection(p: FieldMatchSelectionParams): FieldMatch
     }
   }, [selectedMatchId, liveMatches, gehaltenId]);
 
-  // Gewählt, sonst läuft ein Spiel, sonst der Endstand des eben abgepfiffenen Spiels, sonst das laufende/geladene, sonst das erste ohne Ergebnis
+  // Hängende Spiele (@SL-264) und das Spiel, das statt ihrer gezeigt wird (@SL-276): das später angepfiffene, auch beendet. Pro Render berechnet:
+  // die Anpfiffzeiten kommen aus der Engine, die nicht über React-Zustand meldet; Schlüssel für die Memos sind die Kennungen.
+  const engine = useMatchEngineContextOptional()?.engine ?? null;
+  const feldSpiele = feldSpieleOf(fieldMatches, liveMatches, engine, tournamentMatches);
+  const haengendeIds = haengendeSpiele(feldSpiele).map((s) => s.id).join(',');
+  const anzeigeId = anzeigeSpielBeiHaengend(feldSpiele)?.id ?? null;
+
+  // Gewählt, sonst hängt ein älteres Spiel (dann das später angepfiffene), sonst läuft ein Spiel, sonst der Endstand des eben abgepfiffenen Spiels, sonst das laufende/geladene, sonst das erste ohne Ergebnis
   const currentMatchData = useMemo((): ScheduledMatch | undefined => {
     if (selectedMatchId) { return fieldMatches.find((m) => m.id === selectedMatchId); }
+    if (anzeigeId !== null) { return fieldMatches.find((m) => m.id === anzeigeId); }
     const liveStatus = (m: ScheduledMatch): LiveMatch['status'] | undefined => liveMatches.get(m.id)?.status;
     const imGang = fieldMatches.find((m) => liveStatus(m) === 'RUNNING' || liveStatus(m) === 'PAUSED');
     if (imGang) { return imGang; }
@@ -135,7 +151,13 @@ export function useFieldMatchSelection(p: FieldMatchSelectionParams): FieldMatch
     });
     return geladen ?? offeneImFeld()[0];
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `offeneImFeld` hängt nur an `kandidaten` und `feld`
-  }, [selectedMatchId, fieldMatches, liveMatches, gehalten.id, kandidaten, feld]);
+  }, [selectedMatchId, anzeigeId, fieldMatches, liveMatches, gehalten.id, kandidaten, feld]);
+
+  const gezeigteId = currentMatchData?.id;
+  const haengende = useMemo(
+    () => fieldMatches.filter((m) => m.id !== gezeigteId && haengendeIds.split(',').includes(m.id)).map((m) => ({ id: m.id, nummer: m.matchNumber })),
+    [fieldMatches, haengendeIds, gezeigteId],
+  );
 
   // „Nächstes“ zeigt nie ein angepfiffenes Spiel (@SL-259, @SL-162): läuft oder ruht es (Engine oder Turnierkopie), ist es nicht mehr „nächstes“; beendete sind schon ausgenommen.
   // Eine Liste für die Karte „Nächstes“ und für „Nächstes Spiel“ (`ladeNaechstes`), sonst zeigt die Karte ein anderes Spiel, als die Taste lädt (C-ZWEI-TASTEN-WEITER).
@@ -161,5 +183,5 @@ export function useFieldMatchSelection(p: FieldMatchSelectionParams): FieldMatch
     }
   }, [folgende, fieldMatches, currentMatchData, kandidaten, feld, schedule.allMatches, schreibeFeld, quittiere, quellenOf]);
 
-  return { feld, setFeld, fieldMatches, currentMatchData, folgende, waehleSpiel: setSelectedMatchId, ladeNaechstes, endstandPause, gehaltenId };
+  return { feld, setFeld, fieldMatches, currentMatchData, haengende, folgende, waehleSpiel: setSelectedMatchId, ladeNaechstes, endstandPause, gehaltenId };
 }

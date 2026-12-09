@@ -479,6 +479,10 @@
   "leer": {
     "keinSpielGewaehlt": "Kein Spiel ausgewählt"
   },
+  "haengend": {
+    "text": "Spiel {{nummer}} ist noch offen – beenden oder prüfen",
+    "pruefen": "Prüfen"
+  },
   "extended": {
     "editScoreAria": "Ergebnis korrigieren",
     "score": "Ergebnis",
