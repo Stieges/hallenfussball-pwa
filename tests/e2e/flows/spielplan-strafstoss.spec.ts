@@ -54,12 +54,12 @@ function strafstossTurnier(): Record<string, unknown> {
 
 /**
  * Das Turnier hat nur die Finalrunde (Halbfinale 1, dann Finale): Desktop als Tabelle, Handy/Tablet als Karten ohne Rolle
- * und Test-ID. In beiden Layouts gehören die ersten zwei Eingabefelder zum Halbfinale 1, die nächsten zwei zum Finale.
+ * und Test-ID. In beiden Layouts gehören die zwei Eingabefelder zum Halbfinale 1; das Finale hat eine offene Seite (Sieger Halbfinale 1) und damit keine Eingabe (@TM-154).
  */
 async function trageEin(page: Page, heim: number, gast: number, bestaetigung: 'enter' | 'verlassen' = 'enter'): Promise<void> {
   // Erst eintragen, wenn das Turnier geladen ist (sonst setzt das Nachladen die Felder zurück).
   await expect(page.getByText('Sieger Halbfinale 1').filter({ visible: true }).first()).toBeVisible();
-  await expect(page.locator('[data-testid^="match-score-input-"], [data-testid^="final-score-input-"]').filter({ visible: true })).toHaveCount(4);
+  await expect(page.locator('[data-testid^="match-score-input-"], [data-testid^="final-score-input-"]').filter({ visible: true })).toHaveCount(2); // nur Halbfinale 1; das Finale mit offener Seite hat keine Felder (@TM-154)
   await page.locator('[data-testid^="match-score-input-"], [data-testid^="final-score-input-"]').filter({ visible: true }).nth(0).fill(String(heim));
   await page.locator('[data-testid^="match-score-input-"], [data-testid^="final-score-input-"]').filter({ visible: true }).nth(1).fill(String(gast));
   // @FU-101: gespeichert wird nur mit „Ergebnis speichern“ (Enter und Verlassen des Feldes speichern nichts)
@@ -130,7 +130,7 @@ test.describe('@FU-094 Spielplan: K.-o.-Unentschieden mit Strafstoßschießen ei
     } else {
       await expect(page.getByText(ZWEI_ZWEI).filter({ visible: true }).first()).toBeVisible({ timeout: 10_000 });
     }
-    await expect(page.locator('[data-testid^="match-score-input-"], [data-testid^="final-score-input-"]').filter({ visible: true })).toHaveCount(2); // Halbfinale beendet: nur noch das Finale hat Felder
+    await expect(page.locator('[data-testid^="match-score-input-"], [data-testid^="final-score-input-"]').filter({ visible: true })).toHaveCount(0); // Halbfinale beendet; das Finale bleibt in dieser Hand-Saat offen (Seite „Sieger Halbfinale 1“), also ohne Felder (@TM-154)
     // Finale mit FC Nord: belegt in src/hooks/__tests__/koSlotResolution.a25aStrafstoss.test.ts (die Hand-Saat hier
     // trifft den Resolver nicht wie ein veröffentlichtes Turnier -- Saat-Paket).
   });
@@ -145,7 +145,7 @@ test.describe('@FU-094 Spielplan: K.-o.-Unentschieden mit Strafstoßschießen ei
     await neuLaden(page);
     await page.waitForLoadState('networkidle');
     await expect(page.getByText('Sieger Halbfinale 1').filter({ visible: true }).first()).toBeVisible();
-    await expect(page.locator('[data-testid^="match-score-input-"], [data-testid^="final-score-input-"]').filter({ visible: true })).toHaveCount(4); // Halbfinale weiter offen
+    await expect(page.locator('[data-testid^="match-score-input-"], [data-testid^="final-score-input-"]').filter({ visible: true })).toHaveCount(2); // Halbfinale weiter offen (Finale ohne Felder, @TM-154)
     await expect(page.getByText(ZWEI_ZWEI).filter({ visible: true })).toHaveCount(0);
     // Karten-Ansicht: kein gespeicherter Stand, also keine Torzahl je Zeile (Gegenstück zu @OB-064 Z.1)
     await expect(page.getByTestId(`final-goals-${HF1}-home`)).toHaveCount(0);
