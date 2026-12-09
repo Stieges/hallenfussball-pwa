@@ -55,6 +55,8 @@ test.describe('Turniertag-Durchstich (D0a-D18)', () => {
   // 'default' statt 'parallel' (fullyParallel in der Config): die Schritte laufen nacheinander im selben
   // Worker; ein unerwartet grüner Schritt bricht die Kette nicht ab (nur 'serial' würde den Rest überspringen).
   test.describe.configure({ mode: 'default', retries: 0 });
+  // Ohne Wiederholung entsteht sonst nie ein Trace ('on-first-retry'): bei einem Wackler der Kette bleibt er als Anhang.
+  test.use({ trace: 'retain-on-failure' });
 
   // eslint-disable-next-line no-empty-pattern
   test.beforeEach(async ({}, testInfo) => {

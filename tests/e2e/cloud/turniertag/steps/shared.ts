@@ -123,14 +123,14 @@ export async function openTurniertagPath(page: Page, pathSuffix: string, tournam
 /**
  * Öffnet den Spielplan der Turnierleitung gefiltert auf die Finalrunde. Die Liste rendert nur einen
  * Ausschnitt aller Spiele; mit dem Phasenfilter stehen genau die vier Finalrunden-Spiele im Dokument.
+ * Der Filter steht in der Adresse (`?p=finals`, @OB-029): er wird nicht bedient, sondern per Adresse gesetzt.
+ * Das erste Warten nach der Navigation bekommt die Ladegrenze (`ANCHOR_TIMEOUT_MS`), damit eine unter
+ * CI-Last träge Seite nicht schon an einer Bedienung mit `actionTimeout` scheitert (Befund C-E2E-WACKLER-TURNIERTAG-D9E).
  */
 export async function openSpielplanFinalrunde(page: Page): Promise<void> {
-  await openTurniertagPath(page, '/schedule');
+  await openTurniertagPath(page, '/schedule?p=finals');
   const phase = page.locator('[data-testid="filter-phase"]');
-  await phase.selectOption({ label: 'Finalrunde' });
-  // Der Filter steht in der Adresse (`p=finals`, @OB-029) und wirkt erst nach der Navigation: auf die Wirkung warten.
-  await expect(page).toHaveURL(/[?&]p=finals/);
-  await expect(phase).toHaveValue('finals');
+  await expect(phase, 'Seitenanker: Phasenfilter steht auf Finalrunde').toHaveValue('finals', { timeout: ANCHOR_TIMEOUT_MS });
 }
 
 /**
