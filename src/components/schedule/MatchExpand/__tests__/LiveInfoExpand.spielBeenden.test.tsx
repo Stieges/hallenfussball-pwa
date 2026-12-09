@@ -16,7 +16,7 @@ await initRealDeI18n();
 const team = (id: string, name: string) => ({ id, name }) as never;
 
 describe('LiveInfoExpand: Spiel beenden', () => {
-  it('@FU-112 @FU-145 Folgesatz Aktionsmenü (Ebene Komponente, Eintrag unverändert lang): Turnierleitung: Knopf „Spiel beenden und Ergebnis eintragen“ ruft den Handler', () => {
+  it('@FU-112 Turnierleitung: Knopf „Spiel beenden und Ergebnis eintragen“ ruft den Handler', () => {
     const onEnd = vi.fn();
     const view = render(<LiveInfoExpand homeTeam={team('a', 'FC Nord')} awayTeam={team('b', 'SV Süd')} homeScore={1} awayScore={0} onEndAndEnter={onEnd} />);
     fireEvent.click(view.getByRole('button', { name: 'Spiel beenden und Ergebnis eintragen' }));
