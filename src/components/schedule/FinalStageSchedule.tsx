@@ -7,31 +7,26 @@
 
 import { CSSProperties, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { FinalDragPreview } from './FinalDragPreview';
 import { DndContext, DragOverlay, closestCenter } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
-import { cssVars, shadowSemantics, mediaQueries } from '../../design-tokens'
+import { cssVars, mediaQueries } from '../../design-tokens'
 import { ScheduledMatch } from '../../core/generators';
 import type { SpectatorClock } from '../../core/view';
 import { RefereeConfig } from '../../types/tournament';
 import type { ScoreCommitResult } from '../ui/molecules';
-import { buildSideContext, matchViewOf, sideDisplay, sideName } from './matchSides';
+import { buildSideContext, hasOpenSide, matchViewOf, sideDisplay } from './matchSides';
+import { FinalStageTable } from './FinalStageTable';
 import type { ScheduleSource } from './scheduleSource';
 import { finalMatchLabel } from './finalMatchLabel';
-import { MatchScoreCell } from './MatchScoreCell';
-import { FinalSortableRow } from './FinalSortableRow';
 import { FinalStageMobileCard } from './FinalStageMobileCard';
 import { MatchForfeitAction, type MatchForfeitActions } from './MatchForfeitAction';
-import { cardStatusOf, resultFigures, type ResultFigures } from './matchResult';
-import { MatchStatusBadge } from '../ui/molecules/MatchStatusBadge';
-import { ShortLabel, Versus } from '../ui/atoms';
-import { SlashBreaks } from '../ui/atoms/TeamName';
-import { MatchMenuSlot, OriginalTimeNote } from './MatchTimeShiftSlots';
+import { cardStatusOf, resultFigures } from './matchResult';
 import { SCHEDULE_AUTO_SCROLL, useScheduleDrag } from './useScheduleDrag';
 import type { LiveMatch } from '../live-cockpit/types';
 import { NO_LIVE_MATCHES } from './noLiveMatches';
 import { useRefereeChoices } from './refereeChoices';
 import { SwapWithButton } from './SwapWithButton';
-import { MatchActionTrigger } from './actionMenu/MatchActionTrigger';
 import { focusScoreInput } from './actionMenu/focusScoreInput';
 import { useMatchActionMenu } from './actionMenu/useMatchActionMenu';
 import type { MatchActionRights } from './actionMenu/matchActions';
@@ -133,6 +128,16 @@ export const FinalStageSchedule: React.FC<FinalStageScheduleProps> = ({
 
   const fieldOptions = Array.from({ length: numberOfFields }, (_, i) => ({ value: i + 1, label: String(i + 1) }));
 
+  const table = (
+    <FinalStageTable
+      sortedMatches={sortedMatches} sides={sides} statusOf={statusOf} showReferees={!!showReferees} showFields={showFields}
+      editingSchedule={editingSchedule} editable={editable} canEndRunning={canEndRunning} canSwap={onMatchSwap !== undefined}
+      pendingChanges={pendingChanges} refereeChoiceList={refereeChoiceList} fieldOptions={fieldOptions} openMenu={openMenu}
+      inlineForfeit={inlineForfeit} onScoreChange={onScoreChange} onRefereeChange={onRefereeChange} onFieldChange={onFieldChange}
+      changeAuthorOf={changeAuthorOf}
+    />
+  );
+
   const containerStyle: CSSProperties = { marginBottom: cssVars.spacing.lg };
   const titleStyle: CSSProperties = {
     fontSize: cssVars.fontSizes.xl,
@@ -140,180 +145,6 @@ export const FinalStageSchedule: React.FC<FinalStageScheduleProps> = ({
     color: cssVars.colors.accent,
     marginBottom: cssVars.spacing.md,
   };
-  const tableStyle: CSSProperties = {
-    width: '100%',
-    borderCollapse: 'collapse',
-    fontSize: cssVars.fontSizes.sm,
-    minWidth: '600px',
-  };
-  const thStyle: CSSProperties = {
-    background: cssVars.colors.accent,
-    color: cssVars.colors.background,
-    padding: `10px ${cssVars.spacing.sm}`,
-    textAlign: 'left',
-    fontWeight: cssVars.fontWeights.semibold,
-    borderBottom: `2px solid ${cssVars.colors.border}`,
-  };
-  const tdStyle: CSSProperties = {
-    padding: cssVars.spacing.sm,
-    borderBottom: `1px solid ${cssVars.colors.border}`,
-    color: cssVars.colors.textPrimary,
-  };
-  const resultCellStyle: CSSProperties = {
-    ...tdStyle,
-    textAlign: 'center',
-    fontWeight: cssVars.fontWeights.bold,
-    minWidth: '60px',
-  };
-  // Match label column style (compact for "Runde" column)
-  const matchLabelCellStyle: CSSProperties = {
-    fontSize: cssVars.fontSizes.xs,
-    fontWeight: cssVars.fontWeights.semibold,
-    color: cssVars.colors.accent,
-    whiteSpace: 'nowrap',
-  };
-
-  // Team cell style (matching GroupStageSchedule)
-  const teamCellStyle: CSSProperties = {
-    ...tdStyle,
-    fontWeight: cssVars.fontWeights.medium,
-  };
-
-  // Render table content
-  const renderTableContent = () => (
-    <table style={tableStyle}>
-      <thead>
-        <tr>
-          {editingSchedule && <th style={{ ...thStyle, width: '30px' }}></th>}
-          <th style={{ ...thStyle, width: '1%', whiteSpace: 'nowrap' }}><ShortLabel term="number" /></th>
-          {showReferees && <th style={{ ...thStyle, width: '1%', whiteSpace: 'nowrap', textAlign: 'center' }}><ShortLabel term="referee" /></th>}
-          <th style={{ ...thStyle, width: '60px' }}>{t('finals.columns.time')}</th>
-          <th style={{ ...thStyle, width: '100px' }}>{t('finals.columns.round')}</th>
-          <th style={thStyle}>{t('finals.columns.home')}</th>
-          <th style={{ ...thStyle, width: '80px', textAlign: 'center' }}>{t('finals.columns.result')}</th>
-          <th style={thStyle}>{t('finals.columns.away')}</th>
-          {showFields && <th style={{ ...thStyle, width: '60px', textAlign: 'center' }}>{t('finals.columns.field')}</th>}
-        </tr>
-      </thead>
-      <tbody>
-        {sortedMatches.map((match) => {
-          const status = statusOf(match);
-          const isRunning = status === 'running';
-          const rowView = matchViewOf(sides, match.id);
-          const result = resultFigures(rowView?.score, status);
-
-          return (
-            <FinalSortableRow
-              key={match.id}
-              matchId={match.id}
-              isRunning={isRunning}
-              isFinished={status === 'finished'}
-              editingSchedule={editingSchedule}
-              canSwap={onMatchSwap !== undefined}
-              onActivate={openMenu}
-            >
-              {({ attributes, listeners, canDrag, isDragging }) => (
-                <>
-                  {editingSchedule && (
-                    <td
-                      style={{
-                        ...tdStyle,
-                        textAlign: 'center',
-                        width: '30px',
-                        cursor: canDrag ? (isDragging ? 'grabbing' : 'grab') : 'default',
-                        color: canDrag ? cssVars.colors.accent : cssVars.colors.textMuted,
-                        touchAction: 'none',
-                      }}
-                      {...(canDrag ? { ...attributes, ...listeners } : {})}
-                    >
-                      {canDrag ? '⋮⋮' : '🔒'}
-                    </td>
-                  )}
-                  <td style={{ ...tdStyle, fontWeight: cssVars.fontWeights.semibold }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: cssVars.spacing.sm }}>
-                      {openMenu ? <MatchActionTrigger matchId={match.id} matchNumber={match.matchNumber} onOpen={openMenu}>{match.matchNumber}</MatchActionTrigger> : <span>{match.matchNumber}</span>}
-                      {rowView?.badge.kind === 'badge' && <MatchStatusBadge model={rowView.badge} size="row" testId={isRunning ? `final-row-live-${match.id}` : undefined} />}
-                      {editingSchedule && <SwapWithButton matchId={match.id} locked={status === 'running' || status === 'finished'} />}
-                    </div>
-                  </td>
-                  {showReferees && (() => {
-                    const hasPendingRef = pendingChanges?.refereeAssignments[match.id] !== undefined;
-                    const displayedRef = hasPendingRef ? pendingChanges.refereeAssignments[match.id] : match.referee;
-                    const isPendingChange = hasPendingRef;
-                    return (
-                      <td style={{ ...tdStyle, textAlign: 'center', padding: editingSchedule ? cssVars.spacing.xs : cssVars.spacing.sm, backgroundColor: isPendingChange ? cssVars.colors.editorDragActiveBg : undefined }}>
-                        {editingSchedule && onRefereeChange ? (
-                          <select disabled={(status === 'running' || status === 'finished')} value={displayedRef ?? ''} onChange={(e) => onRefereeChange(match.id, e.target.value ? parseInt(e.target.value) : null)} style={{ width: '100%', padding: cssVars.spacing.xs, border: `1px solid ${isPendingChange ? cssVars.colors.primary : cssVars.colors.borderControl}`, borderRadius: cssVars.borderRadius.sm, fontSize: cssVars.fontSizes.sm, fontWeight: cssVars.fontWeights.semibold, textAlign: 'center', cursor: 'pointer', backgroundColor: cssVars.colors.background, color: cssVars.colors.textPrimary }}>
-                            <option value="">-</option>
-                            {refereeChoiceList.map(opt => (<option key={opt.value} value={opt.value}>{opt.label}</option>))}
-                          </select>
-                        ) : (<span style={{ fontWeight: cssVars.fontWeights.semibold }}>{displayedRef ?? '-'}</span>)}
-                      </td>
-                    );
-                  })()}
-                  <td style={{
-                    ...tdStyle,
-                    color: isDragging ? cssVars.colors.textMuted : undefined,
-                    fontStyle: isDragging ? 'italic' : undefined,
-                  }}>
-                    {isDragging ? '↕️' : match.time}
-                    {!isDragging && <OriginalTimeNote matchId={match.id} />}
-                    {!isDragging && !editingSchedule && <MatchMenuSlot matchId={match.id} />}
-                  </td>
-                  <td style={{ ...tdStyle, ...matchLabelCellStyle }}>{finalMatchLabel(match, sides, t)}</td>
-                  <td style={{
-                    ...teamCellStyle,
-                    ...winnerCellStyle(result, 'a'),
-                    ...(sideDisplay(match, 'A', sides).pending ? { color: cssVars.colors.textPlaceholder, fontStyle: 'italic' } : {})
-                  }} data-teamname>
-                    <SlashBreaks text={sideName(match, 'A', sides)} />
-                  </td>
-                  <td style={resultCellStyle}>
-                    <MatchScoreCell
-                      matchId={match.id}
-                      scoreA={match.scoreA}
-                      scoreB={match.scoreB}
-                      editable={editable && onScoreChange !== undefined && (!isRunning || canEndRunning)}
-                      isFinished={status === 'finished'}
-                      isRunning={isRunning}
-                      result={result}
-                      viewStatus={matchViewOf(sides, match.id)?.status}
-                      nameA={sideName(match, 'A', sides)}
-                      nameB={sideName(match, 'B', sides)}
-                      onScoreChange={(scoreA, scoreB) => onScoreChange?.(match.id, scoreA, scoreB)}
-                      changeAuthorOf={changeAuthorOf}
-                    />
-                    <MatchForfeitAction matchId={match.id} viewStatus={rowView?.status} forfeit={inlineForfeit} />
-                  </td>
-                  <td style={{
-                    ...teamCellStyle,
-                    ...winnerCellStyle(result, 'b'),
-                    ...(sideDisplay(match, 'B', sides).pending ? { color: cssVars.colors.textPlaceholder, fontStyle: 'italic' } : {})
-                  }} data-teamname>
-                    <SlashBreaks text={sideName(match, 'B', sides)} />
-                  </td>
-                  {showFields && (() => {
-                    const hasPendingField = pendingChanges?.fieldAssignments[match.id] !== undefined;
-                    const displayedField = hasPendingField ? pendingChanges.fieldAssignments[match.id] : match.field;
-                    const isPendingChange = hasPendingField;
-                    return (
-                      <td style={{ ...tdStyle, textAlign: 'center', padding: editingSchedule ? cssVars.spacing.xs : cssVars.spacing.sm, backgroundColor: isPendingChange ? cssVars.colors.editorDragActiveBg : undefined }}>
-                        {editingSchedule && onFieldChange ? (
-                          <select disabled={(status === 'running' || status === 'finished')} value={displayedField || 1} onChange={(e) => { const fieldNum = parseInt(e.target.value); onFieldChange(match.id, fieldNum); }} style={{ width: '100%', padding: cssVars.spacing.xs, border: `1px solid ${isPendingChange ? cssVars.colors.primary : cssVars.colors.borderControl}`, borderRadius: cssVars.borderRadius.sm, fontSize: cssVars.fontSizes.sm, fontWeight: cssVars.fontWeights.semibold, textAlign: 'center', cursor: 'pointer', backgroundColor: cssVars.colors.background, color: cssVars.colors.textPrimary }}>
-                            {fieldOptions.map(opt => (<option key={opt.value} value={opt.value}>{opt.label}</option>))}
-                          </select>
-                        ) : (<span style={{ fontWeight: cssVars.fontWeights.semibold }}>{displayedField || '-'}</span>)}
-                      </td>
-                    );
-                  })()}
-                </>
-              )}
-            </FinalSortableRow>
-          );
-        })}
-      </tbody>
-    </table>
-  );
 
   return (
     <div style={containerStyle} className="final-stage-schedule">
@@ -367,48 +198,16 @@ export const FinalStageSchedule: React.FC<FinalStageScheduleProps> = ({
               items={sortedMatches.map(m => m.id)}
               strategy={verticalListSortingStrategy}
             >
-              {renderTableContent()}
+              {table}
             </SortableContext>
 
             {/* Drag Overlay - shows the dragged row as floating card */}
             <DragOverlay dropAnimation={null}>
-              {activeMatch && (
-                <div style={{
-                  backgroundColor: cssVars.colors.surface,
-                  boxShadow: shadowSemantics.dialog,
-                  borderRadius: cssVars.borderRadius.md,
-                  border: `3px solid ${cssVars.colors.accent}`,
-                  padding: `${cssVars.spacing.sm} ${cssVars.spacing.md}`,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: cssVars.spacing.md,
-                  minWidth: '400px',
-                  cursor: 'grabbing',
-                }}>
-                  <span style={{ color: cssVars.colors.accent, fontSize: cssVars.fontSizes.xl }}>⋮⋮</span>
-                  <span style={{ fontWeight: cssVars.fontWeights.bold, color: cssVars.colors.accent }}>
-                    #{activeMatch.matchNumber}
-                  </span>
-                  <span style={{
-                    backgroundColor: cssVars.colors.accent,
-                    color: cssVars.colors.background,
-                    padding: `2px ${cssVars.spacing.sm}`,
-                    borderRadius: cssVars.borderRadius.sm,
-                    fontSize: cssVars.fontSizes.xs,
-                    fontWeight: cssVars.fontWeights.semibold,
-                  }}>
-                    {finalMatchLabel(activeMatch, sides, t)}
-                  </span>
-                  <span style={{ color: cssVars.colors.textSecondary }}>{activeMatch.time}</span>
-                  <span style={{ fontWeight: cssVars.fontWeights.semibold, flex: 1 }}>
-                    {sideName(activeMatch, 'A', sides)} <span style={{ color: cssVars.colors.textMuted }}><Versus /></span> {sideName(activeMatch, 'B', sides)}
-                  </span>
-                </div>
-              )}
+              {activeMatch && <FinalDragPreview match={activeMatch} sides={sides} />}
             </DragOverlay>
           </DndContext>
         ) : (
-          renderTableContent()
+          table
         )}
       </div>
 
@@ -438,7 +237,7 @@ export const FinalStageSchedule: React.FC<FinalStageScheduleProps> = ({
               clock={clockOf?.(match.id) ?? null}
               viewStatus={matchView?.status}
               isFinished={isFinished}
-              canEditScore={editable && onScoreChange !== undefined && !isFinished && (status !== 'running' || canEndRunning)}
+              canEditScore={editable && onScoreChange !== undefined && !isFinished && !hasOpenSide(match, sides) && (status !== 'running' || canEndRunning)}
               onScoreChange={onScoreChange}
               onOpenActions={openMenu}
               changeAuthorOf={changeAuthorOf}
@@ -455,7 +254,7 @@ export const FinalStageSchedule: React.FC<FinalStageScheduleProps> = ({
               onFieldChange={onFieldChange}
               kasten={sides.view?.rules.results === true && matchView !== undefined && ((status === 'running' && sides.view.rules.liveScore) || isFinished) ? matchView.boxes : undefined}
               extraAction={<>
-                <MatchForfeitAction matchId={match.id} viewStatus={matchView?.status} forfeit={inlineForfeit} />
+                <MatchForfeitAction matchId={match.id} viewStatus={matchView?.status} forfeit={hasOpenSide(match, sides) ? undefined : inlineForfeit} />
                 {editingSchedule && <SwapWithButton matchId={match.id} locked={status === 'running' || isFinished} />}
               </>}
             />
@@ -485,11 +284,3 @@ export const FinalStageSchedule: React.FC<FinalStageScheduleProps> = ({
     </div>
   );
 };
-
-/** Sieger fett, Verlierer gedämpft (@OB-064); ohne Entscheidung unverändert. */
-function winnerCellStyle(result: ResultFigures | null, side: 'a' | 'b'): CSSProperties {
-  if (result?.winner === undefined || result.winner === null) { return {}; }
-  return result.winner === side
-    ? { fontWeight: cssVars.fontWeights.bold }
-    : { color: cssVars.colors.textSecondary };
-}

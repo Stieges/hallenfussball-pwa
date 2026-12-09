@@ -85,7 +85,7 @@ describe('Gegenbeispiel: Gruppenphase bleibt unverändert', () => {
     const gruppenKarte = screen.getByTestId(`match-goals-${id}-home`).closest('[data-match-card]');
     expect(gruppenKarte?.querySelector('input')).toBeNull();
     expect(gruppenKarte?.querySelector('[data-testid^="final-score-input"]')).toBeNull();
-    // Finalrunde: noch offen, editierbar → Eingabefelder nur dort
-    expect(container.querySelectorAll('[data-testid^="final-score-input"]').length).toBeGreaterThan(0);
+    // Finalrunde mit noch offener Paarung (Gruppen nicht entschieden): keine Eingabefelder (@TM-154); die Eingabe bei festen Teams prüft FinalStageSchedule.tm154.test.tsx
+    expect(container.querySelectorAll('[data-testid^="final-score-input"]')).toHaveLength(0);
   });
 });
