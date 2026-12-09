@@ -102,7 +102,7 @@ test.describe('Cockpit: kein „Spiel fortsetzen“ nach dem Anpfiff des Folgesp
   test('[E2E] @SL-276 Zeile 5: Spiel 3 hängt, Spiel 1 beendet und nicht mehr gehalten, Spiel 2 steht an: das Cockpit zeigt Spiel 2 zum Anpfiff, darüber die Zeile zu Spiel 3', async ({ page, seedIndexedDB }, testInfo) => {
     await seedIndexedDB({ tournaments: [cup('scheduled', true)] });
     await endetVonSelbst(page);
-    await page.getByTestId('match-next-button').click(); // beendet den Endstand wie der Ablauf der 30 Sekunden
+    await page.clock.fastForward(31_000); // die 30 Sekunden des Endstands laufen ab, ohne „Weiter“
     await expect(page.getByTestId('match-start-button')).toBeVisible();
     await expect(page.getByTestId('match-hanging-row')).toContainText('Spiel 3 ist noch offen');
     await bild(page, 'spiel2-mit-zeile-zu-spiel3', testInfo.project.name);

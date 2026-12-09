@@ -33,8 +33,8 @@ const rechte = vi.hoisted(() => ({ aktiv: new Set<string>() }));
 vi.mock('../../auth/hooks/useCan', () => ({ useCan: (recht: string) => rechte.aktiv.has(recht) }));
 
 vi.mock('../../../components/live-cockpit', () => ({
-  LiveCockpit: (props: { leer?: { art: string } | null; haengendeSpiele?: { id: string }[]; onPruefeHaengendes?: (id: string) => void; currentMatch?: { id: string } | null; upcomingMatches?: { id: string }[]; onLoadNextMatch?: () => void; istLeitung?: boolean; onKorrigieren?: (matchId: string) => void; endstandSteht?: boolean; folgespielAmFeld?: boolean }) => (
-    <div data-testid="cockpit-stub" data-zeigt={props.currentMatch?.id ?? ''} data-naechstes={props.upcomingMatches?.[0]?.id ?? ''} data-leitung={String(props.istLeitung ?? false)} data-korrigieren={String(props.onKorrigieren !== undefined)} data-endstand-steht={String(props.endstandSteht)} data-folgespiel={String(props.folgespielAmFeld)} data-leer={props.leer?.art ?? ''} data-haengend={(props.haengendeSpiele ?? []).map((s) => s.id).join(',')}>
+  LiveCockpit: (props: { leer?: { art: string } | null; haengendeSpiele?: { id: string }[]; onPruefeHaengendes?: (id: string) => void; rueckwegZumLaufenden?: { nummer: number }; currentMatch?: { id: string } | null; upcomingMatches?: { id: string }[]; onLoadNextMatch?: () => void; istLeitung?: boolean; onKorrigieren?: (matchId: string) => void; endstandSteht?: boolean; folgespielAmFeld?: boolean }) => (
+    <div data-testid="cockpit-stub" data-zeigt={props.currentMatch?.id ?? ''} data-naechstes={props.upcomingMatches?.[0]?.id ?? ''} data-leitung={String(props.istLeitung ?? false)} data-korrigieren={String(props.onKorrigieren !== undefined)} data-endstand-steht={String(props.endstandSteht)} data-folgespiel={String(props.folgespielAmFeld)} data-leer={props.leer?.art ?? ''} data-haengend={(props.haengendeSpiele ?? []).map((s) => s.id).join(',')} data-rueckweg={props.rueckwegZumLaufenden?.nummer ?? ''}>
       {(props.haengendeSpiele ?? []).map((s) => <button key={s.id} type="button" data-testid={`pruefen-${s.id}`} onClick={() => { props.onPruefeHaengendes?.(s.id); }}>Prüfen</button>)}
       <button type="button" data-testid="weiter" onClick={() => { props.onLoadNextMatch?.(); }}>Weiter</button>
       <button type="button" data-testid="korrigieren" onClick={() => { props.onKorrigieren?.(props.currentMatch?.id ?? ''); }}>Korrigieren</button>
@@ -78,7 +78,7 @@ vi.mock('../../../hooks/useCockpitExecution', () => ({
   }),
 }));
 
-import { HOME, AWAY, T0, min, plan, spiel, zeige, zeigt } from './feldHaengendHelfer';
+import { HOME, AWAY, T0, min, plan, spiel, zeige, zeigt, rueckweg } from './feldHaengendHelfer';
 
 const live = (id: string, status: LiveMatch['status']): [string, LiveMatch] => [id, { id, status, homeTeam: HOME, awayTeam: AWAY, homeScore: 2, awayScore: 1 } as unknown as LiveMatch];
 const setzeLive = (...e: [string, LiveMatch][]): void => { mockLiveMatches = new Map<string, LiveMatch>(e); };
@@ -152,5 +152,19 @@ describe('@SL-275 ManagementTab: Feldbindung des Cockpits [App]', () => {
     feldwahl(2);
     expect(zeigt()).toBe('');
     expect(leer()).toBe('keinSpiel');
+  });
+});
+
+describe('@SL-277 ManagementTab: Feldwechsel nach „Prüfen“ [App]', () => {
+  it('[App] @SL-277 Feldwechsel: Tom prüft das hängende Spiel 9 (Rückweg-Zeile da), wechselt auf Feld 2 und zurück: Spiel 11 mit der Zeile zu Spiel 9, die Rückweg-Zeile ist weg', () => {
+    setzeLive(live('m09', 'RUNNING'), live('m11', 'RUNNING'), live('m20', 'NOT_STARTED'));
+    zeige(plan(spiel(9), spiel(11), spiel(20, 2)), { m09: { anpfiffAt: min(50) }, m11: { anpfiffAt: min(25) } }, 2);
+    act(() => { fireEvent.click(screen.getByTestId('pruefen-m09')); });
+    expect(zeigt()).toBe('m09');
+    expect(rueckweg()).toBe('11');
+    feldwahl(2);
+    feldwahl(1);
+    expect(zeigt()).toBe('m11');
+    expect(rueckweg()).toBe('');
   });
 });

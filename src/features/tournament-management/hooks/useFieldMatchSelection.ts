@@ -79,6 +79,7 @@ export function useFieldMatchSelection(p: FieldMatchSelectionParams): FieldMatch
   const setFeld = useCallback((n: number) => {
     schreibeFeld(n, true);
     setSelectedMatchId(null);
+    setGeprueftId(null);
   }, [schreibeFeld]);
 
   // `?matchId=` aus dem Spielplan („Zum Cockpit“): Feld und Spiel setzen, dann die Kennung verbrauchen. Öffnen beendet nie ein anderes Spiel (@SL-010).
@@ -138,12 +139,13 @@ export function useFieldMatchSelection(p: FieldMatchSelectionParams): FieldMatch
   const engine = useMatchEngineContextOptional()?.engine ?? null;
   const feldSpiele = feldSpieleOf(fieldMatches, liveMatches, engine, tournamentMatches);
   const haengendeIds = haengendeSpiele(feldSpiele).map((s) => s.id).join(',');
-  // Das später angepfiffene Spiel bleibt nur gezeigt, solange es läuft oder sein Endstand noch steht („Spiel fortsetzen“, 30 Sekunden); danach das nächste nicht
-  // angepfiffene Spiel des Felds, sonst das hängende selbst (@SL-276 Zeilen 5 und 6)
+  // Das später angepfiffene Spiel bleibt nur gezeigt, solange es läuft oder sein Endstand noch steht („Spiel fortsetzen“, 30 Sekunden); danach ein laufendes,
+  // nicht hängendes Spiel des Felds (@SL-275 Zeile 1: nie daneben ein wartendes Spiel zum Anpfiff), dann das nächste nicht angepfiffene Spiel, sonst das hängende selbst (@SL-276 Zeilen 5 und 6)
   const spaeteres = anzeigeSpielBeiHaengend(feldSpiele);
   const spaeteresBleibt = spaeteres !== null && (spaeteres.laeuft || spaeteres.id === gehalten.id);
   const anzeigeId = spaeteres === null ? null : spaeteresBleibt ? spaeteres.id
-    : offeneImFeld().find((m) => !istAngepfiffen({ liveStatus: liveMatches.get(m.id)?.status, kopieStatus: kandidaten.find((k) => k.id === m.id)?.matchStatus }))?.id ?? null;
+    : feldSpiele.find((x) => x.laeuft && x.ausgefallen !== true && !haengendeIds.split(',').includes(x.id))?.id
+    ?? offeneImFeld().find((m) => !istAngepfiffen({ liveStatus: liveMatches.get(m.id)?.status, kopieStatus: kandidaten.find((k) => k.id === m.id)?.matchStatus }))?.id ?? null;
   // Eine Auswahl, die selbst hängt, weicht dem später angepfiffenen Spiel (@SL-276), außer sie wurde bewusst geöffnet
   const wirksameAuswahl = selectedMatchId !== null && anzeigeId !== null && selectedMatchId !== geprueftId && haengendeIds.split(',').includes(selectedMatchId) ? null : selectedMatchId;
 

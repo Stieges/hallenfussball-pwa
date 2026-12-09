@@ -30,7 +30,7 @@ export const plan = (...spiele: ReturnType<typeof spiel>[]): GeneratedSchedule =
   tournament: { id: 'tournament-1', title: 'Test-Turnier' }, teams: [HOME, AWAY], phases: [], allMatches: spiele,
 } as unknown as GeneratedSchedule);
 
-/** Engine-Zustand eines Spiels: angepfiffen um `anpfiffAt`; `beendetVorMs` gesetzt = beendet (Abpfiff vor so vielen ms). */
+/** Engine-Zustand eines Spiels (Abpfiff fest bei T0 − `beendetVorMs`: Vorspulen der Uhr ändert die Restfrist): angepfiffen um `anpfiffAt`; `beendetVorMs` gesetzt = beendet (Abpfiff vor so vielen ms). */
 export interface EngineSpiel { anpfiffAt: number; beendetVorMs?: number }
 export function engineKontext(spiele: Record<string, EngineSpiel>): MatchEngineContextValue {
   return {
@@ -41,7 +41,7 @@ export function engineKontext(spiele: Record<string, EngineSpiel>): MatchEngineC
         const accepted = { s1: { id: 's1', type: 'MATCH_START', at: e.anpfiffAt } };
         const state = e.beendetVorMs === undefined
           ? { status: 'running', accepted, retracted: [] }
-          : { status: 'finished', finishedAt: Date.now() - e.beendetVorMs, baseDecidedBy: 'regular', accepted, retracted: [] };
+          : { status: 'finished', finishedAt: T0 - e.beendetVorMs, baseDecidedBy: 'regular', accepted, retracted: [] };
         return { result: { state } };
       },
       serverNow: () => Date.now(),

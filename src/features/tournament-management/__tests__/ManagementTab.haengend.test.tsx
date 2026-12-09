@@ -223,6 +223,26 @@ describe('@SL-276 ManagementTab: das Cockpit zeigt das später angepfiffene Spie
     expect(haengend()).toBe('m09');
   });
 
+  it('[App] @SL-276 Zeile 3 → Zeile 5 (echter Übergang): Spiel 11 ist vor 10 Sekunden beendet (Endstand steht); 21 Sekunden später ist die Frist vorbei: das Cockpit zeigt Spiel 12 mit der Zeile zu Spiel 9', () => {
+    setzeLive(live('m09', 'RUNNING'), live('m11', 'FINISHED'), live('m12', 'NOT_STARTED'));
+    zeige(F1, { m09: { anpfiffAt: um1440 }, m11: { anpfiffAt: um1505, beendetVorMs: 10_000 } });
+    expect(zeigt()).toBe('m11');
+    act(() => { vi.advanceTimersByTime(21_000); });
+    expect(zeigt()).toBe('m12');
+    expect(haengend()).toBe('m09');
+  });
+
+  it('[App] @SL-275 Zeile 1 (Folge zu @SL-276 Zeile 5): Spiel 9 und 11 nur mit Anpfiff laut Server, Spiel 11 seit 5 Minuten beendet, Spiel 12 wurde hier angepfiffen (nur Engine-Zeit): das Cockpit bleibt bei Spiel 12 (nicht Spiel 13), darüber die Zeile zu Spiel 9', () => {
+    setzeLive(live('m11', 'FINISHED'), live('m12', 'RUNNING'), live('m13', 'NOT_STARTED'));
+    const kopien = [
+      { id: 'm09', matchStatus: 'running', actualStart: new Date(um1440).toISOString() },
+      { id: 'm11', matchStatus: 'finished', actualStart: new Date(um1505).toISOString() },
+    ];
+    zeige(plan(spiel(9), spiel(11), spiel(12), spiel(13)), { m12: { anpfiffAt: min(1) } }, 1, undefined, kopien);
+    expect(zeigt()).toBe('m12');
+    expect(haengend()).toBe('m09');
+  });
+
   it('[App] @SL-276 Zeile 6: Spiel 9 läuft noch; Spiel 11 ist seit 5 Minuten beendet, auf Feld 1 steht nichts mehr an (Tom): Spiel 9 zum Beenden, keine Zeile', () => {
     setzeLive(live('m09', 'RUNNING'), live('m11', 'FINISHED'));
     zeige(plan(spiel(9), spiel(11)), { m09: { anpfiffAt: um1440 }, m11: { anpfiffAt: um1505, beendetVorMs: 5 * 60_000 } });

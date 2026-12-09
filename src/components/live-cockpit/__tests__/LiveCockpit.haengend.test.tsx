@@ -49,6 +49,7 @@ describe('@SL-264 LiveCockpit: Zeile für das hängende Spiel [Cockpit]', () => 
     render(<LiveCockpit {...makeProps(spiel11, { haengendeSpiele: [{ id: 'm09', nummer: 9 }], onPruefeHaengendes: onPruefe })} />);
     const taste = screen.getByTestId('match-hanging-check-m09');
     expect(taste).toHaveStyle({ minHeight: '44px' });
+    expect(taste).toHaveAccessibleName('Spiel 9 prüfen'); // zwei hängende Spiele: die Tasten unterscheiden sich für Bildschirmleser
     await userEvent.setup().click(taste);
     expect(onPruefe).toHaveBeenCalledWith('m09');
   });
