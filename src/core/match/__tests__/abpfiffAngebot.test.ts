@@ -10,7 +10,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { initialState } from '../applyEvent';
-import { abpfiffRueckgaengigAngebot, type AbpfiffEnde, type AbpfiffFolgespiel, type AbpfiffLage, type AbpfiffRolle } from '../fenster';
+import { abpfiffFortsetzenAngebot, type AbpfiffEnde, type AbpfiffFolgespiel, type AbpfiffLage, type AbpfiffRolle } from '../fenster';
 import { continueLog } from '../reduceMatch';
 import type { Actor, EngineEvent, MatchContext, MatchRules, MatchState } from '../types';
 
@@ -45,43 +45,43 @@ function lage(teil: Partial<AbpfiffLage> & { sekunden: number }): AbpfiffLage {
 
 describe('@AP-015 Rückgängig nach dem Beenden (Regel „angeboten?“, Beispielzeilen 1–7 und 9–11 des Records; Zeile 8 steht in fortsetzen.regelD.test.ts)', () => {
   it('@AP-015 Zeile 1: 20 s, von Hand abgepfiffen, Folgespiel nicht angepfiffen, Olli -> angeboten, Restzeit von vorher', () => {
-    expect(abpfiffRueckgaengigAngebot(lage({ sekunden: 20, ende: 'vonHand', rolle: 'leitung' }))).toEqual({ angeboten: true, restzeitEinstellen: false });
+    expect(abpfiffFortsetzenAngebot(lage({ sekunden: 20, ende: 'vonHand', rolle: 'leitung' }))).toEqual({ angeboten: true, restzeitEinstellen: false });
   });
 
   it('@AP-015 Zeile 2: 20 s, durch Zeitablauf, Olli -> angeboten, die Restzeit wird eingestellt', () => {
-    expect(abpfiffRueckgaengigAngebot(lage({ sekunden: 20, ende: 'zeitablauf', rolle: 'leitung' }))).toEqual({ angeboten: true, restzeitEinstellen: true });
+    expect(abpfiffFortsetzenAngebot(lage({ sekunden: 20, ende: 'zeitablauf', rolle: 'leitung' }))).toEqual({ angeboten: true, restzeitEinstellen: true });
   });
 
   it('@AP-015 Zeile 3: 30 s, von Hand, das Gerät, das das Spiel steuert -> angeboten (bis einschließlich 30 Sekunden)', () => {
-    expect(abpfiffRueckgaengigAngebot(lage({ sekunden: 30, rolle: 'steuerndesGeraet' }))).toEqual({ angeboten: true, restzeitEinstellen: false });
+    expect(abpfiffFortsetzenAngebot(lage({ sekunden: 30, rolle: 'steuerndesGeraet' }))).toEqual({ angeboten: true, restzeitEinstellen: false });
   });
 
   it('@AP-015 Zeile 4: 20 s, von Hand, das Gerät, das das Feld steuert, bedient von einem Helfer -> angeboten (Steuerrecht des Geräts zählt)', () => {
-    expect(abpfiffRueckgaengigAngebot(lage({ sekunden: 20, rolle: 'steuerndesGeraet' }))).toEqual({ angeboten: true, restzeitEinstellen: false });
+    expect(abpfiffFortsetzenAngebot(lage({ sekunden: 20, rolle: 'steuerndesGeraet' }))).toEqual({ angeboten: true, restzeitEinstellen: false });
   });
 
   it('@AP-015 Zeile 5: 20 s, von Hand, Tom als Helfer ohne Steuerrecht -> nicht angeboten, sondern der Weg über die Turnierleitung', () => {
-    expect(abpfiffRueckgaengigAngebot(lage({ sekunden: 20, rolle: 'helferOhneSteuerrecht' }))).toEqual({ angeboten: false, weg: 'turnierleitung' });
+    expect(abpfiffFortsetzenAngebot(lage({ sekunden: 20, rolle: 'helferOhneSteuerrecht' }))).toEqual({ angeboten: false, weg: 'turnierleitung' });
   });
 
   it('@AP-015 Zeile 6: 31 s, von Hand, Folgespiel nicht angepfiffen, Olli -> nicht mehr angeboten', () => {
-    expect(abpfiffRueckgaengigAngebot(lage({ sekunden: 31 }))).toEqual({ angeboten: false, weg: null });
+    expect(abpfiffFortsetzenAngebot(lage({ sekunden: 31 }))).toEqual({ angeboten: false, weg: null });
   });
 
   it('@AP-015 Zeile 7: 20 s, von Hand, auf demselben Feld angepfiffen, Olli -> nicht mehr angeboten', () => {
-    expect(abpfiffRueckgaengigAngebot(lage({ sekunden: 20, folgespiel: 'selbesFeldAngepfiffen' }))).toEqual({ angeboten: false, weg: null });
+    expect(abpfiffFortsetzenAngebot(lage({ sekunden: 20, folgespiel: 'selbesFeldAngepfiffen' }))).toEqual({ angeboten: false, weg: null });
   });
 
   it('@AP-015 Zeile 9: 20 s, von Hand, auf Feld 2 angepfiffen, Olli -> bleibt erreichbar, das Fenster gehört zu seinem Feld', () => {
-    expect(abpfiffRueckgaengigAngebot(lage({ sekunden: 20, folgespiel: 'feld2Angepfiffen' }))).toEqual({ angeboten: true, restzeitEinstellen: false });
+    expect(abpfiffFortsetzenAngebot(lage({ sekunden: 20, folgespiel: 'feld2Angepfiffen' }))).toEqual({ angeboten: true, restzeitEinstellen: false });
   });
 
   it('@AP-015 Zeile 10: 20 s, von Hand, „Weiter“ schon getippt, Olli -> bleibt erreichbar („Weiter“ beendet das Fenster nicht)', () => {
-    expect(abpfiffRueckgaengigAngebot(lage({ sekunden: 20, weiterGetippt: true }))).toEqual({ angeboten: true, restzeitEinstellen: false });
+    expect(abpfiffFortsetzenAngebot(lage({ sekunden: 20, weiterGetippt: true }))).toEqual({ angeboten: true, restzeitEinstellen: false });
   });
 
   it('@AP-015 Zeile 11: 20 s, von Hand, die Turnierleitung hat das Ergebnis korrigiert, Olli -> nicht mehr angeboten', () => {
-    expect(abpfiffRueckgaengigAngebot(lage({ sekunden: 20, ergebnisKorrigiert: true }))).toEqual({ angeboten: false, weg: null });
+    expect(abpfiffFortsetzenAngebot(lage({ sekunden: 20, ergebnisKorrigiert: true }))).toEqual({ angeboten: false, weg: null });
   });
 });
 
@@ -124,7 +124,7 @@ const ALLE_LAGEN: AbpfiffLage[] = SEKUNDEN.flatMap((sekunden) =>
     ),
   ),
 );
-const ANGEBOTENE = ALLE_LAGEN.filter((eine) => abpfiffRueckgaengigAngebot(eine).angeboten);
+const ANGEBOTENE = ALLE_LAGEN.filter((eine) => abpfiffFortsetzenAngebot(eine).angeboten);
 
 describe('@AP-015 Property: angeboten ⇒ die Engine nimmt das Wiederöffnen (REOPEN) an', () => {
   it('@AP-015 die Lagen-Tabelle ist nicht leer und enthält angebotene und nicht angebotene Lagen', () => {
@@ -149,7 +149,7 @@ describe('@AP-015 Property: angeboten ⇒ die Engine nimmt das Wiederöffnen (RE
   // BEFUND (F-02, PR-19; Befund C-HELFER-RUECKGAENGIG-NACH-HANDABPFIFF): das Gherkin verlangt „angeboten“, die Engine lehnt REOPEN eines Helfers nach einem Abpfiff von Hand ab.
   it.fails('@AP-015 Zeile „von Hand abgepfiffen, Helfer-Gerät mit Steuerrecht“: die Engine nimmt das Fortsetzen durch den Helfer an (rot bis PR-19, F-02, Befund C-HELFER-RUECKGAENGIG-NACH-HANDABPFIFF)', () => {
     const eine = lage({ sekunden: 20, ende: 'vonHand', rolle: 'steuerndesGeraet' });
-    expect(abpfiffRueckgaengigAngebot(eine).angeboten).toBe(true);
+    expect(abpfiffFortsetzenAngebot(eine).angeboten).toBe(true);
     expect(reopenAngenommen(eine, 'helper')).toBe(true);
   });
 

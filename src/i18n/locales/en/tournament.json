@@ -1795,11 +1795,11 @@
       "minute": "{{line}} · period {{section}}, minute {{minute}}",
       "nachspiel": "{{line}} · period {{section}}, {{minute}}",
       "geraet": "Device {{time}}",
-      "fortsetzenZuSpaet": "‘Resume match’ arrived too late",
-      "fortsetzenFolgespiel": "‘Resume match’ arrived after match {{number}} had already kicked off on Field {{field}}",
-      "fortsetzenFolgespielOhneNummer": "‘Resume match’ arrived after a later match had already kicked off on Field {{field}}",
-      "fortsetzenFolgespielOhneFeld": "‘Resume match’ arrived after match {{number}} had already kicked off on the field",
-      "fortsetzenFolgespielOhneAngaben": "‘Resume match’ arrived after a later match had already kicked off on the field"
+      "fortsetzenZuSpaet": "‘Continue match’ arrived too late",
+      "fortsetzenFolgespiel": "‘Continue match’ arrived after match {{number}} had already kicked off on Field {{field}}",
+      "fortsetzenFolgespielOhneNummer": "‘Continue match’ arrived after a later match had already kicked off on Field {{field}}",
+      "fortsetzenFolgespielOhneFeld": "‘Continue match’ arrived after match {{number}} had already kicked off on the field",
+      "fortsetzenFolgespielOhneAngaben": "‘Continue match’ arrived after a later match had already kicked off on the field"
     },
     "aufklappen": "Show entries",
     "zuklappen": "Hide entries",

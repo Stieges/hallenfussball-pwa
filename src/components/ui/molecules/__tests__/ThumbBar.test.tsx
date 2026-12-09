@@ -208,4 +208,11 @@ describe('ThumbBar (Plan 3.1)', () => {
     expect(screen.getByTestId('bar-main').style.opacity).toBe('var(--opacity-disabled)');
     expect(screen.getByTestId('bar-more').style.opacity).toBe('1');
   });
+
+  it('zusatz steht neben dem Text, ist nicht im zugänglichen Namen und fehlt ohne Angabe (technische Vorarbeit zu @SL-272)', () => {
+    render(<ThumbBar ariaLabel="x" layout="daumen" slots={[a('Spiel fortsetzen', 'bar-cont', 'neben', { zusatz: 'noch 25 s' }), a('Mehr', 'bar-more', 'mehr')]} />);
+    expect(screen.getByTestId('bar-cont-zusatz')).toHaveTextContent('noch 25 s');
+    expect(screen.getByRole('button', { name: 'Spiel fortsetzen' })).toBeInTheDocument();
+    expect(screen.queryByTestId('bar-more-zusatz')).toBeNull();
+  });
 });

@@ -501,6 +501,22 @@
       "i18nKey": "hallenton.hallenLautsprecher",
       "kuerzel": true,
       "tsLint": false
+    },
+    "continueMatch": {
+      "de": "Spiel fortsetzen",
+      "en": "continue match",
+      "forbidden_de": ["Spiel weiterführen"],
+      "reason": "Plan Spiel fortsetzen (PR-3, H6): so heißt die Taste, mit der ein eben abgepfiffenes Spiel weiterläuft; der Weg heißt auch in der Klärungsliste so. „Weiter“ allein bleibt die Uhr nach einer Pause. Die Taste „Rückgängig“ für Einträge (match-undo-button, leiste.rueckgaengig) und die Texte rund um den Anpfiff sind davon getrennt und bleiben erlaubt; „Rückgängig“ steht deshalb nicht in forbidden_de, weil der Prüfer jeden Locale-Wert danach absucht. tsLint:false, damit Kommentare und Testtitel das Wort frei nutzen.",
+      "i18nKey": "matches.continueMatch",
+      "tsLint": false
+    },
+    "nextMatch": {
+      "de": "Nächstes Spiel",
+      "en": "next match",
+      "forbidden_de": ["Folgespiel anpfeifen"],
+      "reason": "Plan Spiel fortsetzen (PR-3, H6): Beschriftung der Taste, die zum nächsten Spiel des Felds wechselt; sie beendet das Fenster zum Fortsetzen nicht (Entscheidung B). Der Zähler „Nächste Spiele“ (Folie, Liste) ist eine andere Sache.",
+      "i18nKey": "matches.nextMatch",
+      "tsLint": false
     }
   }
 }

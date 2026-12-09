@@ -5,7 +5,7 @@
  * - `rueckgaengigOffen` (@AE-024, @AE-062): je Ereignis ein eigenes 45-Sekunden-Fenster ab Erfassung.
  * - `wiederherstellenOffen` (@AE-027): misst ab dem Rückgängig, nicht ab der Erfassung.
  * - `vorigesSpielOffen` (@AE-059): Frist für Änderungen ohne Grund am vorigen Spiel.
- * - `abpfiffRueckgaengigAngebot` (@AP-015): ob das Cockpit nach dem Abpfiff „Rückgängig“ anbietet.
+ * - `abpfiffFortsetzenAngebot` (@AP-015): ob das Cockpit nach dem Abpfiff „Spiel fortsetzen“ anbietet (früher: Rückgängig).
  * - `zuletztErfasst` (@AE-064): „neuestes“ heißt zuletzt erfasst, nicht größte Minute.
  */
 import { playOrderCompare, type NextCandidate } from '../models/nextMatch';
@@ -94,10 +94,10 @@ export interface AbpfiffLage {
 
 export type AbpfiffAngebot =
   | { angeboten: true; /** Bei Ende durch Zeitablauf stellt der Nutzer die Restzeit ein. */ restzeitEinstellen: boolean }
-  | { angeboten: false; /** `turnierleitung`: statt „Rückgängig“ den Weg über die Turnierleitung nennen. */ weg: 'turnierleitung' | null };
+  | { angeboten: false; /** `turnierleitung`: statt „Spiel fortsetzen“ den Weg über die Turnierleitung nennen. */ weg: 'turnierleitung' | null };
 
-/** @AP-015: bietet das Cockpit nach dem Abpfiff „Rückgängig“ an (bis einschließlich 30 Sekunden, längstens bis zum Anpfiff auf demselben Feld)? */
-export function abpfiffRueckgaengigAngebot(lage: AbpfiffLage): AbpfiffAngebot {
+/** @AP-015: bietet das Cockpit nach dem Abpfiff „Spiel fortsetzen“ an (bis einschließlich 30 Sekunden, längstens bis zum Anpfiff auf demselben Feld)? */
+export function abpfiffFortsetzenAngebot(lage: AbpfiffLage): AbpfiffAngebot {
   const imFenster = lage.jetzt - lage.abpfiffAt <= ZEIT.rueckgaengigAbpfiff;
   if (!imFenster || lage.folgespiel === 'selbesFeldAngepfiffen' || lage.ergebnisKorrigiert) {
     return { angeboten: false, weg: null };
