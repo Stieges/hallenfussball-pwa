@@ -208,4 +208,14 @@ describe('ThumbBar (Plan 3.1)', () => {
     expect(screen.getByTestId('bar-main').style.opacity).toBe('var(--opacity-disabled)');
     expect(screen.getByTestId('bar-more').style.opacity).toBe('1');
   });
+
+  it('zusatz steht im Knopf, ist Beschreibung und nicht Name, und fehlt ohne Angabe (technische Vorarbeit zu @SL-272)', () => {
+    render(<ThumbBar ariaLabel="x" layout="daumen" slots={[a('Spiel fortsetzen', 'bar-cont', 'neben', { zusatz: 'noch 25 s' }), a('Mehr', 'bar-more', 'mehr')]} />);
+    const knopf = screen.getByRole('button', { name: 'Spiel fortsetzen' });
+    expect(within(knopf).getByTestId('bar-cont-zusatz')).toHaveAttribute('aria-hidden', 'true');
+    expect(knopf).toHaveAccessibleDescription('noch 25 s');
+    expect(knopf).toHaveAccessibleName('Spiel fortsetzen');
+    expect(screen.getByTestId('bar-more')).not.toHaveAttribute('aria-describedby');
+    expect(screen.queryByTestId('bar-more-zusatz')).toBeNull();
+  });
 });

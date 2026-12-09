@@ -123,14 +123,15 @@ export async function openTurniertagPath(page: Page, pathSuffix: string, tournam
 /**
  * Öffnet den Spielplan der Turnierleitung gefiltert auf die Finalrunde. Die Liste rendert nur einen
  * Ausschnitt aller Spiele; mit dem Phasenfilter stehen genau die vier Finalrunden-Spiele im Dokument.
+ * Der Filter steht in der Adresse (`?p=finals`, @OB-029): er wird nicht bedient, sondern per Adresse gesetzt.
+ * Das mildert den Wackler C-E2E-WACKLER-TURNIERTAG-D9E (keine Bedienung, kein zusätzlicher Neuaufbau der Seite), beseitigt
+ * ihn aber nicht: eine Seite, die länger als die Ladegrenze (`ANCHOR_TIMEOUT_MS`) hängt, macht den Schritt weiter rot, dann
+ * an der Prüfung statt an der Bedienung. Ob die Ursache die CI-Last oder das Erstladen der App ist, klärt erst der Trace.
  */
-export async function openSpielplanFinalrunde(page: Page): Promise<void> {
-  await openTurniertagPath(page, '/schedule');
+export async function openSpielplanFinalrunde(page: Page, tournamentId: string = TURNIERTAG_ID): Promise<void> {
+  await openTurniertagPath(page, '/schedule?p=finals', tournamentId);
   const phase = page.locator('[data-testid="filter-phase"]');
-  await phase.selectOption({ label: 'Finalrunde' });
-  // Der Filter steht in der Adresse (`p=finals`, @OB-029) und wirkt erst nach der Navigation: auf die Wirkung warten.
-  await expect(page).toHaveURL(/[?&]p=finals/);
-  await expect(phase).toHaveValue('finals');
+  await expect(phase, 'Seitenanker: Phasenfilter steht auf Finalrunde').toHaveValue('finals', { timeout: ANCHOR_TIMEOUT_MS });
 }
 
 /**

@@ -37,7 +37,7 @@ describe('@SL-265 Z.4 [Einheit] entryLine – Fortsetzen nach Anpfiff des Folges
 
   it('@SL-265 Z.4 [Einheit] EN: Wortlaut mit Match und Field, ohne „Undo“', () => {
     const text = zeile(folge(), tEn);
-    expect(text).toBe('‘Resume match’ arrived after match 12 had already kicked off on Field 1');
+    expect(text).toBe('‘Continue match’ arrived after match 12 had already kicked off on Field 1');
     expect(text).not.toMatch(/undo/i);
   });
 
