@@ -88,10 +88,11 @@ test.describe('Cockpit: kein „Spiel fortsetzen“ nach dem Anpfiff des Folgesp
     await seedIndexedDB({ tournaments: [cup('scheduled', true)] });
     await endetVonSelbst(page);
     await bild(page, 'folgespiel-haengend', testInfo.project.name);
+    await expect(page.getByTestId('match-hanging-row')).toContainText('Spiel 3 ist noch offen'); // @SL-264 Z. 2: die Zeile steht, „Spiel fortsetzen“ bleibt erreichbar
     await expect(page.getByTestId('match-continue-button')).toHaveText(/Spiel fortsetzen/);
   });
 
-  test('[E2E] @SL-263 Zusatz Gegenprobe: Spiel 3 wurde NACH Spiel 1 angepfiffen und läuft (gleiche Saat), Spiel 1 vor 5 Sekunden beendet → „Spiel fortsetzen“ fehlt', async ({ page, seedIndexedDB }) => {
+  test('[E2E] @SL-263 Z. 3 Rückfall: Anpfiffe nicht vergleichbar (Spiel 1 nur Engine, Spiel 3 nur Server), Spiel 3 läuft, Spiel 1 vor 5 Sekunden beendet → „Spiel fortsetzen“ fehlt (gleichartige Anpfiffzeiten: [App] in ManagementTab.haengend/feldbindung)', async ({ page, seedIndexedDB }) => {
     await seedIndexedDB({ tournaments: [cup('scheduled', true, true)] });
     await endetVonSelbst(page);
     await expect(page.getByTestId('match-next-button')).toBeVisible(); // Anker: Cockpit steht, erst dann zählt die Abwesenheit

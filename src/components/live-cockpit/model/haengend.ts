@@ -8,6 +8,19 @@
  */
 import { spaeterAngepfiffen, type FeldSpiel } from './fortsetzen';
 
+/** Ein hängendes Spiel für die Zeile (@SL-264). */
+export interface HaengendesSpiel {
+  id: string;
+  /** Spielnummer, wie sie im Spielplan steht. */
+  nummer: number;
+}
+
+/** Rückweg zum geleiteten Spiel, solange ein hängendes zur Ansicht offen ist (@SL-277). */
+export interface RueckwegZumLaufenden {
+  nummer: number;
+  onZurueck(): void;
+}
+
 const imSpiel = (s: FeldSpiel): boolean => s.ausgefallen !== true;
 
 /** Die hängenden Spiele des Felds (in der Reihenfolge der Eingabe). */

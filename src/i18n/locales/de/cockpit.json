@@ -481,7 +481,10 @@
   },
   "haengend": {
     "text": "Spiel {{nummer}} ist noch offen – beenden oder prüfen",
-    "pruefen": "Prüfen"
+    "pruefen": "Prüfen",
+    "pruefenAria": "Spiel {{nummer}} prüfen",
+    "rueckweg": "Spiel {{nummer}} läuft – zurück",
+    "zurueck": "Zu Spiel {{nummer}}"
   },
   "extended": {
     "editScoreAria": "Ergebnis korrigieren",

@@ -227,7 +227,7 @@ export const LiveCockpit: React.FC<LiveCockpitProps> = (props) => {
           kopf={(
             <>
               {/* @SL-264: das ältere, noch offene Spiel steht als Zeile über der Karte; sie sperrt nichts */}
-              {!wahlVerdeckt && <HaengendesSpielZeile spiele={props.haengendeSpiele ?? []} onPruefen={(id) => { props.onPruefeHaengendes?.(id); }} />}
+              {!wahlVerdeckt && <HaengendesSpielZeile spiele={props.haengendeSpiele ?? []} onPruefen={(id) => { props.onPruefeHaengendes?.(id); }} rueckweg={props.rueckwegZumLaufenden} />}
               {tafel}
               <CockpitKopfStreifen
                 tournamentId={tournamentId} matchId={match.id} feldId={match.fieldId} zustand={phase.zustand} verdeckt={wahlVerdeckt} readOnly={readOnly} fremdGesteuert={Boolean(props.steuerung)}

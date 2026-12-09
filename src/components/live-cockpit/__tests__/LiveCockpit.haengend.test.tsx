@@ -52,4 +52,24 @@ describe('@SL-264 LiveCockpit: Zeile für das hängende Spiel [Cockpit]', () => 
     await userEvent.setup().click(taste);
     expect(onPruefe).toHaveBeenCalledWith('m09');
   });
+
+  it('[Cockpit] @SL-277 Zeile 1 und 2: nach „Prüfen“ steht über Spiel 9 „Spiel 11 läuft – zurück“ mit der Taste „Zu Spiel 11“ (mindestens 44 px); sie ruft den Rückweg', async () => {
+    const onZurueck = vi.fn();
+    const spiel9 = makeLiveMatch({ id: 'm09', number: 9, status: 'RUNNING', homeTeam: { id: 'a', name: 'FC A' }, awayTeam: { id: 'b', name: 'FC B' } });
+    render(<LiveCockpit {...makeProps(spiel9, { rueckwegZumLaufenden: { nummer: 11, onZurueck } })} />);
+    const zeile = screen.getByTestId('match-hanging-back-row');
+    expect(zeile).toHaveTextContent('Spiel 11 läuft – zurück');
+    expect(zeile.querySelector('svg')).not.toBeNull();
+    expect(zeile.compareDocumentPosition(screen.getByTestId('scoreboard')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const taste = screen.getByTestId('match-hanging-back');
+    expect(taste).toHaveTextContent('Zu Spiel 11');
+    expect(taste).toHaveStyle({ minHeight: '44px' });
+    await userEvent.setup().click(taste);
+    expect(onZurueck).toHaveBeenCalledTimes(1);
+  });
+
+  it('[Cockpit] @SL-277 Zeile 3: ohne Rückweg (Spiel 9 beendet) steht keine Rückweg-Zeile da', () => {
+    render(<LiveCockpit {...makeProps(spiel11)} />);
+    expect(screen.queryByTestId('match-hanging-back-row')).toBeNull();
+  });
 });

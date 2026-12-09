@@ -17,7 +17,9 @@ export const AWAY = { id: 'team-b', name: 'SV Beta' };
 export const T0 = Date.UTC(2026, 11, 9, 15, 30, 0);
 export const min = (m: number): number => T0 - m * 60_000;
 
-export const turnier = (felder = 1): Tournament => ({ id: 'tournament-1', title: 'Test-Turnier', numberOfFields: felder, teams: [], matches: [] } as unknown as Tournament);
+/** Spiel des Turniers, wie die Kopie es kennt (Status und Anpfiff laut Server). */
+export interface KopieSpiel { id: string; matchStatus?: string; actualStart?: string }
+export const turnier = (felder = 1, kopien: readonly KopieSpiel[] = []): Tournament => ({ id: 'tournament-1', title: 'Test-Turnier', numberOfFields: felder, teams: [], matches: kopien.map((k) => ({ slotA: { kind: 'team', teamId: 'team-a' }, slotB: { kind: 'team', teamId: 'team-b' }, ...k })) } as unknown as Tournament);
 
 export const spiel = (nr: number, feld = 1, ergebnis = false) => ({
   id: `m${String(nr).padStart(2, '0')}`, matchNumber: nr, time: `10:${nr}0`, field: feld, slot: nr, homeTeam: HOME.name, awayTeam: AWAY.name,
@@ -48,10 +50,10 @@ export function engineKontext(spiele: Record<string, EngineSpiel>): MatchEngineC
   } as unknown as MatchEngineContextValue;
 }
 
-export function zeige(p: GeneratedSchedule, engineSpiele: Record<string, EngineSpiel>, felder = 1, initialMatchId?: string) {
+export function zeige(p: GeneratedSchedule, engineSpiele: Record<string, EngineSpiel>, felder = 1, initialMatchId?: string, kopien: readonly KopieSpiel[] = []) {
   const baum = () => (
     <MatchEngineContext.Provider value={engineKontext(engineSpiele)}>
-      <ManagementTab tournament={turnier(felder)} schedule={p} onTournamentUpdate={vi.fn()} onLocalTournamentUpdate={vi.fn()} initialMatchId={initialMatchId} />
+      <ManagementTab tournament={turnier(felder, kopien)} schedule={p} onTournamentUpdate={vi.fn()} onLocalTournamentUpdate={vi.fn()} initialMatchId={initialMatchId} />
     </MatchEngineContext.Provider>
   );
   const r = render(baum(), { wrapper: RouterWrapper });
@@ -62,5 +64,7 @@ const stub = (): HTMLElement => screen.getByTestId('cockpit-stub');
 export const zeigt = (): string | null => stub().getAttribute('data-zeigt');
 /** Kennungen der hängenden Spiele, deren Zeile das Cockpit bekommt (kommagetrennt, leer = keine Zeile). */
 export const haengend = (): string | null => stub().getAttribute('data-haengend');
+/** Spielnummer der Rückweg-Zeile („Spiel 11 läuft – zurück“, @SL-277); leer = keine Zeile. */
+export const rueckweg = (): string | null => stub().getAttribute('data-rueckweg');
 export const endstandSteht = (): string | null => stub().getAttribute('data-endstand-steht');
 export const folgespiel = (): string | null => stub().getAttribute('data-folgespiel');

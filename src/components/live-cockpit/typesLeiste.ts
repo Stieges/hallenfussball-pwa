@@ -4,7 +4,7 @@
  */
 import type { ReactNode } from 'react';
 import type { LiveCockpitFarbenProps } from './typesFarben';
-import type { HaengendesSpiel } from './areas/HaengendesSpielZeile';
+import type { HaengendesSpiel, RueckwegZumLaufenden } from './model/haengend';
 
 /** Getragene Farben der beiden Seiten eines Spiels (`wornColors`); `null` = keine Trikotfarbe festgelegt (@SL-161). */
 export interface MatchSummaryFarben { home: string | null; away: string | null }
@@ -43,6 +43,8 @@ export interface LiveCockpitLeisteProps extends LiveCockpitFarbenProps {
   haengendeSpiele?: readonly HaengendesSpiel[];
   /** „Prüfen“ in der Zeile: öffnet das hängende Spiel zur Ansicht, von dort lässt es sich beenden (@SL-264). */
   onPruefeHaengendes?(matchId: string): void;
+  /** Nach „Prüfen“ (@SL-277): Zeile „Spiel 11 läuft – zurück“ mit der Taste „Zu Spiel 11“ über dem geöffneten hängenden Spiel; ohne Angabe keine Zeile. */
+  rueckwegZumLaufenden?: RueckwegZumLaufenden;
   /** B-12 (@SL-174): „Nicht angetreten“ unter „Mehr“ (nur Turnierleitung, vor dem Anpfiff); öffnet den Dialog der Verwaltung */
   onNichtAngetreten?(matchId: string): void;
   /**
