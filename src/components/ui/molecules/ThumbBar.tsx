@@ -9,7 +9,7 @@
  * Safe-Area unten, links und rechts (@OB-049). Werkzeugleisten-Muster (S5): Pfeil links/rechts, Pos1 und Ende wechseln den
  * Fokus; nur ein Knopf ist per Tab erreichbar (Roving Tabindex), gesperrte Knöpfe werden übersprungen.
  */
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { CSSProperties, FocusEvent, KeyboardEvent, ReactNode } from 'react';
 import { cssVars } from '../../../design-tokens';
 import { HoldButton } from '../atoms/HoldButton';
@@ -24,6 +24,8 @@ export type ThumbBarSlot =
       ariaLabel?: string;
       /** sichtbarer Hinweis (nur Layout breit) + aria-keyshortcuts (immer), z. B. { text: 'Leertaste', aria: 'Space' } */
       taste?: { text: string; aria: string };
+      /** kleiner Zusatz neben dem Text, z. B. eine Restfrist („noch 25 s“); zählt nicht zum zugänglichen Namen, damit der Bildschirmleser nicht jede Sekunde ansagt (Plan 3.3) */
+      zusatz?: string;
     }
   | { art: 'halten'; halten: HoldButtonProps };
 export interface ThumbBarProps {
@@ -108,6 +110,8 @@ function knopfStil(slot: Extract<ThumbBarSlot, { art: 'aktion' }>, layout: Thumb
 }
 
 function Aktion({ slot, layout, tabIndex, chip }: { slot: Extract<ThumbBarSlot, { art: 'aktion' }>; layout: ThumbBarProps['layout']; tabIndex: number; chip: boolean }) {
+  // Der Zusatz steht nicht im Namen (kein Ticker), wird aber beim Fokussieren einmal als Beschreibung vorgelesen (WCAG 2.2.1)
+  const zusatzId = useId();
   return (
     <button
       type="button"
@@ -116,6 +120,7 @@ function Aktion({ slot, layout, tabIndex, chip }: { slot: Extract<ThumbBarSlot, 
       disabled={slot.disabled}
       tabIndex={tabIndex}
       aria-label={slot.ariaLabel}
+      aria-describedby={slot.zusatz ? zusatzId : undefined}
       aria-keyshortcuts={slot.taste?.aria}
       onClick={slot.disabled ? undefined : slot.onPress}
       style={knopfStil(slot, layout)}
@@ -123,6 +128,7 @@ function Aktion({ slot, layout, tabIndex, chip }: { slot: Extract<ThumbBarSlot, 
       {slot.icon}
       <span>{slot.label}</span>
       {slot.sublabel && <small>{slot.sublabel}</small>}
+      {slot.zusatz && <small id={zusatzId} data-testid={`${slot.testId}-zusatz`} aria-hidden="true">{slot.zusatz}</small>}
       {chip && slot.taste && <kbd aria-hidden="true" style={kbdStil(slot.rolle === 'haupt')}>{slot.taste.text}</kbd>}
     </button>
   );

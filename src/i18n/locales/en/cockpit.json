@@ -610,7 +610,8 @@
     "anpfiffVerlaengerung": "Start extra time",
     "entscheidung": "Choose decider",
     "weiterNaechstes": "Next match",
-    "fortsetzen": "Resume match",
+    "fortsetzen": "Continue match",
+    "fortsetzenRest": "{{sekunden}} s left",
     "abgeschlossen": "The tournament is finished",
     "korrigieren": "Correct",
     "mehr": "More",
@@ -707,13 +708,13 @@
     "anderesGeraet": "another device"
   },
   "fortsetzen": {
-    "titel": "Resume match {{spiel}}",
+    "titel": "Continue match {{spiel}}",
     "restzeit": "Set remaining time",
     "weniger": "Subtract 10 seconds",
     "mehr": "Add 10 seconds",
     "hoechstens": "at most {{zeit}}",
     "abbrechen": "Cancel",
-    "fortsetzen": "Resume"
+    "fortsetzen": "Continue"
   },
   "eventLog": {
     "title": "Event log",

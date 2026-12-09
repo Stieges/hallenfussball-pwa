@@ -178,6 +178,10 @@
     "hallenton": "hall audio",
     "hallenLautsprecher": "hall speaker"
   },
+  "matches": {
+    "continueMatch": "continue match",
+    "nextMatch": "next match"
+  },
   "equipment": {
     "bib": "bib"
   }

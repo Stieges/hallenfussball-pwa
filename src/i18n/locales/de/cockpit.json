@@ -611,6 +611,7 @@
     "entscheidung": "Entscheidung wählen",
     "weiterNaechstes": "Weiter",
     "fortsetzen": "Spiel fortsetzen",
+    "fortsetzenRest": "noch {{sekunden}} s",
     "abgeschlossen": "Das Turnier ist abgeschlossen",
     "korrigieren": "Korrigieren",
     "mehr": "Mehr",

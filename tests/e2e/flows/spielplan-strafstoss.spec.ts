@@ -38,12 +38,12 @@ function strafstossTurnier(): Record<string, unknown> {
     ],
     matches: [
       {
-        id: HF1, round: 1, field: 1, phase: 'semifinal', label: 'Halbfinale 1', teamA: NORD, teamB: SUED,
+        id: HF1, round: 1, field: 1, phase: 'semifinal', isFinal: true, label: 'Halbfinale 1', teamA: NORD, teamB: SUED,
         slotA: { kind: 'team', teamId: NORD }, slotB: { kind: 'team', teamId: SUED },
         matchStatus: 'scheduled', scheduledTime: `${date}T10:00:00.000Z`, time: '10:00',
       },
       {
-        id: FINALE, round: 2, field: 1, phase: 'final', label: 'Finale', teamA: 'TBD', teamB: WEST,
+        id: FINALE, round: 2, field: 1, phase: 'final', isFinal: true, label: 'Finale', teamA: 'TBD', teamB: WEST,
         slotA: { kind: 'pending', source: sieger }, originA: sieger, slotB: { kind: 'team', teamId: WEST },
         matchStatus: 'scheduled', scheduledTime: `${date}T10:30:00.000Z`, time: '10:30',
       },
@@ -54,12 +54,12 @@ function strafstossTurnier(): Record<string, unknown> {
 
 /**
  * Das Turnier hat nur die Finalrunde (Halbfinale 1, dann Finale): Desktop als Tabelle, Handy/Tablet als Karten ohne Rolle
- * und Test-ID. In beiden Layouts gehören die ersten zwei Eingabefelder zum Halbfinale 1, die nächsten zwei zum Finale.
+ * und Test-ID. In beiden Layouts gehören die zwei Eingabefelder zum Halbfinale 1; das Finale hat eine offene Seite (Sieger Halbfinale 1) und damit keine Eingabe (@TM-154).
  */
 async function trageEin(page: Page, heim: number, gast: number, bestaetigung: 'enter' | 'verlassen' = 'enter'): Promise<void> {
   // Erst eintragen, wenn das Turnier geladen ist (sonst setzt das Nachladen die Felder zurück).
   await expect(page.getByText('Sieger Halbfinale 1').filter({ visible: true }).first()).toBeVisible();
-  await expect(page.locator('[data-testid^="match-score-input-"], [data-testid^="final-score-input-"]').filter({ visible: true })).toHaveCount(4);
+  await expect(page.locator('[data-testid^="match-score-input-"], [data-testid^="final-score-input-"]').filter({ visible: true })).toHaveCount(2); // nur Halbfinale 1; das Finale mit offener Seite hat keine Felder (@TM-154)
   await page.locator('[data-testid^="match-score-input-"], [data-testid^="final-score-input-"]').filter({ visible: true }).nth(0).fill(String(heim));
   await page.locator('[data-testid^="match-score-input-"], [data-testid^="final-score-input-"]').filter({ visible: true }).nth(1).fill(String(gast));
   // @FU-101: gespeichert wird nur mit „Ergebnis speichern“ (Enter und Verlassen des Feldes speichern nichts)
@@ -90,7 +90,7 @@ test.describe('@FU-094 Spielplan: K.-o.-Unentschieden mit Strafstoßschießen ei
     await seedIndexedDB({ tournaments: [strafstossTurnier()] });
   });
 
-  test('@FU-094 2:2 im Halbfinale 1 → Abfrage → 4:3 Heimteam → beendet 2:2', async ({ page }) => {
+  test('@FU-094 @TM-154 Z2 Browser: 2:2 im Halbfinale 1 → Abfrage → 4:3 Heimteam → beendet 2:2, FC Nord steht im Finale mit Eingabe', async ({ page }) => {
     await page.goto(`/#/tournament/${TOURNAMENT}/schedule`);
     await page.waitForLoadState('networkidle');
     await trageEin(page, 2, 2);
@@ -130,9 +130,10 @@ test.describe('@FU-094 Spielplan: K.-o.-Unentschieden mit Strafstoßschießen ei
     } else {
       await expect(page.getByText(ZWEI_ZWEI).filter({ visible: true }).first()).toBeVisible({ timeout: 10_000 });
     }
-    await expect(page.locator('[data-testid^="match-score-input-"], [data-testid^="final-score-input-"]').filter({ visible: true })).toHaveCount(2); // Halbfinale beendet: nur noch das Finale hat Felder
-    // Finale mit FC Nord: belegt in src/hooks/__tests__/koSlotResolution.a25aStrafstoss.test.ts (die Hand-Saat hier
-    // trifft den Resolver nicht wie ein veröffentlichtes Turnier -- Saat-Paket).
+    // @TM-154 Z2 · Browser: Halbfinale entschieden → der Sieger steht im Finale (4:3 → FC Nord), die Eingabe des Finales ist da
+    await expect(page.getByText('Sieger Halbfinale 1').filter({ visible: true })).toHaveCount(0, { timeout: 10_000 });
+    await expect(page.locator(`[data-testid="final-row-${FINALE}"], [data-testid="final-card-${FINALE}"]`).filter({ visible: true }).filter({ hasText: 'FC Nord' })).toHaveCount(1); // der Sieger steht im Finale
+    await expect(page.locator(`[data-testid="final-row-${FINALE}"], [data-testid="final-card-${FINALE}"]`).filter({ visible: true }).locator('[data-testid^="match-score-input-"], [data-testid^="final-score-input-"]')).toHaveCount(2); // nur noch das Finale hat Felder
   });
 
   test('@FU-094 Gegenbeispiel: ohne Angabe (Abbrechen) speichert die App das Unentschieden nicht', async ({ page }) => {
@@ -145,7 +146,7 @@ test.describe('@FU-094 Spielplan: K.-o.-Unentschieden mit Strafstoßschießen ei
     await neuLaden(page);
     await page.waitForLoadState('networkidle');
     await expect(page.getByText('Sieger Halbfinale 1').filter({ visible: true }).first()).toBeVisible();
-    await expect(page.locator('[data-testid^="match-score-input-"], [data-testid^="final-score-input-"]').filter({ visible: true })).toHaveCount(4); // Halbfinale weiter offen
+    await expect(page.locator('[data-testid^="match-score-input-"], [data-testid^="final-score-input-"]').filter({ visible: true })).toHaveCount(2); // Halbfinale weiter offen (Finale ohne Felder, @TM-154)
     await expect(page.getByText(ZWEI_ZWEI).filter({ visible: true })).toHaveCount(0);
     // Karten-Ansicht: kein gespeicherter Stand, also keine Torzahl je Zeile (Gegenstück zu @OB-064 Z.1)
     await expect(page.getByTestId(`final-goals-${HF1}-home`)).toHaveCount(0);
