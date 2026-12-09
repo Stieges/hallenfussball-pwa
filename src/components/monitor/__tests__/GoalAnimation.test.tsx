@@ -60,7 +60,7 @@ describe('@ZM-083 Dauer der Tor-Einblendung', () => {
   });
 
   // N2 (Review PR 615): Zeitgeber und CSS-Dauer haben EINE Quelle, den Prop `animationDuration`.
-  it('@ZM-083 CSS-Dauer des Kastens folgt dem Prop (Standard 2500 ms, eigener Wert 4000 ms)', () => {
+  it('[App] @ZM-083 Zusatz eine Quelle: CSS-Dauer des Kastens folgt dem Prop (Standard 2500 ms, eigener Wert 4000 ms)', () => {
     vi.useFakeTimers();
     const standard = render(<GoalAnimation goalEvent={goalEvent('Heimteam')} onAnimationComplete={vi.fn()} />);
     expect(screen.getByTestId('goal-celebration-box').style.getPropertyValue('--goal-dauer')).toBe('2500ms');
@@ -70,7 +70,7 @@ describe('@ZM-083 Dauer der Tor-Einblendung', () => {
     expect(screen.getByTestId('goal-celebration-box').style.getPropertyValue('--goal-dauer')).toBe('4000ms');
   });
 
-  it('@ZM-083 das CSS liest die Dauer aus der Variable und enthält keine feste Sekundenzahl für den Kasten', () => {
+  it('[App] @ZM-083 Zusatz eine Quelle: das CSS liest die Dauer aus var(--goal-dauer) und enthält keine feste Sekundenzahl für den Kasten', () => {
     vi.useFakeTimers();
     const { baseElement } = render(<GoalAnimation goalEvent={goalEvent('Heimteam')} onAnimationComplete={vi.fn()} />);
     const css = baseElement.querySelector('style')?.textContent ?? '';
