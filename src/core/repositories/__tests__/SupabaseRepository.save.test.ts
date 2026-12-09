@@ -116,8 +116,11 @@ const hoisted = vi.hoisted(() => {
     throw new Error(`unexpected table in test mock: ${table}`);
   });
 
+  // Weg 3 PR 4: `save_tournament` gibt es in dieser Umgebung nicht (404, PGRST202) – das Speichern fällt auf den alten Weg zurück, den dieser Test prüft.
+  const rpc = vi.fn(() => Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.save_tournament in the schema cache' } }));
   const supabaseMock = {
     from: fromMock,
+    rpc,
     auth: { getUser: getUserMock },
   };
 
@@ -149,11 +152,14 @@ const hoisted = vi.hoisted(() => {
   };
 });
 
+// ohne echte SHA-256-Arbeit (asynchron, außerhalb der Fake-Timer): kein Fingerprint → alter Weg, wie vor PR 4
+vi.mock('../saveFingerprint', () => ({ computeSaveFingerprint: vi.fn(() => Promise.resolve(null)) }));
 vi.mock('../../../lib/supabase', () => ({
   supabase: hoisted.supabaseMock,
   isSupabaseConfigured: true,
 }));
 
+vi.mock('../../../lib/sentry', () => ({ captureFeatureError: vi.fn() })); // Meldung „save_tournament fehlt“ (Rückfall) nicht ins Protokoll
 vi.mock('../../services/matchProtectionNotices', () => ({
   notifyMatchesProtected: hoisted.notifyMatchesProtectedMock,
 }));

@@ -2,7 +2,7 @@
  * tests/e2e/cloud/zeiten-abbruch-mittendrin.cloud.spec.ts — Szenario @FU-140 (`plattform/2026-09-24_fundament-gemeinsamer-stand.md`),
  * Befund C-SPEICHERN-ABBRUCH-MITTENDRIN-FALSCHER-KONFLIKT, Gegenprobe @FU-126; gehört zu @ZP-004 und @FU-007.
  * Zusätzlich Szenario @FU-142 (verlorene Antwort nach vollständig übernommenem Stand, Befund C-SPEICHERN-ERFOLG-NICHT-GEMERKT-FALSCHER-KONFLIKT)
- * mit eigenen Dann-Zeilen (`dannPruefen142`).
+ * mit eigenen Dann-Zeilen (`dannPruefen142`) und @FU-141 (nach verlorener Antwort weiterarbeiten, `dannPruefen141`).
  *
  * Gegeben Olli hat die Zeiten um 10 Minuten nach hinten verschoben und bestätigt, die Übertragung zum Server hat begonnen,
  * ist aber noch nicht fertig. Wenn sie mittendrin abreißt (je ein Testfall je Beispielzeile des Szenarios), und Ollis Gerät
@@ -14,16 +14,15 @@
  *   4. zeigt der Server zu keinem Zeitpunkt eine neue Turnierversion mit den alten Uhrzeiten.
  * Aber hat Maria das Turnier inzwischen wirklich auf einem anderen Gerät geändert, gilt @FU-126: die Meldung bleibt.
  *
- * Wie „mittendrin“ erzwungen wird (`schreibwegSteuern.ts`): Olli bestätigt; die ERSTE Schreibanfrage der App geht ganz zum
- * Server (heute: Versionsnummer des Turniers; künftig der eine Aufruf `rpc/save_tournament`), jede weitere bleibt in der
- * Schwebe (heute: Teams und Spielzeiten). Erst dann reißt das Ereignis die Übertragung ab. Der Test setzt voraus, dass diese
- * erste Schreibanfrage das Turnier ändert, und prüft es vor dem Ereignis hart („Vorbedingung“: sonst ist der Lauf ungültig und
- * rot, nie grün und nie „erwartet rot“). Schreibt die App künftig alles in EINEM Aufruf, ist beim Abbruch schon alles am Server
- * und alle Prüfungen müssen trotzdem gelten.
+ * Wie „mittendrin“ erzwungen wird (`schreibwegSteuern.ts`): Seit Weg 3 PR 4 schreibt die App alles in EINEM Aufruf (`rpc/save_tournament`, ganz oder gar nicht).
+ * Olli bestätigt; der Aufruf erreicht den Server und wird dort ganz ausgeführt, die Antwort geht verloren (`antwort-verlieren`), jede weitere
+ * Schreibanfrage (der Neuversuch der Warteschlange) bleibt in der Schwebe. Erst dann reißt das Ereignis die Übertragung ab. Der Test
+ * setzt voraus, dass diese erste Schreibanfrage das Turnier ändert und der Server auf n+1 mit allen neuen Uhrzeiten steht, und prüft es
+ * vor dem Ereignis hart („Vorbedingung“: sonst ist der Lauf ungültig und rot, nie grün). Alle dann folgenden Prüfungen sind harte Prüfungen.
  *
- * Weitere Läufe mit derselben Steuerung: Kontrollen je Ereignisart ohne Teilschreiben (`alle-halten`), Gegenproben @FU-126 nach
- * Teilschreiben und nach verlorener Antwort, ein fünfter Fall „Antwort geht verloren“ (`antwort-verlieren`) und Läufe, die die
- * Vorbedingung absichtlich verfehlen.
+ * Weitere Läufe mit derselben Steuerung: Kontrollen je Ereignisart, bei denen der Abbruch die Übertragung trifft, bevor irgendetwas am
+ * Server angekommen ist (`alle-halten`), die Gegenprobe @FU-126 nach verlorener Antwort, @FU-141 (Weiterarbeiten nach verlorener Antwort)
+ * und Läufe, die die Vorbedingung absichtlich verfehlen.
  *
  * Fristen: „bereit“ = Ollis Gerät hat Netz und die App ist wieder offen. Bis dahin Neuversuche der Warteschlange: das
  * Szenario nennt dafür keine Frist, der Test gibt 30 s bis zum Eintreffen am Server. 10 s (Zuschauer, @FU-002) und 3 s (Monitor,
@@ -91,8 +90,9 @@ async function monitorMitSpielplan(id: string): Promise<string> {
 }
 
 /** Gegeben: Spiel 1 läuft, Zuschauer-Seite und Monitor sind offen, Olli ist im Spielplan und hat „Zeiten verschieben“ bis zur Bestätigung vorbereitet. */
-async function aufbauen(browser: Browser, betrieb: Betriebsart, fixture: { petraKontext: BrowserContext; monitorKontext: BrowserContext }): Promise<Fall> {
+async function aufbauen(browser: Browser, betrieb: Betriebsart, fixture: { petraKontext: BrowserContext; monitorKontext: BrowserContext }, vorbereiten?: (id: string) => Promise<void>): Promise<Fall> {
   const { id, code } = await kopie('abbruch');
+  await vorbereiten?.(id); // „Gegeben“ der Beispielzeile, bevor der Ausgangsstand gelesen wird
   const monitorId = await monitorMitSpielplan(id);
   const vorher = await zeilen(id);
   const alt = new Map(vorher.map((z) => [z.id, z.scheduled_start]));
@@ -150,9 +150,12 @@ async function serverWaechter(fall: Fall): Promise<{ stoppen: () => Promise<stri
 /** Lage, die der Test vor dem Ereignis hart verlangt („Gegeben“); sonst ist der Lauf ungültig (rot). */
 type Vorbedingung = 'mittendrin' | 'nichts-am-server' | 'antwort-verloren';
 const STANDARD_VORBEDINGUNG: Record<Betriebsart, Vorbedingung> = { 'erste-durchlassen': 'mittendrin', 'alle-halten': 'nichts-am-server', 'antwort-verlieren': 'antwort-verloren' };
-/** Die erste Schreibanfrage, die den Server erreicht, ändert das Turnier (heute die Turnier-Zeile, künftig der eine Aufruf), kein fremder Aufruf. */
-const ERSTE_SCHREIBANFRAGE = /^(PATCH|POST|PUT) \/rest\/v1\/(tournaments|rpc\/save_tournament)/;
-const SCHLUSSSTUFE = /^(PATCH|POST|PUT) \/rest\/v1\/(matches|rpc\/save_tournament)/;
+/**
+ * Die erste Schreibanfrage, die den Server erreicht, ist der eine Aufruf `save_tournament` (Weg 3): ein stiller Rückfall auf den alten Weg
+ * (Anfragen auf `tournaments` und `matches`) macht den Fall rot, mit dieser Ursache statt eines Folgefehlers.
+ */
+const ERSTE_SCHREIBANFRAGE = /^POST \/rest\/v1\/rpc\/save_tournament/;
+const SCHLUSSSTUFE = ERSTE_SCHREIBANFRAGE;
 
 /** Vollständig übernommen: jedes Spiel außer dem laufenden Spiel 1 steht auf `[alt+10, alt]`, Spiel 1 ist unverändert. */
 function alleVerschoben(fall: Fall, aktuell: Zeile[]): boolean {
@@ -173,14 +176,14 @@ async function bestaetigen(fall: Fall, vorbedingung: Vorbedingung): Promise<Lage
   if (vorbedingung === 'mittendrin') {
     expect(await fall.schreibweg.warteAufErsteDurchgelassene(15_000), 'Vorbedingung: die erste Schreibanfrage hat den Server erreicht').toBe(true);
     mittendrin = await fall.schreibweg.warteAufGehaltene(4_000);
-    expect(fall.schreibweg.durchgelassen()[0], 'Vorbedingung: die erste durchgelassene Schreibanfrage ändert das Turnier').toMatch(ERSTE_SCHREIBANFRAGE);
+    expect(fall.schreibweg.durchgelassen()[0], 'Vorbedingung: die erste durchgelassene Schreibanfrage ist der eine Aufruf rpc/save_tournament (kein Rückfall auf den alten Weg)').toMatch(ERSTE_SCHREIBANFRAGE);
   } else if (vorbedingung === 'nichts-am-server') {
     expect(await fall.schreibweg.warteAufGehaltene(15_000), 'Vorbedingung: die Übertragung hat begonnen, eine Schreibanfrage steht in der Schwebe').toBe(true);
     expect(fall.schreibweg.durchgelassen(), 'Vorbedingung: noch keine Schreibanfrage hat den Server erreicht').toEqual([]);
   } else {
     expect(await fall.schreibweg.warteAufVerlorene(15_000), 'Vorbedingung: der Server hat geantwortet und die Antwort ist verworfen').toBe(true);
-    expect(fall.schreibweg.durchgelassen()[0], 'Vorbedingung: die erste durchgelassene Schreibanfrage ändert das Turnier').toMatch(ERSTE_SCHREIBANFRAGE);
-    expect(fall.schreibweg.verlorene()[0], 'Vorbedingung: die verlorene Antwort gehört zur Schlussstufe des Speicherns').toMatch(SCHLUSSSTUFE);
+    expect(fall.schreibweg.durchgelassen()[0], 'Vorbedingung: die erste durchgelassene Schreibanfrage ist der eine Aufruf rpc/save_tournament (kein Rückfall auf den alten Weg)').toMatch(ERSTE_SCHREIBANFRAGE);
+    expect(fall.schreibweg.verlorene()[0], 'Vorbedingung: die verlorene Antwort gehört zum Aufruf rpc/save_tournament').toMatch(SCHLUSSSTUFE);
     await expect.poll(async () => {
       const [turnier] = await svc('GET', `/rest/v1/tournaments?id=eq.${fall.id}&select=version`);
       return Number(turnier.version) === fall.ausgangsversion + 1 && alleVerschoben(fall, await zeilen(fall.id));
@@ -289,6 +292,98 @@ async function dannPruefen142(fall: Fall, ollisSeite: Page, testInfo: TestInfo):
   process.stdout.write(`[FU-142-Beleg] ${JSON.stringify(beleg)}\n`);
 }
 
+/** Dann-Zeilen von @FU-141: beide Änderungen stehen am Server (Version n+2), keine Meldung auf Ollis Gerät. */
+async function dannPruefen141(fall: Fall, ollisSeite: Page, testInfo: TestInfo, gesamtMinuten: number, feld?: { id: string; nummer: number }): Promise<void> {
+  const ollisId = await fetchUserIdByEmail(E2E_USERS.owner.email);
+  await expect.poll(() => fetchQueuedMutationTypes(ollisSeite, ollisId), {
+    message: 'Ollis Gerät hat beide Einträge übertragen (Warteschlange leer)', timeout: SERVER_FRIST_MS, intervals: [250],
+  }).toEqual([]);
+  const abgelegtVoll = await ollisGeraetPruefen(fall, ollisSeite);
+  const [turnier] = await svc('GET', `/rest/v1/tournaments?id=eq.${fall.id}&select=version`);
+  expect.soft(Number(turnier.version), 'beide Änderungen am Server: Version n+2').toBe(fall.ausgangsversion + 2);
+  const spiele = await zeilen(fall.id);
+  for (const z of spiele.filter((r) => r.id !== fall.vorher[0].id)) {
+    const alt = fall.alt.get(z.id)!;
+    expect.soft([z.scheduled_start, z.original_start], `Spiel ${z.match_number}: um ${gesamtMinuten} Minuten verschoben (10 und danach weitere 5), die ursprüngliche Uhrzeit bleibt`).toEqual([plus(alt, gesamtMinuten), alt]);
+  }
+  if (feld) {
+    expect.soft(spiele.find((r) => r.id === feld.id)?.field, `das umgelegte Spiel liegt am Server auf Feld ${feld.nummer}`).toBe(feld.nummer);
+  }
+  const beleg = { serverVersionAmEnde: turnier.version, ablagegrund: abgelegtVoll.map((e) => ({ konflikt: e.conflict === true, letzterFehler: String(e.lastError ?? '').slice(0, 160) })), verloren: fall.schreibweg.verlorene().length };
+  await testInfo.attach('beleg', { body: JSON.stringify(beleg, null, 2), contentType: 'application/json' });
+  process.stdout.write(`[FU-141-Beleg] ${JSON.stringify(beleg)}\n`);
+}
+
+type ZweiteAenderung = (fall: Fall, seite: Page) => Promise<{ id: string; nummer: number } | undefined>;
+
+/**
+ * Zweite Änderung A: alle Spiele nach Spiel 1 zusätzlich um 5 Minuten nach hinten (Schnelltaste). Das ist eine Obermenge der Beispielzeile
+ * „Spiel 17 auf Feld 2 zusätzlich um 5 Minuten“: im Testturnier gibt es keinen gezielten Eintrag für ein einzelnes Spiel; die Prüfung
+ * (n+2, alle Spiele außer Spiel 1 auf alt+15) schließt die Zeile ein.
+ */
+const zeitNochmalVerschieben: ZweiteAenderung = async (_fall, seite) => {
+  await seite.getByTestId('schedule-shift-button').click();
+  await seite.getByTestId('time-shift-quick-5').click();
+  const weiter = seite.getByTestId('time-shift-proceed');
+  await expect(weiter, 'zweite Verschiebung mit Vorschau (ein Spiel läuft)').toHaveText(/Vorschau/, { timeout: 15_000 });
+  await weiter.click();
+  await seite.getByTestId('time-shift-confirm').click();
+  await expect(seite.getByTestId('time-shift-strip')).toContainText('Zeiten um 5 Minuten verschoben');
+  return undefined;
+};
+
+/**
+ * Gegeben (@FU-141 Zeile 2): ein Spiel liegt auf Feld 1, und Feld 2 ist zu dieser Zeit frei. Im Turniertag-Cup spielen beide Felder
+ * gleichzeitig; die App lehnt das Umlegen dann ab („Feld nicht geändert: Feld 2 hat zwei überlappende Spiele“,
+ * `useScheduleEditActions.ts` handleFieldChange). Das ist die Konfliktsperre ohne Szenario, Befund
+ * C-ZEITPLAN-FELDWECHSEL-KONFLIKTSPERRE-OHNE-SZENARIO. Deshalb steht das letzte Spiel auf Feld 1 in der Kopie am Ende des Tages allein
+ * (23:00 Uhr). Das ist die Ausgangslage der Zeile, keine Änderung am Verhalten der App. Umgelegt wird dieses Spiel (das letzte auf Feld 1),
+ * nicht das Spiel mit der Nummer 18: Das Beispiel nennt eine Nummer, der Testcup hat eine andere Spielfolge; Gegenstand der Zeile ist
+ * „eine Änderung am Spielplan nach verlorener Antwort“, nicht die Nummer.
+ */
+async function spielAllein(id: string): Promise<void> {
+  const spiele = await zeilen(id);
+  const letztes = [...spiele].filter((z) => z.field === 1 && z.id !== spiele[0].id).sort((a, b) => (a.match_number ?? 0) - (b.match_number ?? 0)).at(-1);
+  if (!letztes) { throw new Error('kein weiteres Spiel auf Feld 1 im Testturnier'); }
+  await svc('PATCH', `/rest/v1/matches?id=eq.${letztes.id}`, { scheduled_start: '23:00:00' });
+}
+
+/** Zweite Änderung B (@FU-141 Zeile 2): das letzte Spiel von Feld 1 auf Feld 2 legen (Aktionsmenü am Spiel, @SL-193, `changeField`). */
+const spielAufFeld2Legen: ZweiteAenderung = async (fall, seite) => {
+  const kandidat = [...fall.vorher].filter((z) => z.field === 1 && z.id !== fall.vorher[0].id).sort((a, b) => (a.scheduled_start ?? '').localeCompare(b.scheduled_start ?? '')).at(-1);
+  if (!kandidat) { throw new Error('kein weiteres Spiel auf Feld 1 im Testturnier'); }
+  await seite.locator(`[data-testid="match-actions-open-${kandidat.id}"]:visible`).first().click();
+  await seite.getByTestId('match-action-changeField').click();
+  await seite.getByTestId('match-choice-field-select').selectOption('2');
+  await seite.getByTestId('match-choice-field-apply').click();
+  await expect(seite.getByTestId('match-choice-field')).toHaveCount(0);
+  // Anker: die Änderung ist angenommen, wenn neben dem unterwegs befindlichen Eintrag ein zweiter in der Warteschlange liegt
+  const ollisId = await fetchUserIdByEmail(E2E_USERS.owner.email);
+  await expect.poll(async () => (await fetchQueuedMutationTypes(seite, ollisId)).length, { message: 'Umlegen angenommen: zweiter Eintrag in der Warteschlange', timeout: 10_000, intervals: [250] }).toBeGreaterThanOrEqual(2);
+  await expect(seite.getByText(/Feld nicht geändert/), 'die App hat das Umlegen angenommen (kein Feldkonflikt)').toHaveCount(0);
+  return { id: kandidat.id, nummer: 2 };
+};
+
+/** Ablauf für @FU-141: der Server übernimmt die erste Verschiebung, die Antwort geht verloren, Olli verschiebt noch einmal um 5 Minuten, dann ist wieder Netz. */
+async function ablauf141(browser: Browser, testInfo: TestInfo, zweiteAenderung: ZweiteAenderung = zeitNochmalVerschieben, vorbereiten?: (id: string) => Promise<void>): Promise<void> {
+  const petraKontext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const monitorKontext = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  let fall: Fall | undefined;
+  try {
+    fall = await aufbauen(browser, 'antwort-verlieren', { petraKontext, monitorKontext }, vorbereiten);
+    await bestaetigen(fall, 'antwort-verloren');
+    // Olli arbeitet weiter, obwohl er keine Antwort bekam
+    const seite = fall.olli.page;
+    const feld = await zweiteAenderung(fall, seite);
+    // Ollis Gerät hat wieder Antwort-Weg: die gehaltenen Neuversuche gehen durch
+    await fall.schreibweg.freigeben();
+    await dannPruefen141(fall, seite, testInfo, feld ? 10 : 15, feld);
+  } finally {
+    await safeCleanup('Browser schließen', async () => { await fall?.olli.context.close(); await petraKontext.close(); await monitorKontext.close(); });
+    await safeCleanup('Kopie löschen', async () => { if (fall) { await deleteCup(fall.id); } });
+  }
+}
+
 /** Ablauf für @FU-142: Server übernimmt alles, die Antwort geht verloren, dann das Ereignis der Beispielzeile. */
 async function ablauf142(browser: Browser, testInfo: TestInfo, ereignis: (fall: Fall) => Promise<Page>, optionen: { vorbedingung?: Vorbedingung; betrieb?: Betriebsart; nachEreignis?: () => void } = {}): Promise<void> {
   const petraKontext = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -308,7 +403,7 @@ async function ablauf142(browser: Browser, testInfo: TestInfo, ereignis: (fall: 
 
 /** Gemeinsamer Ablauf: aufbauen, bestätigen bis zur verlangten Lage, Ereignis, alle Dann-Zeilen. `ereignis` liefert die Seite, auf der Ollis App danach läuft. */
 async function ablauf(browser: Browser, testInfo: TestInfo, ereignis: (fall: Fall) => Promise<Page>, optionen: AblaufOptionen = {}): Promise<void> {
-  const betrieb = optionen.betrieb ?? 'erste-durchlassen';
+  const betrieb = optionen.betrieb ?? 'antwort-verlieren';
   const petraKontext = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const monitorKontext = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   let fall: Fall | undefined;
@@ -395,7 +490,7 @@ async function ereignisGesperrt(fall: Fall): Promise<Page> {
   return page;
 }
 
-/** Ablauf einer Gegenprobe @FU-126: Maria ändert das Turnier wirklich, Ollis Gerät meldet es – auch nach Teilschreiben und nach verlorener Antwort. */
+/** Ablauf einer Gegenprobe @FU-126: Maria ändert das Turnier wirklich, Ollis Gerät meldet es – auch nach verlorener Antwort. */
 async function gegenprobe(browser: Browser, testInfo: TestInfo, betrieb: Betriebsart): Promise<void> {
   const petraKontext = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const monitorKontext = await browser.newContext({ viewport: { width: 1280, height: 720 } });
@@ -442,27 +537,29 @@ test.describe('@FU-140 Reißt die Übertragung einer bestätigten Zeitverschiebu
     test.skip(!testInfo.project.name.includes('desktop'), 'Eigene Turnierkopie, Zuschauer-Seite und Monitor je Fall: nur auf cloud-desktop.');
   });
 
-  // Hinweis zu `test.fail`: Es steht bewusst erst im Rückruf `nachEreignis`, also NACH Aufbau, Vorbedingung („mittendrin“ bzw. „Antwort verloren“) und Ereignis.
-  // Scheitert eines davon, ist der Test normal rot; als „erwartet rot“ zählen nur die Dann-Zeilen (Befund C-SPEICHERN-ABBRUCH-MITTENDRIN-FALSCHER-KONFLIKT).
+  // Weg 3 PR 4: Die App speichert in EINEM Aufruf (`rpc/save_tournament`). „Mittendrin“ heißt deshalb: der Aufruf erreicht den Server und wird
+  // dort ganz ausgeführt, die Antwort geht verloren (`antwort-verlieren`); danach das Ereignis. Alle Dann-Zeilen sind harte Prüfungen, kein `test.fail`
+  // (die Befunde C-SPEICHERN-ABBRUCH-MITTENDRIN-FALSCHER-KONFLIKT und C-SPEICHERN-ERFOLG-NICHT-GEMERKT-FALSCHER-KONFLIKT sind damit behoben).
+  // Scheitert Aufbau, Vorbedingung oder Ereignis, ist der Lauf rot (ungültig).
 
   test('@FU-140 Beispiel „Ollis Seite neu geladen wird“', async ({ browser }, testInfo) => {
     test.setTimeout(180_000);
-    await ablauf(browser, testInfo, ereignisNeuladen, { nachEreignis: () => { test.fail(true, 'Befund C-SPEICHERN-ABBRUCH-MITTENDRIN-FALSCHER-KONFLIKT'); } });
+    await ablauf(browser, testInfo, ereignisNeuladen, { betrieb: 'antwort-verlieren' });
   });
 
   test('@FU-140 Beispiel „Ollis Tab geschlossen und die App neu geöffnet wird“', async ({ browser }, testInfo) => {
     test.setTimeout(180_000);
-    await ablauf(browser, testInfo, ereignisTabZu, { nachEreignis: () => { test.fail(true, 'Befund C-SPEICHERN-ABBRUCH-MITTENDRIN-FALSCHER-KONFLIKT'); } });
+    await ablauf(browser, testInfo, ereignisTabZu, { betrieb: 'antwort-verlieren' });
   });
 
   test('@FU-140 Beispiel „Ollis Netz für 5 Sekunden ausfällt“', async ({ browser }, testInfo) => {
     test.setTimeout(180_000);
-    await ablauf(browser, testInfo, ereignisNetzAusfall, { nachEreignis: () => { test.fail(true, 'Befund C-SPEICHERN-ABBRUCH-MITTENDRIN-FALSCHER-KONFLIKT'); } });
+    await ablauf(browser, testInfo, ereignisNetzAusfall, { betrieb: 'antwort-verlieren' });
   });
 
   test('@FU-140 Beispiel „Ollis Gerät gesperrt und wieder entsperrt wird“', async ({ browser }, testInfo) => {
     test.setTimeout(180_000);
-    await ablauf(browser, testInfo, ereignisGesperrt, { nachEreignis: () => { test.fail(true, 'Befund C-SPEICHERN-ABBRUCH-MITTENDRIN-FALSCHER-KONFLIKT'); } });
+    await ablauf(browser, testInfo, ereignisGesperrt, { betrieb: 'antwort-verlieren' });
   });
 
   // @FU-142: der Server hat den Stand vollständig übernommen (`antwort-verlieren`, Vorbedingung hart: n+1, alle Spiele auf alt+10), die
@@ -470,15 +567,27 @@ test.describe('@FU-140 Reißt die Übertragung einer bestätigten Zeitverschiebu
   // alten Uhrzeiten“ gehört nicht zu @FU-142 und entfällt.
   test('@FU-142 Beispiel „Ollis Seite neu geladen wird“, bevor Ollis Gerät die Antwort bekommen hat', async ({ browser }, testInfo) => {
     test.setTimeout(180_000);
-    await ablauf142(browser, testInfo, ereignisNeuladen, { nachEreignis: () => { test.fail(true, 'Befund C-SPEICHERN-ERFOLG-NICHT-GEMERKT-FALSCHER-KONFLIKT'); } });
+    await ablauf142(browser, testInfo, ereignisNeuladen);
   });
 
   test('@FU-142 Beispiel „Ollis Netz für 5 Sekunden ausfällt“, bevor Ollis Gerät die Antwort bekommen hat', async ({ browser }, testInfo) => {
     test.setTimeout(180_000);
-    await ablauf142(browser, testInfo, ereignisNetzAusfall, { nachEreignis: () => { test.fail(true, 'Befund C-SPEICHERN-ERFOLG-NICHT-GEMERKT-FALSCHER-KONFLIKT'); } });
+    await ablauf142(browser, testInfo, ereignisNetzAusfall);
   });
 
-  // Kontrolle: dieselbe Messung ohne Abbruch (die Übertragung stockt nach der ersten Anfrage nur 3 s). Sie belegt, dass die
+  // @FU-141: Der Server hat die erste Verschiebung übernommen, die Antwort geht verloren, Olli ändert danach weiter. Beide Änderungen kommen an,
+  // keine Meldung. Je Beispielzeile ein Test; die Warteschlangen-Ebene steht in `MutationQueue.versuchteEintraege.fu140.node.test.ts`.
+  test('@FU-141 Beispiel „Spiel 17 auf Feld 2 zusätzlich um 5 Minuten nach hinten“: nach verlorener Antwort kommen beide Änderungen an', async ({ browser }, testInfo) => {
+    test.setTimeout(180_000);
+    await ablauf141(browser, testInfo);
+  });
+
+  test('@FU-141 Z. 2 [Cloud-E2E] Beispiel „Spiel 18 von Feld 1 auf Feld 2 gelegt“: nach verlorener Antwort kommen beide Änderungen an', async ({ browser }, testInfo) => {
+    test.setTimeout(180_000);
+    await ablauf141(browser, testInfo, spielAufFeld2Legen, spielAllein);
+  });
+
+  // Kontrolle: dieselbe Messung ohne Abbruch (die Übertragung stockt nur 3 s, bevor der eine Aufruf den Server erreicht). Sie belegt, dass die
   // Dann-Zeilen (außer der Versionsprüfung, siehe unten) am Server, auf Zuschauer-Seite, Monitor und Ollis Gerät messbar sind: ein rotes Ergebnis kommt dann vom
   // Abbruch, nicht von der Messung.
   test('@FU-140 Kontrolle ohne Abbruch: stockt die Übertragung nur kurz, gelten alle Dann-Zeilen', async ({ browser }, testInfo) => {
@@ -488,25 +597,25 @@ test.describe('@FU-140 Reißt die Übertragung einer bestätigten Zeitverschiebu
       await fall.schreibweg.weiterleitenGehaltene();
       await fall.schreibweg.freigeben();
       return fall.olli.page;
-    }, { versionspruefung: false }); // das Stocken selbst lässt die Version kurz ohne neue Zeiten am Server stehen: die Version prüfen nur die Abbruch-Fälle
+    }, { betrieb: 'alle-halten', versionspruefung: false }); // der eine Aufruf steht 3 s in der Schwebe und geht dann durch
   });
 
   // Kontrollen je Ereignisart (S4): dasselbe Ereignis, aber der Abbruch trifft die Übertragung, bevor irgendetwas am Server
   // angekommen ist (`alle-halten`). Dann ist der Neuversuch ein ganz normaler erster Versuch, und alle Dann-Zeilen müssen gelten.
-  // Das beweist je Ereignisart, dass das Ereignis selbst den Neuversuch nicht verhindert: ein rotes Ergebnis oben kommt vom Teilschreiben.
-  // Die Versionsprüfung entfällt wie bei der Kontrolle: der alte Weg schreibt erst die Turnier-Zeile, dann die Spiele, und die Messung alle 250 ms kann dazwischen fallen.
+  // Das beweist je Ereignisart, dass das Ereignis selbst den Neuversuch nicht verhindert: ein rotes Ergebnis oben käme vom Neuversuch nach verlorener Antwort.
+  // Die Versionsprüfung entfällt wie bei der Kontrolle: die Übertragung wird absichtlich angehalten und später freigegeben.
   // Neuladen deckt `zeiten-verschieben.cloud.spec.ts` (@ZP-004/@FU-007) schon so ab.
-  test('@FU-140 Kontrolle ohne Teilschreiben „Ollis Tab geschlossen und die App neu geöffnet wird“', async ({ browser }, testInfo) => {
+  test('@FU-140 Kontrolle ohne verlorene Antwort „Ollis Tab geschlossen und die App neu geöffnet wird“', async ({ browser }, testInfo) => {
     test.setTimeout(180_000);
     await ablauf(browser, testInfo, ereignisTabZu, { betrieb: 'alle-halten', versionspruefung: false });
   });
 
-  test('@FU-140 Kontrolle ohne Teilschreiben „Ollis Netz für 5 Sekunden ausfällt“', async ({ browser }, testInfo) => {
+  test('@FU-140 Kontrolle ohne verlorene Antwort „Ollis Netz für 5 Sekunden ausfällt“', async ({ browser }, testInfo) => {
     test.setTimeout(180_000);
     await ablauf(browser, testInfo, ereignisNetzAusfall, { betrieb: 'alle-halten', versionspruefung: false });
   });
 
-  test('@FU-140 Kontrolle ohne Teilschreiben „Ollis Gerät gesperrt und wieder entsperrt wird“', async ({ browser }, testInfo) => {
+  test('@FU-140 Kontrolle ohne verlorene Antwort „Ollis Gerät gesperrt und wieder entsperrt wird“', async ({ browser }, testInfo) => {
     test.setTimeout(180_000);
     await ablauf(browser, testInfo, ereignisGesperrt, { betrieb: 'alle-halten', versionspruefung: false });
   });
@@ -516,11 +625,6 @@ test.describe('@FU-140 Reißt die Übertragung einer bestätigten Zeitverschiebu
     await gegenprobe(browser, testInfo, 'alle-halten');
   });
 
-  test('@FU-140 @FU-126 Gegenprobe nach Teilschreiben: Marias echte Änderung zwischen den Versuchen wird gemeldet, nicht geschluckt', async ({ browser }, testInfo) => {
-    test.setTimeout(180_000);
-    await gegenprobe(browser, testInfo, 'erste-durchlassen');
-  });
-
   test('@FU-140 @FU-142 @FU-126 Gegenprobe nach verlorener Antwort: Marias echte Änderung zwischen den Versuchen wird gemeldet, nicht geschluckt', async ({ browser }, testInfo) => {
     test.setTimeout(180_000);
     await gegenprobe(browser, testInfo, 'antwort-verlieren');
@@ -528,7 +632,7 @@ test.describe('@FU-140 Reißt die Übertragung einer bestätigten Zeitverschiebu
 
   // Vorbedingungen müssen wirken: wird die verlangte Lage absichtlich verfehlt (die Anfragen werden alle gehalten, nichts
   // erreicht den Server), ist der Lauf rot (ungültig), und `test.fail` wird nie erreicht. Ohne diese Tests könnte ein Lauf, in
-  // dem das Teilschreiben gar nicht eintrat, still als „erwartet rot“ oder als grün gelten.
+  // dem die verlangte Lage gar nicht eintrat, still als „erwartet rot“ oder als grün gelten.
   test('@FU-140 Vorbedingung „mittendrin“ verfehlt: der Lauf ist rot (ungültig), nie „erwartet rot“', async ({ browser }, testInfo) => {
     test.setTimeout(180_000);
     let erreicht = false;
