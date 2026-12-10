@@ -5,7 +5,8 @@
   },
   "rahmen": {
     "phasen": "Tournament phases",
-    "mitte": "Workspace"
+    "mitte": "Workspace",
+    "rechts": "Right sidebar"
   },
   "phasen": {
     "zusatzHeutige": "in the current view",
@@ -30,7 +31,8 @@
         "helfer": "Helpers",
         "bildschirme": "Screens",
         "hallenton": "Set up hall sound",
-        "farbenLeibchen": "Colours and bibs"
+        "farbenLeibchen": "Colours and bibs",
+        "leibchenSchmal": "Bibs"
       }
     },
     "abschluss": {
@@ -108,5 +110,11 @@
     "titel": "This tournament is on another device",
     "text": "This device does not know the tournament and has no network right now. Open it on a device that knows it, or connect to the network.",
     "taste": "To the start page"
+  },
+  "rechts": {
+    "folgt": "The tabs are coming."
+  },
+  "vollbild": {
+    "taste": "Full screen"
   }
 }

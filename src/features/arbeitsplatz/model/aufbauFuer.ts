@@ -3,7 +3,7 @@
  *
  * Scheibe 1 kennt nur den Laptop-Aufbau. Umbruchpunkte laut Record (Kommentar zu @AB-002) und Mockup 3f: Laptop-Aufbau "ab 1024
  * oder ab 768 quer". Alles andere (Handy hoch, Tablet hoch, schmale Querfenster) liefert `'hinweis'`; der Hinweis ersetzt den Handy-Aufbau (Scheibe 3) und gilt NICHT als dessen
- * Erfüllung. Die Schranke "Laptop-Aufbau nur ab Breite 1024" (PR-A) steht bewusst nicht hier, sondern in der Ansicht.
+ * Erfüllung. Die Schranke "Laptop-Aufbau nur ab Breite 1024" aus PR-A ist mit PR-B entfallen.
  */
 import { breakpointValues, heightBreakpointValues } from '../../../design-tokens';
 import type { SeitenleistenZustand } from './seitenleisten';

@@ -9,9 +9,11 @@ import { useTranslation } from 'react-i18next';
 import type { Tournament } from '../../types/tournament';
 import type { GeneratedSchedule } from '../../core/generators';
 import { Icons } from '../../components/ui/Icons';
+import { Button } from '../../components/ui/Button';
 import { iconSizeValues } from '../../design-tokens';
 import { ArbeitsplatzRahmen } from '../../components/layout/ArbeitsplatzRahmen';
 import { TafelRahmen } from '../../components/ui/molecules/TafelRahmen';
+import { Platzhalter } from '../../components/ui/molecules/Platzhalter';
 import { Zustand } from '../../components/ui/molecules/Zustand';
 import { HinweisMitTaste } from '../../components/ui/molecules/HinweisMitTaste';
 import { ArbeitsTaste } from '../../components/ui/molecules/ArbeitsTaste';
@@ -19,6 +21,9 @@ import { ScoreboardArea } from '../../components/live-cockpit/areas/ScoreboardAr
 import { useAnnounceCockpitFrame } from '../../components/live-cockpit/frame/cockpitFrame';
 import { abschlussPfad, heutigeAnsichtPfad, spielplanPfad, vorbereitenPfad } from './model/phasen';
 import { PhasenLeiste } from './PhasenLeiste';
+import { SchmalePhasenLeiste } from './SchmalePhasenLeiste';
+import { useSeitenleistenZustand } from './hooks/useSeitenleistenZustand';
+import type { SeitenleistenZustand } from './model/seitenleisten';
 import type { LeerHinweis } from './model/leerHinweis';
 import type { TurnierZustand } from './model/zugang';
 import { useArbeitsplatzSpiel, type SpielAnsicht } from './hooks/useArbeitsplatzSpiel';
@@ -29,15 +34,20 @@ export interface ArbeitsplatzLaptopProps {
   turnierZustand: TurnierZustand;
   /** Nur einem Feld zugeteilt (@AB-073); in der ersten Scheibe kommt dieser Weg nicht vor (Helfer werden umgeleitet). */
   nurEigenesFeld?: boolean;
+  /** Start der Seitenleisten, solange das Gerät nichts gemerkt hat (@AB-013, aus der Fenstergröße). */
+  seitenleistenStart?: SeitenleistenZustand;
 }
 
-export function ArbeitsplatzLaptop({ tournament, schedule, turnierZustand, nurEigenesFeld = false }: ArbeitsplatzLaptopProps): ReactElement {
+const BEIDE_OFFEN: SeitenleistenZustand = { links: true, rechts: true };
+
+export function ArbeitsplatzLaptop({ tournament, schedule, turnierZustand, nurEigenesFeld = false, seitenleistenStart = BEIDE_OFFEN }: ArbeitsplatzLaptopProps): ReactElement {
   const { t } = useTranslation('arbeitsplatz');
   const { t: tTournament } = useTranslation('tournament');
   const navigate = useNavigate();
   const geschlossen = turnierZustand !== 'laeuft';
   // Der Rahmen der App tritt zurück (kein Seitenkopf, keine festen Leisten), wie im heutigen Cockpit
   useAnnounceCockpitFrame(true);
+  const { zustand: leisten, aktion: leistenAktion } = useSeitenleistenZustand(seitenleistenStart);
   const spiel = useArbeitsplatzSpiel({ tournament, schedule, geschlossen, nurEigenesFeld });
   const turnierId = tournament.id;
   const feldName = (n: number): string => tTournament('management.field', { number: n });
@@ -111,10 +121,21 @@ export function ArbeitsplatzLaptop({ tournament, schedule, turnierZustand, nurEi
     }
   }
 
+  // @AB-012: „Vollbild“ ist gedrückt, solange beide Seitenleisten eingeklappt sind
+  const vollbild = !leisten.links && !leisten.rechts;
   return (
     <ArbeitsplatzRahmen
-      linksName={t('rahmen.phasen')} mitteName={t('rahmen.mitte')}
+      linksName={t('rahmen.phasen')} mitteName={t('rahmen.mitte')} rechtsName={t('rahmen.rechts')}
       links={<PhasenLeiste turnierId={turnierId} />}
+      linksSchmal={<SchmalePhasenLeiste turnierId={turnierId} />}
+      linksOffen={leisten.links} onLinksUmklappen={() => { leistenAktion({ art: 'linksUmklappen' }); }}
+      rechts={<Platzhalter testId="arbeitsplatz-rechts-folgt" text={t('rechts.folgt')} />}
+      rechtsOffen={leisten.rechts} onRechtsUmklappen={() => { leistenAktion({ art: 'rechtsUmklappen' }); }}
+      mitteKopf={(
+        <Button variant="secondary" aria-pressed={vollbild} onClick={() => { leistenAktion({ art: 'vollbild' }); }} data-testid="arbeitsplatz-vollbild">
+          {t('vollbild.taste')}
+        </Button>
+      )}
       mitte={mitte}
     />
   );

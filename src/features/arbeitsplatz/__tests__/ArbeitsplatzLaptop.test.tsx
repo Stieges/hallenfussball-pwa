@@ -3,7 +3,7 @@
  * (docs/anforderungen/2026-12-03_arbeitsplatz-aufbau-und-wege.md). Spiel-Hook und Tafel sind ersetzt; geprüft wird, was die Seite daraus macht.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { useCockpitShortcuts } from '../../../components/live-cockpit/hooks/useCockpitShortcuts';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import type { ReactElement } from 'react';
@@ -114,7 +114,8 @@ describe('@AB-051 Wo das Turnier nur zu lesen ist, bietet der Arbeitsplatz keine
     zeige({ art: 'tafel', tafel: {} as never }, zustand);
     expect(screen.getByTestId('arbeitsplatz-geschlossen-hinweis').textContent).toMatch(hinweis);
     expect(screen.getByTestId('tafel')).toBeInTheDocument();
-    expect(screen.queryAllByRole('button')).toHaveLength(0);
+    // die Mitte trägt keine Eintragstaste; die Knöpfe der Seitenleisten und „Vollbild“ (PR-B) liegen außerhalb der Mitte
+    expect(within(screen.getByTestId('arbeitsplatz-mitte')).queryAllByRole('button')).toHaveLength(0);
     fireEvent.keyDown(window, { key: '1' });
     expect(useCockpitShortcuts).not.toHaveBeenCalled();
     expect(screen.queryByTestId('ort')).toBeNull();
@@ -137,7 +138,7 @@ describe('@AB-066 Der Arbeitsplatz zeigt das laufende Spiel, bietet aber keine E
 
   it('@AB-066 Zeile 2 [UI] außer dem Hinweis gibt es keine Taste, mit der sich Stand, Uhr oder Spielverlauf ändern lassen', () => {
     zeige({ art: 'tafel', tafel: {} as never });
-    expect(screen.getAllByRole('button').map((b) => b.getAttribute('data-testid'))).toEqual(['arbeitsplatz-zur-heutigen-ansicht']);
+    expect(within(screen.getByTestId('arbeitsplatz-mitte')).getAllByRole('button').map((b) => b.getAttribute('data-testid'))).toEqual(['arbeitsplatz-zur-heutigen-ansicht']);
   });
 
   it('@AB-066 Zeile 3 [UI] die Tastenkürzel „1“, V, S, Esc und die Leertaste wirken nicht: der Kürzel-Hook ist nicht eingehängt, die Adresse bleibt', () => {
@@ -226,7 +227,7 @@ describe('@AB-073 Ein Helfer, der nur seinem Feld zugeteilt ist, sieht nur den S
     const text = screen.getByTestId('arbeitsplatz-leer-andere-laeuft').textContent ?? '';
     expect(text).toBe('Auf Feld 1 läuft noch Spiel 24');
     expect(screen.queryByTestId('arbeitsplatz-zu-feld')).toBeNull();
-    expect(screen.queryByRole('button')).toBeNull();
+    expect(within(screen.getByTestId('arbeitsplatz-mitte')).queryByRole('button')).toBeNull();
   });
 });
 
