@@ -76,7 +76,7 @@ describe('@AB-067 Ü-4 Zugang entscheidet vor dem Inhalt [UI]', () => {
     expect(document.body.textContent).not.toContain('Geheimcup');
   });
 
-  it('@AB-067 Zeile 7 [UI] Helfer, das Laden des Turniers ist gescheitert (kein Turnier, nicht mehr am Laden): „kein Recht“ ohne Umleitung', () => {
+  it('Zusatz (ohne Kennung) [UI] Randfall zu @AB-067 Zeile 7: Helfer, das Laden des Turniers ist gescheitert (kein Turnier, nicht mehr am Laden): „kein Recht“ ohne Umleitung', () => {
     oeffne('heutige', false, false);
     expect(screen.getByTestId('arbeitsplatz-kein-recht')).toBeInTheDocument();
     expect(screen.queryByTestId('ort')).toBeNull();

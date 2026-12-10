@@ -24,6 +24,8 @@ export interface FieldMatchSelectionParams {
   /** Die Spiele des Turniers (Status, Runde): Grundlage der einen Regel für das nächste Spiel – ohne sie zählt nur das Ergebnis. */
   tournamentMatches?: readonly Match[];
   onInitialMatchConsumed?: () => void;
+  /** Nur der Arbeitsplatz (@AB-036): vorläufiges Feld, solange die Adresse keins nennt (statt Feld 1); `f` in der Adresse geht vor. */
+  feldVorlaeufig?: number;
 }
 
 export interface FieldMatchSelection {
@@ -47,12 +49,14 @@ const FELD_PARAM = 'f';
 const MATCH_PARAM = 'matchId';
 
 export function useFieldMatchSelection(p: FieldMatchSelectionParams): FieldMatchSelection {
-  const { numberOfFields, schedule, liveMatches, initialMatchId, onInitialMatchConsumed, tournamentMatches } = p;
+  const { numberOfFields, schedule, liveMatches, initialMatchId, onInitialMatchConsumed, tournamentMatches, feldVorlaeufig } = p;
   const [params, setParams] = useSearchParams();
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
 
+  const gueltig = (n: number): boolean => Number.isInteger(n) && n >= 1 && n <= Math.max(1, numberOfFields);
   const roh = Number(params.get(FELD_PARAM));
-  const feld = Number.isInteger(roh) && roh >= 1 && roh <= Math.max(1, numberOfFields) ? roh : 1;
+  const vorlaeufig = params.get(FELD_PARAM) === null && feldVorlaeufig !== undefined && gueltig(feldVorlaeufig) ? feldVorlaeufig : 1;
+  const feld = gueltig(roh) ? roh : vorlaeufig;
 
   const schreibeFeld = useCallback((n: number, ohneMatchId = false) => {
     setParams((alt) => {
