@@ -1,5 +1,5 @@
 /**
- * Arbeitsplatz, erste sichtbare Scheibe (PR-A, nur ansehen; PR-B: Seitenleisten einklappen, „Vollbild“): @AB-001, @AB-004, @AB-030, @AB-039, @AB-040, @AB-051, @AB-064, @AB-066,  @AB-069, @AB-070; PR-B: @AB-002 Zeilen 5 und 6, @AB-010, @AB-012, @AB-013, @AB-031.
+ * Arbeitsplatz, erste sichtbare Scheibe (PR-A, nur ansehen; PR-B: Seitenleisten einklappen, „Vollbild“): @AB-001, @AB-004, @AB-030, @AB-039, @AB-040, @AB-051, @AB-064, @AB-066, @AB-069, @AB-070; PR-B: @AB-002 Zeilen 5 und 6, @AB-010, @AB-012, @AB-013, @AB-031.
  * Gemessen an der echten Seite `/#/tournament/<id>/turniertag` (lokaler Stand, Saaten `arbeitsplatz-*`, keine Produktion). Nur Profil `desktop` (setzt das Fenster selbst).
  */
 import { test, expect } from '@playwright/test';
