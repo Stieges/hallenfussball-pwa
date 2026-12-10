@@ -344,9 +344,10 @@ describe('@SL-193 die Aktionen führen die vorhandenen Wege aus', () => {
     expect(felder).toContain(document.activeElement);
   });
 
-  it('@SL-193 @FU-112 Finalrunde läuft: „Spiel beenden und Ergebnis eintragen“ setzt den Fokus auf das Eingabefeld', () => {
+  it('@SL-193 @FU-112 @FU-145 Folgesatz Aktionsmenü (Ebene Finalrunde, Menü der Turnierleitung): Eintrag heißt unverändert „Spiel beenden und Ergebnis eintragen“ und setzt den Fokus auf das Eingabefeld', () => {
     const ziel = zeige('Finalrunde', 'läuft', LEITUNG);
     tippe('Finalrunde', ziel.id);
+    expect(aktion('endAndEnter').textContent?.trim()).toBe('Spiel beenden und Ergebnis eintragen');
     act(() => { fireEvent.click(aktion('endAndEnter')); });
     const felder = [...screen.queryAllByTestId(`match-score-input-${ziel.id}-home`), ...screen.queryAllByTestId(`final-score-input-${ziel.id}-home`)];
     expect(felder.length).toBeGreaterThan(0);

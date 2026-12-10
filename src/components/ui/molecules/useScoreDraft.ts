@@ -59,6 +59,8 @@ export interface ScoreDraft {
   keepDraft: () => void;
   /** Beide Felder gefüllt und gültig, anders als der gespeicherte Stand (laufendes Spiel: auch gleich), kein Hinweis „inzwischen geändert“ offen (@FU-101) */
   canSave: boolean;
+  /** Beide Felder gefüllt und gültig (unabhängig vom gespeicherten Stand): Grundlage für den Hinweis „Erst Ergebnis eintragen“ (@FU-145) */
+  complete: boolean;
   /** „Ergebnis speichern“: sendet den Entwurf (einmal) */
   save: () => void;
   /** „+“ / „−“ (`delta` 1 bzw. −1) am Feld: leeres Feld + → 1, − bei leer oder 0 ohne Wirkung; nur der Entwurf ändert sich (@SL-238) */
@@ -258,5 +260,5 @@ export function useScoreDraft({ resetKey, savedA, savedB, onCommit, resolveAutho
     setB(String(goalsB));
   }, []);
 
-  return { invalid: invalidSides.a || invalidSides.b, hintId, fieldProps, changed, keepDraft, canSave, save, bump, fill };
+  return { invalid: invalidSides.a || invalidSides.b, hintId, fieldProps, changed, keepDraft, canSave, complete: filled, save, bump, fill };
 }
