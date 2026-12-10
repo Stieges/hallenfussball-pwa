@@ -47,7 +47,7 @@ export interface FeldSpiel {
  * Wurde `andere` NACH `dieses` angepfiffen? `true`/`false` nur aus gleichartigen Zeiten: beide Server-Anpfiffe, sonst beide
  * Engine-Anpfiffe. Passt keine gleiche Quelle (ein Anpfiff unbekannt oder Mischfall), `null` = nicht zu entscheiden (Rückfall).
  */
-function spaeterAngepfiffen(dieses: FeldSpiel, andere: FeldSpiel): boolean | null {
+export function spaeterAngepfiffen(dieses: FeldSpiel, andere: FeldSpiel): boolean | null {
   if (typeof dieses.actualStart === 'number' && typeof andere.actualStart === 'number') { return andere.actualStart > dieses.actualStart; }
   if (dieses.angepfiffenAm !== null && andere.angepfiffenAm !== null) { return andere.angepfiffenAm > dieses.angepfiffenAm; }
   return null;
