@@ -11,6 +11,7 @@ import { createMockTournament } from '../../../../test/factories';
 import type { GeneratedSchedule } from '../../../../core/generators';
 import type { Match } from '../../../../types/tournament';
 import { useArbeitsplatzSpiel } from '../useArbeitsplatzSpiel';
+import { useFieldMatchSelection } from '../../../tournament-management/hooks/useFieldMatchSelection';
 
 const engine = vi.hoisted((): { bereit: boolean; live: Map<string, unknown> } => ({ bereit: false, live: new Map() }));
 vi.mock('../../../../hooks/useCockpitExecution', () => ({ useCockpitExecution: () => ({ liveMatches: engine.live, getLiveMatchData: () => null, engineBereit: engine.bereit }) }));
@@ -41,7 +42,7 @@ function oeffne(matches: Match[], adresse = '/tournament/t1/turniertag') {
 beforeEach(() => { engine.bereit = false; engine.live = new Map(); localStorage.clear(); });
 
 describe('@AB-036 / @AB-046 Zeile 1 Die lokale Kopie geht vor, der Engine-Stand berichtigt [App]', () => {
-  it('@AB-036 Zeile 2 [App] keine Feld-Angabe, die lokale Kopie kennt ein laufendes Spiel auf Feld 2, die Engine fehlt: die Mitte zeigt sofort Feld 2 (Feld und Spiel von Feld 2), kein „lädt“', () => {
+  it('Zusatz (ohne Kennung) [App] zu @AB-036 Zeile 2: Feld 2 sofort (lokale Kopie kennt das laufende Spiel auf Feld 2, die Engine fehlt)', () => {
     const r = oeffne([spiel('m11', 1, 1, 'scheduled'), spiel('m21', 2, 2, 'running')]);
     expect(r.result.current.feld).toBe(2);
   });
@@ -51,15 +52,32 @@ describe('@AB-036 / @AB-046 Zeile 1 Die lokale Kopie geht vor, der Engine-Stand 
     expect(r.result.current.feld).toBe(1);
   });
 
-  it('@AB-036 Zeile 1 [App] die Adresse nennt Feld 1, die Kopie kennt ein laufendes Spiel auf Feld 2: Feld 1 (die Adresse geht vor)', () => {
+  it('Zusatz (ohne Kennung) [App] zu @AB-036 Zeile 1: die Adresse nennt Feld 1, die Kopie kennt ein laufendes Spiel auf Feld 2: Feld 1 (die Adresse geht vor)', () => {
     const r = oeffne([spiel('m11', 1, 1, 'scheduled'), spiel('m21', 2, 2, 'running')], '/tournament/t1/turniertag?f=1');
     expect(r.result.current.feld).toBe(1);
   });
 
-  it('@AB-046 Zeile 1 [App] das Gerät kennt das Turnier und das laufende Spiel (lokale Kopie), der Engine-Stand fehlt noch: der Stand vom Gerät steht sofort da (die Tafel von Feld 2, kein Ladezustand)', () => {
+  it('@AB-046 Zeile 1 [App] (teilweise, „gespeichert“ folgt in PR-C) das Gerät kennt das Turnier und das laufende Spiel (lokale Kopie), der Engine-Stand fehlt noch: der Stand vom Gerät steht sofort da (die Tafel von Feld 2, kein Ladezustand)', () => {
     engine.live = new Map([['m21', { id: 'm21', status: 'RUNNING' }]]);
     const r = oeffne([spiel('m11', 1, 1, 'scheduled'), spiel('m21', 2, 2, 'running')]);
     expect(r.result.current.feld).toBe(2);
-    expect(r.result.current.ansicht.art).toBe('tafel');
+    const ansicht = r.result.current.ansicht;
+    expect(ansicht.art).toBe('tafel');
+    // die Tafel trägt das Spiel von Feld 2: Feld und Spiel stammen aus derselben Wahl
+    expect(ansicht.art === 'tafel' ? ansicht.tafel.match?.id : undefined).toBe('m21');
+  });
+
+  it.each(['?f=abc', '?f=', '?f=3'])('Zusatz (ohne Kennung) [App] zu @AB-036 Zeile 2: die Adresse nennt kein gültiges Feld (%s bei zwei Feldern), die Kopie kennt Feld 2: vorläufig Feld 2, nicht Feld 1', (suche) => {
+    const r = oeffne([spiel('m11', 1, 1, 'scheduled'), spiel('m21', 2, 2, 'running')], `/tournament/t1/turniertag${suche}`);
+    expect(r.result.current.feld).toBe(2);
+  });
+});
+
+describe('Die heutige Ansicht (ohne `feldVorlaeufig`) bleibt bei Feld 1 [App]', () => {
+  it.each(['', '?f=abc', '?f=3'])('Zusatz (ohne Kennung) [App] `useFieldMatchSelection` ohne vorläufiges Feld, Adresse „%s“: Feld 1', (suche) => {
+    const matches = [spiel('m11', 1, 1, 'scheduled'), spiel('m21', 2, 2, 'running')];
+    const huelle = ({ children }: { children: ReactNode }) => <MemoryRouter initialEntries={[`/tournament/t1/live${suche}`]}>{children}</MemoryRouter>;
+    const r = renderHook(() => useFieldMatchSelection({ numberOfFields: 2, schedule: plan(matches), liveMatches: new Map(), tournamentMatches: matches }), { wrapper: huelle });
+    expect(r.result.current.feld).toBe(1);
   });
 });

@@ -38,7 +38,7 @@ import { useZuletztGesehenesFeld } from './useZuletztGesehenesFeld';
 import { useFeldBeimOeffnen } from './useFeldBeimOeffnen';
 
 export type SpielAnsicht =
-  /** Das Feld steht noch nicht fest oder das Spiel wird geladen: keine Zahlen, nur Platzhalter (@AB-046). */
+  /** Das Spiel wird geladen: keine Zahlen, nur Platzhalter (@AB-046). */
   | { art: 'laedt' }
   /** Die Tafel eines Spiels (läuft, steht an, beendet) oder „wartet auf Teams“. */
   | { art: 'tafel'; tafel: ScoreboardAreaProps }
@@ -81,7 +81,7 @@ export function useArbeitsplatzSpiel({ tournament, schedule, geschlossen, nurEig
   const lage = useMemo(() => felderLage(tournament.matches, anzahlFelder, liveStatus), [tournament.matches, anzahlFelder, liveStatus]);
   const gedaechtnis = useZuletztGesehenesFeld(tournament.id);
 
-  // Feld beim Öffnen (@AB-036): Adresse, sonst laufendes Spiel (bei mehreren das zuletzt gesehene Feld), sonst Feld 1; erst wenn der Engine-Stand da ist
+  // Feld beim Öffnen (@AB-036): Adresse, sonst laufendes Spiel (bei mehreren das zuletzt gesehene Feld), sonst Feld 1; festgeschrieben (in die Adresse), wenn der Engine-Stand da ist
   const { gewaehlt, festgelegt: feldFestgelegt } = useFeldBeimOeffnen({
     anzahlFelder, felderMitLaufendemSpiel: felderMitLaufendemSpiel(lage), zuletztGesehen: gedaechtnis.lies(), engineBereit,
   });

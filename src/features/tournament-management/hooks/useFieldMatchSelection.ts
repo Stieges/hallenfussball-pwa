@@ -24,7 +24,7 @@ export interface FieldMatchSelectionParams {
   /** Die Spiele des Turniers (Status, Runde): Grundlage der einen Regel für das nächste Spiel – ohne sie zählt nur das Ergebnis. */
   tournamentMatches?: readonly Match[];
   onInitialMatchConsumed?: () => void;
-  /** Nur der Arbeitsplatz (@AB-036): vorläufiges Feld, solange die Adresse keins nennt (statt Feld 1); `f` in der Adresse geht vor. */
+  /** Nur der Arbeitsplatz (@AB-036): vorläufiges Feld, solange die Adresse keins nennt (statt Feld 1); ein gültiges `f` in der Adresse geht vor. */
   feldVorlaeufig?: number;
 }
 
@@ -55,8 +55,8 @@ export function useFieldMatchSelection(p: FieldMatchSelectionParams): FieldMatch
 
   const gueltig = (n: number): boolean => Number.isInteger(n) && n >= 1 && n <= Math.max(1, numberOfFields);
   const roh = Number(params.get(FELD_PARAM));
-  const vorlaeufig = params.get(FELD_PARAM) === null && feldVorlaeufig !== undefined && gueltig(feldVorlaeufig) ? feldVorlaeufig : 1;
-  const feld = gueltig(roh) ? roh : vorlaeufig;
+  // Nennt die Adresse kein gültiges Feld (fehlt, leer, ungültig), gilt das vorläufige Feld des Arbeitsplatzes, sonst Feld 1
+  const feld = gueltig(roh) ? roh : (feldVorlaeufig !== undefined && gueltig(feldVorlaeufig) ? feldVorlaeufig : 1);
 
   const schreibeFeld = useCallback((n: number, ohneMatchId = false) => {
     setParams((alt) => {

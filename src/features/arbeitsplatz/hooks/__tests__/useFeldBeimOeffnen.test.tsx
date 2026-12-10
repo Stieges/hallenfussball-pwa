@@ -28,7 +28,7 @@ describe('@AB-036 Beim Öffnen zeigt der Arbeitsplatz das Feld, das Olli am wahr
     expect(r.result.current.feld).toEqual({ gewaehlt: 2, festgelegt: true });
   });
 
-  it('@AB-036 Zeile 2 [App] keine Feld-Angabe, die lokale Kopie kennt ein laufendes Spiel auf Feld 2, die Engine fehlt noch: Feld 2 gilt sofort (vorläufig, noch nicht in der Adresse)', () => {
+  it('@AB-036 Zeile 2 [App] Gegenprobe: keine Feld-Angabe, die lokale Kopie kennt ein laufendes Spiel auf Feld 2, die Engine fehlt noch: Feld 2 gilt sofort (vorläufig, noch nicht in der Adresse)', () => {
     const r = oeffne('/tournament/t1/turniertag', { ...zweiFelder, felderMitLaufendemSpiel: [2], engineBereit: false });
     expect(r.result.current.feld).toEqual({ gewaehlt: 2, festgelegt: false });
     expect(r.result.current.ort.search).toBe('');

@@ -88,12 +88,12 @@ describe('@AB-067 Ü-4 Zugang entscheidet vor dem Inhalt [UI]', () => {
     expect(screen.queryByTestId('ort')).toBeNull();
   });
 
-  it('@AB-067 Zeile 7 [UI] Turnier lädt noch: der Zugang erfährt es (`turnierGeladen` falsch), damit er den Helfer nicht vor dem Laden umleitet', () => {
+  it('Zusatz (ohne Kennung) [UI] zu @AB-067 Zeile 7: Turnier lädt noch: der Zugang erfährt es (`turnierGeladen` falsch), damit er den Helfer nicht vor dem Laden umleitet', () => {
     oeffne('laedt', false, true);
     expect(zugangAufruf).toHaveBeenLastCalledWith('t1', undefined, false);
   });
 
-  it('@AB-067 Zeile 7 [UI] Turnier geladen: der Zugang erfährt es (`turnierGeladen` wahr)', () => {
+  it('Zusatz (ohne Kennung) [UI] zu @AB-067 Zeile 7: Turnier geladen: der Zugang erfährt es (`turnierGeladen` wahr)', () => {
     oeffne('offen');
     expect(zugangAufruf.mock.lastCall?.[0]).toBe('t1');
     expect(zugangAufruf.mock.lastCall?.[2]).toBe(true);
