@@ -1,6 +1,6 @@
 {
-  "title": "@SL-146 Spiel 11 bei 3:00 von Hand abgepfiffen, Stand 2:1: Toms Gerät setzt nicht fort, Spiel bleibt beendet 2:1",
-  "szenario": "@SL-146 Ohne Ende durch Ablauf setzt Toms Gerät das Spiel nicht fort – auch nicht über die Datenbank",
+  "title": "@SL-146 Spiel 11 bei 3:00 von Hand abgepfiffen, Stand 2:1: die Meldung kommt 31 Sekunden danach an, Toms Gerät setzt nicht fort, Spiel bleibt beendet 2:1",
+  "szenario": "@SL-146 Nach 30 Sekunden setzt Toms Gerät das Spiel nicht fort – auch nicht über die Datenbank",
   "ctx": {
     "matchId": "match-0000064a",
     "teamAId": "teamA",
@@ -77,7 +77,7 @@
       "id": "0000064a-0000-4000-8000-000000000006",
       "type": "REOPEN",
       "actor": "helper",
-      "at": 241000,
+      "at": 212000,
       "section": 1,
       "clockMs": 180000,
       "payload": {},
@@ -111,7 +111,7 @@
         "status": "rejected",
         "code": "FORBIDDEN_ACTOR",
         "detail": {
-          "reason": "NOT_ENDED_BY_CLOCK"
+          "reason": "CONTINUE_WINDOW_EXPIRED"
         }
       }
     ],

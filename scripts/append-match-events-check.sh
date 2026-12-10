@@ -28,7 +28,7 @@
 #               B1c-Allowlist 07-idempotency.json#2500). Fixtures, deren Regeln nicht ueber die
 #               Konfiguration herstellbar sind, werden mit Grund gelistet (Ziel: keine).
 #   Rechte      Helfer: Spielbetrieb ja, CORRECTION/SKIP/UNSKIP/RESULT_ENTRY nein, REOPEN nur als
-#               "Spiel fortsetzen" (ZA-3: <= 120 s, einmal) -- spaeter FORBIDDEN_ACTOR
+#               "Spiel fortsetzen" (ZA-3: <= 120 s, einmal; seit 20261210_001: <= 30 s Tippzeit, auch nach Abpfiff von Hand, ohne "einmal") -- spaeter FORBIDDEN_ACTOR
 #               (FORBIDDEN_ACTOR), mitgesendetes actor wird ignoriert; Co-Admin/Owner duerfen;
 #               Trainer/Fremder und widerrufene/offene/viewer-Mitgliedschaften: alles FORBIDDEN_ACTOR,
 #               nichts gespeichert, kein Zustand; nicht existierendes Spiel und soft-geloeschtes
@@ -184,6 +184,7 @@ MEND_FILE=""
 # Das erneute Einspielen von 20261117_005 in der Idempotenz-Kette stellte die alte Fassung wieder her -- danach wieder einspielen.
 FS_FILE=""
 FOLGE_FILE=""
+FRIST_FILE=""
 # 20261119_001 (A1 Veranstaltung): fasst tournaments_guard_lifecycle (c_free + gathering_id) und public_view.public_payload
 # neu -- das erneute 20261113_003 in der Idempotenz-Kette stellte den Waechter ohne gathering_id wieder her (Assertion
 # gatherings-guards), deshalb danach wieder einspielen. Setzt 20261113_003 und 20261117_104 voraus.
@@ -259,6 +260,11 @@ while IFS= read -r line; do
   if [[ "$(basename "$line")" == "20261204_001_fortsetzen_nach_folgespiel.sql" ]]; then
     [[ "$MODE" == "without-sw" ]] && continue
     FOLGE_FILE="$line"
+  fi
+  # 20261210_001 (Fortsetzen PR-5: apply_effect mit 30 s, Abpfiff von Hand, mehrfach) setzt _009 voraus (Fail-fast) -- ohne SW faellt sie weg.
+  if [[ "$(basename "$line")" == "20261210_001_fortsetzen_frist_handabpfiff.sql" ]]; then
+    [[ "$MODE" == "without-sw" ]] && continue
+    FRIST_FILE="$line"
   fi
   if [[ "$(basename "$line")" == "20261119_001_gatherings.sql" ]]; then
     [[ "$MODE" == "without-sw" ]] && continue
@@ -355,6 +361,8 @@ if [[ "$MODE" != "without-migration" ]]; then
   if [[ -n "$FS_FILE" && "$MODE" != "without-sw" ]]; then psql_stdin < "$FS_FILE"; fi
   # 20261204_001: seit dort steht die juengste Fassung von append_match_events (Basis _009 + Folgespiel-Weiche).
   if [[ -n "$FOLGE_FILE" && "$MODE" != "without-sw" ]]; then psql_stdin < "$FOLGE_FILE"; fi
+  # 20261210_001: seit dort steht die juengste Fassung von apply_effect (das erneute _009 oben stellt die mit 120 s/einmal wieder her).
+  if [[ -n "$FRIST_FILE" && "$MODE" != "without-sw" ]]; then psql_stdin < "$FRIST_FILE"; fi
   # R8: 20261028_005 oben setzt matches_bump_change_revision auf die Fassung ohne original_start zurueck.
   if [[ -n "$R8_FILE" ]]; then psql_stdin < "$R8_FILE"; fi
   # M1: 20261028_001 oben setzt server_rules auf die Fassung mit 120 s/5 Schuetzen zurueck.
@@ -878,7 +886,7 @@ out="$(call authenticated "$U_HELPER" "$(M r1)" "$(arr "$(ev GOAL "$(E r1-goal)"
 check Rechte "Helfer: GOAL + MATCH_END angenommen" '[.results[].status] == ["accepted","accepted"] and .state.status == "finished"' "$out"
 out="$(call authenticated "$U_HELPER" "$(M r1)" "$(arr "$(ev CORRECTION "$(E r1-corr-h)" '{"at":4000,"actor":"leitung","payload":{"scores":{"@V:TA@":3,"@V:TB@":0},"reason":"x","basedOn":"@E:r1-goal@"}}')")")"
 check Rechte "Helfer: CORRECTION (mit mitgesendetem actor=leitung) -> FORBIDDEN_ACTOR" '.results[0].code == "FORBIDDEN_ACTOR"' "$out"
-# ZA-3 (@SL-075): Abpfiff bei at 3000, Helfer will 121 s spaeter fortsetzen -> nur die Turnierleitung.
+# ZA-3 (@SL-075): Abpfiff bei at 3000, Helfer will 121 s spaeter fortsetzen -> nur die Turnierleitung (gilt erst recht bei 30 s seit 20261210_001).
 out="$(call authenticated "$U_HELPER" "$(M r1)" "$(arr "$(ev REOPEN "$(E r1-reopen-h)" '{"at":124000}')")")"
 check Rechte "Helfer: REOPEN 121 s nach dem Abpfiff -> FORBIDDEN_ACTOR (CONTINUE_WINDOW_EXPIRED)" '.results[0].code == "FORBIDDEN_ACTOR" and .results[0].detail.reason == "CONTINUE_WINDOW_EXPIRED"' "$out"
 out="$(call authenticated "$U_COADMIN" "$(M r1)" "$(arr "$(ev CORRECTION "$(E r1-corr-c)" '{"at":4000,"payload":{"scores":{"@V:TA@":3,"@V:TB@":0},"reason":"x","basedOn":"@E:r1-goal@"}}')")")"
@@ -1458,7 +1466,7 @@ review_why() { # $1 Ereignis-Name; gibt den Grund als JSON-String aus
   jq -Rn --arg w "$(q "SELECT coalesce(detail ->> 'why', '') FROM public.match_reviews WHERE event_id = '$(E "$1")'::uuid;")" '$w'
 }
 w1_end w1a 5
-out="$(call authenticated "$U_HELPER" "$(M w1a)" "$(arr "$(ev REOPEN "$(E w1a-reopen)" '{"at":661000,"clockMs":590000}')")")"
+out="$(call authenticated "$U_HELPER" "$(M w1a)" "$(arr "$(ev REOPEN "$(E w1a-reopen)" '{"at":621000,"clockMs":590000}')")")"
 # 20261118_009 (C-REOPEN-NACH-ABPFIFF-SPAET, @SL-147 geaendert 30.10.): spaeter als 2 Minuten -> Klaerungsliste, bleibt beendet.
 check Sonstiges "@SL-147 Z. 2: ohne Netz gewaehlt, nach 5 Minuten angekommen -> Spiel 11 bleibt beendet, Fortsetzen in der Klaerungsliste" \
   '.results[0].status == "review" and .results[0].code == "AFTER_END" and .state.status == "finished"' "$out"
@@ -1474,11 +1482,11 @@ check Sonstiges "@SL-147: Geraetezeit zurueckgestellt, nach 15 Minuten angekomme
 out="$(call authenticated "$U_OWNER" "$(M w1b)" "$(arr "$(ev REOPEN "$(E w1b-reopen-o)" '{"at":662000,"clockMs":590000}')")")"
 check Sonstiges "@SL-147 Gegenstueck: die Turnierleitung oeffnet auch nach 15 Minuten wieder" '.results[0].status == "accepted"' "$out"
 w1_end w1c 11.6
-out="$(call authenticated "$U_HELPER" "$(M w1c)" "$(arr "$(ev REOPEN "$(E w1c-reopen)" '{"at":661000,"clockMs":590000}')")")"
+out="$(call authenticated "$U_HELPER" "$(M w1c)" "$(arr "$(ev REOPEN "$(E w1c-reopen)" '{"at":621000,"clockMs":590000}')")")"
 check Sonstiges "@SL-147 Grenze: 2 min + 10 min Spielraum, nach 11:36 angekommen -> zur Klaerung (20261118_009), nicht abgelehnt" '.results[0].status == "review" and .results[0].code == "AFTER_END"' "$out"
 check Sonstiges "@SL-147 Grenze: Klaerungseintrag hat den Grund CONTINUE_LATE (009), nicht FOLLOW_MATCH_STARTED" '. == "CONTINUE_LATE"' "$(review_why w1c-reopen)"
 w1_end w1d 12.4
-out="$(call authenticated "$U_HELPER" "$(M w1d)" "$(arr "$(ev REOPEN "$(E w1d-reopen)" '{"at":661000,"clockMs":590000}')")")"
+out="$(call authenticated "$U_HELPER" "$(M w1d)" "$(arr "$(ev REOPEN "$(E w1d-reopen)" '{"at":621000,"clockMs":590000}')")")"
 check Sonstiges "@SL-147 Grenze: nach 12:24 angekommen -> abgelehnt" '.results[0].code == "FORBIDDEN_ACTOR"' "$out"
 # Anpfiff zuruecknehmen (@SL-067 an der Serveruhr): 30 s + 10 min Spielraum.
 w1_start() { # $1 Spiel, $2 Minuten seit dem Eintreffen des Anpfiffs

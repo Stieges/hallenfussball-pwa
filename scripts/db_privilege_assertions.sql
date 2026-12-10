@@ -2006,4 +2006,25 @@ SELECT 'speichern-eins-save-tournament-invoker-authenticated-only',
                       AND a.attnum > 0 AND NOT a.attisdropped AND a.atttypid = 'text'::regtype)
        AND coalesce((SELECT position('''gathering_id'', ''save_fingerprint'']' IN p.prosrc) > 0
                        FROM pg_proc p WHERE p.oid = to_regprocedure('public.tournaments_guard_lifecycle()')), false)
+-- Fortsetzen PR-5 (20261210_001_fortsetzen_frist_handabpfiff.sql, @SL-147, @SL-146, @AP-015): match_engine.apply_effect traegt die
+-- 30-Sekunden-Frist fuer das Fortsetzen (Kennzeichen 20261210_001, kein ALREADY_CONTINUED mehr, kein Vergleich mit dem Ende des
+-- Abschnitts), ist wie bisher eine reine Rechenfunktion (nicht SECURITY DEFINER, IMMUTABLE, search_path fest) und die Rechte
+-- bleiben wie in 20261110_009: EXECUTE fuer authenticated, anon und service_role (anon darf, wie bei allen Rechenfunktionen
+-- der Engine, positive-anon-execute-match-engine-*), nicht fuer PUBLIC. Vor dem Einspielen: "f" (vom Drift-Check bis dahin
+-- ausgelassen). Nach dem Einspielen muss md5(prosrc) live der Pruefsumme in 20261210_001 (Fail-fast) entsprechen.
+UNION ALL
+SELECT 'fortsetzen-frist-handabpfiff-engine',
+       coalesce((SELECT position('20261210_001' IN p.prosrc) > 0
+                        AND position('c_continue_window_ms constant bigint := 30000;' IN p.prosrc) > 0
+                        AND position('"reason": "ALREADY_CONTINUED"' IN p.prosrc) = 0
+                        AND position('overtimeSeconds' IN substr(p.prosrc, position('WHEN ''REOPEN'' THEN' IN p.prosrc),
+                                                                 position('WHEN ''CLOCK_ADJUST'' THEN' IN p.prosrc) - position('WHEN ''REOPEN'' THEN' IN p.prosrc))) = 0
+                        AND NOT p.prosecdef
+                        AND p.provolatile = 'i'
+                        AND p.proconfig @> ARRAY['search_path=public, pg_temp']
+                        AND NOT EXISTS (SELECT 1 FROM aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a WHERE a.grantee = 0)
+                        AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
+                        AND has_function_privilege('anon', p.oid, 'EXECUTE')
+                        AND has_function_privilege('service_role', p.oid, 'EXECUTE')
+                   FROM pg_proc p WHERE p.oid = to_regprocedure('match_engine.apply_effect(jsonb,jsonb,jsonb)')), false)
 ;

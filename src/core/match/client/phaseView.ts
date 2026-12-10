@@ -7,7 +7,6 @@ import {
   activePenalties,
   ergaenzenTeams,
   penaltyStatuses,
-  continueBlockReason,
   elapsedAt,
   penaltyRemainingMs,
   shootoutWinner,
@@ -18,6 +17,7 @@ import {
   type Phase,
   type TiebreakMode,
 } from '..';
+import { fortsetzenSperreAmGeraet } from './fortsetzenAlteRegel';
 
 export interface PhasePenalty {
   id: string;
@@ -180,7 +180,7 @@ export function phaseViewOf(state: MatchState, ctx: MatchContext, serverNow: num
     tiebreakMode: rules?.knockout ? state.tiebreakMode : null,
     penaltySeconds: rules?.penaltySeconds ?? null,
     eingetragenImSpielplan: eingetragenImSpielplanOf(state),
-    fortsetzenSperre: continueBlockReason(state, serverNow),
+    fortsetzenSperre: fortsetzenSperreAmGeraet(state, serverNow),
     fortsetzenFruehestMs: earliestAdjustOf(state, ABPFIFF_TYPES).ms,
   };
 }

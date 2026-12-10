@@ -233,24 +233,23 @@ describe('@SL-074 @SL-075 „Spiel fortsetzen“ nach zurückgenommener Wertung 
     expect(toServerState(state)).toMatchObject({ status: 'running', clock: { elapsedMs: 560000, running: true } });
   });
 
-  it('@SL-075 Gegenbeispiel: ein zweites Mal setzt Tom nicht fort (ALREADY_CONTINUED, Spiel bleibt beendet)', () => {
+  it('[Engine] @AP-015 Zusatz @SL-074 keine Grenze „nur einmal“: ein zweites Mal setzt Tom fort, das Spiel läuft wieder', () => {
     const log = gespieltNachRuecknahme();
     const weiter = fortsetzen(log[3], 40_000);
     const wiederEnde = { ...ev('MATCH_END', {}, { actor: 'helper', section: 1, clockMs: 600000 }), at: weiter.at + 40_000 };
     const nochmal = fortsetzen(wiederEnde, 10_000);
     const { state, results } = reduceMatch([...log, weiter, wiederEnde, nochmal], ctx);
-    expect(results[6]).toMatchObject({ status: 'rejected', code: 'FORBIDDEN_ACTOR', detail: { reason: 'ALREADY_CONTINUED' } });
-    expect(state.status).toBe('finished');
+    expect(results[6]).toMatchObject({ status: 'accepted' });
+    expect(state.status).toBe('running');
   });
 
-  it('@SL-075 Gegenbeispiel: hat die Turnierleitung das Spiel nach dem Anpfiff schon wieder geöffnet, setzt Tom nicht mehr fort', () => {
+  it('[Engine] @AP-015 Zusatz @SL-074 auch nachdem die Turnierleitung das Spiel schon einmal geöffnet hat, setzt Tom noch fort', () => {
     const log = gespieltNachRuecknahme();
     const leitungOeffnet = ev('REOPEN', {}, { section: 1, clockMs: 590000 });
     const wiederEnde = ev('MATCH_END', {}, { actor: 'helper', section: 1, clockMs: 600000 });
     const tom = fortsetzen(wiederEnde, 40_000);
     const { state, results } = reduceMatch([...log, leitungOeffnet, wiederEnde, tom], ctx);
-    expect(results.slice(0, 6).every((r) => r.status === 'accepted')).toBe(true);
-    expect(results[6]).toMatchObject({ status: 'rejected', code: 'FORBIDDEN_ACTOR', detail: { reason: 'ALREADY_CONTINUED' } });
-    expect(state.status).toBe('finished');
+    expect(results.slice(0, 7).every((r) => r.status === 'accepted')).toBe(true);
+    expect(state.status).toBe('running');
   });
 });

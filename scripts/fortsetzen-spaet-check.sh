@@ -43,6 +43,9 @@
 #   bash scripts/fortsetzen-spaet-check.sh --gegenprobe         je Lauf eine Mutation der Migration (M7-M17); Exit 0 NUR,
 #                                                               wenn JEDE Mutation mindestens eine Pruefung rot faerbt
 #   bash scripts/fortsetzen-spaet-check.sh --print-rueckweg     gibt den Rueckweg aus, ohne Container
+#   bash scripts/fortsetzen-spaet-check.sh --without-frist      Gegenprobe PR-5: ohne 20261210_001 (Frist 30 s, Abpfiff von Hand) muessen die
+#                                                               N-Pruefungen (Server) rot sein; im normalen Lauf laufen sie nach allen
+#                                                               spaeteren Migrationen und muessen gruen sein
 #
 # Aendert NICHTS an der Produktionsdatenbank und nichts am lokalen Supabase-Stack -- eigener Wegwerf-Container
 # (supabase/postgres:17.6.1.063, nativ; DOCKER_PLATFORM waehlt die Plattform ausdruecklich), wird am Ende entfernt (trap).
@@ -55,7 +58,8 @@ case "${1:-}" in
   --without-migration) MODE="without-migration" ;;
   --gegenprobe) MODE="gegenprobe" ;;
   --print-rueckweg) MODE="print-rueckweg" ;;
-  *) echo "::error::Unbekannte Option: $1 (erlaubt: --without-migration, --gegenprobe, --print-rueckweg)" >&2; exit 2 ;;
+  --without-frist) MODE="without-frist" ;;
+  *) echo "::error::Unbekannte Option: $1 (erlaubt: --without-migration, --gegenprobe, --print-rueckweg, --without-frist)" >&2; exit 2 ;;
 esac
 
 POSTGRES_IMAGE="supabase/postgres:17.6.1.063" # wie klaerungsliste-check.sh
@@ -75,6 +79,7 @@ NEW_ASSERTIONS="folgespiel-append-reopen-review"
 MD5_009="a6f3496ea9773be2f0dd33f2b372d446"
 MD5_ALT="0e551ddbc872d443590586793503463a" # erste, ersetzte Fassung der Datei (nur lokale Stacks)
 MD5_NEU="abd514dc4f21b78f9abd912d880cdd25"
+FRIST_NAME="20261210_001_fortsetzen_frist_handabpfiff.sql" # PR-5: laeuft NACH allen anderen Proben, Kategorie N
 
 # fn_block <Datei> <Funktionsanfang> -- die Funktion woertlich (CREATE OR REPLACE ... bis zur Zeile "$$;").
 fn_block() { awk -v pat="$2" 'index($0, pat) == 1 {f = 1} f {print} f && $0 == "$$;" {exit}' "$1"; }
@@ -162,9 +167,9 @@ counts() { python3 "$REPO_ROOT/scripts/db_catalog_counts.py" /dev/stdin <<<"$1";
 count_of() { python3 -c "import json,sys; print(json.load(sys.stdin)['$2'])" <<<"$1"; }
 apply_target() { psql_stdin < "${1:-$TARGET_FILE}"; }
 
-CATS=(P F A G S W X)
-DEVS=(0 0 0 0 0 0 0)
-OKS=(0 0 0 0 0 0 0)
+CATS=(P F A G S W X N)
+DEVS=(0 0 0 0 0 0 0 0)
+OKS=(0 0 0 0 0 0 0 0)
 FAILED=""
 cat_index() {
   local i
@@ -183,7 +188,7 @@ check() { # check <Kategorie> <Name> <erwartet> <erhalten>
 }
 total_dev() { local s=0 d; for d in "${DEVS[@]}"; do s=$((s + d)); done; echo "$s"; }
 dev_of() { echo "${DEVS[$(cat_index "$1")]}"; }
-reset_counts() { DEVS=(0 0 0 0 0 0 0); OKS=(0 0 0 0 0 0 0); FAILED=""; }
+reset_counts() { DEVS=(0 0 0 0 0 0 0 0); OKS=(0 0 0 0 0 0 0 0); FAILED=""; }
 summary() {
   local i line=""
   for i in "${!CATS[@]}"; do line="$line ${CATS[$i]} ${OKS[$i]}/$((OKS[i] + DEVS[i]))"; done
@@ -714,6 +719,65 @@ run_probes() {
     "$(results "$out")|$(q "SELECT detail ->> 'followMatchId' FROM public.match_reviews WHERE match_id = '$(M ord)';")"
 }
 
+# PR-5 (Plan 3.5, N3): Server-Faelle nach 20261210_001 -- Frist 30 s ab Abpfiff (Tippzeit), auch nach Abpfiff von Hand, ohne Grenze "nur einmal".
+# Die Fassung davor (Ende durch Ablauf, 120 s, einmal) macht diese Pruefungen rot (--without-frist).
+# Hand-Abpfiff: Tom pfeift bei 3:00 ab (clockMs 180000); Fortsetzen mit Geraetezeit <Abpfiff + x> und clockMs 180000.
+reopen_hand() { # reopen_hand <Nutzer> <Geraet> <name> <Abpfiff-Geraetezeit> <Abstand-ms> <ID-Zusatz>
+  send "$1" "$2" "$(M "$3")" "$(evj REOPEN "$(E "$3-fortsetzen$6")" "$(( $4 + $5 ))" 180000)"
+}
+run_frist_probes() {
+  local end out e2
+  # @SL-263 Z. 1 (@AP-015 Z. 1): Abpfiff von Hand, Helfer-Geraet (steuernd) setzt 20 s spaeter fort -> laeuft
+  end="$(end_match n1 61 60 hand)"
+  out="$(reopen_hand "$U_TOM" "$D_TOM" n1 "$end" 20000 "")"
+  check N "N1 [Server] @SL-263 Z. 1 / @AP-015 Z. 1 Abpfiff von Hand, Fortsetzen 20 s spaeter (Ankunft nach 1 Minute): angenommen, laeuft 2:1" "accepted|running|2:1" \
+    "$(results "$out")|$(state_of "$out")"
+  check N "N1 Spielzeile, Monitor und Zuschauer-Seite zeigen das Spiel laufend 2:1; kein Klaerungseintrag" "2:1|running|running|2:1|running|2:1|" \
+    "$(row "$(M n1)")|$(q "SELECT harness.monitor('$(M n1)');")|$(q "SELECT harness.viewer('$(M n1)');")|$(reviews_of "$(M n1)")"
+  # @SL-263 Z. 2 / @SL-074 Zusatz: ein zweites Mal von Hand beendet und wieder fortgesetzt -> keine Grenze "nur einmal"
+  e2="$(( end + 50000 ))"
+  out="$(send "$U_TOM" "$D_TOM" "$(M n1)" "$(evj MATCH_END "$(E n1-ende2)" "$e2" 210000)")"
+  check N "N2 [Server] @SL-263 Z. 2 zweiter Abpfiff von Hand: angenommen, beendet" "accepted|finished" "$(results "$out")|$(state_of "$out" | cut -d'|' -f1)"
+  out="$(reopen_hand "$U_TOM" "$D_TOM" n1 "$e2" 20000 "-b")"
+  check N "N2 [Server] @SL-263 Z. 2 / @SL-074 Zusatz auch ein zweites Mal 20 s nach dem Abpfiff fortgesetzt: angenommen, laeuft (keine Grenze 'nur einmal')" \
+    "accepted|running|2:1" "$(results "$out")|$(state_of "$out")"
+  # Grenzen der Tippzeit (nach Abpfiff von Hand): 29,9 s angenommen, 30,1 s abgelehnt, kein Klaerungseintrag
+  end="$(end_match n3 62 60 hand)"
+  out="$(reopen_hand "$U_TOM" "$D_TOM" n3 "$end" 29900 "")"
+  check N "N3 [Server] @SL-147 Z. 1 Grenze 29,9 s nach dem Abpfiff von Hand: angenommen, laeuft" "accepted|running" "$(results "$out")|$(state_of "$out" | cut -d'|' -f1)"
+  end="$(end_match n4 63 60 hand)"
+  out="$(reopen_hand "$U_TOM" "$D_TOM" n4 "$end" 30100 "")"
+  check N "N4 [Server] @SL-147 Z. 3 / @SL-146 Z. 1 Grenze 30,1 s: abgelehnt (CONTINUE_WINDOW_EXPIRED), bleibt beendet 2:1, kein Klaerungseintrag" \
+    "rejected:FORBIDDEN_ACTOR:CONTINUE_WINDOW_EXPIRED|finished|2:1|" "$(results "$out")|$(state_of "$out")|$(reviews_of "$(M n4)")"
+  # Ende durch Ablauf bleibt wie bisher: 20 s angenommen; 31 s abgelehnt
+  end="$(end_match n5 64 60)"
+  out="$(reopen "$U_TOM" "$D_TOM" n5 "$end")"
+  check N "N5 [Server] @SL-147 Z. 1 Ende durch Ablauf, 20 s spaeter: angenommen, laeuft (unveraendert)" "accepted|running" "$(results "$out")|$(state_of "$out" | cut -d'|' -f1)"
+  end="$(end_match n6 65 60)"
+  out="$(send "$U_TOM" "$D_TOM" "$(M n6)" "$(evj REOPEN "$(E n6-fortsetzen)" "$(( end + 31000 ))" 560000)")"
+  check N "N6 [Server] @SL-146 Z. 1 Ende durch Ablauf, 31 s: abgelehnt (CONTINUE_WINDOW_EXPIRED), bleibt beendet" \
+    "rejected:FORBIDDEN_ACTOR:CONTINUE_WINDOW_EXPIRED|finished" "$(results "$out")|$(state_of "$out" | cut -d'|' -f1)"
+  # @SL-146 Z. 3: zweites Helfer-Geraet ohne Steuerrecht (Anna) nach Abpfiff von Hand: abgelehnt, bleibt beendet
+  end="$(end_match n7 66 60 hand)"
+  out="$(reopen_hand "$U_ANNA" "$D_ANNA" n7 "$end" 20000 "")"
+  check N "N7 [Server] @SL-146 Z. 3 Helfer-Geraet ohne Steuerrecht (Anna) nach Abpfiff von Hand: abgelehnt, bleibt beendet 2:1, kein Klaerungseintrag" \
+    "rejected|finished|2:1|" "$(results "$out" | cut -d: -f1)|$(state_of "$out")|$(reviews_of "$(M n7)")"
+  # H2 "Bestätigen bei 29,9 s mit 400 ms Kette": Tippzeit 29,9 s, Meldung kommt rund 1 s spaeter an (Abpfiff vor 31 s); 30,1 s Tippzeit wird abgelehnt
+  end="$(end_match n9 68 31 hand)"
+  out="$(reopen_hand "$U_TOM" "$D_TOM" n9 "$end" 29900 "")"
+  check N "N9 [Server] H2 Tippzeit 29,9 s, Meldung ca. 1 s spaeter (400-ms-Kette liegt darin): angenommen, laeuft" "accepted|running" "$(results "$out")|$(state_of "$out" | cut -d'|' -f1)"
+  end="$(end_match n10 69 31 hand)"
+  out="$(reopen_hand "$U_TOM" "$D_TOM" n10 "$end" 30100 "")"
+  check N "N10 [Server] H2 Tippzeit 30,1 s, Meldung ca. 1 s spaeter: abgelehnt (CONTINUE_WINDOW_EXPIRED), bleibt beendet" "rejected:FORBIDDEN_ACTOR:CONTINUE_WINDOW_EXPIRED|finished" \
+    "$(results "$out")|$(state_of "$out" | cut -d'|' -f1)"
+  # Folgespiel auf dem Feld angepfiffen (Weg 20261204_001 bleibt): Fortsetzen nach Abpfiff von Hand kommt zur Klaerung, Spiel bleibt beendet
+  end="$(end_match n8 67 60 hand)"
+  start_next n8-folge 67 >/dev/null
+  out="$(reopen_hand "$U_TOM" "$D_TOM" n8 "$end" 20000 "")"
+  check N "N8 [Server] Folgespiel auf dem Feld angepfiffen: Fortsetzen nach Abpfiff von Hand wird nicht angewendet (review AFTER_END), Spiel bleibt beendet 2:1" \
+    "review:AFTER_END|finished|2:1" "$(results "$out")|$(state_of "$out")"
+}
+
 # Rechte-Assertions als ci_schema_reader; neue Namen; Namensliste = db-drift-check.sh; Zuordnung.
 after_assertions() {
   awk -v pat="    $1)" '$0 == pat {f = 1; next} f && /echo "/ {sub(/^[^"]*"/, ""); sub(/".*$/, ""); print; exit} f && /;;/ {exit}' \
@@ -739,6 +803,23 @@ echo "Baseline + ${#BEFORE[@]} Migration(en) vor $TARGET_NAME einspielen..." >&2
 psql_stdin < "$BASELINE_FILE" >/dev/null || { echo "::error::Baseline scheitert" >&2; exit 1; }
 for f in "${BEFORE[@]}"; do psql_stdin < "$f" >/dev/null || { echo "::error::Migration scheitert: $f" >&2; exit 1; }; done
 setup_data
+
+if [[ "$MODE" == "without-frist" ]]; then
+  # Gegenprobe PR-5: alle Migrationen ausser 20261210_001 -- die N-Pruefungen muessen rot sein.
+  apply_target >/dev/null || { echo "::error::Zieldatei scheitert" >&2; exit 1; }
+  for f in ${AFTER[@]+"${AFTER[@]}"}; do
+    [[ "$(basename "$f")" == "$FRIST_NAME" ]] && continue
+    psql_stdin < "$f" >/dev/null || { echo "::error::Migration scheitert: $f" >&2; exit 1; }
+  done
+  run_frist_probes
+  summary
+  if [[ "$(dev_of N)" -gt 0 ]]; then
+    echo "Ohne $FRIST_NAME: N rot ($(dev_of N) Abweichung(en)) -- Gegenprobe wie verlangt."
+    exit 0
+  fi
+  echo "::error::Ohne $FRIST_NAME muessen die N-Pruefungen rot sein, sind es aber nicht."
+  exit 1
+fi
 
 if [[ "$MODE" == "without-migration" ]]; then
   run_probes
@@ -878,6 +959,7 @@ for f in ${AFTER[@]+"${AFTER[@]}"}; do
   psql_stdin < "$f" >/dev/null || { check S "spaetere Migration laeuft: $(basename "$f")" "0" "1"; continue; }
   echo "OK    spaetere Migration laeuft: $(basename "$f")" >&2
 done
+[[ -f "$MIGRATIONS_DIR/$FRIST_NAME" ]] && run_frist_probes
 
 echo
 summary

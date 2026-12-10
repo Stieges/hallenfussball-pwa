@@ -1,15 +1,15 @@
 {
-  "title": "@SL-075 Schon einmal fortgesetzt und wieder von selbst beendet: Helfer setzt nicht noch einmal fort",
-  "szenario": "@SL-075 Nach dem Bestätigen, nach 2 Minuten oder ein zweites Mal setzt Toms Gerät das Spiel nicht fort",
+  "title": "@SL-146 31 Sekunden nach dem Abpfiff: Helfer setzt nicht fort, die Turnierleitung öffnet wieder",
+  "szenario": "@SL-146 Nach 30 Sekunden setzt Toms Gerät das Spiel nicht fort – auch nicht über die Datenbank",
   "ctx": {
-    "matchId": "match-0000062d",
+    "matchId": "match-0000062c",
     "teamAId": "teamA",
     "teamBId": "teamB"
   },
   "mode": "log",
   "events": [
     {
-      "id": "0000062d-0000-4000-8000-000000000001",
+      "id": "0000062c-0000-4000-8000-000000000001",
       "type": "MATCH_START",
       "actor": "helper",
       "at": 1000,
@@ -31,7 +31,7 @@
       "actorUser": "helper"
     },
     {
-      "id": "0000062d-0000-4000-8000-000000000002",
+      "id": "0000062c-0000-4000-8000-000000000002",
       "type": "MATCH_END",
       "actor": "helper",
       "at": 601000,
@@ -41,42 +41,22 @@
       "actorUser": "helper"
     },
     {
-      "id": "0000062d-0000-4000-8000-000000000003",
+      "id": "0000062c-0000-4000-8000-000000000003",
       "type": "REOPEN",
       "actor": "helper",
-      "at": 611000,
+      "at": 632000,
       "section": 1,
       "clockMs": 590000,
       "payload": {},
       "actorUser": "helper"
     },
     {
-      "id": "0000062d-0000-4000-8000-000000000004",
-      "type": "MATCH_END",
-      "actor": "helper",
-      "at": 621000,
-      "section": 1,
-      "clockMs": 600000,
-      "payload": {},
-      "actorUser": "helper"
-    },
-    {
-      "id": "0000062d-0000-4000-8000-000000000005",
-      "type": "REOPEN",
-      "actor": "helper",
-      "at": 631000,
-      "section": 1,
-      "clockMs": 595000,
-      "payload": {},
-      "actorUser": "helper"
-    },
-    {
-      "id": "0000062d-0000-4000-8000-000000000006",
+      "id": "0000062c-0000-4000-8000-000000000004",
       "type": "REOPEN",
       "actor": "leitung",
-      "at": 632000,
+      "at": 633000,
       "section": 1,
-      "clockMs": 595000,
+      "clockMs": 590000,
       "payload": {},
       "actorUser": "owner"
     }
@@ -84,31 +64,23 @@
   "expect": {
     "results": [
       {
-        "id": "0000062d-0000-4000-8000-000000000001",
+        "id": "0000062c-0000-4000-8000-000000000001",
         "status": "accepted"
       },
       {
-        "id": "0000062d-0000-4000-8000-000000000002",
+        "id": "0000062c-0000-4000-8000-000000000002",
         "status": "accepted"
       },
       {
-        "id": "0000062d-0000-4000-8000-000000000003",
-        "status": "accepted"
-      },
-      {
-        "id": "0000062d-0000-4000-8000-000000000004",
-        "status": "accepted"
-      },
-      {
-        "id": "0000062d-0000-4000-8000-000000000005",
+        "id": "0000062c-0000-4000-8000-000000000003",
         "status": "rejected",
         "code": "FORBIDDEN_ACTOR",
         "detail": {
-          "reason": "ALREADY_CONTINUED"
+          "reason": "CONTINUE_WINDOW_EXPIRED"
         }
       },
       {
-        "id": "0000062d-0000-4000-8000-000000000006",
+        "id": "0000062c-0000-4000-8000-000000000004",
         "status": "accepted"
       }
     ],
@@ -118,8 +90,8 @@
       "section": 1,
       "clock": {
         "running": true,
-        "elapsedMs": 595000,
-        "anchorAt": 632000
+        "elapsedMs": 590000,
+        "anchorAt": 633000
       },
       "scores": {
         "teamA": {
