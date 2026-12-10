@@ -6,7 +6,7 @@
  * Seitenleisten einklappen (@AB-010, @AB-012): Der Aufrufer hält den Zustand. Eingeklappt steht statt des Inhalts die schmale Leiste
  * (`linksSchmal`, `rechtsSchmal`); der Inhalt ist dann aus dem Baum genommen (nie `inert`, nie nur versteckt). Der Aufklapper bleibt an
  * derselben Stelle, damit der Fokus beim Einklappen auf dem Knopf bleibt. Es gibt keine Bewegung (kein Übergang), also auch keine bei
- * `prefers-reduced-motion`. Die offene Breite ist das Token der Seitenleiste, links höchstens ein Fünftel des Fensters, rechts (noch leer) ein Zehntel.
+ * `prefers-reduced-motion`. Die offene Breite kommt aus Tokens (`--sizing-arbeitsplatz-links-offen`, `--sizing-arbeitsplatz-rechts-offen`, `global.css`).
  *
  * Die rechte Spalte hat in der ersten Scheibe noch keinen Inhalt (Reiter folgen mit Scheibe 2/3); ohne `rechts` steht dort nichts.
  */
@@ -39,9 +39,8 @@ export interface ArbeitsplatzRahmenProps {
   rechtsName?: string;
 }
 
-const OFFEN_LINKS = 'w-[min(var(--sizing-sidebar-width),20vw)]';
-/** Die rechte Spalte ist in der ersten Scheibe noch leer (nur ein Platzhalter) und bleibt schmal, damit die Mitte der Tafel genug Breite behält (gemessen: Teamname bricht sonst am Bindestrich). */
-const OFFEN_RECHTS = 'w-[min(var(--sizing-sidebar-width),10vw)]';
+const OFFEN_LINKS_KLASSEN = 'w-(--sizing-arbeitsplatz-links-offen)';
+const OFFEN_RECHTS_KLASSEN = 'w-(--sizing-arbeitsplatz-rechts-offen)';
 const SPALTE = 'flex shrink-0 flex-col gap-sm overflow-y-auto rounded-lg bg-surface p-sm';
 const LINKS_ID = 'arbeitsplatz-links-bereich';
 const RECHTS_ID = 'arbeitsplatz-rechts-bereich';
@@ -55,7 +54,7 @@ export function ArbeitsplatzRahmen({
   return (
     <div data-testid="arbeitsplatz-rahmen" className="min-h-0 flex grow gap-md bg-background p-md text-text-primary">
       {links === undefined ? null : (
-        <nav id={LINKS_ID} aria-label={linksName} data-testid="arbeitsplatz-links" data-offen={linksOffen} className={`${SPALTE} ${linksOffen ? OFFEN_LINKS : 'items-center'}`}>
+        <nav id={LINKS_ID} aria-label={linksName} data-testid="arbeitsplatz-links" data-offen={linksOffen} className={`${SPALTE} ${linksOffen ? OFFEN_LINKS_KLASSEN : 'items-center'}`}>
           {onLinksUmklappen === undefined ? null : (
             <div className={linksOffen ? 'flex justify-end' : 'flex'}>
               <Aufklapper offen={linksOffen} seite="links" name={linksName} steuert={LINKS_ID} onUmklappen={onLinksUmklappen} testId="arbeitsplatz-links-aufklapper" />
@@ -71,7 +70,7 @@ export function ArbeitsplatzRahmen({
         </main>
       </div>
       {rechts === undefined ? null : (
-        <aside id={RECHTS_ID} aria-label={rechtsName} data-testid="arbeitsplatz-rechts" data-offen={rechtsOffen} className={`${SPALTE} ${rechtsOffen ? OFFEN_RECHTS : 'items-center'}`}>
+        <aside id={RECHTS_ID} aria-label={rechtsName} data-testid="arbeitsplatz-rechts" data-offen={rechtsOffen} className={`${SPALTE} ${rechtsOffen ? OFFEN_RECHTS_KLASSEN : 'items-center'}`}>
           {onRechtsUmklappen === undefined ? null : (
             <div className={rechtsOffen ? 'flex justify-start' : 'flex'}>
               <Aufklapper offen={rechtsOffen} seite="rechts" name={rechtsName ?? ''} steuert={RECHTS_ID} onUmklappen={onRechtsUmklappen} testId="arbeitsplatz-rechts-aufklapper" />

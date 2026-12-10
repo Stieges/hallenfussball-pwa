@@ -4,7 +4,7 @@
  * Fokus bleibt auf dem Knopf, kein `inert`, Tippflächen mindestens 44 Bildpunkte, Bedienung mit Enter und Leertaste.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, render, screen, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import type { ReactElement } from 'react';
@@ -66,7 +66,7 @@ describe('@AB-010 Eine eingeklappte Seitenleiste bleibt als schmale Leiste mit S
     zeige();
     await userEvent.click(screen.getByTestId('arbeitsplatz-links-aufklapper'));
     expect(screen.queryByTestId('phasenleiste')).toBeNull();
-    expect(linkeSymbole()).toEqual(['Vorbereiten', 'Spiel leiten', 'Spielplan bearbeiten', 'Helfer', 'Bildschirme', 'Hallenton einrichten', 'Farben und Leibchen', 'Abschluss']);
+    expect(linkeSymbole()).toEqual(['Vorbereiten', 'Spiel leiten', 'Spielplan bearbeiten', 'Helfer', 'Bildschirme', 'Hallenton einrichten', 'Leibchen', 'Abschluss']);
   });
 
   it('@AB-010 Schritt 2 [UI] ein Symbol führt wie in der offenen Leiste in die heutige Ansicht', async () => {
@@ -86,10 +86,11 @@ describe('@AB-011 Eine Seitenleiste klappt nie von selbst auf [UI]', () => {
     expect(screen.queryByTestId('arbeitsplatz-rechts-folgt')).toBeNull();
   });
 
-  it('@AB-011 [UI] auch ein Fenster, das größer wird, klappt eine vom Gerät gemerkte Spalte nicht auf', async () => {
-    const { rerender } = zeige(beideOffen);
-    await userEvent.click(screen.getByTestId('arbeitsplatz-rechts-aufklapper'));
+  it('@AB-011 [UI] ändert sich der Start nach Fenstergröße (zu → offen), bleibt eine vom Gerät gemerkte Spalte, wie Olli sie gelassen hat', async () => {
+    const { rerender } = zeige(beideZu);
+    await userEvent.click(screen.getByTestId('arbeitsplatz-links-aufklapper'));
     rerender(<Seite start={beideOffen} />);
+    expect(links()).toHaveAttribute('data-offen', 'true');
     expect(rechts()).toHaveAttribute('data-offen', 'false');
   });
 });
@@ -131,11 +132,10 @@ describe('@AB-012 „Vollbild“ klappt beide Seitenleisten weg und wieder auf [
     expect(screen.getByTestId('arbeitsplatz-vollbild')).toHaveAttribute('aria-pressed', 'false');
   });
 
-  it('@AB-013 Schritt 4 [UI] eine aufgeklappte Seitenleiste bleibt offen, bis Olli sie wieder einklappt (auch nach Größenänderung)', async () => {
+  it('@AB-013 Schritt 4 [UI] eine aufgeklappte Seitenleiste bleibt offen, solange Olli sie nicht wieder einklappt', async () => {
     zeige(beideZu);
     await userEvent.click(screen.getByTestId('arbeitsplatz-links-aufklapper'));
     expect(links()).toHaveAttribute('data-offen', 'true');
-    act(() => { window.dispatchEvent(new Event('resize')); });
     expect(links()).toHaveAttribute('data-offen', 'true');
     expect(rechts()).toHaveAttribute('data-offen', 'false');
   });

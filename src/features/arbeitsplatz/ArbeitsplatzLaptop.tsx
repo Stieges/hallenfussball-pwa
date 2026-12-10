@@ -13,6 +13,7 @@ import { Button } from '../../components/ui/Button';
 import { iconSizeValues } from '../../design-tokens';
 import { ArbeitsplatzRahmen } from '../../components/layout/ArbeitsplatzRahmen';
 import { TafelRahmen } from '../../components/ui/molecules/TafelRahmen';
+import { Platzhalter } from '../../components/ui/molecules/Platzhalter';
 import { Zustand } from '../../components/ui/molecules/Zustand';
 import { HinweisMitTaste } from '../../components/ui/molecules/HinweisMitTaste';
 import { ArbeitsTaste } from '../../components/ui/molecules/ArbeitsTaste';
@@ -128,7 +129,7 @@ export function ArbeitsplatzLaptop({ tournament, schedule, turnierZustand, nurEi
       links={<PhasenLeiste turnierId={turnierId} />}
       linksSchmal={<SchmalePhasenLeiste turnierId={turnierId} />}
       linksOffen={leisten.links} onLinksUmklappen={() => { leistenAktion({ art: 'linksUmklappen' }); }}
-      rechts={<Zustand variante="leer" testId="arbeitsplatz-rechts-folgt" titel={t('rechts.folgt')} />}
+      rechts={<Platzhalter testId="arbeitsplatz-rechts-folgt" text={t('rechts.folgt')} />}
       rechtsOffen={leisten.rechts} onRechtsUmklappen={() => { leistenAktion({ art: 'rechtsUmklappen' }); }}
       mitteKopf={(
         <Button variant="secondary" aria-pressed={vollbild} onClick={() => { leistenAktion({ art: 'vollbild' }); }} data-testid="arbeitsplatz-vollbild">

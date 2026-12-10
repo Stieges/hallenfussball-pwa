@@ -32,7 +32,7 @@ export function SchmalePhasenLeiste({ turnierId }: { turnierId: string }): React
     tag('helfer', Icons.Users),
     tag('bildschirme', Icons.Monitor),
     tag('hallenton', Icons.Speaker),
-    tag('farbenLeibchen', Icons.User),
+    { ...tag('farbenLeibchen', Icons.User), label: tDyn('phasen.turniertag.punkte.leibchenSchmal') },
     { id: 'abschluss', label: tDyn('phasen.abschluss.titel'), symbol: symbol(Icons.Trophy), href: `#${abschlussPfad(turnierId)}`, testId: 'schmal-punkt-abschluss' },
   ];
   const navigate = useNavigate();

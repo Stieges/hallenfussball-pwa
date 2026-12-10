@@ -236,6 +236,13 @@ test('@AB-012 [E2E] „Vollbild“ klappt beide weg, Neuladen behält es, ein an
   await expect(page.getByTestId('arbeitsplatz-links')).toHaveAttribute('data-offen', 'false');
   await expect(page.getByTestId('arbeitsplatz-rechts')).toHaveAttribute('data-offen', 'false');
   expect(await breiteVon(page, 'arbeitsplatz-mitte')).toBeGreaterThan(vorher);
+  // Gherkin: „die Mitte ist so breit wie das Fenster“ = Fensterbreite abzüglich der beiden schmalen Leisten und der Ränder/Abstände des Rahmens (vier Abstände), kleine Toleranz
+  const abstand = await page.getByTestId('arbeitsplatz-rahmen').evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft));
+  const leisten = (await breiteVon(page, 'arbeitsplatz-links')) + (await breiteVon(page, 'arbeitsplatz-rechts'));
+  const mitte = await breiteVon(page, 'arbeitsplatz-mitte');
+  expect(mitte).toBeGreaterThanOrEqual(1440 - leisten - 4 * abstand - 2);
+  expect(mitte).toBeLessThanOrEqual(1440);
+  expect(leisten).toBeLessThan(160);
   await neuLaden(page);
   await expect(page.getByTestId('arbeitsplatz-links')).toHaveAttribute('data-offen', 'false');
   await expect(page.getByTestId('arbeitsplatz-rechts')).toHaveAttribute('data-offen', 'false');
@@ -270,3 +277,16 @@ test('Zusatz (ohne Kennung) [E2E] Tastatur: Enter klappt ein, der Fokus bleibt a
   await expect(knopf).toHaveAttribute('aria-expanded', 'false');
   await expect(page.locator('[inert]')).toHaveCount(0);
 });
+
+for (const [fenster, breite, hoehe, aufklappen] of [['1024 × 768', 1024, 768, false], ['1280 × 800', 1280, 800, false], ['1440 × 900', 1440, 900, false], ['768 × 540 rechts aufgeklappt', 768, 540, true]] as const) {
+  test(`Zusatz (ohne Kennung) [E2E] ${fenster}: der Platzhalter der offenen rechten Spalte läuft nicht über (kein waagerechter Überlauf)`, async ({ page }) => {
+    await oeffne(page, SAAT, 1, breite, hoehe);
+    await expect(page.getByTestId('scoreboard')).toBeVisible();
+    if (aufklappen) { await page.getByTestId('arbeitsplatz-rechts-aufklapper').click(); }
+    await expect(page.getByTestId('arbeitsplatz-rechts-folgt')).toBeVisible();
+    const m = await page.getByTestId('arbeitsplatz-rechts').evaluate((el) => ({ scroll: el.scrollWidth, sichtbar: el.clientWidth }));
+    expect(m.scroll).toBeLessThanOrEqual(m.sichtbar);
+    const text = await page.getByTestId('arbeitsplatz-rechts-folgt').evaluate((el) => ({ scroll: el.scrollWidth, sichtbar: el.clientWidth }));
+    expect(text.scroll).toBeLessThanOrEqual(text.sichtbar);
+  });
+}

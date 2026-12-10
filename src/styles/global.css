@@ -391,6 +391,10 @@
 
   /* Component Sizes (px - FIXED) */
   --sizing-sidebar-width: 300px;
+  /* Arbeitsplatz (PR-B): offene Seitenleisten. Links höchstens ein Fünftel des Fensters, damit die Mitte der Tafel genug Breite behält. */
+  --sizing-arbeitsplatz-links-offen: min(var(--sizing-sidebar-width), 20vw);
+  /* Arbeitsplatz (PR-B): offene rechte Spalte, in Scheibe 1 noch leer (nur ein kurzer Platzhalter); ein Zehntel des Fensters, nie unter 6rem, damit der Platzhaltertext nicht überläuft */
+  --sizing-arbeitsplatz-rechts-offen: clamp(6rem, 10vw, var(--sizing-sidebar-width));
   /* Cockpit Laptop (Mockup laptop.html, Daniel 18.10.): Ereignisspalte, Tor-Höhe, Leiste, Mehr-Knopf, Feldwahl */
   --sizing-cockpit-ereignisspalte: 25rem;
   --sizing-cockpit-ereignisspalte-gross: max(27.5rem, 31.25vw);
