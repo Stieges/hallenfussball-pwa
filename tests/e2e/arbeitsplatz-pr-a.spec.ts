@@ -86,13 +86,17 @@ test('@AB-066 Zeile 1 [E2E] nur ansehen: der feste Hinweis nennt die heutige Ans
 
 test('@AB-066 Zeile 3 [E2E] die Tastenkürzel „1“, V, S, Esc und die Leertaste ändern den Stand nicht', async ({ page }) => {
   await oeffne(page, 'arbeitsplatz-zwei-felder', 1, 1280, 720);
-  await expect(page.getByTestId('scoreboard')).toBeVisible();
-  const vorher = [await page.getByTestId('scoreboard-box-links').innerText(), await page.getByTestId('scoreboard-box-rechts').innerText(), await page.getByTestId('scoreboard-state').innerText()];
+  // Das Gegeben von @AB-066 zuerst herstellen: auf Feld 1 läuft Spiel 5 mit 2:1 (Stand vom Gerät); vorher zeigt die Tafel nichts Falsches (@AB-046)
+  const feststehend = async () => {
+    await expect(page.getByTestId('scoreboard-box-links')).toHaveText('2');
+    await expect(page.getByTestId('scoreboard-box-rechts')).toHaveText('1');
+    await expect(page.getByTestId('scoreboard-state')).toHaveText(/Live/);
+  };
+  await feststehend();
   await page.mouse.click(5, 5);
   for (const taste of ['1', 'v', 's', 'Escape', 'Space']) { await page.keyboard.press(taste); }
   await page.waitForTimeout(500);
-  const nachher = [await page.getByTestId('scoreboard-box-links').innerText(), await page.getByTestId('scoreboard-box-rechts').innerText(), await page.getByTestId('scoreboard-state').innerText()];
-  expect(nachher).toEqual(vorher);
+  await feststehend();
   expect(page.url()).toContain('/turniertag');
 });
 

@@ -67,6 +67,20 @@ describe('@AB-036 / @AB-046 Zeile 1 Die lokale Kopie geht vor, der Engine-Stand 
     expect(ansicht.art === 'tafel' ? ansicht.tafel.match?.id : undefined).toBe('m21');
   });
 
+  it('@AB-046 Zeile 1 [App] (teilweise, „gespeichert“ folgt in PR-C) das Gerät führt Spiel m15 als laufend (2:1), die Engine kennt zuerst nur das Folgespiel m17: nie das Folgespiel mit 0:0, danach die Tafel von m15', () => {
+    const matches = [{ ...spiel('m15', 1, 1, 'running'), scoreA: 2, scoreB: 1 } as Match, spiel('m17', 2, 1, 'scheduled')];
+    engine.live = new Map([['m17', { id: 'm17', status: 'NOT_STARTED', events: [] }]]);
+    const r = oeffne(matches, '/tournament/t1/turniertag?f=1');
+    const zeigtM17 = () => { const a = r.result.current.ansicht; return a.art === 'tafel' && a.tafel.match?.id === 'm17'; };
+    expect(zeigtM17()).toBe(false);
+    expect(r.result.current.ansicht.art).toBe('laedt');
+    engine.live = new Map([['m17', { id: 'm17', status: 'NOT_STARTED', events: [] }], ['m15', { id: 'm15', status: 'RUNNING', events: [] }]]);
+    r.rerender();
+    const ansicht = r.result.current.ansicht;
+    expect(ansicht.art).toBe('tafel');
+    expect(ansicht.art === 'tafel' ? ansicht.tafel.match?.id : undefined).toBe('m15');
+  });
+
   it.each(['?f=abc', '?f=', '?f=3'])('Zusatz (ohne Kennung) [App] zu @AB-036 Zeile 2: die Adresse nennt kein gültiges Feld (%s bei zwei Feldern), die Kopie kennt Feld 2: vorläufig Feld 2, nicht Feld 1', (suche) => {
     const r = oeffne([spiel('m11', 1, 1, 'scheduled'), spiel('m21', 2, 2, 'running')], `/tournament/t1/turniertag${suche}`);
     expect(r.result.current.feld).toBe(2);

@@ -14,6 +14,7 @@ import type { Tournament } from '../../../types/tournament';
 import { DEFAULT_MATCH_COCKPIT_SETTINGS } from '../../../types/tournament';
 import type { GeneratedSchedule } from '../../../core/generators';
 import { effectiveFieldCount } from '../../../core/view';
+import { nextCandidateOf } from '../../../core/models/nextMatch';
 import { useCockpitExecution } from '../../../hooks/useCockpitExecution';
 import { useBreakpoint } from '../../../hooks/useBreakpoint';
 import { useOnlineStatus } from '../../../hooks/useOnlineStatus';
@@ -128,6 +129,10 @@ export function useArbeitsplatzSpiel({ tournament, schedule, geschlossen, nurEig
     tournamentName: tournament.title, leer: currentMatch ? null : wartet, sperrHinweise, spielzeit,
   };
 
+  // @AB-046 Zeile 2, @ZM-180: Die Engine-Kopie eines laut Gerät beendeten Spiels ist vor dem Nachholen leer (NOT_STARTED): keine Tafel vor Anpfiff, nur „lädt“
+  const leereKopieEinesBeendeten = currentMatch?.status === 'NOT_STARTED' && anzeigeSpiel !== undefined
+    && tournament.matches.some((m) => m.id === anzeigeSpiel.id && nextCandidateOf(m).matchStatus === 'finished');
+
   let ansicht: SpielAnsicht;
   if (init.notOnEngineReason !== null) {
     ansicht = { art: 'nichtLeitbar', grund: init.notOnEngineReason };
@@ -137,7 +142,7 @@ export function useArbeitsplatzSpiel({ tournament, schedule, geschlossen, nurEig
     ansicht = { art: 'tafel', tafel };
   } else if (anzeigeSpiel === undefined) {
     ansicht = geschlossen ? { art: 'nichtGespielt' } : { art: 'leer', hinweis: leerHinweis({ feld, felder: lage, nurEigenesFeld }) };
-  } else if (init.isInitializingMatch || currentMatch === null || view === null) {
+  } else if (init.isInitializingMatch || currentMatch === null || view === null || leereKopieEinesBeendeten) {
     ansicht = { art: 'laedt' };
   } else {
     ansicht = { art: 'tafel', tafel };
