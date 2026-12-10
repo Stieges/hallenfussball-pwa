@@ -2,5 +2,111 @@
   "uhr": {
     "angehaltenSeit": "stopped for {{zeit}}",
     "angehaltenAnsage": "Clock stopped"
+  },
+  "rahmen": {
+    "phasen": "Tournament phases",
+    "mitte": "Workspace"
+  },
+  "phasen": {
+    "zusatzHeutige": "in the current view",
+    "zusatzFolgt": "coming",
+    "aktuell": "This view",
+    "vorbereiten": {
+      "titel": "Prepare",
+      "punkte": {
+        "grunddaten": "Basic data",
+        "teams": "Teams",
+        "spielplan": "Schedule",
+        "regeln": "Rules and times",
+        "sichtbarkeit": "Visibility",
+        "sponsoren": "Sponsors"
+      }
+    },
+    "turniertag": {
+      "titel": "Tournament day",
+      "punkte": {
+        "spielLeiten": "Run the match",
+        "spielplanBearbeiten": "Edit schedule",
+        "helfer": "Helpers",
+        "bildschirme": "Screens",
+        "hallenton": "Set up hall sound",
+        "farbenLeibchen": "Colours and bibs"
+      }
+    },
+    "abschluss": {
+      "titel": "Wrap-up",
+      "punkte": {
+        "ergebnisse": "Results",
+        "export": "Export",
+        "aktivitaetsprotokoll": "Activity log",
+        "gefahrenbereich": "Danger zone",
+        "turnierAbschliessen": "Close tournament"
+      }
+    }
+  },
+  "hinweisFenster": {
+    "titel": "This view is not available for this window yet",
+    "taste": "To the current view"
+  },
+  "nurAnsehen": {
+    "text": "This view is read-only. Entering results works in the current view.",
+    "taste": "To the current view"
+  },
+  "laden": {
+    "titel": "Loading match",
+    "text": "The score will appear shortly."
+  },
+  "ladenTurnier": {
+    "titel": "Loading tournament",
+    "text": "The score will appear shortly."
+  },
+  "geschlossen": {
+    "abgeschlossen": {
+      "titel": "Closed",
+      "text": "The tournament is closed. This is the final score, read-only."
+    },
+    "abgebrochen": {
+      "titel": "Cancelled",
+      "text": "The tournament was cancelled. This is the last score, read-only."
+    },
+    "nichtGespielt": "No match was finished in this tournament."
+  },
+  "leer": {
+    "keinSpielAnFeld": {
+      "titel": "No match is scheduled on {{feld}}",
+      "taste": "To the schedule"
+    },
+    "keinSpielMehr": {
+      "titel": "No more matches",
+      "text": "No match is left in the tournament.",
+      "taste": "To wrap-up"
+    },
+    "andereLaeuft": {
+      "titel": "All matches on {{feld}} are finished. A match is still running on {{anderes}}: match {{nummer}}",
+      "nurSatz": "A match is still running on {{anderes}}: match {{nummer}}",
+      "taste": "To {{feld}}",
+      "weitere": "Also running",
+      "weiteresSpiel": "{{feld}}: match {{nummer}}"
+    }
+  },
+  "spiel": {
+    "nichtLeitbar": "This match cannot be shown here. Its result was entered another way or the match is cancelled.",
+    "vorbereitungFehlt": "The match is still being prepared.",
+    "erneut": "Try again"
+  },
+  "keinRecht": {
+    "titel": "Not found",
+    "text": "Tournament not found",
+    "taste": "Back to dashboard"
+  },
+  "keinSpielplan": {
+    "titel": "No schedule yet",
+    "text": "This tournament has no matches yet.",
+    "taste": "To \"Prepare\""
+  },
+  "anderesGeraet": {
+    "titel": "This tournament is on another device",
+    "text": "This device does not know the tournament and has no network right now. Open it on a device that knows it, or connect to the network.",
+    "taste": "To the start page"
   }
 }

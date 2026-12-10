@@ -11,7 +11,7 @@
  */
 export type RouteName =
   | 'dashboard' | 'archive' | 'trash'
-  | 'wizardNew' | 'wizardEdit' | 'admin' | 'tournament'
+  | 'wizardNew' | 'wizardEdit' | 'admin' | 'arbeitsplatz' | 'tournament'
   | 'publicLive' | 'monitorDisplay' | 'join' | 'helperChooser'
   | 'authCallback' | 'authConfirm' | 'setPassword' | 'localTest' | 'gestaltungPruefseite'
   | 'login' | 'register' | 'invite' | 'settings' | 'profile'
@@ -64,6 +64,23 @@ const DEV_ONLY_ROUTES: readonly RouteDef[] = [
   { name: 'gestaltungPruefseite', pattern: /^\/entwicklung\/gestaltung$/, paramNames: [] },
 ];
 
+/**
+ * Ein-Zeilen-Schalter des Arbeitsplatzes (Plan „erste sichtbare Scheibe“, 4.6): eine Konstante im Code, kein Laufzeit-Schalter.
+ * Auf `false` entfällt der Eintrag `arbeitsplatz`, und `/tournament/<id>/turniertag` fällt auf das heutige Verhalten
+ * (Muster `tournament`) zurück. Abschalten heißt ein kleiner PR, CI und Deploy.
+ */
+export const ARBEITSPLATZ_ROUTE_AN = true;
+
+/** Der Eintrag des Arbeitsplatzes, wenn der Schalter an ist (als Funktion, damit der Test beide Stände prüft). */
+export function arbeitsplatzRouten(an: boolean): readonly RouteDef[] {
+  return an
+    ? [
+      // Arbeitsplatz (@AB-030): die Phase „Turniertag“ steht im Pfad; VOR `tournament`, sonst nähme dessen Muster (`tab = [a-z]+`) den Reiter `turniertag`
+      { name: 'arbeitsplatz', pattern: /^\/tournament\/([a-zA-Z0-9-]+)\/turniertag$/, paramNames: ['tournamentId'] },
+    ]
+    : [];
+}
+
 const ROUTES: readonly RouteDef[] = [
   // App.tsx:147 — ['/', '/archiv', '/papierkorb'].includes(location.pathname)
   { name: 'dashboard', pattern: /^\/$/, paramNames: [] },
@@ -76,6 +93,7 @@ const ROUTES: readonly RouteDef[] = [
   { name: 'wizardEdit', pattern: /^\/tournament\/([a-zA-Z0-9-]+)\/edit$/, paramNames: ['tournamentId'] },
   // App.tsx:153 — /^\/tournament\/([a-zA-Z0-9-]+)\/admin(?:\/([a-z-]+))?$/
   { name: 'admin', pattern: /^\/tournament\/([a-zA-Z0-9-]+)\/admin(?:\/([a-z-]+))?$/, paramNames: ['tournamentId', 'category'] },
+  ...arbeitsplatzRouten(ARBEITSPLATZ_ROUTE_AN),
   // App.tsx:159 — /^\/tournament\/([a-zA-Z0-9-]+)(?:\/([a-z]+))?$/
   // App.tsx:160 — isTournamentPath UND-verknüpft zusätzlich eine
   // drei-teilige Exklusions-Kaskade:

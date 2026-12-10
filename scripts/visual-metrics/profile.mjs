@@ -14,6 +14,9 @@ export const PROFILE = {
   'laptop-1280x620': { art: 'desktop', breite: 1280, hoehe: 620 },
   'laptop-1280x800': { art: 'desktop', breite: 1280, hoehe: 800 },
   'laptop-1920x1080': { art: 'desktop', breite: 1920, hoehe: 1080 },
+  // Arbeitsplatz (@AB-069, @AB-002): iPad Pro hoch und kleine Tablet-/Handy-Querfenster
+  'tablet-1024x1366': { art: 'tablet', breite: 1024, hoehe: 1366 },
+  'tablet-768x540': { art: 'tablet', breite: 768, hoehe: 540 },
   'handy-390x764': { art: 'handy', breite: 390, hoehe: 764 },
   'handy-390x664': { art: 'handy', breite: 390, hoehe: 664 },
   'monitor-1080-rand0': { art: 'monitor', breite: 1920, hoehe: 1080, rand: 'null' },

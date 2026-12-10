@@ -2,5 +2,111 @@
   "uhr": {
     "angehaltenSeit": "angehalten seit {{zeit}}",
     "angehaltenAnsage": "Uhr angehalten"
+  },
+  "rahmen": {
+    "phasen": "Phasen des Turniers",
+    "mitte": "Arbeitsplatz"
+  },
+  "phasen": {
+    "zusatzHeutige": "in der heutigen Ansicht",
+    "zusatzFolgt": "folgt",
+    "aktuell": "Diese Ansicht",
+    "vorbereiten": {
+      "titel": "Vorbereiten",
+      "punkte": {
+        "grunddaten": "Grunddaten",
+        "teams": "Teams",
+        "spielplan": "Spielplan",
+        "regeln": "Regeln und Zeiten",
+        "sichtbarkeit": "Sichtbarkeit",
+        "sponsoren": "Sponsoren"
+      }
+    },
+    "turniertag": {
+      "titel": "Turniertag",
+      "punkte": {
+        "spielLeiten": "Spiel leiten",
+        "spielplanBearbeiten": "Spielplan bearbeiten",
+        "helfer": "Helfer",
+        "bildschirme": "Bildschirme",
+        "hallenton": "Hallenton einrichten",
+        "farbenLeibchen": "Farben und Leibchen"
+      }
+    },
+    "abschluss": {
+      "titel": "Abschluss",
+      "punkte": {
+        "ergebnisse": "Ergebnisse",
+        "export": "Export",
+        "aktivitaetsprotokoll": "Aktivitätsprotokoll",
+        "gefahrenbereich": "Gefahrenbereich",
+        "turnierAbschliessen": "Turnier abschließen"
+      }
+    }
+  },
+  "hinweisFenster": {
+    "titel": "Diese Ansicht gibt es für dieses Fenster noch nicht",
+    "taste": "Zur heutigen Ansicht"
+  },
+  "nurAnsehen": {
+    "text": "Hier lässt sich nur ansehen. Eintragen geht in der heutigen Ansicht.",
+    "taste": "Zur heutigen Ansicht"
+  },
+  "laden": {
+    "titel": "Spiel wird geladen",
+    "text": "Der Stand erscheint gleich."
+  },
+  "ladenTurnier": {
+    "titel": "Turnier wird geladen",
+    "text": "Der Stand erscheint gleich."
+  },
+  "geschlossen": {
+    "abgeschlossen": {
+      "titel": "Abgeschlossen",
+      "text": "Das Turnier ist abgeschlossen. Hier steht der Endstand, nur zum Lesen."
+    },
+    "abgebrochen": {
+      "titel": "Abgebrochen",
+      "text": "Das Turnier wurde abgebrochen. Hier steht der letzte Stand, nur zum Lesen."
+    },
+    "nichtGespielt": "In diesem Turnier wurde kein Spiel beendet."
+  },
+  "leer": {
+    "keinSpielAnFeld": {
+      "titel": "Auf {{feld}} steht kein Spiel an",
+      "taste": "Zum Spielplan"
+    },
+    "keinSpielMehr": {
+      "titel": "Kein Spiel mehr",
+      "text": "Im Turnier steht kein Spiel mehr an.",
+      "taste": "Zum Abschluss"
+    },
+    "andereLaeuft": {
+      "titel": "Auf {{feld}} sind alle Spiele beendet. Auf {{anderes}} läuft noch Spiel {{nummer}}",
+      "nurSatz": "Auf {{anderes}} läuft noch Spiel {{nummer}}",
+      "taste": "Zu {{feld}}",
+      "weitere": "Außerdem läuft",
+      "weiteresSpiel": "{{feld}}: Spiel {{nummer}}"
+    }
+  },
+  "spiel": {
+    "nichtLeitbar": "Dieses Spiel lässt sich hier nicht zeigen. Das Ergebnis wurde auf anderem Weg eingetragen oder das Spiel fällt aus.",
+    "vorbereitungFehlt": "Das Spiel wird noch vorbereitet.",
+    "erneut": "Erneut versuchen"
+  },
+  "keinRecht": {
+    "titel": "Nicht gefunden",
+    "text": "Turnier nicht gefunden",
+    "taste": "Zurück zum Dashboard"
+  },
+  "keinSpielplan": {
+    "titel": "Noch kein Spielplan",
+    "text": "Für dieses Turnier liegen noch keine Spiele vor.",
+    "taste": "Zu „Vorbereiten“"
+  },
+  "anderesGeraet": {
+    "titel": "Dieses Turnier liegt auf einem anderen Gerät",
+    "text": "Dieses Gerät kennt das Turnier nicht und hat gerade kein Netz. Öffne es auf einem Gerät, das es kennt, oder verbinde dich mit dem Netz.",
+    "taste": "Zur Startseite"
   }
 }

@@ -156,6 +156,8 @@ export const E2E_ENGINE_CUPS = [
   // hinterlässt einen Klärungseintrag und braucht deshalb ein eigenes Turnier (der Cup SCHREIBWEG bleibt unberührt).
   finishedCup('SCHREIBWEGENDE'),
   finishedCup('NACHTRAG'),
+  // @AB-071 Zeile 2 (Vorsorge @ZM-180): Kein Spiel mehr; Abpfiff 20 s vor dem Seed-Lauf, die Tafel erscheint nie (arbeitsplatz-beendet.cloud.spec.ts; der Test schreibt nichts).
+  finishedCup('ARBEITSPLATZENDE'),
   {
     slug: 'HELPERAMEND',
     title: 'Engine-Cup HELPERAMEND',

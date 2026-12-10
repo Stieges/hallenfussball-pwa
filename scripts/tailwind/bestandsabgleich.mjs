@@ -8,6 +8,7 @@
 // src/styles/tailwind.css) kein `@layer utilities`-Block im gebauten CSS
 //
 // "Erzeugte Selektoren" = Klassen aus dem Block `@layer utilities` des gebauten CSS (Tailwinds Ausgabe).
+// Ausgenommen sind die Tailwind-Orte nach @GS-016 (components/ui/atoms, components/ui/molecules, components/layout): dort stehen Tailwind-Klassen gewollt.
 // Erfasst werden `className="…"`, `className={'…'}` und Vorlagen ohne `${`. NICHT erfasst: Klassen in `clsx(…)`,
 // in Vorlagen mit `${…}` und in Konstanten (Hinweis: die Schnittmenge ist eine Untergrenze). Regeln in CSS-Modulen
 // (`*.module.css`) zählen nicht: ihre Klassennamen werden beim Bau umbenannt und können nicht zusammenfallen.
@@ -53,6 +54,16 @@ export function literaleKlassen(text) {
   ]
   for (const re of muster) for (const m of text.matchAll(re)) for (const t of m[1].split(/\s+/).filter(Boolean)) tokens.add(t)
   return tokens
+}
+
+/**
+ * Orte, an denen Tailwind-Klassen nach @GS-016 gewollt stehen (`ui/atoms`, `ui/molecules`, `components/layout`; gleiche Logik wie `src/dev`).
+ * Ihre literalen className-Werte zählen NICHT zum Bestand. Regeln in Stilblättern und CSS-Text im Programmcode bleiben überall erfasst.
+ */
+const TAILWIND_ORTE = ['components/ui/atoms/', 'components/ui/molecules/', 'components/layout/']
+export function inTailwindOrt(relativerPfad) {
+  const pfad = relativerPfad.split('\\').join('/')
+  return TAILWIND_ORTE.some((o) => pfad.startsWith(o))
 }
 
 /**
@@ -150,6 +161,7 @@ export function abgleich(distDir, srcDir) {
   const verwendet = new Map()
   for (const datei of dateien(srcDir, '.tsx')) {
     if (/__tests__|\.test\./.test(datei)) continue
+    if (inTailwindOrt(relative(srcDir, datei))) continue
     for (const t of literaleKlassen(readFileSync(datei, 'utf8'))) {
       const liste = verwendet.get(t) ?? []
       liste.push(relative(srcDir, datei))

@@ -29,6 +29,8 @@ export interface FieldMatchSelectionParams {
   /** Die Spiele des Turniers (Status, Runde): Grundlage der einen Regel für das nächste Spiel – ohne sie zählt nur das Ergebnis. */
   tournamentMatches?: readonly Match[];
   onInitialMatchConsumed?: () => void;
+  /** Nur der Arbeitsplatz (@AB-036): vorläufiges Feld, solange die Adresse keins nennt (statt Feld 1); ein gültiges `f` in der Adresse geht vor. */
+  feldVorlaeufig?: number;
 }
 
 export interface FieldMatchSelection {
@@ -56,15 +58,17 @@ const FELD_PARAM = 'f';
 const MATCH_PARAM = 'matchId';
 
 export function useFieldMatchSelection(p: FieldMatchSelectionParams): FieldMatchSelection {
-  const { numberOfFields, schedule, liveMatches, initialMatchId, onInitialMatchConsumed, tournamentMatches } = p;
+  const { numberOfFields, schedule, liveMatches, initialMatchId, onInitialMatchConsumed, tournamentMatches, feldVorlaeufig } = p;
   const [params, setParams] = useSearchParams();
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
   // Das Spiel, das jemand bewusst geöffnet hat („Prüfen“ in der Zeile, Spielplan): es bleibt auch dann stehen, wenn es hängt (@SL-264). Eine Auswahl über „Weiter“ zählt nicht.
   const [geprueftId, setGeprueftId] = useState<string | null>(null);
   const waehleSpiel = useCallback((id: string | null) => { setGeprueftId(id); setSelectedMatchId(id); }, []);
 
+  const gueltig = (n: number): boolean => Number.isInteger(n) && n >= 1 && n <= Math.max(1, numberOfFields);
   const roh = Number(params.get(FELD_PARAM));
-  const feld = Number.isInteger(roh) && roh >= 1 && roh <= Math.max(1, numberOfFields) ? roh : 1;
+  // Nennt die Adresse kein gültiges Feld (fehlt, leer, ungültig), gilt das vorläufige Feld des Arbeitsplatzes, sonst Feld 1
+  const feld = gueltig(roh) ? roh : (feldVorlaeufig !== undefined && gueltig(feldVorlaeufig) ? feldVorlaeufig : 1);
 
   const schreibeFeld = useCallback((n: number, ohneMatchId = false) => {
     setParams((alt) => {
@@ -112,6 +116,8 @@ export function useFieldMatchSelection(p: FieldMatchSelectionParams): FieldMatch
       return { ...nextCandidateOf(quelle), geplant: m };
     });
   }, [schedule.allMatches, tournamentMatches]);
+  // Rohstatus der Turnierkopie (nicht der umgedeutete aus `kandidaten`, der jedes Ergebnis als beendet wertet)
+  const rohStatus = useMemo(() => new Map((tournamentMatches ?? []).map((m) => [m.id, m.matchStatus])), [tournamentMatches]);
   const offeneImFeld = (ausser?: string): ScheduledMatch[] => openMatchesInPlayOrder(kandidaten.filter((k) => k.id !== ausser), feld).map((k) => k.geplant);
 
   const { gehalten, quittiere, pausiere, setzeFort } = useEndstandHalten(fieldMatches, liveMatches);
@@ -156,15 +162,29 @@ export function useFieldMatchSelection(p: FieldMatchSelectionParams): FieldMatch
     const liveStatus = (m: ScheduledMatch): LiveMatch['status'] | undefined => liveMatches.get(m.id)?.status;
     const imGang = fieldMatches.find((m) => liveStatus(m) === 'RUNNING' || liveStatus(m) === 'PAUSED');
     if (imGang) { return imGang; }
+    // @AB-046 (keine falschen Zahlen): Führt die Turnierkopie ein Spiel des Felds als laufend, die Engine kennt es aber noch nicht (fehlt oder leer
+    // vor dem Nachholen), gilt die Kopie – nie das Folgespiel mit 0:0, solange laut Gerät ein Spiel läuft. Kennt die Engine das Spiel, gilt die Engine.
+    const engineKenntNicht = (m: ScheduledMatch): boolean => {
+      const live = liveMatches.get(m.id);
+      return live === undefined || (live.status === 'NOT_STARTED' && (live.events?.length ?? 0) === 0);
+    };
+    // Nur für ein laufendes Spiel MIT Stand: `nextCandidateOf` wertet jedes Ergebnis als beendet, das Spiel fiele aus der Liste „nächstes Spiel“ und das Folgespiel
+    // erschiene mit 0:0. Ein laufendes Spiel OHNE Stand bleibt in der Reihenfolge und greift hier nicht (@SL-075, @SL-263: Spiel 1 anpfeifbar, während Spiel 2 anderswo läuft).
+    const uebergangen = (m: ScheduledMatch): boolean => kandidaten.find((k) => k.id === m.id)?.matchStatus === 'finished';
+    const kopieImGang = fieldMatches.find((m) => engineKenntNicht(m) && uebergangen(m) && (rohStatus.get(m.id) === 'running' || rohStatus.get(m.id) === 'paused'));
+    if (kopieImGang) { return kopieImGang; }
     const gehaltenesSpiel = gehalten.id ? fieldMatches.find((m) => m.id === gehalten.id) : undefined;
     if (gehaltenesSpiel) { return gehaltenesSpiel; }
     const geladen = fieldMatches.find((m) => {
       const status = liveStatus(m);
-      return status !== undefined && status !== 'FINISHED';
+      if (status === undefined || status === 'FINISHED') { return false; }
+      // @ZM-180, @AB-071 Zeile 2: Eine noch leere Engine-Kopie vor dem Nachholen macht ein am Gerät beendetes Spiel nicht wieder zum geladenen
+      const roh = rohStatus.get(m.id);
+      return !(status === 'NOT_STARTED' && (roh === 'finished' || roh === 'skipped'));
     });
     return geladen ?? offeneImFeld()[0];
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `offeneImFeld` hängt nur an `kandidaten` und `feld`
-  }, [wirksameAuswahl, anzeigeId, fieldMatches, liveMatches, gehalten.id, kandidaten, feld]);
+  }, [wirksameAuswahl, anzeigeId, fieldMatches, liveMatches, gehalten.id, kandidaten, rohStatus, feld]);
 
   const gezeigteId = currentMatchData?.id;
   const haengende = useMemo(

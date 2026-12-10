@@ -29,6 +29,8 @@ export interface UseEngineMatchesResult {
   /** Nur Engine-Spiele (B1) -- Altspiele fehlen hier bewusst, ihr Pfad bleibt unveraendert. */
   liveMatches: Map<string, LiveMatch>;
   isEngineMatch: (matchId: string) => boolean;
+  /** Der erste Lauf (lokale Kopien, Sammelabfrage, Nachholen) ist durch oder es gibt keine Engine: der Stand dieses Geräts ist da. */
+  engineBereit: boolean;
 }
 
 /**
@@ -95,6 +97,8 @@ export function useEngineMatches(
   // A-06k (@FU-025): bei unterbrochenem Realtime-Kanal Abfrage statt Push (Gast: nichts).
   useEngineLiveFallback(context?.engine ?? null, enabled, tournament.id);
   const [engineMatchIds, setEngineMatchIds] = useState<Set<string>>(new Set());
+  // Einmal wahr, bleibt wahr (spätere Läufe bei Spielplan-Änderung setzen es nicht zurück)
+  const [engineBereit, setEngineBereit] = useState(context === null);
   // N-m5: Lesezugriff fuer den Fehlerfall der Sammelabfrage OHNE `engineMatchIds` als
   // Effekt-Abhaengigkeit -- das wuerde bei jedem `setEngineMatchIds`-Aufruf den ganzen
   // `ensureMatch`/Sammelabfrage-Lauf erneut anstossen (ein C1-artiges Muster).
@@ -114,6 +118,7 @@ export function useEngineMatches(
 
   useEffect(() => {
     if (!context) {
+      setEngineBereit(true);
       return undefined;
     }
     const { engine } = context;
@@ -154,7 +159,7 @@ export function useEngineMatches(
     }
     // m2: `run()` kann werfen (z. B. `requireAccount()` vor `start()`, wenn dieser Kind-Effekt vor
     // dem Provider-Effekt laeuft) -- ohne `catch` waere das eine unbehandelte Ablehnung.
-    run().catch(() => undefined);
+    run().catch(() => undefined).finally(() => { if (!cancelled) { setEngineBereit(true); } });
     return () => {
       cancelled = true;
     };
@@ -207,5 +212,6 @@ export function useEngineMatches(
   return {
     liveMatches,
     isEngineMatch: (matchId: string) => liveMatches.has(matchId),
+    engineBereit,
   };
 }
