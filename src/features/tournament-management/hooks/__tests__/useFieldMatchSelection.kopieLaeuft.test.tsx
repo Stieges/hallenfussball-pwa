@@ -1,6 +1,6 @@
 /**
  * useFieldMatchSelection ohne `feldVorlaeufig` (heutige Ansicht und Arbeitsplatz): die Regel „Turnierkopie führt ein Spiel als laufend, die Engine kennt es noch nicht“
- * (@AB-046 Zeile 1, keine falschen Zahlen) und „am Gerät beendetes Spiel bleibt beendet“ (@AB-046 Zeile 2, @ZM-180). Zusatztests ohne eigene Kennung.
+ * (@AB-046 Zeile 1, keine falschen Zahlen) und „am Gerät beendetes Spiel bleibt beendet“ (@AB-071 Zeile 2, @ZM-180). Zusatztests ohne eigene Kennung.
  */
 import { describe, expect, it } from 'vitest';
 import { renderHook } from '@testing-library/react';
@@ -37,10 +37,17 @@ describe('Turnierkopie führt ein Spiel als laufend [Hook]', () => {
   });
 });
 
+describe('Laufend ohne Stand [Hook]', () => {
+  it('Zusatz (ohne Kennung) [Hook] zu @SL-075: die Kopie führt Spiel 2 als laufend, aber ohne Stand, die Engine kennt es nicht: die Kopie greift nicht, gewählt ist das erste offene Spiel 1', () => {
+    const ohneStand = [spiel('m1', 1, 'scheduled'), spiel('m2', 2, 'running')];
+    expect(waehle(ohneStand, live())).toBe('m1');
+  });
+});
+
 describe('Am Gerät beendetes Spiel bleibt beendet [Hook]', () => {
   const beendet = [spiel('m1', 1, 'finished', { scoreA: 1, scoreB: 1 })];
 
-  it('Zusatz (ohne Kennung) zu @AB-046 Zeile 2 [Hook] Kopie beendet 1:1, Engine-Kopie NOT_STARTED: keine Auswahl', () => {
+  it('Zusatz (ohne Kennung) zu @AB-071 Zeile 2 [Hook] Kopie beendet 1:1, Engine-Kopie NOT_STARTED: keine Auswahl', () => {
     expect(waehle(beendet, live(['m1', 'NOT_STARTED']))).toBeUndefined();
   });
 

@@ -168,8 +168,8 @@ export function useFieldMatchSelection(p: FieldMatchSelectionParams): FieldMatch
       const live = liveMatches.get(m.id);
       return live === undefined || (live.status === 'NOT_STARTED' && (live.events?.length ?? 0) === 0);
     };
-    // Nur wenn „nächstes Spiel“ dieses Spiel sonst übergeht: Ein laufendes Spiel MIT Stand gilt dort als beendet (`nextCandidateOf`) und fiele aus der Liste;
-    // ein laufendes Spiel ohne Stand bleibt in der Reihenfolge, wie bisher (@SL-075, @SL-263: Spiel 1 anpfeifbar, während Spiel 2 anderswo läuft).
+    // Nur für ein laufendes Spiel MIT Stand: `nextCandidateOf` wertet jedes Ergebnis als beendet, das Spiel fiele aus der Liste „nächstes Spiel“ und das Folgespiel
+    // erschiene mit 0:0. Ein laufendes Spiel OHNE Stand bleibt in der Reihenfolge und greift hier nicht (@SL-075, @SL-263: Spiel 1 anpfeifbar, während Spiel 2 anderswo läuft).
     const uebergangen = (m: ScheduledMatch): boolean => kandidaten.find((k) => k.id === m.id)?.matchStatus === 'finished';
     const kopieImGang = fieldMatches.find((m) => engineKenntNicht(m) && uebergangen(m) && (rohStatus.get(m.id) === 'running' || rohStatus.get(m.id) === 'paused'));
     if (kopieImGang) { return kopieImGang; }
@@ -178,7 +178,7 @@ export function useFieldMatchSelection(p: FieldMatchSelectionParams): FieldMatch
     const geladen = fieldMatches.find((m) => {
       const status = liveStatus(m);
       if (status === undefined || status === 'FINISHED') { return false; }
-      // @ZM-180, @AB-046 Zeile 2: Eine noch leere Engine-Kopie vor dem Nachholen macht ein am Gerät beendetes Spiel nicht wieder zum geladenen
+      // @ZM-180, @AB-071 Zeile 2: Eine noch leere Engine-Kopie vor dem Nachholen macht ein am Gerät beendetes Spiel nicht wieder zum geladenen
       const roh = rohStatus.get(m.id);
       return !(status === 'NOT_STARTED' && (roh === 'finished' || roh === 'skipped'));
     });

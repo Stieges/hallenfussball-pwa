@@ -1,5 +1,5 @@
 /**
- * `useArbeitsplatzSpiel`, Ebene „App“: ein am Gerät beendetes Spiel erscheint nie als Tafel vor Anpfiff (@AB-046 Zeile 2, @ZM-180). Schwere Hooks ersetzt wie in `.feld.test.tsx`.
+ * `useArbeitsplatzSpiel`, Ebene „App“: ein am Gerät beendetes Spiel erscheint nie als Tafel vor Anpfiff (@AB-071 Zeile 2, @ZM-180). Schwere Hooks ersetzt wie in `.feld.test.tsx`.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderHook } from '@testing-library/react';
@@ -39,14 +39,14 @@ function oeffne(geschlossen: boolean) {
 beforeEach(() => { engine.live = new Map(); });
 
 describe('Ein am Gerät beendetes Spiel erscheint nie als Tafel vor Anpfiff [App]', () => {
-  it('@AB-046 Zeile 2 [App] frisches Gerät, Turnier offen, Spiel am Server beendet, Engine-Kopie noch leer: die Mitte zeigt „Kein Spiel mehr“, nie die Tafel vor Anpfiff', () => {
+  it('@AB-071 Zeile 2 [App] frisches Gerät, Turnier offen, Spiel am Server beendet, Engine-Kopie noch leer: die Mitte zeigt „Kein Spiel mehr“, nie die Tafel vor Anpfiff', () => {
     engine.live = new Map([['m1', { id: 'm1', status: 'NOT_STARTED', events: [] }]]);
     const ansicht = oeffne(false).result.current.ansicht;
     expect(ansicht.art).toBe('leer');
     expect(ansicht.art === 'leer' ? ansicht.hinweis.art : undefined).toBe('keinSpielMehr');
   });
 
-  it('Zusatz (ohne Kennung) zu @AB-046 Zeile 2 [App] Turnier abgeschlossen, Engine-Kopie noch leer: „laedt“, nach dem Nachholen (FINISHED) die Tafel des beendeten Spiels', () => {
+  it('Zusatz (ohne Kennung) zu @AB-071 Zeile 2 [App] Turnier abgeschlossen, Engine-Kopie noch leer: „laedt“, nach dem Nachholen (FINISHED) die Tafel des beendeten Spiels', () => {
     engine.live = new Map([['m1', { id: 'm1', status: 'NOT_STARTED', events: [] }]]);
     const r = oeffne(true);
     expect(r.result.current.ansicht.art).toBe('laedt');

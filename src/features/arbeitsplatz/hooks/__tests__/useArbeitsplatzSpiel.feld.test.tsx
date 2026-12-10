@@ -67,7 +67,7 @@ describe('@AB-036 / @AB-046 Zeile 1 Die lokale Kopie geht vor, der Engine-Stand 
     expect(ansicht.art === 'tafel' ? ansicht.tafel.match?.id : undefined).toBe('m21');
   });
 
-  it('@AB-046 Zeile 1 [App] (teilweise, „gespeichert“ folgt in PR-C) das Gerät führt Spiel m15 als laufend (2:1), die Engine kennt zuerst nur das Folgespiel m17: nie das Folgespiel mit 0:0, danach die Tafel von m15', () => {
+  it('Zusatz (ohne Kennung) [App] zu @AB-046 Zeile 1: das Gerät führt Spiel m15 als laufend (2:1), die Engine kennt zuerst nur das Folgespiel m17: nie das Folgespiel mit 0:0, danach die Tafel von m15', () => {
     const matches = [{ ...spiel('m15', 1, 1, 'running'), scoreA: 2, scoreB: 1 } as Match, spiel('m17', 2, 1, 'scheduled')];
     engine.live = new Map([['m17', { id: 'm17', status: 'NOT_STARTED', events: [] }]]);
     const r = oeffne(matches, '/tournament/t1/turniertag?f=1');

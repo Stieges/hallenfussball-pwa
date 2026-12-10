@@ -129,7 +129,7 @@ export function useArbeitsplatzSpiel({ tournament, schedule, geschlossen, nurEig
     tournamentName: tournament.title, leer: currentMatch ? null : wartet, sperrHinweise, spielzeit,
   };
 
-  // @AB-046 Zeile 2, @ZM-180: Die Engine-Kopie eines laut Gerät beendeten Spiels ist vor dem Nachholen leer (NOT_STARTED): keine Tafel vor Anpfiff, nur „lädt“
+  // @AB-071 Zeile 2, @ZM-180: Die Engine-Kopie eines laut Gerät beendeten Spiels ist vor dem Nachholen leer (NOT_STARTED): keine Tafel vor Anpfiff, nur „lädt“
   const leereKopieEinesBeendeten = currentMatch?.status === 'NOT_STARTED' && anzeigeSpiel !== undefined
     && tournament.matches.some((m) => m.id === anzeigeSpiel.id && nextCandidateOf(m).matchStatus === 'finished');
 
