@@ -594,14 +594,14 @@ run_probes() {
   out="$(reopen "$U_TOM" "$D_TOM" g17b "$end")"
   check G "G17b @AE-059 ausgefallenes Spiel mit spaeterem actual_start (gebaut): Fortsetzen angenommen, keine Klaerung" "accepted|running|" \
     "$(results "$out")|$(state_of "$out" | cut -d'|' -f1)|$(reviews_of "$(M g17b)")"
-  # G18 = @SL-263 Zeile 2 (Regel D, 06.12.2026; vorher: sperrte): ein FRUEHER angepfiffenes Spiel desselben Felds, dessen Abpfiff vergessen wurde
+  # G18 = Variante Ende durch Ablauf zu @SL-263 Zeile 2, ohne Zeilenkennung (Hauptfall: N12 mit Abpfiff von Hand) (Regel D, 06.12.2026; vorher: sperrte): ein FRUEHER angepfiffenes Spiel desselben Felds, dessen Abpfiff vergessen wurde
   # (laeuft noch), sperrt das Fortsetzen NICHT. Person laut Record: Olli (Turnierleitung, hat das Feld uebernommen); Spiel 11 endet durch Ablauf
   # (das Hand-Abpfiff-Gegenstueck ist N11/N12 unten, nach der Migration 20261210_001; vor ihr lehnt der Server es ab).
   start_next g18-haengt 38 9 >/dev/null
   end="$(end_match g18 38 40)"
   take="$(q "SELECT harness.take('$U_OLLI', 38, '$D_OLLI');")"
   out="$(reopen "$U_OLLI" "$D_OLLI" g18 "$end")"
-  check G "G18 [Server] @SL-263 Zeile 2 (Z2) frueher angepfiffenes Spiel 9 laeuft noch (Abpfiff vergessen), Olli: Fortsetzen angenommen, Spiel 11 laeuft, Spiel 9 unveraendert, keine Klaerung" \
+  check G "G18 [Server] Variante Ende durch Ablauf (Hauptfall N12, ohne Zeilenkennung) frueher angepfiffenes Spiel 9 laeuft noch (Abpfiff vergessen), Olli: Fortsetzen angenommen, Spiel 11 laeuft, Spiel 9 unveraendert, keine Klaerung" \
     "taken|accepted|running|running|" \
     "$take|$(results "$out")|$(state_of "$out" | cut -d'|' -f1)|$(q "SELECT match_status FROM public.matches WHERE id = '$(M g18-haengt)';")|$(reviews_of "$(M g18)")"
   # G19 = REGRESSIONSSCHUTZ, kein Beweis der neuen Regel: ein REOPEN mit aelterer Steuer-Epoche wird von match_engine.review_route
@@ -677,7 +677,7 @@ run_probes() {
   end="$(end_match z5b 53 60)"
   end_match z5b-folge 53 20 >/dev/null
   out="$(reopen "$U_ANNA" "$D_ANNA" z5b "$end")"
-  check G "Z5b [Server] @SL-146 Zeile 3 (Abgrenzung zu @SL-258 Zeile 5) zweites Helfer-Geraet ohne Steuerrecht (Anna): abgelehnt, bleibt beendet 2:1, kein Klaerungseintrag" \
+  check G "Z5b [Server] Variante Ende durch Ablauf (Hauptfall N7, ohne Zeilenkennung; Abgrenzung zu @SL-258 Zeile 5) zweites Helfer-Geraet ohne Steuerrecht (Anna): abgelehnt, bleibt beendet 2:1, kein Klaerungseintrag" \
     "rejected|finished|2:1|" \
     "$(results "$out" | cut -d: -f1)|$(state_of "$out")|$(reviews_of "$(M z5b)")"
   # EQ (K1, Grenzfall ohne Beispielzeile): gleicher Anpfiff beider Spiele -> der Vergleich ist streng (>), das andere Spiel sperrt nicht (praktisch durch die Feldsperre ausgeschlossen).
@@ -691,7 +691,7 @@ run_probes() {
   send "$U_TOM" "$D_TOM" "$(M z263a-frueher)" "$(evj PAUSE "$(E z263a-pause)" "$(now_ms)" 30000)" >/dev/null
   end="$(end_match z263a 46 60)"
   out="$(reopen "$U_TOM" "$D_TOM" z263a "$end")"
-  check G "Z263-1 [Server] @SL-263-Zusatz Zeile 1 frueher angepfiffenes Spiel 9 pausiert, nie beendet, Tom: Fortsetzen angenommen, Spiel 11 laeuft, Spiel 9 bleibt pausiert, keine Klaerung" \
+  check G "Z263-1 [Server] Variante Ende durch Ablauf (Hauptfall N11, ohne Zeilenkennung) frueher angepfiffenes Spiel 9 pausiert, nie beendet, Tom: Fortsetzen angenommen, Spiel 11 laeuft, Spiel 9 bleibt pausiert, keine Klaerung" \
     "accepted|running|paused|" \
     "$(results "$out")|$(state_of "$out" | cut -d'|' -f1)|$(q "SELECT match_status FROM public.matches WHERE id = '$(M z263a-frueher)';")|$(reviews_of "$(M z263a)")"
   # @SL-263 Zeile 3 (Spiel 12 laeuft nach Spiel 11, Tom) = Z3-H2/A8 oben; @SL-263 Zeile 4 (Spiel 12 beendet) = G12 oben.
@@ -727,19 +727,19 @@ reopen_hand() { # reopen_hand <Nutzer> <Geraet> <name> <Abpfiff-Geraetezeit> <Ab
 }
 run_frist_probes() {
   local end out e2
-  # @SL-263 Z. 1 (@AP-015 Z. 1): Abpfiff von Hand, Helfer-Geraet (steuernd) setzt 20 s spaeter fort -> laeuft
+  # @AP-015 Z. 4 (Helfer-Geraet mit Steuerrecht): Abpfiff von Hand, Tom setzt 20 s spaeter fort -> laeuft (@AP-015 Z. 1 = Olli, siehe N13)
   end="$(end_match n1 61 60 hand)"
   out="$(reopen_hand "$U_TOM" "$D_TOM" n1 "$end" 20000 "")"
-  check N "N1 [Server] @AP-015 Z. 1 Abpfiff von Hand, Fortsetzen 20 s spaeter (Ankunft nach 1 Minute): angenommen, laeuft 2:1" "accepted|running|2:1" \
+  check N "N1 [Server] @AP-015 Z. 4 Abpfiff von Hand, Helfer-Geraet Tom, Fortsetzen 20 s spaeter (Ankunft nach 1 Minute): angenommen, laeuft 2:1" "accepted|running|2:1" \
     "$(results "$out")|$(state_of "$out")"
   check N "N1 Spielzeile, Monitor und Zuschauer-Seite zeigen das Spiel laufend 2:1; kein Klaerungseintrag" "2:1|running|running|2:1|running|2:1|" \
     "$(row "$(M n1)")|$(q "SELECT harness.monitor('$(M n1)');")|$(q "SELECT harness.viewer('$(M n1)');")|$(reviews_of "$(M n1)")"
-  # @SL-263 Z. 2 / @SL-074 Zusatz: ein zweites Mal von Hand beendet und wieder fortgesetzt -> keine Grenze "nur einmal"
+  # @SL-074 Zusatz: ein zweites Mal von Hand beendet und wieder fortgesetzt -> keine Grenze "nur einmal"
   e2="$(( end + 50000 ))"
   out="$(send "$U_TOM" "$D_TOM" "$(M n1)" "$(evj MATCH_END "$(E n1-ende2)" "$e2" 210000)")"
   check N "N2 [Server] @SL-074 Zusatz zweiter Abpfiff von Hand: angenommen, beendet" "accepted|finished" "$(results "$out")|$(state_of "$out" | cut -d'|' -f1)"
   out="$(reopen_hand "$U_TOM" "$D_TOM" n1 "$e2" 20000 "-b")"
-  check N "N2 [Server] @SL-074 Zusatz (@AP-015 Z. 4) auch ein zweites Mal 20 s nach dem Abpfiff fortgesetzt: angenommen, laeuft (keine Grenze 'nur einmal')" \
+  check N "N2 [Server] @SL-074 Zusatz auch ein zweites Mal 20 s nach dem Abpfiff fortgesetzt: angenommen, laeuft (keine Grenze 'nur einmal')" \
     "accepted|running|2:1" "$(results "$out")|$(state_of "$out")"
   # Grenzen der Tippzeit (nach Abpfiff von Hand): 29,9 s angenommen, 30,1 s abgelehnt, kein Klaerungseintrag
   end="$(end_match n3 62 60 hand)"
@@ -779,7 +779,8 @@ run_frist_probes() {
   check N "N11 [Server] @SL-263 Z. 1 Abpfiff von Hand, frueher angepfiffenes Spiel 9 pausiert, Tom: Fortsetzen angenommen, Spiel 11 laeuft 2:1, Spiel 9 bleibt pausiert, keine Klaerung" \
     "accepted|running|2:1|paused|" \
     "$(results "$out")|$(state_of "$out")|$(q "SELECT match_status FROM public.matches WHERE id = '$(M n11-frueher)';")|$(reviews_of "$(M n11)")"
-  # @SL-263 Z. 2 (Hand-Abpfiff-Gegenstueck zu G18): Spiel 9 laeuft noch (Abpfiff vergessen); Olli hat das Feld uebernommen, Spiel 11 von Hand abgepfiffen,
+  # @SL-263 Z. 2 (Hand-Abpfiff-Gegenstueck zu G18; auch ohne die Migration gruen: die Leitung hat keine Frist, der Fall bewacht Regel D auf dem Weg der
+  # Turnierleitung, nicht die Frist): Spiel 9 laeuft noch (Abpfiff vergessen); Olli hat das Feld uebernommen, Spiel 11 von Hand abgepfiffen,
   # Olli setzt 10 s spaeter fort -> angenommen, Spiel 11 laeuft 2:1, Spiel 9 unveraendert (laeuft), keine Klaerung.
   start_next n12-haengt 71 9 >/dev/null
   end="$(end_match n12 71 60 hand)"
@@ -788,6 +789,12 @@ run_frist_probes() {
   check N "N12 [Server] @SL-263 Z. 2 Abpfiff von Hand, frueher angepfiffenes Spiel 9 laeuft noch, Olli (hat das Feld): Fortsetzen angenommen, Spiel 11 laeuft 2:1, Spiel 9 unveraendert, keine Klaerung" \
     "taken|accepted|running|2:1|running|" \
     "$take|$(results "$out")|$(state_of "$out")|$(q "SELECT match_status FROM public.matches WHERE id = '$(M n12-haengt)';")|$(reviews_of "$(M n12)")"
+  # @AP-015 Z. 1 (Olli = Turnierleitung; auch ohne die Migration gruen, die Leitung hat keine Frist): Abpfiff von Hand, Olli uebernimmt das Feld, 20 s spaeter fortgesetzt.
+  end="$(end_match n13 72 60 hand)"
+  take="$(q "SELECT harness.take('$U_OLLI', 72, '$D_OLLI');")"
+  out="$(reopen_hand "$U_OLLI" "$D_OLLI" n13 "$end" 20000 "")"
+  check N "N13 [Server] @AP-015 Z. 1 Abpfiff von Hand, Olli (Turnierleitung hat das Feld), 20 s spaeter: angenommen, Spiel laeuft 2:1, keine Klaerung" \
+    "taken|accepted|running|2:1|" "$take|$(results "$out")|$(state_of "$out")|$(reviews_of "$(M n13)")"
   # Folgespiel auf dem Feld angepfiffen (Weg 20261204_001 bleibt): Fortsetzen nach Abpfiff von Hand kommt zur Klaerung, Spiel bleibt beendet
   end="$(end_match n8 67 60 hand)"
   start_next n8-folge 67 >/dev/null

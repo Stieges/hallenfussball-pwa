@@ -210,7 +210,7 @@ describe('@SL-074 / @SL-075 / @HE-042 Spiel fortsetzen', () => {
 });
 
 describe('@SL-146 / @AP-015 Nach einem Abpfiff von Hand setzt das steuernde Helfer-Gerät fort, bis einschließlich 30 Sekunden (Fortsetzen PR-5)', () => {
-  it('[Engine] @AP-015 Zeile 1 + Zeile 3 + @SL-074 Zusatz: bei 3:00 von Hand abgepfiffen, Stand 2:1, 20 Sekunden danach: das Spiel läuft mit der Restzeit von vorher weiter', () => {
+  it('[Engine] @SL-074 Zusatz, Abpfiff von Hand, Helfer bei 20 s: bei 3:00 von Hand abgepfiffen, Stand 2:1, 20 Sekunden danach: das Spiel läuft mit der Restzeit von vorher weiter', () => {
     const l = lauf('64e-fortsetzen-nach-abpfiff-von-hand-20s.json');
     expect(ergebnisVon(l, 'REOPEN').status).toBe('accepted');
     expect(l.state.status).toBe('running');

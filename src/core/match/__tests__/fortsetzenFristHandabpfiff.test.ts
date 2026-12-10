@@ -45,14 +45,14 @@ describe('Fortsetzen PR-5 [Engine]: Frist 30 Sekunden an der Tippzeit', () => {
 });
 
 describe('Fortsetzen PR-5 [Engine]: nach einem Abpfiff von Hand, so oft wie nötig', () => {
-  it('Wächter ohne Zeilenkennung (Hauptfall @AP-015 Z. 1 in za3Uebergaenge): von Hand bei 3:00 abgepfiffen, 20 Sekunden danach: läuft mit der Restzeit von vorher weiter, Stand 2:1', () => {
+  it('Wächter ohne Zeilenkennung (Hauptfall @SL-074 Zusatz in za3Uebergaenge): von Hand bei 3:00 abgepfiffen, 20 Sekunden danach: läuft mit der Restzeit von vorher weiter, Stand 2:1', () => {
     const l = lauf('64e-fortsetzen-nach-abpfiff-von-hand-20s.json');
     expect(l.reopens[0].status).toBe('accepted');
     expect(l.state.clock.elapsedMs).toBe(180_000);
     expect([l.state.scores.teamA.regular, l.state.scores.teamB.regular]).toEqual([2, 1]);
   });
 
-  it('[Engine] @AP-015 Zeile 4: das Helfer-Gerät mit Steuerrecht setzt nach Hand-Abpfiff auch ein zweites Mal fort', () => {
+  it('Wächter ohne Zeilenkennung (@SL-074 Zusatz): zweites Fortsetzen nach Abpfiff von Hand (Fixture 64f)', () => {
     const l = lauf('64f-fortsetzen-zweimal-nach-abpfiff-von-hand.json');
     expect(l.reopens.map((r) => r.status)).toEqual(['accepted', 'accepted']);
     expect(l.state.status).toBe('running');
