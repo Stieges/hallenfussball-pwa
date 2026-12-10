@@ -245,11 +245,4 @@ describe('@AB-071 Läuft auf keinem anderen Feld ein Spiel, gilt der schon gereg
     fireEvent.click(screen.getByTestId('arbeitsplatz-zum-abschluss'));
     expect(screen.getByTestId('ort').textContent).toBe('/tournament/t1/admin');
   });
-
-  it('@AB-071 Zeile 3 [UI] zwischen zwei Spielen auf Feld 2, auf Feld 1 läuft ein Spiel: kein Hinweis „alle Spiele beendet“', () => {
-    spielMock.feld = 2;
-    zeige({ art: 'leer', hinweis: { art: 'zwischenSpielen' } });
-    const text = screen.getByTestId('arbeitsplatz-leer-zwischen-spielen').textContent ?? '';
-    expect(text).not.toMatch(/alle Spiele beendet|läuft noch/);
-  });
 });

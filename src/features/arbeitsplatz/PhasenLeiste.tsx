@@ -1,6 +1,7 @@
 /**
- * PhasenLeiste – die feste Phasenleiste des Arbeitsplatzes (@AB-001, @AB-004, @AB-065). Gleiche Leiste im geladenen Aufbau und beim Laden
- * (@AB-046 Zeile 2: der Aufbau steht, nur die Mitte hat Platzhalter). Trägt selbst keine Klasse (@GS-016).
+ * PhasenLeiste – die feste Phasenleiste des Arbeitsplatzes (@AB-001, @AB-004, @AB-065). Sie steht nur im geladenen Aufbau
+ * (`ArbeitsplatzLaptop`); der Ladezustand der Seite (`ArbeitsplatzScreen`) zeigt sie NICHT, weil die Rolle dort noch unbekannt ist und
+ * @AB-061 Zuschauern ohne Rolle keine Bereiche der Leitung zeigt (offen: @AB-046 Zeile 2, Befund-Vorschlag K1). Trägt selbst keine Klasse (@GS-016).
  */
 import type { ReactElement } from 'react';
 import { useNavigate } from 'react-router-dom';

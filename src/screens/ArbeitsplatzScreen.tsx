@@ -35,16 +35,17 @@ export function ArbeitsplatzScreen({ tournamentId }: ArbeitsplatzScreenProps): R
   // Helfer (Turnier läuft): die heutige Ansicht desselben Felds öffnet statt dieser Seite (@AB-067 Zeile 6); ersetzt den Eintrag
   const feldAusAdresse = Number(params.get('f'));
   useEffect(() => {
-    if (ergebnis === 'heutige') {
+    // nur mit geladenem Turnier: nach einem Ladefehler (kein Turnier) gilt „kein Recht“, keine Umleitung (@AB-067 Zeile 7)
+    if (ergebnis === 'heutige' && tournament !== null) {
       void navigate(heutigeAnsichtPfad(tournamentId, Number.isInteger(feldAusAdresse) && feldAusAdresse >= 1 ? feldAusAdresse : null), { replace: true });
     }
-  }, [ergebnis, navigate, tournamentId, feldAusAdresse]);
+  }, [ergebnis, tournament, navigate, tournamentId, feldAusAdresse]);
 
   const rahmen = (inhalt: ReactElement): ReactElement => (
     <ArbeitsplatzRahmen linksName={t('rahmen.phasen')} mitteName={t('rahmen.mitte')} mitte={inhalt} />
   );
 
-  if (ergebnis === 'laedt' || ergebnis === 'heutige') {
+  if (ergebnis === 'laedt' || (ergebnis === 'heutige' && (tournament !== null || isLoading))) {
     return rahmen(<Zustand variante="laden" testId="arbeitsplatz-laedt-turnier" titel={t('ladenTurnier.titel')} text={t('ladenTurnier.text')} />);
   }
   if (ergebnis === 'keinRecht') {

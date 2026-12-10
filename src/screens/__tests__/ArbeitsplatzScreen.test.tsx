@@ -76,6 +76,18 @@ describe('@AB-067 Ü-4 Zugang entscheidet vor dem Inhalt [UI]', () => {
     expect(document.body.textContent).not.toContain('Geheimcup');
   });
 
+  it('@AB-067 Zeile 7 [UI] Helfer, das Laden des Turniers ist gescheitert (kein Turnier, nicht mehr am Laden): „kein Recht“ ohne Umleitung', () => {
+    oeffne('heutige', false, false);
+    expect(screen.getByTestId('arbeitsplatz-kein-recht')).toBeInTheDocument();
+    expect(screen.queryByTestId('ort')).toBeNull();
+  });
+
+  it('@AB-067 Zeile 6 [UI] Gegenprobe: Helfer, Turnier noch am Laden (kein Turnier, lädt): Ladezustand, keine Umleitung', () => {
+    oeffne('heutige', false, true);
+    expect(screen.getByTestId('arbeitsplatz-laedt-turnier')).toBeInTheDocument();
+    expect(screen.queryByTestId('ort')).toBeNull();
+  });
+
   it('@AB-067 Zeile 7 [UI] Turnier lädt noch: der Zugang erfährt es (`turnierGeladen` falsch), damit er den Helfer nicht vor dem Laden umleitet', () => {
     oeffne('laedt', false, true);
     expect(zugangAufruf).toHaveBeenLastCalledWith('t1', undefined, false);
@@ -103,7 +115,7 @@ describe('@AB-061 Ein Zuschauer ohne jede Rolle sieht dieselbe Seite wie bei feh
 });
 
 describe('@AB-046 Beim Laden steht der Aufbau da, und es erscheinen keine falschen Zahlen [UI]', () => {
-  it('@AB-046 Zeile 2 [UI] das Gerät kennt das Turnier nicht, die Daten kommen gleich: ein Ladezustand mit Platzhaltern, nie „kein Recht“, nie „0 : 0“', () => {
+  it('@AB-046 Zeile 2 [UI] (teilweise) das Gerät kennt das Turnier nicht, die Daten kommen gleich: ein Ladezustand, nie „kein Recht“, nie „0 : 0“ (der Aufbau mit Platzhaltern und der Phasenleiste fehlt noch)', () => {
     oeffne('offen', false, true);
     expect(screen.getByTestId('arbeitsplatz-laedt-turnier')).toHaveAttribute('aria-busy', 'true');
     expect(screen.queryByTestId('arbeitsplatz-kein-recht')).toBeNull();

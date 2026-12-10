@@ -88,9 +88,6 @@ export function ArbeitsplatzLaptop({ tournament, schedule, turnierZustand, nurEi
         />
       );
     }
-    if (hinweis.art === 'zwischenSpielen') {
-      return <Zustand variante="leer" testId="arbeitsplatz-leer-zwischen-spielen" titel={t('leer.zwischenSpielen.titel', { feld })} aktion={{ label: t('leer.zwischenSpielen.taste'), testId: 'arbeitsplatz-zum-spielplan', onAktion: () => { geheZu(spielplanPfad(turnierId)); } }} />;
-    }
     if (hinweis.art === 'keinSpielAnFeld') {
       return <Zustand variante="leer" testId="arbeitsplatz-leer-kein-spiel" titel={t('leer.keinSpielAnFeld.titel', { feld })} aktion={{ label: t('leer.keinSpielAnFeld.taste'), testId: 'arbeitsplatz-zum-spielplan', onAktion: () => { geheZu(spielplanPfad(turnierId)); } }} />;
     }

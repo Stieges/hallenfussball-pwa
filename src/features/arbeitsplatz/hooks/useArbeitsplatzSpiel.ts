@@ -2,7 +2,7 @@
  * useArbeitsplatzSpiel – das Spiel, das die Mitte des Arbeitsplatzes zeigt, nur LESEND (Plan „erste sichtbare Scheibe“ 4.2, E-7, E-8).
  *
  * Aus `useCockpitExecution` werden nur `liveMatches` und `getLiveMatchData` entnommen, die Handler (Tor, Pause, Abpfiff …) nicht
- * (@AB-066: keine Eintragstaste). Das Feld steht in der Adresse (`f`, @AB-030, @AB-035); fehlt es, gilt `useFeldBeimOeffnen` (@AB-036; erst wenn der Engine-Stand da ist) und
+ * (@AB-066: keine Eintragstaste). Das Feld steht in der Adresse (`f`, @AB-030, @AB-035); fehlt es, gilt `useFeldBeimOeffnen` (@AB-036; erst wenn der Engine-Stand da ist, vorläufig Feld 1 nach 3 Sekunden) und
  * wird einmal in die Adresse geschrieben (`replace`, kein Verlaufseintrag). Das Spiel des Felds bestimmt `useFieldMatchSelection`
  * (dieselbe Regel wie die heutige Ansicht); nach Abschluss oder Abbruch zeigt die Mitte das zuletzt beendete Spiel.
  * Nicht eingebunden: `useFieldControl`, `useLiveMatches`, die Befehls-Verdrahtung (Lint-Wächter, 4.2).
@@ -82,11 +82,12 @@ export function useArbeitsplatzSpiel({ tournament, schedule, geschlossen, nurEig
   const gedaechtnis = useZuletztGesehenesFeld(tournament.id);
 
   // Feld beim Öffnen (@AB-036): Adresse, sonst laufendes Spiel (bei mehreren das zuletzt gesehene Feld), sonst Feld 1; erst wenn der Engine-Stand da ist
-  const { gewaehlt, festgelegt: feldFestgelegt } = useFeldBeimOeffnen({
+  const { gewaehlt, festgelegt: feldFestgelegt, anzeigen: feldAnzeigen } = useFeldBeimOeffnen({
     anzahlFelder, felderMitLaufendemSpiel: felderMitLaufendemSpiel(lage), zuletztGesehen: gedaechtnis.lies(), engineBereit,
   });
   const auswahl = useFieldMatchSelection({ numberOfFields: anzahlFelder, schedule, liveMatches, tournamentMatches: tournament.matches });
-  const feld = feldFestgelegt ? auswahl.feld : gewaehlt;
+  // nach der Frist ohne Engine-Stand: vorläufig das Feld der Adresse (ohne `f` Feld 1), ohne es zu merken oder festzuschreiben
+  const feld = feldAnzeigen ? auswahl.feld : gewaehlt;
   const { merke } = gedaechtnis;
   useEffect(() => { if (feldFestgelegt) { merke(auswahl.feld); } }, [feldFestgelegt, auswahl.feld, merke]);
 
@@ -128,7 +129,7 @@ export function useArbeitsplatzSpiel({ tournament, schedule, geschlossen, nurEig
   };
 
   let ansicht: SpielAnsicht;
-  if (!feldFestgelegt) {
+  if (!feldAnzeigen) {
     ansicht = { art: 'laedt' };
   } else if (init.notOnEngineReason !== null) {
     ansicht = { art: 'nichtLeitbar', grund: init.notOnEngineReason };

@@ -5,7 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { FRIST_MS, useFeldBeimOeffnen, type FeldBeimOeffnenEingabe } from '../useFeldBeimOeffnen';
 
@@ -15,7 +15,7 @@ function umhuellung(adresse: string) {
 
 function oeffne(adresse: string, start: FeldBeimOeffnenEingabe) {
   return renderHook(
-    (eingabe: FeldBeimOeffnenEingabe) => ({ feld: useFeldBeimOeffnen(eingabe), ort: useLocation() }),
+    (eingabe: FeldBeimOeffnenEingabe) => ({ feld: useFeldBeimOeffnen(eingabe), ort: useLocation(), navigate: useNavigate() }),
     { initialProps: start, wrapper: umhuellung(adresse) as never },
   );
 }
@@ -28,7 +28,7 @@ afterEach(() => { vi.useRealTimers(); });
 describe('@AB-036 Beim Öffnen zeigt der Arbeitsplatz das Feld, das Olli am wahrscheinlichsten meint [App]', () => {
   it('@AB-036 Zeile 1 [App] die Adresse nennt Feld 2: Feld 2 steht sofort fest, auch vor dem Engine-Stand', () => {
     const r = oeffne('/tournament/t1/turniertag?f=2', { ...zweiFelder, felderMitLaufendemSpiel: [], engineBereit: false });
-    expect(r.result.current.feld).toEqual({ gewaehlt: 2, festgelegt: true });
+    expect(r.result.current.feld).toEqual({ gewaehlt: 2, festgelegt: true, anzeigen: true });
   });
 
   it('@AB-036 Zeile 2 [App] keine Feld-Angabe, der Engine-Stand ist noch nicht da: das Feld ist NICHT festgelegt, die Adresse bleibt ohne Feld', () => {
@@ -40,13 +40,13 @@ describe('@AB-036 Beim Öffnen zeigt der Arbeitsplatz das Feld, das Olli am wahr
   it('@AB-036 Zeile 2 [App] keine Feld-Angabe, Engine meldet nach dem ersten Rendern ein laufendes Spiel auf Feld 2: Feld 2 wird festgelegt, nicht Feld 1', () => {
     const r = oeffne('/tournament/t1/turniertag', { ...zweiFelder, felderMitLaufendemSpiel: [], engineBereit: false });
     r.rerender({ ...zweiFelder, felderMitLaufendemSpiel: [2], engineBereit: true });
-    expect(r.result.current.feld).toEqual({ gewaehlt: 2, festgelegt: true });
+    expect(r.result.current.feld).toEqual({ gewaehlt: 2, festgelegt: true, anzeigen: true });
     expect(r.result.current.ort.search).toBe('?f=2');
   });
 
   it('@AB-036 Zeile 4 [App] keine Feld-Angabe, auf keinem Feld läuft ein Spiel, der Engine-Stand ist da: Feld 1', () => {
     const r = oeffne('/tournament/t1/turniertag', { ...zweiFelder, felderMitLaufendemSpiel: [], engineBereit: true });
-    expect(r.result.current.feld).toEqual({ gewaehlt: 1, festgelegt: true });
+    expect(r.result.current.feld).toEqual({ gewaehlt: 1, festgelegt: true, anzeigen: true });
     expect(r.result.current.ort.search).toBe('?f=1');
   });
 
@@ -55,11 +55,30 @@ describe('@AB-036 Beim Öffnen zeigt der Arbeitsplatz das Feld, das Olli am wahr
     expect(r.result.current.feld.gewaehlt).toBe(2);
   });
 
-  it('Zusatz (ohne Kennung) [App] kommt der Engine-Stand nie (Gerät ohne Netz), gilt nach der Frist der Stand der lokalen Kopie', () => {
-    const r = oeffne('/tournament/t1/turniertag', { ...zweiFelder, felderMitLaufendemSpiel: [2], engineBereit: false });
-    expect(r.result.current.feld.festgelegt).toBe(false);
+  it('@AB-036 Zeile 2 [App] Engine-Stand kommt erst nach der Frist: bis dahin nur vorläufig Feld 1 und NICHT in die Adresse geschrieben; kommt der Stand mit Feld 2, springt die Anzeige auf Feld 2', () => {
+    const r = oeffne('/tournament/t1/turniertag', { ...zweiFelder, felderMitLaufendemSpiel: [], engineBereit: false });
     act(() => { vi.advanceTimersByTime(FRIST_MS + 1); });
-    expect(r.result.current.feld).toEqual({ gewaehlt: 2, festgelegt: true });
+    // vorläufig: die Seite darf zeigen, aber das Feld ist nicht festgelegt und die Adresse bleibt ohne Feld
+    expect(r.result.current.feld).toEqual({ gewaehlt: 1, festgelegt: false, anzeigen: true });
+    expect(r.result.current.ort.search).toBe('');
+    r.rerender({ ...zweiFelder, felderMitLaufendemSpiel: [2], engineBereit: true });
+    expect(r.result.current.feld).toEqual({ gewaehlt: 2, festgelegt: true, anzeigen: true });
+    expect(r.result.current.ort.search).toBe('?f=2');
+  });
+
+  it('@AB-036 Zeile 2 [App] Engine-Stand kommt erst nach der Frist, Olli hat inzwischen selbst Feld 1 gewählt: Feld 1 bleibt, die Engine überstimmt ihn nicht', () => {
+    const r = oeffne('/tournament/t1/turniertag', { ...zweiFelder, felderMitLaufendemSpiel: [], engineBereit: false });
+    act(() => { vi.advanceTimersByTime(FRIST_MS + 1); });
+    act(() => { void r.result.current.navigate('?f=1', { replace: true }); });
+    r.rerender({ ...zweiFelder, felderMitLaufendemSpiel: [2], engineBereit: true });
+    expect(r.result.current.feld).toEqual({ gewaehlt: 1, festgelegt: true, anzeigen: true });
+    expect(r.result.current.ort.search).toBe('?f=1');
+  });
+
+  it('Zusatz (ohne Kennung) [App] vor Ablauf der Frist und ohne Engine-Stand gilt „lädt“: nichts anzeigen', () => {
+    const r = oeffne('/tournament/t1/turniertag', { ...zweiFelder, felderMitLaufendemSpiel: [], engineBereit: false });
+    act(() => { vi.advanceTimersByTime(FRIST_MS - 1); });
+    expect(r.result.current.feld.anzeigen).toBe(false);
   });
 
   it('Zusatz (ohne Kennung) [App] ein Turnier mit einem Feld braucht keinen Engine-Stand', () => {

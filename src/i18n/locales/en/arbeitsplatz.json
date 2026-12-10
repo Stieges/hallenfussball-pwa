@@ -87,10 +87,6 @@
       "taste": "To {{feld}}",
       "weitere": "Also running",
       "weiteresSpiel": "{{feld}}: match {{nummer}}"
-    },
-    "zwischenSpielen": {
-      "titel": "The next match on {{feld}} is about to start",
-      "taste": "To the schedule"
     }
   },
   "spiel": {
@@ -110,7 +106,7 @@
   },
   "anderesGeraet": {
     "titel": "This tournament is on another device",
-    "text": "This device does not know the tournament and has no network right now. Open it on the device where you created it, or connect to the network.",
+    "text": "This device does not know the tournament and has no network right now. Open it on a device that knows it, or connect to the network.",
     "taste": "To the start page"
   }
 }

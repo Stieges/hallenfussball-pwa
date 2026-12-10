@@ -69,10 +69,10 @@ describe('@AB-071 Läuft auf keinem anderen Feld ein Spiel, gilt der schon gereg
     expect(leerHinweis({ feld: 2, felder: [fertig(1), fertig(2)] })).toEqual({ art: 'keinSpielMehr' });
   });
 
-  it('@AB-071 Zeile 3 [Regel] zwischen zwei Spielen auf Feld 2, auf Feld 1 läuft ein Spiel: kein Hinweis „alle Spiele beendet“ (Stand des letzten Spiels, @AP-047)', () => {
+  it('Zusatz (ohne Kennung) [Regel] Notzweig zu @AB-071 Zeile 3: steht auf dem Feld noch ein Spiel an und läuft auf Feld 1 eins, gilt neutral der Hinweis aus @AB-045, nie „läuft noch“', () => {
+    // Zeile 3 selbst (Stand des letzten Spiels und „beendet“, @AP-047) prüfen `useArbeitsplatzZwischenSpielen.test.tsx` [App] und `ArbeitsplatzZwischenSpielen.test.tsx` [UI]
     const r = leerHinweis({ feld: 2, felder: [laeuft(1, 24, uhr(14, 0)), steht(2)] });
-    expect(r.art).toBe('zwischenSpielen');
-    expect(r.art).not.toBe('andereLaeuft');
+    expect(r).toEqual({ art: 'keinSpielAnFeld' });
   });
 });
 
