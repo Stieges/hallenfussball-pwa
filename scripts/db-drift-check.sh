@@ -221,6 +221,10 @@ pending_assertions_for() {
     20261207_001_speichern_in_einem_schritt.sql)
       echo "speichern-eins-save-tournament-invoker-authenticated-only"
       ;;
+    # Fortsetzen PR-5 (@SL-147, @AP-015): nur CREATE OR REPLACE match_engine.apply_effect (30 s, Abpfiff von Hand, mehrfach)
+    20261210_001_fortsetzen_frist_handabpfiff.sql)
+      echo "fortsetzen-frist-handabpfiff-engine"
+      ;;
     20261118_005_endstand_tabellenwerte.sql)
       # R3-5b: nur CREATE OR REPLACE match_engine.final_standing_row_valid (tableValues) -- keine eigene Rechte-Assertion
       ;;
@@ -904,6 +908,8 @@ PRIVILEGE_ASSERTION_NAMES=(
   "ko-weiterrueck-functions-no-client-execute"
   # Speichern in einem Schritt (20261207_001_speichern_in_einem_schritt.sql, @FU-140): gleicher Block am Ende von db_privilege_assertions.sql
   "speichern-eins-save-tournament-invoker-authenticated-only"
+  # Fortsetzen PR-5 (20261210_001_fortsetzen_frist_handabpfiff.sql, @SL-147, @AP-015): gleicher Block am Ende von db_privilege_assertions.sql
+  "fortsetzen-frist-handabpfiff-engine"
 )
 
 if [[ -n "${SUPABASE_DB_READONLY_URL:-}" ]]; then

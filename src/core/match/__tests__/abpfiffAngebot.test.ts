@@ -4,9 +4,8 @@
  * (`docs/anforderungen/2026-11-30_arbeitsplatz-laufendes-spiel.md`) als Testzeile, dazu die Property
  * „angeboten ⇒ `applyEvent(REOPEN)` angenommen“ für Turnierleitung und Helfer.
  *
- * Offen (Befund, F-02): Für ein Helfer-Gerät mit Steuerrecht nach einem Abpfiff von Hand verlangt das Gherkin
- * „angeboten“, Engine und Datenbank lehnen das Fortsetzen durch einen Helfer heute ab (`NOT_ENDED_BY_CLOCK`);
- * diese Zeilen der Property stehen als `it.fails` bis PR-19.
+ * Seit Fortsetzen PR-5 (Befund C-HELFER-RUECKGAENGIG-NACH-HANDABPFIFF behoben): Engine und Datenbank nehmen das Fortsetzen
+ * durch ein Helfer-Gerät mit Steuerrecht auch nach einem Abpfiff von Hand an (@AP-015, 04.12.); die Zeile steht als normaler Test.
  */
 import { describe, expect, it } from 'vitest';
 import { initialState } from '../applyEvent';
@@ -146,8 +145,7 @@ describe('@AP-015 Property: angeboten ⇒ die Engine nimmt das Wiederöffnen (RE
     }
   });
 
-  // BEFUND (F-02, PR-19; Befund C-HELFER-RUECKGAENGIG-NACH-HANDABPFIFF): das Gherkin verlangt „angeboten“, die Engine lehnt REOPEN eines Helfers nach einem Abpfiff von Hand ab.
-  it.fails('@AP-015 Zeile „von Hand abgepfiffen, Helfer-Gerät mit Steuerrecht“: die Engine nimmt das Fortsetzen durch den Helfer an (rot bis PR-19, F-02, Befund C-HELFER-RUECKGAENGIG-NACH-HANDABPFIFF)', () => {
+  it('[Engine] @AP-015 Zeile 4: „von Hand abgepfiffen, Helfer-Gerät mit Steuerrecht“: die Engine nimmt das Fortsetzen durch den Helfer an', () => {
     const eine = lage({ sekunden: 20, ende: 'vonHand', rolle: 'steuerndesGeraet' });
     expect(abpfiffFortsetzenAngebot(eine).angeboten).toBe(true);
     expect(reopenAngenommen(eine, 'helper')).toBe(true);

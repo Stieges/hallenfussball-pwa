@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest';
 import { applyBatch, continueLog, type EventResult } from '../reduceMatch';
 import { initialState } from '../applyEvent';
 import type { EngineEvent, MatchContext, MatchState } from '../types';
-import { CONTINUE_WINDOW_MS, SERVER_CLOCK_TOLERANCE_MS } from '../handlers/reopen';
+import { CONTINUE_ARRIVAL_WINDOW_MS, SERVER_CLOCK_TOLERANCE_MS } from '../handlers/reopen';
 import { MATCH_START_UNDO_MS } from '../handlers/retract';
 
 interface FixtureDoc {
@@ -159,8 +159,8 @@ describe('@SL-109 Rückgängig nimmt die Korrektur der Uhr zurück, aber nie Pau
 });
 
 describe('@SL-074 / @SL-075 / @HE-042 Spiel fortsetzen', () => {
-  it('@SL-074 1 Minute nach dem Abpfiff fortgesetzt, Restzeit 0:40: Spiel läuft im zweiten Abschnitt bei 5:20 weiter, Stand 2:1', () => {
-    const l = lauf('62a-fortsetzen-helfer-1min.json');
+  it('[Engine] @SL-074 20 Sekunden nach dem Abpfiff fortgesetzt, Restzeit 0:40: Spiel läuft im zweiten Abschnitt bei 5:20 weiter, Stand 2:1', () => {
+    const l = lauf('62a-fortsetzen-helfer-20s.json');
     expect(ergebnisVon(l, 'REOPEN').status).toBe('accepted');
     expect(l.state.status).toBe('running');
     expect(l.state.section).toBe(2);
@@ -168,29 +168,32 @@ describe('@SL-074 / @SL-075 / @HE-042 Spiel fortsetzen', () => {
     expect([l.state.scores.teamA.regular, l.state.scores.teamB.regular]).toEqual([2, 1]);
   });
 
-  it('@SL-074 Grenze: genau 2 Minuten nach dem Abpfiff setzt das Gerät noch fort', () => {
-    expect(ergebnisVon(lauf('62b-fortsetzen-helfer-120s-grenze.json'), 'REOPEN').status).toBe('accepted');
+  it('[Engine] @SL-147 Grenze: genau 30 Sekunden nach dem Abpfiff setzt das Gerät noch fort (bis einschließlich 30 Sekunden)', () => {
+    expect(ergebnisVon(lauf('62b-fortsetzen-helfer-30s-grenze.json'), 'REOPEN').status).toBe('accepted');
   });
 
-  it.each([
-    { lage: 'seit dem Abpfiff sind mehr als 2 Minuten vergangen', datei: '62c-fortsetzen-helfer-121s.json', grund: 'CONTINUE_WINDOW_EXPIRED' },
-    { lage: 'Tom hat Spiel 11 schon einmal fortgesetzt, und es ist wieder von selbst beendet', datei: '62d-fortsetzen-helfer-zweites-mal.json', grund: 'ALREADY_CONTINUED' },
-  ])('@SL-075 $lage: Toms Gerät setzt nicht fort, wieder öffnen kann nur die Turnierleitung', ({ datei, grund }) => {
-    const l = lauf(datei);
+  it('[Engine] @SL-146 31 Sekunden nach dem Abpfiff: Toms Gerät setzt nicht fort, wieder öffnen kann nur die Turnierleitung', () => {
+    const l = lauf('62c-fortsetzen-helfer-31s.json');
     const helfer = l.results.filter((r) => r.status === 'rejected');
     expect(helfer).toHaveLength(1);
     expect(helfer[0].code).toBe('FORBIDDEN_ACTOR');
-    expect(helfer[0].detail).toEqual({ reason: grund });
+    expect(helfer[0].detail).toEqual({ reason: 'CONTINUE_WINDOW_EXPIRED' });
     const leitung = l.events.filter((e) => e.type === 'REOPEN' && e.actor === 'leitung').at(-1);
     expect(l.results.find((r) => r.id === leitung?.id)?.status).toBe('accepted');
     expect(l.state.status).toBe('running');
   });
 
-  it('@HE-042 Gegenstück: die Turnierleitung öffnet ohne Frist wieder (5 Minuten nach dem Abpfiff)', () => {
+  it('[Engine] @AP-015 Zusatz @SL-074 keine Grenze „nur einmal“: nach dem Fortsetzen wieder von selbst beendet, setzt Tom ein zweites Mal fort', () => {
+    const l = lauf('62d-fortsetzen-helfer-zweites-mal-angenommen.json');
+    expect(l.results.map((r) => r.status)).toEqual(['accepted', 'accepted', 'accepted', 'accepted', 'accepted']);
+    expect(l.state.status).toBe('running');
+  });
+
+  it('[Engine] @HE-042 Gegenstück: die Turnierleitung öffnet ohne Frist wieder (5 Minuten nach dem Abpfiff)', () => {
     expect(ergebnisVon(lauf('62e-wiedereroeffnen-leitung-300s.json'), 'REOPEN').status).toBe('accepted');
   });
 
-  it('@HE-042 Gegenbeispiel: nach einem Direkteintrag (kein Ende durch Ablauf) setzt der Helfer nicht fort', () => {
+  it('@HE-042 Gegenbeispiel: nach einem Direkteintrag (kein Abpfiff) setzt der Helfer nicht fort', () => {
     const r = ergebnisVon(lauf('62f-fortsetzen-helfer-nach-direkteintrag.json'), 'REOPEN');
     expect(r.code).toBe('FORBIDDEN_ACTOR');
     expect(r.detail).toEqual({ reason: 'NOT_ENDED_BY_CLOCK' });
@@ -206,30 +209,38 @@ describe('@SL-074 / @SL-075 / @HE-042 Spiel fortsetzen', () => {
   });
 });
 
-describe('@SL-146 Ohne Ende durch Ablauf setzt Toms Gerät das Spiel nicht fort (Fixrunde 1, W2/W4)', () => {
-  it('@SL-146 bei 3:00 von Hand abgepfiffen, Stand 2:1: lehnt die Datenbank ab, Spiel 11 bleibt beendet 2:1', () => {
+describe('@SL-146 / @AP-015 Nach einem Abpfiff von Hand setzt das steuernde Helfer-Gerät fort, bis einschließlich 30 Sekunden (Fortsetzen PR-5)', () => {
+  it('[Engine] @SL-074 Zusatz, Abpfiff von Hand, Helfer bei 20 s: bei 3:00 von Hand abgepfiffen, Stand 2:1, 20 Sekunden danach: das Spiel läuft mit der Restzeit von vorher weiter', () => {
+    const l = lauf('64e-fortsetzen-nach-abpfiff-von-hand-20s.json');
+    expect(ergebnisVon(l, 'REOPEN').status).toBe('accepted');
+    expect(l.state.status).toBe('running');
+    expect(l.state.clock.elapsedMs).toBe(180_000);
+    expect([l.state.scores.teamA.regular, l.state.scores.teamB.regular]).toEqual([2, 1]);
+  });
+
+  it('[Engine] @SL-146 Zeile 1: bei 3:00 von Hand abgepfiffen, Stand 2:1, die Meldung kommt 31 Sekunden danach an: abgelehnt, Spiel 11 bleibt beendet 2:1', () => {
     const l = lauf('64a-fortsetzen-nach-abpfiff-von-hand.json');
     const r = ergebnisVon(l, 'REOPEN');
     expect(r.code).toBe('FORBIDDEN_ACTOR');
-    expect(r.detail).toEqual({ reason: 'NOT_ENDED_BY_CLOCK' });
+    expect(r.detail).toEqual({ reason: 'CONTINUE_WINDOW_EXPIRED' });
     expect(l.state.status).toBe('finished');
     expect([l.state.scores.teamA.regular, l.state.scores.teamB.regular]).toEqual([2, 1]);
   });
 
-  it('@SL-146 bei 3:00 von Hand abgepfiffen: wieder öffnen kann Spiel 11 nur die Turnierleitung', () => {
+  it('[Engine] @HE-042 Gegenstück zu @SL-146: bei 3:00 von Hand abgepfiffen: wieder öffnen kann Spiel 11 die Turnierleitung', () => {
     const l = lauf('64d-wiedereroeffnen-leitung-nach-abpfiff-von-hand.json');
     expect(ergebnisVon(l, 'REOPEN').status).toBe('accepted');
     expect(l.state.status).toBe('running');
   });
 
-  it('@SL-146 Halbfinale 11 mit Ablauf bei 0:0 in der Pause vor der Verlängerung: lehnt die Datenbank ab, Spiel 11 bleibt in der Pause', () => {
+  it('[Engine] @SL-146 Zeile 4: Halbfinale 11 mit Ablauf bei 0:0 in der Pause vor der Verlängerung: lehnt ab, Spiel 11 bleibt in der Pause', () => {
     const l = lauf('64c-ko-gleichstand-kein-fortsetzen.json');
     expect(ergebnisVon(l, 'REOPEN').status).toBe('rejected');
     expect(l.state.status).toBe('section_break');
     expect(l.state.phase).toBe('overtime');
   });
 
-  it('@SL-146 Halbfinale 11 in der Pause vor der Verlängerung: das Spiel geht mit der Verlängerung weiter', () => {
+  it('@SL-146 Zeile 4 (Weg danach): Halbfinale 11 in der Pause vor der Verlängerung: das Spiel geht mit der Verlängerung weiter', () => {
     const l = lauf('64c-ko-gleichstand-kein-fortsetzen.json');
     expect(ergebnisVon(l, 'REOPEN').status).toBe('rejected');
     const anpfiff: EngineEvent = {
@@ -246,37 +257,35 @@ describe('@SL-146 Ohne Ende durch Ablauf setzt Toms Gerät das Spiel nicht fort 
   it.each([
     { lage: 'zwei Abschnitte, im 2. Abschnitt bei 7:00 von Hand abgepfiffen', datei: '65a-zwei-abschnitte-abpfiff-von-hand.json' },
     { lage: 'Verlängerung bei 1:40 von Hand abgepfiffen, Stand 2:1', datei: '65d-verlaengerung-abpfiff-von-hand.json' },
-  ])('@SL-146 $lage: lehnt die Datenbank ab, Spiel 11 bleibt beendet', ({ datei }) => {
-    const l = lauf(datei);
-    const r = ergebnisVon(l, 'REOPEN');
-    expect(r.code).toBe('FORBIDDEN_ACTOR');
-    expect(r.detail).toEqual({ reason: 'NOT_ENDED_BY_CLOCK' });
-    expect(l.state.status).toBe('finished');
-  });
-
-  it.each([
-    { lage: 'zwei Abschnitte, Ende durch Ablauf des 2. Abschnitts', datei: '65b-zwei-abschnitte-ende-durch-ablauf.json' },
-    { lage: 'Verlängerung endet durch Ablauf, Stand 2:1', datei: '65c-verlaengerung-ende-durch-ablauf.json' },
-  ])('@SL-074 $lage: Tom setzt 1 Minute nach dem Abpfiff fort', ({ datei }) => {
+  ])('[Engine] @AP-015 Zusatz @SL-074 $lage: Tom setzt 20 Sekunden danach fort, die Uhr läuft mit der Restzeit von vorher weiter', ({ datei }) => {
     const l = lauf(datei);
     expect(ergebnisVon(l, 'REOPEN').status).toBe('accepted');
     expect(l.state.status).toBe('running');
   });
 
-  it('@SL-074 Gegenstück: mit Ablauf der Spielzeit von selbst beendet, Tom setzt 1 Minute nach dem Abpfiff fort', () => {
+  it.each([
+    { lage: 'zwei Abschnitte, Ende durch Ablauf des 2. Abschnitts', datei: '65b-zwei-abschnitte-ende-durch-ablauf.json' },
+    { lage: 'Verlängerung endet durch Ablauf, Stand 2:1', datei: '65c-verlaengerung-ende-durch-ablauf.json' },
+  ])('@SL-074 $lage: Tom setzt 20 Sekunden nach dem Abpfiff fort', ({ datei }) => {
+    const l = lauf(datei);
+    expect(ergebnisVon(l, 'REOPEN').status).toBe('accepted');
+    expect(l.state.status).toBe('running');
+  });
+
+  it('@SL-074 Gegenstück: mit Ablauf der Spielzeit von selbst beendet, Tom setzt 20 Sekunden nach dem Abpfiff fort', () => {
     expect(ergebnisVon(lauf('64b-fortsetzen-nach-ablauf.json'), 'REOPEN').status).toBe('accepted');
   });
 });
 
 describe('@SL-147 Frist an der Uhr der Datenbank (Fixrunde 1, W1) – Verhalten im Schreibweg-Harness', () => {
-  it('@SL-147:teil 2-Minuten-Frist, 30-s-Anpfiff-Frist und 10 Minuten Nachsende-Spielraum stehen gleich in TS und SQL', () => {
+  it('@SL-147:teil 2-Minuten-Ankunftsfenster, 30-s-Anpfiff-Frist und 10 Minuten Nachsende-Spielraum stehen gleich in TS und SQL', () => {
     const sql = fs.readFileSync(
       path.join(__dirname, '..', '..', '..', '..', 'supabase', 'migrations', '20261028_001_transitions_za3.sql'),
       'utf-8',
     );
     expect(SERVER_CLOCK_TOLERANCE_MS).toBe(10 * 60_000);
     expect(sql).toContain(`c_server_clock_tolerance_ms constant bigint := ${SERVER_CLOCK_TOLERANCE_MS};`);
-    expect(sql).toContain(`c_continue_window_ms constant bigint := ${CONTINUE_WINDOW_MS};`);
+    expect(sql).toContain(`c_continue_window_ms constant bigint := ${CONTINUE_ARRIVAL_WINDOW_MS};`);
     expect(sql).toContain(`c_match_start_undo_ms constant bigint := ${MATCH_START_UNDO_MS};`);
   });
 });

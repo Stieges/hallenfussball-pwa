@@ -1,15 +1,15 @@
 {
-  "title": "@SL-074 Von selbst beendet bei 2:1, 1 Minute nach dem Abpfiff fortgesetzt mit Restzeit 0:40 -> Spielzeit 5:20 im zweiten Abschnitt",
-  "szenario": "@SL-074 Ein zu früh von selbst beendetes Spiel setzt Tom einmal fort",
+  "title": "@AP-015 Zusatz @SL-074 von Hand abgepfiffen, fortgesetzt, erneut von Hand abgepfiffen: Tom setzt ein zweites Mal fort (keine Grenze „nur einmal“), Stand 2:1",
+  "szenario": "@AP-015 Nach einem Abpfiff von Hand läuft das Spiel mit der Restzeit von vorher weiter; @SL-074",
   "ctx": {
-    "matchId": "match-0000062a",
+    "matchId": "match-0000064f",
     "teamAId": "teamA",
     "teamBId": "teamB"
   },
   "mode": "log",
   "events": [
     {
-      "id": "0000062a-0000-4000-8000-000000000001",
+      "id": "0000064f-0000-4000-8000-000000000001",
       "type": "MATCH_START",
       "actor": "helper",
       "at": 1000,
@@ -17,8 +17,8 @@
       "clockMs": null,
       "payload": {
         "rules": {
-          "sections": 2,
-          "sectionSeconds": 360,
+          "sections": 1,
+          "sectionSeconds": 600,
           "breakSeconds": 60,
           "knockout": false,
           "tiebreak": null,
@@ -31,7 +31,7 @@
       "actorUser": "helper"
     },
     {
-      "id": "0000062a-0000-4000-8000-000000000002",
+      "id": "0000064f-0000-4000-8000-000000000002",
       "type": "GOAL",
       "actor": "helper",
       "at": 61000,
@@ -42,7 +42,7 @@
       "actorUser": "helper"
     },
     {
-      "id": "0000062a-0000-4000-8000-000000000003",
+      "id": "0000064f-0000-4000-8000-000000000003",
       "type": "GOAL",
       "actor": "helper",
       "at": 121000,
@@ -53,53 +53,53 @@
       "actorUser": "helper"
     },
     {
-      "id": "0000062a-0000-4000-8000-000000000004",
+      "id": "0000064f-0000-4000-8000-000000000004",
       "type": "GOAL",
       "actor": "helper",
-      "at": 181000,
+      "at": 151000,
       "section": 1,
-      "clockMs": 180000,
+      "clockMs": 150000,
       "teamId": "teamB",
       "payload": {},
       "actorUser": "helper"
     },
     {
-      "id": "0000062a-0000-4000-8000-000000000005",
-      "type": "SECTION_END",
-      "actor": "helper",
-      "at": 361000,
-      "section": 1,
-      "clockMs": 360000,
-      "payload": {},
-      "actorUser": "helper"
-    },
-    {
-      "id": "0000062a-0000-4000-8000-000000000006",
-      "type": "SECTION_START",
-      "actor": "helper",
-      "at": 421000,
-      "section": 2,
-      "clockMs": 360000,
-      "payload": {},
-      "actorUser": "helper"
-    },
-    {
-      "id": "0000062a-0000-4000-8000-000000000007",
+      "id": "0000064f-0000-4000-8000-000000000005",
       "type": "MATCH_END",
       "actor": "helper",
-      "at": 721000,
-      "section": 2,
-      "clockMs": 720000,
+      "at": 181000,
+      "section": 1,
+      "clockMs": 180000,
       "payload": {},
       "actorUser": "helper"
     },
     {
-      "id": "0000062a-0000-4000-8000-000000000008",
+      "id": "0000064f-0000-4000-8000-000000000006",
       "type": "REOPEN",
       "actor": "helper",
-      "at": 781000,
-      "section": 2,
-      "clockMs": 680000,
+      "at": 201000,
+      "section": 1,
+      "clockMs": 180000,
+      "payload": {},
+      "actorUser": "helper"
+    },
+    {
+      "id": "0000064f-0000-4000-8000-000000000007",
+      "type": "MATCH_END",
+      "actor": "helper",
+      "at": 261000,
+      "section": 1,
+      "clockMs": 240000,
+      "payload": {},
+      "actorUser": "helper"
+    },
+    {
+      "id": "0000064f-0000-4000-8000-000000000008",
+      "type": "REOPEN",
+      "actor": "helper",
+      "at": 281000,
+      "section": 1,
+      "clockMs": 240000,
       "payload": {},
       "actorUser": "helper"
     }
@@ -107,46 +107,46 @@
   "expect": {
     "results": [
       {
-        "id": "0000062a-0000-4000-8000-000000000001",
+        "id": "0000064f-0000-4000-8000-000000000001",
         "status": "accepted"
       },
       {
-        "id": "0000062a-0000-4000-8000-000000000002",
+        "id": "0000064f-0000-4000-8000-000000000002",
         "status": "accepted"
       },
       {
-        "id": "0000062a-0000-4000-8000-000000000003",
+        "id": "0000064f-0000-4000-8000-000000000003",
         "status": "accepted"
       },
       {
-        "id": "0000062a-0000-4000-8000-000000000004",
+        "id": "0000064f-0000-4000-8000-000000000004",
         "status": "accepted"
       },
       {
-        "id": "0000062a-0000-4000-8000-000000000005",
+        "id": "0000064f-0000-4000-8000-000000000005",
         "status": "accepted"
       },
       {
-        "id": "0000062a-0000-4000-8000-000000000006",
+        "id": "0000064f-0000-4000-8000-000000000006",
         "status": "accepted"
       },
       {
-        "id": "0000062a-0000-4000-8000-000000000007",
+        "id": "0000064f-0000-4000-8000-000000000007",
         "status": "accepted"
       },
       {
-        "id": "0000062a-0000-4000-8000-000000000008",
+        "id": "0000064f-0000-4000-8000-000000000008",
         "status": "accepted"
       }
     ],
     "serverState": {
       "status": "running",
       "phase": "regular",
-      "section": 2,
+      "section": 1,
       "clock": {
         "running": true,
-        "elapsedMs": 680000,
-        "anchorAt": 781000
+        "elapsedMs": 240000,
+        "anchorAt": 281000
       },
       "scores": {
         "teamA": {
@@ -165,7 +165,7 @@
         "teamB": 1
       },
       "shootoutKicks": [],
-      "lastScoreEventId": "0000062a-0000-4000-8000-000000000004",
+      "lastScoreEventId": "0000064f-0000-4000-8000-000000000004",
       "decidedBy": null,
       "finishedAt": null
     }

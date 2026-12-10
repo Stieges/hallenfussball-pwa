@@ -1,5 +1,5 @@
 {
-  "title": "Ende durch Ablauf (Uhr 10:00 bei Abschnitt 10:00): Helfer setzt 1 Minute danach fort",
+  "title": "Ende durch Ablauf (Uhr 10:00 bei Abschnitt 10:00): Helfer setzt 20 Sekunden danach fort",
   "szenario": "@SL-074 Ein zu früh von selbst beendetes Spiel setzt Tom einmal fort",
   "ctx": {
     "matchId": "match-0000064b",
@@ -44,7 +44,7 @@
       "id": "0000064b-0000-4000-8000-000000000003",
       "type": "REOPEN",
       "actor": "helper",
-      "at": 661000,
+      "at": 621000,
       "section": 1,
       "clockMs": 590000,
       "payload": {},
@@ -73,7 +73,7 @@
       "clock": {
         "running": true,
         "elapsedMs": 590000,
-        "anchorAt": 661000
+        "anchorAt": 621000
       },
       "scores": {
         "teamA": {

@@ -1,15 +1,15 @@
 {
-  "title": "@SL-075 Mehr als 2 Minuten nach dem Abpfiff: Helfer setzt nicht fort, die Turnierleitung öffnet wieder",
-  "szenario": "@SL-075 Nach dem Bestätigen, nach 2 Minuten oder ein zweites Mal setzt Toms Gerät das Spiel nicht fort",
+  "title": "@SL-147 Helfer tippt 30,1 Sekunden nach dem Abpfiff „Spiel fortsetzen“: abgelehnt, Spiel bleibt beendet",
+  "szenario": "@SL-147 Die Datenbank misst die Frist für „Spiel fortsetzen“ an der Tippzeit: bis einschließlich 30 Sekunden",
   "ctx": {
-    "matchId": "match-0000062c",
+    "matchId": "match-0000062h",
     "teamAId": "teamA",
     "teamBId": "teamB"
   },
   "mode": "log",
   "events": [
     {
-      "id": "0000062c-0000-4000-8000-000000000001",
+      "id": "0000062h-0000-4000-8000-000000000001",
       "type": "MATCH_START",
       "actor": "helper",
       "at": 1000,
@@ -31,7 +31,7 @@
       "actorUser": "helper"
     },
     {
-      "id": "0000062c-0000-4000-8000-000000000002",
+      "id": "0000062h-0000-4000-8000-000000000002",
       "type": "MATCH_END",
       "actor": "helper",
       "at": 601000,
@@ -41,57 +41,43 @@
       "actorUser": "helper"
     },
     {
-      "id": "0000062c-0000-4000-8000-000000000003",
+      "id": "0000062h-0000-4000-8000-000000000003",
       "type": "REOPEN",
       "actor": "helper",
-      "at": 722000,
+      "at": 631100,
       "section": 1,
       "clockMs": 590000,
       "payload": {},
       "actorUser": "helper"
-    },
-    {
-      "id": "0000062c-0000-4000-8000-000000000004",
-      "type": "REOPEN",
-      "actor": "leitung",
-      "at": 723000,
-      "section": 1,
-      "clockMs": 590000,
-      "payload": {},
-      "actorUser": "owner"
     }
   ],
   "expect": {
     "results": [
       {
-        "id": "0000062c-0000-4000-8000-000000000001",
+        "id": "0000062h-0000-4000-8000-000000000001",
         "status": "accepted"
       },
       {
-        "id": "0000062c-0000-4000-8000-000000000002",
+        "id": "0000062h-0000-4000-8000-000000000002",
         "status": "accepted"
       },
       {
-        "id": "0000062c-0000-4000-8000-000000000003",
+        "id": "0000062h-0000-4000-8000-000000000003",
         "status": "rejected",
         "code": "FORBIDDEN_ACTOR",
         "detail": {
           "reason": "CONTINUE_WINDOW_EXPIRED"
         }
-      },
-      {
-        "id": "0000062c-0000-4000-8000-000000000004",
-        "status": "accepted"
       }
     ],
     "serverState": {
-      "status": "running",
+      "status": "finished",
       "phase": "regular",
       "section": 1,
       "clock": {
-        "running": true,
-        "elapsedMs": 590000,
-        "anchorAt": 723000
+        "running": false,
+        "elapsedMs": 600000,
+        "anchorAt": null
       },
       "scores": {
         "teamA": {
@@ -111,8 +97,8 @@
       },
       "shootoutKicks": [],
       "lastScoreEventId": null,
-      "decidedBy": null,
-      "finishedAt": null
+      "decidedBy": "regular",
+      "finishedAt": 601000
     }
   }
 }

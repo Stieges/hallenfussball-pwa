@@ -3,7 +3,7 @@
  * Migration ↔ TS. Den Szenario-Beweis gegen echtes Postgres führen scripts/fortsetzen-spaet-check.sh,
  * scripts/append-match-events-check.sh (Abschnitt 9g) und scripts/rls-matrix.d/spur-zz-fortsetzen-spaet.sh; dieser Wächter hält fest:
  *  - append_match_events = Fassung 20261117_005 + NUR hinzugefügte Zeilen; Basisdatei unverändert (SHA-256),
- *  - die Fristen am Server = die Konstanten der Engine (CONTINUE_WINDOW_MS, SERVER_CLOCK_TOLERANCE_MS),
+ *  - die Fristen am Server = die Konstanten der Engine (CONTINUE_ARRIVAL_WINDOW_MS, SERVER_CLOCK_TOLERANCE_MS),
  *  - Rückweg = Funktionstext aus 20261117_005 wörtlich,
  *  - Rechte-Assertion, Drift-Check-Zuordnung; seit dem Einspielen (31.10.) steht die Migration nicht mehr in PENDING-LIVE.
  */
@@ -11,7 +11,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, it, expect } from 'vitest';
-import { CONTINUE_WINDOW_MS, SERVER_CLOCK_TOLERANCE_MS } from '../../core/match/handlers/reopen';
+import { CONTINUE_ARRIVAL_WINDOW_MS, SERVER_CLOCK_TOLERANCE_MS } from '../../core/match/handlers/reopen';
 import { functionBlock, latestBefore, lineDiff, readMigration } from './migrationFunctionDiff';
 
 const ROOT = resolve(__dirname, '../../..');
@@ -54,7 +54,7 @@ describe('20261118_009: Diff-Wächter', () => {
 describe('20261118_009: Zwillinge Migration ↔ TS', () => {
   it('Fristen am Server = Engine-Konstanten (2 Minuten, 10 Minuten Nachsende-Spielraum)', () => {
     const body = functionBlock(migration, FN).join('\n');
-    expect(body).toContain(`c_continue_window_ms constant bigint := ${CONTINUE_WINDOW_MS};`);
+    expect(body).toContain(`c_continue_window_ms constant bigint := ${CONTINUE_ARRIVAL_WINDOW_MS};`);
     expect(body).toContain(`c_server_clock_tolerance_ms constant bigint := ${SERVER_CLOCK_TOLERANCE_MS};`);
   });
 });
