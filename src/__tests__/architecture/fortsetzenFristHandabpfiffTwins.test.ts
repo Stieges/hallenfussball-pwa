@@ -126,11 +126,10 @@ describe('20261210_001: Drift-Check (Rechte-Assertion, PENDING-LIVE)', () => {
     expect(block).toContain("has_function_privilege('anon', p.oid, 'EXECUTE')");
   });
 
-  it('PENDING-LIVE: genau eine Zeile für diese Datei, Frist und commit-vorher im Format; kein Eintrag für eine eingespielte Datei', () => {
+  it('PENDING-LIVE: genau eine Zeile für diese Datei (fremde Zeilen anderer Migrationen sind erlaubt), Frist und commit-vorher im Format', () => {
     const lines = pending.split('\n').map((l) => l.replace(/#.*/, '').trim()).filter(Boolean);
     const meine = lines.filter((l) => l.startsWith(`${MIGRATION_NAME} `));
     expect(meine).toHaveLength(1);
     expect(meine[0]).toMatch(/^\S+ 20\d{2}-\d{2}-\d{2} [0-9a-f]{40}$/);
-    expect(lines).toHaveLength(1);
   });
 });

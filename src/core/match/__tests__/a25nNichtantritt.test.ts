@@ -233,7 +233,7 @@ describe('@SL-074 @SL-075 „Spiel fortsetzen“ nach zurückgenommener Wertung 
     expect(toServerState(state)).toMatchObject({ status: 'running', clock: { elapsedMs: 560000, running: true } });
   });
 
-  it('[Engine] @AP-015 Zusatz @SL-074 keine Grenze „nur einmal“: ein zweites Mal setzt Tom fort, das Spiel läuft wieder', () => {
+  it('Wächter ohne Zeilenkennung (Hauptfall in za3Uebergaenge) keine Grenze „nur einmal“: nach Rücknahme der Wertung setzt Tom ein zweites Mal fort, das Spiel läuft wieder', () => {
     const log = gespieltNachRuecknahme();
     const weiter = fortsetzen(log[3], 40_000);
     const wiederEnde = { ...ev('MATCH_END', {}, { actor: 'helper', section: 1, clockMs: 600000 }), at: weiter.at + 40_000 };

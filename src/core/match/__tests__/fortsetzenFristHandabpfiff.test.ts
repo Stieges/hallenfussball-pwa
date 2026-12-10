@@ -10,7 +10,6 @@ import { describe, expect, it } from 'vitest';
 import { continueLog } from '../reduceMatch';
 import { initialState } from '../applyEvent';
 import type { EngineEvent, MatchContext } from '../types';
-import { CONTINUE_ARRIVAL_WINDOW_MS, CONTINUE_WINDOW_MS } from '../handlers/reopen';
 
 interface FixtureDoc { ctx: MatchContext; events: EngineEvent[] }
 
@@ -28,22 +27,17 @@ describe('Fortsetzen PR-5 [Engine]: Frist 30 Sekunden an der Tippzeit', () => {
     expect(l.state.status).toBe('running');
   });
 
-  it('[Engine] @SL-147 Zeile 3 (Gegenstück zur Gerätezeit): die Rechenfunktion nimmt nur Tippzeiten bis 30 Sekunden an – die Serverprüfung gegen die eigene Uhr steht in append_match_events', () => {
-    expect(CONTINUE_WINDOW_MS).toBe(30_000);
-    expect(CONTINUE_ARRIVAL_WINDOW_MS).toBe(120_000);
-  });
-
-  it('[Engine] @SL-147 Grenze: 29,9 Sekunden nach dem Abpfiff getippt (Zustellung 400 ms ändert an der Tippzeit nichts): angenommen', () => {
+  it('[Engine] Grenzfall (ohne Beispielzeile, @SL-147): 29,9 Sekunden nach dem Abpfiff getippt (Zustellung 400 ms ändert an der Tippzeit nichts): angenommen', () => {
     const l = lauf('62g-fortsetzen-helfer-29s900.json');
     expect(l.reopens[0].status).toBe('accepted');
     expect(l.state.status).toBe('running');
   });
 
-  it('[Engine] @SL-147 Grenze: genau 30 Sekunden nach dem Abpfiff getippt: angenommen (bis einschließlich 30 Sekunden)', () => {
+  it('Wächter ohne Zeilenkennung (Hauptfall @SL-147 in za3Uebergaenge): genau 30 Sekunden nach dem Abpfiff getippt: angenommen', () => {
     expect(lauf('62b-fortsetzen-helfer-30s-grenze.json').reopens[0].status).toBe('accepted');
   });
 
-  it('[Engine] @SL-147 Grenze: 30,1 Sekunden nach dem Abpfiff getippt: abgelehnt, Spiel bleibt beendet', () => {
+  it('[Engine] Grenzfall (ohne Beispielzeile, @SL-147): 30,1 Sekunden nach dem Abpfiff getippt: abgelehnt, Spiel bleibt beendet', () => {
     const l = lauf('62h-fortsetzen-helfer-30s100.json');
     expect(l.reopens[0]).toMatchObject({ status: 'rejected', code: 'FORBIDDEN_ACTOR', detail: { reason: 'CONTINUE_WINDOW_EXPIRED' } });
     expect(l.state.status).toBe('finished');
@@ -51,14 +45,14 @@ describe('Fortsetzen PR-5 [Engine]: Frist 30 Sekunden an der Tippzeit', () => {
 });
 
 describe('Fortsetzen PR-5 [Engine]: nach einem Abpfiff von Hand, so oft wie nötig', () => {
-  it('[Engine] @AP-015 Zeile 1 (Zusatz @SL-074): von Hand bei 3:00 abgepfiffen, 20 Sekunden danach: läuft mit der Restzeit von vorher weiter, Stand 2:1', () => {
+  it('Wächter ohne Zeilenkennung (Hauptfall @AP-015 Z. 1 in za3Uebergaenge): von Hand bei 3:00 abgepfiffen, 20 Sekunden danach: läuft mit der Restzeit von vorher weiter, Stand 2:1', () => {
     const l = lauf('64e-fortsetzen-nach-abpfiff-von-hand-20s.json');
     expect(l.reopens[0].status).toBe('accepted');
     expect(l.state.clock.elapsedMs).toBe(180_000);
     expect([l.state.scores.teamA.regular, l.state.scores.teamB.regular]).toEqual([2, 1]);
   });
 
-  it('[Engine] @AP-015 Zeile 4 (Zusatz @SL-074): das Helfer-Gerät mit Steuerrecht setzt nach Hand-Abpfiff auch ein zweites Mal fort', () => {
+  it('[Engine] @AP-015 Zeile 4: das Helfer-Gerät mit Steuerrecht setzt nach Hand-Abpfiff auch ein zweites Mal fort', () => {
     const l = lauf('64f-fortsetzen-zweimal-nach-abpfiff-von-hand.json');
     expect(l.reopens.map((r) => r.status)).toEqual(['accepted', 'accepted']);
     expect(l.state.status).toBe('running');
