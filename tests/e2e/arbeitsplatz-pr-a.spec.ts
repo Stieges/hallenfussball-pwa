@@ -1,5 +1,5 @@
 /**
- * Arbeitsplatz, erste sichtbare Scheibe (PR-A, nur ansehen): @AB-001, @AB-004, @AB-030, @AB-039, @AB-040, @AB-051, @AB-064, @AB-066, @AB-069, @AB-070.
+ * Arbeitsplatz, erste sichtbare Scheibe (PR-A, nur ansehen; PR-B: Seitenleisten einklappen, „Vollbild“): @AB-001, @AB-004, @AB-030, @AB-039, @AB-040, @AB-051, @AB-064, @AB-066,  @AB-069, @AB-070; PR-B: @AB-002 Zeilen 5 und 6, @AB-010, @AB-012, @AB-013, @AB-031.
  * Gemessen an der echten Seite `/#/tournament/<id>/turniertag` (lokaler Stand, Saaten `arbeitsplatz-*`, keine Produktion). Nur Profil `desktop` (setzt das Fenster selbst).
  */
 import { test, expect } from '@playwright/test';
@@ -173,4 +173,100 @@ test('@AB-066 Zeile 5 [E2E] zählt die heutige Ansicht in Tab 2 ein Tor, zeigt d
   await expect(page.getByTestId('scoreboard-box-links')).toHaveText('3', { timeout: 15_000 });
 });
 
-test.fixme('@AB-002 Zeile 5 und 6: 768 × 540 und 844 × 390 zeigen den Laptop-Aufbau mit eingeklappten Leisten (PR-B)', () => { /* folgt mit PR-B */ });
+
+// ---- PR-B: Seitenleisten einklappen und „Vollbild“ (@AB-002 Zeilen 5 und 6, @AB-010, @AB-012, @AB-013, @AB-031) ----
+const SAAT = 'arbeitsplatz-zwei-felder';
+const breiteVon = async (page: import('@playwright/test').Page, id: string): Promise<number> => (await page.getByTestId(id).boundingBox())?.width ?? 0;
+
+for (const [zeile, name, breite, hoehe] of [['Zeile 5', 'Tablet quer 768 × 540', 768, 540], ['Zeile 6', 'Handy quer 844 × 390', 844, 390]] as const) {
+  test(`@AB-002 ${zeile} [E2E] ${name}: Laptop-Aufbau, beide Seitenleisten zunächst eingeklappt, die Tafel steht in der Mitte`, async ({ page }) => {
+    await oeffne(page, SAAT, 1, breite, hoehe);
+    await expect(page.getByTestId('scoreboard')).toBeVisible();
+    await expect(page.getByTestId('arbeitsplatz-links')).toHaveAttribute('data-offen', 'false');
+    await expect(page.getByTestId('arbeitsplatz-rechts')).toHaveAttribute('data-offen', 'false');
+    await expect(page.getByTestId('phasenleiste')).toHaveCount(0);
+    await expect(page.getByTestId('arbeitsplatz-hinweis-fenster')).toHaveCount(0);
+    expect(await breiteVon(page, 'arbeitsplatz-mitte')).toBeGreaterThanOrEqual(480);
+  });
+}
+
+for (const [zeile, fenster, breite, hoehe, offen] of [
+  ['Zeile 1', '1440 × 900', 1440, 900, true], ['Zeile 2', '1024 × 768', 1024, 768, true],
+  ['Zeile 3', '768 × 540 quer', 768, 540, false], ['Zeile 4', '1200 × 560', 1200, 560, false],
+] as const) {
+  test(`@AB-013 ${zeile} [E2E] ${fenster}: beide Seitenleisten starten ${offen ? 'offen' : 'eingeklappt'}`, async ({ page }) => {
+    await oeffne(page, SAAT, 1, breite, hoehe);
+    await expect(page.getByTestId('scoreboard')).toBeVisible();
+    await expect(page.getByTestId('arbeitsplatz-links')).toHaveAttribute('data-offen', String(offen));
+    await expect(page.getByTestId('arbeitsplatz-rechts')).toHaveAttribute('data-offen', String(offen));
+  });
+}
+
+test('@AB-013 Schritt 4 [E2E] eine aufgeklappte Seitenleiste bleibt offen, auch nach dem Neuladen', async ({ page }) => {
+  await oeffne(page, SAAT, 1, 768, 540);
+  await page.getByTestId('arbeitsplatz-links-aufklapper').click();
+  await expect(page.getByTestId('phasenleiste')).toBeVisible();
+  await neuLaden(page);
+  await expect(page.getByTestId('phasenleiste')).toBeVisible();
+  await expect(page.getByTestId('arbeitsplatz-rechts')).toHaveAttribute('data-offen', 'false');
+});
+
+test('@AB-010 Schritt 2 [E2E] linke Seitenleiste einklappen: schmale Leiste mit acht Symbolen (Namen für Bildschirmleser, Tippfläche ≥ 44 px), die Mitte wird breiter', async ({ page }) => {
+  await oeffne(page, SAAT, 1, 1440, 900);
+  await expect(page.getByTestId('scoreboard')).toBeVisible();
+  const vorher = await breiteVon(page, 'arbeitsplatz-mitte');
+  await page.getByTestId('arbeitsplatz-links-aufklapper').click();
+  await expect(page.getByTestId('phasenleiste')).toHaveCount(0);
+  const eintraege = page.getByTestId('schmale-leiste').getByRole('listitem');
+  await expect(eintraege).toHaveCount(8);
+  for (const e of await eintraege.all()) {
+    const flaeche = await e.locator('a, span[data-testid]').first().boundingBox();
+    expect(flaeche?.width ?? 0).toBeGreaterThanOrEqual(44);
+    expect(flaeche?.height ?? 0).toBeGreaterThanOrEqual(44);
+  }
+  await expect(page.getByRole('link', { name: 'Helfer' })).toBeVisible();
+  expect(await breiteVon(page, 'arbeitsplatz-mitte')).toBeGreaterThan(vorher);
+});
+
+test('@AB-012 [E2E] „Vollbild“ klappt beide weg, Neuladen behält es, ein anderes Gerät bleibt unberührt, der zweite Tipp klappt beide auf', async ({ page, browser }) => {
+  await oeffne(page, SAAT, 1, 1440, 900);
+  await expect(page.getByTestId('scoreboard')).toBeVisible();
+  const vorher = await breiteVon(page, 'arbeitsplatz-mitte');
+  await page.getByTestId('arbeitsplatz-vollbild').click();
+  await expect(page.getByTestId('arbeitsplatz-links')).toHaveAttribute('data-offen', 'false');
+  await expect(page.getByTestId('arbeitsplatz-rechts')).toHaveAttribute('data-offen', 'false');
+  expect(await breiteVon(page, 'arbeitsplatz-mitte')).toBeGreaterThan(vorher);
+  await neuLaden(page);
+  await expect(page.getByTestId('arbeitsplatz-links')).toHaveAttribute('data-offen', 'false');
+  await expect(page.getByTestId('arbeitsplatz-rechts')).toHaveAttribute('data-offen', 'false');
+  // anderes Gerät = frischer Browserkontext ohne gemerkten Zustand
+  const anderes = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const seite = await anderes.newPage();
+  await installiereSaat(anderes, leseSaat(SAAT));
+  await seite.goto(`/#/tournament/${SAAT}/turniertag?f=1`);
+  await expect(seite.getByTestId('arbeitsplatz-links')).toHaveAttribute('data-offen', 'true');
+  await anderes.close();
+  await page.getByTestId('arbeitsplatz-vollbild').click();
+  await expect(page.getByTestId('arbeitsplatz-links')).toHaveAttribute('data-offen', 'true');
+  await expect(page.getByTestId('arbeitsplatz-rechts')).toHaveAttribute('data-offen', 'true');
+});
+
+test('@AB-031 Schritt 2 [E2E] eingeklappte Seitenleisten stehen nicht in der Adresse', async ({ page }) => {
+  await oeffne(page, SAAT, 1, 1440, 900);
+  await expect(page.getByTestId('scoreboard')).toBeVisible();
+  const vorher = page.url();
+  await page.getByTestId('arbeitsplatz-rechts-aufklapper').click();
+  await page.getByTestId('arbeitsplatz-vollbild').click();
+  expect(page.url()).toBe(vorher);
+});
+
+test('Zusatz (ohne Kennung) [E2E] Tastatur: Enter klappt ein, der Fokus bleibt auf dem Knopf, nichts in der eingeklappten Leiste ist vor ihm per Tab erreichbar', async ({ page }) => {
+  await oeffne(page, SAAT, 1, 1440, 900);
+  await expect(page.getByTestId('scoreboard')).toBeVisible();
+  const knopf = page.getByTestId('arbeitsplatz-links-aufklapper');
+  await knopf.focus();
+  await page.keyboard.press('Enter');
+  await expect(knopf).toBeFocused();
+  await expect(knopf).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('[inert]')).toHaveCount(0);
+});

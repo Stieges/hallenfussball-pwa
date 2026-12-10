@@ -5,7 +5,8 @@
   },
   "rahmen": {
     "phasen": "Phasen des Turniers",
-    "mitte": "Arbeitsplatz"
+    "mitte": "Arbeitsplatz",
+    "rechts": "Seitenleiste rechts"
   },
   "phasen": {
     "zusatzHeutige": "in der heutigen Ansicht",
@@ -108,5 +109,11 @@
     "titel": "Dieses Turnier liegt auf einem anderen Gerät",
     "text": "Dieses Gerät kennt das Turnier nicht und hat gerade kein Netz. Öffne es auf einem Gerät, das es kennt, oder verbinde dich mit dem Netz.",
     "taste": "Zur Startseite"
+  },
+  "rechts": {
+    "folgt": "Die Reiter folgen."
+  },
+  "vollbild": {
+    "taste": "Vollbild"
   }
 }
