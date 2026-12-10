@@ -131,13 +131,19 @@ describe('@AB-012 „Vollbild“ klappt beide Seitenleisten weg und wieder auf [
     expect(rechts()).toHaveAttribute('data-offen', 'true');
     expect(screen.getByTestId('arbeitsplatz-vollbild')).toHaveAttribute('aria-pressed', 'false');
   });
+});
 
-  it('@AB-013 Schritt 4 [UI] eine aufgeklappte Seitenleiste bleibt offen, solange Olli sie nicht wieder einklappt', async () => {
-    zeige(beideZu);
+describe('@AB-013 Eine aufgeklappte Seitenleiste bleibt offen, bis Olli sie einklappt [UI]', () => {
+  it('@AB-013 Schritt 4 [UI] klappt Olli eine Seitenleiste auf, bleibt sie offen (auch nach dem Neuladen), bis er sie wieder einklappt', async () => {
+    const erste = zeige(beideZu);
     await userEvent.click(screen.getByTestId('arbeitsplatz-links-aufklapper'));
     expect(links()).toHaveAttribute('data-offen', 'true');
+    erste.unmount();
+    zeige(beideZu);
     expect(links()).toHaveAttribute('data-offen', 'true');
     expect(rechts()).toHaveAttribute('data-offen', 'false');
+    await userEvent.click(screen.getByTestId('arbeitsplatz-links-aufklapper'));
+    expect(links()).toHaveAttribute('data-offen', 'false');
   });
 });
 
