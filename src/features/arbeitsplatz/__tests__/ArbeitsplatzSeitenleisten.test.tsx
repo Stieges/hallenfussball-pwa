@@ -4,7 +4,7 @@
  * Fokus bleibt auf dem Knopf, kein `inert`, Tippflächen mindestens 44 Bildpunkte, Bedienung mit Enter und Leertaste.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import type { ReactElement } from 'react';
@@ -13,6 +13,7 @@ import { initRealDeI18n } from '../../../test/realDeI18n';
 import type { GeneratedSchedule } from '../../../core/generators';
 import type { SpielAnsicht } from '../hooks/useArbeitsplatzSpiel';
 import { ArbeitsplatzLaptop } from '../ArbeitsplatzLaptop';
+import { ArbeitsplatzAnsicht } from '../ArbeitsplatzAnsicht';
 
 vi.unmock('i18next');
 vi.unmock('react-i18next');
@@ -144,6 +145,32 @@ describe('@AB-013 Eine aufgeklappte Seitenleiste bleibt offen, bis Olli sie eink
     expect(rechts()).toHaveAttribute('data-offen', 'false');
     await userEvent.click(screen.getByTestId('arbeitsplatz-links-aufklapper'));
     expect(links()).toHaveAttribute('data-offen', 'false');
+  });
+});
+
+function setzeFenster(breite: number, hoehe: number): void {
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: breite });
+  Object.defineProperty(window, 'innerHeight', { configurable: true, value: hoehe });
+  act(() => { window.dispatchEvent(new Event('resize')); });
+}
+
+describe('@AB-013 Der Start der Seitenleisten bleibt stehen, bis Olli tippt [UI]', () => {
+  it.each([
+    ['Zeile 1', '1440 × 900, dann 1024 × 500', 'true', [1440, 900], [1024, 500]],
+    ['Zeile 2', '1024 × 768, dann 1024 × 400', 'true', [1024, 768], [1024, 400]],
+    ['Zeile 3', '768 × 540 quer, dann 1440 × 900', 'false', [768, 540], [1440, 900]],
+    ['Zeile 4', '1200 × 560, dann 1440 × 900', 'false', [1200, 560], [1440, 900]],
+  ] as const)('@AB-013 %s Schritt 3 [UI] %s ohne Tipp: beide Seitenleisten bleiben, wie sie gestartet sind (offen = %s)', (_zeile, _fenster, offen, start, danach) => {
+    setzeFenster(start[0], start[1]);
+    render(
+      <MemoryRouter initialEntries={['/tournament/t1/turniertag?f=1']}>
+        <ArbeitsplatzAnsicht tournament={turnier} schedule={spielplan} turnierZustand="laeuft" />
+      </MemoryRouter>,
+    );
+    expect(links()).toHaveAttribute('data-offen', offen);
+    setzeFenster(danach[0], danach[1]);
+    expect(links()).toHaveAttribute('data-offen', offen);
+    expect(rechts()).toHaveAttribute('data-offen', offen);
   });
 });
 

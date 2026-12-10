@@ -1,9 +1,10 @@
 /**
  * useSeitenleistenZustand – Zustand der Seitenleisten je Gerät (@AB-012, @AB-013).
  * Je Gerät (nicht je Turnier, nicht in der Adresse, @AB-031), im `localStorage`; ohne Gedächtnis gilt der Start nach Fenstergröße.
+ * Der Start nach Fenstergröße wird beim Öffnen festgehalten: Ändert Olli die Fenstergröße ohne zu tippen, bleiben die Leisten, wie sie gestartet sind (@AB-013).
  * Ohne `localStorage` (privater Modus, gesperrt) bleibt der Wert für diese Sitzung im Speicher. Muster `useTastenkuerzelAn`.
  */
-import { useCallback, useMemo, useSyncExternalStore } from 'react';
+import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import { seitenleistenNach, type SeitenleistenAktion, type SeitenleistenZustand } from '../model/seitenleisten';
 
 export const SEITENLEISTEN_SCHLUESSEL = 'hallenfussball:arbeitsplatz:seitenleisten';
@@ -55,10 +56,11 @@ function schreibe(zustand: SeitenleistenZustand): void {
   window.dispatchEvent(new Event(EREIGNIS));
 }
 
-export function useSeitenleistenZustand(start: SeitenleistenZustand): {
+export function useSeitenleistenZustand(startBeimOeffnen: SeitenleistenZustand): {
   zustand: SeitenleistenZustand;
   aktion: (aktion: SeitenleistenAktion) => void;
 } {
+  const [start] = useState(startBeimOeffnen);
   const roh = useSyncExternalStore(abonniere, lies, () => null);
   const gemerkt = useMemo(() => parse(roh), [roh]);
   const zustand = gemerkt ?? start;
