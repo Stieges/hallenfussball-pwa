@@ -7,7 +7,7 @@
  *  - Fail-fast: genau die zwei Funktionstext-Prüfsummen (009 und diese Fassung),
  *  - Rückweg = Funktionstext aus 20261110_009 wörtlich, mit Prüfsummen-Wächter auf diese Fassung,
  *  - die Konstante der Rechenfunktion in TS (CONTINUE_WINDOW_MS) = die der Datenbank, das Ankunftsfenster in append_match_events bleibt (CONTINUE_ARRIVAL_WINDOW_MS),
- *  - keine Tabelle/Policy/Rechteänderung, Drift-Check-Zuordnung, PENDING-LIVE-Zeile.
+ *  - keine Tabelle/Policy/Rechteänderung, Drift-Check-Zuordnung, PENDING-LIVE ohne Zeile (live seit 10.12.2026).
  */
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -126,10 +126,8 @@ describe('20261210_001: Drift-Check (Rechte-Assertion, PENDING-LIVE)', () => {
     expect(block).toContain("has_function_privilege('anon', p.oid, 'EXECUTE')");
   });
 
-  it('PENDING-LIVE: genau eine Zeile für diese Datei (fremde Zeilen anderer Migrationen sind erlaubt), Frist und commit-vorher im Format', () => {
+  it('keine PENDING-LIVE-Zeile: 20261210_001 ist live (eingespielt 10.12.2026) – sonst ließe der Drift-Check die Assertion aus', () => {
     const lines = pending.split('\n').map((l) => l.replace(/#.*/, '').trim()).filter(Boolean);
-    const meine = lines.filter((l) => l.startsWith(`${MIGRATION_NAME} `));
-    expect(meine).toHaveLength(1);
-    expect(meine[0]).toMatch(/^\S+ 20\d{2}-\d{2}-\d{2} [0-9a-f]{40}$/);
+    expect(lines.filter((l) => l.startsWith(`${MIGRATION_NAME} `))).toHaveLength(0);
   });
 });
