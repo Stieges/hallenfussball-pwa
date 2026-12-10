@@ -209,7 +209,12 @@ for (const [zeile, fenster, breite, hoehe, offen, danachBreite, danachHoehe] of 
   test(`@AB-013 ${zeile} Schritt 3 [E2E] ${fenster} ohne Tipp: die Seitenleisten bleiben, wie sie gestartet sind`, async ({ page }) => {
     await oeffne(page, SAAT, 1, breite, hoehe);
     await expect(page.getByTestId('scoreboard')).toBeVisible();
+    // setViewportSize kehrt vor dem resize der App zurück: auf resize und zwei Animations-Frames warten, erst dann prüfen.
+    const groesseVerarbeitet = await page.evaluateHandle(() => ({
+      fertig: new Promise<void>((r) => { window.addEventListener('resize', () => { requestAnimationFrame(() => { requestAnimationFrame(() => { r(); }); }); }, { once: true }); }),
+    }));
     await page.setViewportSize({ width: danachBreite, height: danachHoehe });
+    await groesseVerarbeitet.evaluate((h) => h.fertig);
     await expect(page.getByTestId('scoreboard')).toBeVisible();
     await expect(page.getByTestId('arbeitsplatz-links')).toHaveAttribute('data-offen', String(offen));
     await expect(page.getByTestId('arbeitsplatz-rechts')).toHaveAttribute('data-offen', String(offen));
