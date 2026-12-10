@@ -34,7 +34,7 @@ export interface ArbeitsplatzLaptopProps {
   turnierZustand: TurnierZustand;
   /** Nur einem Feld zugeteilt (@AB-073); in der ersten Scheibe kommt dieser Weg nicht vor (Helfer werden umgeleitet). */
   nurEigenesFeld?: boolean;
-  /** Start der Seitenleisten, solange das Gerät nichts gemerkt hat (@AB-013, aus der Fenstergröße). */
+  /** Start der Seitenleisten, solange das Gerät nichts gemerkt hat (aus der Fenstergröße). Nur der Wert beim Einhängen zählt (@AB-013). */
   seitenleistenStart?: SeitenleistenZustand;
 }
 
