@@ -17,7 +17,8 @@ import { useMatchEngineContextOptional } from '../../match-engine/useMatchEngine
 
 /** Zeit des jüngsten nicht zurückgenommenen Anpfiffs (`MATCH_START`) im Engine-Zustand; `null`, wenn das Spiel nie angepfiffen wurde. */
 export function anpfiffOf(state: Pick<MatchState, 'accepted' | 'retracted'> | undefined): number | null {
-  if (state === undefined) { return null; }
+  // eine unvollständige Ansicht (noch ohne Liste der angenommenen Ereignisse) kennt keinen Anpfiff
+  if (state === undefined || (state.accepted as MatchState['accepted'] | undefined) === undefined) { return null; }
   let juengster: number | null = null;
   for (const e of Object.values(state.accepted)) {
     if (e.type === 'MATCH_START' && !state.retracted.includes(e.id) && (juengster === null || e.at > juengster)) { juengster = e.at; }
@@ -31,17 +32,17 @@ function msOf(iso: string | undefined): number | null {
   return Number.isNaN(ms) ? null : ms;
 }
 
-/** Rein: `folgespielAmFeld` für das gezeigte Spiel aus dem, was das Gerät über die Spiele des Felds kennt. */
-export function folgespielAmFeldOf(
-  gezeigteId: string | null,
+type TurnierSpielKopie = { id: string; matchStatus?: string; actualStart?: string };
+
+/** Rein: die Spiele des Felds, wie dieses Gerät sie kennt (Engine-Sicht, Spielstatus und Anpfiff der Turnierkopie) – Grundlage für Regel D und „hängend“ (@SL-264). */
+export function feldSpieleOf(
   fieldMatches: readonly ScheduledMatch[],
   liveMatches: ReadonlyMap<string, Pick<LiveMatch, 'status'>>,
   engine: Pick<MatchEngine, 'view'> | null,
-  turnierSpiele: readonly { id: string; matchStatus?: string; actualStart?: string }[] = [],
-): boolean {
-  if (gezeigteId === null) { return false; }
+  turnierSpiele: readonly TurnierSpielKopie[] = [],
+): FeldSpiel[] {
   const kopien = new Map(turnierSpiele.map((m) => [m.id, m]));
-  const spiele = fieldMatches.map((m): FeldSpiel => {
+  return fieldMatches.map((m): FeldSpiel => {
     const kopie = kopien.get(m.id);
     return {
       id: m.id,
@@ -51,6 +52,18 @@ export function folgespielAmFeldOf(
       ausgefallen: kopie?.matchStatus === 'skipped',
     };
   });
+}
+
+/** Rein: `folgespielAmFeld` für das gezeigte Spiel aus dem, was das Gerät über die Spiele des Felds kennt. */
+export function folgespielAmFeldOf(
+  gezeigteId: string | null,
+  fieldMatches: readonly ScheduledMatch[],
+  liveMatches: ReadonlyMap<string, Pick<LiveMatch, 'status'>>,
+  engine: Pick<MatchEngine, 'view'> | null,
+  turnierSpiele: readonly TurnierSpielKopie[] = [],
+): boolean {
+  if (gezeigteId === null) { return false; }
+  const spiele = feldSpieleOf(fieldMatches, liveMatches, engine, turnierSpiele);
   const dieses = spiele.find((s) => s.id === gezeigteId);
   return dieses === undefined ? false : folgespielAmFeld(dieses, spiele);
 }

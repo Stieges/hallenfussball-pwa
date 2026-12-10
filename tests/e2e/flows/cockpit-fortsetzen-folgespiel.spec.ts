@@ -15,7 +15,8 @@ const PAARE: Array<[number, number]> = [[0, 1], [2, 3]];
 
 /** Ein Abschnitt zu 2 Minuten: das Spiel endet nach 2:00 von selbst. */
 /** `folgespielStatus`: Stand von Spiel 2 (gleiches Feld) in der Turnierkopie des Geräts. */
-/** `haengend`: ein drittes Spiel desselben Felds läuft laut Kopie schon länger (Anpfiff laut Server VOR Spiel 1, dessen Serverzeit die Kopie ebenfalls trägt: gleichartige Zeiten). */
+/** `haengend`: ein drittes Spiel desselben Felds läuft laut Kopie schon länger (Anpfiff laut Server VOR Spiel 1, dessen Serverzeit die Kopie ebenfalls trägt: gleichartige Zeiten).
+ *  `drittesSpaeter`: das dritte Spiel wurde NACH Spiel 1 angepfiffen; die Zeiten sind nicht gleichartig vergleichbar, Regel D sperrt über „läuft“ (Rückfall). */
 function cup(folgespielStatus: 'scheduled' | 'running', haengend = false, drittesSpaeter = false) {
   const date = new Date(Date.now() + 86_400_000).toISOString().split('T')[0];
   return {
@@ -31,7 +32,9 @@ function cup(folgespielStatus: 'scheduled' | 'running', haengend = false, dritte
       id: `00000000-0000-4000-8000-0000000008${i + 10}`, matchNumber: i + 1, round: i + 1, field: 1, group: 'A', phase: 'groupStage',
       slotA: { kind: 'team', teamId: TEAMS[a] }, slotB: { kind: 'team', teamId: TEAMS[b] }, matchStatus: i === 1 ? folgespielStatus : 'scheduled',
       scheduledTime: `${date}T10:${String(i * 4).padStart(2, '0')}:00.000Z`,
-      ...(haengend && i === 0 ? { actualStart: `${date}T10:05:00.000Z` } : {}),
+      // Spiel 1 trägt nur im Fall „Spiel 3 hängt“ einen Anpfiff laut Server; im Fall „Spiel 3 später“ wird Spiel 1 erst im Cockpit angepfiffen (der Server kennt seinen
+      // Anpfiff noch nicht): hätte es hier schon einen früheren Anpfiff, hinge Spiel 1 laut @SL-264/@SL-276 und das Cockpit zeigte statt dessen Spiel 3
+      ...(haengend && !drittesSpaeter && i === 0 ? { actualStart: `${date}T10:05:00.000Z` } : {}),
     })).concat(haengend ? [{
       id: '00000000-0000-4000-8000-000000000899', matchNumber: 3, round: 3, field: 1, group: 'A', phase: 'groupStage',
       slotA: { kind: 'team', teamId: TEAMS[0] }, slotB: { kind: 'team', teamId: TEAMS[2] }, matchStatus: 'running',
@@ -85,13 +88,23 @@ test.describe('Cockpit: kein „Spiel fortsetzen“ nach dem Anpfiff des Folgesp
     await seedIndexedDB({ tournaments: [cup('scheduled', true)] });
     await endetVonSelbst(page);
     await bild(page, 'folgespiel-haengend', testInfo.project.name);
+    await expect(page.getByTestId('match-hanging-row')).toContainText('Spiel 3 ist noch offen'); // @SL-264 Z. 2: die Zeile steht, „Spiel fortsetzen“ bleibt erreichbar
     await expect(page.getByTestId('match-continue-button')).toHaveText(/Spiel fortsetzen/);
   });
 
-  test('[E2E] @SL-263 Zusatz Gegenprobe: Spiel 3 wurde NACH Spiel 1 angepfiffen und läuft (gleiche Saat), Spiel 1 vor 5 Sekunden beendet → „Spiel fortsetzen“ fehlt', async ({ page, seedIndexedDB }) => {
+  test('[E2E] @SL-263 Z. 3 Rückfall: Anpfiffe nicht vergleichbar (Spiel 1 nur Engine, Spiel 3 nur Server), Spiel 3 läuft, Spiel 1 vor 5 Sekunden beendet → „Spiel fortsetzen“ fehlt (gleichartige Anpfiffzeiten: [App] in ManagementTab.haengend/feldbindung)', async ({ page, seedIndexedDB }) => {
     await seedIndexedDB({ tournaments: [cup('scheduled', true, true)] });
     await endetVonSelbst(page);
     await expect(page.getByTestId('match-next-button')).toBeVisible(); // Anker: Cockpit steht, erst dann zählt die Abwesenheit
     await expect(page.getByTestId('match-continue-button')).toHaveCount(0);
+  });
+
+  test('[E2E] @SL-276 Zeile 5: Spiel 3 hängt, Spiel 1 beendet und nicht mehr gehalten, Spiel 2 steht an: das Cockpit zeigt Spiel 2 zum Anpfiff, darüber die Zeile zu Spiel 3', async ({ page, seedIndexedDB }, testInfo) => {
+    await seedIndexedDB({ tournaments: [cup('scheduled', true)] });
+    await endetVonSelbst(page);
+    await page.clock.fastForward(31_000); // die 30 Sekunden des Endstands laufen ab, ohne „Weiter“
+    await expect(page.getByTestId('match-start-button')).toBeVisible();
+    await expect(page.getByTestId('match-hanging-row')).toContainText('Spiel 3 ist noch offen');
+    await bild(page, 'spiel2-mit-zeile-zu-spiel3', testInfo.project.name);
   });
 });

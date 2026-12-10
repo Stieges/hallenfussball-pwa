@@ -4,6 +4,7 @@
  */
 import type { ReactNode } from 'react';
 import type { LiveCockpitFarbenProps } from './typesFarben';
+import type { HaengendesSpiel, RueckwegZumLaufenden } from './model/haengend';
 
 /** Getragene Farben der beiden Seiten eines Spiels (`wornColors`); `null` = keine Trikotfarbe festgelegt (@SL-161). */
 export interface MatchSummaryFarben { home: string | null; away: string | null }
@@ -35,6 +36,15 @@ export interface LiveCockpitLeisteProps extends LiveCockpitFarbenProps {
    * „Spiel fortsetzen“ (@SL-075 Z. 1, @SL-263, @AP-015); ein früher angepfiffenes, noch laufendes („hängendes“) Spiel sperrt nicht; verspätete Meldungen parkt der Server in der Klärungsliste (@SL-146). Ohne Angabe: kein Folgespiel bekannt.
    */
   folgespielAmFeld?: boolean;
+  /**
+   * Hängende Spiele des Felds (@SL-264): angepfiffen, nicht beendet, auf dem Feld später ein anderes angepfiffen. Das Cockpit zeigt über der Spielkarte je
+   * Spiel die Zeile „Spiel 9 ist noch offen – beenden oder prüfen“; sie sperrt nichts. Nie das gezeigte Spiel selbst. Ohne Angabe: keine Zeile.
+   */
+  haengendeSpiele?: readonly HaengendesSpiel[];
+  /** „Prüfen“ in der Zeile: öffnet das hängende Spiel zur Ansicht, von dort lässt es sich beenden (@SL-264). */
+  onPruefeHaengendes?(matchId: string): void;
+  /** Nach „Prüfen“ (@SL-277): Zeile „Spiel 11 läuft – zurück“ mit der Taste „Zu Spiel 11“ über dem geöffneten hängenden Spiel; ohne Angabe keine Zeile. */
+  rueckwegZumLaufenden?: RueckwegZumLaufenden;
   /** B-12 (@SL-174): „Nicht angetreten“ unter „Mehr“ (nur Turnierleitung, vor dem Anpfiff); öffnet den Dialog der Verwaltung */
   onNichtAngetreten?(matchId: string): void;
   /**

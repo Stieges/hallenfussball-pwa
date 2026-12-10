@@ -57,7 +57,7 @@ interface Einblendung { t: number; stand: string; sichtbar: boolean; weg: number
 
 /**
  * Zeichnet jede Tor-Einblendung („TOR!“) im Browser auf: Zeitpunkt des Erscheinens, `aria-label` des Heim-Stands in
- * genau diesem Moment und Zeitpunkt des Verschwindens. Muss VOR dem Tipp starten – die Einblendung steht nur 2 s im DOM
+ * genau diesem Moment und Zeitpunkt des Verschwindens. Muss VOR dem Tipp starten – die Einblendung steht nur 2,5 s im DOM
  * (`GoalAnimation`), ein Nachsehen nach dem Tipp verpasst sie auf einem langsamen Runner (Befund C-WACKLER-MONITOR-SOFORT-TOR).
  */
 async function einblendungAufzeichnen(page: Page, name: string): Promise<void> {
@@ -169,7 +169,7 @@ test.describe('R5 Sofort-Kanal: Monitor ohne Anmeldung folgt dem Cockpit', () =>
       await expect(monitor.locator('[data-position="home"]')).toHaveAttribute('aria-label', 'Heim: 1');
 
       // @ZM-083: ein Tor – der Feld-Monitor (Live-Folie) blendet ein und zeigt zugleich 2, der Eingang blendet ein.
-      // Die Einblendung steht nur 2 s im DOM: Aufzeichnung läuft VOR dem Tipp, geprüft wird danach (nicht „jetzt sichtbar“).
+      // Die Einblendung steht nur 2,5 s im DOM: Aufzeichnung läuft VOR dem Tipp, geprüft wird danach (nicht „jetzt sichtbar“).
       await spurAufzeichnen(olli.page, '__cockpitTor', '[data-testid="scoreboard-box-links"]', null);
       await einblendungAufzeichnen(monitor, '__torMonitor');
       await einblendungAufzeichnen(eingang, '__torEingang');

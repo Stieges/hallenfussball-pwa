@@ -58,6 +58,27 @@ describe('@ZM-083 Dauer der Tor-Einblendung', () => {
     expect(screen.queryByText('Heimteam')).not.toBeInTheDocument();
     expect(onComplete).toHaveBeenCalledTimes(1);
   });
+
+  // N2 (Review PR 615): Zeitgeber und CSS-Dauer haben EINE Quelle, den Prop `animationDuration`.
+  it('[App] @ZM-083 Zusatz eine Quelle: CSS-Dauer des Kastens folgt dem Prop (Standard 2500 ms, eigener Wert 4000 ms)', () => {
+    vi.useFakeTimers();
+    const standard = render(<GoalAnimation goalEvent={goalEvent('Heimteam')} onAnimationComplete={vi.fn()} />);
+    expect(screen.getByTestId('goal-celebration-box').style.getPropertyValue('--goal-dauer')).toBe('2500ms');
+    standard.unmount();
+
+    render(<GoalAnimation goalEvent={goalEvent('Heimteam')} onAnimationComplete={vi.fn()} animationDuration={4000} />);
+    expect(screen.getByTestId('goal-celebration-box').style.getPropertyValue('--goal-dauer')).toBe('4000ms');
+  });
+
+  it('[App] @ZM-083 Zusatz eine Quelle: das CSS liest die Dauer aus var(--goal-dauer) und enthält keine feste Sekundenzahl für den Kasten', () => {
+    vi.useFakeTimers();
+    const { baseElement } = render(<GoalAnimation goalEvent={goalEvent('Heimteam')} onAnimationComplete={vi.fn()} />);
+    const css = baseElement.querySelector('style')?.textContent ?? '';
+    expect(css).toMatch(/animation: goalPop var\(--goal-dauer\)/);
+    expect(css).toMatch(/animation: goalFadeSimple var\(--goal-dauer\)/);
+    expect(css).not.toMatch(/goalPop \d/);
+    expect(css).not.toMatch(/goalFadeSimple \d/);
+  });
 });
 
 describe('GoalAnimation', () => {

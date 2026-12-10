@@ -857,6 +857,8 @@
     "changedElsewhere": "Result was changed in the meantime by {{name}} (now {{score}})",
     "changedElsewhereNoName": "Result was changed in the meantime on another device (now {{score}})",
     "save": "Save result",
+    "end": "End",
+    "endFirst": "Enter result first",
     "keepDraft": "Keep my entry",
     "takeOver": "Use {{score}}"
   },

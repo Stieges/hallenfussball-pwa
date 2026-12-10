@@ -567,6 +567,28 @@
       ]
     },
     {
+      "id": "cockpit-haengend-laeuft",
+      "titel": "Cockpit: Spiel 11 läuft, Spiel 9 hängt – Zeile „Spiel 9 ist noch offen – beenden oder prüfen“ über der Karte (@SL-264, @SL-276)",
+      "gruppen": [
+        "pflicht"
+      ],
+      "app": "/#/tournament/haengend-laeuft/live",
+      "erwarte": "[data-testid=\"match-hanging-row\"]",
+      "profil": "app",
+      "saat": "haengend-laeuft"
+    },
+    {
+      "id": "cockpit-haengend-beendet",
+      "titel": "Cockpit: Spiel 11 eben beendet mit „Spiel fortsetzen“, Spiel 9 hängt – dieselbe Zeile (@SL-264, @SL-276)",
+      "gruppen": [
+        "pflicht"
+      ],
+      "app": "/#/tournament/haengend-beendet/live",
+      "erwarte": "[data-testid=\"match-hanging-row\"]",
+      "profil": "app",
+      "saat": "haengend-beendet"
+    },
+    {
       "id": "cockpit-halbzeitpause",
       "titel": "Cockpit: Halbzeitpause",
       "gruppen": [

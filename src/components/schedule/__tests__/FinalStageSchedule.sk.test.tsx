@@ -385,10 +385,10 @@ describe('@FU-101 @FU-112 @FU-113 Finalrunde, laufendes Spiel (Tabelle und Karte
     expect(speichernKarte().disabled).toBe(true);
   });
 
-  it('@FU-112 Turnierleitung: „Spiel beenden und Ergebnis eintragen“ sendet 3:1 erst auf Antippen (Tabelle)', async () => {
+  it('@FU-112 Turnierleitung: „Beenden“ sendet 3:1 erst auf Antippen (Tabelle)', async () => {
     const user = userEvent.setup();
     const onScoreChange = rendernLaufend(true);
-    expect(speichernTabelle().textContent).toBe('Spiel beenden und Ergebnis eintragen');
+    expect(speichernTabelle().textContent).toBe('Beenden');
     await user.click(tabelle('home'));
     await user.keyboard('3');
     await user.click(tabelle('away'));
