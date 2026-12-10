@@ -87,6 +87,10 @@
       "taste": "Zu {{feld}}",
       "weitere": "Außerdem läuft",
       "weiteresSpiel": "{{feld}}: Spiel {{nummer}}"
+    },
+    "zwischenSpielen": {
+      "titel": "Auf {{feld}} steht gleich das nächste Spiel an",
+      "taste": "Zum Spielplan"
     }
   },
   "spiel": {
@@ -98,5 +102,15 @@
     "titel": "Nicht gefunden",
     "text": "Turnier nicht gefunden",
     "taste": "Zurück zum Dashboard"
+  },
+  "keinSpielplan": {
+    "titel": "Noch kein Spielplan",
+    "text": "Für dieses Turnier liegen noch keine Spiele vor.",
+    "taste": "Zu „Vorbereiten“"
+  },
+  "anderesGeraet": {
+    "titel": "Dieses Turnier liegt auf einem anderen Gerät",
+    "text": "Dieses Gerät kennt das Turnier nicht und hat gerade kein Netz. Öffne es auf dem Gerät, auf dem du es angelegt hast, oder verbinde dich mit dem Netz.",
+    "taste": "Zur Startseite"
   }
 }

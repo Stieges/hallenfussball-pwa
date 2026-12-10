@@ -10,6 +10,15 @@ import type { FeldLage } from './leerHinweis';
 
 export type SpielStatusQuelle = (matchId: string) => string | undefined;
 
+/** Anpfiff des Spiels: tatsächlicher Anpfiff (`actualStart`, sonst `timerStartTime`), erst dann der geplante Anstoß (@AB-072: „läuft am längsten“ zählt ab dem Anpfiff). */
+export function anpfiffMsVon(spiel: Pick<Match, 'actualStart' | 'timerStartTime' | 'scheduledTime'>): number {
+  for (const roh of [spiel.actualStart, spiel.timerStartTime]) {
+    const ms = roh === undefined ? Number.NaN : Date.parse(roh);
+    if (!Number.isNaN(ms)) { return ms; }
+  }
+  return spiel.scheduledTime?.getTime() ?? Number.POSITIVE_INFINITY;
+}
+
 export function felderLage(matches: readonly Match[], anzahlFelder: number, liveStatus: SpielStatusQuelle): FeldLage[] {
   const anzahl = Math.max(1, anzahlFelder);
   return Array.from({ length: anzahl }, (_, i) => {
@@ -21,7 +30,7 @@ export function felderLage(matches: readonly Match[], anzahlFelder: number, live
     return {
       feld,
       offen,
-      laufend: laufendes === undefined ? null : { nummer: laufendes.matchNumber ?? 0, anpfiffMs: laufendes.scheduledTime?.getTime() ?? Number.POSITIVE_INFINITY },
+      laufend: laufendes === undefined ? null : { nummer: laufendes.matchNumber ?? 0, anpfiffMs: anpfiffMsVon(laufendes) },
     };
   });
 }

@@ -3,16 +3,26 @@
  * aus dem Gherkin (docs/anforderungen/2026-12-03_arbeitsplatz-aufbau-und-wege.md).
  */
 import { describe, expect, it } from 'vitest';
+import de from '../../../../i18n/locales/de/arbeitsplatz.json';
 import { heutigeAnsichtPfad, phasenFuer } from '../phasen';
 
 const punkt = (phase: string, id: string, turnier = 't1') => phasenFuer(turnier).find((p) => p.id === phase)?.punkte.find((p) => p.id === id);
 
-describe('@AB-004 Die Phasenleiste führt drei Phasen [Regel]', () => {
-  it('@AB-004 Zeile 1 [Regel] Reihenfolge Vorbereiten, Turniertag, Abschluss', () => {
-    expect(phasenFuer('t1').map((p) => p.id)).toEqual(['vorbereiten', 'turniertag', 'abschluss']);
+describe('@AB-004 Jede Phase führt ihre Punkte, und der laufende Betrieb steht im Vordergrund [Regel]', () => {
+  // Beschriftungen wörtlich aus dem Record (Spalte „Punkte“); die Schlüssel stehen in arbeitsplatz.json
+  it.each([
+    ['Zeile 1', 'vorbereiten', 'Vorbereiten', ['Grunddaten', 'Teams', 'Spielplan', 'Regeln und Zeiten', 'Sichtbarkeit', 'Sponsoren']],
+    ['Zeile 2', 'turniertag', 'Turniertag', ['Spiel leiten', 'Spielplan bearbeiten', 'Helfer', 'Bildschirme', 'Hallenton einrichten', 'Farben und Leibchen']],
+    ['Zeile 3', 'abschluss', 'Abschluss', ['Ergebnisse', 'Export', 'Aktivitätsprotokoll', 'Gefahrenbereich', 'Turnier abschließen']],
+  ] as const)('@AB-004 %s [Regel] Phase „%s“: darunter stehen genau die Punkte aus dem Record, in dieser Reihenfolge', (_zeile, phase, titel, namen) => {
+    const ids = phasenFuer('t1').find((p) => p.id === phase)?.punkte.map((x) => x.id) ?? [];
+    const texte = de.phasen[phase];
+    expect(texte.titel).toBe(titel);
+    expect(ids.map((id) => (texte.punkte as Record<string, string>)[id])).toEqual(namen);
   });
 
-  it('@AB-004 Zeile 2 [Regel] Genau ein Punkt ist diese Ansicht: „Spiel leiten“ im Turniertag', () => {
+  it('@AB-004 [Regel] die Phasen stehen in der Reihenfolge Vorbereiten, Turniertag, Abschluss; genau ein Punkt ist diese Ansicht: „Spiel leiten“ im Turniertag', () => {
+    expect(phasenFuer('t1').map((p) => p.id)).toEqual(['vorbereiten', 'turniertag', 'abschluss']);
     const aktuell = phasenFuer('t1').flatMap((p) => p.punkte.filter((x) => x.aktuell === true).map((x) => `${p.id}/${x.id}`));
     expect(aktuell).toEqual(['turniertag/spielLeiten']);
   });

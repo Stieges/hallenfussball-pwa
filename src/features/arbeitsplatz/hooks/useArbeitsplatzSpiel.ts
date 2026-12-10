@@ -2,7 +2,7 @@
  * useArbeitsplatzSpiel – das Spiel, das die Mitte des Arbeitsplatzes zeigt, nur LESEND (Plan „erste sichtbare Scheibe“ 4.2, E-7, E-8).
  *
  * Aus `useCockpitExecution` werden nur `liveMatches` und `getLiveMatchData` entnommen, die Handler (Tor, Pause, Abpfiff …) nicht
- * (@AB-066: keine Eintragstaste). Das Feld steht in der Adresse (`f`, @AB-030, @AB-035); fehlt es, gilt `feldBeimOeffnen` (@AB-036) und
+ * (@AB-066: keine Eintragstaste). Das Feld steht in der Adresse (`f`, @AB-030, @AB-035); fehlt es, gilt `useFeldBeimOeffnen` (@AB-036; erst wenn der Engine-Stand da ist) und
  * wird einmal in die Adresse geschrieben (`replace`, kein Verlaufseintrag). Das Spiel des Felds bestimmt `useFieldMatchSelection`
  * (dieselbe Regel wie die heutige Ansicht); nach Abschluss oder Abbruch zeigt die Mitte das zuletzt beendete Spiel.
  * Nicht eingebunden: `useFieldControl`, `useLiveMatches`, die Befehls-Verdrahtung (Lint-Wächter, 4.2).
@@ -30,11 +30,12 @@ import { useCockpitLeerGrund } from '../../tournament-management/hooks/useCockpi
 import { toCockpitBoxes, toCockpitSpielzeit } from '../../tournament-management/model/toCockpitBoxes';
 import { useEngineOutboxSummary } from '../../match-engine/useEngineOutboxSummary';
 import { useRedCardSuspensions } from '../../../hooks/useRedCardSuspensions';
-import { feldBeimOeffnen } from '../model/feldBeimOeffnen';
+import { feldDesSpiels } from '../model/feldBeimOeffnen';
 import { felderLage, felderMitLaufendemSpiel } from '../model/felderLage';
 import { leerHinweis, type LeerHinweis } from '../model/leerHinweis';
 import { letztesBeendetesSpiel } from '../model/letztesSpiel';
 import { useZuletztGesehenesFeld } from './useZuletztGesehenesFeld';
+import { useFeldBeimOeffnen } from './useFeldBeimOeffnen';
 
 export type SpielAnsicht =
   /** Das Feld steht noch nicht fest oder das Spiel wird geladen: keine Zahlen, nur Platzhalter (@AB-046). */
@@ -73,22 +74,17 @@ export function useArbeitsplatzSpiel({ tournament, schedule, geschlossen, nurEig
   const { t } = useTranslation('tournament');
   const { isOnline } = useOnlineStatus();
   // Nur die Lese-Felder; die Handler bleiben ungenutzt (@AB-066)
-  const { liveMatches, getLiveMatchData } = useCockpitExecution(tournament);
-  const [params, setParams] = useSearchParams();
+  const { liveMatches, getLiveMatchData, engineBereit } = useCockpitExecution(tournament);
+  const [, setParams] = useSearchParams();
   const anzahlFelder = Math.max(1, tournament.numberOfFields);
   const liveStatus = useCallback((id: string) => liveMatches.get(id)?.status, [liveMatches]);
   const lage = useMemo(() => felderLage(tournament.matches, anzahlFelder, liveStatus), [tournament.matches, anzahlFelder, liveStatus]);
   const gedaechtnis = useZuletztGesehenesFeld(tournament.id);
 
-  // Feld beim Öffnen (@AB-036): Adresse, sonst laufendes Spiel (bei mehreren das zuletzt gesehene Feld), sonst Feld 1
-  const adresse = params.get(FELD);
-  const gewaehlt = feldBeimOeffnen({ anzahlFelder, adresseFeld: adresse, felderMitLaufendemSpiel: felderMitLaufendemSpiel(lage), zuletztGesehen: gedaechtnis.lies() });
-  const feldFestgelegt = anzahlFelder <= 1 || (adresse !== null && Number(adresse) === gewaehlt);
-  useEffect(() => {
-    if (feldFestgelegt) { return; }
-    setParams((alt) => { const neu = new URLSearchParams(alt); neu.set(FELD, String(gewaehlt)); return neu; }, { replace: true });
-  }, [feldFestgelegt, gewaehlt, setParams]);
-
+  // Feld beim Öffnen (@AB-036): Adresse, sonst laufendes Spiel (bei mehreren das zuletzt gesehene Feld), sonst Feld 1; erst wenn der Engine-Stand da ist
+  const { gewaehlt, festgelegt: feldFestgelegt } = useFeldBeimOeffnen({
+    anzahlFelder, felderMitLaufendemSpiel: felderMitLaufendemSpiel(lage), zuletztGesehen: gedaechtnis.lies(), engineBereit,
+  });
   const auswahl = useFieldMatchSelection({ numberOfFields: anzahlFelder, schedule, liveMatches, tournamentMatches: tournament.matches });
   const feld = feldFestgelegt ? auswahl.feld : gewaehlt;
   const { merke } = gedaechtnis;
@@ -127,7 +123,7 @@ export function useArbeitsplatzSpiel({ tournament, schedule, geschlossen, nurEig
     order: { links: order.links, rechts: order.rechts }, size: isMobile ? 'compact' : isTablet ? 'regular' : 'wide', stufe: isDesktop ? stufe : undefined,
     kasten, notices, eintraegeWarten: outbox.pendingCount,
     // @SL-243: bei einem Feld nennt die Tafel kein Feld
-    fieldName: effectiveFieldCount(tournament) > 1 ? t('management.field', { number: feld }) : undefined,
+    fieldName: effectiveFieldCount(tournament) > 1 ? t('management.field', { number: feldDesSpiels(anzeigeSpiel, feld) }) : undefined,
     tournamentName: tournament.title, leer: currentMatch ? null : wartet, sperrHinweise, spielzeit,
   };
 

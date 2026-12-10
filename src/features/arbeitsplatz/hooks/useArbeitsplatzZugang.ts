@@ -18,13 +18,22 @@ export interface ArbeitsplatzZugang {
   turnierZustand: TurnierZustand;
 }
 
-export function useArbeitsplatzZugang(turnierId: string, lifecycleStatus: Tournament['lifecycleStatus'] | undefined): ArbeitsplatzZugang {
+/**
+ * `turnierGeladen`: erst wenn das Turnier geladen ist (oder das Laden zu Ende ist), steht der Turnierzustand fest. Vorher gilt `laedt`:
+ * sonst läse `turnierZustandVon(undefined)` „läuft“ und ein Helfer würde bei einem abgeschlossenen Turnier umgeleitet und sähe den Namen
+ * (@AB-067 Zeile 7, Plan R-8).
+ */
+export function useArbeitsplatzZugang(
+  turnierId: string,
+  lifecycleStatus: Tournament['lifecycleStatus'] | undefined,
+  turnierGeladen: boolean,
+): ArbeitsplatzZugang {
   const leitung = useCanState('leadMatches', turnierId, { openAfterClose: true });
   const spielbetrieb = useCanState('writeMatchData', turnierId);
   const rolle: ZugangRolle = leitung.allowed ? 'leitung' : spielbetrieb.allowed ? 'helfer' : 'keine';
   const turnierZustand = turnierZustandVon(lifecycleStatus);
   return {
-    ergebnis: zugang({ rolle, laedt: leitung.isLoading, unbekannt: leitung.isUnknown === true, turnierZustand }),
+    ergebnis: zugang({ rolle, laedt: leitung.isLoading || !turnierGeladen, unbekannt: leitung.isUnknown === true, turnierZustand }),
     turnierZustand,
   };
 }

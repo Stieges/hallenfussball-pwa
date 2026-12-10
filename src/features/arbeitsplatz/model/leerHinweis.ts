@@ -27,7 +27,9 @@ export type LeerHinweis =
   /** @AB-045 Zeile 1, @AB-071 Zeile 1: auf dem Feld steht kein Spiel an, nirgends läuft eins, im Turnier steht noch etwas an. */
   | { art: 'keinSpielAnFeld' }
   /** @AB-071 Zeile 2, @AB-020 Zeile 3: im ganzen Turnier steht kein Spiel mehr an. */
-  | { art: 'keinSpielMehr' };
+  | { art: 'keinSpielMehr' }
+  /** @AB-071 Zeile 3: auf dem gezeigten Feld stehen noch Spiele an (zwischen zwei Spielen); nie „alle Spiele beendet“ und nie „läuft noch“. */
+  | { art: 'zwischenSpielen' };
 
 export interface LeerEingabe {
   /** Das gezeigte Feld. */
@@ -43,6 +45,10 @@ function nachLaufzeit(a: FeldLage & { laufend: NonNullable<FeldLage['laufend']> 
 }
 
 export function leerHinweis({ feld, felder, nurEigenesFeld = false }: LeerEingabe): LeerHinweis {
+  // Auf dem gezeigten Feld steht noch ein Spiel an: „alle Spiele beendet“ wäre falsch, auch wenn auf einem anderen Feld ein Spiel läuft (@AB-071 Zeile 3)
+  if (felder.some((f) => f.feld === feld && f.offen > 0)) {
+    return { art: 'zwischenSpielen' };
+  }
   const andere = felder
     .filter((f): f is FeldLage & { laufend: NonNullable<FeldLage['laufend']> } => f.feld !== feld && f.laufend !== null)
     .sort(nachLaufzeit);

@@ -34,42 +34,62 @@ function mitFenster(breite: number, hoehe: number): void {
 beforeAll(async () => { await initRealDeI18n(); });
 afterEach(() => { act(() => { window.dispatchEvent(new Event('resize')); }); });
 
-describe('@AB-002 / @AB-069 Aufbau nach Fenster [UI]', () => {
-  it('@AB-002 Zeile 7 [UI] Laptop 1440 × 900: Laptop-Aufbau', () => {
-    mitFenster(1440, 900);
-    expect(screen.getByTestId('laptop-aufbau')).toBeInTheDocument();
-  });
-
+describe('@AB-002 Der Aufbau folgt Breite und Drehung des Geräts [UI]', () => {
   it('@AB-002 Zeile 4 [UI] Tablet quer 1024 × 768: Laptop-Aufbau', () => {
     mitFenster(1024, 768);
     expect(screen.getByTestId('laptop-aufbau')).toBeInTheDocument();
   });
 
-  it('@AB-069 Zeile 1 [UI] iPad Pro hoch 1024 × 1366: Laptop-Aufbau', () => {
-    mitFenster(1024, 1366);
+  it('@AB-002 Zeile 7 [UI] Laptop 1440 × 900: Laptop-Aufbau', () => {
+    mitFenster(1440, 900);
     expect(screen.getByTestId('laptop-aufbau')).toBeInTheDocument();
-  });
-
-  it('@AB-069 Zeile 2 [UI] Tablet hoch 768 × 1024: Hinweis statt Laptop-Aufbau (Handy-Aufbau folgt in Scheibe 3)', () => {
-    mitFenster(768, 1024);
-    expect(screen.queryByTestId('laptop-aufbau')).toBeNull();
-    expect(screen.getByTestId('arbeitsplatz-hinweis-fenster')).toBeInTheDocument();
   });
 
   it.todo('@AB-002 Zeile 5 [UI] Tablet quer 768 × 540: Laptop-Aufbau mit eingeklappten Leisten (PR-B)');
   it.todo('@AB-002 Zeile 6 [UI] Handy quer 844 × 390: Laptop-Aufbau mit eingeklappten Leisten (PR-B)');
 });
 
-describe('@AB-064 Ü-1 Fenster ohne Aufbau [UI]', () => {
-  it('@AB-064 Zeile 1 [UI] Handy hoch 390 × 844: Hinweis mit Knopf, der die heutige Ansicht desselben Felds öffnet', () => {
-    mitFenster(390, 844);
-    expect(screen.getByTestId('arbeitsplatz-hinweis-fenster')).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId('arbeitsplatz-hinweis-zur-heutigen-ansicht'));
-    expect(screen.getByTestId('ort').textContent).toBe('/tournament/t1/live?f=2');
+describe('@AB-069 Ab 1024 Breite gilt der Laptop-Aufbau, auch hochkant [UI]', () => {
+  it.each([
+    ['Zeile 1', 'iPad Pro hoch 1024 × 1366', 1024, 1366],
+    ['Zeile 2', 'Fenster hoch 1100 × 1200', 1100, 1200],
+    ['Zeile 3', 'Bildschirm hochkant 1080 × 1920', 1080, 1920],
+    ['Zeile 7', 'Fenster hoch 1024 × 1400 (Grenze: genau 1024)', 1024, 1400],
+    ['Zeile 8', 'Tablet quer 1024 × 768', 1024, 768],
+  ] as const)('@AB-069 %s [UI] %s: Laptop-Aufbau', (_zeile, _geraet, breite, hoehe) => {
+    mitFenster(breite, hoehe);
+    expect(screen.getByTestId('laptop-aufbau')).toBeInTheDocument();
   });
 
-  it('@AB-064 Zeile 2 [UI] Der Hinweis bietet keine Eintragstaste an', () => {
-    mitFenster(390, 844);
+  // Der Handy-Aufbau gehört zu Scheibe 3; bis dahin steht der Hinweis (Ü-1, @AB-064) und zählt nicht als Erfüllung
+  it.fails.each([
+    ['Zeile 4', 'Tablet hoch 820 × 1180', 820, 1180],
+    ['Zeile 5', 'Tablet hoch 768 × 1024', 768, 1024],
+    ['Zeile 6', 'Fenster hoch 1023 × 1400 (Grenze: 1 Bildpunkt unter 1024)', 1023, 1400],
+    ['Zeile 10', 'Handy hoch 390 × 844', 390, 844],
+  ] as const)('@AB-069 %s [UI] %s: Handy-Aufbau (it.fails bis Scheibe 3, C-ARBEITSPLATZ-HANDY-AUFBAU-FEHLT)', (_zeile, _geraet, breite, hoehe) => {
+    mitFenster(breite, hoehe);
+    expect(screen.getByTestId('handy-aufbau')).toBeInTheDocument();
+  });
+
+  it('@AB-069 Zeile 9 [UI] Tablet quer 768 × 540: bis PR-B zeigt die Schranke den Hinweis statt des Laptop-Aufbaus mit eingeklappten Leisten (Zeile ist in PR-B als it.todo unter @AB-002 geführt)', () => {
+    mitFenster(768, 540);
+    expect(screen.getByTestId('arbeitsplatz-hinweis-fenster')).toBeInTheDocument();
+  });
+});
+
+describe('@AB-064 Ü-1: Fenster ohne Aufbau zeigen einen Hinweis mit Knopf zur heutigen Ansicht desselben Felds [UI]', () => {
+  it.each([
+    ['Handy hoch 390 × 844', 390, 844],
+    ['Tablet hoch 768 × 1024', 768, 1024],
+    ['Querfenster 768 × 540 (befristet bis PR-B)', 768, 540],
+    ['Querfenster 844 × 390 (befristet bis PR-B)', 844, 390],
+  ] as const)('@AB-064 [UI] %s: der Hinweis „Diese Ansicht gibt es für dieses Fenster noch nicht“ mit Knopf, der die heutige Ansicht desselben Felds öffnet; keine Eintragstaste', (_geraet, breite, hoehe) => {
+    mitFenster(breite, hoehe);
+    expect(screen.getByTestId('arbeitsplatz-hinweis-fenster').textContent).toContain('Diese Ansicht gibt es für dieses Fenster noch nicht');
+    expect(screen.queryByTestId('laptop-aufbau')).toBeNull();
     expect(screen.getAllByRole('button')).toHaveLength(1);
+    fireEvent.click(screen.getByTestId('arbeitsplatz-hinweis-zur-heutigen-ansicht'));
+    expect(screen.getByTestId('ort').textContent).toBe('/tournament/t1/live?f=2');
   });
 });

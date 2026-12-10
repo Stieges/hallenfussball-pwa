@@ -31,3 +31,8 @@ export function feldBeimOeffnen(eingabe: FeldBeimOeffnenEingabe): number {
   }
   return zuletztGesehen !== null && laufend.includes(zuletztGesehen) ? zuletztGesehen : erstes;
 }
+
+/** Das Feld, das die Tafel nennt: das Feld des gezeigten Spiels; ohne Spiel das gewählte Feld (nach Abschluss zeigt die Tafel das letzte Spiel des ganzen Turniers). */
+export function feldDesSpiels(spiel: { field?: number } | undefined, gewaehlt: number): number {
+  return spiel?.field !== undefined && Number.isInteger(spiel.field) && spiel.field >= 1 ? spiel.field : gewaehlt;
+}

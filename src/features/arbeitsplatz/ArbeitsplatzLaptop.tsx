@@ -11,14 +11,14 @@ import type { GeneratedSchedule } from '../../core/generators';
 import { Icons } from '../../components/ui/Icons';
 import { iconSizeValues } from '../../design-tokens';
 import { ArbeitsplatzRahmen } from '../../components/layout/ArbeitsplatzRahmen';
-import { PhasenListe, type PhasenListePhase } from '../../components/ui/molecules/PhasenListe';
 import { TafelRahmen } from '../../components/ui/molecules/TafelRahmen';
 import { Zustand } from '../../components/ui/molecules/Zustand';
 import { HinweisMitTaste } from '../../components/ui/molecules/HinweisMitTaste';
 import { ArbeitsTaste } from '../../components/ui/molecules/ArbeitsTaste';
 import { ScoreboardArea } from '../../components/live-cockpit/areas/ScoreboardArea';
 import { useAnnounceCockpitFrame } from '../../components/live-cockpit/frame/cockpitFrame';
-import { abschlussPfad, heutigeAnsichtPfad, phasenFuer, spielplanPfad } from './model/phasen';
+import { abschlussPfad, heutigeAnsichtPfad, spielplanPfad, vorbereitenPfad } from './model/phasen';
+import { PhasenLeiste } from './PhasenLeiste';
 import type { LeerHinweis } from './model/leerHinweis';
 import type { TurnierZustand } from './model/zugang';
 import { useArbeitsplatzSpiel, type SpielAnsicht } from './hooks/useArbeitsplatzSpiel';
@@ -43,25 +43,6 @@ export function ArbeitsplatzLaptop({ tournament, schedule, turnierZustand, nurEi
   const feldName = (n: number): string => tTournament('management.field', { number: n });
   const geheZu = (pfad: string): void => { void navigate(pfad); };
 
-  // Die Schlüssel der Phasenleiste entstehen aus Phase und Punkt; die Namensräume sind nur dynamisch typisierbar.
-  const tDyn = t as unknown as (schluessel: string) => string;
-  const phasen: PhasenListePhase[] = phasenFuer(turnierId).map((phase) => ({
-    id: phase.id,
-    titel: tDyn(`phasen.${phase.id}.titel`),
-    punkte: phase.punkte.map((punkt) => ({
-      id: punkt.id,
-      label: tDyn(`phasen.${phase.id}.punkte.${punkt.id}`),
-      href: punkt.pfad === null ? null : `#${punkt.pfad}`,
-      aktuell: punkt.aktuell === true,
-      zusatz: punkt.pfad === null ? t('phasen.zusatzFolgt') : punkt.aktuell === true ? undefined : t('phasen.zusatzHeutige'),
-      testId: `phase-punkt-${phase.id}-${punkt.id}`,
-    })),
-  }));
-  const oeffne = (punktId: string, phasenId: string): void => {
-    const pfad = phasenFuer(turnierId).find((p) => p.id === phasenId)?.punkte.find((p) => p.id === punktId)?.pfad;
-    if (pfad !== undefined && pfad !== null) { geheZu(pfad); }
-  };
-
   const heutigeTaste = (
     <ArbeitsTaste data-testid="arbeitsplatz-zur-heutigen-ansicht" onClick={() => { geheZu(heutigeAnsichtPfad(turnierId, spiel.feld)); }}>
       {t('nurAnsehen.taste')}
@@ -77,10 +58,19 @@ export function ArbeitsplatzLaptop({ tournament, schedule, turnierZustand, nurEi
     <HinweisMitTaste data-testid="arbeitsplatz-nur-ansehen-hinweis" ton="ruhig" symbol={<Icons.Info size={iconSizeValues.sm} />} titel={t('nurAnsehen.text')} taste={heutigeTaste} />
   );
 
+  // @AB-045 Zeile 2: Turnier ohne Spielplan (Entwurf): „Noch kein Spielplan“ mit dem Weg zu „Vorbereiten“, kein leeres Cockpit
+  const keinSpielplan = !geschlossen && tournament.matches.length === 0;
+  const keinSpielplanZustand = (
+    <Zustand
+      variante="leer" testId="arbeitsplatz-kein-spielplan" titel={t('keinSpielplan.titel')} text={t('keinSpielplan.text')}
+      aktion={{ label: t('keinSpielplan.taste'), testId: 'arbeitsplatz-zu-vorbereiten', onAktion: () => { geheZu(vorbereitenPfad(turnierId)); } }}
+    />
+  );
+
   const mitte = (
     <>
       {geschlossen ? kopfHinweis : null}
-      {mitteInhalt(spiel.ansicht)}
+      {keinSpielplan ? keinSpielplanZustand : mitteInhalt(spiel.ansicht)}
     </>
   );
 
@@ -97,6 +87,9 @@ export function ArbeitsplatzLaptop({ tournament, schedule, turnierZustand, nurEi
           weitere={hinweis.mitTaste ? { titel: t('leer.andereLaeuft.weitere'), eintraege: hinweis.weitere.map((w) => ({ id: String(w.feld), label: t('leer.andereLaeuft.weiteresSpiel', { feld: feldName(w.feld), nummer: w.nummer }) })) } : undefined}
         />
       );
+    }
+    if (hinweis.art === 'zwischenSpielen') {
+      return <Zustand variante="leer" testId="arbeitsplatz-leer-zwischen-spielen" titel={t('leer.zwischenSpielen.titel', { feld })} aktion={{ label: t('leer.zwischenSpielen.taste'), testId: 'arbeitsplatz-zum-spielplan', onAktion: () => { geheZu(spielplanPfad(turnierId)); } }} />;
     }
     if (hinweis.art === 'keinSpielAnFeld') {
       return <Zustand variante="leer" testId="arbeitsplatz-leer-kein-spiel" titel={t('leer.keinSpielAnFeld.titel', { feld })} aktion={{ label: t('leer.keinSpielAnFeld.taste'), testId: 'arbeitsplatz-zum-spielplan', onAktion: () => { geheZu(spielplanPfad(turnierId)); } }} />;
@@ -124,7 +117,7 @@ export function ArbeitsplatzLaptop({ tournament, schedule, turnierZustand, nurEi
   return (
     <ArbeitsplatzRahmen
       linksName={t('rahmen.phasen')} mitteName={t('rahmen.mitte')}
-      links={<PhasenListe phasen={phasen} onOeffnen={oeffne} />}
+      links={<PhasenLeiste turnierId={turnierId} />}
       mitte={mitte}
     />
   );

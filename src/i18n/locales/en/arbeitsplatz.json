@@ -87,6 +87,10 @@
       "taste": "To {{feld}}",
       "weitere": "Also running",
       "weiteresSpiel": "{{feld}}: match {{nummer}}"
+    },
+    "zwischenSpielen": {
+      "titel": "The next match on {{feld}} is about to start",
+      "taste": "To the schedule"
     }
   },
   "spiel": {
@@ -98,5 +102,15 @@
     "titel": "Not found",
     "text": "Tournament not found",
     "taste": "Back to dashboard"
+  },
+  "keinSpielplan": {
+    "titel": "No schedule yet",
+    "text": "This tournament has no matches yet.",
+    "taste": "To \"Prepare\""
+  },
+  "anderesGeraet": {
+    "titel": "This tournament is on another device",
+    "text": "This device does not know the tournament and has no network right now. Open it on the device where you created it, or connect to the network.",
+    "taste": "To the start page"
   }
 }

@@ -118,3 +118,17 @@ describe('Arbeitsplatz-Route (@AB-001, @AB-068)', () => {
     expect(matchRoute('/tournament/abc-123/live')).toMatchObject({ name: 'tournament', params: { tournamentId: 'abc-123', tab: 'live' } });
   });
 });
+
+describe('@AB-059 Alte Turnier-Adressen leiten weiter, die Adressen für Bildschirme und Helfer bleiben unverändert (Regression, Arbeitsplatz-Route aktiv)', () => {
+  it('@AB-059 [Route] die Adresse eines Monitors am Eingang (/display/…) bleibt die Monitor-Route, nicht der Arbeitsplatz', () => {
+    expect(matchRoute('/display/t-1/m-1')).toMatchObject({ name: 'monitorDisplay', params: { tournamentId: 't-1', monitorId: 'm-1' } });
+  });
+
+  it('@AB-059 [Route] der gedruckte QR-Code für Helfer (/join/…) bleibt die Beitritts-Route', () => {
+    expect(matchRoute('/join/ABCDEFGH23')).toMatchObject({ name: 'join', params: { code: 'ABCDEFGH23' } });
+  });
+
+  it('@AB-059 [Route] die Zuschauer-Adresse (/live/…) bleibt unverändert', () => {
+    expect(matchRoute('/live/ABCDEFGH23')?.name).toBe('publicLive');
+  });
+});

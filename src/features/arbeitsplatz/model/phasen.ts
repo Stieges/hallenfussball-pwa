@@ -76,3 +76,8 @@ export function abschlussPfad(turnierId: string): string {
 export function spielplanPfad(turnierId: string): string {
   return buildTournamentTabPath(turnierId, 'schedule');
 }
+
+/** Adresse von „Vorbereiten“ in der heutigen Ansicht (Wizard „Turnier bearbeiten“), dort wird der Spielplan fertiggestellt (@AB-045 Zeile 2). */
+export function vorbereitenPfad(turnierId: string): string {
+  return `/tournament/${turnierId}/edit`;
+}
