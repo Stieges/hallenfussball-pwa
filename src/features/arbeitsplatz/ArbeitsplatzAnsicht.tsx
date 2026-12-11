@@ -5,7 +5,7 @@
  * starten mit eingeklappten Seitenleisten, @AB-013). Alles andere zeigt den Hinweis mit dem Knopf „Zur heutigen Ansicht“ (Ü-1, @AB-064);
  * der Hinweis ersetzt den Handy-Aufbau (Scheibe 3) und zählt nicht als dessen Erfüllung.
  */
-import type { ReactElement } from 'react';
+import { useRef, type ReactElement } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { Tournament } from '../../types/tournament';
@@ -13,6 +13,7 @@ import type { GeneratedSchedule } from '../../core/generators';
 import { ArbeitsplatzRahmen } from '../../components/layout/ArbeitsplatzRahmen';
 import { Zustand } from '../../components/ui/molecules/Zustand';
 import { aufbauFuer } from './model/aufbauFuer';
+import type { SeitenleistenZustand } from './model/seitenleisten';
 import { heutigeAnsichtPfad } from './model/phasen';
 import type { TurnierZustand } from './model/zugang';
 import { useFenstermasse } from './hooks/useFenstermasse';
@@ -28,8 +29,11 @@ export interface ArbeitsplatzAnsichtProps {
 export function ArbeitsplatzAnsicht({ tournament, schedule, turnierZustand, nurEigenesFeld }: ArbeitsplatzAnsichtProps): ReactElement {
   const masse = useFenstermasse();
   const { aufbau, start } = aufbauFuer(masse);
+  // Der Start gilt ab dem ersten Laptop-Aufbau; ein Umweg über den Hinweis setzt ihn nicht neu (@AB-013).
+  const ersterStart = useRef<SeitenleistenZustand | null>(null);
   if (aufbau === 'laptop') {
-    return <ArbeitsplatzLaptop tournament={tournament} schedule={schedule} turnierZustand={turnierZustand} nurEigenesFeld={nurEigenesFeld} seitenleistenStart={start} />;
+    ersterStart.current ??= start;
+    return <ArbeitsplatzLaptop tournament={tournament} schedule={schedule} turnierZustand={turnierZustand} nurEigenesFeld={nurEigenesFeld} seitenleistenStart={ersterStart.current} />;
   }
   return <FensterHinweis turnierId={tournament.id} />;
 }

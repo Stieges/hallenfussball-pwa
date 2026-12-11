@@ -135,7 +135,7 @@ describe('@AB-012 „Vollbild“ klappt beide Seitenleisten weg und wieder auf [
 });
 
 describe('@AB-013 Eine aufgeklappte Seitenleiste bleibt offen, bis Olli sie einklappt [UI]', () => {
-  it('@AB-013 Schritt 4 [UI] klappt Olli eine Seitenleiste auf, bleibt sie offen (auch nach dem Neuladen), bis er sie wieder einklappt', async () => {
+  it('@AB-013 Schritt 5 [UI] klappt Olli eine Seitenleiste auf, bleibt sie offen (auch nach dem Neuladen), bis er sie wieder einklappt', async () => {
     const erste = zeige(beideZu);
     await userEvent.click(screen.getByTestId('arbeitsplatz-links-aufklapper'));
     expect(links()).toHaveAttribute('data-offen', 'true');
@@ -168,6 +168,26 @@ describe('@AB-013 Der Start der Seitenleisten bleibt stehen, bis Olli tippt [UI]
       </MemoryRouter>,
     );
     expect(links()).toHaveAttribute('data-offen', offen);
+    setzeFenster(danach[0], danach[1]);
+    expect(links()).toHaveAttribute('data-offen', offen);
+    expect(rechts()).toHaveAttribute('data-offen', offen);
+  });
+});
+
+describe('@AB-013 Der Start gilt ab dem ersten Laptop-Aufbau, der Hinweis setzt ihn nicht neu [UI]', () => {
+  it.each([
+    ['Zeile 1', '1440 × 900, dann Hinweis, dann 1200 × 560', 'true', [1440, 900], [1200, 560]],
+    ['Zeile 4', '1200 × 560, dann Hinweis, dann 1440 × 900', 'false', [1200, 560], [1440, 900]],
+  ] as const)('@AB-013 %s Schritt 4 [UI] %s ohne Tipp: beide Seitenleisten stehen wieder, wie sie gestartet sind (offen = %s)', (_zeile, _fenster, offen, start, danach) => {
+    setzeFenster(start[0], start[1]);
+    render(
+      <MemoryRouter initialEntries={['/tournament/t1/turniertag?f=1']}>
+        <ArbeitsplatzAnsicht tournament={turnier} schedule={spielplan} turnierZustand="laeuft" />
+      </MemoryRouter>,
+    );
+    expect(links()).toHaveAttribute('data-offen', offen);
+    setzeFenster(600, 800);
+    expect(screen.getByTestId('arbeitsplatz-hinweis-fenster')).toBeInTheDocument();
     setzeFenster(danach[0], danach[1]);
     expect(links()).toHaveAttribute('data-offen', offen);
     expect(rechts()).toHaveAttribute('data-offen', offen);
