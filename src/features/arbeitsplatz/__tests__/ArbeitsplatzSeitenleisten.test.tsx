@@ -177,6 +177,8 @@ describe('@AB-013 Der Start der Seitenleisten bleibt stehen, bis Olli tippt [UI]
 describe('@AB-013 Der Start gilt ab dem ersten Laptop-Aufbau, der Hinweis setzt ihn nicht neu [UI]', () => {
   it.each([
     ['Zeile 1', '1440 × 900, dann Hinweis, dann 1200 × 560', 'true', [1440, 900], [1200, 560]],
+    ['Zeile 2', '1024 × 768, dann Hinweis, dann 1024 × 500', 'true', [1024, 768], [1024, 500]],
+    ['Zeile 3', '768 × 540 quer, dann Hinweis (540 × 768), dann 1440 × 900', 'false', [768, 540], [1440, 900]],
     ['Zeile 4', '1200 × 560, dann Hinweis, dann 1440 × 900', 'false', [1200, 560], [1440, 900]],
   ] as const)('@AB-013 %s Schritt 4 [UI] %s ohne Tipp: beide Seitenleisten stehen wieder, wie sie gestartet sind (offen = %s)', (_zeile, _fenster, offen, start, danach) => {
     setzeFenster(start[0], start[1]);
@@ -186,11 +188,24 @@ describe('@AB-013 Der Start gilt ab dem ersten Laptop-Aufbau, der Hinweis setzt 
       </MemoryRouter>,
     );
     expect(links()).toHaveAttribute('data-offen', offen);
-    setzeFenster(600, 800);
+    setzeFenster(540, 768);
     expect(screen.getByTestId('arbeitsplatz-hinweis-fenster')).toBeInTheDocument();
     setzeFenster(danach[0], danach[1]);
     expect(links()).toHaveAttribute('data-offen', offen);
     expect(rechts()).toHaveAttribute('data-offen', offen);
+  });
+
+  it('Festlegung ohne Kennung zu @AB-013 (Kommentar: Start ab dem ersten Laptop-Aufbau) [UI] zuerst 540 × 768 (Hinweis), dann 1440 × 900: beide Seitenleisten offen', () => {
+    setzeFenster(540, 768);
+    render(
+      <MemoryRouter initialEntries={['/tournament/t1/turniertag?f=1']}>
+        <ArbeitsplatzAnsicht tournament={turnier} schedule={spielplan} turnierZustand="laeuft" />
+      </MemoryRouter>,
+    );
+    expect(screen.getByTestId('arbeitsplatz-hinweis-fenster')).toBeInTheDocument();
+    setzeFenster(1440, 900);
+    expect(links()).toHaveAttribute('data-offen', 'true');
+    expect(rechts()).toHaveAttribute('data-offen', 'true');
   });
 });
 

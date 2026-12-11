@@ -222,7 +222,9 @@ for (const [zeile, fenster, breite, hoehe, offen, danachBreite, danachHoehe] of 
 }
 
 for (const [zeile, fenster, breite, hoehe, offen, danachBreite, danachHoehe] of [
-  ['Zeile 1', '1440 × 900, dann Hinweis, dann 1200 × 560', 1440, 900, true, 1200, 560], ['Zeile 4', '1200 × 560, dann Hinweis, dann 1440 × 900', 1200, 560, false, 1440, 900],
+  ['Zeile 1', '1440 × 900, dann Hinweis, dann 1200 × 560', 1440, 900, true, 1200, 560],
+  ['Zeile 2', '1024 × 768, dann Hinweis, dann 1024 × 500', 1024, 768, true, 1024, 500],
+  ['Zeile 3', '768 × 540 quer, dann Hinweis (540 × 768), dann 1440 × 900', 768, 540, false, 1440, 900], ['Zeile 4', '1200 × 560, dann Hinweis, dann 1440 × 900', 1200, 560, false, 1440, 900],
 ] as const) {
   test(`@AB-013 ${zeile} Schritt 4 [E2E] ${fenster} ohne Tipp: die Seitenleisten stehen wieder, wie sie gestartet sind`, async ({ page }) => {
     await oeffne(page, SAAT, 1, breite, hoehe);
@@ -235,7 +237,7 @@ for (const [zeile, fenster, breite, hoehe, offen, danachBreite, danachHoehe] of 
       await page.setViewportSize({ width: b, height: h });
       await verarbeitet.evaluate((x) => x.fertig);
     };
-    await groesseSetzen(600, 800);
+    await groesseSetzen(540, 768);
     await expect(page.getByTestId('arbeitsplatz-hinweis-fenster')).toBeVisible();
     await groesseSetzen(danachBreite, danachHoehe);
     await expect(page.getByTestId('scoreboard')).toBeVisible();
