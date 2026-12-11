@@ -221,7 +221,32 @@ for (const [zeile, fenster, breite, hoehe, offen, danachBreite, danachHoehe] of 
   });
 }
 
-test('@AB-013 Schritt 4 [E2E] eine aufgeklappte Seitenleiste bleibt offen, auch nach dem Neuladen', async ({ page }) => {
+for (const [zeile, fenster, breite, hoehe, offen, danachBreite, danachHoehe] of [
+  ['Zeile 1', '1440 × 900, dann Hinweis, dann 1200 × 560', 1440, 900, true, 1200, 560],
+  ['Zeile 2', '1024 × 768, dann Hinweis, dann 1024 × 500', 1024, 768, true, 1024, 500],
+  ['Zeile 3', '768 × 540 quer, dann Hinweis (540 × 768), dann 1440 × 900', 768, 540, false, 1440, 900], ['Zeile 4', '1200 × 560, dann Hinweis, dann 1440 × 900', 1200, 560, false, 1440, 900],
+] as const) {
+  test(`@AB-013 ${zeile} Schritt 4 [E2E] ${fenster} ohne Tipp: die Seitenleisten stehen wieder, wie sie gestartet sind`, async ({ page }) => {
+    await oeffne(page, SAAT, 1, breite, hoehe);
+    await expect(page.getByTestId('scoreboard')).toBeVisible();
+    const groesseSetzen = async (b: number, h: number): Promise<void> => {
+      // setViewportSize kehrt vor dem resize der App zurück: auf resize und zwei Animations-Frames warten.
+      const verarbeitet = await page.evaluateHandle(() => ({
+        fertig: new Promise<void>((r) => { window.addEventListener('resize', () => { requestAnimationFrame(() => { requestAnimationFrame(() => { r(); }); }); }, { once: true }); }),
+      }));
+      await page.setViewportSize({ width: b, height: h });
+      await verarbeitet.evaluate((x) => x.fertig);
+    };
+    await groesseSetzen(540, 768);
+    await expect(page.getByTestId('arbeitsplatz-hinweis-fenster')).toBeVisible();
+    await groesseSetzen(danachBreite, danachHoehe);
+    await expect(page.getByTestId('scoreboard')).toBeVisible();
+    await expect(page.getByTestId('arbeitsplatz-links')).toHaveAttribute('data-offen', String(offen));
+    await expect(page.getByTestId('arbeitsplatz-rechts')).toHaveAttribute('data-offen', String(offen));
+  });
+}
+
+test('@AB-013 Schritt 5 [E2E] eine aufgeklappte Seitenleiste bleibt offen, auch nach dem Neuladen', async ({ page }) => {
   await oeffne(page, SAAT, 1, 768, 540);
   await page.getByTestId('arbeitsplatz-links-aufklapper').click();
   await expect(page.getByTestId('phasenleiste')).toBeVisible();
