@@ -16,10 +16,11 @@ import { ArbeitsplatzLaptop } from '../ArbeitsplatzLaptop';
 vi.unmock('i18next');
 vi.unmock('react-i18next');
 vi.mock('../../../components/live-cockpit/frame/cockpitFrame', () => ({ useAnnounceCockpitFrame: vi.fn() }));
+vi.mock('../ArbeitsplatzVerbindung', () => ({ ArbeitsplatzVerbindung: () => <div data-testid="verbindung-stub" /> }));
 
 const spielMock = vi.hoisted((): { ansicht: unknown } => ({ ansicht: { art: 'laedt' } }));
 vi.mock('../hooks/useArbeitsplatzSpiel', () => ({
-  useArbeitsplatzSpiel: () => ({ feld: 2, anzahlFelder: 2, wechsleFeld: vi.fn(), ansicht: spielMock.ansicht }),
+  useArbeitsplatzSpiel: () => ({ feld: 2, anzahlFelder: 2, feldStaende: [], wechsleFeld: vi.fn(), ansicht: spielMock.ansicht }),
 }));
 
 beforeAll(async () => { await initRealDeI18n(); });

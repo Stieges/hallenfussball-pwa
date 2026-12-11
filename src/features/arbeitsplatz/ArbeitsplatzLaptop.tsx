@@ -21,6 +21,8 @@ import { ScoreboardArea } from '../../components/live-cockpit/areas/ScoreboardAr
 import { useAnnounceCockpitFrame } from '../../components/live-cockpit/frame/cockpitFrame';
 import { abschlussPfad, heutigeAnsichtPfad, spielplanPfad, vorbereitenPfad } from './model/phasen';
 import { PhasenLeiste } from './PhasenLeiste';
+import { ArbeitsplatzFeldwahl } from './ArbeitsplatzFeldwahl';
+import { ArbeitsplatzVerbindung } from './ArbeitsplatzVerbindung';
 import { SchmalePhasenLeiste } from './SchmalePhasenLeiste';
 import { useSeitenleistenZustand } from './hooks/useSeitenleistenZustand';
 import type { SeitenleistenZustand } from './model/seitenleisten';
@@ -36,11 +38,15 @@ export interface ArbeitsplatzLaptopProps {
   nurEigenesFeld?: boolean;
   /** Start der Seitenleisten, solange das Gerät nichts gemerkt hat (aus der Fenstergröße). Nur der Wert beim Einhängen zählt (@AB-013). */
   seitenleistenStart?: SeitenleistenZustand;
+  /** Das Laden dauert länger als 10 Sekunden oder der Server antwortet nicht; das Gerät zeigt seinen Stand dazu (@AB-062 Zeilen 1 und 2). */
+  ladeHinweis?: LadeHinweis;
 }
+
+export type LadeHinweis = 'dauertLaenger' | 'serverAntwortetNicht';
 
 const BEIDE_OFFEN: SeitenleistenZustand = { links: true, rechts: true };
 
-export function ArbeitsplatzLaptop({ tournament, schedule, turnierZustand, nurEigenesFeld = false, seitenleistenStart = BEIDE_OFFEN }: ArbeitsplatzLaptopProps): ReactElement {
+export function ArbeitsplatzLaptop({ tournament, schedule, turnierZustand, nurEigenesFeld = false, seitenleistenStart = BEIDE_OFFEN, ladeHinweis }: ArbeitsplatzLaptopProps): ReactElement {
   const { t } = useTranslation('arbeitsplatz');
   const { t: tTournament } = useTranslation('tournament');
   const navigate = useNavigate();
@@ -77,8 +83,17 @@ export function ArbeitsplatzLaptop({ tournament, schedule, turnierZustand, nurEi
     />
   );
 
+  const ladeHinweisZeile = ladeHinweis === undefined ? null : (
+    <HinweisMitTaste
+      data-testid="arbeitsplatz-lade-hinweis" ton={ladeHinweis === 'dauertLaenger' ? 'ruhig' : 'warn'} symbol={<Icons.Info size={iconSizeValues.sm} />}
+      titel={t(ladeHinweis === 'dauertLaenger' ? 'ladeHinweis.dauertLaenger' : 'ladeHinweis.serverAntwortetNicht')}
+      zusatz={t('ladeHinweis.standVomGeraet')}
+    />
+  );
+
   const mitte = (
     <>
+      {ladeHinweisZeile}
       {geschlossen ? kopfHinweis : null}
       {keinSpielplan ? keinSpielplanZustand : mitteInhalt(spiel.ansicht)}
     </>
@@ -132,10 +147,14 @@ export function ArbeitsplatzLaptop({ tournament, schedule, turnierZustand, nurEi
       rechts={<Platzhalter testId="arbeitsplatz-rechts-folgt" text={t('rechts.folgt')} />}
       rechtsOffen={leisten.rechts} onRechtsUmklappen={() => { leistenAktion({ art: 'rechtsUmklappen' }); }}
       mitteKopf={(
-        <Button variant="secondary" aria-pressed={vollbild} onClick={() => { leistenAktion({ art: 'vollbild' }); }} data-testid="arbeitsplatz-vollbild">
-          {t('vollbild.taste')}
-        </Button>
+        <>
+          <ArbeitsplatzVerbindung turnierId={turnierId} serverAntwortetNicht={ladeHinweis === 'serverAntwortetNicht'} />
+          <Button variant="secondary" aria-pressed={vollbild} onClick={() => { leistenAktion({ art: 'vollbild' }); }} data-testid="arbeitsplatz-vollbild">
+            {t('vollbild.taste')}
+          </Button>
+        </>
       )}
+      mitteFelder={geschlossen || spiel.anzahlFelder < 2 ? undefined : <ArbeitsplatzFeldwahl staende={spiel.feldStaende} gewaehlt={spiel.feld} onWaehle={spiel.wechsleFeld} />}
       mitte={mitte}
     />
   );

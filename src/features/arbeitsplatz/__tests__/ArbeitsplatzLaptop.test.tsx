@@ -24,8 +24,9 @@ vi.mock('../../../components/live-cockpit/frame/cockpitFrame', () => ({ useAnnou
 vi.mock('../../../components/live-cockpit/areas/ScoreboardArea', () => ({ ScoreboardArea: () => <div data-testid="tafel" /> }));
 
 const spielMock = vi.hoisted((): { ansicht: unknown; feld: number; wechsleFeld: ReturnType<typeof vi.fn> } => ({ ansicht: { art: 'laedt' }, feld: 1, wechsleFeld: vi.fn() }));
+vi.mock('../ArbeitsplatzVerbindung', () => ({ ArbeitsplatzVerbindung: () => <div data-testid="verbindung-stub" /> }));
 vi.mock('../hooks/useArbeitsplatzSpiel', () => ({
-  useArbeitsplatzSpiel: () => ({ feld: spielMock.feld, anzahlFelder: 3, wechsleFeld: spielMock.wechsleFeld, ansicht: spielMock.ansicht }),
+  useArbeitsplatzSpiel: () => ({ feld: spielMock.feld, anzahlFelder: 3, feldStaende: [], wechsleFeld: spielMock.wechsleFeld, ansicht: spielMock.ansicht }),
 }));
 
 const turnier = createMockTournament({ id: 't1', matches: [{ id: 'm1' } as never] });

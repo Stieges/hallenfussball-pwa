@@ -116,5 +116,32 @@
   },
   "vollbild": {
     "taste": "Vollbild"
+  },
+  "felder": {
+    "name": "Feld wählen",
+    "zwischen": "zwischen den Spielen",
+    "ansage": "{{feld}}, {{heim}} zu {{gast}}, noch {{rest}}",
+    "ansageZwischen": "{{feld}}, zwischen den Spielen",
+    "restFehlt": "–"
+  },
+  "verbindung": {
+    "online": "gespeichert",
+    "offlineNachgereicht": "Keine Verbindung – wird nachgereicht",
+    "offline": "Offline",
+    "verbinden": "Verbinden",
+    "verbindet": "Verbinde …",
+    "wartend_one": "{{count}} Eintrag wartet",
+    "wartend_other": "{{count}} Einträge warten"
+  },
+  "ladeHinweis": {
+    "dauertLaenger": "Laden dauert länger",
+    "serverAntwortetNicht": "Der Server antwortet nicht",
+    "standVomGeraet": "Hier steht der Stand von diesem Gerät."
+  },
+  "ladenFehler": {
+    "titel": "Das Turnier konnte nicht geladen werden",
+    "text": "Der Server hat nicht geantwortet, und dieses Gerät kennt das Turnier nicht.",
+    "nochmal": "Nochmal versuchen",
+    "start": "Zur Startseite"
   }
 }

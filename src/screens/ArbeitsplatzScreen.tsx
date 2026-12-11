@@ -17,6 +17,7 @@ import { ArbeitsplatzRahmen } from '../components/layout/ArbeitsplatzRahmen';
 import { useArbeitsplatzZugang } from '../features/arbeitsplatz/hooks/useArbeitsplatzZugang';
 import { ArbeitsplatzAnsicht } from '../features/arbeitsplatz/ArbeitsplatzAnsicht';
 import { heutigeAnsichtPfad } from '../features/arbeitsplatz/model/phasen';
+import { useLadeDauer } from '../features/arbeitsplatz/hooks/useLadeDauer';
 
 export interface ArbeitsplatzScreenProps {
   tournamentId: string;
@@ -26,11 +27,14 @@ export function ArbeitsplatzScreen({ tournamentId }: ArbeitsplatzScreenProps): R
   const { t } = useTranslation('arbeitsplatz');
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const { tournament, schedule, isLoading, reload } = useTournamentManager(tournamentId);
+  const { tournament, schedule, isLoading, loadingError, reload } = useTournamentManager(tournamentId);
   const reloadFresh = useCallback(() => { void reload({ fresh: true }); }, [reload]);
   useAutoRecompletion(tournamentId, tournament, reloadFresh);
   const { ergebnis, turnierZustand } = useArbeitsplatzZugang(tournamentId, tournament?.lifecycleStatus, tournament !== null || !isLoading);
   const { isOnline } = useOnlineStatus();
+  // @AB-062: Das Gerät kennt das Turnier und zeigt seinen Stand; dauert das Laden über 10 Sekunden oder antwortet der Server mit einem Fehler, steht ein Hinweis dabei
+  const langesLaden = useLadeDauer(isLoading && tournament !== null);
+  const ladeHinweis = tournament !== null && loadingError !== null ? 'serverAntwortetNicht' : langesLaden ? 'dauertLaenger' : undefined;
 
   // Helfer (Turnier läuft): die heutige Ansicht desselben Felds öffnet statt dieser Seite (@AB-067 Zeile 6); ersetzt den Eintrag
   const feldAusAdresse = Number(params.get('f'));
@@ -48,6 +52,16 @@ export function ArbeitsplatzScreen({ tournamentId }: ArbeitsplatzScreenProps): R
   if (ergebnis === 'laedt' || (ergebnis === 'heutige' && (tournament !== null || isLoading))) {
     return rahmen(<Zustand variante="laden" testId="arbeitsplatz-laedt-turnier" titel={t('ladenTurnier.titel')} text={t('ladenTurnier.text')} />);
   }
+  // @AB-062 Zeile 3: Der Server antwortet mit einem Fehler und das Gerät kennt das Turnier nicht: kein „nicht gefunden“, sondern der Fehler mit zwei Wegen
+  if (tournament === null && !isLoading && loadingError !== null && isOnline) {
+    return rahmen(
+      <Zustand
+        variante="fehler" testId="arbeitsplatz-laden-fehlgeschlagen" titel={t('ladenFehler.titel')} text={t('ladenFehler.text')}
+        aktion={{ label: t('ladenFehler.nochmal'), testId: 'arbeitsplatz-laden-nochmal', onAktion: reloadFresh }}
+        zweiteAktion={{ label: t('ladenFehler.start'), testId: 'arbeitsplatz-laden-start', onAktion: () => { void navigate('/'); } }}
+      />,
+    );
+  }
   if (ergebnis === 'keinRecht') {
     // dieselbe Seite wie bei fehlendem Recht, ohne den Namen des Turniers (@AB-061, @AB-067)
     return rahmen(<Zustand variante="fehler" testId="arbeitsplatz-kein-recht" titel={t('keinRecht.titel')} text={t('keinRecht.text')} aktion={{ label: t('keinRecht.taste'), testId: 'arbeitsplatz-kein-recht-zurueck', onAktion: () => { void navigate('/'); } }} />);
@@ -62,5 +76,5 @@ export function ArbeitsplatzScreen({ tournamentId }: ArbeitsplatzScreenProps): R
     }
     return rahmen(<Zustand variante="fehler" testId="arbeitsplatz-kein-recht" titel={t('keinRecht.titel')} text={t('keinRecht.text')} aktion={{ label: t('keinRecht.taste'), testId: 'arbeitsplatz-kein-recht-zurueck', onAktion: () => { void navigate('/'); } }} />);
   }
-  return <ArbeitsplatzAnsicht tournament={tournament} schedule={schedule} turnierZustand={turnierZustand} />;
+  return <ArbeitsplatzAnsicht tournament={tournament} schedule={schedule} turnierZustand={turnierZustand} ladeHinweis={ladeHinweis} />;
 }
