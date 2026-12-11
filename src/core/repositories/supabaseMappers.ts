@@ -284,7 +284,7 @@ function keepsRemoteSide(localTeamId: string | null, remoteTeamId: string | null
  * B2 (hf-xos.2, Rückfall nach Daniels Entscheidung A1): Eine auf dem Gerät automatisch aufgelöste Seite
  * (Team mit `resolvedFrom`, ohne `assignedBy`) schreibt das Gerät nur, solange die Cloud-Seite noch offen ist.
  * Hat der Server (oder ein anderes Gerät) die Seite schon besetzt, bleibt die Cloud-Seite stehen – auch bei einem
- * anderen Team (C-DELTA-LOKALE-AUFLOESUNG: sonst gewänne der letzte Schreiber). Von Hand besetzte Seiten gehen weiter.
+ * anderen Team (C-DELTA-LOKALE-AUFLOESUNG, nur der Delta-Weg; das Voll-Speichern ist offen). Von Hand besetzte Seiten gehen weiter.
  */
 function keepsRemoteSideOverAutoResolved(slot: MatchSlot, remoteTeamId: string | null | undefined): boolean {
   return isAutoResolvedSlot(slot) && (remoteTeamId ?? null) !== null;
@@ -422,8 +422,9 @@ export function mapMatchToScheduleUpdate(
  * skip-if-empty rule).
  *
  * A-03 (M3): `remote` = Team-Spalten der Cloud-Zeile (`SupabaseRepository.updateMatches` liest sie, sobald
- * ein Update eine offene Seite enthält). Offene lokale Seite + besetzte Cloud-Seite → die Spalten dieser
- * Seite werden nicht gesendet (C2, siehe `mapMatchToScheduleUpdate`).
+ * ein Update eine offene oder eine automatisch aufgelöste Seite enthält, B2). Offene lokale Seite + besetzte
+ * Cloud-Seite → die Spalten dieser Seite werden nicht gesendet (C2, siehe `mapMatchToScheduleUpdate`); ebenso eine
+ * automatisch aufgelöste lokale Seite (`keepsRemoteSideOverAutoResolved`).
  */
 export function mapMatchUpdateToSupabase(
   match: DomainMatchUpdate | Partial<Match>,

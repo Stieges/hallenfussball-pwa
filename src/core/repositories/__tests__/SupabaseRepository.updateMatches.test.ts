@@ -283,13 +283,42 @@ describe('SupabaseRepository.updateMatches — 0-Zeilen-Update (Risiko 4)', () =
       expect(sent).toMatchObject({ team_b_id: testUuid(2) });
     });
 
-    it('@TM-027 Gegenbeispiel [Ebene Repository]: eine von Hand besetzte Seite braucht keine Cloud-Abfrage und überschreibt weiter', async () => {
+    it('@TM-156 Zeile 3 Gegenbeispiel [Ebene Repository]: eine von Hand besetzte Seite braucht keine Cloud-Abfrage und überschreibt weiter', async () => {
       hoisted.matchesUpdateSelectMock.mockResolvedValue({ data: [{ id: 'finale' }], error: null });
 
       await new SupabaseRepository().updateMatches('tour-1', [{ id: 'finale', slotA: { ...teamSlot(nord), assignedBy: 'reassigned' } }]);
 
       expect(hoisted.matchesSelectMock).not.toHaveBeenCalled();
       expect(hoisted.matchesUpdateMock).toHaveBeenCalledWith(expect.objectContaining({ team_a_id: nord }));
+    });
+
+    it('@TM-156 Zeile 3 [Ebene Repository]: Cloud-Seite von Hand mit SV Süd besetzt, das Gerät hat automatisch FC Nord (veraltet) – die Cloud-Seite bleibt', async () => {
+      hoisted.matchesSelectInMock.mockResolvedValue({ data: [{ id: 'finale', team_a_id: testUuid(2), team_b_id: null }], error: null });
+      hoisted.matchesUpdateSelectMock.mockResolvedValue({ data: [{ id: 'finale' }], error: null });
+
+      await new SupabaseRepository().updateMatches('tour-1', [{ id: 'finale', slotA: teamSlot(nord, siegerHf1), slotB: teamSlot(berg, siegerHf1) }]);
+
+      const sent = (hoisted.matchesUpdateMock.mock.calls[0] as unknown[])[0] as Record<string, unknown>;
+      expect(sent).not.toHaveProperty('team_a_id');
+      expect(sent).toMatchObject({ team_b_id: berg });
+    });
+
+    it('@TM-027 Zeile „Halbfinale 1 Heimseite FC Nord“ [Ebene Repository]: Gruppe A abgeschlossen, die Cloud-Seite ist mit FC Nord besetzt, die Auflösung aus dem Gruppenrang A1 wird nicht gesendet', async () => {
+      hoisted.matchesSelectInMock.mockResolvedValue({ data: [{ id: 'hf1', team_a_id: nord, team_b_id: null }], error: null });
+
+      await new SupabaseRepository().updateMatches('tour-1', [{ id: 'hf1', slotA: teamSlot(nord, { kind: 'groupRank', group: 'A', rank: 1 }) }]);
+
+      expect(hoisted.matchesSelectInMock).toHaveBeenCalledWith('id', ['hf1']);
+      expect(hoisted.matchesUpdateMock).not.toHaveBeenCalled();
+    });
+
+    it('@TM-027 Zeile „Halbfinale 1 Heimseite FC Nord“ Gegenbeispiel [Ebene Repository]: Cloud-Seite noch offen, die Auflösung aus dem Gruppenrang A1 wird als Rückfall gesendet', async () => {
+      hoisted.matchesSelectInMock.mockResolvedValue({ data: [{ id: 'hf1', team_a_id: null, team_b_id: null }], error: null });
+      hoisted.matchesUpdateSelectMock.mockResolvedValue({ data: [{ id: 'hf1' }], error: null });
+
+      await new SupabaseRepository().updateMatches('tour-1', [{ id: 'hf1', slotA: teamSlot(nord, { kind: 'groupRank', group: 'A', rank: 1 }) }]);
+
+      expect(hoisted.matchesUpdateMock).toHaveBeenCalledWith(expect.objectContaining({ team_a_id: nord, slot_a_source: { kind: 'groupRank', group: 'A', rank: 1 } }));
     });
   });
 });
