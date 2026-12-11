@@ -246,4 +246,50 @@ describe('SupabaseRepository.updateMatches — 0-Zeilen-Update (Risiko 4)', () =
       expect(hoisted.matchesUpdateMock).not.toHaveBeenCalled();
     });
   });
+  // B2 (hf-xos.2, PR B): Rückfall am Gerät nach Daniels Entscheidung A1 (Server zuerst, Gerät nur wenn die Cloud-Seite offen ist)
+  describe('B2 Rückfall: eine am Gerät automatisch aufgelöste Seite überschreibt keine besetzte Cloud-Seite', () => {
+    const nord = testUuid(1);
+    const berg = testUuid(3);
+    const siegerHf1 = { kind: 'matchResult', matchId: testUuid(101), role: 'winner' } as const;
+
+    it('@TM-017 Zeile „Heimseite FC Nord“ [Ebene Repository]: die Cloud-Seite ist offen, der Rückfall schreibt die Auflösung', async () => {
+      hoisted.matchesSelectInMock.mockResolvedValue({ data: [{ id: 'finale', team_a_id: null, team_b_id: null }], error: null });
+      hoisted.matchesUpdateSelectMock.mockResolvedValue({ data: [{ id: 'finale' }], error: null });
+
+      await new SupabaseRepository().updateMatches('tour-1', [{ id: 'finale', slotA: teamSlot(nord, siegerHf1) }]);
+
+      expect(hoisted.matchesSelectInMock).toHaveBeenCalledWith('id', ['finale']);
+      expect(hoisted.matchesUpdateMock).toHaveBeenCalledWith(expect.objectContaining({ team_a_id: nord, slot_a_source: siegerHf1 }));
+    });
+
+    it('@TM-017 Gegenbeispiel [Ebene Repository]: der Server hat die Heimseite schon mit FC Nord besetzt, das Gerät schreibt nichts und zählt die Turnierversion nicht', async () => {
+      hoisted.matchesSelectInMock.mockResolvedValue({ data: [{ id: 'finale', team_a_id: nord, team_b_id: null }], error: null });
+
+      await new SupabaseRepository().updateMatches('tour-1', [{ id: 'finale', slotA: teamSlot(nord, siegerHf1) }]);
+
+      expect(hoisted.matchesUpdateMock).not.toHaveBeenCalled();
+      expect(hoisted.tournamentsUpdateMock).not.toHaveBeenCalled();
+    });
+
+    it('@TM-070 Zeile „Finale Heimseite DJK Berg“ [Ebene Repository]: der Server hat nach der Korrektur DJK Berg besetzt, die veraltete Auflösung FC Nord des Geräts wird nicht gesendet', async () => {
+      hoisted.matchesSelectInMock.mockResolvedValue({ data: [{ id: 'finale', team_a_id: berg, team_b_id: null }], error: null });
+      hoisted.matchesUpdateSelectMock.mockResolvedValue({ data: [{ id: 'finale' }], error: null });
+
+      await new SupabaseRepository().updateMatches('tour-1', [{ id: 'finale', slotA: teamSlot(nord, siegerHf1), slotB: teamSlot(testUuid(2)) }]);
+
+      const sent = (hoisted.matchesUpdateMock.mock.calls[0] as unknown[])[0] as Record<string, unknown>;
+      expect(sent).not.toHaveProperty('team_a_id');
+      expect(sent).not.toHaveProperty('slot_a_source');
+      expect(sent).toMatchObject({ team_b_id: testUuid(2) });
+    });
+
+    it('@TM-027 Gegenbeispiel [Ebene Repository]: eine von Hand besetzte Seite braucht keine Cloud-Abfrage und überschreibt weiter', async () => {
+      hoisted.matchesUpdateSelectMock.mockResolvedValue({ data: [{ id: 'finale' }], error: null });
+
+      await new SupabaseRepository().updateMatches('tour-1', [{ id: 'finale', slotA: { ...teamSlot(nord), assignedBy: 'reassigned' } }]);
+
+      expect(hoisted.matchesSelectMock).not.toHaveBeenCalled();
+      expect(hoisted.matchesUpdateMock).toHaveBeenCalledWith(expect.objectContaining({ team_a_id: nord }));
+    });
+  });
 });

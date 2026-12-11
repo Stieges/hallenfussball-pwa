@@ -30,7 +30,7 @@ import type { MatchUpdate as DomainMatchUpdate } from '../models/types';
 import { RepositoryError } from '../errors';
 import { parseStoredLifecycle } from '../services/lifecycle';
 import { SlotSourceSchema, TeamIdSchema, type MatchSlot, type SlotSource } from '../models/schemas/MatchSlotSchema';
-import { pendingSlot, slotSource, slotTeamId, teamSlot } from '../models/matchSlot';
+import { isAutoResolvedSlot, pendingSlot, slotSource, slotTeamId, teamSlot } from '../models/matchSlot';
 import { ensureMatchNumbers, sortByMatchNumber } from '../models/matchNumbers';
 import { originFromRow, originToColumns, type MatchOriginColumns } from './matchOriginColumns';
 import { kitDecisionFromRow, kitFromRow } from './matchKitRow';
@@ -281,6 +281,16 @@ function keepsRemoteSide(localTeamId: string | null, remoteTeamId: string | null
 }
 
 /**
+ * B2 (hf-xos.2, Rückfall nach Daniels Entscheidung A1): Eine auf dem Gerät automatisch aufgelöste Seite
+ * (Team mit `resolvedFrom`, ohne `assignedBy`) schreibt das Gerät nur, solange die Cloud-Seite noch offen ist.
+ * Hat der Server (oder ein anderes Gerät) die Seite schon besetzt, bleibt die Cloud-Seite stehen – auch bei einem
+ * anderen Team (C-DELTA-LOKALE-AUFLOESUNG: sonst gewänne der letzte Schreiber). Von Hand besetzte Seiten gehen weiter.
+ */
+function keepsRemoteSideOverAutoResolved(slot: MatchSlot, remoteTeamId: string | null | undefined): boolean {
+  return isAutoResolvedSlot(slot) && (remoteTeamId ?? null) !== null;
+}
+
+/**
  * Maps a frontend Match to Supabase insert format.
  *
  * A-02 (MVP-Bauplan Spur A, C-TEAMREF): die Spielseiten kommen AUSSCHLIESSLICH aus `slotA/slotB` –
@@ -428,14 +438,14 @@ export function mapMatchUpdateToSupabase(
     const a = slotColumns(slotA);
     // A-03 (M3, @TM-027): C2-Schutz wie im Voll-Speichern – eine lokal OFFENE Seite setzt eine in der
     // Cloud schon besetzte nie zurück (der Stand dieses Geräts ist veraltet).
-    if (!keepsRemoteSide(a.teamId, remote?.team_a_id)) {
+    if (!keepsRemoteSide(a.teamId, remote?.team_a_id) && !keepsRemoteSideOverAutoResolved(slotA, remote?.team_a_id)) {
       update.team_a_id = a.teamId;
       update.slot_a_source = a.source;
     }
   }
   if (slotB !== undefined && slotB !== null) {
     const b = slotColumns(slotB);
-    if (!keepsRemoteSide(b.teamId, remote?.team_b_id)) {
+    if (!keepsRemoteSide(b.teamId, remote?.team_b_id) && !keepsRemoteSideOverAutoResolved(slotB, remote?.team_b_id)) {
       update.team_b_id = b.teamId;
       update.slot_b_source = b.source;
     }

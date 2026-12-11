@@ -277,3 +277,63 @@ describe('A-02 mapMatchFromSupabase – Slot aus Team-ID und Herkunft, ohne Name
     expect(row.team_b_id).toBe(SUED);
   });
 });
+
+// B2 (hf-xos.2, PR B): Server besetzt die Folgespiele (Migration 20261130_001), das Gerät schreibt nur als Rückfall.
+describe('B2 mapMatchUpdateToSupabase – Rückfall am Gerät: automatisch aufgelöste Seite überschreibt keine besetzte Cloud-Seite', () => {
+  const BERG = testUuid(3);
+  const siegerHf1 = { kind: 'matchResult', matchId: HF1, role: 'winner' } as const;
+  const verliererHf1 = { kind: 'matchResult', matchId: HF1, role: 'loser' } as const;
+
+  it('@TM-017 Zeile „Heimseite FC Nord“ [Ebene Mapper]: Server hat noch nichts besetzt, das Gerät schreibt die Auflösung als Rückfall', () => {
+    const update = mapMatchUpdateToSupabase(
+      { id: 'finale', slotA: teamSlot(NORD, siegerHf1) },
+      { team_a_id: null, team_b_id: null }
+    );
+    expect(update.team_a_id).toBe(NORD);
+    expect(update.slot_a_source).toEqual(siegerHf1);
+  });
+
+  it('@TM-017 Gegenbeispiel [Ebene Mapper]: Server hat die Heimseite schon mit FC Nord besetzt, das Gerät sendet die Seite nicht noch einmal', () => {
+    const update = mapMatchUpdateToSupabase(
+      { id: 'finale', slotA: teamSlot(NORD, siegerHf1) },
+      { team_a_id: NORD, team_b_id: null }
+    );
+    expect(update).not.toHaveProperty('team_a_id');
+    expect(update).not.toHaveProperty('slot_a_source');
+  });
+
+  it('@TM-070 Zeile „Finale Heimseite DJK Berg“ [Ebene Mapper]: Server hat nach der Korrektur neu besetzt, die veraltete Auflösung FC Nord des Geräts überschreibt das nicht', () => {
+    const update = mapMatchUpdateToSupabase(
+      { id: 'finale', slotA: teamSlot(NORD, siegerHf1) },
+      { team_a_id: BERG, team_b_id: null }
+    );
+    expect(update).not.toHaveProperty('team_a_id');
+    expect(update).not.toHaveProperty('slot_a_source');
+  });
+
+  it('@TM-070 Zeile „Spiel um Platz 3 Heimseite FC Nord“ [Ebene Mapper]: auch die Verlierer-Seite und die Gastseite sind je Seite geschützt', () => {
+    const update = mapMatchUpdateToSupabase(
+      { id: 'platz3', slotA: teamSlot(BERG, verliererHf1), slotB: teamSlot(SUED, verliererHf1) },
+      { team_a_id: NORD, team_b_id: null }
+    );
+    expect(update).not.toHaveProperty('team_a_id');
+    expect(update.team_b_id).toBe(SUED);
+  });
+
+  it('@TM-027 Gegenbeispiel [Ebene Mapper]: eine von Hand besetzte Seite (Neu besetzen) überschreibt die Cloud-Seite weiter', () => {
+    const update = mapMatchUpdateToSupabase(
+      { id: 'finale', slotA: { ...teamSlot(SUED), assignedBy: 'reassigned' } },
+      { team_a_id: NORD, team_b_id: null }
+    );
+    expect(update.team_a_id).toBe(SUED);
+  });
+
+  it('@TM-027 Gegenbeispiel [Ebene Mapper]: „Weiterkommen festlegen“ (assignedBy decided) mit Herkunft überschreibt die Cloud-Seite weiter', () => {
+    const update = mapMatchUpdateToSupabase(
+      { id: 'finale', slotA: { ...teamSlot(SUED, siegerHf1), assignedBy: 'decided' } },
+      { team_a_id: NORD, team_b_id: null }
+    );
+    expect(update.team_a_id).toBe(SUED);
+    expect(update.slot_a_source).toEqual(siegerHf1);
+  });
+});

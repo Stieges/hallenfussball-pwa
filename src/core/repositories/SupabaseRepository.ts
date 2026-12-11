@@ -12,6 +12,7 @@ import { assertWholeTournament } from './listEntryGuard';
 import { supabase, isSupabaseConfigured } from '../../lib/supabase';
 import { ITournamentRepository } from './ITournamentRepository';
 import { Tournament, MatchUpdate } from '../models/types';
+import { isAutoResolvedSlot } from '../models/matchSlot';
 import { CloudReadAbortedError, OptimisticLockError, TournamentGoneError, RepositoryError, AuthenticationError, UnreadableResponseError, isAbortError, isScheduleTimeRejected, toOriginImmutableError } from '../errors';
 import { buildSaveTournamentPlan, type SaveTournamentPlan } from './saveTournamentPlan';
 import { saveTournamentInOneStep } from './saveTournamentRpc';
@@ -572,7 +573,7 @@ export class SupabaseRepository implements ITournamentRepository {
   }
 
   /**
-   * Team-Spalten der Cloud-Zeilen für Updates mit offener Seite (M3). Nur bei Bedarf gelesen; ein
+   * Team-Spalten der Cloud-Zeilen für Updates mit offener oder automatisch aufgelöster Seite (M3, B2). Nur bei Bedarf gelesen; ein
    * Lesefehler bricht das Update laut ab (kein Schreiben auf Verdacht).
    */
   private async readRemoteSides(
@@ -580,7 +581,7 @@ export class SupabaseRepository implements ITournamentRepository {
     updates: MatchUpdate[]
   ): Promise<Map<string, { team_a_id: string | null; team_b_id: string | null }>> {
     const ids = updates
-      .filter((u) => [u.slotA, u.slotB].some((slot) => slot?.kind === 'pending'))
+      .filter((u) => [u.slotA, u.slotB].some((slot) => slot?.kind === 'pending' || (slot !== undefined && slot !== null && isAutoResolvedSlot(slot))))
       .map((u) => u.id);
     const sides = new Map<string, { team_a_id: string | null; team_b_id: string | null }>();
     if (ids.length === 0) {
