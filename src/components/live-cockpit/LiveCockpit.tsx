@@ -229,7 +229,8 @@ export const LiveCockpit: React.FC<LiveCockpitProps> = (props) => {
             <>
               {/* @SL-264: das ältere, noch offene Spiel steht als Zeile über der Karte; sie sperrt nichts. @SL-269: nach „Nächstes Spiel“ bleibt „Spiel fortsetzen“ als Zeile */}
               {!wahlVerdeckt && <HaengendesSpielZeile spiele={props.haengendeSpiele ?? []} onPruefen={(id) => { props.onPruefeHaengendes?.(id); }} rueckweg={props.rueckwegZumLaufenden} />}
-              {!wahlVerdeckt && <FortsetzenZeileArea fortsetzbar={props.fortsetzbar} gezeigteId={match.id} tournamentId={tournamentId} melde={notices.melde} onFortgesetzt={props.onFortgesetzt} />}
+              {/* @SL-278: bei offener Leibchen-Karte weicht die Zeile; die Frist läuft weiter (sie hängt an der Engine, nicht an der Anzeige) */}
+              {!wahlVerdeckt && !leibchen.karteOffen && <FortsetzenZeileArea fortsetzbar={props.fortsetzbar} gezeigteId={match.id} tournamentId={tournamentId} melde={notices.melde} onFortgesetzt={props.onFortgesetzt} />}
               {tafel}
               <CockpitKopfStreifen
                 tournamentId={tournamentId} matchId={match.id} feldId={match.fieldId} zustand={phase.zustand} verdeckt={wahlVerdeckt} readOnly={readOnly} fremdGesteuert={Boolean(props.steuerung)}
