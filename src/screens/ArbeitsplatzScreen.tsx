@@ -12,9 +12,11 @@ import { useTranslation } from 'react-i18next';
 import { useTournamentManager } from '../hooks/useTournamentManager';
 import { useAutoRecompletion } from '../hooks/useAutoRecompletion';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
+import { TafelPlatzhalter } from '../components/ui/molecules/TafelPlatzhalter';
 import { Zustand } from '../components/ui/molecules/Zustand';
 import { ArbeitsplatzRahmen } from '../components/layout/ArbeitsplatzRahmen';
 import { useArbeitsplatzZugang } from '../features/arbeitsplatz/hooks/useArbeitsplatzZugang';
+import { PhasenLeiste } from '../features/arbeitsplatz/PhasenLeiste';
 import { ArbeitsplatzAnsicht } from '../features/arbeitsplatz/ArbeitsplatzAnsicht';
 import { heutigeAnsichtPfad } from '../features/arbeitsplatz/model/phasen';
 import { useLadeDauer } from '../features/arbeitsplatz/hooks/useLadeDauer';
@@ -54,6 +56,15 @@ export function ArbeitsplatzScreen({ tournamentId }: ArbeitsplatzScreenProps): R
   const rahmen = (inhalt: ReactElement): ReactElement => (
     <ArbeitsplatzRahmen linksName={t('rahmen.phasen')} mitteName={t('rahmen.mitte')} mitte={inhalt} />
   );
+  // Ladezustand als Aufbau mit Platzhaltern (@AB-046 Zeile 2); die Phasenleiste mit dem Turniernamen erst, wenn die Rolle feststeht (Leitung, @AB-061)
+  const rolleSteht = ergebnis === 'offen' || ergebnis === 'lesen';
+  const ladeRahmen = (): ReactElement => (
+    <ArbeitsplatzRahmen
+      linksName={t('rahmen.phasen')} mitteName={t('rahmen.mitte')}
+      links={rolleSteht && tournament !== null ? <PhasenLeiste turnierId={tournamentId} turnierName={tournament.title} /> : undefined}
+      mitte={<Zustand variante="laden" testId="arbeitsplatz-laedt-turnier" titel={t('ladenTurnier.titel')} text={ladeText} platzhalter={<TafelPlatzhalter />} />}
+    />
+  );
 
   // @AB-062 Zeilen 3 und 5: das Gerät kennt das Turnier nicht und der Abruf endet mit Fehler oder ohne Antwort: nie „kein Recht“, sondern der Fehler mit zwei Wegen
   if (tournament === null && !isLoading && serverOhneAntwort) {
@@ -66,7 +77,7 @@ export function ArbeitsplatzScreen({ tournamentId }: ArbeitsplatzScreenProps): R
     );
   }
   if (ergebnis === 'laedt' || (ergebnis === 'heutige' && (tournament !== null || isLoading))) {
-    return rahmen(<Zustand variante="laden" testId="arbeitsplatz-laedt-turnier" titel={t('ladenTurnier.titel')} text={ladeText} />);
+    return ladeRahmen();
   }
   if (ergebnis === 'keinRecht') {
     // dieselbe Seite wie bei fehlendem Recht, ohne den Namen des Turniers (@AB-061, @AB-067)
@@ -74,7 +85,7 @@ export function ArbeitsplatzScreen({ tournamentId }: ArbeitsplatzScreenProps): R
   }
   if (tournament === null || schedule === null) {
     if (isLoading) {
-      return rahmen(<Zustand variante="laden" testId="arbeitsplatz-laedt-turnier" titel={t('ladenTurnier.titel')} text={ladeText} />);
+      return ladeRahmen();
     }
     // @AB-046 Zeile 3: das Gerät kennt das Turnier nicht und das Netz fehlt: es liegt auf einem anderen Gerät, Weg zur Startseite
     if (!isOnline) {
@@ -82,7 +93,7 @@ export function ArbeitsplatzScreen({ tournamentId }: ArbeitsplatzScreenProps): R
     }
     // @AB-062 „nie kein Recht“: solange der Server noch nicht geantwortet hat (z. B. nach der Rückkehr des Netzes), steht das Laden da; echtes „kein Recht“ erst nach seiner Antwort
     if (serverAbruf === 'laeuft') {
-      return rahmen(<Zustand variante="laden" testId="arbeitsplatz-laedt-turnier" titel={t('ladenTurnier.titel')} text={ladeText} />);
+      return ladeRahmen();
     }
     return rahmen(<Zustand variante="fehler" testId="arbeitsplatz-kein-recht" titel={t('keinRecht.titel')} text={t('keinRecht.text')} aktion={{ label: t('keinRecht.taste'), testId: 'arbeitsplatz-kein-recht-zurueck', onAktion: () => { void navigate('/'); } }} />);
   }

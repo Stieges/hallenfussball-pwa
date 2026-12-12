@@ -82,9 +82,10 @@ describe('@AB-004 / @AB-065 Die feste Phasenleiste [UI]', () => {
 });
 
 describe('@AB-046 Zustände der Mitte [UI]', () => {
-  it('@AB-046 Zeile 2 [UI] das Gerät kennt das Turnier nicht, die Daten kommen gleich: die Mitte zeigt Platzhalter, keine Tafel, nie „0 : 0“ oder „00:00“', () => {
+  it('Zusatz (ohne Kennung) [UI] zu @AB-046 Zeile 2: die Mitte des Laptops zeigt, solange das Spiel lädt, die Tafel als Platzhalter, keine Tafel, nie „0 : 0“ oder „00:00“', () => {
     zeige({ art: 'laedt' });
     expect(screen.getByTestId('arbeitsplatz-laedt')).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByTestId('tafel-platzhalter')).toBeInTheDocument();
     expect(screen.queryByTestId('tafel')).toBeNull();
     expect(document.body.textContent).not.toMatch(/0\s*:\s*0|00:00/);
   });

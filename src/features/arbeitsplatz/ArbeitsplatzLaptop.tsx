@@ -13,6 +13,7 @@ import { Button } from '../../components/ui/Button';
 import { iconSizeValues } from '../../design-tokens';
 import { ArbeitsplatzRahmen } from '../../components/layout/ArbeitsplatzRahmen';
 import { TafelRahmen } from '../../components/ui/molecules/TafelRahmen';
+import { TafelPlatzhalter } from '../../components/ui/molecules/TafelPlatzhalter';
 import { Platzhalter } from '../../components/ui/molecules/Platzhalter';
 import { Zustand } from '../../components/ui/molecules/Zustand';
 import { HinweisMitTaste } from '../../components/ui/molecules/HinweisMitTaste';
@@ -122,7 +123,7 @@ export function ArbeitsplatzLaptop({ tournament, schedule, turnierZustand, nurEi
   function mitteInhalt(ansicht: SpielAnsicht): ReactElement {
     switch (ansicht.art) {
       case 'laedt':
-        return <Zustand variante="laden" testId="arbeitsplatz-laedt" titel={t('laden.titel')} text={t('laden.text')} />;
+        return <Zustand variante="laden" testId="arbeitsplatz-laedt" titel={t('laden.titel')} text={t('laden.text')} platzhalter={<TafelPlatzhalter />} />;
       case 'tafel':
         return <TafelRahmen hinweis={geschlossen ? null : kopfHinweis}><ScoreboardArea {...ansicht.tafel} /></TafelRahmen>;
       case 'leer':
@@ -141,7 +142,7 @@ export function ArbeitsplatzLaptop({ tournament, schedule, turnierZustand, nurEi
   return (
     <ArbeitsplatzRahmen
       linksName={t('rahmen.phasen')} mitteName={t('rahmen.mitte')} rechtsName={t('rahmen.rechts')}
-      links={<PhasenLeiste turnierId={turnierId} />}
+      links={<PhasenLeiste turnierId={turnierId} turnierName={tournament.title} />}
       linksSchmal={<SchmalePhasenLeiste turnierId={turnierId} />}
       linksOffen={leisten.links} onLinksUmklappen={() => { leistenAktion({ art: 'linksUmklappen' }); }}
       rechts={<Platzhalter testId="arbeitsplatz-rechts-folgt" text={t('rechts.folgt')} />}

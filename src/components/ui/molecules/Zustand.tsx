@@ -3,7 +3,7 @@
  * nie eine erfundene Zahl. Titel, Text, eine Taste und optional eine kleinere Liste weiterer Einträge kommen vom Aufrufer.
  * `laden` zeigt Platzhalter-Balken statt Zahlen (`aria-busy`); `fehler` ist eine Warnung (`role="alert"`), sonst `role="status"`.
  */
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 
 export type ZustandVariante = 'laden' | 'leer' | 'fehler';
 
@@ -30,9 +30,11 @@ export interface ZustandProps {
   /** Kleiner darunter: weitere Einträge (z. B. die übrigen Felder mit laufendem Spiel, @AB-072). */
   weitere?: ZustandWeitere;
   testId: string;
+  /** Nur bei `laden`: statt der beiden Balken ein Aufbau mit Platzhaltern (z. B. die Tafel, @AB-046 Zeile 2). */
+  platzhalter?: ReactNode;
 }
 
-export function Zustand({ variante, titel, text, aktion, zweiteAktion, weitere, testId }: ZustandProps): ReactElement {
+export function Zustand({ variante, titel, text, aktion, zweiteAktion, weitere, testId, platzhalter }: ZustandProps): ReactElement {
   return (
     <section
       role={variante === 'fehler' ? 'alert' : 'status'}
@@ -43,7 +45,8 @@ export function Zustand({ variante, titel, text, aktion, zweiteAktion, weitere, 
     >
       <h2 className="text-title-lg font-bold text-text-primary">{titel}</h2>
       {text === undefined ? null : <p className="text-body-md text-text-secondary">{text}</p>}
-      {variante === 'laden' ? (
+      {variante === 'laden' && platzhalter !== undefined ? platzhalter : null}
+      {variante === 'laden' && platzhalter === undefined ? (
         <div aria-hidden="true" className="flex w-full flex-col gap-sm">
           <div className="h-xl w-full rounded-md bg-surface-variant" />
           <div className="h-xl w-full rounded-md bg-surface-variant" />
