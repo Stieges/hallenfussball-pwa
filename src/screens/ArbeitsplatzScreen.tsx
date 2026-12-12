@@ -20,6 +20,10 @@ import { PhasenLeiste } from '../features/arbeitsplatz/PhasenLeiste';
 import { ArbeitsplatzAnsicht } from '../features/arbeitsplatz/ArbeitsplatzAnsicht';
 import { heutigeAnsichtPfad } from '../features/arbeitsplatz/model/phasen';
 import { useLadeDauer } from '../features/arbeitsplatz/hooks/useLadeDauer';
+import { useFenstermasse } from '../features/arbeitsplatz/hooks/useFenstermasse';
+import { aufbauFuer } from '../features/arbeitsplatz/model/aufbauFuer';
+import { RechtstexteOffen, RechtstexteSchmal } from '../features/arbeitsplatz/ArbeitsplatzRechtstexte';
+import { useAnnounceCockpitFrame } from '../components/live-cockpit/frame/cockpitFrame';
 
 export interface ArbeitsplatzScreenProps {
   tournamentId: string;
@@ -53,15 +57,23 @@ export function ArbeitsplatzScreen({ tournamentId }: ArbeitsplatzScreenProps): R
     }
   }, [ergebnis, tournament, navigate, tournamentId, feldAusAdresse]);
 
+  // Im Laptop-Aufbau steht der Rahmen der App zurück (keine Fußzeile, @SL-140) und „Impressum“ / „Datenschutz“ stehen unten in der linken Spalte
+  // des Aufbaus (@AB-074): in jedem Zustand der Seite am selben Ort, auch beim Laden, damit nichts springt, wenn der Arbeitsplatz erscheint.
+  const { aufbau, start } = aufbauFuer(useFenstermasse());
+  const laptop = aufbau === 'laptop';
+  useAnnounceCockpitFrame(laptop);
+  const rechtstexte = laptop ? { fuss: <RechtstexteOffen />, fussSchmal: <RechtstexteSchmal />, linksOffen: start.links } : {};
   const rahmen = (inhalt: ReactElement): ReactElement => (
-    <ArbeitsplatzRahmen linksName={t('rahmen.phasen')} mitteName={t('rahmen.mitte')} mitte={inhalt} />
+    <ArbeitsplatzRahmen linksName={t('rahmen.phasen')} mitteName={t('rahmen.mitte')} mitte={inhalt} {...rechtstexte} />
   );
   // Ladezustand als Aufbau mit Platzhaltern (@AB-046 Zeile 2); die Phasenleiste mit dem Turniernamen erst, wenn die Rolle feststeht (Leitung, @AB-061)
+  // und nur im Laptop-Aufbau (Review PR #657, H1: am Handy zeigt die Ansicht den Hinweis ohne Leiste)
   const rolleSteht = ergebnis === 'offen' || ergebnis === 'lesen';
   const ladeRahmen = (): ReactElement => (
     <ArbeitsplatzRahmen
       linksName={t('rahmen.phasen')} mitteName={t('rahmen.mitte')}
-      links={rolleSteht && tournament !== null ? <PhasenLeiste turnierId={tournamentId} turnierName={tournament.title} /> : undefined}
+      {...rechtstexte}
+      links={laptop && rolleSteht && tournament !== null ? <PhasenLeiste turnierId={tournamentId} turnierName={tournament.title} /> : undefined}
       mitte={<Zustand variante="laden" testId="arbeitsplatz-laedt-turnier" titel={t('ladenTurnier.titel')} text={ladeText} platzhalter={<TafelPlatzhalter />} />}
     />
   );
