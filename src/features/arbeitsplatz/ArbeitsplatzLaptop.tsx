@@ -19,12 +19,12 @@ import { Zustand } from '../../components/ui/molecules/Zustand';
 import { HinweisMitTaste } from '../../components/ui/molecules/HinweisMitTaste';
 import { ArbeitsTaste } from '../../components/ui/molecules/ArbeitsTaste';
 import { ScoreboardArea } from '../../components/live-cockpit/areas/ScoreboardArea';
-import { useAnnounceCockpitFrame } from '../../components/live-cockpit/frame/cockpitFrame';
 import { abschlussPfad, heutigeAnsichtPfad, spielplanPfad, vorbereitenPfad } from './model/phasen';
 import { PhasenLeiste } from './PhasenLeiste';
 import { ArbeitsplatzFeldwahl } from './ArbeitsplatzFeldwahl';
 import { ArbeitsplatzVerbindung } from './ArbeitsplatzVerbindung';
 import { SchmalePhasenLeiste } from './SchmalePhasenLeiste';
+import { RechtstexteOffen, RechtstexteSchmal } from './ArbeitsplatzRechtstexte';
 import { useSeitenleistenZustand } from './hooks/useSeitenleistenZustand';
 import type { SeitenleistenZustand } from './model/seitenleisten';
 import type { LeerHinweis } from './model/leerHinweis';
@@ -52,8 +52,7 @@ export function ArbeitsplatzLaptop({ tournament, schedule, turnierZustand, nurEi
   const { t: tTournament } = useTranslation('tournament');
   const navigate = useNavigate();
   const geschlossen = turnierZustand !== 'laeuft';
-  // Der Rahmen der App tritt zurück (kein Seitenkopf, keine festen Leisten), wie im heutigen Cockpit
-  useAnnounceCockpitFrame(true);
+  // Der Rahmen der App tritt zurück (keine Fußzeile, keine festen Leisten) schon in `ArbeitsplatzScreen`, auch beim Laden (@AB-074)
   const { zustand: leisten, aktion: leistenAktion } = useSeitenleistenZustand(seitenleistenStart);
   const spiel = useArbeitsplatzSpiel({ tournament, schedule, geschlossen, nurEigenesFeld });
   const turnierId = tournament.id;
@@ -144,6 +143,7 @@ export function ArbeitsplatzLaptop({ tournament, schedule, turnierZustand, nurEi
       linksName={t('rahmen.phasen')} mitteName={t('rahmen.mitte')} rechtsName={t('rahmen.rechts')}
       links={<PhasenLeiste turnierId={turnierId} turnierName={tournament.title} />}
       linksSchmal={<SchmalePhasenLeiste turnierId={turnierId} />}
+      fuss={<RechtstexteOffen />} fussSchmal={<RechtstexteSchmal />}
       linksOffen={leisten.links} onLinksUmklappen={() => { leistenAktion({ art: 'linksUmklappen' }); }}
       rechts={<Platzhalter testId="arbeitsplatz-rechts-folgt" text={t('rechts.folgt')} />}
       rechtsOffen={leisten.rechts} onRechtsUmklappen={() => { leistenAktion({ art: 'rechtsUmklappen' }); }}
