@@ -1,36 +1,45 @@
-// Prüft @TA-041: Jede Installation der Playwright-Systempakete in einer Workflow-Datei aktualisiert vorher
-// die Paketlisten im selben Schritt, und das Update ist nicht mit „|| true“ entschärft. Reine Funktionen.
+// Prüft @TA-041 statisch: Alle Installationen der Playwright-Systempakete laufen über scripts/ci/playwright-systempakete.sh,
+// der Aufruf ist nicht verschluckt, und das Skript ergänzt/liest die Ubuntu-Quellen vor der Installation. Reine Funktionen.
 
-const INSTALLATION = /playwright install-deps|playwright install --with-deps/
-const UPDATE = /apt-get update/
+export const SKRIPT = 'playwright-systempakete.sh'
 
-/** Zerlegt eine Workflow-Datei in Schritte (Beginn jeweils „- name:“), Kommentarzeilen entfernt. */
-export function schritte(text) {
-  return text
-    .split(/^\s*- name:/m)
-    .slice(1)
-    .map((block) => ({
-      name: block.split('\n')[0].trim(),
-      zeilen: block.split('\n').filter((z) => !z.trim().startsWith('#')),
-    }))
+/** Zeilen ohne reine Kommentarzeilen (Kommentare dürfen „install-deps“ erklären). */
+export function codeZeilen(text) {
+  return text.split('\n').filter((z) => !z.trim().startsWith('#'))
 }
 
-/** Liefert eine Liste von Verstößen (leer = in Ordnung). */
-export function pruefeSystempakete(text, datei = 'workflow') {
+/** Anzahl der Aufrufe des Skripts in einer Workflow-Datei. */
+export function zaehleAufrufe(text) {
+  return codeZeilen(text).filter((z) => z.includes(SKRIPT)).length
+}
+
+/** Verstöße einer Workflow-Datei (leer = in Ordnung): direkte Installation oder verschluckter Aufruf. */
+export function pruefeWorkflow(text, datei = 'workflow') {
   const verstoesse = []
-  for (const schritt of schritte(text)) {
-    const code = schritt.zeilen.join('\n')
-    const installation = code.search(INSTALLATION)
-    if (installation === -1) continue
-    const update = code.search(UPDATE)
-    if (update === -1 || update > installation) {
-      verstoesse.push(`${datei}: Schritt „${schritt.name}“ installiert Systempakete ohne vorheriges apt-get update`)
-      continue
+  codeZeilen(text).forEach((zeile) => {
+    if (/install-deps|--with-deps/.test(zeile)) {
+      verstoesse.push(`${datei}: Systempakete werden direkt installiert statt über ${SKRIPT}: ${zeile.trim()}`)
     }
-    const rest = code.slice(update).split(/&&|\n|;/)[0]
-    if (/\|\|/.test(rest)) {
-      verstoesse.push(`${datei}: Schritt „${schritt.name}“ entschärft apt-get update mit „|| true“`)
-    }
-  }
+    if (!zeile.includes(SKRIPT)) return
+    // Steht der Aufruf in einem CMD-String, zählt nur dieser String; sonst der Rest der Zeile.
+    const imString = zeile.match(new RegExp(`CMD="[^"]*${SKRIPT}[^"]*"`))
+    const pruefText = imString ? imString[0] : zeile.split(SKRIPT)[1]
+    if (/\|\||;|&\s*$/.test(pruefText)) verstoesse.push(`${datei}: Aufruf von ${SKRIPT} wird verkettet oder verschluckt: ${zeile.trim()}`)
+  })
+  return verstoesse
+}
+
+/** Verstöße im Skript selbst: harte Fehler, Update vor Installation, beide Zweige. */
+export function pruefeSkript(text) {
+  const verstoesse = []
+  const code = codeZeilen(text).join('\n')
+  if (!/^set -euo pipefail$/m.test(code)) verstoesse.push('Skript: set -euo pipefail fehlt')
+  const update = code.indexOf('apt-get update --error-on=any')
+  const install = code.search(/playwright install/)
+  if (update === -1) verstoesse.push('Skript: apt-get update --error-on=any fehlt')
+  if (install === -1 || (update !== -1 && update > install)) verstoesse.push('Skript: Update steht nicht vor der Installation')
+  if (!/install-deps/.test(code) || !/install --with-deps/.test(code)) verstoesse.push('Skript: beide Zweige (Cache-Treffer und -Fehlschlag) fehlen')
+  if (/apt-get update[^\n]*\|\|\s*(true|:)/.test(code)) verstoesse.push('Skript: apt-get update mit „|| true“ entschärft')
+  if (!/universe/.test(code) || !/os-release/.test(code)) verstoesse.push('Skript: Ergänzung der Ubuntu-Quellen mit universe fehlt')
   return verstoesse
 }
