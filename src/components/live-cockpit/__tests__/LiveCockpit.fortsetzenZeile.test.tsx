@@ -337,6 +337,10 @@ describe('Zusatz zu @SL-271 Z. 1: die Zeile folgt im Cockpit selbst der Zeit der
 
 describe('@SL-278 Ist die Leibchen-Karte von Spiel 12 offen, weicht die Zeile „Spiel fortsetzen“ und kommt nach dem Schließen wieder', () => {
   const karte = (): HTMLElement | null => screen.queryByTestId('leibchen-karte');
+  /** Fensterbreite: Handy 390 px (Karte unter der Tafel), Laptop 1440 px (Karte neben der Tafel, ab 1024 px). */
+  const breite = (px: number): void => { Object.defineProperty(window, 'innerWidth', { configurable: true, value: px }); };
+  beforeEach(() => { breite(390); });
+  afterEach(() => { breite(1024); });
   /** Gegeben: Spiel 11 vor 5 Sekunden mit 2:1 beendet, „Nächstes Spiel“ getippt, die Leibchen-Zeile von Spiel 12 steht (Wahl getroffen), darüber die Zeile „noch 25 s“. */
   const aufgebaut = async () => {
     const user = userEvent.setup();
@@ -376,5 +380,33 @@ describe('@SL-278 Ist die Leibchen-Karte von Spiel 12 offen, weicht die Zeile �
     await waitFor(() => expect(screen.getByTestId('leibchen-zeile')).toBeInTheDocument());
     expect(zeile()).toBeNull();
     expect(screen.queryByTestId('match-continue-row-turnierleitung')).toBeNull();
+  });
+
+  it('[App] @SL-278 Aber (Karte schon offen): steht die Karte nach „Nächstes Spiel“ schon offen (gleiche Trikots, nicht entschieden), erscheint die Zeile erst nach dem Schließen der Karte, solange die Frist läuft', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<Harness turnier={SPIEL_11} />);
+    await vonSelbstBeendetBei21(user);
+    zu(ABPFIFF + 5_000);
+    rerender(<Harness turnier={SPIEL_11} zeigeFolgespiel leibchenKarte="offen" />);
+    await waitFor(() => expect(karte()).not.toBeNull());
+    expect(zeile()).toBeNull();
+    zu(ABPFIFF + 10_000);
+    // der Harness übernimmt die Wahl nicht selbst: die Entscheidung „keine Leibchen“ kommt als Datenstand, die Karte schließt sich
+    rerender(<Harness turnier={SPIEL_11} zeigeFolgespiel leibchenKarte="zu" />);
+    await waitFor(() => expect(text(zeile())).toBe('Spiel 11 · Ende 2:1 Spiel 11 fortsetzen noch 20 s'));
+    expect(karte()).toBeNull();
+  });
+
+  it('[App] @SL-278 Aber (ab 1024 Pixel): am Laptop steht die Karte neben der Tafel, die Zeile bleibt bei offener Karte stehen, „Spiel 11 fortsetzen“ lässt sich tippen', async () => {
+    breite(1440);
+    const user = userEvent.setup();
+    const { rerender } = render(<Harness turnier={SPIEL_11} />);
+    await vonSelbstBeendetBei21(user);
+    zu(ABPFIFF + 5_000);
+    rerender(<Harness turnier={SPIEL_11} zeigeFolgespiel leibchenKarte="offen" />);
+    await waitFor(() => expect(karte()).not.toBeNull());
+    expect(text(zeile())).toBe('Spiel 11 · Ende 2:1 Spiel 11 fortsetzen noch 25 s');
+    await user.click(screen.getByTestId('match-continue-row-button'));
+    expect(await screen.findByTestId('resume-finished-dialog')).toBeInTheDocument();
   });
 });

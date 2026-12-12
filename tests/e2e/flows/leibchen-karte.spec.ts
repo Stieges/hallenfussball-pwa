@@ -350,8 +350,18 @@ for (const f of FENSTER) {
         const kopfAway = await page.getByTestId('team-head-away').evaluate((el) => el.getBoundingClientRect().bottom);
         const name = await page.getByTestId('team-name-home').evaluate((el) => el.scrollHeight - el.clientHeight);
         expect(name).toBeLessThanOrEqual(0);
-        expect(kopf, 'der Kopf endet über der Karte').toBeLessThanOrEqual(karte.y + 1);
-        expect(kopfAway, 'der Gast-Kopf endet über der Karte').toBeLessThanOrEqual(karte.y + 1);
+        if (f.width < 1024) {
+          // Karte unter der Tafel (Handy, Tablet hochkant): die Köpfe enden über ihr
+          expect(kopf, 'der Kopf endet über der Karte').toBeLessThanOrEqual(karte.y + 1);
+          expect(kopfAway, 'der Gast-Kopf endet über der Karte').toBeLessThanOrEqual(karte.y + 1);
+        } else {
+          // ab 1024 Pixel steht die Karte neben der Tafel (@SL-278 Aber, @OB-021 „kein Element überlappt ein anderes“): Köpfe und Karte überschneiden sich nicht
+          for (const seite of ['home', 'away'] as const) {
+            const k = await box(page.getByTestId(`team-head-${seite}`));
+            const getrennt = k.x + k.width <= karte.x + 1 || karte.x + karte.width <= k.x + 1 || k.y + k.height <= karte.y + 1 || karte.y + karte.height <= k.y + 1;
+            expect(getrennt, `der ${seite === 'home' ? 'Heim' : 'Gast'}-Kopf überschneidet die Karte nicht`).toBe(true);
+          }
+        }
         expect(await kopfRagtUeber(page), 'keine rollende oder abgeschnittene Fläche kappt den Kopf').toBeLessThanOrEqual(0);
         expect(karte.y + karte.height).toBeLessThanOrEqual(f.height);
       });
@@ -593,4 +603,33 @@ for (const f of MATRIX_FENSTER) {
       }
     });
   }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------------------
+// @SL-278 Aber (ab 1024 Pixel): am Laptop steht die Karte neben der Tafel. Die Zeile „Spiel fortsetzen“ bleibt bei offener Karte stehen, ist bedienbar,
+// und die Tafel rückt nicht (die Ausnahme `zeileWeicht`/`zeileErscheint` gilt nur in `MATRIX_FENSTER`, also am Handy).
+// ---------------------------------------------------------------------------------------------------------------------------------------------
+const LAPTOP = FENSTER.find((f) => f.width >= 1024);
+if (LAPTOP !== undefined) {
+  test(`@SL-278 Aber (ab 1024 Pixel) [E2E]: am Laptop bleibt die Zeile „Spiel fortsetzen“ bei offener Karte stehen, ein Tipp öffnet den Dialog „Spiel 11 fortsetzen“, die Tafel rückt nicht (${LAPTOP.name})`, async ({ page }) => {
+    await oeffne(page, LAPTOP);
+    await animationenFertig(page);
+    await expect(page.getByTestId('leibchen-karte'), 'die Karte steht offen').toBeVisible();
+    await expect(page.getByTestId('match-continue-row'), 'die Zeile bleibt bei offener Karte stehen (Frist darf nicht abgelaufen sein)').toBeVisible();
+    const offen = await messeTafel(page);
+    await page.getByTestId('match-continue-row-button').click();
+    await expect(page.getByTestId('resume-finished-dialog'), 'Tipp öffnet den Dialog „Spiel 11 fortsetzen“').toBeVisible();
+    // die Saat hat das hängende Spiel 2 (das Gherkin-Beispiel „Spiel 11“ entspricht ihm)
+    await expect(page.getByTestId('resume-finished-dialog')).toContainText('Spiel 2 fortsetzen');
+    await page.getByTestId('resume-cancel').click();
+    await expect(page.getByTestId('resume-finished-dialog')).toHaveCount(0);
+    await page.getByTestId('leibchen-bestaetigen').click();
+    await animationenFertig(page);
+    await expect(page.getByTestId('leibchen-karte')).toHaveCount(0);
+    await expect(page.getByTestId('match-continue-row'), 'die Zeile steht auch nach dem Schließen').toBeVisible();
+    const zu = await messeTafel(page);
+    expect(Math.abs(zu!.tafel - offen!.tafel), 'die Tafel behält ihre Höhe').toBeLessThanOrEqual(1);
+    expect(Math.abs(zu!.tafelY - offen!.tafelY), 'die Tafel rückt nicht').toBeLessThanOrEqual(1);
+    expect(Math.abs(zu!.kopf - offen!.kopf), 'die Köpfe rücken nicht').toBeLessThanOrEqual(1);
+  });
 }
