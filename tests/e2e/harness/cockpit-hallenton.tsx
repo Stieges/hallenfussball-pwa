@@ -6,8 +6,6 @@
  * echten `useHallStatus`; nur der Server-Aufruf ist gefälscht, der Ton je Gerät kommt aus `useCockpitTon` (echter `localStorage`).
  * Daten wie im Mockup: Hallencup Süd, Feld 1, Spiel 11, FC Nord – SV Süd, 14:02; 2:1, 2. Halbzeit, Restzeit 4:32 (Fall `halbzeit`: Pause).
  * Nur Testumgebung, nicht Teil des Builds.
- * Fall `goldengoal` (Fortsetzen nach Golden Goal, @SL-279): Halbfinale (K.o.) 0:0, Verlängerung mit Golden Goal, Tor für FC Nord bei 2:50 der Verlängerung (Restzeit 2:10),
- * zehn Sekunden später steht der Endstand da; die Taste „Spiel fortsetzen“ erscheint nur mit dem Schalter `VITE_FF_GOLDEN_GOAL_FORTSETZEN=true` beim Start des Dev-Servers.
  * Aufruf: `?fall=kein-netz|lautsprecher-aus|ausgang-geaendert|ausgang-verloren|halbzeit|anpfiff|uhr|dialog|admin|ohne|ton-aktivieren|kombi` (abgemeldet|kopf-ohne|kopf-bereit: echter Kopf (Feldwahl, Online-Anzeige) mit Eintrag „abgemeldet“ / ohne Eintrag / „Lautsprecher Feld 1 bereit“ (H4-17: im Cockpit nur Störungen, also ohne Zeile) unter dem Kopf; kombi: vor dem Anpfiff „Ton aktivieren“ UND „Uhr nicht abgeglichen“ untereinander; + `&lang=en`, `&lang=de`).
  */
 import ReactDOM from 'react-dom/client';
@@ -51,7 +49,7 @@ const MIN = 60_000;
 /** Zeitpunkt des Anpfiffs: 14:02 (Mockup). */
 const ANPFIFF = new Date(2026, 10, 21, 14, 2).getTime();
 const SERVER_JETZT = ANPFIFF + 30_000;
-const FAELLE = ['kein-netz', 'lautsprecher-aus', 'ausgang-geaendert', 'ausgang-verloren', 'halbzeit', 'anpfiff', 'uhr', 'dialog', 'admin', 'ohne', 'ton-aktivieren', 'kombi', 'abgemeldet', 'kopf-ohne', 'kopf-bereit', 'abgepfiffen', 'goldengoal'] as const;
+const FAELLE = ['kein-netz', 'lautsprecher-aus', 'ausgang-geaendert', 'ausgang-verloren', 'halbzeit', 'anpfiff', 'uhr', 'dialog', 'admin', 'ohne', 'ton-aktivieren', 'kombi', 'abgemeldet', 'kopf-ohne', 'kopf-bereit', 'abgepfiffen'] as const;
 type Fall = (typeof FAELLE)[number];
 /** Fälle mit Lautsprecher-Antwort der Leitung im Spiel (angepfiffen). */
 const LEITUNG_FAELLE: readonly Fall[] = ['kein-netz', 'lautsprecher-aus', 'ausgang-geaendert', 'ausgang-verloren', 'halbzeit', 'anpfiff', 'ton-aktivieren'];
@@ -120,23 +118,6 @@ function starteServerStand(fall: Fall): void {
   });
 }
 
-/** @SL-279: Halbfinale 0:0 nach 12:00, Verlängerung mit Golden Goal (5 Minuten), Tor für FC Nord nach 2:50 (Restzeit 2:10); zehn Sekunden später steht der Endstand da. */
-async function baueGoldenGoal(befehle: MatchCommands, jetzt: { wert: number }): Promise<void> {
-  const regeln = serverRules({
-    durationMinutes: null, phase: 'semifinal', groupPhaseDuration: 12, finalRoundDuration: 12,
-    config: { gamePeriods: 1, halftimeBreak: 1 }, finalsConfig: { tiebreaker: 'goldenGoal', tiebreakerDuration: 5 },
-  });
-  jetzt.wert = ANPFIFF;
-  await befehle.start(SPIEL, CTX, 'leitung', regeln);
-  jetzt.wert = ANPFIFF + 12 * MIN;
-  await befehle.finish(SPIEL, CTX, 'leitung');
-  jetzt.wert = ANPFIFF + 12 * MIN + 20_000;
-  await befehle.startSection(SPIEL, CTX, 'leitung');
-  jetzt.wert = ANPFIFF + 12 * MIN + 20_000 + 170_000;
-  await befehle.goal(SPIEL, CTX, 'leitung', 'fc-nord', false);
-  jetzt.wert += 10_000;
-}
-
 /** Baut Engine, Speicher und Spiel auf. Der Zeitstand ist fest (`jetzt.wert`), damit die Tafel in jedem Bild dasselbe zeigt. */
 async function baueKontext(fall: Fall, jetzt: { wert: number }): Promise<MatchEngineContextValue> {
   const store = new LocalMatchStore();
@@ -158,7 +139,6 @@ async function baueKontext(fall: Fall, jetzt: { wert: number }): Promise<MatchEn
   const imSpiel = !['anpfiff', 'uhr', 'kombi', 'admin'].includes(fall);
   if (imSpiel) {
     const befehle = new MatchCommands({ engine, store, sender: sender, accountId: konto });
-    if (fall === 'goldengoal') { await baueGoldenGoal(befehle, jetzt); return kontext; }
     const regeln = serverRules({ durationMinutes: null, phase: null, groupPhaseDuration: 12, finalRoundDuration: null, config: { gamePeriods: 2, halftimeBreak: 1 }, finalsConfig: null });
     jetzt.wert = ANPFIFF;
     await befehle.start(SPIEL, CTX, 'leitung', regeln);
@@ -206,7 +186,7 @@ function Cockpit({ kontext, fall }: { kontext: MatchEngineContextValue; fall: Fa
       onStart={(id) => { void verdrahtung.handleStart(id); }} onFinish={verdrahtung.handleFinish}
       onPause={(id) => { void verdrahtung.handlePause(id); }} onResume={(id) => { void verdrahtung.handleResume(id); }}
       onGoal={verdrahtung.handleGoal} onCard={verdrahtung.handleCard} onFoul={verdrahtung.handleFoul} onTimePenalty={verdrahtung.handleTimePenalty}
-      onLoadNextMatch={nichts} onUpdateSettings={nichts} endstandSteht={fall === 'abgepfiffen' || fall === 'goldengoal'}
+      onLoadNextMatch={nichts} onUpdateSettings={nichts} endstandSteht={fall === 'abgepfiffen'}
     />
   );
 }

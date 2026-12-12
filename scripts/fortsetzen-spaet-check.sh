@@ -84,7 +84,7 @@ MD5_009="a6f3496ea9773be2f0dd33f2b372d446"
 MD5_ALT="0e551ddbc872d443590586793503463a" # erste, ersetzte Fassung der Datei (nur lokale Stacks)
 MD5_NEU="abd514dc4f21b78f9abd912d880cdd25"
 FRIST_NAME="20261210_001_fortsetzen_frist_handabpfiff.sql" # PR-5: laeuft NACH allen anderen Proben, Kategorie N
-GG_NAME="20261212_001_golden_goal_fortsetzen.sql" # @SL-279 Golden Goal fortsetzen: Kategorie N (N14 bis N19), Rueckweg Kategorie X
+GG_NAME="20261212_001_golden_goal_fortsetzen.sql" # @SL-279 Golden Goal fortsetzen: Kategorie N (N14 bis N20), Rueckweg Kategorie X
 GG_ROLLBACK="$REPO_ROOT/supabase/rollbacks/20261212_001_golden_goal_fortsetzen_rollback.sql"
 
 # fn_block <Datei> <Funktionsanfang> -- die Funktion woertlich (CREATE OR REPLACE ... bis zur Zeile "$$;").
@@ -269,6 +269,21 @@ BEGIN
   PERFORM set_config('role', 'postgres', true);
   SELECT x INTO m FROM jsonb_array_elements(v -> 'matches') x WHERE x ->> 'id' = p_match::text;
   RETURN coalesce(m ->> 'match_status', m ->> 'status', '-') || '|' || coalesce(m ->> 'score_a', '-') || ':' || coalesce(m ->> 'score_b', '-');
+END;
+\$fn\$;
+-- Oeffentliche Ereignisse und Torschuetzen eines Spiels ueber die echte Server-Antwort (@ZM-180 Z. 2): Zuschauer-Seite (public_tournament) oder Monitor (display_tournament, anon).
+-- Ergebnis: <Anzahl Tore in der Ereignisliste>|<Summe der Torschuetzen-Tore des Turniers>
+CREATE FUNCTION harness.oeffentlich(p_match uuid, p_weg text) RETURNS text LANGUAGE plpgsql AS \$fn\$
+DECLARE v jsonb; m jsonb;
+BEGIN
+  PERFORM set_config('request.jwt.claims', '', true);
+  PERFORM set_config('role', 'anon', true);
+  IF p_weg = 'monitor' THEN v := public.display_tournament('$T_CUP', '$MONITOR_ID', NULL);
+  ELSE v := public.public_tournament('$SHARE_CODE', NULL); END IF;
+  PERFORM set_config('role', 'postgres', true);
+  SELECT x INTO m FROM jsonb_array_elements(v -> 'matches') x WHERE x ->> 'id' = p_match::text;
+  RETURN (SELECT count(*) FROM jsonb_array_elements(coalesce(m -> 'events', '[]'::jsonb)) e WHERE e ->> 'type' IN ('GOAL', 'OWN_GOAL'))::text
+         || '|' || coalesce((SELECT sum((s ->> 'goals')::int) FROM jsonb_array_elements(coalesce(v -> 'scorers', '[]'::jsonb)) s), 0)::text;
 END;
 \$fn\$;
 -- Feldsteuerung uebernehmen (echter Weg take_field_control, wie „Spielleitung uebernehmen“ der Turnierleitung)
@@ -828,7 +843,7 @@ gg_end() { # gg_end <name> <feld> <sek-seit-Ankunft-des-Tors> [Spielnummer] [sek
     "$(evj MATCH_START "$(E "$name-start")" "$start_at" null)" \
     "$(evj MATCH_END "$(E "$name-ende")" "$end_at" 600000)" \
     "$(evj SECTION_START "$(E "$name-verl")" "$sec_at" 600000 "" "" 2)" \
-    "$(evj GOAL "$(E "$name-tor")" "$goal_at" 770000 "$TN" "" 2)")"
+    "$(evp GOAL "$(E "$name-tor")" "$goal_at" 770000 '{"playerNumber": 7}' | jq -c --arg t "$TN" '.teamId = $t | .section = 2')")"
   if [[ "$(results "$out")" != "accepted,accepted,accepted,accepted" ]] || [[ "$(state_of "$out")" != "finished|1:0" ]]; then
     echo "::error::Vorbereitung $name (Golden Goal): $(results "$out") $(state_of "$out") $out" >&2
   fi
@@ -844,9 +859,12 @@ reopen_gg() { # reopen_gg <Nutzer> <Geraet> <name> <Tor-Geraetezeit> <Tippzeit-m
 uhr_of() { jq -r '(.state.clock.running | tostring) + "|" + (.state.clock.elapsedMs | tostring)' <<<"$1" 2>/dev/null || echo "keine-json"; }
 run_gg_probes() {
   local goal out take
-  q "UPDATE public.tournaments SET finals_config = '{\"tiebreaker\": \"goldenGoal\", \"tiebreakerDuration\": 5}'::jsonb WHERE id = '$T_CUP';" >/dev/null
+  q "UPDATE public.tournaments SET finals_config = '{\"tiebreaker\": \"goldenGoal\", \"tiebreakerDuration\": 5}'::jsonb WHERE id = '$T_CUP';
+     UPDATE public.tournaments SET config = config || '{\"publicScorers\": true}'::jsonb WHERE id = '$T_CUP';" >/dev/null
   # Z. 1 und Z. 2 (Hauptfall): Tom setzt 10 Sekunden nach dem Golden Goal fort, das Tor kam vor 5 Sekunden an: Tor zurueckgenommen, 0:0, Uhr laeuft ab 12:50 (Restzeit 2:10)
   goal="$(gg_end n14 81 5)"
+  check N "N14 vorab: das beendete Spiel zeigt das Golden-Goal-Tor auf Zuschauer-Seite und Monitor (1 Tor in der Ereignisliste, 1 Tor in der Torschuetzenliste)" "1|1|1|1" \
+    "$(q "SELECT harness.oeffentlich('$(M n14)', 'zuschauer');")|$(q "SELECT harness.oeffentlich('$(M n14)', 'monitor');")"
   out="$(reopen_gg "$U_TOM" "$D_TOM" n14 "$goal" 10000)"
   check N "N14 [Server] @SL-279 Z. 1 Golden Goal, Fortsetzen 10 s nach dem Tor (Tor vor 5 s eingetroffen, regulaeres Ende vor ueber 10 Minuten): angenommen, das Tor ist zurueckgenommen, 0:0, laeuft" \
     "accepted|running|0:0" "$(results "$out")|$(state_of "$out")"
@@ -854,18 +872,28 @@ run_gg_probes() {
     "true|770000" "$(uhr_of "$out")"
   check N "N14 Spielzeile, Monitor und Zuschauer-Seite zeigen das Spiel laufend 0:0; kein Klaerungseintrag" "0:0|running|running|0:0|running|0:0|" \
     "$(row "$(M n14)")|$(q "SELECT harness.monitor('$(M n14)');")|$(q "SELECT harness.viewer('$(M n14)');")|$(reviews_of "$(M n14)")"
-  # Z. 3 (die Datenbank misst ab der Ankunft des Tors): 29 s nach der Ankunft angenommen, 31 s nach der Ankunft nicht mehr -- die Geraetezeit des Fortsetzens ist jeweils 10 s nach dem Tor
-  goal="$(gg_end n15 82 29)"
+  check N "N14 [Server] @ZM-180 Z. 2 nach dem Fortsetzen zeigen Zuschauer-Seite und Monitor das zurueckgenommene Tor nicht mehr (0 Tore in der Ereignisliste, 0 in der Torschuetzenliste)" "0|0|0|0" \
+    "$(q "SELECT harness.oeffentlich('$(M n14)', 'zuschauer');")|$(q "SELECT harness.oeffentlich('$(M n14)', 'monitor');")"
+  # Ankunftsfrist wie nach einem Abpfiff (@SL-147: 120 s angenommen, danach bis 12 Minuten Klaerungsliste, danach abgelehnt), gemessen ab der Ankunft des Tors bei der Datenbank; die Geraetezeit des Fortsetzens liegt jeweils 10 s nach dem Tor.
+  goal="$(gg_end n15 82 60)"
   out="$(reopen_gg "$U_TOM" "$D_TOM" n15 "$goal" 10000)"
-  check N "N15 [Server] @SL-279 Z. 3 Grenzfall (ohne Beispielzeile) Tor vor 29 s eingetroffen, Fortsetzen mit Geraetezeit 10 s nach dem Tor: angenommen, 0:0, laeuft" \
+  check N "N15 [Server] @SL-279 Zusatz (ohne Beispielzeile) Tor vor 1 Minute eingetroffen (wie @SL-147 Z. 1: 1 Minute Netzverzug), Geraetezeit 10 s nach dem Tor: angenommen, 0:0, laeuft" \
     "accepted|running|0:0" "$(results "$out")|$(state_of "$out")"
-  goal="$(gg_end n16 83 31)"
+  goal="$(gg_end n15b 89 115)"
+  out="$(reopen_gg "$U_TOM" "$D_TOM" n15b "$goal" 10000)"
+  check N "N15b [Server] @SL-279 Zusatz Grenzfall (ohne Beispielzeile) Tor vor 115 s eingetroffen (knapp unter 2 Minuten, Ankunft 115 s): angenommen, 0:0, laeuft" \
+    "accepted|running|0:0" "$(results "$out")|$(state_of "$out")"
+  goal="$(gg_end n16b 90 125)"
+  out="$(reopen_gg "$U_TOM" "$D_TOM" n16b "$goal" 10000)"
+  check N "N16b [Server] @SL-279 Zusatz Grenzfall (ohne Beispielzeile) Tor vor 125 s eingetroffen (knapp ueber 2 Minuten, Ankunft 125 s): Klaerung (AFTER_END), Spiel bleibt beendet 1:0" \
+    "review:AFTER_END|finished|1:0" "$(results "$out")|$(state_of "$out")"
+  goal="$(gg_end n16 83 300)"
   out="$(reopen_gg "$U_TOM" "$D_TOM" n16 "$goal" 10000)"
-  check N "N16 [Server] @SL-279 Z. 3 und Z. 4 Tor vor 31 s eingetroffen, Geraetezeit (zurueckgestellt) sagt 10 s nach dem Tor: die Datenbank misst ab Ankunft, das Fortsetzen kommt zur Klaerung (AFTER_END), Spiel bleibt beendet 1:0" \
+  check N "N16 [Server] @SL-279 Z. 3 Tor vor 5 Minuten eingetroffen, Geraetezeit (zurueckgestellt) sagt 10 s nach dem Tor: die Datenbank misst ab Ankunft des Tors, das Fortsetzen kommt zur Klaerung (AFTER_END), Spiel bleibt beendet 1:0" \
     "review:AFTER_END|finished|1:0|AFTER_END:REOPEN:CONTINUE_LATE" "$(results "$out")|$(state_of "$out")|$(reviews_of "$(M n16)")"
-  goal="$(gg_end n17 84 700)"
+  goal="$(gg_end n17 84 900)"
   out="$(reopen_gg "$U_TOM" "$D_TOM" n17 "$goal" 10000)"
-  check N "N17 [Server] @SL-279 Z. 4 Tor vor 11:40 eingetroffen (ueber 30 s + 10 Minuten Spielraum): abgelehnt (CONTINUE_WINDOW_EXPIRED), Spiel bleibt beendet 1:0, kein Klaerungseintrag" \
+  check N "N17 [Server] @SL-279 Zusatz (ohne Beispielzeile) Tor vor 15 Minuten eingetroffen (ueber 2 Minuten + 10 Minuten Spielraum, wie @SL-147 Z. 3): abgelehnt (CONTINUE_WINDOW_EXPIRED), Spiel bleibt beendet 1:0, kein Klaerungseintrag" \
     "rejected:FORBIDDEN_ACTOR:CONTINUE_WINDOW_EXPIRED|finished|1:0|" "$(results "$out")|$(state_of "$out")|$(reviews_of "$(M n17)")"
   # Z. 4 Tippzeit 30,1 s ab dem Tor (Rechenfunktion), Ankunft rechtzeitig: abgelehnt, kein Klaerungseintrag; 29,9 s angenommen
   goal="$(gg_end n18 85 5 11 40)"
@@ -874,13 +902,13 @@ run_gg_probes() {
     "rejected:FORBIDDEN_ACTOR:CONTINUE_WINDOW_EXPIRED|finished|1:0|" "$(results "$out")|$(state_of "$out")|$(reviews_of "$(M n18)")"
   goal="$(gg_end n18b 86 5 11 40)"
   out="$(reopen_gg "$U_TOM" "$D_TOM" n18b "$goal" 29900)"
-  check N "N18 [Server] @SL-279 Z. 4 Grenzfall (ohne Beispielzeile) Tippzeit 29,9 s nach dem Golden Goal: angenommen, 0:0, laeuft" \
+  check N "N18b [Server] @SL-279 Zusatz Grenzfall (ohne Beispielzeile) Tippzeit 29,9 s nach dem Golden Goal: angenommen, 0:0, laeuft" \
     "accepted|running|0:0" "$(results "$out")|$(state_of "$out")"
   # Zusatz: die Turnierleitung (Olli, hat das Feld) oeffnet auch spaet (Tor vor 11:40 eingetroffen) wieder; das Tor ist zurueckgenommen
   goal="$(gg_end n19 87 700)"
   take="$(q "SELECT harness.take('$U_OLLI', 87, '$D_OLLI');")"
   out="$(reopen_gg "$U_OLLI" "$D_OLLI" n19 "$goal" 300000)"
-  check N "N19 [Server] @SL-279 Zusatz Olli (Turnierleitung) oeffnet das Golden-Goal-Spiel 5 Minuten nach dem Tor wieder: angenommen, 0:0, laeuft" \
+  check N "N19 [Server] @SL-279 Z. 5 Turnierleitung (Olli) oeffnet das Golden-Goal-Spiel 5 Minuten nach dem Tor wieder: angenommen, das Tor ist zurueckgenommen, 0:0, laeuft" \
     "taken|accepted|running|0:0" "$take|$(results "$out")|$(state_of "$out")"
   # Bekannt (C-WEITERRUECKEN-BEIM-FORTSETZEN, PR-11, nicht Teil von @SL-279): der Sieger ist schon in das Finale gerueckt. Zustand: kein Absturz, keine Doppelung.
   # Finale: Seite A = Sieger, Seite B = Verlierer des Halbfinales (n20); beide Seiten sind vorher offen (Herkunft matchResult).
@@ -893,10 +921,10 @@ run_gg_probes() {
   goal="$(gg_end n20 88 5 11)"
   check N "N20 vorab: das Golden Goal von FC Nord rueckt FC Nord als Sieger und SV Sued als Verlierer ins Finale (Weiterruecken, 20261130_001)" "FCNord|SVSued|2" "$(finale)"
   out="$(reopen_gg "$U_TOM" "$D_TOM" n20 "$goal" 10000)"
-  check N "N20 [Server] @SL-279 + C-WEITERRUECKEN-BEIM-FORTSETZEN Fortsetzen nach dem Golden Goal bei schon weitergerueckten Teams: angenommen, 0:0, laeuft; das Finale bleibt unveraendert (die Teams bleiben, keine zweite Besetzung)" \
+  check N "N20 Ist-Aufnahme (Befund C-WEITERRUECKEN-BEIM-FORTSETZEN, PR-11 dreht die Erwartung um; ohne Kennung): nach dem Fortsetzen bei schon weitergerueckten Teams: angenommen, 0:0, laeuft; das Finale bleibt unveraendert (die Teams bleiben, keine zweite Besetzung)" \
     "accepted|running|0:0|FCNord|SVSued|2" "$(results "$out")|$(state_of "$out")|$(finale)"
   out="$(send "$U_TOM" "$D_TOM" "$(M n20)" "$(evj GOAL "$(E n20-tor2)" "$(( goal + 20000 ))" 790000 "$TS" "" 2)")"
-  check N "N20 [Server] das Spiel endet erneut durch ein Golden Goal (SV Sued): beendet 0:1, das Finale wird umbesetzt (SV Sued Sieger, FC Nord Verlierer), je Seite genau eine weitere Besetzung" \
+  check N "N20 Ist-Aufnahme (Befund C-WEITERRUECKEN-BEIM-FORTSETZEN): das Spiel endet erneut durch ein Golden Goal (SV Sued): beendet 0:1, das Finale wird umbesetzt (SV Sued Sieger, FC Nord Verlierer), je Seite genau eine weitere Besetzung" \
     "accepted|finished|0:1|SVSued|FCNord|4" "$(results "$out")|$(state_of "$out")|$(finale)"
 }
 
@@ -1115,15 +1143,15 @@ done
 # @SL-279: Golden Goal fortsetzen (20261212_001) -- nach allen Migrationen; danach der Rueckweg dieser Datei (X)
 if [[ -f "$MIGRATIONS_DIR/$GG_NAME" ]]; then
   run_gg_probes
-  GG_MD5="$(q "SELECT md5(prosrc) FROM pg_proc WHERE oid = to_regprocedure('match_engine.apply_effect(jsonb,jsonb,jsonb)');")|$(q "SELECT md5(prosrc) FROM pg_proc WHERE oid = to_regprocedure('public.append_match_events(uuid,jsonb,integer,uuid)');")"
-  check S "20261212_001: md5(prosrc) von apply_effect und append_match_events nach dem Einspielen = Wert in der Datei (Fail-fast der Datei)"     "229034daed4e3a5ae2bb17276feee136|15be9475d59b0bb525aba551956e5808" "$GG_MD5"
+  GG_MD5="$(q "SELECT md5(prosrc) FROM pg_proc WHERE oid = to_regprocedure('match_engine.apply_effect(jsonb,jsonb,jsonb)');")|$(q "SELECT md5(prosrc) FROM pg_proc WHERE oid = to_regprocedure('public.append_match_events(uuid,jsonb,integer,uuid)');")|$(q "SELECT md5(prosrc) FROM pg_proc WHERE oid = to_regprocedure('public_view.match_events(uuid,boolean,boolean,boolean,boolean)');")"
+  check S "20261212_001: md5(prosrc) von apply_effect, append_match_events und public_view.match_events nach dem Einspielen = Wert in der Datei (Fail-fast der Datei)"     "229034daed4e3a5ae2bb17276feee136|569491e1c4c7e962c6ec6e5b845cd8b9|05c7a3f244f6a88b7ed646233ddd2a72" "$GG_MD5"
   GG_DUMP="$(schema_dump)"
   psql_stdin < "$GG_ROLLBACK" >/dev/null 2>"$WORK_DIR/gg-rueckweg.err"
   check X "20261212_001: Rueckweg laeuft (Exit 0)" "0|" "$?|$(head -c 200 "$WORK_DIR/gg-rueckweg.err")"
-  check X "20261212_001: nach dem Rueckweg gelten wieder die Fassungen 20261210_001 (apply_effect) und 20261204_001 (append_match_events)"     "113039b045921971854a449998d354ad|abd514dc4f21b78f9abd912d880cdd25"     "$(q "SELECT md5(prosrc) FROM pg_proc WHERE oid = to_regprocedure('match_engine.apply_effect(jsonb,jsonb,jsonb)');")|$(q "SELECT md5(prosrc) FROM pg_proc WHERE oid = to_regprocedure('public.append_match_events(uuid,jsonb,integer,uuid)');")"
+  check X "20261212_001: nach dem Rueckweg gelten wieder die Fassungen 20261210_001 (apply_effect), 20261204_001 (append_match_events) und 20261124_001 (public_view.match_events)"     "113039b045921971854a449998d354ad|abd514dc4f21b78f9abd912d880cdd25|c697a68d6126b0ffb045551d3d39be51"     "$(q "SELECT md5(prosrc) FROM pg_proc WHERE oid = to_regprocedure('match_engine.apply_effect(jsonb,jsonb,jsonb)');")|$(q "SELECT md5(prosrc) FROM pg_proc WHERE oid = to_regprocedure('public.append_match_events(uuid,jsonb,integer,uuid)');")|$(q "SELECT md5(prosrc) FROM pg_proc WHERE oid = to_regprocedure('public_view.match_events(uuid,boolean,boolean,boolean,boolean)');")"
   goal="$(gg_end x20 89 5 11 5 100)"
   out="$(reopen_gg "$U_TOM" "$D_TOM" x20 "$goal" 10000)"
-  check X "20261212_001: nach dem Rueckweg (alter Stand) nimmt der Server das Fortsetzen an, das beendende Tor bleibt stehen, 1:0 laeuft (Grund fuer den Schalter der App: das Ende der regulaeren Zeit kam vor 100 s an)" "accepted|running|1:0" "$(results "$out")|$(state_of "$out")"
+  check X "20261212_001: nach dem Rueckweg (alter Stand) nimmt der Server das Fortsetzen an, das beendende Tor bleibt stehen, 1:0 laeuft (Ist-Stand des alten Servers; deshalb bleibt die App-Taste nach Golden Goal bis zum Einspielen gesperrt, Teil B)" "accepted|running|1:0" "$(results "$out")|$(state_of "$out")"
   psql_stdin < "$MIGRATIONS_DIR/$GG_NAME" >/dev/null 2>&1
   check X "20261212_001: danach erneut einspielbar (Exit 0, Schema wie nach dem ersten Einspielen)" "0|identisch" "$?|$([[ "$(schema_dump)" == "$GG_DUMP" ]] && echo identisch || echo verschieden)"
   psql_stdin < "$MIGRATIONS_DIR/$GG_NAME" >/dev/null 2>&1

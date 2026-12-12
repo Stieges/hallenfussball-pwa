@@ -225,9 +225,10 @@ pending_assertions_for() {
     20261210_001_fortsetzen_frist_handabpfiff.sql)
       echo "fortsetzen-frist-handabpfiff-engine"
       ;;
-    # Golden Goal fortsetzen (@SL-279): CREATE OR REPLACE match_engine.apply_effect (Rücknahme des beendenden Tors) und public.append_match_events (Ankunft ab dem Tor)
+    # Golden Goal fortsetzen (@SL-279): CREATE OR REPLACE match_engine.apply_effect (Rücknahme des beendenden Tors), public.append_match_events (Ankunft ab dem Tor)
+    # und public_view.match_events (zurückgenommenes Tor nicht mehr öffentlich; deshalb zieht public-read-core-unchanged mit)
     20261212_001_golden_goal_fortsetzen.sql)
-      echo "golden-goal-fortsetzen-engine"
+      echo "golden-goal-fortsetzen-engine public-read-core-unchanged"
       ;;
     20261118_005_endstand_tabellenwerte.sql)
       # R3-5b: nur CREATE OR REPLACE match_engine.final_standing_row_valid (tableValues) -- keine eigene Rechte-Assertion

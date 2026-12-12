@@ -404,6 +404,8 @@ if [[ "$MODE" == "gegenprobe" ]]; then
   [[ -n "$FS_FILE" ]] && NEWEST_APPEND_FILE="$FS_FILE"
   # 20261204_001: seit dort steht die juengste Fassung -- diese Datei wird mutiert (falls vorhanden).
   [[ -n "$FOLGE_FILE" ]] && NEWEST_APPEND_FILE="$FOLGE_FILE"
+  # 20261212_001: seit dort steht die juengste Fassung (Golden Goal fortsetzen) -- diese Datei wird mutiert (falls vorhanden).
+  [[ -n "$GG_FILE" ]] && NEWEST_APPEND_FILE="$GG_FILE"
   HITS="$(grep -c "has_tournament_permission(v_tournament_id, 'leadMatches')" "$NEWEST_APPEND_FILE" || true)"
   if [[ "$HITS" -ne 1 ]]; then
     echo "::error::Gegenprobe: Akteurszeile nicht genau einmal gefunden ($HITS)." >&2

@@ -53,7 +53,7 @@ describe('@SL-279 Nach einem Golden Goal lässt sich das Spiel 30 Sekunden lang 
     expect(restMs).toBe(130_000);
   });
 
-  it('[Engine] @SL-279 Z. 4 Tom wählt 30,1 Sekunden nach dem Golden Goal „Spiel fortsetzen“: abgelehnt (CONTINUE_WINDOW_EXPIRED), Halbfinale 1 bleibt mit 1:0 beendet', () => {
+  it('[Engine] @SL-279 Z. 4 Tom wählt (Tippzeit) 30,1 Sekunden nach dem Golden Goal „Spiel fortsetzen“: abgelehnt (CONTINUE_WINDOW_EXPIRED), Halbfinale 1 bleibt mit 1:0 beendet', () => {
     const { state, results } = run(reopenNach(30_100));
     expect(results[results.length - 1]).toMatchObject({ status: 'rejected', code: 'FORBIDDEN_ACTOR', detail: { reason: 'CONTINUE_WINDOW_EXPIRED' } });
     expect(state.status).toBe('finished');
@@ -61,7 +61,7 @@ describe('@SL-279 Nach einem Golden Goal lässt sich das Spiel 30 Sekunden lang 
     expect(state.retracted).not.toContain('g');
   });
 
-  it('[Engine] @SL-279 Z. 4 Grenzfall (ohne Beispielzeile) 29,9 und 30,0 Sekunden nach dem Golden Goal: angenommen, das Tor ist zurückgenommen', () => {
+  it('[Engine] @SL-279 Zusatz Grenzfall (ohne Beispielzeile) Tippzeit 29,9 und 30,0 Sekunden nach dem Golden Goal: angenommen, das Tor ist zurückgenommen', () => {
     for (const ms of [29_900, 30_000]) {
       const { state } = run(reopenNach(ms));
       expect(state.status).toBe('running');
@@ -69,7 +69,7 @@ describe('@SL-279 Nach einem Golden Goal lässt sich das Spiel 30 Sekunden lang 
     }
   });
 
-  it('[Engine] @SL-279 Zusatz die Turnierleitung öffnet ohne Frist wieder, auch dann nimmt das Fortsetzen das beendende Tor zurück (kein laufendes Spiel mit 1:0 im Golden Goal)', () => {
+  it('[Engine] @SL-279 Z. 5 die Turnierleitung öffnet ohne Frist wieder, auch dann nimmt das Fortsetzen das beendende Tor zurück (kein laufendes Spiel mit 1:0 im Golden Goal)', () => {
     const { state } = run(reopenNach(300_000, { actor: 'leitung' }));
     expect(state.status).toBe('running');
     expect(effectiveScoreFor(state, 'fc-nord')).toBe(0);

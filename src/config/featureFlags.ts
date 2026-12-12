@@ -94,11 +94,3 @@ export function logFeatureFlags(): void {
     console.warn(`[FeatureFlags] Current Status:\n${status}`);
   }
 }
-
-/**
- * „Spiel fortsetzen“ nach einem Golden Goal (@SL-279): die Datenbank nimmt das beendende Tor mit zurück, seit die Änderung 20261212_001 eingespielt ist.
- * Vorgabe aus (alter Server: das Tor bliebe stehen). Wird bei jedem Aufruf gelesen, damit Tests die Umgebung setzen können.
- */
-export function goldenGoalFortsetzenFreigegeben(): boolean {
-  return import.meta.env.VITE_FF_GOLDEN_GOAL_FORTSETZEN === 'true';
-}

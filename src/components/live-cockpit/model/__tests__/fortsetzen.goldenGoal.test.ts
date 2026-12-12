@@ -1,10 +1,10 @@
 /**
  * @SL-279 Golden Goal zählt wie ein Abpfiff: 30 Sekunden „Spiel fortsetzen“, Fortsetzen nimmt das beendende Tor zurück (Befund C-GOLDEN-GOAL-RUECKNAHME,
  * Review PR #647 K7). Ebene `[App]` (Modell des Cockpits); die Ebene `[Engine]` steht in `src/core/match/__tests__/goldenGoalFortsetzen.test.ts`, die Ebene
- * `[Server]` in `scripts/fortsetzen-spaet-check.sh`. Die Taste gilt erst, wenn die Datenbank-Änderung 20261212_001 eingespielt ist: bis dahin sperrt das
- * Gerät (Schalter `VITE_FF_GOLDEN_GOAL_FORTSETZEN`, sonst bliebe das beendende Tor bei einem alten Server stehen und das Spiel liefe mit 1:0 weiter).
+ * `[Server]` in `scripts/fortsetzen-spaet-check.sh`. Die Taste folgt in Teil B, nach dem Einspielen von 20261212_001: bis dahin sperrt das Gerät
+ * ohne Bedingung (`GOLDEN_GOAL_OFFEN`); die zwei Hauptfälle stehen als `it.fails` bereit.
  */
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { continueLog } from '../../../../core/match/reduceMatch';
 import { initialState } from '../../../../core/match/applyEvent';
 import type { EngineEvent, MatchContext, MatchRules } from '../../../../core/match/types';
@@ -31,11 +31,10 @@ const ansichtNach = (ms: number) => {
   return { state, ansicht: phaseViewOf(state, ctx, T0 + 770_000 + ms) };
 };
 
-afterEach(() => { vi.unstubAllEnvs(); });
 
 describe('@SL-279 Nach einem Golden Goal lässt sich das Spiel 30 Sekunden lang fortsetzen wie nach einem Abpfiff', () => {
-  it('[App] @SL-279 Z. 1 und Z. 2 Hauptfall: 10 Sekunden nach dem Golden Goal steht die Taste „Spiel fortsetzen“; der Dialog hat keinen Regler und setzt die Uhr auf 12:50, die Restzeit von vorher (2:10)', () => {
-    vi.stubEnv('VITE_FF_GOLDEN_GOAL_FORTSETZEN', 'true');
+  // Teil B (nach dem Einspielen von 20261212_001): die Sperre GOLDEN_GOAL_OFFEN entfällt, diese beiden Fälle werden normale `it`.
+  it.fails('[App] @SL-279 Z. 2 Hauptfall (Teil B, Befund C-GOLDEN-GOAL-RUECKNAHME): 10 Sekunden nach dem Golden Goal steht die Taste „Spiel fortsetzen“; der Dialog hat keinen Regler und setzt die Uhr auf 12:50, die Restzeit von vorher (2:10)', () => {
     const { state, ansicht } = ansichtNach(10_000);
     expect(state.baseDecidedBy).toBe('goldenGoal');
     expect(fortsetzenMoeglich(ansicht, LAGE)).toBe(true);
@@ -45,13 +44,12 @@ describe('@SL-279 Nach einem Golden Goal lässt sich das Spiel 30 Sekunden lang 
     expect(fortsetzenUhrMs(ansicht, grenzen.start)).toBe(770_000);
   });
 
-  it('[App] @SL-279 Z. 4 30,1 Sekunden nach dem Golden Goal steht die Taste nicht mehr da (Spiel bleibt beendet, Korrektur über die Turnierleitung)', () => {
-    vi.stubEnv('VITE_FF_GOLDEN_GOAL_FORTSETZEN', 'true');
+  it.fails('[App] @SL-279 Z. 4 Tippzeit 29,9 / 30,1 Sekunden (Teil B, Befund C-GOLDEN-GOAL-RUECKNAHME): bei 30,1 Sekunden nach dem Golden Goal steht die Taste nicht mehr da (Spiel bleibt beendet, Korrektur über die Turnierleitung)', () => {
     expect(fortsetzenMoeglich(ansichtNach(29_900).ansicht, LAGE)).toBe(true);
     expect(fortsetzenMoeglich(ansichtNach(30_100).ansicht, LAGE)).toBe(false);
   });
 
-  it('[App] @SL-279 Zusatz solange die Datenbank-Änderung nicht eingespielt ist (Schalter aus), bietet das Cockpit die Taste nach einem Golden Goal nicht an', () => {
+  it('[App] @SL-279 Zusatz bis Teil B: nach einem Golden Goal bietet das Cockpit die Taste „Spiel fortsetzen“ nicht an (Sperre GOLDEN_GOAL_OFFEN, ohne Bedingung)', () => {
     const { ansicht } = ansichtNach(10_000);
     expect(ansicht.fortsetzenSperre).toBe('GOLDEN_GOAL_OFFEN');
     expect(fortsetzenMoeglich(ansicht, LAGE)).toBe(false);

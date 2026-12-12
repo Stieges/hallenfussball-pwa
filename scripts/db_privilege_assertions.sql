@@ -1261,12 +1261,14 @@ SELECT 'public-read-reshare-keeps-code',
 -- Zeile aus (Liste der noch nicht eingespielten Migrationen).
 -- Mitgezogen fuer 20261124_001_zeitstrafe_endet_bei_gegentor.sql (public_view.match_events traegt ends_on_goal der Zeitstrafe;
 -- vorher, Fassung 20261119_001: 7544746eff25aabcb93314c5c159b56a). Vor dem Einspielen live: "f" (Regime: erst einspielen, dann mergen).
+-- Mitgezogen fuer 20261212_001_golden_goal_fortsetzen.sql (public_view.match_events blendet das durch das Fortsetzen nach Golden Goal zurueckgenommene Tor aus;
+-- vorher, Fassung 20261124_001: e1c9a897fac994492caffa7151912c61). Vor dem Einspielen live: "f" (Zuordnung im Drift-Check).
 UNION ALL
 SELECT 'public-read-core-unchanged',
        coalesce((SELECT count(*) = 12
                         AND md5(string_agg(pg_get_functiondef(p.oid), E'\n'
                                            ORDER BY n.nspname, p.proname, pg_get_function_identity_arguments(p.oid)))
-                            = 'e1c9a897fac994492caffa7151912c61'
+                            = '010f43ca336752a1c29528ce4819537e'
                    FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
                   WHERE n.nspname = 'public_view'
                      OR p.oid IN (to_regprocedure('public.public_tournament(text,bigint)'),
@@ -2046,7 +2048,7 @@ SELECT 'golden-goal-fortsetzen-engine',
                         AND has_function_privilege('anon', p.oid, 'EXECUTE')
                         AND has_function_privilege('service_role', p.oid, 'EXECUTE')
                    FROM pg_proc p WHERE p.oid = to_regprocedure('match_engine.apply_effect(jsonb,jsonb,jsonb)')), false)
-       AND coalesce((SELECT position('c_continue_window_golden_ms' IN p.prosrc) > 0
+       AND coalesce((SELECT position('v_gg_goal_id' IN p.prosrc) > 0
                         AND p.prosecdef
                         AND p.proconfig @> ARRAY['search_path=public, pg_temp']
                         AND NOT EXISTS (SELECT 1 FROM aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a WHERE a.grantee = 0)

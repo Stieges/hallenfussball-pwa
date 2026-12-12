@@ -1,5 +1,5 @@
 {
-  "title": "@SL-279 Zusatz die Turnierleitung öffnet nach dem Golden Goal ohne Frist wieder: das Tor ist zurückgenommen",
+  "title": "@SL-279 Z. 5 [Parität TS/SQL] die Turnierleitung öffnet nach dem Golden Goal ohne Frist wieder: das Tor ist zurückgenommen",
   "szenario": "@SL-279 Nach einem Golden Goal lässt sich das Spiel 30 Sekunden lang fortsetzen wie nach einem Abpfiff",
   "ctx": {
     "matchId": "match-0000073d",

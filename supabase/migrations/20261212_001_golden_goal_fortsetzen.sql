@@ -1,28 +1,32 @@
 -- supabase/migrations/20261212_001_golden_goal_fortsetzen.sql
 -- „Spiel fortsetzen“ nach einem Golden Goal (@SL-279, Befund C-GOLDEN-GOAL-RUECKNAHME, Review PR #647 K7; Product Owner 12.12.2026 „Ja“ auf Empfehlung a):
--- Ein Golden Goal zaehlt wie ein Abpfiff. Das Fortsetzen (30 Sekunden) nimmt das beendende Tor zurueck (0:0), die Verlaengerung laeuft mit der
--- Restzeit von vorher weiter; die Datenbank misst die 30 Sekunden ab dem Eintreffen des Golden-Goal-Tors bei ihr, nicht nach der Geraeteuhr.
+-- Ein Golden Goal zaehlt wie ein Abpfiff. Das Fortsetzen (30 Sekunden Tippzeit am Geraet) nimmt das beendende Tor zurueck (0:0), die Verlaengerung laeuft mit der
+-- Restzeit von vorher weiter; die Datenbank misst die Ankunftsfristen wie nach einem Abpfiff (@SL-147), gemessen ab dem Eintreffen des Golden-Goal-Tors bei ihr.
 -- Nach Ablauf bleibt das Spiel beendet (Korrektur ueber die Turnierleitung, @SL-045). Atomar auf dem Server in EINEM Aufruf (kein „Fortsetzen, dann Zuruecknehmen“).
--- Inhalt (zwei Funktionen, jeweils NUR CREATE OR REPLACE, Text woertlich aus der juengsten Fassung plus NUR hinzugefuegte Zeilen „20261212_001 NEU“):
+-- Inhalt (drei Funktionen, jeweils NUR CREATE OR REPLACE, Text woertlich aus der juengsten Fassung plus NUR hinzugefuegte Zeilen „20261212_001 NEU“):
 --   1. match_engine.apply_effect (Fassung 20261210_001): Zweig REOPEN -- ist baseDecidedBy 'goldenGoal', wird das letzte noch nicht zurueckgenommene Tor
 --      zurueckgenommen (Stand minus 1, Tor in `retracted`, lastScoreEventId = REOPEN), danach wie bisher (laeuft, Uhr ab der Restzeit von vorher).
---      Gilt fuer alle Akteure (auch die Turnierleitung, die ohne Frist oeffnet): ein laufendes Golden-Goal-Spiel mit 1:0 gibt es nicht.
+--      Gilt fuer alle Akteure (auch die Turnierleitung, die ohne Frist oeffnet, @SL-279 letzte Zeile): ein laufendes Golden-Goal-Spiel mit 1:0 gibt es nicht.
 --   2. public.append_match_events (Fassung 20261204_001): fuer ein Helfer-REOPEN nach Golden Goal misst die Serverpruefung ab recorded_at des beendenden Tors
---      (statt ab dem juengsten MATCH_END = Ende der regulaeren Zeit, Review PR #647 K7): ueber 30 Sekunden -> Klaerungsliste (CONTINUE_LATE), ueber
---      30 Sekunden + 10 Minuten Spielraum -> abgelehnt (CONTINUE_WINDOW_EXPIRED); sonst wird angewendet. Die Tippzeit (30 s ab dem Tor, Geraetezeit `at`)
---      prueft weiter die Rechenfunktion. Alle anderen Faelle (Abpfiff, Ende durch Ablauf) bleiben unveraendert.
+--      (statt ab dem juengsten MATCH_END = Ende der regulaeren Zeit, Review PR #647 K7), mit denselben Fristen wie nach einem Abpfiff (@SL-147): bis 2 Minuten
+--      angenommen, danach Klaerungsliste (CONTINUE_LATE), ab 12 Minuten (2 Minuten + 10 Minuten Spielraum) abgelehnt (CONTINUE_WINDOW_EXPIRED). Die Tippzeit
+--      (30 s ab dem Tor, Geraetezeit `at`) prueft weiter die Rechenfunktion. Alle anderen Faelle (Abpfiff, Ende durch Ablauf) bleiben unveraendert.
+--   3. public_view.match_events (Fassung 20261124_001, @ZM-180 Z. 2, Review PR #659 K2): das zurueckgenommene Golden-Goal-Tor verschwindet aus den oeffentlichen
+--      Ereignissen -- Zuschauer-Seite (public_tournament), Monitor-Bildschirme (display_tournament), Torschuetzenliste (scorers) und Zeitstrafen-Anzeige. Gewaehlter
+--      Weg (b) des Reviews: nur diese eine Lesefunktion, keine Aenderung am Schreibweg; ein Tor gilt als zurueckgenommen, wenn das naechste zustandsaendernde
+--      angenommene Ereignis danach ein REOPEN ist und das Spiel beim Tor nicht beendet war. Weg (a) (REOPEN-Zeile mit target_event_id auf das Tor) haette die
+--      Ereignis-Wiedergabe in App und Datenbank beruehrt (retractTargets, viewAdapters, Paritaet) und das Wiederabspielen gefaehrdet; (b) ist eng und ohne Zustandsrechnung.
 -- Zwilling: src/core/match/handlers/reopen.ts (takeBackEndingGoal), scripts/match-engine-parity.sh (Fixtures 73a bis 73d),
---   scripts/fortsetzen-spaet-check.sh (Kategorie N, N14 bis N19), Waechter src/__tests__/architecture/goldenGoalFortsetzenTwins.test.ts.
+--   scripts/fortsetzen-spaet-check.sh (Kategorie N, N14 bis N20), Waechter src/__tests__/architecture/goldenGoalFortsetzenTwins.test.ts.
 -- Bekannt, NICHT Teil dieser Datei: C-WEITERRUECKEN-BEIM-FORTSETZEN (PR-11) -- ein schon in das Folgespiel gerueckter Sieger bleibt dort stehen,
---   bis das Spiel erneut endet (20261130_001: „Spiel wieder oeffnen“ loest nichts aus); die oeffentliche Torliste (public_payload, Ereignisse ohne RETRACT)
---   kennt die Ruecknahme durch das Fortsetzen nicht (Befund in BEFUNDE-HEUTIGER-CODE).
--- Keine Tabelle, Spalte, Policy, kein Trigger; Rechte unveraendert (apply_effect: Zeilen unten stellen sie ausdruecklich wieder her).
+--   bis das Spiel erneut endet (20261130_001: „Spiel wieder oeffnen“ loest nichts aus); N20 nimmt diesen Ist-Stand auf.
+-- Keine Tabelle, Spalte, Policy, kein Trigger; Rechte unveraendert (apply_effect: Zeilen unten stellen sie ausdruecklich wieder her; public_view bleibt ohne USAGE).
 -- Fail-fast: apply_effect nur in der Fassung 20261210_001 (md5 des Funktionstexts 113039b045921971854a449998d354ad) oder schon in dieser Fassung
 --   (md5 229034daed4e3a5ae2bb17276feee136); append_match_events nur in der Fassung 20261204_001 (md5 abd514dc4f21b78f9abd912d880cdd25) oder schon in dieser Fassung
---   (md5 15be9475d59b0bb525aba551956e5808); jede andere Fassung bricht ohne Aenderung ab.
--- RUECKWEG: supabase/rollbacks/20261212_001_golden_goal_fortsetzen_rollback.sql (beide Funktionen wieder woertlich aus 20261210_001 bzw. 20261204_001).
--- Produktion: nur nach Freigabe des woertlichen SQL durch den Product Owner; der PR spielt nichts ein. Reihenfolge: ERST einspielen, DANN den Schalter
---   VITE_FF_GOLDEN_GOAL_FORTSETZEN=true setzen (die App bietet die Taste nach Golden Goal vorher nicht an; ein alter Server liesse das Tor stehen).
+--   (md5 569491e1c4c7e962c6ec6e5b845cd8b9); public_view.match_events nur in der Fassung 20261124_001
+--   (md5 c697a68d6126b0ffb045551d3d39be51) oder schon in dieser Fassung (md5 05c7a3f244f6a88b7ed646233ddd2a72); jede andere Fassung bricht ohne Aenderung ab.
+-- RUECKWEG: supabase/rollbacks/20261212_001_golden_goal_fortsetzen_rollback.sql (die drei Funktionen wieder woertlich aus 20261210_001, 20261204_001 bzw. 20261124_001).
+-- Produktion: nur nach Freigabe des woertlichen SQL durch den Product Owner; der PR spielt nichts ein. Die App-Taste nach Golden Goal (Teil B) folgt erst nach dem Einspielen.
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 
@@ -30,18 +34,24 @@ DO $$
 DECLARE
   v_apply text;
   v_append text;
+  v_view text;
 BEGIN
   IF to_regprocedure('match_engine.apply_effect(jsonb,jsonb,jsonb)') IS NULL
-     OR to_regprocedure('public.append_match_events(uuid,jsonb,integer,uuid)') IS NULL THEN
-    RAISE EXCEPTION '20261212_001_golden_goal_fortsetzen: Voraussetzungen fehlen – zuerst 20261210_001 und 20261204_001 einspielen';
+     OR to_regprocedure('public.append_match_events(uuid,jsonb,integer,uuid)') IS NULL
+     OR to_regprocedure('public_view.match_events(uuid,boolean,boolean,boolean,boolean)') IS NULL THEN
+    RAISE EXCEPTION '20261212_001_golden_goal_fortsetzen: Voraussetzungen fehlen – zuerst 20261210_001, 20261204_001 und 20261124_001 einspielen';
   END IF;
   SELECT prosrc INTO v_apply FROM pg_proc WHERE oid = to_regprocedure('match_engine.apply_effect(jsonb,jsonb,jsonb)');
   SELECT prosrc INTO v_append FROM pg_proc WHERE oid = to_regprocedure('public.append_match_events(uuid,jsonb,integer,uuid)');
+  SELECT prosrc INTO v_view FROM pg_proc WHERE oid = to_regprocedure('public_view.match_events(uuid,boolean,boolean,boolean,boolean)');
   IF md5(v_apply) NOT IN ('113039b045921971854a449998d354ad', '229034daed4e3a5ae2bb17276feee136') THEN
     RAISE EXCEPTION '20261212_001_golden_goal_fortsetzen: apply_effect hat eine unbekannte Fassung (erwartet 20261210_001 oder diese) – erst klaeren';
   END IF;
-  IF md5(v_append) NOT IN ('abd514dc4f21b78f9abd912d880cdd25', '15be9475d59b0bb525aba551956e5808') THEN
+  IF md5(v_append) NOT IN ('abd514dc4f21b78f9abd912d880cdd25', '569491e1c4c7e962c6ec6e5b845cd8b9') THEN
     RAISE EXCEPTION '20261212_001_golden_goal_fortsetzen: append_match_events hat eine unbekannte Fassung (erwartet 20261204_001 oder diese) – erst klaeren';
+  END IF;
+  IF md5(v_view) NOT IN ('c697a68d6126b0ffb045551d3d39be51', '05c7a3f244f6a88b7ed646233ddd2a72') THEN
+    RAISE EXCEPTION '20261212_001_golden_goal_fortsetzen: public_view.match_events hat eine unbekannte Fassung (erwartet 20261124_001 oder diese) – erst klaeren';
   END IF;
 END;
 $$;
@@ -268,9 +278,9 @@ DECLARE
   -- 20261204_001 NEU (@ZM-180 Z. 3, C-REOPEN-NACH-FOLGESPIEL): Spiel desselben Felds, das einem Fortsetzen (REOPEN) im Weg steht
   -- (wurde nach diesem Spiel angepfiffen; Rueckfall bei unbekanntem Anpfiff: laeuft/pausiert); NULL = keins.
   v_reopen_follow_id uuid;
-  -- 20261212_001 NEU (@SL-279, C-GOLDEN-GOAL-RUECKNAHME): Golden Goal zaehlt wie ein Abpfiff -- die 30 Sekunden gelten ab dem Eintreffen des
-  -- beendenden Tors bei der Datenbank (recorded_at dieses Tors), nicht ab dem Ende der regulaeren Zeit und nicht nach der Geraetezeit.
-  c_continue_window_golden_ms constant bigint := 30000;
+  -- 20261212_001 NEU (@SL-279, C-GOLDEN-GOAL-RUECKNAHME): Golden Goal zaehlt wie ein Abpfiff -- die Ankunftsfristen sind die des Abpfiffs (@SL-147,
+  -- c_continue_window_ms und Spielraum), gemessen ab dem Eintreffen des beendenden Tors bei der Datenbank (recorded_at dieses Tors), nicht ab dem
+  -- Ende der regulaeren Zeit und nicht nach der Geraetezeit.
   v_gg_goal_id text;
   -- A-25a (@FU-094, R-A25a-1): K.-o.-Kennzeichen aus derselben Quelle wie die Regeln beim Anpfiff.
   v_knockout boolean;
@@ -519,8 +529,8 @@ BEGIN
              AND v_now_ms - floor(extract(epoch FROM v_server_mark) * 1000)::bigint > c_continue_window_ms THEN
             v_reopen_late_ms := v_now_ms - floor(extract(epoch FROM v_server_mark) * 1000)::bigint;
           END IF;
-          -- 20261212_001 NEU (@SL-279): nach einem Golden Goal gibt es kein MATCH_END; die Eintreffzeit des Tors ersetzt die des Abpfiffs, die Frist
-          -- ist dieselbe Ankunftsmessung mit 30 Sekunden statt 2 Minuten (spaeter bis 10 Minuten Spielraum: Klaerungsliste, danach abgelehnt).
+          -- 20261212_001 NEU (@SL-279): nach einem Golden Goal gibt es kein MATCH_END; die Eintreffzeit des Tors ersetzt die des Abpfiffs, die Fristen
+          -- sind dieselben wie nach einem Abpfiff (@SL-147: bis 2 Minuten angenommen, danach Klaerungsliste, ab 12 Minuten abgelehnt).
           -- Steht das Tor noch nicht in der Tabelle (gleicher Aufruf), gibt es keine Marke und keine Serverpruefung (die Rechenfunktion prueft die Tippzeit).
           IF v_state ->> 'baseDecidedBy' = 'goldenGoal' THEN
             v_server_reject := NULL;
@@ -530,12 +540,12 @@ BEGIN
             SELECT e.recorded_at INTO v_server_mark FROM public.match_events e
              WHERE e.match_id = p_match_id AND e.id::text = v_gg_goal_id;
             IF v_server_mark IS NOT NULL
-               AND v_now_ms - floor(extract(epoch FROM v_server_mark) * 1000)::bigint > c_continue_window_golden_ms + c_server_clock_tolerance_ms THEN
+               AND v_now_ms - floor(extract(epoch FROM v_server_mark) * 1000)::bigint > c_continue_window_ms + c_server_clock_tolerance_ms THEN
               v_server_reject := jsonb_build_object('id', v_event -> 'id', 'status', 'rejected', 'code', 'FORBIDDEN_ACTOR',
                                                     'detail', '{"reason": "CONTINUE_WINDOW_EXPIRED"}'::jsonb);
             END IF;
             IF v_server_reject IS NULL AND v_server_mark IS NOT NULL
-               AND v_now_ms - floor(extract(epoch FROM v_server_mark) * 1000)::bigint > c_continue_window_golden_ms THEN
+               AND v_now_ms - floor(extract(epoch FROM v_server_mark) * 1000)::bigint > c_continue_window_ms THEN
               v_reopen_late_ms := v_now_ms - floor(extract(epoch FROM v_server_mark) * 1000)::bigint;
             END IF;
           END IF;
@@ -843,5 +853,67 @@ $$;
 
 REVOKE ALL ON FUNCTION match_engine.apply_effect(jsonb, jsonb, jsonb) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION match_engine.apply_effect(jsonb, jsonb, jsonb) TO authenticated, anon, service_role;
+
+-- 3. public_view.match_events (Fassung 20261124_001): das durch das Fortsetzen zurueckgenommene Golden-Goal-Tor verschwindet aus den oeffentlichen
+--    Ereignissen (Zuschauer-Seite, Monitor-Bildschirme, Torschuetzenliste, Zeitstrafen-Anzeige). Text woertlich aus 20261124_001, nur die markierte Bedingung ist neu.
+CREATE OR REPLACE FUNCTION public_view.match_events(p_match_id uuid, p_goals boolean, p_cards boolean,
+                                                    p_kicks boolean, p_numbers boolean)
+RETURNS jsonb
+LANGUAGE sql STABLE
+SET search_path = public, pg_temp
+AS $$
+  WITH ev AS (
+    SELECT e.id, e.seq, e.type, e.team_id, e.section, e.clock_ms, e.payload, e.target_event_id
+      FROM public.match_events e
+     WHERE e.match_id = p_match_id
+       AND e.event_format IS NOT NULL
+       AND e.review_state IS NULL
+  ), shown AS (
+    SELECT ev.*,
+           CASE WHEN ev.type = 'SHOOTOUT_KICK' THEN 'shooterNumber' ELSE 'playerNumber' END AS number_field
+      FROM ev
+     WHERE NOT EXISTS (SELECT 1 FROM ev r WHERE r.type = 'RETRACT' AND r.target_event_id = ev.id)
+       -- 20261212_001 NEU (@SL-279, @ZM-180 Z. 2): ein Tor, das das Fortsetzen (REOPEN) nach einem Golden Goal zurueckgenommen hat, wird nicht mehr gezeigt.
+       -- Das REOPEN nimmt das beendende Tor nur im Spielstand zurueck (Spalte `retracted`), es schreibt keine RETRACT-Zeile. Das Tor gilt als zurueckgenommen,
+       -- wenn das naechste zustandsaendernde angenommene Ereignis danach ein REOPEN ist und das Spiel beim Tor nicht beendet war (letztes Anpfiff-, Abschnitts-,
+       -- Abpfiff- oder REOPEN-Ereignis davor ist kein MATCH_END): ein Tor ohne Abpfiff davor beendet das Spiel nur als Golden Goal. Ein nachgetragenes Tor nach
+       -- dem Abpfiff bleibt sichtbar. Zurueckgenommene Tore (RETRACT) zaehlen dabei nicht als zustandsaendernd.
+       AND NOT (ev.type IN ('GOAL', 'OWN_GOAL')
+                AND coalesce((SELECT n.type FROM ev n
+                      WHERE n.seq > ev.seq
+                        AND n.type IN ('REOPEN', 'MATCH_END', 'MATCH_START', 'SECTION_START', 'GOAL', 'OWN_GOAL')
+                        AND NOT EXISTS (SELECT 1 FROM ev nr WHERE nr.type = 'RETRACT' AND nr.target_event_id = n.id)
+                      ORDER BY n.seq LIMIT 1), '') = 'REOPEN'
+                AND coalesce((SELECT p.type FROM ev p
+                               WHERE p.seq < ev.seq AND p.type IN ('MATCH_START', 'SECTION_START', 'MATCH_END', 'REOPEN')
+                               ORDER BY p.seq DESC LIMIT 1), 'MATCH_END') <> 'MATCH_END')
+       AND ((p_goals AND ev.type IN ('GOAL', 'OWN_GOAL'))
+            OR (p_cards AND ev.type IN ('YELLOW_CARD', 'YELLOW_RED_CARD', 'RED_CARD', 'TIME_PENALTY'))
+            OR (p_kicks AND ev.type = 'SHOOTOUT_KICK'))
+  )
+  SELECT coalesce(jsonb_agg(public_view.without_nulls(jsonb_build_object(
+           'id', s.id,
+           'type', s.type,
+           'team_id', s.team_id,
+           'section', s.section,
+           'clock_ms', s.clock_ms,
+           'number', CASE WHEN p_numbers THEN
+                       CASE WHEN amend.found THEN amend.value ELSE s.payload -> s.number_field END END,
+           'duration_seconds', CASE WHEN s.type = 'TIME_PENALTY' THEN s.payload -> 'durationSeconds' END,
+           'ends_on_goal', CASE WHEN s.type = 'TIME_PENALTY' AND jsonb_typeof(s.payload -> 'endsOnGoal') = 'boolean'
+                                THEN s.payload -> 'endsOnGoal' END,
+           'scored', CASE WHEN s.type = 'SHOOTOUT_KICK' THEN s.payload -> 'scored' END)) ORDER BY s.seq), '[]'::jsonb)
+    FROM shown s
+    LEFT JOIN LATERAL (
+      SELECT true AS found,
+             CASE WHEN coalesce(a.payload -> 'clear', '[]'::jsonb) ? s.number_field THEN NULL
+                  ELSE a.payload -> s.number_field END AS value
+        FROM ev a
+       WHERE a.type = 'AMEND' AND a.target_event_id = s.id
+         AND (a.payload ? s.number_field OR coalesce(a.payload -> 'clear', '[]'::jsonb) ? s.number_field)
+       ORDER BY a.seq DESC
+       LIMIT 1
+    ) AS amend ON true;
+$$;
 
 COMMIT;
