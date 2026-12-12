@@ -235,7 +235,9 @@ jobs:
           # apt-Leerlauf-Timeout (20 s) greift bei zähem, aber stetigem Fluss nie. Daher: jeder Versuch hart
           # begrenzt (`timeout`), apt setzt angefangene Pakete beim nächsten Versuch fort (partial/), hängende
           # apt-Prozesse und Locks werden vor jedem neuen Versuch beseitigt.
-          if [ "$CACHE_HIT" = "true" ]; then CMD="npx playwright install-deps $PW_BROWSER"; LIMIT=200; else CMD="npx playwright install --with-deps $PW_BROWSER"; LIMIT=300; fi
+          # @TA-041: Jeder Versuch aktualisiert zuerst die Paketlisten (sonst „Unable to locate package“ bei veraltetem
+          # Runner-Abbild). Scheitert das Update, zählt der Versuch als gescheitert; nach 3 Versuchen bricht der Schritt ab.
+          if [ "$CACHE_HIT" = "true" ]; then CMD="sudo apt-get update && npx playwright install-deps $PW_BROWSER"; LIMIT=200; else CMD="sudo apt-get update && npx playwright install --with-deps $PW_BROWSER"; LIMIT=300; fi
           for versuch in 1 2 3; do
             echo "Playwright-Install, Versuch $versuch von 3: $CMD"
             if timeout --kill-after=15 "$LIMIT" bash -c "$CMD"; then exit 0; fi
@@ -336,7 +338,9 @@ jobs:
           # apt-Leerlauf-Timeout (20 s) greift bei zähem, aber stetigem Fluss nie. Daher: jeder Versuch hart
           # begrenzt (`timeout`), apt setzt angefangene Pakete beim nächsten Versuch fort (partial/), hängende
           # apt-Prozesse und Locks werden vor jedem neuen Versuch beseitigt.
-          if [ "$CACHE_HIT" = "true" ]; then CMD="npx playwright install-deps chromium"; LIMIT=200; else CMD="npx playwright install --with-deps chromium"; LIMIT=300; fi
+          # @TA-041: Jeder Versuch aktualisiert zuerst die Paketlisten (sonst „Unable to locate package“ bei veraltetem
+          # Runner-Abbild). Scheitert das Update, zählt der Versuch als gescheitert; nach 3 Versuchen bricht der Schritt ab.
+          if [ "$CACHE_HIT" = "true" ]; then CMD="sudo apt-get update && npx playwright install-deps chromium"; LIMIT=200; else CMD="sudo apt-get update && npx playwright install --with-deps chromium"; LIMIT=300; fi
           for versuch in 1 2 3; do
             echo "Playwright-Install, Versuch $versuch von 3: $CMD"
             if timeout --kill-after=15 "$LIMIT" bash -c "$CMD"; then exit 0; fi
