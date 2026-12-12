@@ -67,7 +67,7 @@ export function ArbeitsplatzRahmen({
   const spaltenKlassen = linksOffen ? `${SPALTE_LINKS} ${OFFEN_LINKS_KLASSEN}` : SPALTE_LINKS_ZU;
   const fussBlock = fuss === undefined ? null : (
     <>
-      <div data-testid="arbeitsplatz-fuss-trenner" aria-hidden="true" className="shrink-0 border-w-thin border-transparent border-t-border" />
+      <div data-testid="arbeitsplatz-fuss-trenner" aria-hidden="true" className="shrink-0 border-w-thin border-solid border-transparent border-t-border" />
       <div data-testid="arbeitsplatz-fuss" className="shrink-0">{linksOffen ? fuss : fussSchmal}</div>
     </>
   );
