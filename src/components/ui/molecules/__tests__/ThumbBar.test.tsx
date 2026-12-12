@@ -219,7 +219,7 @@ describe('ThumbBar (Plan 3.1)', () => {
     expect(screen.queryByTestId('bar-more-zusatz')).toBeNull();
   });
 
-  it('[Komponente] @SL-272 K4 der Zusatz („noch 25 s“) ist klein, nicht fett, mit Ziffern gleicher Breite und bricht nicht um (nur Tokens)', () => {
+  it('[Komponente] ohne Kennung (Plan 3.3, #641 S1) K4 der Zusatz („noch 25 s“) ist klein, nicht fett, mit Ziffern gleicher Breite und bricht nicht um (nur Tokens)', () => {
     render(<ThumbBar ariaLabel="x" layout="daumen" slots={[a('Spiel fortsetzen', 'bar-cont', 'neben', { zusatz: 'noch 25 s' }), a('Mehr', 'bar-more', 'mehr')]} />);
     const zusatz = screen.getByTestId('bar-cont-zusatz');
     expect(zusatz.style.fontSize).toBe('var(--font-size-xs)');

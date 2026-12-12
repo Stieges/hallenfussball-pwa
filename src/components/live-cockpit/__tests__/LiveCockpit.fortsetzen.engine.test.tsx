@@ -129,7 +129,7 @@ describe('@SL-152 Z. 4 im Endstand: „Nächstes Spiel“ und „Spiel fortsetze
 });
 
 describe('@SL-075 Nach dem Anpfiff des Folgespiels, nach 30 Sekunden, ohne Steuerrecht oder nach einer Korrektur bietet Toms Gerät „Spiel fortsetzen“ nicht an', () => {
-  // @SL-075 Z. 1 (Folgespiel angepfiffen): LiveCockpit.fortsetzen.folgespiel.test.tsx; Z. 3 (ohne Steuerrecht) und Z. 4 (Korrektur) unten bei den Gegenbeispielen.
+  // @SL-075 Z. 1 (Folgespiel angepfiffen): LiveCockpit.fortsetzen.folgespiel.test.tsx; Z. 3 (ohne Steuerrecht) und Z. 4 (Korrektur: Hauptfall in ManagementTab.endstandHalten.test.tsx, hier nur ein Zusatz) unten bei den Gegenbeispielen.
   // Entscheidung B (Product Owner 06.12.): „Nächstes Spiel“ beendet das Fenster nicht, die frühere Zeile „Tom hat schon „Weiter“ getippt“ ist aus dem Record entfallen.
   it('Zusatz: der Endstand steht nicht mehr (Fenster zu, endstandSteht=false) → keine Taste „Spiel fortsetzen“ (nur die Durchreichung aus dem ManagementTab)', async () => {
     const user = userEvent.setup();
@@ -221,7 +221,8 @@ describe('Gegenbeispiele: kein Fortsetzen ohne Ende durch Ablauf und ohne Steuer
     await waitFor(() => expect(fortsetzenTaste()).toBeNull());
   });
 
-  it('[App] @SL-075 Z. 4 / @EK-061 / @AP-015 Z. 11 die Turnierleitung hat das Ergebnis von Spiel 11 nach dem Abpfiff korrigiert: kein „Spiel fortsetzen“', async () => {
+  // Nur Zusatz: Die Taste entfällt hier über die Uhrangabe der Korrektur (clockMs = Abschnittsende, fortsetzenFruehestMs), nicht über die Regel „Korrektur beendet das Fenster“ (@EK-061). Den Hauptfall (die Regel selbst) prüft ManagementTab.endstandHalten.test.tsx.
+  it('[App] Zusatz zu @SL-075 Z. 4 / @EK-061 (Hauptfall: ManagementTab.endstandHalten): die Turnierleitung hat Spiel 11 nach dem Abpfiff mit Uhrangabe korrigiert: kein „Spiel fortsetzen“', async () => {
     const user = userEvent.setup();
     render(<Harness turnier={SPIEL_11} gastKonto />); // Gastkonto: die Korrektur der Turnierleitung lässt sich ohne Server in den Speicher legen
     await vonSelbstBeendetBei21(user);

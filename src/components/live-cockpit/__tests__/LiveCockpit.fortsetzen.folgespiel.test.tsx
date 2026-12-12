@@ -2,7 +2,7 @@
  * LiveCockpit – „Spiel fortsetzen“ entfällt, sobald auf demselben Feld ein anderes Spiel angepfiffen ist (@SL-075 Z. 1, @AP-015).
  * Gleiche Werte und Gerüst wie LiveCockpit.fortsetzen.engine.test.tsx: Spiel 11, zwei Abschnitte zu 6 Minuten, durch Ablauf bei 2:1
  * beendet; 20 Sekunden nach dem Abpfiff wäre „Spiel fortsetzen“ da. Das Cockpit bekommt von außen gesagt, ob das Folgespiel 12 desselben
- * Felds angepfiffen ist (`folgespielAmFeld`, Quelle `useFolgespielAmFeld`, dort getestet).
+ * Felds angepfiffen ist (`folgespielAmFeld`, Quelle `folgespielAmFeldOf`, dort getestet).
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
@@ -85,7 +85,7 @@ describe('@SL-075 Z. 1 Nach dem Anpfiff des nächsten Spiels desselben Felds bie
     expect(reopens()).toHaveLength(0);
   });
 
-  it('Gegenbeispiele (nur die Durchreichung): ohne „Folgespiel am Feld“ von außen bleibt „Spiel fortsetzen“ – die fachlichen Fälle (@AP-015 noch nicht angepfiffen, @AP-015 Feld 2, früher beendet) prüfen useFolgespielAmFeld.test.ts und ManagementTab.endstandHalten.test.tsx', async () => {
+  it('Gegenbeispiele (nur die Durchreichung): ohne „Folgespiel am Feld“ von außen bleibt „Spiel fortsetzen“ – die fachlichen Fälle (@AP-015 noch nicht angepfiffen, @AP-015 Feld 2, früher beendet) prüfen folgespielAmFeldOf (useFolgespielAmFeld.test.ts) und ManagementTab.endstandHalten.test.tsx', async () => {
     const user = userEvent.setup();
     render(<Harness turnier={SPIEL_11} folgespielAmFeld={false} />);
     await vonSelbstBeendetBei21(user);

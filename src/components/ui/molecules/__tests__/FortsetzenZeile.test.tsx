@@ -25,7 +25,7 @@ describe('FortsetzenZeile', () => {
     expect(text.indexOf('Spiel 11 fortsetzen')).toBeLessThan(text.indexOf('noch 25 s'));
   });
 
-  it('[Komponente] @SL-272 die Restfrist gehört nicht zum Namen der Taste (keine Ansage jede Sekunde), sondern ist ihre Beschreibung', () => {
+  it('[Komponente] ohne Kennung (Plan 3.3, #641 S1) die Restfrist gehört nicht zum Namen der Taste (keine Ansage jede Sekunde), sondern ist ihre Beschreibung', () => {
     zeigeZeile();
     const taste = screen.getByRole('button', { name: 'Spiel 11 fortsetzen' });
     expect(taste).toHaveAccessibleDescription('noch 25 s');

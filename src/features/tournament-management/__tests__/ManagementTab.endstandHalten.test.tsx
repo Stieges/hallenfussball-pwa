@@ -108,20 +108,21 @@ const schedule = {
 
 const planMitFeld2 = { ...schedule, allMatches: [...schedule.allMatches, { ...spiel('m22', 22, false), field: 2 }] } as unknown as GeneratedSchedule;
 /** Spiel 11 durch Ablauf der Spielzeit beendet (eine Halbzeit zu 10 Minuten): `finishedAt` und, wenn gesetzt, Korrekturen der Turnierleitung */
-const beendetVonSelbst = (finishedAt: number, korrekturen: OverrideRecord[] = []): MatchState => ({
+const beendetVonSelbst = (finishedAt: number, korrekturen: OverrideRecord[] = [], vonHand = false): MatchState => ({
   ...initialState({ matchId: 'm11', teamAId: HOME.id, teamBId: AWAY.id }),
   status: 'finished', finishedAt, baseDecidedBy: 'regular', overrides: korrekturen,
   rules: { sections: 1, sectionSeconds: 600, breakSeconds: 0, knockout: false, tiebreak: null, overtimeSeconds: 0, shootersPerTeam: 5, suddenDeathAfter: 6, penaltySeconds: 120 },
-  clock: { running: false, elapsedMs: 600_000, anchorAt: null },
+  // vonHand: die Spielzeit stand beim Abpfiff noch unter dem Abschnittsende (Abpfiff von Hand)
+  clock: { running: false, elapsedMs: vonHand ? 180_000 : 600_000, anchorAt: null },
   accepted: { s1: { id: 's1', type: 'MATCH_START', at: finishedAt - 600_000 } } as unknown as MatchState['accepted'],
 });
 const korrektur = (at: number): OverrideRecord => ({ id: 'k1', seq: 1, kind: 'correction', scores: { [HOME.id]: 2, [AWAY.id]: 2 }, snapshot: { [HOME.id]: 2, [AWAY.id]: 1 }, at });
-const engineKontext = (abpfiffVor: number | null, weitere: Record<string, object> = {}, korrekturNach: number | null = null): MatchEngineContextValue => {
+const engineKontext = (abpfiffVor: number | null, weitere: Record<string, object> = {}, korrekturNach: number | null = null, vonHand = false): MatchEngineContextValue => {
   const finishedAt = Date.now() - (abpfiffVor ?? 0);
   return {
     engine: {
       view: (id: string) => {
-        if (id === 'm11' && abpfiffVor !== null) { return { result: { state: beendetVonSelbst(finishedAt, korrekturNach === null ? [] : [korrektur(finishedAt + korrekturNach)]) } }; }
+        if (id === 'm11' && abpfiffVor !== null) { return { result: { state: beendetVonSelbst(finishedAt, korrekturNach === null ? [] : [korrektur(finishedAt + korrekturNach)], vonHand) } }; }
         return id in weitere ? { result: { state: { retracted: [], ...weitere[id] } } } : null;
       },
       serverNow: () => Date.now(),
@@ -134,9 +135,9 @@ const zeigt = (): string | null => screen.getByTestId('cockpit-stub').getAttribu
 const naechstes = (): string | null => screen.getByTestId('cockpit-stub').getAttribute('data-naechstes');
 
 /** `turnier`/`plan`: andere Fassung der Turnierkopie bzw. des Plans; `engineSpiele`: Engine-Zustand weiterer Spiele (ohne `m11`). */
-function zeige(abpfiffVor: number | null, initialMatchId?: string, mehr: { turnier?: Tournament; plan?: GeneratedSchedule; engineSpiele?: Record<string, object>; korrekturNach?: number } = {}) {
+function zeige(abpfiffVor: number | null, initialMatchId?: string, mehr: { turnier?: Tournament; plan?: GeneratedSchedule; engineSpiele?: Record<string, object>; korrekturNach?: number; vonHand?: boolean } = {}) {
   return render(
-    <MatchEngineContext.Provider value={engineKontext(abpfiffVor, mehr.engineSpiele, mehr.korrekturNach ?? null)}>
+    <MatchEngineContext.Provider value={engineKontext(abpfiffVor, mehr.engineSpiele, mehr.korrekturNach ?? null, mehr.vonHand ?? false)}>
       <ManagementTab tournament={mehr.turnier ?? tournament} schedule={mehr.plan ?? schedule} onTournamentUpdate={vi.fn()} onLocalTournamentUpdate={vi.fn()} initialMatchId={initialMatchId} />
     </MatchEngineContext.Provider>,
     { wrapper: RouterWrapper },
@@ -200,7 +201,7 @@ describe('ManagementTab – Endstand nach dem Abpfiff von selbst (B-10a)', () =>
     expect(fortsetzbarWeg()).toBe('');
   });
 
-  it('[App] @AP-015 Z. 6 / @SL-075 Z. 2 31 Sekunden nach dem Abpfiff gibt es kein fortsetzbares Spiel mehr', () => {
+  it('[App] @AP-015 Z. 6 (Zusatz Verdrahtung zu @SL-075 Z. 2) 31 Sekunden nach dem Abpfiff gibt es kein fortsetzbares Spiel mehr', () => {
     zeige(31_000);
     expect(fortsetzbar()).toBe('');
   });
@@ -214,13 +215,20 @@ describe('ManagementTab – Endstand nach dem Abpfiff von selbst (B-10a)', () =>
     expect(zeigt()).toBe('m12');
   });
 
-  it('[App] @AP-015 Z. 10 20 Sekunden nach dem Abpfiff von Spiel 11 und „Nächstes Spiel“ schon getippt: Spiel 11 bleibt fortsetzbar (Zeile über Spiel 12)', () => {
+  // Bis PR-6 liefert die alte Regel (fortsetzenAlteRegel.ts, NOT_ENDED_BY_CLOCK) nach einem Abpfiff von Hand nichts: it.fails, grün mit PR-6.
+  it.fails('[App] @AP-015 Z. 10 (Abpfiff von Hand; rot bis PR-6, Befund C-FORTSETZEN-NACH-HANDABPFIFF-FEHLT) 20 Sekunden nach dem Abpfiff von Hand und „Nächstes Spiel“ schon getippt: Spiel 11 bleibt fortsetzbar (Zeile über Spiel 12)', () => {
+    zeige(20_000, undefined, { vonHand: true });
+    act(() => { fireEvent.click(screen.getByTestId('weiter')); });
+    expect(fortsetzbar()).toBe('m11');
+  });
+
+  it('[App] Zusatz (Ende von selbst) zu @AP-015 Z. 10: 20 Sekunden nach dem Abpfiff von Spiel 11 und „Nächstes Spiel“ schon getippt: Spiel 11 bleibt fortsetzbar (Zeile über Spiel 12)', () => {
     zeige(20_000);
     act(() => { fireEvent.click(screen.getByTestId('weiter')); });
     expect(fortsetzbar()).toBe('m11');
   });
 
-  it('[App] @AP-015 Z. 7 / @SL-075 Z. 1 Spiel 12 desselben Felds wurde nach Spiel 11 angepfiffen: Spiel 11 ist nicht fortsetzbar', () => {
+  it('[App] @AP-015 Z. 7 (Zusatz Verdrahtung zu @SL-075 Z. 1) Spiel 12 desselben Felds wurde nach Spiel 11 angepfiffen: Spiel 11 ist nicht fortsetzbar', () => {
     mockLiveMatches = new Map(mockLiveMatches).set('m12', { id: 'm12', status: 'RUNNING' } as unknown as LiveMatch);
     zeige(5_000, 'm11', { engineSpiele: { m12: { status: 'running', accepted: { s1: { id: 's1', type: 'MATCH_START', at: Date.now() - 1_000 } } } } });
     expect(fortsetzbar()).toBe('');
@@ -241,7 +249,13 @@ describe('ManagementTab – Endstand nach dem Abpfiff von selbst (B-10a)', () =>
     expect(fortsetzbar()).toBe('');
   });
 
-  it('[App] @SL-271 Z. 3 / @AP-015 Z. 9 auf Feld 2 wird 20 Sekunden nach dem Abpfiff Spiel 22 angepfiffen: Spiel 11 (Feld 1) bleibt fortsetzbar, das Fenster gehört zum Feld', () => {
+  it.fails('[App] @AP-015 Z. 9 (Abpfiff von Hand; rot bis PR-6, Befund C-FORTSETZEN-NACH-HANDABPFIFF-FEHLT) auf Feld 2 wird 20 Sekunden nach dem Abpfiff von Hand Spiel 22 angepfiffen: Spiel 11 (Feld 1) bleibt fortsetzbar', () => {
+    mockLiveMatches = new Map(mockLiveMatches).set('m22', { id: 'm22', status: 'RUNNING' } as unknown as LiveMatch);
+    zeige(20_000, 'm11', { vonHand: true, plan: planMitFeld2, engineSpiele: { m22: { status: 'running', accepted: { s1: { id: 's1', type: 'MATCH_START', at: Date.now() - 1_000 } } } } });
+    expect(fortsetzbar()).toBe('m11');
+  });
+
+  it('[App] @SL-271 Z. 3 (Ende von selbst, wie im Gherkin) / Zusatz zu @AP-015 Z. 9 auf Feld 2 wird 20 Sekunden nach dem Abpfiff Spiel 22 angepfiffen: Spiel 11 (Feld 1) bleibt fortsetzbar, das Fenster gehört zum Feld', () => {
     mockLiveMatches = new Map(mockLiveMatches).set('m22', { id: 'm22', status: 'RUNNING' } as unknown as LiveMatch);
     zeige(20_000, 'm11', { plan: planMitFeld2, engineSpiele: { m22: { status: 'running', accepted: { s1: { id: 's1', type: 'MATCH_START', at: Date.now() - 1_000 } } } } });
     expect(fortsetzbar()).toBe('m11');
@@ -252,7 +266,7 @@ describe('ManagementTab – Endstand nach dem Abpfiff von selbst (B-10a)', () =>
     expect(fortsetzbar()).toBe('');
   });
 
-  it('[App] Zusatz Verdrahtung zu @SL-269 Z. 4 / @SL-265 Z. 5; @AP-015 Z. 5 / @SL-075 Z. 3: ein Helfer ohne Steuerrecht bekommt statt der Taste den Weg „Turnierleitung“', () => {
+  it('[App] @AP-015 Z. 5 (Hauptfall; Zusatz Verdrahtung zu @SL-269 Z. 4 / @SL-265 Z. 5 / @SL-075 Z. 3): ein Helfer ohne Steuerrecht bekommt statt der Taste den Weg „Turnierleitung“', () => {
     rechte.aktiv = new Set();
     zeige(5_000);
     expect(fortsetzbar()).toBe('m11');
@@ -280,7 +294,7 @@ describe('ManagementTab – Endstand nach dem Abpfiff von selbst (B-10a)', () =>
     expect(folgespiel()).toBe('false');
   });
 
-  it('@SL-075 Z. 1 / @AP-015 der Anpfiff von Spiel 12 kommt von einem anderen Gerät an, während Spiel 11 im Endstand steht: das Cockpit bekommt „Folgespiel am Feld“', () => {
+  it('Zusatz Verdrahtung zu @SL-075 Z. 1 / @AP-015: der Anpfiff von Spiel 12 kommt von einem anderen Gerät an, während Spiel 11 im Endstand steht: das Cockpit bekommt „Folgespiel am Feld“', () => {
     const { rerender } = zeige(5_000, 'm11');
     expect(folgespiel()).toBe('false');
     mockLiveMatches = new Map(mockLiveMatches).set('m12', { id: 'm12', status: 'RUNNING' } as unknown as LiveMatch);
@@ -293,7 +307,7 @@ describe('ManagementTab – Endstand nach dem Abpfiff von selbst (B-10a)', () =>
     expect(folgespiel()).toBe('true');
   });
 
-  it('@SL-075 Z. 1 die Turnierkopie meldet den Anpfiff von Spiel 12 (matchStatus running) vor der Engine-Sicht: das Cockpit bekommt „Folgespiel am Feld“', () => {
+  it('Zusatz Verdrahtung zu @SL-075 Z. 1: die Turnierkopie meldet den Anpfiff von Spiel 12 (matchStatus running) vor der Engine-Sicht: das Cockpit bekommt „Folgespiel am Feld“', () => {
     const kopie = { ...tournament, matches: [{ id: 'm12', matchNumber: 12, round: 1, field: 1, slotA: testTeamSlot(HOME.id), slotB: testTeamSlot(AWAY.id), matchStatus: 'running' }] } as unknown as Tournament;
     zeige(5_000, 'm11', { turnier: kopie });
     expect(zeigt()).toBe('m11');
