@@ -1,0 +1,56 @@
+name: Systempakete-Skript
+
+# @TA-041: Verhalten von scripts/ci/playwright-systempakete.sh gegen echtes apt in Wegwerf-Containern
+# (Abbild ubuntu:26.04, wie das Runner-Abbild des Befunds C-CI-HAERTETEST-APT-SCHRIFTPAKETE).
+# Stil wie match-engine-parity.yml: läuft nur, wenn die geprüfte Fläche sich ändert (Pfadfilter auf Workflow-Ebene).
+# Wird der Workflow durch den Filter nicht gestartet, entsteht kein Status – kein hängendes „required“.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/ci/playwright-systempakete.sh'
+      - 'scripts/ci/systempaketePruefung.mjs'
+      - 'scripts/__tests__/systempakete*.test.ts'
+      - '.github/workflows/ci.yml'
+      - '.github/workflows/e2e-cloud.yml'
+      - '.github/workflows/prod-smoke.yml'
+      - '.github/workflows/systempakete-skript.yml'
+  pull_request:
+    paths:
+      - 'scripts/ci/playwright-systempakete.sh'
+      - 'scripts/ci/systempaketePruefung.mjs'
+      - 'scripts/__tests__/systempakete*.test.ts'
+      - '.github/workflows/ci.yml'
+      - '.github/workflows/e2e-cloud.yml'
+      - '.github/workflows/prod-smoke.yml'
+      - '.github/workflows/systempakete-skript.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  systempakete-skript:
+    name: Systempakete-Skript gegen echtes apt (ubuntu:26.04, Wegwerf-Container)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TA041_DOCKER: '1'
+      TA041_BILD: ubuntu:26.04
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Skript-Tests (statisch und Container)
+        # Die Container laufen mit --rm; die Tests entfernen übrig gebliebene Container mit eigenem Namen.
+        run: npx vitest run scripts/__tests__/systempaketeWorkflows.test.ts scripts/__tests__/systempaketeContainer.test.ts
