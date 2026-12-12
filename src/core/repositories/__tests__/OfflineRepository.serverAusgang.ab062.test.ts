@@ -34,6 +34,7 @@ import { LocalStorageRepository } from '../LocalStorageRepository';
 import { createFakeCloud } from '../../../test/fakeCloudRepository';
 import { createMockMatch, createMockTournament } from '../../../test/factories';
 import { CLOUD_READ_TIMEOUT_MS } from '../cloudAdoption';
+import { CloudReadAbortedError } from '../../errors';
 
 import type { ServerAbruf } from '../ITournamentRepository';
 
@@ -152,5 +153,43 @@ describe('@AB-062 Der Lader meldet den Ausgang des Abrufs beim Server [App]', ()
     expect(geladen?.id).toBe('T');
     expect(zurueck).toHaveBeenCalledTimes(1);
     expect(meldungen).toEqual(['fehler']);
+  });
+
+  it('Zusatz zu @AB-062 Zeile 5 [App] das Gerät kennt das Turnier nicht, der Abruf wird bei vorhandenem Netz abgebrochen: `null` und „abgelaufen“ (sonst lädt die Seite endlos)', async () => {
+    const cloud = createFakeCloud(stand());
+    cloud.fake.getWithMatchRevisions.mockRejectedValueOnce(new CloudReadAbortedError());
+    const repo = repoFor(cloud);
+
+    expect(await repo.get('T', { onServerOutcome: melde })).toBeNull();
+
+    expect(meldungen).toEqual(['abgelaufen']);
+  });
+
+  it('Zusatz zu @AB-048 [App] das Gerät kennt das Turnier nicht, der Abruf wird ohne Netz abgebrochen: `null`, keine Meldung', async () => {
+    vi.stubGlobal('navigator', { onLine: false });
+    const cloud = createFakeCloud(stand());
+    cloud.fake.getWithMatchRevisions.mockRejectedValueOnce(new CloudReadAbortedError());
+    const repo = repoFor(cloud);
+
+    expect(await repo.get('T', { onServerOutcome: melde })).toBeNull();
+
+    expect(meldungen).toEqual([]);
+  });
+
+  it('Zusatz zu @AB-062 Zeile 5 [App] das Gerät kennt das Turnier, der Abruf im Hintergrund wird bei vorhandenem Netz abgebrochen: die lokale Kopie kommt, „abgelaufen“; ohne Netz keine Meldung', async () => {
+    stores.raw.set('tournaments', [turnier()]);
+    const cloud = createFakeCloud(stand());
+    cloud.fake.getWithMatchRevisions.mockRejectedValueOnce(new CloudReadAbortedError());
+    const repo = repoFor(cloud);
+    expect((await repo.get('T', { onServerOutcome: melde }))?.id).toBe('T');
+    await flush();
+    expect(meldungen).toEqual(['abgelaufen']);
+
+    meldungen.length = 0;
+    vi.stubGlobal('navigator', { onLine: false });
+    cloud.fake.getWithMatchRevisions.mockRejectedValueOnce(new CloudReadAbortedError());
+    await repo.get('T', { onServerOutcome: melde });
+    await flush();
+    expect(meldungen).toEqual([]);
   });
 });

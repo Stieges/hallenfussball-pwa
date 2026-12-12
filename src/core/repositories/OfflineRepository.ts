@@ -273,8 +273,9 @@ export class OfflineRepository implements ITournamentRepository, ServerRevisionS
             options?.onServerOutcome?.('ok'); // der Server hat geantwortet (auch mit „gibt es nicht“)
             return geholt;
         } catch (error) {
+            // @AB-062 Zeile 5: auch ein Abbruch des Abrufs bei vorhandenem Netz heißt „ohne Antwort“ (sonst lädt die Seite endlos); ohne Netz gilt @AB-048
+            if (typeof navigator === 'undefined' || navigator.onLine) { options?.onServerOutcome?.(isAbortError(error) || isCloudReadTimeout(error) ? 'abgelaufen' : 'fehler'); }
             if (!isAbortError(error)) {
-                if (typeof navigator === 'undefined' || navigator.onLine) { options?.onServerOutcome?.(isCloudReadTimeout(error) ? 'abgelaufen' : 'fehler'); } // ohne Netz gilt @AB-048
                 console.warn('OfflineRepository: Cloud fetch failed.', error);
                 // @RE-007: dieser Zweig gilt fuer Geraete ohne Eigentuemer-Kopie (Co-Admin, Helfer) im 5-s-Takt: Netzfehler und
                 // Zeitgrenze nie melden, sonst einmal je Turnier und Sitzung
@@ -297,8 +298,8 @@ export class OfflineRepository implements ITournamentRepository, ServerRevisionS
             if (!isAbortError(error) && !isCloudReadTimeout(error) && !isPureNetworkError(error) && error instanceof Error && markReportedOnce('backgroundSync', id)) {
                 captureFeatureError(error, 'repository', 'backgroundSync', { tournamentId: id });
             }
-            if (isAbortError(error) || (typeof navigator !== 'undefined' && !navigator.onLine)) { return 'abgebrochen'; } // ohne Netz gilt @AB-048, nicht @AB-062
-            return isCloudReadTimeout(error) ? 'abgelaufen' : 'fehler';
+            if (typeof navigator !== 'undefined' && !navigator.onLine) { return 'abgebrochen'; } // ohne Netz gilt @AB-048, nicht @AB-062
+            return isAbortError(error) || isCloudReadTimeout(error) ? 'abgelaufen' : 'fehler'; // Abbruch bei Netz = ohne Antwort (@AB-062 Zeile 5)
         }
     }
 

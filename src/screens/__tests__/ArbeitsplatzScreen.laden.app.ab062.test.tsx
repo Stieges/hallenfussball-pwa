@@ -48,6 +48,7 @@ import { OfflineRepository } from '../../core/repositories/OfflineRepository';
 import { LocalStorageRepository } from '../../core/repositories/LocalStorageRepository';
 import { createFakeCloud } from '../../test/fakeCloudRepository';
 import { CLOUD_READ_TIMEOUT_MS } from '../../core/repositories/cloudAdoption';
+import { CloudReadAbortedError } from '../../core/errors';
 import { createMockMatch, createMockTournament } from '../../test/factories';
 import { ArbeitsplatzScreen } from '../ArbeitsplatzScreen';
 
@@ -204,5 +205,44 @@ describe('@AB-062 Arbeitsplatz über den echten Lader: Fehler des Servers wird s
 
     expect(screen.getByTestId('arbeitsplatz-anderes-geraet')).toBeInTheDocument();
     expect(screen.queryByTestId('arbeitsplatz-kein-recht')).toBeNull();
+  });
+
+  it('Zusatz zu @AB-062 Zeile 5 [App] unbekanntes Turnier, der Abruf wird bei vorhandenem Netz abgebrochen (`CloudReadAbortedError`): die Fehlerseite mit „Nochmal versuchen“, nie endloses Laden, nie „kein Recht“', async () => {
+    const cloud = createFakeCloud(stand());
+    cloud.fake.getWithMatchRevisions.mockRejectedValueOnce(new CloudReadAbortedError());
+    baue(cloud);
+
+    oeffne();
+
+    await waitFor(() => expect(screen.getByTestId('arbeitsplatz-laden-fehlgeschlagen')).toBeInTheDocument());
+    expect(screen.getByTestId('arbeitsplatz-laden-nochmal')).toBeInTheDocument();
+    expect(screen.queryByTestId('arbeitsplatz-kein-recht')).toBeNull();
+  });
+
+  it('Zusatz zu @AB-062 Zeile 5 [App] ein Abbruch kommt erst, nachdem die Seite verlassen wurde: keine Fehlermeldung, keine Fehlerseite auf der neuen Seite eines anderen Turniers', async () => {
+    const fehler = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const cloud = createFakeCloud(stand());
+    let abbrechen: (e: Error) => void = () => undefined;
+    cloud.fake.getWithMatchRevisions.mockImplementationOnce(() => new Promise((_ok, nein) => { abbrechen = nein; }));
+    baue(cloud);
+    const erste = render(
+      <MemoryRouter initialEntries={['/tournament/T/turniertag']}>
+        <Routes><Route path="*" element={<ArbeitsplatzScreen tournamentId="T" />} /></Routes>
+      </MemoryRouter>,
+    );
+    await waitFor(() => expect(cloud.fake.getWithMatchRevisions).toHaveBeenCalledTimes(1));
+    erste.unmount();
+    stores.raw.set('tournaments', [createMockTournament({ id: 'ANDERES', ownerId: 'olli', version: 1 })]);
+    render(
+      <MemoryRouter initialEntries={['/tournament/ANDERES/turniertag']}>
+        <Routes><Route path="*" element={<ArbeitsplatzScreen tournamentId="ANDERES" />} /></Routes>
+      </MemoryRouter>,
+    );
+
+    await act(async () => { abbrechen(new CloudReadAbortedError()); await Promise.resolve(); });
+
+    expect(screen.queryByTestId('arbeitsplatz-laden-fehlgeschlagen')).toBeNull();
+    expect(fehler).not.toHaveBeenCalled();
+    fehler.mockRestore();
   });
 });
