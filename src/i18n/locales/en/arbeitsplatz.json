@@ -116,5 +116,35 @@
   },
   "vollbild": {
     "taste": "Full screen"
+  },
+  "felder": {
+    "name": "Choose field",
+    "zwischen": "between matches",
+    "ansage": "{{feld}}, {{heim}} to {{gast}}, {{rest}} left",
+    "ansageZwischen": "{{feld}}, between matches",
+    "ansageLaeuftOhneStand": "{{feld}}, game in progress, score loading",
+    "restFehlt": "–"
+  },
+  "verbindung": {
+    "online": "saved",
+    "offlineNachgereicht": "No connection – will be sent later",
+    "offline": "Offline",
+    "uebertraegt": "Sending …",
+    "verbinden": "Connect",
+    "verbindet": "Connecting …",
+    "wartend_one": "{{count}} entry waiting",
+    "wartend_other": "{{count}} entries waiting"
+  },
+  "ladeHinweis": {
+    "dauertLaenger": "Loading is taking longer",
+    "serverAntwortetNicht": "The server is not responding",
+    "standVomGeraet": "This is the state saved on this device."
+  },
+  "ladenFehler": {
+    "titel": "The tournament could not be loaded",
+    "text": "The server did not respond, and this device does not know the tournament.",
+    "versucht": "Trying …",
+    "nochmal": "Try again",
+    "start": "Go to start page"
   }
 }

@@ -24,8 +24,10 @@ export interface ArbeitsplatzRahmenProps {
   onLinksUmklappen?: () => void;
   /** Platz in der Mitte: das Spiel oder ein Zustand. */
   mitte: ReactNode;
-  /** Kopfzeile über der Mitte, rechtsbündig (die Taste „Vollbild“); liegt außerhalb der Mitte, damit dort nur Spielinhalt steht. */
+  /** Kopfzeile über der Mitte, rechtsbündig (die Taste „Vollbild“, das Zeichen der Verbindung); liegt außerhalb der Mitte, damit dort nur Spielinhalt steht. */
   mitteKopf?: ReactNode;
+  /** Feldwahl über der Mitte (@AB-034), ebenfalls außerhalb der Mitte: dort steht nur das Spiel, keine Wahltaste. Ohne Platz bleibt die Zeile weg. */
+  mitteFelder?: ReactNode;
   /** Platz rechts. */
   rechts?: ReactNode;
   rechtsSchmal?: ReactNode;
@@ -47,7 +49,7 @@ const RECHTS_ID = 'arbeitsplatz-rechts-bereich';
 
 export function ArbeitsplatzRahmen({
   links, linksSchmal, linksOffen = true, onLinksUmklappen,
-  mitte, mitteKopf,
+  mitte, mitteKopf, mitteFelder,
   rechts, rechtsSchmal, rechtsOffen = true, onRechtsUmklappen,
   linksName, mitteName, rechtsName,
 }: ArbeitsplatzRahmenProps): ReactElement {
@@ -64,7 +66,8 @@ export function ArbeitsplatzRahmen({
         </nav>
       )}
       <div className="min-w-0 flex grow flex-col gap-md">
-        {mitteKopf === undefined ? null : <div className="flex justify-end">{mitteKopf}</div>}
+        {mitteKopf === undefined ? null : <div className="flex flex-wrap items-center justify-end gap-sm">{mitteKopf}</div>}
+        {mitteFelder === undefined || mitteFelder === null ? null : <div data-testid="arbeitsplatz-feldwahl">{mitteFelder}</div>}
         <main aria-label={mitteName} data-testid="arbeitsplatz-mitte" className="min-h-0 flex grow flex-col gap-md overflow-y-auto">
           {mitte}
         </main>

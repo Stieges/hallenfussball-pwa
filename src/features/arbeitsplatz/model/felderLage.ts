@@ -30,7 +30,7 @@ export function felderLage(matches: readonly Match[], anzahlFelder: number, live
     return {
       feld,
       offen,
-      laufend: laufendes === undefined ? null : { nummer: laufendes.matchNumber ?? 0, anpfiffMs: anpfiffMsVon(laufendes) },
+      laufend: laufendes === undefined ? null : { nummer: laufendes.matchNumber ?? 0, anpfiffMs: anpfiffMsVon(laufendes), spielId: laufendes.id },
     };
   });
 }

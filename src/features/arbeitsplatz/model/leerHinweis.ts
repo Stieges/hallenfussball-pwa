@@ -13,7 +13,7 @@ export interface FeldLage {
   /** Spiele des Felds, die noch nicht beendet sind (laufende eingeschlossen). */
   offen: number;
   /** Das Spiel, das auf dem Feld läuft oder ruht; `null`, wenn keins. */
-  laufend: { nummer: number; anpfiffMs: number } | null;
+  laufend: { nummer: number; anpfiffMs: number; /** Kennung des Spiels (für den Stand im Feld-Umschalter). */ spielId?: string } | null;
 }
 
 export interface LaufendesSpiel {

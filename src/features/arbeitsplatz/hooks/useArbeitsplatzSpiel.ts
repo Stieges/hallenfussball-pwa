@@ -25,6 +25,8 @@ import { useEnginePhase } from '../../../components/live-cockpit/hooks/useEngine
 import { kastenOderStandard } from '../../../components/live-cockpit/model/kastenOderStandard';
 import type { ScoreboardAreaProps } from '../../../components/live-cockpit/areas/ScoreboardArea';
 import { buildSideContext } from '../../../components/schedule/matchSides';
+import { useFeldStaende } from './useFeldStaende';
+import type { FeldStand } from '../model/feldStaende';
 import { useFieldMatchSelection } from '../../tournament-management/hooks/useFieldMatchSelection';
 import { useEngineMatchInit } from '../../tournament-management/hooks/useEngineMatchInit';
 import { useCockpitLeerGrund } from '../../tournament-management/hooks/useCockpitLeerGrund';
@@ -64,6 +66,8 @@ export interface ArbeitsplatzSpielEingabe {
 export interface ArbeitsplatzSpiel {
   feld: number;
   anzahlFelder: number;
+  /** Stand und Restzeit je Feld für den Feld-Umschalter (@AB-034). */
+  feldStaende: FeldStand[];
   ansicht: SpielAnsicht;
   /** Wechsel zu einem anderen Feld (nur die Adresse, `replace`: kein Verlaufseintrag, @AB-057). */
   wechsleFeld: (feld: number) => void;
@@ -80,6 +84,8 @@ export function useArbeitsplatzSpiel({ tournament, schedule, geschlossen, nurEig
   const anzahlFelder = Math.max(1, tournament.numberOfFields);
   const liveStatus = useCallback((id: string) => liveMatches.get(id)?.status, [liveMatches]);
   const lage = useMemo(() => felderLage(tournament.matches, anzahlFelder, liveStatus), [tournament.matches, anzahlFelder, liveStatus]);
+  const cockpitEinstellungen = { ...DEFAULT_MATCH_COCKPIT_SETTINGS, ...tournament.matchCockpitSettings };
+  const feldStaende = useFeldStaende(lage, liveMatches, { uhrArt: cockpitEinstellungen.clockMode, schlussphaseMinuten: cockpitEinstellungen.finalPhaseMinutes });
   const gedaechtnis = useZuletztGesehenesFeld(tournament.id);
 
   // Feld beim Öffnen (@AB-036): Adresse, sonst laufendes Spiel (bei mehreren das zuletzt gesehene Feld), sonst Feld 1; festgeschrieben (in die Adresse), wenn der Engine-Stand da ist
@@ -121,7 +127,7 @@ export function useArbeitsplatzSpiel({ tournament, schedule, geschlossen, nurEig
   }, [setParams]);
 
   const tafel: ScoreboardAreaProps = {
-    match: currentMatch, phase, view, settings: { ...DEFAULT_MATCH_COCKPIT_SETTINGS, ...tournament.matchCockpitSettings },
+    match: currentMatch, phase, view, settings: cockpitEinstellungen,
     order: { links: order.links, rechts: order.rechts }, size: isMobile ? 'compact' : isTablet ? 'regular' : 'wide', stufe: isDesktop ? stufe : undefined,
     kasten, notices, eintraegeWarten: outbox.pendingCount,
     // @SL-243: bei einem Feld nennt die Tafel kein Feld
@@ -148,5 +154,5 @@ export function useArbeitsplatzSpiel({ tournament, schedule, geschlossen, nurEig
     ansicht = { art: 'tafel', tafel };
   }
 
-  return { feld, anzahlFelder, wechsleFeld, ansicht };
+  return { feld, anzahlFelder, feldStaende, wechsleFeld, ansicht };
 }

@@ -11,6 +11,8 @@ export interface ZustandAktion {
   label: string;
   onAktion: () => void;
   testId: string;
+  /** Der Versuch läuft: die Taste reagiert nicht erneut und meldet `aria-busy` (@AB-062, Rückmeldung bei „Nochmal versuchen“). */
+  beschaeftigt?: boolean;
 }
 
 export interface ZustandWeitere {
@@ -23,12 +25,14 @@ export interface ZustandProps {
   titel: string;
   text?: string;
   aktion?: ZustandAktion;
+  /** Zweiter Weg neben der ersten Taste, ruhiger gestaltet (z. B. „Zur Startseite“ neben „Nochmal versuchen“, @AB-062). */
+  zweiteAktion?: ZustandAktion;
   /** Kleiner darunter: weitere Einträge (z. B. die übrigen Felder mit laufendem Spiel, @AB-072). */
   weitere?: ZustandWeitere;
   testId: string;
 }
 
-export function Zustand({ variante, titel, text, aktion, weitere, testId }: ZustandProps): ReactElement {
+export function Zustand({ variante, titel, text, aktion, zweiteAktion, weitere, testId }: ZustandProps): ReactElement {
   return (
     <section
       role={variante === 'fehler' ? 'alert' : 'status'}
@@ -45,15 +49,31 @@ export function Zustand({ variante, titel, text, aktion, weitere, testId }: Zust
           <div className="h-xl w-full rounded-md bg-surface-variant" />
         </div>
       ) : null}
-      {aktion === undefined ? null : (
-        <button
-          type="button"
-          data-testid={aktion.testId}
-          onClick={aktion.onAktion}
-          className="min-h-(--touch-target-primary) rounded-md bg-primary px-lg text-body-md font-semibold text-on-primary"
-        >
-          {aktion.label}
-        </button>
+      {aktion === undefined && zweiteAktion === undefined ? null : (
+        <div className="flex flex-wrap items-center gap-sm">
+          {aktion === undefined ? null : (
+            <button
+              type="button"
+              data-testid={aktion.testId}
+              aria-busy={aktion.beschaeftigt === true ? 'true' : undefined}
+              aria-disabled={aktion.beschaeftigt === true ? 'true' : undefined}
+              onClick={() => { if (aktion.beschaeftigt !== true) { aktion.onAktion(); } }}
+              className="min-h-(--touch-target-primary) rounded-md bg-primary px-lg text-body-md font-semibold text-on-primary"
+            >
+              {aktion.label}
+            </button>
+          )}
+          {zweiteAktion === undefined ? null : (
+            <button
+              type="button"
+              data-testid={zweiteAktion.testId}
+              onClick={zweiteAktion.onAktion}
+              className="min-h-(--touch-target-primary) rounded-md border-w-medium border-border-control bg-surface px-lg text-body-md font-semibold text-text-primary"
+            >
+              {zweiteAktion.label}
+            </button>
+          )}
+        </div>
       )}
       {weitere === undefined || weitere.eintraege.length === 0 ? null : (
         <div className="flex flex-col gap-xs" data-testid={`${testId}-weitere`}>

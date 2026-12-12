@@ -17,7 +17,7 @@ vi.unmock('react-i18next');
 
 const zustand = vi.hoisted((): { ergebnis: string; turnier: unknown; lade: boolean } => ({ ergebnis: 'offen', turnier: null, lade: false }));
 vi.mock('../../hooks/useTournamentManager', () => ({
-  useTournamentManager: () => ({ tournament: zustand.turnier, schedule: zustand.turnier === null ? null : { allMatches: [] }, isLoading: zustand.lade, reload: vi.fn() }),
+  useTournamentManager: () => ({ tournament: zustand.turnier, schedule: zustand.turnier === null ? null : { allMatches: [] }, isLoading: zustand.lade, loadingError: null, reload: vi.fn() }),
 }));
 vi.mock('../../hooks/useAutoRecompletion', () => ({ useAutoRecompletion: vi.fn() }));
 const netz = vi.hoisted(() => ({ online: true }));

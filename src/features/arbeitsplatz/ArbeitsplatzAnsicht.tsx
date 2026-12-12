@@ -17,16 +17,17 @@ import type { SeitenleistenZustand } from './model/seitenleisten';
 import { heutigeAnsichtPfad } from './model/phasen';
 import type { TurnierZustand } from './model/zugang';
 import { useFenstermasse } from './hooks/useFenstermasse';
-import { ArbeitsplatzLaptop } from './ArbeitsplatzLaptop';
+import { ArbeitsplatzLaptop, type LadeHinweis } from './ArbeitsplatzLaptop';
 
 export interface ArbeitsplatzAnsichtProps {
   tournament: Tournament;
   schedule: GeneratedSchedule;
   turnierZustand: TurnierZustand;
   nurEigenesFeld?: boolean;
+  ladeHinweis?: LadeHinweis;
 }
 
-export function ArbeitsplatzAnsicht({ tournament, schedule, turnierZustand, nurEigenesFeld }: ArbeitsplatzAnsichtProps): ReactElement {
+export function ArbeitsplatzAnsicht({ tournament, schedule, turnierZustand, nurEigenesFeld, ladeHinweis }: ArbeitsplatzAnsichtProps): ReactElement {
   const masse = useFenstermasse();
   const { aufbau, start } = aufbauFuer(masse);
   // Der Start gilt ab dem ersten Laptop-Aufbau; ein Umweg über den Hinweis setzt ihn nicht neu (@AB-013).
@@ -35,7 +36,7 @@ export function ArbeitsplatzAnsicht({ tournament, schedule, turnierZustand, nurE
     setErsterStart(start);
   }
   if (aufbau === 'laptop') {
-    return <ArbeitsplatzLaptop tournament={tournament} schedule={schedule} turnierZustand={turnierZustand} nurEigenesFeld={nurEigenesFeld} seitenleistenStart={ersterStart ?? start} />;
+    return <ArbeitsplatzLaptop tournament={tournament} schedule={schedule} turnierZustand={turnierZustand} nurEigenesFeld={nurEigenesFeld} seitenleistenStart={ersterStart ?? start} ladeHinweis={ladeHinweis} />;
   }
   return <FensterHinweis turnierId={tournament.id} />;
 }

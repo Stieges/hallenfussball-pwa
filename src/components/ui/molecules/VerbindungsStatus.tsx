@@ -19,6 +19,8 @@ export interface VerbindungsStatusTexte {
   online: string;
   offline: string;
   verbinden: string;
+  /** „Wird übertragen …“ – Netz da, aber Einträge noch unterwegs (@AB-048 Zeile 5); nur mit `uebertraegt` gebraucht */
+  uebertraegt?: string;
   /** „Verbinde …“ – solange der Versuch läuft */
   verbindet: string;
   /** „1 Eintrag wartet“ / „3 Einträge warten“ */
@@ -34,6 +36,8 @@ export interface VerbindungsStatusProps {
   onVerbinden?: () => void;
   /** Der Versuch nach dem Tippen läuft (nur ohne Netz sichtbar). */
   verbindet?: boolean;
+  /** Netz da, aber Einträge noch unterwegs: ruhig, ohne Warnfarbe, statt „gespeichert“ (@AB-048 Zeile 5). Nur bei `status="online"` wirksam. */
+  uebertraegt?: boolean;
   variante?: 'normal' | 'kompakt';
   testId?: string;
 }
@@ -76,10 +80,11 @@ const unsichtbarStil: CSSProperties = {
   whiteSpace: 'nowrap', margin: `calc(-1 * ${cssVars.sizing.hairline})`, padding: 0, border: 0,
 };
 
-export function VerbindungsStatus({ status, texte, wartende = 0, onVerbinden, verbindet = false, variante = 'normal', testId }: VerbindungsStatusProps): ReactElement {
+export function VerbindungsStatus({ status, texte, wartende = 0, onVerbinden, verbindet = false, uebertraegt = false, variante = 'normal', testId }: VerbindungsStatusProps): ReactElement {
   const online = status === 'online';
   const kompakt = variante === 'kompakt';
-  const wort = online ? texte.online : texte.offline;
+  const unterwegs = online && uebertraegt && texte.uebertraegt !== undefined;
+  const wort = unterwegs ? texte.uebertraegt : online ? texte.online : texte.offline;
   const knopfText = verbindet ? texte.verbindet : texte.verbinden;
   const wartend = !online && wartende > 0 ? texte.wartend(wartende) : null;
   const wartendTeil = wartend !== null && <span aria-hidden="true" data-testid={testId && `${testId}-wartend`}>{wartend}</span>;
@@ -113,7 +118,7 @@ export function VerbindungsStatus({ status, texte, wartende = 0, onVerbinden, ve
   // Kompakt und ruhig online: nur der Punkt, der Name bleibt das Wort (in der Ansage)
   const nurPunkt = kompakt && online;
   return (
-    <span style={huelleStil(online, false)} data-testid={testId} data-status={status}>
+    <span style={huelleStil(online, false)} data-testid={testId} data-status={status} data-uebertraegt={unterwegs ? 'true' : undefined}>
       {ansage}
       <span style={punktStil(online)} aria-hidden="true" />
       {!nurPunkt && <span aria-hidden="true">{wort}</span>}

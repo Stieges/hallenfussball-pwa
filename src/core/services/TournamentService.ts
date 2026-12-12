@@ -1,4 +1,4 @@
-import { ITournamentRepository } from '../repositories/ITournamentRepository';
+import { ITournamentRepository, type TournamentGetOptions } from '../repositories/ITournamentRepository';
 import { Tournament } from '../models/types';
 import { ScheduleService } from './ScheduleService';
 
@@ -21,7 +21,7 @@ export class TournamentService {
      * mit einem falschen Plan überdecken (Versionsprüfung lehnt ab, die abgelehnte Änderung blockiert die Übernahme des Servers).
      * Die Anzeige weist bei einem Turnier ohne Spiele auf den Assistenten hin (`ScheduleMissingNotice`).
      */
-    async loadTournament(id: string, options?: { fresh?: boolean }): Promise<Tournament | null> {
+    async loadTournament(id: string, options?: Pick<TournamentGetOptions, 'fresh' | 'onServerOutcome'>): Promise<Tournament | null> {
         // A-08f3b: `fresh` (Push/Abfrage-Ausweichen) wartet auf den zusammengeführten Cloud-Stand.
         return this.repository.get(id, options);
     }

@@ -51,7 +51,7 @@ describe('R3-2b E10 nach dem Abschluss kein save()', () => {
 
     expect(mockUpdateTournament).not.toHaveBeenCalled();
     expect(mockLoadTournament.mock.calls.length).toBe(vorher + 1);
-    expect(mockLoadTournament).toHaveBeenLastCalledWith('live-cup', { fresh: true });
+    expect(mockLoadTournament).toHaveBeenLastCalledWith('live-cup', { fresh: true, onServerOutcome: expect.any(Function) });
     expect(result.current.tournament?.title).toBe('Live-Cup');
   });
 

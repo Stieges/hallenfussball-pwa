@@ -18,10 +18,11 @@ import { ArbeitsplatzAnsicht } from '../ArbeitsplatzAnsicht';
 vi.unmock('i18next');
 vi.unmock('react-i18next');
 vi.mock('../../../components/live-cockpit/frame/cockpitFrame', () => ({ useAnnounceCockpitFrame: vi.fn() }));
+vi.mock('../ArbeitsplatzVerbindung', () => ({ ArbeitsplatzVerbindung: () => <div data-testid="verbindung-stub" /> }));
 vi.mock('../../../components/live-cockpit/areas/ScoreboardArea', () => ({ ScoreboardArea: () => <div data-testid="tafel" /> }));
 const spielMock = vi.hoisted((): { ansicht: unknown } => ({ ansicht: { art: 'tafel', tafel: {} } }));
 vi.mock('../hooks/useArbeitsplatzSpiel', () => ({
-  useArbeitsplatzSpiel: () => ({ feld: 1, anzahlFelder: 2, wechsleFeld: vi.fn(), ansicht: spielMock.ansicht }),
+  useArbeitsplatzSpiel: () => ({ feld: 1, anzahlFelder: 2, feldStaende: [], wechsleFeld: vi.fn(), ansicht: spielMock.ansicht }),
 }));
 
 const turnier = createMockTournament({ id: 't1', matches: [{ id: 'm1' } as never] });
