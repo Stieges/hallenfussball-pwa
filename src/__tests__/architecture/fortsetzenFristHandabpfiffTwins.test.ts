@@ -39,7 +39,10 @@ const md5 = (text: string): string => createHash('md5').update(text).digest('hex
 describe('20261210_001: Diff-Wächter', () => {
   it('apply_effect baut auf 20261110_009 auf (die jüngste Fassung) – keine spätere Datei definiert sie neu', () => {
     expect(latestBefore(MIGRATION_NAME, FN)).toBe(BASE);
-    const spaeter = readdirSync(resolve(ROOT, 'supabase/migrations')).filter((n) => n.endsWith('.sql') && n > BASE && n !== MIGRATION_NAME);
+    // 20261212_001 (Golden Goal fortsetzen, @SL-279) fasst apply_effect bewusst neu: Fassung 20261210_001 plus nur hinzugefügte Zeilen (goldenGoalFortsetzenTwins.test.ts).
+    const spaeter = readdirSync(resolve(ROOT, 'supabase/migrations')).filter(
+      (n) => n.endsWith('.sql') && n > BASE && n !== MIGRATION_NAME && n !== '20261212_001_golden_goal_fortsetzen.sql',
+    );
     for (const name of spaeter) {
       expect(readMigration(name), name).not.toContain(`CREATE OR REPLACE FUNCTION ${FN}(`);
     }

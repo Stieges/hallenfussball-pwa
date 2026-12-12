@@ -151,11 +151,11 @@ describe('@HT-031 Verlängerung, Golden Goal und Strafstoßschießen haben feste
     const torEreignis = ev('GOAL', tor, 3, 670_000, { teamId: NORD });
     const mitTor = [...verlaengerungLaeuft('goldenGoal'), torEreignis];
     const zurueck = tor + 20_000;
-    // das beendete Spiel wird dafür wieder eröffnet (Uhr steht beim Tor bei 11:10) und das Tor zurückgenommen
+    // das beendete Spiel wird wieder eröffnet (Uhr steht beim Tor bei 11:10); das Wiedereröffnen nimmt das
+    // Golden-Goal-Tor selbst zurück (@SL-279), eine eigene Rücknahme folgt nicht mehr
     const ohneTor = [
       ...mitTor,
       ev('REOPEN', zurueck, 3, 670_000, { actor: 'leitung' }),
-      ev('RETRACT', zurueck + 1000, 3, null, { actor: 'leitung', targetId: torEreignis.id }),
     ];
     // Restzeit beim Wiedereröffnen 1:50 → Ablauf 110 s nach dem Wiedereröffnen
     const neuesEnde = zurueck + 110_000;

@@ -13,6 +13,7 @@ on:
       - 'src/core/match/**'
       - 'supabase/migrations/**'
       - 'supabase/rollbacks/20261204_001_fortsetzen_nach_folgespiel_rollback.sql'
+      - 'supabase/rollbacks/20261212_001_golden_goal_fortsetzen_rollback.sql'
       - 'scripts/fortsetzen-spaet-check.sh'
       - 'scripts/lib/migrations-since-baseline.sh'
       - 'scripts/db_privilege_assertions.sql'
@@ -23,6 +24,7 @@ on:
       - 'src/core/match/**'
       - 'supabase/migrations/**'
       - 'supabase/rollbacks/20261204_001_fortsetzen_nach_folgespiel_rollback.sql'
+      - 'supabase/rollbacks/20261212_001_golden_goal_fortsetzen_rollback.sql'
       - 'scripts/fortsetzen-spaet-check.sh'
       - 'scripts/lib/migrations-since-baseline.sh'
       - 'scripts/db_privilege_assertions.sql'
@@ -51,3 +53,6 @@ jobs:
 
       - name: Gegenprobe B (jede der Mutationen M7-M17 muss mindestens eine Pruefung ROT machen)
         run: bash scripts/fortsetzen-spaet-check.sh --gegenprobe
+
+      - name: Gegenprobe Golden Goal (ohne 20261212_001 muessen die Pruefungen N14 bis N20 ROT sein, @SL-279)
+        run: bash scripts/fortsetzen-spaet-check.sh --without-golden-goal

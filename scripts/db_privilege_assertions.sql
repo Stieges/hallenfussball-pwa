@@ -1261,12 +1261,14 @@ SELECT 'public-read-reshare-keeps-code',
 -- Zeile aus (Liste der noch nicht eingespielten Migrationen).
 -- Mitgezogen fuer 20261124_001_zeitstrafe_endet_bei_gegentor.sql (public_view.match_events traegt ends_on_goal der Zeitstrafe;
 -- vorher, Fassung 20261119_001: 7544746eff25aabcb93314c5c159b56a). Vor dem Einspielen live: "f" (Regime: erst einspielen, dann mergen).
+-- Mitgezogen fuer 20261212_001_golden_goal_fortsetzen.sql (public_view.match_events blendet das durch das Fortsetzen nach Golden Goal zurueckgenommene Tor aus;
+-- vorher, Fassung 20261124_001: e1c9a897fac994492caffa7151912c61). Vor dem Einspielen live: "f" (Zuordnung im Drift-Check).
 UNION ALL
 SELECT 'public-read-core-unchanged',
        coalesce((SELECT count(*) = 12
                         AND md5(string_agg(pg_get_functiondef(p.oid), E'\n'
                                            ORDER BY n.nspname, p.proname, pg_get_function_identity_arguments(p.oid)))
-                            = 'e1c9a897fac994492caffa7151912c61'
+                            = 'bd1e07d1a86730dd41125d1378d6ad04'
                    FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
                   WHERE n.nspname = 'public_view'
                      OR p.oid IN (to_regprocedure('public.public_tournament(text,bigint)'),
@@ -2027,4 +2029,30 @@ SELECT 'fortsetzen-frist-handabpfiff-engine',
                         AND has_function_privilege('anon', p.oid, 'EXECUTE')
                         AND has_function_privilege('service_role', p.oid, 'EXECUTE')
                    FROM pg_proc p WHERE p.oid = to_regprocedure('match_engine.apply_effect(jsonb,jsonb,jsonb)')), false)
+-- Golden Goal fortsetzen (20261212_001_golden_goal_fortsetzen.sql, @SL-279): match_engine.apply_effect nimmt beim Fortsetzen nach einem Golden Goal das
+-- beendende Tor zurueck (Kennzeichen 20261212_001, Zweig 'goldenGoal'), bleibt eine reine Rechenfunktion (nicht SECURITY DEFINER, IMMUTABLE, search_path fest,
+-- EXECUTE fuer authenticated, anon, service_role, nicht PUBLIC); public.append_match_events misst die Ankunft nach einem Golden Goal ab dem Tor
+-- (c_continue_window_golden_ms), bleibt SECURITY DEFINER mit festem search_path, EXECUTE fuer authenticated, nicht fuer anon und PUBLIC. Vor dem Einspielen: "f"
+-- (vom Drift-Check bis dahin ausgelassen). Nach dem Einspielen muss md5(prosrc) live der Pruefsumme in 20261212_001 (Fail-fast) entsprechen.
+UNION ALL
+SELECT 'golden-goal-fortsetzen-engine',
+       coalesce((SELECT position('20261212_001' IN p.prosrc) > 0
+                        AND position('goldenGoal' IN substr(p.prosrc, position('WHEN ''REOPEN'' THEN' IN p.prosrc),
+                                                            position('WHEN ''CLOCK_ADJUST'' THEN' IN p.prosrc) - position('WHEN ''REOPEN'' THEN' IN p.prosrc))) > 0
+                        AND position('c_continue_window_ms constant bigint := 30000;' IN p.prosrc) > 0
+                        AND NOT p.prosecdef
+                        AND p.provolatile = 'i'
+                        AND p.proconfig @> ARRAY['search_path=public, pg_temp']
+                        AND NOT EXISTS (SELECT 1 FROM aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a WHERE a.grantee = 0)
+                        AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
+                        AND has_function_privilege('anon', p.oid, 'EXECUTE')
+                        AND has_function_privilege('service_role', p.oid, 'EXECUTE')
+                   FROM pg_proc p WHERE p.oid = to_regprocedure('match_engine.apply_effect(jsonb,jsonb,jsonb)')), false)
+       AND coalesce((SELECT position('v_gg_goal_id' IN p.prosrc) > 0
+                        AND p.prosecdef
+                        AND p.proconfig @> ARRAY['search_path=public, pg_temp']
+                        AND NOT EXISTS (SELECT 1 FROM aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a WHERE a.grantee = 0)
+                        AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
+                        AND NOT has_function_privilege('anon', p.oid, 'EXECUTE')
+                   FROM pg_proc p WHERE p.oid = to_regprocedure('public.append_match_events(uuid,jsonb,integer,uuid)')), false)
 ;
