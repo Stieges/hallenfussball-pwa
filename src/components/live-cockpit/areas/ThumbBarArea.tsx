@@ -32,7 +32,9 @@ export interface ThumbBarAreaProps {
   fieldName: string;
   steuerung?: LiveCockpitLeisteProps['steuerung'];
   controls: CockpitControls;
-  /** „Weiter“ nach dem Abpfiff: das nächste Spiel des Felds (@SL-162). */
+  /** Restfrist von „Spiel fortsetzen“ in ganzen Sekunden (@SL-265: „noch 25 s“ neben der Taste); eine Zeit mit der Zeile über dem nächsten Spiel. */
+  fortsetzenRestS?: number;
+  /** „Nächstes Spiel“ nach dem Abpfiff: das nächste Spiel des Felds (@SL-162, @SL-272). */
   onWeiterNaechstes: () => void;
   /** „Korrigieren“ nach dem Abpfiff (@SL-159): öffnet die Korrektur mit Grund; ohne Handler keine Taste. */
   onKorrigieren?: () => void;
@@ -69,7 +71,7 @@ export function ThumbBarArea(p: ThumbBarAreaProps): ReactElement | null {
       <div style={klebtUnten} data-leibchen-leiste="">
         {p.karte}
         <NurLesenLeiste
-          fieldName={p.fieldName} steuerung={p.steuerung} abgeschlossen={p.abgeschlossen} mitEreignissen={modell.aktionen.includes('ereignisse')}
+          fieldName={p.fieldName} steuerung={p.steuerung} abgeschlossen={p.abgeschlossen} mitEreignissen={modell.aktionen.includes('ereignisse')} beendetHinweis={modell.hinweis === 'beendetHelfer'}
           onEreignisse={controls.onEventLog} onMehr={controls.onMore}
         />
       </div>
@@ -113,7 +115,9 @@ export function ThumbBarArea(p: ThumbBarAreaProps): ReactElement | null {
       }
       case 'fortsetzen': {
         const onFortsetzen = controls.onFortsetzen;
-        return onFortsetzen ? aktion(t('leiste.fortsetzen'), 'match-continue-button', 'neben', onFortsetzen, <MatchIcons.Stopwatch />) : null;
+        return onFortsetzen ? aktion(t('leiste.fortsetzen'), 'match-continue-button', 'neben', onFortsetzen, <MatchIcons.Stopwatch />, {
+          zusatz: p.fortsetzenRestS === undefined ? undefined : t('leiste.fortsetzenRest', { sekunden: p.fortsetzenRestS }),
+        }) : null;
       }
     }
   };

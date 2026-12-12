@@ -93,4 +93,29 @@ test.describe('Cockpit: Spiel fortsetzen nach dem Abpfiff von selbst (LT-6)', ()
     await page.clock.fastForward(31_000);
     await expect(page.getByTestId('match-continue-button')).toHaveCount(0);
   });
+
+  test('[E2E] @SL-269 Z. 1 / @SL-162 / @SL-271 Z. 1 nach „Nächstes Spiel“ steht über Spiel 2 die Zeile „Spiel 1 · Ende 1:0 · Spiel 1 fortsetzen“ mit Restfrist; Fortsetzen führt zu Spiel 1 zurück', async ({ page }) => {
+    await endetVonSelbst(page);
+    await page.getByTestId('match-next-button').click();
+    const zeile = page.getByTestId('match-continue-row');
+    await expect(zeile).toBeVisible();
+    await expect(zeile).toContainText('Spiel 1 · Ende 1:0');
+    await expect(page.getByTestId('match-continue-row-rest')).toHaveText(/noch \d+ s/);
+    await page.getByTestId('match-continue-row-button').click();
+    const dialog = page.getByTestId('resume-finished-dialog');
+    await expect(dialog).toBeVisible();
+    await dialog.getByTestId('resume-apply').click();
+    await expect(dialog).toHaveCount(0);
+    await expect(zeile).toHaveCount(0);
+    await expect(page.getByTestId('scoreboard-state')).toContainText('Live');
+    await expect(page.getByTestId('scoreboard-score')).toHaveText('1:0');
+  });
+
+  test('[E2E] @SL-269 Z. 1 / @AP-015 Z. 6 nach „Nächstes Spiel“ und 31 Sekunden verschwindet die Zeile', async ({ page }) => {
+    await endetVonSelbst(page);
+    await page.getByTestId('match-next-button').click();
+    await expect(page.getByTestId('match-continue-row')).toBeVisible();
+    await page.clock.fastForward(31_000);
+    await expect(page.getByTestId('match-continue-row')).toHaveCount(0);
+  });
 });

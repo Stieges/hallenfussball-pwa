@@ -218,4 +218,13 @@ describe('ThumbBar (Plan 3.1)', () => {
     expect(screen.getByTestId('bar-more')).not.toHaveAttribute('aria-describedby');
     expect(screen.queryByTestId('bar-more-zusatz')).toBeNull();
   });
+
+  it('[Komponente] @SL-272 K4 der Zusatz („noch 25 s“) ist klein, nicht fett, mit Ziffern gleicher Breite und bricht nicht um (nur Tokens)', () => {
+    render(<ThumbBar ariaLabel="x" layout="daumen" slots={[a('Spiel fortsetzen', 'bar-cont', 'neben', { zusatz: 'noch 25 s' }), a('Mehr', 'bar-more', 'mehr')]} />);
+    const zusatz = screen.getByTestId('bar-cont-zusatz');
+    expect(zusatz.style.fontSize).toBe('var(--font-size-xs)');
+    expect(zusatz.style.fontWeight).toBe('var(--font-weight-normal)');
+    expect(zusatz.style.fontVariantNumeric).toBe('tabular-nums');
+    expect(zusatz.style.whiteSpace).toBe('nowrap');
+  });
 });

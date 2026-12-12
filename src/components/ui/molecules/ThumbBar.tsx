@@ -58,6 +58,9 @@ function leisteStil(layout: ThumbBarProps['layout']): CSSProperties {
   };
 }
 
+/** Restfrist neben der Beschriftung (K4, Review #641): Ziffern gleich breit, damit die Taste beim Herunterzählen nicht springt; kleine Schrift, normales Gewicht */
+const zusatzStil: CSSProperties = { fontSize: cssVars.fontSizes.xs, fontWeight: cssVars.fontWeights.normal, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' };
+
 const hinweisStil: CSSProperties = { fontSize: cssVars.fontSizes.sm, color: cssVars.colors.textSecondary, textAlign: 'center' };
 
 /** Auf der Hauptaktion (Vollfläche) erbt der Hinweis die Schriftfarbe der Fläche, sonst fiele er unter 4,5 : 1 (visuelle Prüfung, kontrast.text) */
@@ -128,7 +131,7 @@ function Aktion({ slot, layout, tabIndex, chip }: { slot: Extract<ThumbBarSlot, 
       {slot.icon}
       <span>{slot.label}</span>
       {slot.sublabel && <small>{slot.sublabel}</small>}
-      {slot.zusatz && <small id={zusatzId} data-testid={`${slot.testId}-zusatz`} aria-hidden="true">{slot.zusatz}</small>}
+      {slot.zusatz && <small id={zusatzId} data-testid={`${slot.testId}-zusatz`} aria-hidden="true" style={zusatzStil}>{slot.zusatz}</small>}
       {chip && slot.taste && <kbd aria-hidden="true" style={kbdStil(slot.rolle === 'haupt')}>{slot.taste.text}</kbd>}
     </button>
   );

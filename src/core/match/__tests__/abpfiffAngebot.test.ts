@@ -102,8 +102,9 @@ function reopen(akteur: Actor, at: number, restMs: number): EngineEvent {
 }
 
 function reopenAngenommen(lageDaten: AbpfiffLage, akteur: Actor): boolean {
-  const { state } = beendetesSpiel(lageDaten.ende);
-  const restMs = lageDaten.ende === 'zeitablauf' ? s(590) : s(290);
+  const ende = lageDaten.ende ?? 'vonHand';
+  const { state } = beendetesSpiel(ende);
+  const restMs = ende === 'zeitablauf' ? s(590) : s(290);
   return continueLog(state, [reopen(akteur, lageDaten.jetzt, restMs)], ctx).results[0].status === 'accepted';
 }
 

@@ -121,7 +121,7 @@ describe('@SL-152 Z. 4 im Endstand: „Weiter“ und „Spiel fortsetzen“, kei
     const user = userEvent.setup();
     render(<Harness turnier={SPIEL_11} />);
     await vonSelbstBeendetBei21(user);
-    expect(screen.getByTestId('match-next-button')).toHaveTextContent('Weiter');
+    expect(screen.getByTestId('match-next-button')).toHaveTextContent('Nächstes Spiel');
     expect(fortsetzenTaste()).toHaveTextContent('Spiel fortsetzen');
     expect(screen.queryByRole('button', { name: /Bestätigen/ })).toBeNull();
   });

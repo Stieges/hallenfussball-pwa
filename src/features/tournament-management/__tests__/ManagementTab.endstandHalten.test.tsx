@@ -39,8 +39,9 @@ const rechte = vi.hoisted(() => ({ aktiv: new Set<string>() }));
 vi.mock('../../auth/hooks/useCan', () => ({ useCan: (recht: string) => rechte.aktiv.has(recht) }));
 
 vi.mock('../../../components/live-cockpit', () => ({
-  LiveCockpit: (props: { currentMatch?: { id: string } | null; upcomingMatches?: { id: string }[]; onLoadNextMatch?: () => void; istLeitung?: boolean; onKorrigieren?: (matchId: string) => void; endstandSteht?: boolean; folgespielAmFeld?: boolean }) => (
-    <div data-testid="cockpit-stub" data-zeigt={props.currentMatch?.id ?? ''} data-naechstes={props.upcomingMatches?.[0]?.id ?? ''} data-leitung={String(props.istLeitung ?? false)} data-korrigieren={String(props.onKorrigieren !== undefined)} data-endstand-steht={String(props.endstandSteht)} data-folgespiel={String(props.folgespielAmFeld)}>
+  LiveCockpit: (props: { currentMatch?: { id: string } | null; upcomingMatches?: { id: string }[]; onLoadNextMatch?: () => void; istLeitung?: boolean; onKorrigieren?: (matchId: string) => void; endstandSteht?: boolean; folgespielAmFeld?: boolean; fortsetzbar?: { matchId: string; weg: string | null } | null; onFortgesetzt?: (matchId: string) => void }) => (
+    <div data-testid="cockpit-stub" data-zeigt={props.currentMatch?.id ?? ''} data-naechstes={props.upcomingMatches?.[0]?.id ?? ''} data-leitung={String(props.istLeitung ?? false)} data-korrigieren={String(props.onKorrigieren !== undefined)} data-endstand-steht={String(props.endstandSteht)} data-folgespiel={String(props.folgespielAmFeld)} data-fortsetzbar={props.fortsetzbar?.matchId ?? ''} data-fortsetzbar-weg={props.fortsetzbar?.weg ?? ''}>
+      <button type="button" data-testid="fortgesetzt" onClick={() => { props.onFortgesetzt?.(props.fortsetzbar?.matchId ?? ''); }}>Fortgesetzt</button>
       <button type="button" data-testid="weiter" onClick={() => { props.onLoadNextMatch?.(); }}>Weiter</button>
       <button type="button" data-testid="korrigieren" onClick={() => { props.onKorrigieren?.(props.currentMatch?.id ?? ''); }}>Korrigieren</button>
     </div>
@@ -86,6 +87,8 @@ vi.mock('../../../hooks/useCockpitExecution', () => ({
 import { ManagementTab } from '../ManagementTab';
 import { testTeamSlot } from '../../../test/matchSlotFixtures';
 import { MatchEngineContext, type MatchEngineContextValue } from '../../match-engine/matchEngineContextInstance';
+import { initialState } from '../../../core/match/applyEvent';
+import type { MatchState, OverrideRecord } from '../../../core/match/types';
 import { RouterWrapper } from './routerWrapper';
 
 const HOME = { id: 'team-a', name: 'FC Alpha' };
@@ -104,12 +107,21 @@ const schedule = {
 } as unknown as GeneratedSchedule;
 
 const planMitFeld2 = { ...schedule, allMatches: [...schedule.allMatches, { ...spiel('m22', 22, false), field: 2 }] } as unknown as GeneratedSchedule;
-const engineKontext = (abpfiffVor: number | null, weitere: Record<string, object> = {}): MatchEngineContextValue => {
+/** Spiel 11 durch Ablauf der Spielzeit beendet (eine Halbzeit zu 10 Minuten): `finishedAt` und, wenn gesetzt, Korrekturen der Turnierleitung */
+const beendetVonSelbst = (finishedAt: number, korrekturen: OverrideRecord[] = []): MatchState => ({
+  ...initialState({ matchId: 'm11', teamAId: HOME.id, teamBId: AWAY.id }),
+  status: 'finished', finishedAt, baseDecidedBy: 'regular', overrides: korrekturen,
+  rules: { sections: 1, sectionSeconds: 600, breakSeconds: 0, knockout: false, tiebreak: null, overtimeSeconds: 0, shootersPerTeam: 5, suddenDeathAfter: 6, penaltySeconds: 120 },
+  clock: { running: false, elapsedMs: 600_000, anchorAt: null },
+  accepted: { s1: { id: 's1', type: 'MATCH_START', at: finishedAt - 600_000 } } as unknown as MatchState['accepted'],
+});
+const korrektur = (at: number): OverrideRecord => ({ id: 'k1', seq: 1, kind: 'correction', scores: { [HOME.id]: 2, [AWAY.id]: 2 }, snapshot: { [HOME.id]: 2, [AWAY.id]: 1 }, at });
+const engineKontext = (abpfiffVor: number | null, weitere: Record<string, object> = {}, korrekturNach: number | null = null): MatchEngineContextValue => {
   const finishedAt = Date.now() - (abpfiffVor ?? 0);
   return {
     engine: {
       view: (id: string) => {
-        if (id === 'm11' && abpfiffVor !== null) { return { result: { state: { status: 'finished', finishedAt, baseDecidedBy: 'regular', accepted: { s1: { id: 's1', type: 'MATCH_START', at: finishedAt - 600_000 } }, retracted: [] } } }; }
+        if (id === 'm11' && abpfiffVor !== null) { return { result: { state: beendetVonSelbst(finishedAt, korrekturNach === null ? [] : [korrektur(finishedAt + korrekturNach)]) } }; }
         return id in weitere ? { result: { state: { retracted: [], ...weitere[id] } } } : null;
       },
       serverNow: () => Date.now(),
@@ -122,15 +134,17 @@ const zeigt = (): string | null => screen.getByTestId('cockpit-stub').getAttribu
 const naechstes = (): string | null => screen.getByTestId('cockpit-stub').getAttribute('data-naechstes');
 
 /** `turnier`/`plan`: andere Fassung der Turnierkopie bzw. des Plans; `engineSpiele`: Engine-Zustand weiterer Spiele (ohne `m11`). */
-function zeige(abpfiffVor: number | null, initialMatchId?: string, mehr: { turnier?: Tournament; plan?: GeneratedSchedule; engineSpiele?: Record<string, object> } = {}) {
+function zeige(abpfiffVor: number | null, initialMatchId?: string, mehr: { turnier?: Tournament; plan?: GeneratedSchedule; engineSpiele?: Record<string, object>; korrekturNach?: number } = {}) {
   return render(
-    <MatchEngineContext.Provider value={engineKontext(abpfiffVor, mehr.engineSpiele)}>
+    <MatchEngineContext.Provider value={engineKontext(abpfiffVor, mehr.engineSpiele, mehr.korrekturNach ?? null)}>
       <ManagementTab tournament={mehr.turnier ?? tournament} schedule={mehr.plan ?? schedule} onTournamentUpdate={vi.fn()} onLocalTournamentUpdate={vi.fn()} initialMatchId={initialMatchId} />
     </MatchEngineContext.Provider>,
     { wrapper: RouterWrapper },
   );
 }
 const endstandSteht = (): string | null => screen.getByTestId('cockpit-stub').getAttribute('data-endstand-steht');
+const fortsetzbar = (): string | null => screen.getByTestId('cockpit-stub').getAttribute('data-fortsetzbar');
+const fortsetzbarWeg = (): string | null => screen.getByTestId('cockpit-stub').getAttribute('data-fortsetzbar-weg');
 const folgespiel = (): string | null => screen.getByTestId('cockpit-stub').getAttribute('data-folgespiel');
 
 describe('ManagementTab – Endstand nach dem Abpfiff von selbst (B-10a)', () => {
@@ -164,7 +178,8 @@ describe('ManagementTab – Endstand nach dem Abpfiff von selbst (B-10a)', () =>
     expect(endstandSteht()).toBe('true');
   });
 
-  it('LT-6 @SL-075 Z. 1 / @SL-162 nach „Weiter“ ist Spiel 11 quittiert: auch erneut aus dem Spielplan geöffnet steht der Endstand nicht mehr (kein Fortsetzen)', () => {
+  // Entscheidung B (09.12.): „Nächstes Spiel“ beendet das Fenster nicht – ersetzt den Test „nach Weiter steht der Endstand nicht mehr“ (PR-4)
+  it('[App] @SL-162 @SL-075 Z. 1 nach „Nächstes Spiel“ und erneutem Öffnen von Spiel 11 innerhalb der 30 Sekunden steht der Endstand weiter (Fortsetzen bleibt möglich)', () => {
     const { rerender } = zeige(5_000);
     act(() => { fireEvent.click(screen.getByTestId('weiter')); });
     expect(zeigt()).toBe('m12');
@@ -174,7 +189,65 @@ describe('ManagementTab – Endstand nach dem Abpfiff von selbst (B-10a)', () =>
       </MatchEngineContext.Provider>,
     );
     expect(zeigt()).toBe('m11');
-    expect(endstandSteht()).toBe('false');
+    expect(endstandSteht()).toBe('true');
+  });
+
+  it('[App] @SL-269 Z. 1 / @SL-162 nach „Nächstes Spiel“ (Spiel 12 gezeigt) bekommt das Cockpit Spiel 11 als fortsetzbar, mit Weg direkt (keine Turnierleitung nötig)', () => {
+    zeige(5_000);
+    act(() => { fireEvent.click(screen.getByTestId('weiter')); });
+    expect(zeigt()).toBe('m12');
+    expect(fortsetzbar()).toBe('m11');
+    expect(fortsetzbarWeg()).toBe('');
+  });
+
+  it('[App] @AP-015 Z. 6 31 Sekunden nach dem Abpfiff gibt es kein fortsetzbares Spiel mehr', () => {
+    zeige(31_000);
+    expect(fortsetzbar()).toBe('');
+  });
+
+  it('[App] @AP-015 Z. 6 Gegenbeispiel: nach 25 s noch fortsetzbar, nach Ablauf der 30 s (Zeitgeber) nicht mehr', () => {
+    zeige(25_000);
+    expect(fortsetzbar()).toBe('m11');
+    act(() => { vi.advanceTimersByTime(5_500); });
+    expect(fortsetzbar()).toBe('');
+  });
+
+  it('[App] @AP-015 Z. 10 / @SL-271 Z. 1 20 Sekunden nach dem Abpfiff, „Nächstes Spiel“ schon getippt: Spiel 11 bleibt fortsetzbar', () => {
+    zeige(20_000);
+    act(() => { fireEvent.click(screen.getByTestId('weiter')); });
+    expect(fortsetzbar()).toBe('m11');
+  });
+
+  it('[App] @AP-015 Z. 9 Spiel 12 desselben Felds wurde nach Spiel 11 angepfiffen: Spiel 11 ist nicht mehr fortsetzbar', () => {
+    mockLiveMatches = new Map(mockLiveMatches).set('m12', { id: 'm12', status: 'RUNNING' } as unknown as LiveMatch);
+    zeige(5_000, 'm11', { engineSpiele: { m12: { status: 'running', accepted: { s1: { id: 's1', type: 'MATCH_START', at: Date.now() - 1_000 } } } } });
+    expect(fortsetzbar()).toBe('');
+  });
+
+  it('[App] @AP-015 Z. 9 Gegenbeispiel: auf Feld 2 läuft ein Spiel, Spiel 11 (Feld 1) bleibt fortsetzbar', () => {
+    mockLiveMatches = new Map(mockLiveMatches).set('m22', { id: 'm22', status: 'RUNNING' } as unknown as LiveMatch);
+    zeige(5_000, 'm11', { plan: planMitFeld2, engineSpiele: { m22: { status: 'running', accepted: { s1: { id: 's1', type: 'MATCH_START', at: Date.now() - 1_000 } } } } });
+    expect(fortsetzbar()).toBe('m11');
+  });
+
+  it('[App] @AP-015 Z. 11 / @EK-061 die Turnierleitung hat das Ergebnis nach dem Abpfiff korrigiert: Spiel 11 ist nicht mehr fortsetzbar', () => {
+    zeige(10_000, 'm11', { korrekturNach: 3_000 });
+    expect(fortsetzbar()).toBe('');
+  });
+
+  it('[App] @SL-269 Z. 4 / @SL-265 Z. 5 ein Helfer ohne Steuerrecht bekommt statt der Taste den Weg „Turnierleitung“', () => {
+    rechte.aktiv = new Set();
+    zeige(5_000);
+    expect(fortsetzbar()).toBe('m11');
+    expect(fortsetzbarWeg()).toBe('turnierleitung');
+  });
+
+  it('[App] @SL-271 Z. 1 nach dem erfolgreichen Fortsetzen wechselt das Cockpit auf Spiel 11 und es gibt kein fortsetzbares Spiel mehr', () => {
+    zeige(5_000);
+    act(() => { fireEvent.click(screen.getByTestId('weiter')); });
+    expect(zeigt()).toBe('m12');
+    act(() => { fireEvent.click(screen.getByTestId('fortgesetzt')); });
+    expect(zeigt()).toBe('m11');
   });
 
   it('@AP-015 Spiel 11 steht im Endstand, das nächste Spiel 12 desselben Felds ist noch nicht angepfiffen: das Cockpit bekommt „kein Folgespiel“ (Taste bleibt)', () => {
@@ -212,7 +285,7 @@ describe('ManagementTab – Endstand nach dem Abpfiff von selbst (B-10a)', () =>
 
   it('@AP-015 Spiel 12 ist als nicht angetreten gewertet (Ende gesetzt, nie angepfiffen): das Cockpit bekommt „kein Folgespiel“ (Taste bleibt)', () => {
     mockLiveMatches = new Map(mockLiveMatches).set('m12', { id: 'm12', status: 'FINISHED' } as unknown as LiveMatch);
-    zeige(5_000, 'm11', { engineSpiele: { m12: { status: 'finished', finishedAt: Date.now(), accepted: { e1: { id: 'e1', type: 'RESULT_ENTRY', at: Date.now() } } } } });
+    zeige(5_000, 'm11', { engineSpiele: { m12: { status: 'finished', finishedAt: Date.now(), baseDecidedBy: null, accepted: { e1: { id: 'e1', type: 'RESULT_ENTRY', at: Date.now() } } } } });
     expect(zeigt()).toBe('m11');
     expect(folgespiel()).toBe('false');
   });

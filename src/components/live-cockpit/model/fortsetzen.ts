@@ -17,6 +17,25 @@ export const FORTSETZEN_VORGABE_S = 60;
 
 export type FortsetzenAnsicht = Pick<PhaseView, 'status' | 'quittungRestMs' | 'fortsetzenSperre' | 'sectionLimitMs' | 'fortsetzenFruehestMs' | 'limitClockMs'>;
 
+/**
+ * Das beendete Spiel des Felds, dessen „Spiel fortsetzen“ noch offen ist (30 Sekunden ab dem Abpfiff, @AP-015) – auch nachdem „Nächstes Spiel“
+ * getippt wurde (Entscheidung B, @SL-162, @SL-269). Es endet mit dem Fristende, dem Anpfiff eines später angepfiffenen Spiels desselben Felds,
+ * einer Korrektur der Turnierleitung und dem Fortsetzen selbst (@SL-271, @EK-061).
+ */
+export interface FortsetzbaresSpiel {
+  matchId: string;
+  /** Spielnummer, wie sie im Spielplan steht („Spiel 11“). */
+  spielNummer: number;
+  /** Endstand als „2:1“ (Heimteam zuerst). */
+  stand: string;
+  homeTeamId: string;
+  awayTeamId: string;
+  /** Zeitpunkt des Abpfiffs auf der Serverzeit (ms). */
+  abpfiffAt: number;
+  /** `null`: dieses Gerät darf fortsetzen; `'turnierleitung'`: Helfer ohne Steuerrecht, der Weg geht über die Turnierleitung (@SL-045, @SL-265 Z. 5). */
+  weg: 'turnierleitung' | null;
+}
+
 export interface FortsetzenLage {
   /** Dieses Gerät steuert das Feld (`kannSteuern`). */
   kannSteuern: boolean;

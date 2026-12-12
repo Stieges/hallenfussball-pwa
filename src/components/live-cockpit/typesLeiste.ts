@@ -4,6 +4,7 @@
  */
 import type { ReactNode } from 'react';
 import type { LiveCockpitFarbenProps } from './typesFarben';
+import type { FortsetzbaresSpiel } from './model/fortsetzen';
 import type { HaengendesSpiel, RueckwegZumLaufenden } from './model/haengend';
 
 /** Getragene Farben der beiden Seiten eines Spiels (`wornColors`); `null` = keine Trikotfarbe festgelegt (@SL-161). */
@@ -36,6 +37,14 @@ export interface LiveCockpitLeisteProps extends LiveCockpitFarbenProps {
    * „Spiel fortsetzen“ (@SL-075 Z. 1, @SL-263, @AP-015); ein früher angepfiffenes, noch laufendes („hängendes“) Spiel sperrt nicht; verspätete Meldungen parkt der Server in der Klärungsliste (@SL-146). Ohne Angabe: kein Folgespiel bekannt.
    */
   folgespielAmFeld?: boolean;
+  /**
+   * Das beendete Spiel des Felds, dessen „Spiel fortsetzen“ noch offen ist (30 Sekunden ab dem Abpfiff) – auch nach „Nächstes Spiel“ (`useEndstandFortsetzen`,
+   * @SL-269, Entscheidung B). Zeigt das Cockpit ein anderes Spiel, steht es als Zeile darüber; Helfer ohne Steuerrecht bekommen den Weg über die
+   * Turnierleitung. Ohne Angabe: keine Zeile.
+   */
+  fortsetzbar?: FortsetzbaresSpiel | null;
+  /** Das Spiel wurde über die Zeile fortgesetzt (@SL-270): das Cockpit zeigt wieder dieses Spiel. */
+  onFortgesetzt?(matchId: string): void;
   /**
    * Hängende Spiele des Felds (@SL-264): angepfiffen, nicht beendet, auf dem Feld später ein anderes angepfiffen. Das Cockpit zeigt über der Spielkarte je
    * Spiel die Zeile „Spiel 9 ist noch offen – beenden oder prüfen“; sie sperrt nichts. Nie das gezeigte Spiel selbst. Ohne Angabe: keine Zeile.

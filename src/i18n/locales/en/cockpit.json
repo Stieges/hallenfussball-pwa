@@ -29,6 +29,7 @@
     "pausiert": "Match paused",
     "wiederangepfiffen": "Restart – the next section is running",
     "fortgesetzt": "Match resumed",
+    "fortgesetztNachAbpfiff": "Match continued",
     "abgepfiffen": "Match ended",
     "seitenGetauscht": "Sides swapped",
     "zeitGesetzt": "Time set to {{zeit}}",
@@ -446,24 +447,6 @@
     "confirm": "Confirm result",
     "back": "Back"
   },
-  "footer": {
-    "startMatch": "Start match",
-    "startMatchAria": "Start match",
-    "pause": "Pause",
-    "pauseMatchAria": "Pause match",
-    "resume": "Resume",
-    "resumeMatchAria": "Resume match",
-    "finish": "Finish",
-    "finishMatchAria": "Finish match",
-    "slideToFinish": "→ Slide to finish",
-    "matchFinished": "Match finished!",
-    "cancel": "Cancel",
-    "cancelAria": "Cancel",
-    "loadNextMatch": "Load next match",
-    "loadNextMatchAria": "Load next match",
-    "reopen": "Reopen",
-    "reopenMatchAria": "Reopen last match"
-  },
   "menu": {
     "moreActionsAria": "More actions",
     "eventsSection": "Events",
@@ -713,6 +696,10 @@
     "fehler": "Taking over failed – please try again",
     "turnierAbgeschlossen": "The tournament is finished – taking over is no longer possible",
     "anderesGeraet": "another device"
+  },
+  "fortsetzenZeile": {
+    "ende": "Match {{nummer}} · Ended {{stand}}",
+    "taste": "Continue match {{nummer}}"
   },
   "fortsetzen": {
     "titel": "Continue match {{spiel}}",

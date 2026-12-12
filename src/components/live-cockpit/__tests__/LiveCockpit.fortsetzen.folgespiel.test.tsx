@@ -123,6 +123,6 @@ describe('@SL-075 Z. 1 Nach dem Anpfiff des nächsten Spiels desselben Felds mac
     zu(ABPFIFF + 5_000);
     expect(zustand()).toHaveTextContent('Ende');
     expect(fortsetzenTaste()).toBeNull();
-    expect(screen.getByTestId('match-next-button')).toHaveTextContent('Weiter');
+    expect(screen.getByTestId('match-next-button')).toHaveTextContent('Nächstes Spiel');
   });
 });
