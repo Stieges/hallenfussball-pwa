@@ -44,7 +44,7 @@
 #                                                               wenn JEDE Mutation mindestens eine Pruefung rot faerbt
 #   bash scripts/fortsetzen-spaet-check.sh --print-rueckweg     gibt den Rueckweg aus, ohne Container
 #   bash scripts/fortsetzen-spaet-check.sh --without-golden-goal Gegenprobe @SL-279: ohne 20261212_001 muessen die N-Pruefungen N14 bis N19 (Golden Goal) rot sein
-#   bash scripts/fortsetzen-spaet-check.sh --nur-golden-goal    nur die Pruefungen N14 bis N20 (@SL-279) nach allen Migrationen (schneller Lauf beim Bauen)
+#   bash scripts/fortsetzen-spaet-check.sh --nur-golden-goal    nur die Pruefungen N14 bis N21 (@SL-279) nach allen Migrationen (schneller Lauf beim Bauen)
 #   bash scripts/fortsetzen-spaet-check.sh --without-frist      Gegenprobe PR-5: ohne 20261210_001 (Frist 30 s, Abpfiff von Hand) muessen die
 #                                                               N-Pruefungen (Server) rot sein; im normalen Lauf laufen sie nach allen
 #                                                               spaeteren Migrationen und muessen gruen sein
@@ -84,7 +84,7 @@ MD5_009="a6f3496ea9773be2f0dd33f2b372d446"
 MD5_ALT="0e551ddbc872d443590586793503463a" # erste, ersetzte Fassung der Datei (nur lokale Stacks)
 MD5_NEU="abd514dc4f21b78f9abd912d880cdd25"
 FRIST_NAME="20261210_001_fortsetzen_frist_handabpfiff.sql" # PR-5: laeuft NACH allen anderen Proben, Kategorie N
-GG_NAME="20261212_001_golden_goal_fortsetzen.sql" # @SL-279 Golden Goal fortsetzen: Kategorie N (N14 bis N20), Rueckweg Kategorie X
+GG_NAME="20261212_001_golden_goal_fortsetzen.sql" # @SL-279 Golden Goal fortsetzen: Kategorie N (N14 bis N21), Rueckweg Kategorie X
 GG_ROLLBACK="$REPO_ROOT/supabase/rollbacks/20261212_001_golden_goal_fortsetzen_rollback.sql"
 
 # fn_block <Datei> <Funktionsanfang> -- die Funktion woertlich (CREATE OR REPLACE ... bis zur Zeile "$$;").
@@ -910,6 +910,17 @@ run_gg_probes() {
   out="$(reopen_gg "$U_OLLI" "$D_OLLI" n19 "$goal" 300000)"
   check N "N19 [Server] @SL-279 Z. 5 Turnierleitung (Olli) oeffnet das Golden-Goal-Spiel 5 Minuten nach dem Tor wieder: angenommen, das Tor ist zurueckgenommen, 0:0, laeuft" \
     "taken|accepted|running|0:0" "$take|$(results "$out")|$(state_of "$out")"
+  # N21 Zusatz (ohne Szenario-Kennung, Nachreview NK3): Tor in einem laufenden Spiel, Direkteintrag der Turnierleitung (RESULT_ENTRY beendet das Spiel, baseDecidedBy bleibt leer),
+  # danach Fortsetzen der Turnierleitung: die Engine nimmt KEIN Tor zurueck (kein Golden Goal), also zeigen Zuschauer-Seite und Monitor das Tor weiter (1 Tor, 1 Torschuetze).
+  add_match n21 91 21
+  now21="$(now_ms)"
+  take="$(q "SELECT harness.take('$U_OLLI', 91, '$D_OLLI');")"
+  out="$(send "$U_OLLI" "$D_OLLI" "$(M n21)" "$(evj MATCH_START "$(E n21-start)" "$(( now21 - 120000 ))" null)" \
+    "$(evp GOAL "$(E n21-tor)" "$(( now21 - 60000 ))" 60000 '{"playerNumber": 7}' | jq -c --arg t "$TN" '.teamId = $t')")"
+  out="$(send "$U_OLLI" "$D_OLLI" "$(M n21)" "$(evp RESULT_ENTRY "$(E n21-wertung)" "$(( now21 - 30000 ))" null "$(jq -cn --arg a "$TN" --arg b "$TS" --arg g "$(E n21-tor)" '{scores: {($a): 1, ($b): 0}, reason: "Direkteintrag", basedOn: $g}')")")"
+  out2="$(send "$U_OLLI" "$D_OLLI" "$(M n21)" "$(evj REOPEN "$(E n21-fortsetzen)" "$(( now21 - 20000 ))" 60000 "" "" 1)")"
+  check N "N21 Zusatz (ohne Kennung, Nachreview NK3): Tor, Direkteintrag der Leitung (RESULT_ENTRY), dann Fortsetzen der Leitung: Zuschauer-Seite und Monitor zeigen das Tor weiter in der Ereignisliste (wie die Engine, kein Tor zurueckgenommen)" \
+    "accepted|1|1" "$(results "$out2")|$(q "SELECT harness.oeffentlich('$(M n21)', 'zuschauer');" | cut -d'|' -f1)|$(q "SELECT harness.oeffentlich('$(M n21)', 'monitor');" | cut -d'|' -f1)"
   # Bekannt (C-WEITERRUECKEN-BEIM-FORTSETZEN, PR-11, nicht Teil von @SL-279): der Sieger ist schon in das Finale gerueckt. Zustand: kein Absturz, keine Doppelung.
   # Finale: Seite A = Sieger, Seite B = Verlierer des Halbfinales (n20); beide Seiten sind vorher offen (Herkunft matchResult).
   q "INSERT INTO public.matches (id, tournament_id, round, field, team_a_id, team_b_id, match_number, scheduled_start, phase, is_final, slot_a_source, slot_b_source)
@@ -984,7 +995,7 @@ if [[ "$MODE" == "nur-golden-goal" ]]; then
 fi
 
 if [[ "$MODE" == "without-golden-goal" ]]; then
-  # Gegenprobe @SL-279: alle Migrationen ausser 20261212_001 -- die Pruefungen N14 bis N20 muessen rot sein.
+  # Gegenprobe @SL-279: alle Migrationen ausser 20261212_001 -- die Pruefungen N14 bis N21 muessen rot sein.
   apply_target >/dev/null || { echo "::error::Zieldatei scheitert" >&2; exit 1; }
   for f in ${AFTER[@]+"${AFTER[@]}"}; do
     [[ "$(basename "$f")" == "$GG_NAME" ]] && continue
@@ -1144,7 +1155,7 @@ done
 if [[ -f "$MIGRATIONS_DIR/$GG_NAME" ]]; then
   run_gg_probes
   GG_MD5="$(q "SELECT md5(prosrc) FROM pg_proc WHERE oid = to_regprocedure('match_engine.apply_effect(jsonb,jsonb,jsonb)');")|$(q "SELECT md5(prosrc) FROM pg_proc WHERE oid = to_regprocedure('public.append_match_events(uuid,jsonb,integer,uuid)');")|$(q "SELECT md5(prosrc) FROM pg_proc WHERE oid = to_regprocedure('public_view.match_events(uuid,boolean,boolean,boolean,boolean)');")"
-  check S "20261212_001: md5(prosrc) von apply_effect, append_match_events und public_view.match_events nach dem Einspielen = Wert in der Datei (Fail-fast der Datei)"     "229034daed4e3a5ae2bb17276feee136|569491e1c4c7e962c6ec6e5b845cd8b9|05c7a3f244f6a88b7ed646233ddd2a72" "$GG_MD5"
+  check S "20261212_001: md5(prosrc) von apply_effect, append_match_events und public_view.match_events nach dem Einspielen = Wert in der Datei (Fail-fast der Datei)"     "229034daed4e3a5ae2bb17276feee136|569491e1c4c7e962c6ec6e5b845cd8b9|5a3f3e4f4d0b6e5fe0b19e7b64fea070" "$GG_MD5"
   GG_DUMP="$(schema_dump)"
   psql_stdin < "$GG_ROLLBACK" >/dev/null 2>"$WORK_DIR/gg-rueckweg.err"
   check X "20261212_001: Rueckweg laeuft (Exit 0)" "0|" "$?|$(head -c 200 "$WORK_DIR/gg-rueckweg.err")"

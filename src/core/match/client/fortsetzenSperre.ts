@@ -3,13 +3,14 @@
  *
  * Seit PR-6 und der Einspielung der Datenbank-Änderung 20261210_001 gilt am Gerät dieselbe Regel wie in der Engine: ein Abpfiff von Hand zählt wie
  * der Ablauf der Spielzeit, und es gibt keine Grenze „nur einmal“ (@AP-015, 04.12.). Die alte Sperre (`endedByClock`, `ALREADY_CONTINUED`) ist entfernt.
- * Bleibt eine einzige Sperre, die nur das Gerät kennt: nach einem Golden Goal bietet das Cockpit die Taste vorerst nicht an (@SL-279 ist offen:
- * das Fortsetzen müsste das beendende Tor zurücknehmen, das können Engine und Datenbank noch nicht, Befund C-GOLDEN-GOAL-RUECKNAHME).
+ * Bleibt eine einzige Sperre, die nur das Gerät kennt: nach einem Golden Goal bietet das Cockpit die Taste vorerst nicht an (@SL-279: Engine und
+ * Datenbank nehmen das beendende Tor mit dem Fortsetzen zurück, die Oberfläche folgt in Teil B nach dem Einspielen der Datenbank-Änderung 20261212_001,
+ * Befund C-GOLDEN-GOAL-RUECKNAHME).
  */
 import type { MatchState } from '../types';
 import { continueBlockReason, type ContinueBlockReason } from '../handlers/reopen';
 
-/** Gründe, aus denen das Gerät die Taste nicht anbietet: die der Engine, dazu der Gerätegrund `GOLDEN_GOAL_OFFEN` (bis @SL-279 gebaut ist). */
+/** Gründe, aus denen das Gerät die Taste nicht anbietet: die der Engine, dazu der Gerätegrund `GOLDEN_GOAL_OFFEN` (bis Teil B von @SL-279 ausgeliefert ist). */
 export type FortsetzenSperre = ContinueBlockReason | 'SHOOTOUT_FINISHED' | 'GOLDEN_GOAL_OFFEN';
 
 /**

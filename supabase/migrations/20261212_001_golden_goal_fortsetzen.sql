@@ -24,7 +24,7 @@
 -- Fail-fast: apply_effect nur in der Fassung 20261210_001 (md5 des Funktionstexts 113039b045921971854a449998d354ad) oder schon in dieser Fassung
 --   (md5 229034daed4e3a5ae2bb17276feee136); append_match_events nur in der Fassung 20261204_001 (md5 abd514dc4f21b78f9abd912d880cdd25) oder schon in dieser Fassung
 --   (md5 569491e1c4c7e962c6ec6e5b845cd8b9); public_view.match_events nur in der Fassung 20261124_001
---   (md5 c697a68d6126b0ffb045551d3d39be51) oder schon in dieser Fassung (md5 05c7a3f244f6a88b7ed646233ddd2a72); jede andere Fassung bricht ohne Aenderung ab.
+--   (md5 c697a68d6126b0ffb045551d3d39be51) oder schon in dieser Fassung (md5 5a3f3e4f4d0b6e5fe0b19e7b64fea070); jede andere Fassung bricht ohne Aenderung ab.
 -- RUECKWEG: supabase/rollbacks/20261212_001_golden_goal_fortsetzen_rollback.sql (die drei Funktionen wieder woertlich aus 20261210_001, 20261204_001 bzw. 20261124_001).
 -- Produktion: nur nach Freigabe des woertlichen SQL durch den Product Owner; der PR spielt nichts ein. Die App-Taste nach Golden Goal (Teil B) folgt erst nach dem Einspielen.
 BEGIN;
@@ -50,7 +50,7 @@ BEGIN
   IF md5(v_append) NOT IN ('abd514dc4f21b78f9abd912d880cdd25', '569491e1c4c7e962c6ec6e5b845cd8b9') THEN
     RAISE EXCEPTION '20261212_001_golden_goal_fortsetzen: append_match_events hat eine unbekannte Fassung (erwartet 20261204_001 oder diese) – erst klaeren';
   END IF;
-  IF md5(v_view) NOT IN ('c697a68d6126b0ffb045551d3d39be51', '05c7a3f244f6a88b7ed646233ddd2a72') THEN
+  IF md5(v_view) NOT IN ('c697a68d6126b0ffb045551d3d39be51', '5a3f3e4f4d0b6e5fe0b19e7b64fea070') THEN
     RAISE EXCEPTION '20261212_001_golden_goal_fortsetzen: public_view.match_events hat eine unbekannte Fassung (erwartet 20261124_001 oder diese) – erst klaeren';
   END IF;
 END;
@@ -877,11 +877,12 @@ AS $$
        -- Das REOPEN nimmt das beendende Tor nur im Spielstand zurueck (Spalte `retracted`), es schreibt keine RETRACT-Zeile. Das Tor gilt als zurueckgenommen,
        -- wenn das naechste zustandsaendernde angenommene Ereignis danach ein REOPEN ist und das Spiel beim Tor nicht beendet war (letztes Anpfiff-, Abschnitts-,
        -- Abpfiff- oder REOPEN-Ereignis davor ist kein MATCH_END): ein Tor ohne Abpfiff davor beendet das Spiel nur als Golden Goal. Ein nachgetragenes Tor nach
-       -- dem Abpfiff bleibt sichtbar. Zurueckgenommene Tore (RETRACT) zaehlen dabei nicht als zustandsaendernd.
+       -- dem Abpfiff bleibt sichtbar, ebenso ein Tor, nach dem die Turnierleitung das Spiel direkt eintraegt (RESULT_ENTRY beendet das Spiel ohne Golden Goal, die Engine nimmt
+       -- beim folgenden REOPEN kein Tor zurueck). Zurueckgenommene Tore (RETRACT) zaehlen dabei nicht als zustandsaendernd.
        AND NOT (ev.type IN ('GOAL', 'OWN_GOAL')
                 AND coalesce((SELECT n.type FROM ev n
                       WHERE n.seq > ev.seq
-                        AND n.type IN ('REOPEN', 'MATCH_END', 'MATCH_START', 'SECTION_START', 'GOAL', 'OWN_GOAL')
+                        AND n.type IN ('REOPEN', 'MATCH_END', 'MATCH_START', 'SECTION_START', 'RESULT_ENTRY', 'GOAL', 'OWN_GOAL')
                         AND NOT EXISTS (SELECT 1 FROM ev nr WHERE nr.type = 'RETRACT' AND nr.target_event_id = n.id)
                       ORDER BY n.seq LIMIT 1), '') = 'REOPEN'
                 AND coalesce((SELECT p.type FROM ev p

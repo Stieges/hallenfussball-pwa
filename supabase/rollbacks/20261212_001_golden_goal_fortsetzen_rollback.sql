@@ -11,7 +11,7 @@ BEGIN
      OR md5(coalesce((SELECT prosrc FROM pg_proc
                     WHERE oid = to_regprocedure('public.append_match_events(uuid,jsonb,integer,uuid)')), '')) <> '569491e1c4c7e962c6ec6e5b845cd8b9'
      OR md5(coalesce((SELECT prosrc FROM pg_proc
-                    WHERE oid = to_regprocedure('public_view.match_events(uuid,boolean,boolean,boolean,boolean)')), '')) <> '05c7a3f244f6a88b7ed646233ddd2a72' THEN
+                    WHERE oid = to_regprocedure('public_view.match_events(uuid,boolean,boolean,boolean,boolean)')), '')) <> '5a3f3e4f4d0b6e5fe0b19e7b64fea070' THEN
     RAISE EXCEPTION 'Rueckweg 20261212_001: apply_effect/append_match_events/public_view.match_events nicht in der Fassung 20261212_001 (md5) -- nichts geaendert';
   END IF;
 END
