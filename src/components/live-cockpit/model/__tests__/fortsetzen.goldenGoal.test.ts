@@ -48,7 +48,7 @@ describe('@SL-279 Nach einem Golden Goal lässt sich das Spiel 30 Sekunden lang 
     expect(fortsetzenMoeglich(ansichtNach(30_100).ansicht, LAGE)).toBe(false);
   });
 
-  it.fails('[App] Zusatz Grenzfall (ohne Kennung, Teil B): 29,9 Sekunden nach dem Golden Goal steht die Taste noch da', () => {
+  it.fails('[App] Zusatz Grenzfall (ohne Kennung, Teil B, Befund C-GOLDEN-GOAL-RUECKNAHME): 29,9 Sekunden nach dem Golden Goal steht die Taste noch da', () => {
     expect(fortsetzenMoeglich(ansichtNach(29_900).ansicht, LAGE)).toBe(true);
   });
 
