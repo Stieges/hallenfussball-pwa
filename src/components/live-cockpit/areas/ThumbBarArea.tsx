@@ -90,7 +90,7 @@ export function ThumbBarArea(p: ThumbBarAreaProps): ReactElement | null {
       case 'wiederanpfiff': return aktion(t('leiste.wiederanpfiff'), 'match-wiederanpfiff-button', 'haupt', controls.onPauseResume, <MatchIcons.Play />);
       case 'anpfiffVerlaengerung': return aktion(t('leiste.anpfiffVerlaengerung'), 'match-anpfiff-verlaengerung-button', 'haupt', controls.onPauseResume, <MatchIcons.Play />);
       case 'entscheidung': return aktion(t('leiste.entscheidung'), 'match-tiebreak-button', 'haupt', () => { setEntscheidungOffen(true); }, <MatchIcons.Flag />, { disabled: !p.onChooseTiebreak });
-      case 'weiterNaechstes': return aktion(t('leiste.weiterNaechstes'), 'match-next-button', 'haupt', p.onWeiterNaechstes, <MatchIcons.Play />);
+      case 'weiterNaechstes': return aktion(t('leiste.weiterNaechstes'), 'match-next-button', 'haupt', p.onWeiterNaechstes, <MatchIcons.Play />, { zweizeilig: layout === 'daumen' });
       case 'rueckgaengig': {
         // Der Platz bleibt immer stehen (die Leiste springt nicht); ohne Ziel oder Engine-Weg ist der Knopf gesperrt (@FU-071)
         const taste = tastenAn ? { text: istApple(plattformName()) ? t('leiste.tasteRueckgaengigCmd') : t('leiste.tasteRueckgaengigStrg'), aria: 'Control+Z Meta+Z' } : undefined;

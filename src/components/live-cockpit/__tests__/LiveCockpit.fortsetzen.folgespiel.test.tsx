@@ -74,14 +74,14 @@ async function vonSelbstBeendetBei21(user: ReturnType<typeof userEvent.setup>): 
   await waitFor(() => expect(zustand()).toHaveTextContent('Ende'));
 }
 
-describe('@SL-075 Z. 1 Nach dem Anpfiff des nächsten Spiels desselben Felds macht Toms Gerät das Spiel nicht rückgängig', () => {
-  it('@SL-075 Z. 1 das nächste Spiel 12 auf demselben Feld ist schon angepfiffen, Spiel 11 vor 20 Sekunden beendet → kein „Spiel fortsetzen“', async () => {
+describe('@SL-075 Z. 1 Nach dem Anpfiff des nächsten Spiels desselben Felds bietet Toms Gerät „Spiel fortsetzen“ nicht an', () => {
+  it('[App] @SL-075 Z. 1 das nächste Spiel 12 auf demselben Feld ist schon angepfiffen, Spiel 11 vor 20 Sekunden beendet → kein „Spiel fortsetzen“', async () => {
     const user = userEvent.setup();
     render(<Harness turnier={SPIEL_11} folgespielAmFeld />);
     await vonSelbstBeendetBei21(user);
     zu(ABPFIFF + 20_000);
     expect(fortsetzenTaste()).toBeNull();
-    expect(screen.getByTestId('match-next-button')).toBeInTheDocument(); // „Weiter“ geht jederzeit
+    expect(screen.getByTestId('match-next-button')).toBeInTheDocument(); // „Nächstes Spiel“ geht jederzeit
     expect(reopens()).toHaveLength(0);
   });
 
@@ -116,7 +116,7 @@ describe('@SL-075 Z. 1 Nach dem Anpfiff des nächsten Spiels desselben Felds mac
     expect(reopens()).toHaveLength(0);
   });
 
-  it('Zusammenspiel „Endstand halten“: Spiel 11 steht im Endstand (30 Sekunden), das Folgespiel läuft schon → die Taste fehlt, „Weiter“ bleibt', async () => {
+  it('Zusammenspiel „Endstand halten“: Spiel 11 steht im Endstand (30 Sekunden), das Folgespiel läuft schon → die Taste fehlt, „Nächstes Spiel“ bleibt', async () => {
     const user = userEvent.setup();
     render(<Harness turnier={SPIEL_11} endstandSteht folgespielAmFeld />);
     await vonSelbstBeendetBei21(user);

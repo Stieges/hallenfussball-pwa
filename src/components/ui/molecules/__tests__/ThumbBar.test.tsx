@@ -227,4 +227,12 @@ describe('ThumbBar (Plan 3.1)', () => {
     expect(zusatz.style.fontVariantNumeric).toBe('tabular-nums');
     expect(zusatz.style.whiteSpace).toBe('nowrap');
   });
+
+  it('[Komponente] @SL-272 Entscheidung 09.12.: „Nächstes Spiel“ bricht fest an jedem Leerzeichen um (schmalste Breite des längsten Worts), ohne Angabe bleibt die Beschriftung unverändert', () => {
+    render(<ThumbBar ariaLabel="x" layout="daumen" slots={[a('Nächstes Spiel', 'bar-next', 'haupt', { zweizeilig: true }), a('Spiel fortsetzen', 'bar-cont', 'neben'), a('Mehr', 'bar-more', 'mehr')]} />);
+    const naechstes = screen.getByText('Nächstes Spiel');
+    expect(naechstes.style.maxWidth).toBe('min-content');
+    expect(naechstes.style.textAlign).toBe('center');
+    expect(screen.getByText('Spiel fortsetzen').style.maxWidth).toBe('');
+  });
 });

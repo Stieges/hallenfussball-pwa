@@ -16,7 +16,7 @@ function wert(lang: 'de' | 'en', schluessel: string): string {
   return treffer;
 }
 
-const FORTSETZEN_SCHLUESSEL = ['leiste.fortsetzen', 'leiste.fortsetzenRest', 'fortsetzenZeile.ende', 'fortsetzenZeile.taste', 'meldung.fortgesetztNachAbpfiff'];
+const FORTSETZEN_SCHLUESSEL = ['leiste.fortsetzen', 'leiste.fortsetzenRest', 'fortsetzenZeile.ende', 'fortsetzenZeile.taste', 'meldung.fortgesetztNachAbpfiff', 'fortsetzen.titel', 'fortsetzen.fortsetzen'];
 
 describe('Fortsetzen-Texte (K2, K6, K7)', () => {
   it.each(FORTSETZEN_SCHLUESSEL)('[Text] @SL-269 K2 %s enthält weder „Rückgängig“ noch „Undo“ noch „Resume“', (schluessel) => {
@@ -24,7 +24,7 @@ describe('Fortsetzen-Texte (K2, K6, K7)', () => {
     expect(wert('en', schluessel)).not.toMatch(/undo|resume/i);
   });
 
-  it.each(['leiste.fortsetzen', 'fortsetzenZeile.taste', 'meldung.fortgesetztNachAbpfiff'])('[Text] @SL-269 K2 %s sagt „fortsetz…“ (DE) und „continue…“ (EN)', (schluessel) => {
+  it.each(['leiste.fortsetzen', 'fortsetzenZeile.taste', 'meldung.fortgesetztNachAbpfiff', 'fortsetzen.titel', 'fortsetzen.fortsetzen'])('[Text] @SL-269 K2 %s sagt „fortsetz…“ (DE) und „continue…“ (EN)', (schluessel) => {
     expect(wert('de', schluessel)).toMatch(/fortgesetzt|fortsetzen/i);
     expect(wert('en', schluessel)).toMatch(/continue/i);
   });

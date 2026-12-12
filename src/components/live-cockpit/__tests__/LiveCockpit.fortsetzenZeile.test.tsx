@@ -3,8 +3,9 @@
  * Anforderung `docs/anforderungen/2026-10-02_spiel-leiten.md`: @SL-265, @SL-269, @SL-270, @SL-272, @SL-152, @SL-162; Fenster und Regel D: @SL-271, @AP-015 (Record Arbeitsplatz, Laufendes Spiel).
  * Gerüst wie LiveCockpit.fortsetzen.engine.test.tsx (Spiel 11, 2 × 6 Minuten, von selbst bei 2:1 beendet; echte Engine). Mit `zeigeFolgespiel` zeigt das Cockpit
  * „Spiel 12“, nachdem Tom „Nächstes Spiel“ getippt hat; Spiel 11 bleibt über die echte Regel (`fortsetzbaresSpielOf`) erreichbar.
- * Ebene `[App]`. Die Fälle „von Hand abgepfiffen“ prüft diese Datei mit Ende von selbst: die Taste nach einem Abpfiff von Hand bietet das Gerät erst mit PR-6 an
- * (`fortsetzenAlteRegel.ts`, Plan 3.5 Punkt 4); die Namen, die Frist und die Zeile sind für beide Enden dieselben.
+ * Ebene `[App]`. Zeilen mit „von Hand abgepfiffen“ (@SL-265 Z. 1–3, @SL-269 Z. 2–3) sind als `it.fails` mit echtem Abpfiff von Hand geschrieben: das Gerät bietet
+ * Taste und Zeile nach einem Abpfiff von Hand erst mit PR-6 an (`fortsetzenAlteRegel.ts`, Befund C-FORTSETZEN-NACH-HANDABPFIFF-FEHLT, Baupaket
+ * C-FORTSETZEN-BAUPAKET-D); sie werden mit PR-6 grün (dann `.fails` entfernen). Dieselben Zeilen mit einem Ende von selbst stehen als „Zusatz“ daneben.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
@@ -12,7 +13,7 @@ import userEvent from '@testing-library/user-event';
 import { initRealDeI18n } from '../../../test/realDeI18n';
 import { looseVs } from '../../../test/matchSlotFixtures';
 import { Harness } from './engineHarness';
-import { HARNESS_MATCH_ID, anpfiff, eintraegeImLog, warteSperre } from './engineHarnessSupport';
+import { HARNESS_MATCH_ID, anpfiff, eintraegeImLog, halte, warteSperre } from './engineHarnessSupport';
 import { T0 } from './enginePhaseFixture';
 
 vi.unmock('i18next');
@@ -39,6 +40,8 @@ const SPIEL_11 = {
 };
 /** Wanduhr: Anpfiff bei 0, Halbzeit bei 6:00, Wiederanpfiff bei 7:00, Ablauf bei 13:00 (Spielzeit 12:00). */
 const ABPFIFF = 780_000;
+/** Abpfiff von Hand bei Spielzeit 3:00 (Wanduhr 180 s, ein Abschnitt noch nicht zu Ende). */
+const ABPFIFF_HAND = 180_000;
 const zu = (ms: number): void => { vi.setSystemTime(T0 + ms); };
 const zustand = (): HTMLElement => screen.getByTestId('scoreboard-state');
 const zeile = (): HTMLElement | null => screen.queryByTestId('match-continue-row');
@@ -84,8 +87,30 @@ async function vonSelbstBeendetBei21(user: ReturnType<typeof userEvent.setup>): 
   await waitFor(() => expect(zustand()).toHaveTextContent('Ende'));
 }
 
+/** Spiel 11 mit 2:1 (Tore bei 1:00, 2:00, 2:30), bei Spielzeit 3:00 von Hand abgepfiffen (gedrückt halten, „Beenden“). */
+async function vonHandBeendetBei21(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+  await anpfiff(user);
+  await waitFor(() => expect(zustand()).toHaveTextContent('Live'));
+  zu(60_000); await tor(user, 'home', '1:0');
+  zu(120_000); await tor(user, 'away', '1:1');
+  zu(150_000); await tor(user, 'home', '2:1');
+  zu(ABPFIFF_HAND);
+  await halte(screen.getByTestId('match-finish-button'));
+  await user.click(await screen.findByRole('button', { name: 'Beenden' }));
+  await waitFor(() => expect(zustand()).toHaveTextContent('Ende'));
+}
+
 describe('@SL-265 Nach dem Abpfiff heißt die Funktion überall „Spiel fortsetzen“ und zeigt ihre Restfrist', () => {
-  it('[App] @SL-265 Z. 1 Tom sieht 10 Sekunden nach dem Abpfiff die Taste „Spiel fortsetzen“ mit „noch 20 s“ und kein „Rückgängig“ für den Abpfiff', async () => {
+  it.fails('[App] @SL-265 Z. 1 (Abpfiff von Hand; rot bis PR-6, Befund C-FORTSETZEN-NACH-HANDABPFIFF-FEHLT) Tom sieht 10 Sekunden nach dem Abpfiff die Taste „Spiel fortsetzen“ mit „noch 20 s“ und kein „Rückgängig“ für den Abpfiff', async () => {
+    const user = userEvent.setup();
+    render(<Harness turnier={SPIEL_11} />);
+    await vonHandBeendetBei21(user);
+    zu(ABPFIFF_HAND + 10_000);
+    await waitFor(() => expect(screen.getByTestId('match-continue-button-zusatz')).toHaveTextContent('noch 20 s'));
+    expect(screen.queryByRole('button', { name: /Rückgängig/ })).toBeNull();
+  });
+
+  it('Zusatz zu @SL-265 Z. 1 (Ende von selbst) Tom sieht 10 Sekunden nach dem Abpfiff die Taste „Spiel fortsetzen“ mit „noch 20 s“ und kein „Rückgängig“ für den Abpfiff', async () => {
     const user = userEvent.setup();
     render(<Harness turnier={SPIEL_11} />);
     await vonSelbstBeendetBei21(user);
@@ -96,7 +121,19 @@ describe('@SL-265 Nach dem Abpfiff heißt die Funktion überall „Spiel fortset
     expect(screen.queryByRole('button', { name: /Rückgängig/ })).toBeNull();
   });
 
-  it('[App] @SL-265 Z. 2 Tom tippt „Spiel fortsetzen“: der Dialog heißt „Spiel 11 fortsetzen“, die Taste darin „Fortsetzen“', async () => {
+  it.fails('[App] @SL-265 Z. 2 (Abpfiff von Hand; rot bis PR-6, Befund C-FORTSETZEN-NACH-HANDABPFIFF-FEHLT) Tom tippt „Spiel fortsetzen“: der Dialog heißt „Spiel 11 fortsetzen“, die Taste darin „Fortsetzen“', async () => {
+    const user = userEvent.setup();
+    render(<Harness turnier={SPIEL_11} />);
+    await vonHandBeendetBei21(user);
+    zu(ABPFIFF_HAND + 10_000);
+    await waitFor(() => expect(taste()).not.toBeNull());
+    await user.click(taste()!);
+    const dialog = await screen.findByTestId('resume-finished-dialog');
+    expect(within(dialog).getByRole('heading', { name: 'Spiel 11 fortsetzen' })).toBeInTheDocument();
+    expect(within(dialog).getByTestId('resume-apply')).toHaveTextContent('Fortsetzen');
+  });
+
+  it('Zusatz zu @SL-265 Z. 2 (Ende von selbst) Tom tippt „Spiel fortsetzen“: der Dialog heißt „Spiel 11 fortsetzen“, die Taste darin „Fortsetzen“', async () => {
     const user = userEvent.setup();
     render(<Harness turnier={SPIEL_11} />);
     await vonSelbstBeendetBei21(user);
@@ -107,7 +144,16 @@ describe('@SL-265 Nach dem Abpfiff heißt die Funktion überall „Spiel fortset
     expect(within(dialog).getByTestId('resume-apply')).toHaveTextContent('Fortsetzen');
   });
 
-  it('[App] @SL-265 Z. 3 nach „Nächstes Spiel“ steht über dem nächsten Spiel die Zeile „Spiel 11 · Ende 2:1 · Spiel 11 fortsetzen“ mit der verbleibenden Restfrist (hier 20 s)', async () => {
+  it.fails('[App] @SL-265 Z. 3 (Abpfiff von Hand; rot bis PR-6, Befund C-FORTSETZEN-NACH-HANDABPFIFF-FEHLT) nach „Nächstes Spiel“ steht über dem nächsten Spiel die Zeile „Spiel 11 · Ende 2:1 · Spiel 11 fortsetzen“ mit der verbleibenden Restfrist (hier 20 s)', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<Harness turnier={SPIEL_11} />);
+    await vonHandBeendetBei21(user);
+    zu(ABPFIFF_HAND + 10_000);
+    rerender(<Harness turnier={SPIEL_11} zeigeFolgespiel />);
+    await waitFor(() => expect(text(zeile())).toBe('Spiel 11 · Ende 2:1 Spiel 11 fortsetzen noch 20 s'));
+  });
+
+  it('Zusatz zu @SL-265 Z. 3 (Ende von selbst) nach „Nächstes Spiel“ steht über dem nächsten Spiel die Zeile „Spiel 11 · Ende 2:1 · Spiel 11 fortsetzen“ mit der verbleibenden Restfrist (hier 20 s)', async () => {
     const user = userEvent.setup();
     const { rerender } = render(<Harness turnier={SPIEL_11} />);
     await vonSelbstBeendetBei21(user);
@@ -117,12 +163,12 @@ describe('@SL-265 Nach dem Abpfiff heißt die Funktion überall „Spiel fortset
     expect(text(zeile())).toBe('Spiel 11 · Ende 2:1 Spiel 11 fortsetzen noch 20 s');
   });
 
-  it('[App] @SL-265 Z. 5 Tom als Helfer ohne Steuerrecht sieht im Endstand statt „Spiel fortsetzen“ den Hinweis „Spiel ist beendet – Korrektur über die Turnierleitung“', async () => {
+  it('[App] @SL-265 Z. 5 (Abpfiff von Hand) Tom als Helfer ohne Steuerrecht sieht im Endstand statt „Spiel fortsetzen“ den Hinweis „Spiel ist beendet – Korrektur über die Turnierleitung“', async () => {
     const user = userEvent.setup();
     const { rerender } = render(<Harness turnier={SPIEL_11} />);
-    await vonSelbstBeendetBei21(user);
+    await vonHandBeendetBei21(user);
     rerender(<Harness turnier={SPIEL_11} kannSteuern={false} />);
-    zu(ABPFIFF + 10_000);
+    zu(ABPFIFF_HAND + 10_000);
     await waitFor(() => expect(screen.getByTestId('bar-finished')).toHaveTextContent('Spiel ist beendet – Korrektur über die Turnierleitung'));
     expect(taste()).toBeNull();
     expect(zeile()).toBeNull();
@@ -165,7 +211,16 @@ describe('@SL-162 / @SL-269 „Nächstes Spiel“ lässt „Spiel fortsetzen“ 
     expect(zeile()!.compareDocumentPosition(kopf) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); // die Zeile steht über der Tafel von Spiel 12
   });
 
-  it('[App] @SL-269 Z. 2 zwölf Sekunden nach dem Abpfiff steht dieselbe Zeile mit „noch 18 s“ da', async () => {
+  it.fails('[App] @SL-269 Z. 2 (Abpfiff von Hand; rot bis PR-6, Befund C-FORTSETZEN-NACH-HANDABPFIFF-FEHLT) zwölf Sekunden nach dem Abpfiff steht über Spiel 12 dieselbe Zeile mit „noch 18 s“', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<Harness turnier={SPIEL_11} />);
+    await vonHandBeendetBei21(user);
+    zu(ABPFIFF_HAND + 12_000);
+    rerender(<Harness turnier={SPIEL_11} zeigeFolgespiel />);
+    await waitFor(() => expect(text(zeile())).toBe('Spiel 11 · Ende 2:1 Spiel 11 fortsetzen noch 18 s'));
+  });
+
+  it('Zusatz zu @SL-269 Z. 2 (Ende von selbst) zwölf Sekunden nach dem Abpfiff steht dieselbe Zeile mit „noch 18 s“ da', async () => {
     const user = userEvent.setup();
     const { rerender } = render(<Harness turnier={SPIEL_11} />);
     await vonSelbstBeendetBei21(user);
@@ -174,7 +229,16 @@ describe('@SL-162 / @SL-269 „Nächstes Spiel“ lässt „Spiel fortsetzen“ 
     await waitFor(() => expect(text(zeile())).toBe('Spiel 11 · Ende 2:1 Spiel 11 fortsetzen noch 18 s'));
   });
 
-  it('[App] @SL-269 Z. 3 Olli sieht dieselbe Zeile mit „noch 18 s“ (Teil 1); die zusätzliche Zeile „Zuletzt: Spiel 11 · 2:1 · Korrigieren“ ist im Code nicht gebaut (Arbeitsplatz-Paket, Plan 2.8)', async () => {
+  it.fails('[App] @SL-269 Z. 3 Teil 1 (Abpfiff von Hand; rot bis PR-6, Befund C-FORTSETZEN-NACH-HANDABPFIFF-FEHLT) Olli sieht dieselbe Zeile mit „noch 18 s“', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<Harness turnier={SPIEL_11} istLeitung />);
+    await vonHandBeendetBei21(user);
+    zu(ABPFIFF_HAND + 12_000);
+    rerender(<Harness turnier={SPIEL_11} istLeitung zeigeFolgespiel />);
+    await waitFor(() => expect(text(zeile())).toBe('Spiel 11 · Ende 2:1 Spiel 11 fortsetzen noch 18 s'));
+  });
+
+  it('Zusatz zu @SL-269 Z. 3 Teil 1 (Ende von selbst) Olli sieht dieselbe Zeile mit „noch 18 s“', async () => {
     const user = userEvent.setup();
     const { rerender } = render(<Harness turnier={SPIEL_11} istLeitung />);
     await vonSelbstBeendetBei21(user);
@@ -182,13 +246,13 @@ describe('@SL-162 / @SL-269 „Nächstes Spiel“ lässt „Spiel fortsetzen“ 
     rerender(<Harness turnier={SPIEL_11} istLeitung zeigeFolgespiel />);
     await waitFor(() => expect(text(zeile())).toBe('Spiel 11 · Ende 2:1 Spiel 11 fortsetzen noch 18 s'));
   });
-  it.todo('[App] @SL-269 Z. 3 Teil 2: Olli sieht zusätzlich „Zuletzt: Spiel 11 · 2:1 · Korrigieren“, Tom nicht – nicht gebaut (Plan 2.8, teilweise)');
+  it.todo('[App] @SL-269 Z. 3 Teil 2: Olli sieht zusätzlich „Zuletzt: Spiel 11 · 2:1 · Korrigieren“, Tom nicht – nicht gebaut, Befund C-ANZEIGE-ZULETZT-SPIEL-FEHLT (Bead hf-bm3; Plan 2.8, teilweise)');
 
-  it('[App] @SL-269 Z. 4 Tom als Helfer ohne Steuerrecht: über Spiel 12 steht keine Zeile „Spiel fortsetzen“, sondern „Spiel ist beendet – Korrektur über die Turnierleitung“', async () => {
+  it('[App] @SL-269 Z. 4 (Abpfiff von Hand) Tom als Helfer ohne Steuerrecht: über Spiel 12 steht keine Zeile „Spiel fortsetzen“, sondern „Spiel ist beendet – Korrektur über die Turnierleitung“', async () => {
     const user = userEvent.setup();
     const { rerender } = render(<Harness turnier={SPIEL_11} />);
-    await vonSelbstBeendetBei21(user);
-    zu(ABPFIFF + 12_000);
+    await vonHandBeendetBei21(user);
+    zu(ABPFIFF_HAND + 12_000);
     rerender(<Harness turnier={SPIEL_11} kannSteuern={false} zeigeFolgespiel />);
     const hinweis = await screen.findByTestId('match-continue-row-turnierleitung');
     expect(hinweis).toHaveTextContent('Spiel ist beendet – Korrektur über die Turnierleitung');

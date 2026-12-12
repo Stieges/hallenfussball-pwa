@@ -1,10 +1,10 @@
 /**
  * ManagementTab – B-10a (C-COCKPIT-ENDSTAND-NACH-AUTOENDE): Nach dem Abpfiff von selbst zeigt das Cockpit das abgepfiffene
- * Spiel mit dem Endstand (@SL-073, @SL-152), das nächste Spiel steht darunter, und „Weiter“ wechselt sofort (@SL-162);
+ * Spiel mit dem Endstand (@SL-073, @SL-152), das nächste Spiel steht darunter, und „Nächstes Spiel“ wechselt sofort (@SL-162);
  * nach den 30 Sekunden zeigt es von selbst das nächste (@SL-049).
  *
  * Der Kopf (Mocks, Turnier, Plan) stammt aus ManagementTab.ladenNachAbpfiff.test.tsx. Das Cockpit ist ein Stub, der
- * liest, was ManagementTab ihm gibt: gezeigtes Spiel, nächstes Spiel, „Weiter“.
+ * liest, was ManagementTab ihm gibt: gezeigtes Spiel, nächstes Spiel, „Nächstes Spiel“.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
@@ -42,7 +42,7 @@ vi.mock('../../../components/live-cockpit', () => ({
   LiveCockpit: (props: { currentMatch?: { id: string } | null; upcomingMatches?: { id: string }[]; onLoadNextMatch?: () => void; istLeitung?: boolean; onKorrigieren?: (matchId: string) => void; endstandSteht?: boolean; folgespielAmFeld?: boolean; fortsetzbar?: { matchId: string; weg: string | null } | null; onFortgesetzt?: (matchId: string) => void }) => (
     <div data-testid="cockpit-stub" data-zeigt={props.currentMatch?.id ?? ''} data-naechstes={props.upcomingMatches?.[0]?.id ?? ''} data-leitung={String(props.istLeitung ?? false)} data-korrigieren={String(props.onKorrigieren !== undefined)} data-endstand-steht={String(props.endstandSteht)} data-folgespiel={String(props.folgespielAmFeld)} data-fortsetzbar={props.fortsetzbar?.matchId ?? ''} data-fortsetzbar-weg={props.fortsetzbar?.weg ?? ''}>
       <button type="button" data-testid="fortgesetzt" onClick={() => { props.onFortgesetzt?.(props.fortsetzbar?.matchId ?? ''); }}>Fortgesetzt</button>
-      <button type="button" data-testid="weiter" onClick={() => { props.onLoadNextMatch?.(); }}>Weiter</button>
+      <button type="button" data-testid="weiter" onClick={() => { props.onLoadNextMatch?.(); }}>Nächstes Spiel</button>
       <button type="button" data-testid="korrigieren" onClick={() => { props.onKorrigieren?.(props.currentMatch?.id ?? ''); }}>Korrigieren</button>
     </div>
   ),
@@ -166,7 +166,7 @@ describe('ManagementTab – Endstand nach dem Abpfiff von selbst (B-10a)', () =>
     expect(naechstes()).toBe('m12');
   });
 
-  it('@SL-162 „Weiter“ wechselt sofort zu Spiel 12', () => {
+  it('@SL-162 „Nächstes Spiel“ wechselt sofort zu Spiel 12', () => {
     zeige(5_000);
     act(() => { fireEvent.click(screen.getByTestId('weiter')); });
     expect(zeigt()).toBe('m12');
@@ -178,8 +178,8 @@ describe('ManagementTab – Endstand nach dem Abpfiff von selbst (B-10a)', () =>
     expect(endstandSteht()).toBe('true');
   });
 
-  // Entscheidung B (09.12.): „Nächstes Spiel“ beendet das Fenster nicht – ersetzt den Test „nach Weiter steht der Endstand nicht mehr“ (PR-4)
-  it('[App] @SL-162 @SL-075 Z. 1 nach „Nächstes Spiel“ und erneutem Öffnen von Spiel 11 innerhalb der 30 Sekunden steht der Endstand weiter (Fortsetzen bleibt möglich)', () => {
+  // Entscheidung B (Product Owner 06.12.): „Nächstes Spiel“ beendet das Fenster nicht – dieser Test ersetzt den bisherigen „nach Weiter steht der Endstand nicht mehr“ (PR-4)
+  it('[App] ersetzt wegen Entscheidung B (06.12.), @SL-162 / @SL-075: nach „Nächstes Spiel“ und erneutem Öffnen von Spiel 11 innerhalb der 30 Sekunden steht der Endstand weiter (Fortsetzen bleibt möglich; früher: nicht mehr)', () => {
     const { rerender } = zeige(5_000);
     act(() => { fireEvent.click(screen.getByTestId('weiter')); });
     expect(zeigt()).toBe('m12');
@@ -192,7 +192,7 @@ describe('ManagementTab – Endstand nach dem Abpfiff von selbst (B-10a)', () =>
     expect(endstandSteht()).toBe('true');
   });
 
-  it('[App] @SL-269 Z. 1 / @SL-162 nach „Nächstes Spiel“ (Spiel 12 gezeigt) bekommt das Cockpit Spiel 11 als fortsetzbar, mit Weg direkt (keine Turnierleitung nötig)', () => {
+  it('[App] Zusatz Verdrahtung zu @SL-269 Z. 1 / @SL-162 Z. 1: nach „Nächstes Spiel“ (Spiel 12 gezeigt) bekommt das Cockpit Spiel 11 als fortsetzbar, mit Weg direkt (keine Turnierleitung nötig)', () => {
     zeige(5_000);
     act(() => { fireEvent.click(screen.getByTestId('weiter')); });
     expect(zeigt()).toBe('m12');
@@ -200,49 +200,66 @@ describe('ManagementTab – Endstand nach dem Abpfiff von selbst (B-10a)', () =>
     expect(fortsetzbarWeg()).toBe('');
   });
 
-  it('[App] @AP-015 Z. 6 31 Sekunden nach dem Abpfiff gibt es kein fortsetzbares Spiel mehr', () => {
+  it('[App] @AP-015 Z. 6 / @SL-075 Z. 2 31 Sekunden nach dem Abpfiff gibt es kein fortsetzbares Spiel mehr', () => {
     zeige(31_000);
     expect(fortsetzbar()).toBe('');
   });
 
-  it('[App] @AP-015 Z. 6 Gegenbeispiel: nach 25 s noch fortsetzbar, nach Ablauf der 30 s (Zeitgeber) nicht mehr', () => {
-    zeige(25_000);
+  it('[App] @SL-271 Z. 1 Spiel 11 vor 5 Sekunden beendet, „Nächstes Spiel“ getippt, 30 Sekunden seit dem Abpfiff vergangen und niemand tippt: das Cockpit bekommt kein fortsetzbares Spiel mehr (Zeitgeber), Spiel 12 bleibt gezeigt', () => {
+    zeige(5_000);
+    act(() => { fireEvent.click(screen.getByTestId('weiter')); });
     expect(fortsetzbar()).toBe('m11');
-    act(() => { vi.advanceTimersByTime(5_500); });
+    act(() => { vi.advanceTimersByTime(25_500); });
     expect(fortsetzbar()).toBe('');
+    expect(zeigt()).toBe('m12');
   });
 
-  it('[App] @AP-015 Z. 10 / @SL-271 Z. 1 20 Sekunden nach dem Abpfiff, „Nächstes Spiel“ schon getippt: Spiel 11 bleibt fortsetzbar', () => {
+  it('[App] @AP-015 Z. 10 20 Sekunden nach dem Abpfiff von Spiel 11 und „Nächstes Spiel“ schon getippt: Spiel 11 bleibt fortsetzbar (Zeile über Spiel 12)', () => {
     zeige(20_000);
     act(() => { fireEvent.click(screen.getByTestId('weiter')); });
     expect(fortsetzbar()).toBe('m11');
   });
 
-  it('[App] @AP-015 Z. 9 Spiel 12 desselben Felds wurde nach Spiel 11 angepfiffen: Spiel 11 ist nicht mehr fortsetzbar', () => {
+  it('[App] @AP-015 Z. 7 / @SL-075 Z. 1 Spiel 12 desselben Felds wurde nach Spiel 11 angepfiffen: Spiel 11 ist nicht fortsetzbar', () => {
     mockLiveMatches = new Map(mockLiveMatches).set('m12', { id: 'm12', status: 'RUNNING' } as unknown as LiveMatch);
     zeige(5_000, 'm11', { engineSpiele: { m12: { status: 'running', accepted: { s1: { id: 's1', type: 'MATCH_START', at: Date.now() - 1_000 } } } } });
     expect(fortsetzbar()).toBe('');
   });
 
-  it('[App] @AP-015 Z. 9 Gegenbeispiel: auf Feld 2 läuft ein Spiel, Spiel 11 (Feld 1) bleibt fortsetzbar', () => {
+  it('[App] @SL-271 Z. 2 Tom pfeift 20 Sekunden nach dem Abpfiff, nachdem er „Nächstes Spiel“ getippt hat, Spiel 12 an: die Zeile (Spiel 11 fortsetzbar) ist sofort weg', () => {
+    const { rerender } = zeige(20_000, 'm11');
+    act(() => { fireEvent.click(screen.getByTestId('weiter')); });
+    expect(fortsetzbar()).toBe('m11');
+    mockLiveMatches = new Map(mockLiveMatches).set('m12', { id: 'm12', status: 'RUNNING' } as unknown as LiveMatch);
+    const anpfiff = { status: 'running', accepted: { s1: { id: 's1', type: 'MATCH_START', at: Date.now() } } };
+    const kontext = engineKontext(20_000, { m12: anpfiff });
+    rerender(
+      <MatchEngineContext.Provider value={kontext}>
+        <ManagementTab tournament={tournament} schedule={schedule} onTournamentUpdate={vi.fn()} onLocalTournamentUpdate={vi.fn()} initialMatchId="m11" />
+      </MatchEngineContext.Provider>,
+    );
+    expect(fortsetzbar()).toBe('');
+  });
+
+  it('[App] @SL-271 Z. 3 / @AP-015 Z. 9 auf Feld 2 wird 20 Sekunden nach dem Abpfiff Spiel 22 angepfiffen: Spiel 11 (Feld 1) bleibt fortsetzbar, das Fenster gehört zum Feld', () => {
     mockLiveMatches = new Map(mockLiveMatches).set('m22', { id: 'm22', status: 'RUNNING' } as unknown as LiveMatch);
-    zeige(5_000, 'm11', { plan: planMitFeld2, engineSpiele: { m22: { status: 'running', accepted: { s1: { id: 's1', type: 'MATCH_START', at: Date.now() - 1_000 } } } } });
+    zeige(20_000, 'm11', { plan: planMitFeld2, engineSpiele: { m22: { status: 'running', accepted: { s1: { id: 's1', type: 'MATCH_START', at: Date.now() - 1_000 } } } } });
     expect(fortsetzbar()).toBe('m11');
   });
 
-  it('[App] @AP-015 Z. 11 / @EK-061 die Turnierleitung hat das Ergebnis nach dem Abpfiff korrigiert: Spiel 11 ist nicht mehr fortsetzbar', () => {
+  it('[App] @SL-271 Z. 4 / @AP-015 Z. 11 / @EK-061 / @SL-075 Z. 4 Olli korrigiert Spiel 11 nach 3 Sekunden auf 2:2: Spiel 11 ist nicht mehr fortsetzbar (die Zeile ist weg)', () => {
     zeige(10_000, 'm11', { korrekturNach: 3_000 });
     expect(fortsetzbar()).toBe('');
   });
 
-  it('[App] @SL-269 Z. 4 / @SL-265 Z. 5 ein Helfer ohne Steuerrecht bekommt statt der Taste den Weg „Turnierleitung“', () => {
+  it('[App] Zusatz Verdrahtung zu @SL-269 Z. 4 / @SL-265 Z. 5; @AP-015 Z. 5 / @SL-075 Z. 3: ein Helfer ohne Steuerrecht bekommt statt der Taste den Weg „Turnierleitung“', () => {
     rechte.aktiv = new Set();
     zeige(5_000);
     expect(fortsetzbar()).toBe('m11');
     expect(fortsetzbarWeg()).toBe('turnierleitung');
   });
 
-  it('[App] @SL-271 Z. 1 nach dem erfolgreichen Fortsetzen wechselt das Cockpit auf Spiel 11 und es gibt kein fortsetzbares Spiel mehr', () => {
+  it('[App] @SL-271 Z. 5 Tom setzt Spiel 11 über die Zeile fort: das Cockpit wechselt zurück auf Spiel 11 (dass die Zeile weg ist und Spiel 11 läuft, prüft @SL-270 in LiveCockpit.fortsetzenZeile)', () => {
     zeige(5_000);
     act(() => { fireEvent.click(screen.getByTestId('weiter')); });
     expect(zeigt()).toBe('m12');

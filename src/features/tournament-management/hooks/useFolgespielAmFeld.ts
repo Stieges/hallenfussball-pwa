@@ -1,5 +1,5 @@
 /**
- * useFolgespielAmFeld (@SL-075 Z. 1, @SL-263, @AP-015): Steht auf dem Feld ein SPÄTER angepfiffenes anderes Spiel als das gezeigte (Regel D)?
+ * Folgespiel am Feld, rein (Datei `useFolgespielAmFeld`; den Hook gleichen Namens gibt es nicht mehr, `useEndstandFortsetzen` und `useFieldMatchSelection` rufen die reinen Funktionen) (@SL-075 Z. 1, @SL-263, @AP-015): Steht auf dem Feld ein SPÄTER angepfiffenes anderes Spiel als das gezeigte (Regel D)?
  * Dann bietet das Cockpit „Spiel fortsetzen“ nicht mehr an; ein früher angepfiffenes, noch laufendes („hängendes“) Spiel sperrt nicht.
  * Die Regel selbst steht rein in `folgespielAmFeld` (live-cockpit/model/fortsetzen.ts); hier nur, was dieses Gerät über die Spiele des
  * Felds weiß: laufend oder pausiert aus der Engine-Sicht (`liveMatches`) oder dem gespeicherten Spielstatus des Turniers, den Anpfiff
@@ -13,7 +13,6 @@ import type { LiveMatch } from '../../../components/live-cockpit/types';
 import { folgespielAmFeld, type FeldSpiel } from '../../../components/live-cockpit/model/fortsetzen';
 import { laeuftOderRuht } from '../../../core/models/feldAnpfiff';
 import type { MatchState } from '../../../core/match/types';
-import { useMatchEngineContextOptional } from '../../match-engine/useMatchEngineContext';
 
 /** Zeit des jüngsten nicht zurückgenommenen Anpfiffs (`MATCH_START`) im Engine-Zustand; `null`, wenn das Spiel nie angepfiffen wurde. */
 export function anpfiffOf(state: Pick<MatchState, 'accepted' | 'retracted'> | undefined): number | null {
@@ -66,14 +65,4 @@ export function folgespielAmFeldOf(
   const spiele = feldSpieleOf(fieldMatches, liveMatches, engine, turnierSpiele);
   const dieses = spiele.find((s) => s.id === gezeigteId);
   return dieses === undefined ? false : folgespielAmFeld(dieses, spiele);
-}
-
-export function useFolgespielAmFeld(
-  gezeigteId: string | null,
-  fieldMatches: readonly ScheduledMatch[],
-  liveMatches: ReadonlyMap<string, LiveMatch>,
-  turnierSpiele: readonly { id: string; matchStatus?: string; actualStart?: string }[],
-): boolean {
-  const engine = useMatchEngineContextOptional()?.engine ?? null;
-  return folgespielAmFeldOf(gezeigteId, fieldMatches, liveMatches, engine, turnierSpiele);
 }
