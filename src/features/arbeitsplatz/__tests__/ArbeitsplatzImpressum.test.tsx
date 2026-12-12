@@ -4,7 +4,7 @@
  * `src/screens/__tests__/ArbeitsplatzScreen.impressum.test.tsx` (Seite mit echtem Rahmen der App).
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import type { ReactElement } from 'react';
@@ -53,9 +53,7 @@ describe('@AB-074 Impressum und Datenschutz sind im Arbeitsplatz erreichbar [UI]
     expect(within(leiste).getByTestId('phasenleiste').compareDocumentPosition(impressum) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await userEvent.click(impressum);
     expect(screen.getByTestId('ort')).toHaveTextContent('/impressum');
-  });
-
-  it('@AB-074 Zeile 1 [UI] „Datenschutz“ öffnet mit einem Klick die Datenschutzerklärung', async () => {
+    cleanup();
     zeige({ links: true, rechts: true });
     await userEvent.click(screen.getByTestId('arbeitsplatz-datenschutz-link'));
     expect(screen.getByTestId('ort')).toHaveTextContent('/datenschutz');

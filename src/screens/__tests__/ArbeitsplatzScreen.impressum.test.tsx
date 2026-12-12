@@ -3,8 +3,8 @@
  * (docs/anforderungen/2026-12-03_arbeitsplatz-aufbau-und-wege.md): Zeile 3 (Laden, Fuß springt nicht) und Zeile 4 (im Cockpit keine Fußzeile).
  * Lader, Zugang, Spiel und Tafel sind ersetzt; Seite, Ansicht, Laptop-Aufbau, Rahmen und Fußzeile sind echt.
  */
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { createMockTournament } from '../../test/factories';
 import { initRealDeI18n } from '../../test/realDeI18n';
@@ -43,7 +43,8 @@ function oeffne(turnier: boolean, lade: boolean): ReturnType<typeof render> {
 }
 
 beforeAll(async () => { await initRealDeI18n(); });
-beforeEach(() => { zustand.turnier = null; zustand.lade = false; });
+beforeEach(() => { zustand.turnier = null; zustand.lade = false; vi.mocked(window.localStorage.getItem).mockImplementation(() => null); });
+afterEach(() => { vi.restoreAllMocks(); });
 
 const paar = (): string[] => [screen.queryAllByTestId('arbeitsplatz-impressum-link').length, screen.queryAllByTestId('arbeitsplatz-datenschutz-link').length].map(String);
 
@@ -61,6 +62,16 @@ describe('@AB-074 Impressum und Datenschutz stehen beim Laden und danach am selb
     expect(paar()).toEqual(['1', '1']);
     expect(screen.queryByTestId('footer-impressum-link')).toBeNull();
     expect(within(screen.getByTestId('arbeitsplatz-links')).getByTestId('arbeitsplatz-impressum-link')).toBeInTheDocument();
+    cleanup();
+    // das Gerät hat „links eingeklappt“ gemerkt: beim Laden gilt dieser Zustand, nicht der Start nach Fenstergröße (offen); danach derselbe
+    vi.mocked(window.localStorage.getItem).mockImplementation((k) => (k === 'hallenfussball:arbeitsplatz:seitenleisten' ? '{"links":false,"rechts":false}' : null));
+    oeffne(false, true);
+    expect(screen.getByTestId('arbeitsplatz-fuss-spalte')).toHaveAttribute('data-offen', 'false');
+    expect(screen.getByTestId('schmal-recht-impressum')).toBeInTheDocument();
+    cleanup();
+    oeffne(true, false);
+    expect(screen.getByTestId('arbeitsplatz-links')).toHaveAttribute('data-offen', 'false');
+    expect(screen.getByTestId('schmal-recht-impressum')).toBeInTheDocument();
   });
 
   it('@AB-074 Zeile 4 [UI] im Arbeitsplatz mit laufendem Spiel im Cockpit steht keine Fußzeile der App (kein „©“, keine zweiten Links); die Links der Seitenleiste bleiben', () => {

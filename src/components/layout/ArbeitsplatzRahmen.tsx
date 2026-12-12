@@ -53,6 +53,8 @@ const OFFEN_RECHTS_KLASSEN = 'w-(--sizing-arbeitsplatz-rechts-offen)';
 const SPALTE = 'flex shrink-0 flex-col gap-sm overflow-y-auto rounded-lg bg-surface p-sm';
 // links scrollt nur der Inhalt, der Fuß (Impressum, Datenschutz) bleibt unten im Bild (@AB-074)
 const SPALTE_LINKS = 'flex shrink-0 flex-col gap-sm overflow-hidden rounded-lg bg-surface p-sm';
+// eingeklappt: der Innenabstand liegt am Blätterbereich, damit dessen Rand den Fokusring der Symbole nicht abschneidet (@AB-010)
+const SPALTE_LINKS_ZU = 'flex shrink-0 flex-col items-center gap-sm overflow-hidden rounded-lg bg-surface py-sm';
 const LINKS_ID = 'arbeitsplatz-links-bereich';
 const RECHTS_ID = 'arbeitsplatz-rechts-bereich';
 
@@ -62,26 +64,30 @@ export function ArbeitsplatzRahmen({
   rechts, rechtsSchmal, rechtsOffen = true, onRechtsUmklappen,
   linksName, mitteName, rechtsName,
 }: ArbeitsplatzRahmenProps): ReactElement {
+  const spaltenKlassen = linksOffen ? `${SPALTE_LINKS} ${OFFEN_LINKS_KLASSEN}` : SPALTE_LINKS_ZU;
   const fussBlock = fuss === undefined ? null : (
-    <div data-testid="arbeitsplatz-fuss" className="shrink-0">{linksOffen ? fuss : fussSchmal}</div>
+    <>
+      <div data-testid="arbeitsplatz-fuss-trenner" aria-hidden="true" className="shrink-0 border-w-thin border-transparent border-t-border" />
+      <div data-testid="arbeitsplatz-fuss" className="shrink-0">{linksOffen ? fuss : fussSchmal}</div>
+    </>
   );
   return (
     <div data-testid="arbeitsplatz-rahmen" className="flex grow gap-md overflow-hidden bg-background p-md text-text-primary">
       {links === undefined && fuss === undefined ? null : (
         // Ohne Phasenleiste (Laden, Hinweise) steht nur der Fuß in der Spalte; sie ist dann keine Navigation (kein Name „Phasen“)
         links === undefined ? (
-          <div data-testid="arbeitsplatz-fuss-spalte" data-offen={linksOffen} className={`${SPALTE_LINKS} ${linksOffen ? OFFEN_LINKS_KLASSEN : 'items-center'}`}>
+          <div data-testid="arbeitsplatz-fuss-spalte" data-offen={linksOffen} className={linksOffen ? spaltenKlassen : `${spaltenKlassen} px-sm`}>
             <div className="grow" />
             {fussBlock}
           </div>
         ) : (
-          <nav id={LINKS_ID} aria-label={linksName} data-testid="arbeitsplatz-links" data-offen={linksOffen} className={`${SPALTE_LINKS} ${linksOffen ? OFFEN_LINKS_KLASSEN : 'items-center'}`}>
+          <nav id={LINKS_ID} aria-label={linksName} data-testid="arbeitsplatz-links" data-offen={linksOffen} className={spaltenKlassen}>
             {onLinksUmklappen === undefined ? null : (
               <div className={linksOffen ? 'flex justify-end' : 'flex'}>
                 <Aufklapper offen={linksOffen} seite="links" name={linksName} steuert={LINKS_ID} onUmklappen={onLinksUmklappen} testId="arbeitsplatz-links-aufklapper" />
               </div>
             )}
-            <div className={`grow overflow-y-auto ${linksOffen ? '' : 'flex flex-col items-center'}`}>
+            <div data-testid="arbeitsplatz-links-blaettern" className={`grow overflow-y-auto ${linksOffen ? '' : 'flex flex-col items-center p-sm'}`}>
               {linksOffen ? <div className="p-sm">{links}</div> : linksSchmal}
             </div>
             {fussBlock}

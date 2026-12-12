@@ -21,6 +21,7 @@ import { ArbeitsplatzAnsicht } from '../features/arbeitsplatz/ArbeitsplatzAnsich
 import { heutigeAnsichtPfad } from '../features/arbeitsplatz/model/phasen';
 import { useLadeDauer } from '../features/arbeitsplatz/hooks/useLadeDauer';
 import { useFenstermasse } from '../features/arbeitsplatz/hooks/useFenstermasse';
+import { useSeitenleistenZustand } from '../features/arbeitsplatz/hooks/useSeitenleistenZustand';
 import { aufbauFuer } from '../features/arbeitsplatz/model/aufbauFuer';
 import { RechtstexteOffen, RechtstexteSchmal } from '../features/arbeitsplatz/ArbeitsplatzRechtstexte';
 import { useAnnounceCockpitFrame } from '../components/live-cockpit/frame/cockpitFrame';
@@ -62,7 +63,9 @@ export function ArbeitsplatzScreen({ tournamentId }: ArbeitsplatzScreenProps): R
   const { aufbau, start } = aufbauFuer(useFenstermasse());
   const laptop = aufbau === 'laptop';
   useAnnounceCockpitFrame(laptop);
-  const rechtstexte = laptop ? { fuss: <RechtstexteOffen />, fussSchmal: <RechtstexteSchmal />, linksOffen: start.links } : {};
+  // beim Laden gilt, was das Gerät gemerkt hat (@AB-012), wie in der Ansicht; sonst springt der Fuß beim Erscheinen (Breite der Spalte)
+  const { zustand: leisten } = useSeitenleistenZustand(start);
+  const rechtstexte = laptop ? { fuss: <RechtstexteOffen />, fussSchmal: <RechtstexteSchmal />, linksOffen: leisten.links } : {};
   const rahmen = (inhalt: ReactElement): ReactElement => (
     <ArbeitsplatzRahmen linksName={t('rahmen.phasen')} mitteName={t('rahmen.mitte')} mitte={inhalt} {...rechtstexte} />
   );

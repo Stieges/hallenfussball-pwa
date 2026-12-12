@@ -14,18 +14,18 @@ interface LegalLinksProps {
   testIdPrefix: string;
   /** Öffnet die Seite (der Aufrufer navigiert, URL-ROUTING: nie selbst setScreen) */
   onOpen: (path: LegalPath) => void;
-  /** Untereinander, linksbündig, ohne Trennpunkt (schmale Seitenleiste des Arbeitsplatzes, @AB-074). Vorgabe: nebeneinander, mittig. */
-  senkrecht?: boolean;
+  /** Linksbündig, ohne Trennpunkt (Seitenleiste des Arbeitsplatzes, @AB-074). Vorgabe: mittig, mit Trennpunkt. */
+  linksbuendig?: boolean;
 }
 
-export function LegalLinks({ testIdPrefix, onOpen, senkrecht = false }: LegalLinksProps) {
+export function LegalLinks({ testIdPrefix, onOpen, linksbuendig = false }: LegalLinksProps) {
   const isMobile = useIsMobile();
   const { t } = useTranslation('common');
 
   const containerStyle: CSSProperties = {
     display: 'flex',
     flexWrap: 'wrap',
-    ...(senkrecht ? { flexDirection: 'column', alignItems: 'flex-start' } : { justifyContent: 'center' }),
+    ...(linksbuendig ? { justifyContent: 'flex-start' } : { justifyContent: 'center' }),
     gap: isMobile ? cssVars.spacing.sm : cssVars.spacing.md,
   };
 
@@ -58,7 +58,7 @@ export function LegalLinks({ testIdPrefix, onOpen, senkrecht = false }: LegalLin
       >
         {t('footer.impressum')}
       </a>
-      {!isMobile && !senkrecht && <span style={separatorStyle}>•</span>}
+      {!isMobile && !linksbuendig && <span style={separatorStyle}>•</span>}
       <a
         href="#/datenschutz"
         style={linkStyle}

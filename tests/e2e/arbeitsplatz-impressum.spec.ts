@@ -77,6 +77,51 @@ test('@AB-074 Zeile 3 [E2E] das Gerät lädt noch: „Impressum“ und „Datens
   expect(nachher?.y).toBe(vorher?.y);
   expect(datenschutzNachher?.y).toBe(datenschutzVorher?.y);
   expect(page.url()).toContain('/turniertag');
+  // zweiter Durchgang: das Gerät hat „links eingeklappt“ gemerkt; der Fuß steht beim Laden schon dort, wo er danach steht (Lage und Breite)
+  const seite2 = await page.context().newPage();
+  await seite2.setViewportSize({ width: 1440, height: 900 });
+  await seite2.addInitScript(() => { window.localStorage.setItem('hallenfussball:arbeitsplatz:seitenleisten', '{"links":false,"rechts":false}'); });
+  const anhalt2 = await ladenAnhalten(seite2);
+  await seite2.goto(URL_SEITE);
+  await expect(seite2.getByTestId('arbeitsplatz-laedt-turnier')).toHaveAttribute('aria-busy', 'true');
+  const fussVorher = await seite2.getByTestId('arbeitsplatz-fuss').boundingBox();
+  await anhalt2.freigeben();
+  await expect(seite2.getByTestId('scoreboard')).toBeVisible();
+  await expect(seite2.getByTestId('arbeitsplatz-links')).toHaveAttribute('data-offen', 'false');
+  const fussNachher = await seite2.getByTestId('arbeitsplatz-fuss').boundingBox();
+  expect(fussNachher).toEqual(fussVorher);
+  const spalteNachher = await seite2.getByTestId('arbeitsplatz-links').boundingBox();
+  expect(spalteNachher?.width).toBeLessThan(100);
+});
+
+test('Zusatz (ohne Kennung) [E2E] zu @AB-001 und @AB-074: Laptop 1440 × 900, der Kopf aller drei Phasen steht ohne Blättern im Bild, der Fuß steht unter einer Trennlinie', async ({ page }) => {
+  await oeffne(page);
+  for (const phase of ['vorbereiten', 'turniertag', 'abschluss']) {
+    const kopf = await page.getByTestId(`phase-${phase}`).boundingBox();
+    const fuss = await page.getByTestId('arbeitsplatz-fuss').boundingBox();
+    // der Kopf der Phase (erste Zeile) steht über dem Fuß; die Punkte der letzten Phase blättern in der Leiste
+    expect((kopf?.y ?? 0) + 20).toBeLessThanOrEqual(fuss?.y ?? 0);
+  }
+  const abschluss = page.getByTestId('phase-abschluss');
+  const mitte = await abschluss.evaluate((el) => { const r = el.getBoundingClientRect(); const t = document.elementFromPoint(r.x + 10, r.y + 10); return el.contains(t); });
+  expect(mitte).toBe(true);
+  await expect(page.getByTestId('arbeitsplatz-fuss-trenner')).toBeVisible();
+});
+
+test('Zusatz (ohne Kennung) [E2E] zu @AB-010 und @AB-074: eingeklappt, Tastaturfokus auf den Symbolen: der Fokusring wird nicht abgeschnitten', async ({ page }) => {
+  await oeffne(page);
+  await page.getByTestId('arbeitsplatz-links-aufklapper').click();
+  await expect(page.getByTestId('arbeitsplatz-links')).toHaveAttribute('data-offen', 'false');
+  const ring = 4; // 2 px Ring plus 2 px Abstand (global.css)
+  for (const id of ['schmal-punkt-vorbereiten', 'schmal-recht-datenschutz']) {
+    await page.getByTestId(id).focus();
+    const [symbol, blaettern] = await Promise.all([page.getByTestId(id).boundingBox(), page.getByTestId('arbeitsplatz-links-blaettern').boundingBox()]);
+    expect((symbol?.x ?? 0) - ring).toBeGreaterThanOrEqual(blaettern?.x ?? 0);
+    expect((symbol?.x ?? 0) + (symbol?.width ?? 0) + ring).toBeLessThanOrEqual((blaettern?.x ?? 0) + (blaettern?.width ?? 0));
+  }
+  const erstes = await page.getByTestId('schmal-punkt-vorbereiten').boundingBox();
+  const bl = await page.getByTestId('arbeitsplatz-links-blaettern').boundingBox();
+  expect((erstes?.y ?? 0) - ring).toBeGreaterThanOrEqual(bl?.y ?? 0);
 });
 
 test('@AB-074 Zeile 4 [E2E] im Arbeitsplatz mit laufendem Spiel im Cockpit steht keine Fußzeile der App; nur die Links der Seitenleiste', async ({ page }) => {
