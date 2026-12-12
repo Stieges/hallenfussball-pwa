@@ -118,34 +118,6 @@ describe('@AB-046 Beim Laden steht der Aufbau da, und es erscheinen keine falsch
   it('@AB-046 Zeile 2 [UI] das Gerät kennt das Turnier nicht, die Daten kommen gleich: der Aufbau mit Platzhaltern an Stand, Uhr und Namen, nie „0 : 0“ oder „00:00“; die Phasenleiste erscheint erst, wenn die Rolle feststeht', () => {
     // Rolle noch unbekannt: Platzhalter-Aufbau, keine Phasenleiste (auch keine leere), nie „kein Recht“
     oeffne('laedt', false, true);
-    expect(zugangAufruf).toHaveBeenLastCalledWith('t1', undefined, false);
-  });
-
-  it('Zusatz (ohne Kennung) [UI] zu @AB-067 Zeile 7: Turnier geladen: der Zugang erfährt es (`turnierGeladen` wahr)', () => {
-    oeffne('offen');
-    expect(zugangAufruf.mock.lastCall?.[0]).toBe('t1');
-    expect(zugangAufruf.mock.lastCall?.[2]).toBe(true);
-  });
-});
-
-describe('@AB-061 Ein Zuschauer ohne jede Rolle sieht dieselbe Seite wie bei fehlendem Recht, ohne den Namen des Turniers [UI]', () => {
-  it('@AB-061 [UI] kein Recht: Seite „nicht gefunden“ ohne Turniernamen, ohne Phasenleiste und ohne Eintragstaste', () => {
-    oeffne('keinRecht');
-    expect(screen.getByTestId('arbeitsplatz-kein-recht')).toBeInTheDocument();
-    expect(document.body.textContent).not.toContain('Geheimcup');
-    expect(screen.queryByTestId('phasenleiste')).toBeNull();
-  });
-
-  it('@AB-061 [UI] das Turnier gibt es nicht (Adresse eines Turniers, das es nicht gibt): dieselbe Seite', () => {
-    oeffne('offen', false);
-    expect(screen.getByTestId('arbeitsplatz-kein-recht')).toBeInTheDocument();
-  });
-});
-
-describe('@AB-046 Beim Laden steht der Aufbau da, und es erscheinen keine falschen Zahlen [UI]', () => {
-  it('@AB-046 Zeile 2 [UI] das Gerät kennt das Turnier nicht, die Daten kommen gleich: der Aufbau mit Platzhaltern an Stand, Uhr und Namen, nie „0 : 0“ oder „00:00“; die Phasenleiste erscheint erst, wenn die Rolle feststeht', () => {
-    // Rolle noch unbekannt: Platzhalter-Aufbau, keine Phasenleiste (auch keine leere), nie „kein Recht“
-    oeffne('laedt', false, true);
     expect(screen.getByTestId('arbeitsplatz-laedt-turnier')).toHaveAttribute('aria-busy', 'true');
     const aufbau = screen.getByTestId('tafel-platzhalter');
     for (const teil of ['name-links', 'stand', 'uhr', 'name-rechts']) { expect(within(aufbau).getByTestId(`tafel-platzhalter-${teil}`)).toBeInTheDocument(); }
@@ -154,6 +126,13 @@ describe('@AB-046 Beim Laden steht der Aufbau da, und es erscheinen keine falsch
     expect(screen.queryByTestId('arbeitsplatz-links')).toBeNull();
     expect(screen.queryByTestId('arbeitsplatz-kein-recht')).toBeNull();
     expect(document.body.textContent).not.toMatch(/0\s*:\s*0|00:00/);
+    cleanup();
+    // Rolle lädt noch, das Gerät kennt das Turnier schon: weiter Platzhalter, weder Leiste noch Turniername (Entscheidung 12.12., @AB-061)
+    oeffne('laedt', true, false);
+    expect(screen.getByTestId('tafel-platzhalter')).toBeInTheDocument();
+    expect(screen.queryByTestId('phasenleiste')).toBeNull();
+    expect(screen.queryByTestId('arbeitsplatz-links')).toBeNull();
+    expect(document.body.textContent).not.toContain('Geheimcup');
     cleanup();
     // Rolle steht fest (Leitung), der Spielplan wird noch aufgebaut: dieselben Platzhalter, jetzt mit Phasenleiste und Turniername
     zustand.ohnePlan = true;

@@ -18,7 +18,7 @@ async function oeffne(page: import('@playwright/test').Page, saat: string, feld:
   await page.goto(`/#/tournament/${saat}/turniertag?f=${String(feld)}`);
 }
 
-test('@AB-001 [E2E] Laptop 1280 × 720: links die Phasenleiste, in der Mitte die Tafel von Feld 1', async ({ page }) => {
+test('Zusatz (ohne Kennung) [E2E] zu @AB-001: Laptop 1280 × 720, links die Phasenleiste, in der Mitte die Tafel von Feld 1', async ({ page }) => {
   await oeffne(page, 'arbeitsplatz-zwei-felder', 1, 1280, 720);
   await expect(page.getByTestId('phasenleiste')).toBeVisible();
   await expect(page.getByTestId('scoreboard')).toBeVisible();
@@ -349,8 +349,11 @@ test('@AB-001 [E2E] Laptop 1440 × 900: links steht über den Phasen der Turnier
 });
 
 test('@AB-046 Zeile 2 [E2E] das Gerät lädt noch: die Tafel als Platzhalter, nie „0 : 0“ oder „00:00“ und noch keine Phasenleiste; danach steht der Stand vom Gerät da', async ({ page }) => {
+  // Reihenfolge wichtig: erst die Saat einhängen, dann das Laden anhalten, dann öffnen (sonst hielte der Helfer auch die Saat an)
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installiereSaat(page.context(), leseSaat('arbeitsplatz-zwei-felder'));
   const anhalt = await ladenAnhalten(page);
-  await oeffne(page, 'arbeitsplatz-zwei-felder', 1, 1440, 900);
+  await page.goto('/#/tournament/arbeitsplatz-zwei-felder/turniertag?f=1');
   await expect(page.getByTestId('arbeitsplatz-laedt-turnier')).toHaveAttribute('aria-busy', 'true');
   await expect(page.getByTestId('tafel-platzhalter')).toBeVisible();
   await expect(page.getByTestId('phasenleiste')).toHaveCount(0);
