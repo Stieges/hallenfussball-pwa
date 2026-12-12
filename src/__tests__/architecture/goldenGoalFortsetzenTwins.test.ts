@@ -6,7 +6,7 @@
  *  - public.append_match_events = Fassung 20261204_001, nur hinzugefügte Zeilen (Ankunft ab dem beendenden Tor, Fristen wie nach einem Abpfiff),
  *  - public_view.match_events = Fassung 20261124_001, nur hinzugefügte Zeilen (zurückgenommenes Golden-Goal-Tor nicht mehr öffentlich, @ZM-180 Z. 2),
  *  - Fail-fast: die Prüfsummen der alten und der neuen Fassung, Rückweg = die drei Funktionstexte wörtlich,
- *  - die Ankunftsfrist am Server (@SL-147: 120 s) = CONTINUE_ARRIVAL_WINDOW_MS, die Tippzeit = CONTINUE_WINDOW_MS (30 s), Zuordnung im Drift-Check, PENDING-LIVE-Zeile.
+ *  - die Ankunftsfrist am Server (@SL-147: 120 s) = CONTINUE_ARRIVAL_WINDOW_MS, die Tippzeit = CONTINUE_WINDOW_MS (30 s), Zuordnung im Drift-Check, PENDING-LIVE ohne Zeile (live seit 12.12.2026).
  */
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -125,10 +125,8 @@ describe('20261212_001: Drift-Check, PENDING-LIVE', () => {
     expect(block).toContain("NOT has_function_privilege('anon', p.oid, 'EXECUTE')");
   });
 
-  it('die PENDING-LIVE-Zeile steht (nicht eingespielt) mit demselben Vergleichsstand wie jede weitere Zeile', () => {
+  it('keine PENDING-LIVE-Zeile: 20261212_001 ist live (eingespielt 12.12.2026) – sonst ließe der Drift-Check die Assertion aus', () => {
     const lines = pending.split('\n').map((l) => l.replace(/#.*/, '').trim()).filter(Boolean);
-    const meine = lines.filter((l) => l.startsWith(`${MIGRATION_NAME} `));
-    expect(meine).toHaveLength(1);
-    expect(meine[0]).toMatch(/^\S+ 20\d\d-\d\d-\d\d [0-9a-f]{40}$/);
+    expect(lines.filter((l) => l.startsWith(`${MIGRATION_NAME} `))).toHaveLength(0);
   });
 });
