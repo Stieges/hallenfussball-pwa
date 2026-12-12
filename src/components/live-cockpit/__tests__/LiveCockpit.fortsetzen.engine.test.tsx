@@ -199,7 +199,7 @@ describe('@SL-075 Nach dem Anpfiff des Folgespiels, nach 30 Sekunden, ohne Steue
   });
 });
 
-describe('Gegenbeispiele: kein Fortsetzen ohne Ende durch Ablauf und ohne Steuer', () => {
+describe('Gegenbeispiele: kein Fortsetzen ohne Steuerrecht und nach einer Korrektur der Turnierleitung', () => {
   it('[App] @SL-075 Z. 3 Toms Gerät hat für das Feld kein Steuerrecht (anderes Gerät leitet): kein „Spiel fortsetzen“', async () => {
     const user = userEvent.setup();
     const { rerender } = render(<Harness turnier={SPIEL_11} />);

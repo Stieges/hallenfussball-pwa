@@ -100,7 +100,8 @@ export interface RestGrenzen {
 
 export function restGrenzenOf(view: Pick<FortsetzenAnsicht, 'sectionLimitMs' | 'fortsetzenFruehestMs'> & Partial<Pick<FortsetzenAnsicht, 'limitClockMs' | 'fortsetzenDurchAblauf' | 'fortsetzenAbpfiffUhrMs'>>): RestGrenzen {
   if (view.fortsetzenDurchAblauf === false && view.fortsetzenAbpfiffUhrMs !== undefined && view.limitClockMs !== undefined) {
-    const vorher = Math.max(0, Math.floor((view.limitClockMs - view.fortsetzenAbpfiffUhrMs) / 1000));
+    // Aufgerundet wie die Restzeit der Tafel (`restzeitText`): Dialog und Uhr zeigen denselben Wert; jede Restzeit über 0 ms ist „möglich“.
+    const vorher = Math.max(0, Math.ceil((view.limitClockMs - view.fortsetzenAbpfiffUhrMs) / 1000));
     return { min: vorher, max: vorher, start: vorher, ohneRegler: true };
   }
   const max = Math.max(0, Math.floor((view.sectionLimitMs - (view.fortsetzenFruehestMs ?? view.sectionLimitMs)) / 1000));

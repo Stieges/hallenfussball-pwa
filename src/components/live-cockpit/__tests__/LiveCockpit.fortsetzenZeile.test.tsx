@@ -28,6 +28,14 @@ vi.mock('../../../hooks/useSyncStatus', () => ({
     syncTournament: vi.fn(), retryFailedMutation: vi.fn(), discardFailedMutation: vi.fn(), isCloudSyncAvailable: false,
   }),
 }));
+// Für Feld 1 ist ein Hallen-Lautsprecher eingetragen (@AP-045)
+vi.mock('../../../features/hallenton/useHallStatus', () => ({
+  useHallStatus: () => ({
+    stand: 'aktuell', antwort: null, lautsprecherBekannt: true, letzteSprecher: [],
+    felder: { 1: { art: 'bereit', pruefen: false } },
+    testtonAnfordern: vi.fn(), gehoert: vi.fn(),
+  }),
+}));
 vi.mock('../../../hooks/useActorRole', () => ({ useActorRole: () => 'helper' }));
 vi.mock('../../../components/ui/Toast/ToastContext', () => ({
   useToast: () => ({ showWarning: vi.fn(), showError: vi.fn(), showInfo: vi.fn() }),
@@ -407,5 +415,21 @@ describe('@SL-278 Ist die Leibchen-Karte von Spiel 12 offen, weicht die Zeile �
     expect(text(zeile())).toBe('Spiel 11 · Ende 2:1 Spiel 11 fortsetzen noch 25 s');
     await user.click(screen.getByTestId('match-continue-row-button'));
     expect(await screen.findByTestId('resume-finished-dialog')).toBeInTheDocument();
+  });
+});
+
+describe('@AP-045 Der Hinweis „Halle informieren“ folgt auch dem Fortsetzen über die Zeile über dem nächsten Spiel', () => {
+  it('[App] @AP-045 Zusatz (Zeile) Spiel 11 von Hand abgepfiffen, „Nächstes Spiel“ getippt, 15 Sekunden nach dem Abpfiff über die Zeile fortgesetzt: der Hinweis „Spiel wieder offen – Halle informieren“ steht', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<Harness turnier={SPIEL_11} />);
+    await vonHandBeendetBei21(user);
+    zu(ABPFIFF_HAND + 15_000);
+    rerender(<Harness turnier={SPIEL_11} zeigeFolgespiel />);
+    await waitFor(() => expect(zeile()).not.toBeNull());
+    await user.click(screen.getByTestId('match-continue-row-button'));
+    const dialog = await screen.findByTestId('resume-finished-dialog');
+    await user.click(within(dialog).getByTestId('resume-apply'));
+    await waitFor(() => expect(zustand()).toHaveTextContent('Live'));
+    expect(await screen.findByTestId('match-reopened-hint')).toHaveTextContent('Halle informieren');
   });
 });

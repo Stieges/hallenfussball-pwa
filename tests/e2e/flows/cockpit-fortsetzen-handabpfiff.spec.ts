@@ -40,7 +40,12 @@ const GROESSEN = [{ name: 'handy-390', width: 390, height: 844 }, { name: 'lapto
 
 async function bild(page: Page, name: string, groesse: string): Promise<void> {
   const ordner = process.env.FORTSETZEN_PR6_BILDER;
-  if (ordner) { await page.screenshot({ path: `${ordner}/${name}-${groesse}.png` }); }
+  if (!ordner) { return; }
+  // Erst nach dem Ende der Einblendungen (endliche Animationen), sonst scheint die Tafel durch den Dialog (Review PR #656, K4)
+  await page.evaluate(() => Promise.all(document.getAnimations()
+    .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+    .map((a) => a.finished.catch(() => undefined))));
+  await page.screenshot({ path: `${ordner}/${name}-${groesse}.png` });
 }
 
 /** Spiel 1 anpfeifen, ein Tor für FC Nord, eine Minute spielen und von Hand abpfeifen: Stand 1:0, Spielzeit 1:00. */

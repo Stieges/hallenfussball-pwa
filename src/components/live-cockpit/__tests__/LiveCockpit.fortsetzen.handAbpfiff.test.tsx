@@ -110,6 +110,23 @@ describe('@AP-015 Z. 1 Nach einem Abpfiff von Hand läuft das Spiel mit der Rest
     expect(abpfiffTon.mock.calls.length).toBe(toeneVorher); // beim Fortsetzen erklingt kein zweiter Abpfiff-Ton
   });
 
+  it('[App] Zusatz zu @AP-015 Z. 1 Spiel 11 0,4 Sekunden nach 3:00 von Hand abgepfiffen: Dialog und Uhr zeigen dieselbe Restzeit 3:00 (aufgerundet)', async () => {
+    const user = userEvent.setup();
+    render(<Harness turnier={SPIEL_11} />);
+    await anpfiff(user);
+    await waitFor(() => expect(zustand()).toHaveTextContent('Live'));
+    zu(ABPFIFF_HAND + 400);
+    await halte(screen.getByTestId('match-finish-button'));
+    await user.click(await screen.findByRole('button', { name: 'Beenden' }));
+    await waitFor(() => expect(zustand()).toHaveTextContent('Ende'));
+    zu(ABPFIFF_HAND + 20_400);
+    const dialog = await oeffneDialog(user);
+    expect(within(dialog).getByTestId('resume-ohne-regler')).toHaveTextContent('Restzeit von vorher weiter: 3:00');
+    await user.click(within(dialog).getByTestId('resume-apply'));
+    await waitFor(() => expect(zustand()).toHaveTextContent('Live'));
+    expect(spielzeit()).toHaveTextContent('3:00');
+  });
+
   it('[App] @AP-015 Z. 4 Spiel 11 von Hand abgepfiffen, 20 Sekunden danach, das Gerät steuert das Feld und wird von einem Helfer bedient: „Spiel fortsetzen“ steht und wirkt', async () => {
     const user = userEvent.setup();
     render(<Harness turnier={SPIEL_11} />); // Rolle der Prüfung: Helfer (useActorRole), kannSteuern: das Gerät steuert das Feld
@@ -153,7 +170,7 @@ describe('@AP-015 Z. 2 Nach dem Ablauf der Spielzeit stellt Tom die Restzeit ein
 });
 
 describe('@SL-268 Ein von Hand abgebrochenes Spiel lässt sich innerhalb der 30 Sekunden fortsetzen', () => {
-  it('[App] @SL-268 Z. 1 Abbruch wegen einer Verletzung von Hand abgepfiffen, 15 Sekunden danach, Toms Gerät steuert Feld 1: „Spiel fortsetzen“ steht, Spiel 11 läuft nach „Fortsetzen“ weiter', async () => {
+  it('[App] @SL-268 Z. 1 / @AP-015 Z. 13 Abbruch wegen einer Verletzung von Hand abgepfiffen, 15 Sekunden danach, Toms Gerät steuert Feld 1: „Spiel fortsetzen“ steht, Spiel 11 läuft nach „Fortsetzen“ weiter (die Taste wie nach jedem Ende)', async () => {
     const user = userEvent.setup();
     render(<Harness turnier={SPIEL_11} />);
     await vonHandBeendetBei21(user);
@@ -182,7 +199,7 @@ describe('@SL-268 Ein von Hand abgebrochenes Spiel lässt sich innerhalb der 30 
 });
 
 describe('@AP-045 Nach „Spiel fortsetzen“ steht kurz „Spiel wieder offen – Halle informieren“', () => {
-  it('[App] @AP-045 Für Feld 1 ist ein Hallen-Lautsprecher eingetragen: nach dem angenommenen „Spiel fortsetzen“ steht der Hinweis „Spiel wieder offen – Halle informieren“, 10 Sekunden lang', async () => {
+  it('[App] @AP-045 Für Feld 1 ist ein Hallen-Lautsprecher eingetragen: nach dem angenommenen „Spiel fortsetzen“ steht der Hinweis „Spiel wieder offen – Halle informieren“ (die 10 Sekunden: Hauptfall im Hook-Test `useWiederOffenHinweis`)', async () => {
     const user = userEvent.setup();
     render(<Harness turnier={SPIEL_11} />);
     await vonHandBeendetBei21(user);

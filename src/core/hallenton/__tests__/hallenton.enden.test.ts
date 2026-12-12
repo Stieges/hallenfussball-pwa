@@ -158,7 +158,7 @@ describe('@HT-008 Jedes Ende ertönt genau einmal, ein fortgesetztes Spiel endet
 });
 
 describe('@HT-008 Fortsetzen nach einem Abpfiff von Hand (Fortsetzen PR-6, @AP-015 Z. 1)', () => {
-  it('@HT-008 Tom pfeift von Hand bei 5:20 des zweiten Abschnitts ab und setzt 20 Sekunden später mit der Restzeit von vorher fort: beim Fortsetzen erklingt kein zweiter Abpfiff-Ton, beim neuen Ende genau einmal', () => {
+  it('[Regel] @HT-008 Tom pfeift von Hand bei 2:40 des zweiten Abschnitts ab und setzt 20 Sekunden später mit der Restzeit von vorher fort: beim Fortsetzen erklingt kein zweiter Abpfiff-Ton, beim neuen Ende genau einmal', () => {
     const log = zweiterAbschnitt();
     const vonHand = T0 + 580_000; // Spieluhr 8:40 = Abschnitt 2 bei 2:40, Wanduhr
     const beendet = [...log, ev('MATCH_END', vonHand, 2, 520_000)];

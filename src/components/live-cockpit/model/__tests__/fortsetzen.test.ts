@@ -19,7 +19,7 @@ describe('LT-6 fortsetzenMoeglich', () => {
   it.each([
     ['@SL-075 Z. 1 nach „Weiter“', BEENDET, { ...LAGE, endstandSteht: false }],
     ['@SL-075 Z. 2 nach 30 Sekunden', { ...BEENDET, quittungRestMs: 0 }, LAGE],
-    ['@SL-075 Z. 3 schon einmal fortgesetzt', { ...BEENDET, fortsetzenSperre: 'ALREADY_CONTINUED' as const }, LAGE],
+    ['Zusatz: Engine-Sperre ALREADY_CONTINUED (seit PR-6 vergibt sie niemand mehr, @SL-074 „mehrfach“)', { ...BEENDET, fortsetzenSperre: 'ALREADY_CONTINUED' as const }, LAGE],
     ['@SL-146 Abpfiff von Hand', { ...BEENDET, fortsetzenSperre: 'NOT_ENDED_BY_CLOCK' as const }, LAGE],
     ['@SL-104 nach dem Strafstoßschießen', { ...BEENDET, fortsetzenSperre: 'SHOOTOUT_FINISHED' as const }, LAGE],
     ['ohne Steuer', BEENDET, { ...LAGE, kannSteuern: false }],
