@@ -39,7 +39,6 @@ vi.mock('../../core/contexts/RepositoryContext', () => ({
   useRepositories: () => ({ tournamentRepository: repoHolder.current, isRealtimeEnabled: false }),
 }));
 vi.mock('../../hooks/useAutoRecompletion', () => ({ useAutoRecompletion: (_id: string, _t: unknown, neu: () => void) => { stores.neuLesen.current = neu; } }));
-vi.mock('../../hooks/useOnlineStatus', () => ({ useOnlineStatus: () => ({ isOnline: true, wasOffline: false }) }));
 vi.mock('../../features/arbeitsplatz/hooks/useArbeitsplatzZugang', () => ({ useArbeitsplatzZugang: () => ({ ergebnis: 'offen', turnierZustand: 'laeuft' }) }));
 vi.mock('../../features/arbeitsplatz/ArbeitsplatzAnsicht', () => ({
   ArbeitsplatzAnsicht: ({ ladeHinweis }: { ladeHinweis?: string }) => <div data-testid="ansicht" data-lade-hinweis={ladeHinweis ?? ''} />,
@@ -86,7 +85,7 @@ describe('@AB-062 Arbeitsplatz über den echten Lader: Fehler des Servers wird s
     expect(screen.queryByTestId('arbeitsplatz-laden-fehlgeschlagen')).toBeNull();
   });
 
-  it('@AB-062 Zeile 2 [App] der erste Abruf scheitert, ein späteres frisches Lesen gelingt: der Hinweis „Der Server antwortet nicht“ steht erst da und fällt dann weg', async () => {
+  it('Zusatz zu @AB-062 Zeile 2 [App] der erste Abruf scheitert, ein späteres frisches Lesen gelingt: der Hinweis „Der Server antwortet nicht“ steht erst da und fällt dann weg', async () => {
     stores.raw.set('tournaments', [turnier()]);
     const cloud = createFakeCloud(stand());
     cloud.fake.getWithMatchRevisions.mockRejectedValueOnce(new Error('500 Server Error'));
@@ -96,6 +95,42 @@ describe('@AB-062 Arbeitsplatz über den echten Lader: Fehler des Servers wird s
 
     await waitFor(() => expect(screen.getByTestId('ansicht')).toHaveAttribute('data-lade-hinweis', 'serverAntwortetNicht'));
     await act(async () => { stores.neuLesen.current(); await Promise.resolve(); });
+    await waitFor(() => expect(screen.getByTestId('ansicht')).toHaveAttribute('data-lade-hinweis', ''));
+  });
+
+  it('@AB-062 „nie der Hinweis, Olli habe kein Recht“ [App] Start ohne Netz, das Gerät kennt das Turnier nicht, dann kommt das Netz (Ereignis `online`, kein Handgriff): die Ansicht, nie „kein Recht“', async () => {
+    vi.stubGlobal('navigator', { onLine: false });
+    const cloud = createFakeCloud(stand());
+    cloud.fake.getWithMatchRevisions.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    baue(cloud);
+
+    oeffne();
+    await waitFor(() => expect(cloud.fake.getWithMatchRevisions).toHaveBeenCalledTimes(1));
+    await act(async () => { await Promise.resolve(); });
+    expect(screen.queryByTestId('arbeitsplatz-kein-recht')).toBeNull();
+
+    vi.stubGlobal('navigator', { onLine: true });
+    act(() => { window.dispatchEvent(new Event('online')); });
+
+    await waitFor(() => expect(screen.getByTestId('ansicht')).toBeInTheDocument());
+    expect(screen.queryByTestId('arbeitsplatz-kein-recht')).toBeNull();
+  });
+
+  it('@AB-048 Zeile 4 / @AB-062 Zeile 2 [App] Start ohne Netz, das Gerät kennt das Turnier, dann kommt das Netz (Ereignis `online`): kein Hinweis, ohne dass jemand nachliest', async () => {
+    stores.raw.set('tournaments', [turnier()]);
+    vi.stubGlobal('navigator', { onLine: false });
+    const cloud = createFakeCloud(stand());
+    cloud.fake.getWithMatchRevisions.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    baue(cloud);
+
+    oeffne();
+    await waitFor(() => expect(screen.getByTestId('ansicht')).toBeInTheDocument());
+    await waitFor(() => expect(cloud.fake.getWithMatchRevisions).toHaveBeenCalledTimes(1));
+
+    vi.stubGlobal('navigator', { onLine: true });
+    act(() => { window.dispatchEvent(new Event('online')); });
+
+    await waitFor(() => expect(cloud.fake.getWithMatchRevisions).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.getByTestId('ansicht')).toHaveAttribute('data-lade-hinweis', ''));
   });
 });

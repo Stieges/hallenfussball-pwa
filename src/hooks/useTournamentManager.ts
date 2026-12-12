@@ -189,6 +189,16 @@ export function useTournamentManager(tournamentId: string) {
         connectedForRef.current = tournamentId;
     }, [tournamentId, pushCoalescer]);
 
+    // @AB-062 / @AB-048: Start ohne Netz meldet keinen Serverfehler (der Abruf blieb ohne Antwort); kommt das Netz zurück, liest niemand nach
+    // (ohne Turnier ist der Kanal aus). Darum beim Übergang offline → online ein frisches Lesen über denselben Bündler, solange der Server noch nicht geantwortet hat.
+    const serverAbrufRef = useRef(serverAbruf);
+    serverAbrufRef.current = serverAbruf;
+    useEffect(() => {
+        const beiNetzRueckkehr = (): void => { if (serverAbrufRef.current !== 'ok') { pushCoalescer.trigger(); } };
+        window.addEventListener('online', beiNetzRueckkehr);
+        return () => { window.removeEventListener('online', beiNetzRueckkehr); };
+    }, [pushCoalescer]);
+
     // Realtime Subscription (only when authenticated with Supabase)
     const { isConnected: isRealtimeConnected, status: realtimeStatus } = useRealtimeTournament(
         // Only enable realtime for authenticated users with Supabase

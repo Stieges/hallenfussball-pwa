@@ -69,7 +69,7 @@ describe('@AB-062 Der Lader meldet den Ausgang des Abrufs beim Server [App]', ()
     vi.useRealTimers();
   });
 
-  it('@AB-062 Zeile 1 [App] das Gerät kennt das Turnier, der Server antwortet nicht: die lokale Kopie kommt sofort, der Ausgang „läuft“ bleibt unbemeldet, nach der Zeitgrenze „abgelaufen“', async () => {
+  it('Zusatz zu @AB-062 Zeile 1 [App] das Gerät kennt das Turnier, der Server antwortet nicht: die lokale Kopie kommt sofort, der Ausgang „läuft“ bleibt unbemeldet, nach der Zeitgrenze „abgelaufen“', async () => {
     stores.raw.set('tournaments', [turnier()]);
     const cloud = createFakeCloud(stand());
     cloud.holdNextRead(); // hängt dauerhaft
@@ -84,7 +84,7 @@ describe('@AB-062 Der Lader meldet den Ausgang des Abrufs beim Server [App]', ()
     expect(meldungen).toEqual(['abgelaufen']);
   });
 
-  it('@AB-062 Zeile 2 [App] das Gerät kennt das Turnier, der Server antwortet mit einem Fehler: die lokale Kopie kommt wie bisher, gemeldet wird „fehler“', async () => {
+  it('Zusatz zu @AB-062 Zeile 2 [App] das Gerät kennt das Turnier, der Server antwortet mit einem Fehler: die lokale Kopie kommt wie bisher, gemeldet wird „fehler“', async () => {
     stores.raw.set('tournaments', [turnier()]);
     const cloud = createFakeCloud(stand());
     cloud.fake.getWithMatchRevisions.mockRejectedValueOnce(new Error('500 Server Error'));
@@ -97,7 +97,7 @@ describe('@AB-062 Der Lader meldet den Ausgang des Abrufs beim Server [App]', ()
     expect(meldungen).toEqual(['fehler']);
   });
 
-  it('@AB-062 Zeile 3 [App] das Gerät kennt das Turnier nicht, der Server antwortet mit einem Fehler: Ergebnis wie bisher `null`, aber gemeldet wird „fehler“ (nicht „gibt es nicht“)', async () => {
+  it('Zusatz zu @AB-062 Zeile 3 [App] das Gerät kennt das Turnier nicht, der Server antwortet mit einem Fehler: Ergebnis wie bisher `null`, aber gemeldet wird „fehler“ (nicht „gibt es nicht“)', async () => {
     const cloud = createFakeCloud(stand());
     cloud.fake.getWithMatchRevisions.mockRejectedValueOnce(new Error('500 Server Error'));
     const repo = repoFor(cloud);
@@ -107,7 +107,7 @@ describe('@AB-062 Der Lader meldet den Ausgang des Abrufs beim Server [App]', ()
     expect(meldungen).toEqual(['fehler']);
   });
 
-  it('@AB-062 Zeile 5 [App] das Gerät kennt das Turnier nicht, der Abruf endet ohne Antwort: nach der Zeitgrenze `null` und „abgelaufen“', async () => {
+  it('Zusatz zu @AB-062 Zeile 5 [App] das Gerät kennt das Turnier nicht, der Abruf endet ohne Antwort: nach der Zeitgrenze `null` und „abgelaufen“', async () => {
     const cloud = createFakeCloud(stand());
     cloud.holdNextRead();
     const repo = repoFor(cloud);
@@ -140,7 +140,7 @@ describe('@AB-062 Der Lader meldet den Ausgang des Abrufs beim Server [App]', ()
     expect((await repo.get('T'))?.id).toBe('T'); // ohne Rückruf wie bisher
   });
 
-  it('@AB-062 Zeile 2 [App] mit `fresh`: der Server antwortet mit einem Fehler: die lokale Kopie, `onLocalFallback` wie bisher, und „fehler“', async () => {
+  it('Zusatz zu @AB-062 Zeile 2 [App] mit `fresh`: der Server antwortet mit einem Fehler: die lokale Kopie, `onLocalFallback` wie bisher, und „fehler“', async () => {
     stores.raw.set('tournaments', [turnier()]);
     const cloud = createFakeCloud(stand());
     cloud.fake.getWithMatchRevisions.mockRejectedValueOnce(new Error('500 Server Error'));

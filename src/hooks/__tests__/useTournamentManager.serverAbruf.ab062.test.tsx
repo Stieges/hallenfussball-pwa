@@ -143,7 +143,7 @@ describe('@AB-062 useTournamentManager meldet den Ausgang des Abrufs beim Server
     expect(result.current.serverAbruf).toBe('ok');
   });
 
-  it('@AB-062 Zeile 2 [App] der erste Abruf scheitert, ein späteres frisches Lesen (Push, Takt, Wiederverbinden) gelingt: `serverAbruf` wird wieder „ok“, der Hinweis fällt weg', async () => {
+  it('Zusatz zu @AB-062 Zeile 2 [App] der erste Abruf scheitert, ein späteres frisches Lesen (Push, Takt, Wiederverbinden) gelingt: `serverAbruf` wird wieder „ok“, der Hinweis fällt weg', async () => {
     stores.raw.set('tournaments', [turnier()]);
     const cloud = createFakeCloud(stand());
     cloud.fake.getWithMatchRevisions.mockRejectedValueOnce(new Error('500 Server Error'));
@@ -157,7 +157,7 @@ describe('@AB-062 useTournamentManager meldet den Ausgang des Abrufs beim Server
     expect(result.current.tournament?.id).toBe('T');
   });
 
-  it('@AB-048 Zeile 4 / @AB-062 Zeile 2 [App] Start ohne Netz, dann kommt das Netz: ohne Netz meldet der Abruf keinen Serverfehler, danach liest das frische Lesen und `serverAbruf` ist „ok“', async () => {
+  it('Zusatz zu @AB-048 Zeile 4 / @AB-062 Zeile 2 [App] Start ohne Netz, dann kommt das Netz: kein Serverfehler ohne Netz; die Rückkehr des Netzes löst ohne Handgriff ein Lesen aus, `serverAbruf` wird „ok“', async () => {
     stores.raw.set('tournaments', [turnier()]);
     vi.stubGlobal('navigator', { onLine: false });
     const cloud = createFakeCloud(stand());
@@ -170,8 +170,8 @@ describe('@AB-062 useTournamentManager meldet den Ausgang des Abrufs beim Server
     expect(result.current.serverAbruf).not.toBe('fehler');
 
     vi.stubGlobal('navigator', { onLine: true });
-    await act(async () => { await result.current.reload({ fresh: true }); });
+    act(() => { window.dispatchEvent(new Event('online')); });
 
-    expect(result.current.serverAbruf).toBe('ok');
+    await waitFor(() => expect(result.current.serverAbruf).toBe('ok'));
   });
 });
