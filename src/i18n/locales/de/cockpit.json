@@ -29,6 +29,7 @@
     "pausiert": "Spiel pausiert",
     "wiederangepfiffen": "Wiederanpfiff – der nächste Abschnitt läuft",
     "fortgesetzt": "Spiel fortgesetzt",
+    "fortgesetztNachAbpfiff": "Spiel fortgesetzt",
     "abgepfiffen": "Spiel abgepfiffen",
     "seitenGetauscht": "Seiten getauscht",
     "zeitGesetzt": "Zeit auf {{zeit}} gesetzt",
@@ -446,24 +447,6 @@
     "confirm": "Ergebnis bestätigen",
     "back": "Zurück"
   },
-  "footer": {
-    "startMatch": "Spiel starten",
-    "startMatchAria": "Spiel starten",
-    "pause": "Pause",
-    "pauseMatchAria": "Spiel pausieren",
-    "resume": "Fortsetzen",
-    "resumeMatchAria": "Spiel fortsetzen",
-    "finish": "Beenden",
-    "finishMatchAria": "Spiel beenden",
-    "slideToFinish": "→ Zum Beenden schieben",
-    "matchFinished": "Spiel beendet!",
-    "cancel": "Abbrechen",
-    "cancelAria": "Abbrechen",
-    "loadNextMatch": "Nächstes Spiel laden",
-    "loadNextMatchAria": "Nächstes Spiel laden",
-    "reopen": "Wiedereröffnen",
-    "reopenMatchAria": "Letztes Spiel wiedereröffnen"
-  },
   "menu": {
     "moreActionsAria": "Weitere Aktionen",
     "eventsSection": "Ereignisse",
@@ -616,7 +599,7 @@
     "wiederanpfiff": "Wiederanpfiff",
     "anpfiffVerlaengerung": "Anpfiff Verlängerung",
     "entscheidung": "Entscheidung wählen",
-    "weiterNaechstes": "Weiter",
+    "weiterNaechstes": "Nächstes Spiel",
     "fortsetzen": "Spiel fortsetzen",
     "fortsetzenRest": "noch {{sekunden}} s",
     "abgeschlossen": "Das Turnier ist abgeschlossen",
@@ -713,6 +696,10 @@
     "fehler": "Übernehmen hat nicht geklappt – bitte erneut versuchen",
     "turnierAbgeschlossen": "Das Turnier ist abgeschlossen – Übernehmen ist nicht mehr möglich",
     "anderesGeraet": "anderes Gerät"
+  },
+  "fortsetzenZeile": {
+    "ende": "Spiel {{nummer}} · Ende {{stand}}",
+    "taste": "Spiel {{nummer}} fortsetzen"
   },
   "fortsetzen": {
     "titel": "Spiel {{spiel}} fortsetzen",

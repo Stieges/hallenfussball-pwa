@@ -13,7 +13,7 @@
 import { useTournamentClosed } from '../../hooks/useTournamentClosed';
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { DEFAULT_MATCH_COCKPIT_SETTINGS, Tournament } from '../../types/tournament';
+import type { Tournament } from '../../types/tournament';
 import { GeneratedSchedule, ScheduledMatch } from '../../core/generators';
 import { effectiveFieldCount } from '../../core/view';
 import { LiveCockpit } from '../../components/live-cockpit';
@@ -31,7 +31,8 @@ import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import { buildSideContext } from '../../components/schedule/matchSides';
 import { useFieldMatchSelection } from './hooks/useFieldMatchSelection';
 import { useEngineMatchInit } from './hooks/useEngineMatchInit';
-import { useFolgespielAmFeld } from './hooks/useFolgespielAmFeld';
+import { useEndstandFortsetzen } from './hooks/useEndstandFortsetzen';
+import { useCockpitSettingsSpeichern } from './hooks/useCockpitSettingsSpeichern';
 import { useCockpitKorrektur } from './hooks/useCockpitKorrektur';
 import { laeuftAufFeld, useCockpitFieldControl } from './hooks/useCockpitFieldControl';
 import { toMatchSummary } from './model/toMatchSummary';
@@ -93,7 +94,7 @@ export const ManagementTab: React.FC<ManagementTabProps> = ({
   // Turnierleitung (@SL-159): nur sie bekommt „Korrigieren“, der Helfer den Hinweis „Korrektur über die Turnierleitung“ (@SL-045)
   const istLeitung = useCan('leadMatches', tournament.id);
   const closed = useTournamentClosed(tournament.id); // R3-3: Cockpit nennt den Abschluss statt des Helfer-Satzes
-  const { feld, setFeld, fieldMatches, currentMatchData, haengende: haengendeSpiele, rueckweg, folgende, waehleSpiel, ladeNaechstes, endstandPause, gehaltenId } = useFieldMatchSelection({
+  const { feld, setFeld, fieldMatches, currentMatchData, haengende: haengendeSpiele, rueckweg, folgende, waehleSpiel, ladeNaechstes, endstandPause } = useFieldMatchSelection({
     numberOfFields: tournament.numberOfFields, schedule, liveMatches, initialMatchId, onInitialMatchConsumed, tournamentMatches: tournament.matches,
   });
   // „Korrigieren“ nach dem Abpfiff (@SL-159): nur die Turnierleitung bekommt den Weg, derselbe wie die Korrektur im Spielplan;
@@ -133,9 +134,12 @@ export const ManagementTab: React.FC<ManagementTabProps> = ({
   );
   // B-49: Steuer je Feld – fremd gesteuertes Feld nur lesend, „Spielleitung übernehmen“, Halter in der Feldwahl (@FU-026, @FU-027, @HE-049)
   const feldLaeuft = useMemo(() => laeuftAufFeld(fieldMatches.map((m) => m.id), liveMatches, tournament.matches), [fieldMatches, liveMatches, tournament.matches]);
-  const folgespielAmFeld = useFolgespielAmFeld(currentMatchData?.id ?? null, fieldMatches, liveMatches, tournament.matches);
   const steuer = useCockpitFieldControl({
     tournamentId: tournament.id, feld, feldName: t('management.field', { number: feld }), canPlay, istLeitung, feldLaeuft, currentMatch,
+  });
+  // „Spiel fortsetzen“ (@AP-015, Entscheidung B): das Fenster gehört dem beendeten Spiel des Felds, auch nach „Nächstes Spiel“; Regel D (@SL-263) und Korrektur beenden es
+  const fortsetzen = useEndstandFortsetzen({
+    fieldMatches, liveMatches, turnierSpiele: tournament.matches, gezeigteId: currentMatchData?.id ?? null, kannSteuern: steuer.kannSteuern, istLeitung, waehleSpiel,
   });
   // Leibchen-Karte (@SL-206, @SL-215): das Turnier mit der lokalen Wahl darüber und die Epoche der Feldsteuerung (@SL-202)
   const leibchenTurnier = useMemo(() => ({ tournament, epoche: steuer.epoche }), [tournament, steuer.epoche]);
@@ -166,26 +170,7 @@ export const ManagementTab: React.FC<ManagementTabProps> = ({
     return eventId;
   }), [handleFinish, waehleSpiel]);
 
-  const handleUpdateSettings = useCallback(async (settings: import('../../types/tournament').MatchCockpitSettings) => {
-    // @W2A-030: Regelfelder speichert nur die Turnierleitung. Alle anderen behalten den
-    // gespeicherten Stand, auch wenn die Eingabe im Dialog etwas anderes sagt.
-    const gespeichert = tournament.matchCockpitSettings ?? DEFAULT_MATCH_COCKPIT_SETTINGS;
-    const erlaubt = canChangeRules
-      ? settings
-      : {
-          ...settings,
-          timePenaltyDurationSeconds: gespeichert.timePenaltyDurationSeconds,
-          penaltyShootersPerTeam: gespeichert.penaltyShootersPerTeam,
-          penaltyEndsOnGoal: gespeichert.penaltyEndsOnGoal,
-        };
-    // Merge with existing tournament settings
-    const updatedTournament = {
-      ...tournament,
-      matchCockpitSettings: erlaubt,
-    };
-    // Persist
-    onTournamentUpdate(updatedTournament);
-  }, [tournament, onTournamentUpdate, canChangeRules]);
+  const handleUpdateSettings = useCockpitSettingsSpeichern(tournament, canChangeRules, onTournamentUpdate);
 
   // A-08d2b (B1): Ereignisse kommen vom Engine-Weg bereits im Laufzeitformat (teamId) -- keine
   // Umrechnung mehr an der Prop-Grenze. Das Cockpit bekommt das Match unveraendert.
@@ -225,10 +210,11 @@ export const ManagementTab: React.FC<ManagementTabProps> = ({
             istLeitung={istLeitung}
             abgeschlossen={closed}
             onKorrigieren={korrektur.onKorrigieren}
-            endstandSteht={currentMatch.id === gehaltenId} // LT-6: „Spiel fortsetzen“ nur, solange der Endstand steht (nicht nach „Weiter“)
+            endstandSteht={fortsetzen.endstandSteht} // LT-6: „Spiel fortsetzen“ nur, solange die 30 Sekunden ab dem Abpfiff laufen – auch nach „Nächstes Spiel“ (@SL-162)
+            fortsetzbar={fortsetzen.fortsetzbar} onFortgesetzt={fortsetzen.onFortgesetzt}
             haengendeSpiele={haengendeSpiele}
             onPruefeHaengendes={waehleSpiel} rueckwegZumLaufenden={rueckweg}
-            folgespielAmFeld={folgespielAmFeld} // Regel D (@SL-263): kein „Spiel fortsetzen“, sobald auf dem Feld ein später angepfiffenes Spiel steht
+            folgespielAmFeld={fortsetzen.folgespielAmFeld} // Regel D (@SL-263): kein „Spiel fortsetzen“, sobald auf dem Feld ein später angepfiffenes Spiel steht
             onNichtAngetreten={istLeitung ? (matchId) => { void forfeit.markForfeit(matchId); } : undefined}
             currentMatch={currentMatch}
             kasten={kasten}

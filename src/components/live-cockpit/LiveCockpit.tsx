@@ -59,6 +59,7 @@ import { useCockpitTon } from './hooks/useCockpitTon';
 import { useCockpitUebergabe } from './hooks/useCockpitUebergabe';
 import { CockpitKopfStreifen } from './areas/CockpitKopfStreifen';
 import { HaengendesSpielZeile } from './areas/HaengendesSpielZeile';
+import { FortsetzenZeileArea } from './areas/FortsetzenZeileArea';
 const NO_SPERREN: readonly SperrHinweis[] = [];
 const NO_TEAMS = { home: { id: '', name: '' }, away: { id: '', name: '' } };
 export const LiveCockpit: React.FC<LiveCockpitProps> = (props) => {
@@ -226,8 +227,10 @@ export const LiveCockpit: React.FC<LiveCockpitProps> = (props) => {
           karte={layout === 'breit' ? leibchen.karte : null}
           kopf={(
             <>
-              {/* @SL-264: das ältere, noch offene Spiel steht als Zeile über der Karte; sie sperrt nichts */}
+              {/* @SL-264: das ältere, noch offene Spiel steht als Zeile über der Karte; sie sperrt nichts. @SL-269: nach „Nächstes Spiel“ bleibt „Spiel fortsetzen“ als Zeile */}
               {!wahlVerdeckt && <HaengendesSpielZeile spiele={props.haengendeSpiele ?? []} onPruefen={(id) => { props.onPruefeHaengendes?.(id); }} rueckweg={props.rueckwegZumLaufenden} />}
+              {/* @SL-278: steht die Leibchen-Karte unter der Tafel (unter 1024 px), weicht die Zeile bei offener Karte; neben der Tafel (breit) bleibt sie stehen. Die Frist läuft weiter (Engine, nicht Anzeige) */}
+              {!wahlVerdeckt && (layout === 'breit' || !leibchen.karteOffen) && <FortsetzenZeileArea fortsetzbar={props.fortsetzbar} gezeigteId={match.id} tournamentId={tournamentId} melde={notices.melde} onFortgesetzt={props.onFortgesetzt} />}
               {tafel}
               <CockpitKopfStreifen
                 tournamentId={tournamentId} matchId={match.id} feldId={match.fieldId} zustand={phase.zustand} verdeckt={wahlVerdeckt} readOnly={readOnly} fremdGesteuert={Boolean(props.steuerung)}
@@ -257,6 +260,7 @@ export const LiveCockpit: React.FC<LiveCockpitProps> = (props) => {
         controls={cmd.controls}
         tastenAn={tastenAktiv}
         karte={layout === 'breit' ? null : leibchen.karte}
+        fortsetzenRestS={Math.ceil((view?.quittungRestMs ?? 0) / 1000)}
         onWeiterNaechstes={() => { props.onLoadNextMatch(match.fieldId); }}
         onKorrigieren={props.onKorrigieren ? () => { props.onKorrigieren?.(match.id); } : undefined}
         onChooseTiebreak={props.onChooseTiebreak ? (wahl) => { props.onChooseTiebreak?.(match.id, wahl); } : undefined}

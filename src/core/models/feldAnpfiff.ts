@@ -1,6 +1,6 @@
 /**
  * „Angepfiffen“ aus Sicht eines Geräts: eine Regel für die drei Stellen, die sie brauchen (Regel D „Spiel fortsetzen“,
- * `useFolgespielAmFeld`; „Nächstes Spiel“, `useFieldMatchSelection`; Anpfiff-Sicht für die Hängend-Zeile, @SL-264). Rein, ohne React.
+ * `folgespielAmFeldOf`; „Nächstes Spiel“, `useFieldMatchSelection`; Anpfiff-Sicht für die Hängend-Zeile, @SL-264). Rein, ohne React.
  *
  * Zwei Quellen, eine genügt: die Engine-Sicht des Geräts (`liveStatus`: `RUNNING`, `PAUSED`, `FINISHED`) und der gespeicherte Spielstatus
  * der Turnierkopie (`kopieStatus`: `running`, `paused`). Fehlt dem Gerät ein Live-Ereignis, verrät der Spielstatus das Spiel trotzdem.

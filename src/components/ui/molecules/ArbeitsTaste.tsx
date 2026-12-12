@@ -20,6 +20,8 @@ export interface ArbeitsTasteProps {
   imHinweis?: boolean;
   /** Zugänglicher Name, wenn die Beschriftung allein nicht reicht (mehrere gleiche Tasten). */
   'aria-label'?: string;
+  /** Id eines Textes, der zur Taste gehört (z. B. die Restfrist: wird beim Fokus einmal vorgelesen, nicht jede Sekunde). */
+  'aria-describedby'?: string;
   'data-testid': string;
 }
 
@@ -35,7 +37,7 @@ const imHinweisStil: CSSProperties = {
   color: cssVars.colors.textPrimary, border: `${cssVars.borderWidth.medium} solid var(--hinweis-bedien, ${cssVars.colors.borderControl})`,
 };
 
-export function ArbeitsTaste({ children, onClick, laeuft = false, variant = 'secondary', icon, imHinweis = false, 'aria-label': ariaLabel, 'data-testid': testId }: ArbeitsTasteProps): ReactElement {
+export function ArbeitsTaste({ children, onClick, laeuft = false, variant = 'secondary', icon, imHinweis = false, 'aria-label': ariaLabel, 'aria-describedby': ariaDescribedby, 'data-testid': testId }: ArbeitsTasteProps): ReactElement {
   const stil: CSSProperties = {
     ...(imHinweis ? imHinweisStil : {}),
     ...(imHinweis && laeuft ? { borderStyle: 'dashed' } : {}),
@@ -44,7 +46,7 @@ export function ArbeitsTaste({ children, onClick, laeuft = false, variant = 'sec
   return (
     <Button
       variant={variant} busy={laeuft} onClick={onClick} icon={laeuft ? <span style={kreisel} /> : icon}
-      style={Object.keys(stil).length === 0 ? undefined : stil} data-testid={testId} aria-label={ariaLabel}
+      style={Object.keys(stil).length === 0 ? undefined : stil} data-testid={testId} aria-label={ariaLabel} aria-describedby={ariaDescribedby}
     >
       {children}
     </Button>

@@ -41,7 +41,12 @@ export function engineKontext(spiele: Record<string, EngineSpiel>): MatchEngineC
         const accepted = { s1: { id: 's1', type: 'MATCH_START', at: e.anpfiffAt } };
         const state = e.beendetVorMs === undefined
           ? { status: 'running', accepted, retracted: [] }
-          : { status: 'finished', finishedAt: T0 - e.beendetVorMs, baseDecidedBy: 'regular', accepted, retracted: [] };
+          : {
+            // von selbst beendet (eine Halbzeit zu 10 Minuten): Regeln, Uhr und Korrekturen braucht die Sperre „Spiel fortsetzen“ (PR-4)
+            status: 'finished', finishedAt: T0 - e.beendetVorMs, baseDecidedBy: 'regular', accepted, retracted: [], overrides: [], phase: 'regular', sectionStartMs: 0, undo: { reopensBeforeStart: 0 },
+            rules: { sections: 1, sectionSeconds: 600, breakSeconds: 0, knockout: false, tiebreak: null, overtimeSeconds: 0, shootersPerTeam: 5, suddenDeathAfter: 6, penaltySeconds: 120 },
+            clock: { running: false, elapsedMs: 600_000, anchorAt: null },
+          };
         return { result: { state } };
       },
       serverNow: () => Date.now(),

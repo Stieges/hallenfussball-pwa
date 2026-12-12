@@ -218,4 +218,21 @@ describe('ThumbBar (Plan 3.1)', () => {
     expect(screen.getByTestId('bar-more')).not.toHaveAttribute('aria-describedby');
     expect(screen.queryByTestId('bar-more-zusatz')).toBeNull();
   });
+
+  it('[Komponente] ohne Kennung (Plan 3.3, #641 S1) K4 der Zusatz („noch 25 s“) ist klein, nicht fett, mit Ziffern gleicher Breite und bricht nicht um (nur Tokens)', () => {
+    render(<ThumbBar ariaLabel="x" layout="daumen" slots={[a('Spiel fortsetzen', 'bar-cont', 'neben', { zusatz: 'noch 25 s' }), a('Mehr', 'bar-more', 'mehr')]} />);
+    const zusatz = screen.getByTestId('bar-cont-zusatz');
+    expect(zusatz.style.fontSize).toBe('var(--font-size-xs)');
+    expect(zusatz.style.fontWeight).toBe('var(--font-weight-normal)');
+    expect(zusatz.style.fontVariantNumeric).toBe('tabular-nums');
+    expect(zusatz.style.whiteSpace).toBe('nowrap');
+  });
+
+  it('[Komponente] @SL-272 Entscheidung 09.12.: „Nächstes Spiel“ bricht fest an jedem Leerzeichen um (schmalste Breite des längsten Worts), ohne Angabe bleibt die Beschriftung unverändert', () => {
+    render(<ThumbBar ariaLabel="x" layout="daumen" slots={[a('Nächstes Spiel', 'bar-next', 'haupt', { zweizeilig: true }), a('Spiel fortsetzen', 'bar-cont', 'neben'), a('Mehr', 'bar-more', 'mehr')]} />);
+    const naechstes = screen.getByText('Nächstes Spiel');
+    expect(naechstes.style.maxWidth).toBe('min-content');
+    expect(naechstes.style.textAlign).toBe('center');
+    expect(screen.getByText('Spiel fortsetzen').style.maxWidth).toBe('');
+  });
 });

@@ -28,6 +28,8 @@ export interface LeibchenBereichArgs {
 export interface LeibchenBereich {
   /** Die Wahl von Team und Farbe ist offen (am Handy weichen Tafel und Einträge, @SL-221). */
   wahlOffen: boolean;
+  /** Die Karte des nächsten bzw. dieses Spiels steht offen da (nicht Zeile, nicht Knopf): die Zeile „Spiel fortsetzen“ weicht (@SL-278). */
+  karteOffen: boolean;
   farbKonflikt: KitConflict | undefined;
   karte: ReactNode;
   mehrAktion: Partial<Record<MehrPunkt, () => void>>;
@@ -39,6 +41,8 @@ export function useLeibchenBereich({ turnier, matchId, zustand, melde, kannSteue
   // Die Wahl gilt nur für die Karte, die sie geöffnet hat: verschwindet die Karte (Anpfiff, Spielwechsel), ist sie zu (@SL-237 Zeile 2, @SL-221)
   const [wahlFuer, setWahlFuer] = useState<string | null>(null);
   const [nachtragOffen, setNachtragOffen] = useState(false);
+  const [karteOffen, setKarteOffen] = useState(false);
+  const onKarteSteht = useCallback((steht: boolean) => { setKarteOffen(steht); }, []);
   const meldungText = useCallback((n: KitChoiceNotice): string => t(`leibchenKarte.meldung.${leibchenMeldungKey(n)}`), [t]);
   const daten = useLeibchenKarte({ tournament: turnier?.tournament, matchId, zustand, melde, meldungText, epoche: turnier?.epoche });
   const kartenId = daten === null ? null : `${daten.matchId}:${zustand}`;
@@ -52,11 +56,11 @@ export function useLeibchenBereich({ turnier, matchId, zustand, melde, kannSteue
     <LeibchenKarte
       key={kartenId ?? daten.matchId} spielNummer={daten.spielNummer} naechstes={zustand === 'abgepfiffen'} teams={daten.teams} trikot={daten.trikot} hallenFarben={daten.hallenFarben} gewaehlt={daten.gewaehlt}
       vorschlag={daten.vorschlag} nurFestlegen={daten.nurFestlegen} senden={daten.senden} lesen={!kannSteuern}
-      onUebernehmen={onUebernehmen} onBestaetigen={daten.onBestaetigen} onKeine={daten.onKeine} onWahlOffen={(offen) => { setWahlFuer(offen ? kartenId : null); }}
+      onUebernehmen={onUebernehmen} onBestaetigen={daten.onBestaetigen} onKeine={daten.onKeine} onWahlOffen={(offen) => { setWahlFuer(offen ? kartenId : null); }} onKarteSteht={onKarteSteht}
     />
   );
   return {
-    wahlOffen: wahlFuer !== null && wahlFuer === kartenId, farbKonflikt, karte,
+    wahlOffen: wahlFuer !== null && wahlFuer === kartenId, karteOffen: karte !== null && karteOffen, farbKonflikt, karte,
     mehrAktion: nachtrag ? { leibchenNachtragen: () => { setNachtragOffen(true); } } : {},
     nachtragBlatt: nachtrag && nachtragOffen ? <LeibchenNachtragen isOpen daten={nachtrag} onClose={() => { setNachtragOffen(false); }} /> : null,
   };

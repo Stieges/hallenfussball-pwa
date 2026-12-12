@@ -3,16 +3,17 @@
  * Testwerte aus dem Gherkin (docs/anforderungen/2026-10-02_spiel-leiten.md): Spiel 11, zwei Abschnitte zu 6 Minuten, 1 Minute
  * Pause; Tom hat in der letzten Minute vergessen anzuhalten, Spiel 11 ist mit Ablauf bei 2:1 von selbst beendet (@SL-074).
  * Echte Engine (fake-indexeddb), gemockt nur Ton, Sync-Anzeige, Rolle, Toast; Datum über `vi.setSystemTime`.
- * Szenarien: @SL-074, @SL-075 (alle drei Zeilen), @SL-152 Z. 4 („Weiter“ und „Spiel fortsetzen“, keine Taste zum Bestätigen),
+ * Szenarien: @SL-074, @SL-075 (alle drei Zeilen), @SL-152 Z. 4 („Nächstes Spiel“ und „Spiel fortsetzen“, keine Taste zum Bestätigen),
  * @SL-146 Z. 1 (nach Abpfiff von Hand nie), @SL-147 (Client-Teil: angeboten nur in der Frist).
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { EngineEvent } from '../../../core/match/types';
 import { initRealDeI18n } from '../../../test/realDeI18n';
 import { looseVs } from '../../../test/matchSlotFixtures';
 import { Harness } from './engineHarness';
-import { HARNESS_MATCH_ID, anpfiff, eintraegeImLog, halte, warteSperre } from './engineHarnessSupport';
+import { HARNESS_MATCH_ID, anpfiff, eintraegeImLog, halte, harnessContext, warteSperre } from './engineHarnessSupport';
 import { T0 } from './enginePhaseFixture';
 
 vi.unmock('i18next');
@@ -116,19 +117,21 @@ describe('@SL-074 Ein zu früh von selbst beendetes Spiel setzt Tom einmal fort'
   });
 });
 
-describe('@SL-152 Z. 4 im Endstand: „Weiter“ und „Spiel fortsetzen“, keine Taste zum Bestätigen', () => {
-  it('@SL-152 nach dem Abpfiff von selbst stehen „Weiter“ und „Spiel fortsetzen“, aber kein „Bestätigen“', async () => {
+describe('@SL-152 Z. 4 im Endstand: „Nächstes Spiel“ und „Spiel fortsetzen“, keine Taste zum Bestätigen', () => {
+  it('@SL-152 nach dem Abpfiff von selbst stehen „Nächstes Spiel“ und „Spiel fortsetzen“, aber kein „Bestätigen“', async () => {
     const user = userEvent.setup();
     render(<Harness turnier={SPIEL_11} />);
     await vonSelbstBeendetBei21(user);
-    expect(screen.getByTestId('match-next-button')).toHaveTextContent('Weiter');
+    expect(screen.getByTestId('match-next-button')).toHaveTextContent('Nächstes Spiel');
     expect(fortsetzenTaste()).toHaveTextContent('Spiel fortsetzen');
     expect(screen.queryByRole('button', { name: /Bestätigen/ })).toBeNull();
   });
 });
 
-describe('@SL-075 Nach „Weiter“, nach 30 Sekunden oder ein zweites Mal setzt Toms Gerät das Spiel nicht fort', () => {
-  it('@SL-075 Z. 1 Tom hat schon „Weiter“ getippt (Endstand quittiert) → kein „Spiel fortsetzen“', async () => {
+describe('@SL-075 Nach dem Anpfiff des Folgespiels, nach 30 Sekunden, ohne Steuerrecht oder nach einer Korrektur bietet Toms Gerät „Spiel fortsetzen“ nicht an', () => {
+  // @SL-075 Z. 1 (Folgespiel angepfiffen): LiveCockpit.fortsetzen.folgespiel.test.tsx; Z. 3 (ohne Steuerrecht) und Z. 4 (Korrektur: Hauptfall in ManagementTab.endstandHalten.test.tsx, hier nur ein Zusatz) unten bei den Gegenbeispielen.
+  // Entscheidung B (Product Owner 06.12.): „Nächstes Spiel“ beendet das Fenster nicht, die frühere Zeile „Tom hat schon „Weiter“ getippt“ ist aus dem Record entfallen.
+  it('Zusatz: der Endstand steht nicht mehr (Fenster zu, endstandSteht=false) → keine Taste „Spiel fortsetzen“ (nur die Durchreichung aus dem ManagementTab)', async () => {
     const user = userEvent.setup();
     const { rerender } = render(<Harness turnier={SPIEL_11} />);
     await vonSelbstBeendetBei21(user);
@@ -137,14 +140,14 @@ describe('@SL-075 Nach „Weiter“, nach 30 Sekunden oder ein zweites Mal setzt
     await waitFor(() => expect(fortsetzenTaste()).toBeNull());
   });
 
-  it('@SL-075 ohne Angabe, ob der Endstand steht, bietet das Cockpit „Spiel fortsetzen“ nicht an (Vorgabe im Zweifel aus)', async () => {
+  it('Zusatz: ohne Angabe, ob der Endstand steht, bietet das Cockpit „Spiel fortsetzen“ nicht an (Vorgabe im Zweifel aus)', async () => {
     const user = userEvent.setup();
     render(<Harness turnier={SPIEL_11} endstandOhneAngabe />);
     await vonSelbstBeendetBei21(user);
     expect(fortsetzenTaste()).toBeNull();
   });
 
-  it('@SL-075 Z. 2 seit dem Abpfiff sind mehr als 30 Sekunden vergangen → kein „Spiel fortsetzen“ (Gegenbeispiel 29 s: angeboten)', async () => {
+  it('[App] @SL-075 Z. 2 seit dem Abpfiff sind mehr als 30 Sekunden vergangen → kein „Spiel fortsetzen“ (Gegenbeispiel 29 s: angeboten)', async () => {
     const user = userEvent.setup();
     render(<Harness turnier={SPIEL_11} />);
     await vonSelbstBeendetBei21(user);
@@ -154,7 +157,7 @@ describe('@SL-075 Nach „Weiter“, nach 30 Sekunden oder ein zweites Mal setzt
     await waitFor(() => expect(fortsetzenTaste()).toBeNull());
   });
 
-  it('@SL-075 Z. 2 das offene Blatt schließt nach 30 Sekunden ohne Befehl, nichts wird gesendet', async () => {
+  it('Zusatz zu @SL-075 Z. 2: das offene Blatt schließt nach 30 Sekunden ohne Befehl, nichts wird gesendet', async () => {
     const user = userEvent.setup();
     render(<Harness turnier={SPIEL_11} />);
     await vonSelbstBeendetBei21(user);
@@ -181,7 +184,7 @@ describe('@SL-075 Nach „Weiter“, nach 30 Sekunden oder ein zweites Mal setzt
     expect(reopens()).toHaveLength(0);
   });
 
-  it('@SL-075 Z. 3 Tom hat Spiel 11 schon einmal fortgesetzt, und es ist wieder von selbst beendet → kein „Spiel fortsetzen“', async () => {
+  it('Zusatz alte Regel bis PR-6 (ALREADY_CONTINUED; im Record seit 03.12. keine Grenze „nur einmal“): Tom hat Spiel 11 schon einmal fortgesetzt, und es ist wieder von selbst beendet → kein „Spiel fortsetzen“', async () => {
     const user = userEvent.setup();
     render(<Harness turnier={SPIEL_11} />);
     await vonSelbstBeendetBei21(user);
@@ -210,11 +213,30 @@ describe('Gegenbeispiele: kein Fortsetzen ohne Ende durch Ablauf und ohne Steuer
     expect(screen.getByTestId('match-next-button')).toBeInTheDocument();
   });
 
-  it('ohne Steuerrecht (anderes Gerät leitet) steht kein „Spiel fortsetzen“', async () => {
+  it('[App] @SL-075 Z. 3 Toms Gerät hat für das Feld kein Steuerrecht (anderes Gerät leitet): kein „Spiel fortsetzen“', async () => {
     const user = userEvent.setup();
     const { rerender } = render(<Harness turnier={SPIEL_11} />);
     await vonSelbstBeendetBei21(user);
     rerender(<Harness turnier={SPIEL_11} kannSteuern={false} />);
+    await waitFor(() => expect(fortsetzenTaste()).toBeNull());
+  });
+
+  // Nur Zusatz: Die Taste entfällt hier über die Uhrangabe der Korrektur (clockMs = Abschnittsende, fortsetzenFruehestMs), nicht über die Regel „Korrektur beendet das Fenster“ (@EK-061). Den Hauptfall (die Regel selbst) prüft ManagementTab.endstandHalten.test.tsx.
+  it('[App] Zusatz zu @SL-075 Z. 4 / @EK-061 (Hauptfall: ManagementTab.endstandHalten): die Turnierleitung hat Spiel 11 nach dem Abpfiff mit Uhrangabe korrigiert: kein „Spiel fortsetzen“', async () => {
+    const user = userEvent.setup();
+    render(<Harness turnier={SPIEL_11} gastKonto />); // Gastkonto: die Korrektur der Turnierleitung lässt sich ohne Server in den Speicher legen
+    await vonSelbstBeendetBei21(user);
+    expect(fortsetzenTaste()).not.toBeNull();
+    zu(ABPFIFF + 3_000);
+    const kontext = harnessContext();
+    const stand = kontext.engine.view(HARNESS_MATCH_ID)?.result.state;
+    const korrektur = { id: 'korrektur-1', type: 'CORRECTION', actor: 'leitung', at: Date.now(), section: 2, clockMs: 720_000, payload: { scores: { teama: 2, teamb: 2 }, reason: 'Tippfehler', basedOn: stand?.lastScoreEventId ?? null } } as EngineEvent;
+    await act(async () => {
+      await kontext.store.addConfirmedLocal(kontext.accountId, HARNESS_MATCH_ID, korrektur);
+      await kontext.engine.notifyStoreChange(HARNESS_MATCH_ID);
+    });
+    await waitFor(() => expect(screen.getByTestId('scoreboard-score')).toHaveTextContent('2:2'));
+    zu(ABPFIFF + 5_000);
     await waitFor(() => expect(fortsetzenTaste()).toBeNull());
   });
 });

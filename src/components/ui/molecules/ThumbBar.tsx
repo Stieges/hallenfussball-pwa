@@ -26,6 +26,8 @@ export type ThumbBarSlot =
       taste?: { text: string; aria: string };
       /** kleiner Zusatz neben dem Text, z. B. eine Restfrist („noch 25 s“); zählt nicht zum zugänglichen Namen, damit der Bildschirmleser nicht jede Sekunde ansagt (Plan 3.3) */
       zusatz?: string;
+      /** Beschriftung bricht an jedem Leerzeichen um (zwei Wörter = zwei Zeilen), wie die Nachbartasten mit langem Namen: fest statt von der Spaltenbreite abhängig (Daniel 09.12.) */
+      zweizeilig?: boolean;
     }
   | { art: 'halten'; halten: HoldButtonProps };
 export interface ThumbBarProps {
@@ -57,6 +59,12 @@ function leisteStil(layout: ThumbBarProps['layout']): CSSProperties {
     borderTop: `${cssVars.borderWidth.thin} solid ${cssVars.colors.border}`,
   };
 }
+
+/** Restfrist neben der Beschriftung (K4, Review #641): Ziffern gleich breit, damit die Taste beim Herunterzählen nicht springt; kleine Schrift, normales Gewicht */
+const zusatzStil: CSSProperties = { fontSize: cssVars.fontSizes.xs, fontWeight: cssVars.fontWeights.normal, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' };
+
+/** Beschriftung so schmal wie ihr längstes Wort: umbrechen an jedem Leerzeichen, mittig */
+const zweizeiligStil: CSSProperties = { maxWidth: 'min-content', textAlign: 'center' };
 
 const hinweisStil: CSSProperties = { fontSize: cssVars.fontSizes.sm, color: cssVars.colors.textSecondary, textAlign: 'center' };
 
@@ -126,9 +134,9 @@ function Aktion({ slot, layout, tabIndex, chip }: { slot: Extract<ThumbBarSlot, 
       style={knopfStil(slot, layout)}
     >
       {slot.icon}
-      <span>{slot.label}</span>
+      <span style={slot.zweizeilig ? zweizeiligStil : undefined}>{slot.label}</span>
       {slot.sublabel && <small>{slot.sublabel}</small>}
-      {slot.zusatz && <small id={zusatzId} data-testid={`${slot.testId}-zusatz`} aria-hidden="true">{slot.zusatz}</small>}
+      {slot.zusatz && <small id={zusatzId} data-testid={`${slot.testId}-zusatz`} aria-hidden="true" style={zusatzStil}>{slot.zusatz}</small>}
       {chip && slot.taste && <kbd aria-hidden="true" style={kbdStil(slot.rolle === 'haupt')}>{slot.taste.text}</kbd>}
     </button>
   );

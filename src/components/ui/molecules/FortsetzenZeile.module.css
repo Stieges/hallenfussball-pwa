@@ -1,0 +1,9 @@
+/* Restfrist neben der Taste (@SL-269): Ziffern gleich breit, damit die Zeile beim Herunterzählen nicht springt. Nur Tokens. */
+.rest {
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-body-sm);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-primary);
+  white-space: nowrap;
+}

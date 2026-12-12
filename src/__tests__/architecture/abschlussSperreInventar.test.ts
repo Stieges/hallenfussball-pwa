@@ -51,7 +51,7 @@ const INVENTORY: Record<string, Entry> = {
   [`${ADMIN}categories/DangerZone/index.tsx`]: { gate: `${ADMIN}categories/DangerZone/index.tsx`, why: 'Zurücksetzen entfällt (useTournamentClosed), Löschen braucht useCan(deleteTournament)' },
   [`${ADMIN}categories/Exports/index.tsx`]: { gate: `${ADMIN}categories/Exports/index.tsx`, why: 'Wiederherstellen entfällt (useTournamentClosed)' },
   [`${ADMIN}categories/Visibility/index.tsx`]: { gate: `${ADMIN}categories/Visibility/index.tsx`, why: 'Inhalts-Schalter über useCan(tournamentSettings); Teilen/Beenden bleibt (@LZ-037 Z. 5)' },
-  [`${HOME}ManagementTab.tsx`]: { gate: `${HOME}ManagementTab.tsx`, why: 'Cockpit: canPlay/istLeitung aus useCan' },
+  [`${HOME}hooks/useCockpitSettingsSpeichern.ts`]: { gate: `${HOME}ManagementTab.tsx`, why: 'Cockpit-Einstellungen speichern (aus ManagementTab herausgelöst): canChangeRules aus useCan, Einstieg gesperrt' },
   [`${HOME}SettingsTab.tsx`]: { gate: `${HOME}SettingsTab.tsx`, why: 'Formular hinter useCan(tournamentSettings), Wizard-Einstieg hinter useCan(restructure)' },
   [`${HOME}TeamsTab.tsx`]: { gate: `${HOME}TeamsTab.tsx`, why: 'useCan(teams/restructure)' },
   [`${HOME}components/TeamsBibColors.tsx`]: { gate: `${HOME}TeamsTab.tsx`, why: 'Leibchenfarben: nur eingebunden hinter useCan(teams) im Reiter Teams (@W3-029); abgeschlossen = nicht angeboten' },

@@ -20,6 +20,8 @@ export interface NurLesenLeisteProps {
   /** Turnier abgeschlossen (R3-3): statt eines Helfer-Satzes steht „Das Turnier ist abgeschlossen“. */
   abgeschlossen?: boolean;
   mitEreignissen: boolean;
+  /** Nach dem Abpfiff, Helfer ohne Steuerrecht: „Spiel ist beendet – Korrektur über die Turnierleitung“ statt „Spiel fortsetzen“ (@SL-045, @SL-265 Z. 5). */
+  beendetHinweis?: boolean;
   onEreignisse: () => void;
   onMehr: () => void;
 }
@@ -43,11 +45,12 @@ function steuerText(t: TFunction<'cockpit'>, feld: string, s: Steuerung): string
   return name !== null ? t('leiste.leitet', { feld, name }) : t('leiste.leitetOhneName', { feld });
 }
 
-export function NurLesenLeiste({ fieldName, steuerung, abgeschlossen = false, mitEreignissen, onEreignisse, onMehr }: NurLesenLeisteProps): ReactElement {
+export function NurLesenLeiste({ fieldName, steuerung, abgeschlossen = false, mitEreignissen, beendetHinweis = false, onEreignisse, onMehr }: NurLesenLeisteProps): ReactElement {
   const { t } = useTranslation('cockpit');
   return (
     <div data-testid="leiste-nur-lesen" style={stil}>
       {abgeschlossen && <div data-testid="leiste-abgeschlossen">{t('leiste.abgeschlossen')}</div>}
+      {beendetHinweis && !abgeschlossen && <div data-testid="bar-finished">{t('leiste.beendet')}</div>}
       {steuerung && <div data-testid="leiste-leitet" role="status">{steuerText(t, fieldName, steuerung)}</div>}
       {steuerung?.onUebernehmen && (
         <Button variant="primary" style={{ minHeight: cssVars.touchTargets.primary }} data-testid="leiste-uebernehmen" onClick={steuerung.onUebernehmen}>
