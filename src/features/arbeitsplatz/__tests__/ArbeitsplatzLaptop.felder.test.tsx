@@ -59,13 +59,25 @@ describe('@AB-034 Der Feld-Umschalter erscheint nur bei zwei oder mehr Feldern [
   });
 });
 
+describe('@AB-045 Zeile 2 Ohne Spielplan steht kein Umschalter mit „zwischen den Spielen“ [UI]', () => {
+  it('Zusatz (ohne Kennung) [UI] zu @AB-045 Zeile 2: ein Turnier mit zwei Feldern, aber ohne Spielplan: der Umschalter entfällt (kein leeres Cockpit)', () => {
+    render(
+      <MemoryRouter initialEntries={['/tournament/t1/turniertag']}>
+        <ArbeitsplatzLaptop tournament={createMockTournament({ id: 't1', matches: [] })} schedule={spielplan} turnierZustand="laeuft" />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByTestId('arbeitsplatz-felder')).toBeNull();
+    expect(screen.getByTestId('arbeitsplatz-kein-spielplan')).toBeInTheDocument();
+  });
+});
+
 describe('@AB-036 Beim Öffnen zeigt der Arbeitsplatz das Feld, das Olli am wahrscheinlichsten meint [UI]', () => {
   it.each([
     ['Zeile 1', 'die Adresse nennt Feld 2', 2],
     ['Zeile 2', 'die Adresse nennt kein Feld, auf Feld 2 läuft ein Spiel, auf Feld 1 keins', 2],
     ['Zeile 3', 'die Adresse nennt kein Feld, auf beiden läuft ein Spiel, Olli hat zuletzt Feld 2 gesehen', 2],
     ['Zeile 4', 'die Adresse nennt kein Feld, auf keinem läuft ein Spiel', 1],
-  ] as const)('@AB-036 %s [UI] %s: der Umschalter markiert Feld %i', (_zeile, _lage, feld) => {
+  ] as const)('@AB-036 %s [UI] %s: der Umschalter markiert das gewählte Feld %i (die Wahl selbst ist in PR-A und im E2E getestet)', (_zeile, _lage, feld) => {
     spielMock.feld = feld;
     zeige();
     expect(screen.getByTestId(`arbeitsplatz-felder-${String(feld)}`)).toHaveAttribute('aria-pressed', 'true');

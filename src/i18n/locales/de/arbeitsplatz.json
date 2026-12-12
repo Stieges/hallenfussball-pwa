@@ -122,6 +122,7 @@
     "zwischen": "zwischen den Spielen",
     "ansage": "{{feld}}, {{heim}} zu {{gast}}, noch {{rest}}",
     "ansageZwischen": "{{feld}}, zwischen den Spielen",
+    "ansageLaeuftOhneStand": "{{feld}}, Spiel läuft, Stand wird geladen",
     "restFehlt": "–"
   },
   "verbindung": {

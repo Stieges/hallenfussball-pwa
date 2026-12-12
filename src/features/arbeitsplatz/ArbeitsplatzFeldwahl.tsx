@@ -19,10 +19,11 @@ export function ArbeitsplatzFeldwahl({ staende, gewaehlt, onWaehle }: Arbeitspla
   const { t: tTournament } = useTranslation('tournament');
   const eintraege: FeldUmschalterEintrag[] = staende.map((s) => {
     const name = tTournament('management.field', { number: s.feld });
-    const stand = s.tore === null ? null : `${String(s.tore.heim)} : ${String(s.tore.gast)}`;
-    const rest = s.tore === null ? null : (s.rest ?? t('felder.restFehlt'));
+    // Läuft dort ein Spiel, das Gerät kennt seinen Stand aber noch nicht: ein Platzhalter, nie „zwischen den Spielen“ (H-2)
+    const stand = s.tore === null ? (s.laeuft ? t('felder.restFehlt') : null) : `${String(s.tore.heim)} : ${String(s.tore.gast)}`;
+    const rest = s.tore === null ? (s.laeuft ? t('felder.restFehlt') : null) : (s.rest ?? t('felder.restFehlt'));
     const ansage = s.tore === null
-      ? t('felder.ansageZwischen', { feld: name })
+      ? t(s.laeuft ? 'felder.ansageLaeuftOhneStand' : 'felder.ansageZwischen', { feld: name })
       : t('felder.ansage', { feld: name, heim: s.tore.heim, gast: s.tore.gast, rest: s.rest ?? t('felder.restFehlt') });
     return { nummer: s.feld, name, stand, rest, zwischenText: t('felder.zwischen'), ansage };
   });

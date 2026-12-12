@@ -9,7 +9,7 @@ import { phaseViewOf } from '../../../core/match/client/phaseView';
 import { getEffectiveScore } from '../../../utils/matchScore';
 import type { LiveMatch } from '../../../components/live-cockpit/types';
 import { useMatchEngineContextOptional } from '../../match-engine/useMatchEngineContext';
-import { feldStaende, type FeldStand, type SpielMomentaufnahme } from '../model/feldStaende';
+import { feldStaende, type FeldStand, type SpielMomentaufnahme, type UhrRegeln } from '../model/feldStaende';
 import type { FeldLage } from '../model/leerHinweis';
 
 const TAKT_MS = 1000;
@@ -20,7 +20,7 @@ function kontextVon(matchId: string, state: MatchState): { matchId: string; team
   return teamAId === undefined || teamBId === undefined || rest.length > 0 ? null : { matchId, teamAId, teamBId };
 }
 
-export function useFeldStaende(lage: readonly FeldLage[], liveMatches: ReadonlyMap<string, LiveMatch>): FeldStand[] {
+export function useFeldStaende(lage: readonly FeldLage[], liveMatches: ReadonlyMap<string, LiveMatch>, regeln: UhrRegeln = {}): FeldStand[] {
   const engine = useMatchEngineContextOptional()?.engine ?? null;
   const [, setTakt] = useState(0);
   const eineLaeuft = lage.some((f) => f.laufend !== null);
@@ -39,7 +39,10 @@ export function useFeldStaende(lage: readonly FeldLage[], liveMatches: ReadonlyM
     const state = engine?.view(spielId)?.result.state ?? null;
     const kontext = state === null ? null : kontextVon(spielId, state);
     const ansicht = state !== null && kontext !== null && engine !== null ? phaseViewOf(state, kontext, engine.serverNow()) : null;
-    return { tore: { heim: home, gast: away }, uhr: ansicht === null ? null : { limitMs: ansicht.sectionLimitMs, gespieltMs: ansicht.sectionElapsedMs } };
+    return { tore: { heim: home, gast: away }, uhr: ansicht === null ? null : {
+      limitMs: ansicht.sectionLimitMs, gespieltMs: ansicht.sectionElapsedMs, abschnitt: ansicht.section, abschnitte: ansicht.sections,
+      verlaengerung: ansicht.phase === 'overtime', pauseRestMs: ansicht.breakRemainingMs,
+    } };
   };
-  return feldStaende(lage, aufnahme);
+  return feldStaende(lage, aufnahme, regeln);
 }

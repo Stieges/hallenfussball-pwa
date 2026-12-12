@@ -1,7 +1,7 @@
 /**
  * Arbeitsplatz, erste sichtbare Scheibe, PR-C (Feld-Umschalter und übrige Zustände): @AB-034, @AB-035, @AB-036, @AB-045 Rest, @AB-046 Zeile 1, @AB-048 Zeilen 1, 2 und 4.
  * Gemessen an der echten Seite `/#/tournament/<id>/turniertag` (lokaler Stand, Saaten `arbeitsplatz-*`, keine Produktion). Nur Profil `desktop` (setzt das Fenster selbst).
- * Nicht auf dieser Ebene: @AB-034 Zeile 1 (keine Saat mit einem Feld), @AB-048 Zeile 3 (wartende Einträge brauchen eine Übertragungsstrecke), @AB-062 (ohne Server
+ * @AB-034 Zeile 1 läuft mit der Saat `nikolaus-laeuft` (ein Feld, ohne Engine-Daten, die Mitte zeigt „wird noch vorbereitet“); die Zeile betrifft nur den Umschalter. Nicht auf dieser Ebene: @AB-048 Zeile 3 (wartende Einträge brauchen eine Übertragungsstrecke), @AB-062 (ohne Server
  * gibt es keinen Ladefehler; Ebene „UI“ in `ArbeitsplatzScreen.laden.test.tsx`).
  */
 import { test, expect, type Page } from '@playwright/test';
@@ -23,6 +23,14 @@ async function oeffne(page: Page, saat: string, feld: number | null, breite = 14
 }
 
 test.describe('@AB-034 Der Feld-Umschalter erscheint nur bei zwei oder mehr Feldern und nennt je Feld den Stand [E2E]', () => {
+  test('@AB-034 Zeile 1 [E2E] das Turnier hat ein Feld: oben steht kein Umschalter', async ({ page }) => {
+    await oeffne(page, 'nikolaus-laeuft', 1);
+    // Die Saat trägt keine Engine-Daten: die Mitte sagt „Das Spiel wird noch vorbereitet“; geprüft wird nur, dass bei einem Feld kein Umschalter steht
+    await expect(page.getByText('Das Spiel wird noch vorbereitet.').or(page.getByTestId('scoreboard'))).toBeVisible();
+    await expect(page.getByTestId('arbeitsplatz-felder')).toHaveCount(0);
+    await expect(page.getByTestId('arbeitsplatz-feldwahl')).toHaveCount(0);
+  });
+
   test('@AB-034 Zeile 2 [E2E] auf Feld 1 läuft ein Spiel mit 1 : 0 und etwa 4 Minuten Restzeit, auf Feld 2 steht das nächste bereit: „Feld 1“ mit Stand und Restzeit, „Feld 2“ mit „zwischen den Spielen“', async ({ page }) => {
     await oeffne(page, 'arbeitsplatz-feld2-zwischen-spielen', 1);
     await expect(page.getByTestId('arbeitsplatz-felder-1')).toContainText(/Feld 1\s*1 : 0 · [34]:\d\d/);

@@ -114,6 +114,7 @@ import {
   seedTurniertagCup,
   seedZweitesTurnier,
 } from './lib/e2eCupsSeed';
+import { seedArbeitsplatzFelderCup } from './lib/e2eArbeitsplatzFelderSeed';
 import { seedNikolausCups } from './lib/nikolausSeed';
 
 // =============================================================================
@@ -884,6 +885,7 @@ async function main(): Promise<void> {
   }
   await seedAbmeldenCups(abmeldenOwners);
   await seedTurniertagCup(engineDeps, ownerRepo, service);
+  await seedArbeitsplatzFelderCup(engineDeps, ownerRepo, service);
   await seedZweitesTurnier(engineDeps, ownerRepo, service);
   await seedNikolausCups(engineDeps, ownerRepo, service, userIds.helper, userIds.coadmin);
 

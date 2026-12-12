@@ -154,7 +154,7 @@ export function ArbeitsplatzLaptop({ tournament, schedule, turnierZustand, nurEi
           </Button>
         </>
       )}
-      mitteFelder={geschlossen || spiel.anzahlFelder < 2 ? undefined : <ArbeitsplatzFeldwahl staende={spiel.feldStaende} gewaehlt={spiel.feld} onWaehle={spiel.wechsleFeld} />}
+      mitteFelder={geschlossen || spiel.anzahlFelder < 2 || keinSpielplan ? undefined : <ArbeitsplatzFeldwahl staende={spiel.feldStaende} gewaehlt={spiel.feld} onWaehle={spiel.wechsleFeld} />}
       mitte={mitte}
     />
   );

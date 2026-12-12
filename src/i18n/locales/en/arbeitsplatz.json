@@ -122,6 +122,7 @@
     "zwischen": "between matches",
     "ansage": "{{feld}}, {{heim}} to {{gast}}, {{rest}} left",
     "ansageZwischen": "{{feld}}, between matches",
+    "ansageLaeuftOhneStand": "{{feld}}, game in progress, score loading",
     "restFehlt": "–"
   },
   "verbindung": {

@@ -39,6 +39,23 @@ describe('@AB-034 Der Feld-Umschalter nennt je Feld den Stand und die Restzeit [
   });
 });
 
+describe('@AB-034 Die Restzeit im Umschalter ist dieselbe Zahl wie auf der Tafel (Plan R-5) [Regel]', () => {
+  it('Zusatz (ohne Kennung) [Regel] zu @AB-034 Zeile 3: nicht ganze Sekunden: gespielt 350,5 s von 600 s zeigt 4:10 wie die Tafel (gespielte Zeit wird abgerundet), nicht 4:09', () => {
+    const [eins] = feldStaende([laeuft(1, 'm11')], () => ({ tore: { heim: 0, gast: 0 }, uhr: { limitMs: 600_000, gespieltMs: 350_500 } }));
+    expect(eins?.rest).toBe('4:10');
+  });
+
+  it('Zusatz (ohne Kennung) [Regel] zu @AB-034 Zeile 3: in der Halbzeitpause steht die Restzeit der Pause, nicht 0:00', () => {
+    const [eins] = feldStaende([laeuft(1, 'm11')], () => ({ tore: { heim: 1, gast: 0 }, uhr: { limitMs: 600_000, gespieltMs: 600_000, pauseRestMs: 45_500 } }));
+    expect(eins?.rest).toBe('0:45');
+  });
+
+  it('Zusatz (ohne Kennung) [Regel] zu @AB-034 Zeile 3: Uhrart und Abschnitt gehen in dieselbe Rechnung wie bei der Tafel ein (Verlängerung rechnet mit ihrer Länge)', () => {
+    const [eins] = feldStaende([laeuft(1, 'm11')], () => ({ tore: { heim: 0, gast: 0 }, uhr: { limitMs: 180_000, gespieltMs: 60_900, abschnitt: 3, abschnitte: 2, verlaengerung: true } }), { uhrArt: 'durchlaufend-letzte-minute-angehalten', schlussphaseMinuten: 1 });
+    expect(eins?.rest).toBe('2:00');
+  });
+});
+
 describe('@AB-045 Kein Feld zeigt „0 : 0“ oder „00:00“ für ein Spiel, das nicht läuft [Regel]', () => {
   it('@AB-045 Rest [Regel] ein Feld ohne laufendes Spiel trägt weder Stand noch Restzeit', () => {
     const [eins, zwei] = feldStaende([steht(1), steht(2)], aufnahme);

@@ -54,6 +54,15 @@ describe('@AB-034 Der Feld-Umschalter erscheint nur bei zwei oder mehr Feldern u
   });
 });
 
+describe('@AB-045 Läuft ein Spiel, das Gerät kennt den Stand aber noch nicht [UI]', () => {
+  it('Zusatz (ohne Kennung) [UI] zu @AB-045: auf dem Feld läuft laut Turnier ein Spiel, der Stand fehlt: ein Platzhalter „–“, nie „zwischen den Spielen“', () => {
+    zeige([{ feld: 1, laeuft: true, tore: null, rest: null }, steht(2)], 1);
+    expect(screen.getByTestId('arbeitsplatz-felder-1')).toHaveTextContent('–');
+    expect(screen.getByTestId('arbeitsplatz-felder-1')).not.toHaveTextContent('zwischen den Spielen');
+    expect(screen.getByTestId('arbeitsplatz-felder-2')).toHaveTextContent('zwischen den Spielen');
+  });
+});
+
 describe('@AB-035 Das gezeigte Feld steht in der Adresse und gilt nur für dieses Gerät [UI]', () => {
   it('@AB-035 [UI] ein Tipp auf „Feld 2“ meldet genau dieses Feld; sonst geschieht nichts', () => {
     const wahl = zeige([laeuft(1, 2, 1, '5:00'), laeuft(2, 1, 0, '8:00')], 1);

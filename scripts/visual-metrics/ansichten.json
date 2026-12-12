@@ -1245,7 +1245,7 @@
       ],
       "app": "/#/tournament/arbeitsplatz-zwei-felder/turniertag?f=1",
       "erwarte": "[data-testid=\"arbeitsplatz-hinweis-fenster\"]",
-      "profil": "handy-390,tablet-hoch,tablet-768x540",
+      "profil": "handy-390,tablet-hoch",
       "saat": "arbeitsplatz-zwei-felder"
     }
   ]

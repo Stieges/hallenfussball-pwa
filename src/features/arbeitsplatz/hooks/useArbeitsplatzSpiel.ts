@@ -84,7 +84,8 @@ export function useArbeitsplatzSpiel({ tournament, schedule, geschlossen, nurEig
   const anzahlFelder = Math.max(1, tournament.numberOfFields);
   const liveStatus = useCallback((id: string) => liveMatches.get(id)?.status, [liveMatches]);
   const lage = useMemo(() => felderLage(tournament.matches, anzahlFelder, liveStatus), [tournament.matches, anzahlFelder, liveStatus]);
-  const feldStaende = useFeldStaende(lage, liveMatches);
+  const cockpitEinstellungen = { ...DEFAULT_MATCH_COCKPIT_SETTINGS, ...tournament.matchCockpitSettings };
+  const feldStaende = useFeldStaende(lage, liveMatches, { uhrArt: cockpitEinstellungen.clockMode, schlussphaseMinuten: cockpitEinstellungen.finalPhaseMinutes });
   const gedaechtnis = useZuletztGesehenesFeld(tournament.id);
 
   // Feld beim Öffnen (@AB-036): Adresse, sonst laufendes Spiel (bei mehreren das zuletzt gesehene Feld), sonst Feld 1; festgeschrieben (in die Adresse), wenn der Engine-Stand da ist
@@ -126,7 +127,7 @@ export function useArbeitsplatzSpiel({ tournament, schedule, geschlossen, nurEig
   }, [setParams]);
 
   const tafel: ScoreboardAreaProps = {
-    match: currentMatch, phase, view, settings: { ...DEFAULT_MATCH_COCKPIT_SETTINGS, ...tournament.matchCockpitSettings },
+    match: currentMatch, phase, view, settings: cockpitEinstellungen,
     order: { links: order.links, rechts: order.rechts }, size: isMobile ? 'compact' : isTablet ? 'regular' : 'wide', stufe: isDesktop ? stufe : undefined,
     kasten, notices, eintraegeWarten: outbox.pendingCount,
     // @SL-243: bei einem Feld nennt die Tafel kein Feld
