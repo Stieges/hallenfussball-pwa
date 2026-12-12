@@ -80,6 +80,10 @@ export function ArbeitsplatzScreen({ tournamentId }: ArbeitsplatzScreenProps): R
     if (!isOnline) {
       return rahmen(<Zustand variante="leer" testId="arbeitsplatz-anderes-geraet" titel={t('anderesGeraet.titel')} text={t('anderesGeraet.text')} aktion={{ label: t('anderesGeraet.taste'), testId: 'arbeitsplatz-anderes-geraet-start', onAktion: () => { void navigate('/'); } }} />);
     }
+    // @AB-062 „nie kein Recht“: solange der Server noch nicht geantwortet hat (z. B. nach der Rückkehr des Netzes), steht das Laden da; echtes „kein Recht“ erst nach seiner Antwort
+    if (serverAbruf === 'laeuft') {
+      return rahmen(<Zustand variante="laden" testId="arbeitsplatz-laedt-turnier" titel={t('ladenTurnier.titel')} text={ladeText} />);
+    }
     return rahmen(<Zustand variante="fehler" testId="arbeitsplatz-kein-recht" titel={t('keinRecht.titel')} text={t('keinRecht.text')} aktion={{ label: t('keinRecht.taste'), testId: 'arbeitsplatz-kein-recht-zurueck', onAktion: () => { void navigate('/'); } }} />);
   }
   return <ArbeitsplatzAnsicht tournament={tournament} schedule={schedule} turnierZustand={turnierZustand} ladeHinweis={ladeHinweis} />;

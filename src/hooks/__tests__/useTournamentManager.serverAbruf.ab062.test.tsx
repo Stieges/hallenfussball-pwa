@@ -92,7 +92,7 @@ describe('@AB-062 useTournamentManager meldet den Ausgang des Abrufs beim Server
     expect(result.current.serverAbruf).toBe('fehler');
   });
 
-  it('@AB-062 Zeile 4 [App] das Gerät kennt das Turnier nicht, der Server antwortet noch nicht: `isLoading` und `serverAbruf` „laeuft“ stehen, bis der Abruf endet', async () => {
+  it('Zusatz, @AB-062 Zeile 4 [App] (in der App erst nach F-5 erreichbar) das Gerät kennt das Turnier nicht, der Server antwortet noch nicht: `isLoading` und `serverAbruf` „laeuft“ stehen, bis der Abruf endet', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
     const cloud = createFakeCloud(stand());
     cloud.holdNextRead();

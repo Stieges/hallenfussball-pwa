@@ -47,6 +47,7 @@ vi.mock('../../features/arbeitsplatz/ArbeitsplatzAnsicht', () => ({
 import { OfflineRepository } from '../../core/repositories/OfflineRepository';
 import { LocalStorageRepository } from '../../core/repositories/LocalStorageRepository';
 import { createFakeCloud } from '../../test/fakeCloudRepository';
+import { CLOUD_READ_TIMEOUT_MS } from '../../core/repositories/cloudAdoption';
 import { createMockMatch, createMockTournament } from '../../test/factories';
 import { ArbeitsplatzScreen } from '../ArbeitsplatzScreen';
 
@@ -98,7 +99,7 @@ describe('@AB-062 Arbeitsplatz über den echten Lader: Fehler des Servers wird s
     await waitFor(() => expect(screen.getByTestId('ansicht')).toHaveAttribute('data-lade-hinweis', ''));
   });
 
-  it('@AB-062 „nie der Hinweis, Olli habe kein Recht“ [App] Start ohne Netz, das Gerät kennt das Turnier nicht, dann kommt das Netz (Ereignis `online`, kein Handgriff): die Ansicht, nie „kein Recht“', async () => {
+  it('Zusatz zu @AB-062 „nie der Hinweis, Olli habe kein Recht“ [App] Start ohne Netz, das Gerät kennt das Turnier nicht, dann kommt das Netz (Ereignis `online`, kein Handgriff): die Ansicht, nie „kein Recht“', async () => {
     vi.stubGlobal('navigator', { onLine: false });
     const cloud = createFakeCloud(stand());
     cloud.fake.getWithMatchRevisions.mockRejectedValueOnce(new TypeError('Failed to fetch'));
@@ -116,7 +117,7 @@ describe('@AB-062 Arbeitsplatz über den echten Lader: Fehler des Servers wird s
     expect(screen.queryByTestId('arbeitsplatz-kein-recht')).toBeNull();
   });
 
-  it('@AB-048 Zeile 4 / @AB-062 Zeile 2 [App] Start ohne Netz, das Gerät kennt das Turnier, dann kommt das Netz (Ereignis `online`): kein Hinweis, ohne dass jemand nachliest', async () => {
+  it('Zusatz zu @AB-048 Zeile 4 / @AB-062 Zeile 2 [App] Start ohne Netz, das Gerät kennt das Turnier, dann kommt das Netz (Ereignis `online`): kein Hinweis, ohne dass jemand nachliest', async () => {
     stores.raw.set('tournaments', [turnier()]);
     vi.stubGlobal('navigator', { onLine: false });
     const cloud = createFakeCloud(stand());
@@ -132,5 +133,76 @@ describe('@AB-062 Arbeitsplatz über den echten Lader: Fehler des Servers wird s
 
     await waitFor(() => expect(cloud.fake.getWithMatchRevisions).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.getByTestId('ansicht')).toHaveAttribute('data-lade-hinweis', ''));
+  });
+
+  /** Netz kommt zurück, das Gerät kennt das Turnier nicht, der Abruf bleibt in der Schwebe; liefert `haelt` für die spätere Antwort */
+  function startOhneNetzDannOnline(cloud: ReturnType<typeof createFakeCloud>): { scheitern: (e: Error) => void } {
+    vi.stubGlobal('navigator', { onLine: false });
+    cloud.fake.getWithMatchRevisions.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    let scheitern: (e: Error) => void = () => undefined;
+    cloud.fake.getWithMatchRevisions.mockImplementationOnce(() => new Promise((_ok, nein) => { scheitern = nein; }));
+    baue(cloud);
+    return { scheitern: (e) => { scheitern(e); } };
+  }
+
+  it('Zusatz zu @AB-062 „nie der Hinweis, Olli habe kein Recht“ [App] Netz zurück, unbekanntes Turnier, der Abruf hängt: solange er hängt nie „kein Recht“, danach der Serverfehler als Fehlerseite mit „Nochmal versuchen“', async () => {
+    const cloud = createFakeCloud(stand());
+    const abruf = startOhneNetzDannOnline(cloud);
+    oeffne();
+    await waitFor(() => expect(cloud.fake.getWithMatchRevisions).toHaveBeenCalledTimes(1));
+    await act(async () => { await Promise.resolve(); });
+
+    vi.stubGlobal('navigator', { onLine: true });
+    act(() => { window.dispatchEvent(new Event('online')); });
+    expect(screen.queryByTestId('arbeitsplatz-kein-recht')).toBeNull(); // schon vor dem Lesen
+    await waitFor(() => expect(cloud.fake.getWithMatchRevisions).toHaveBeenCalledTimes(2));
+    expect(screen.queryByTestId('arbeitsplatz-kein-recht')).toBeNull(); // der Abruf hängt
+    expect(screen.getByTestId('arbeitsplatz-laedt-turnier')).toBeInTheDocument();
+
+    await act(async () => { abruf.scheitern(new Error('500 Server Error')); await Promise.resolve(); });
+
+    await waitFor(() => expect(screen.getByTestId('arbeitsplatz-laden-fehlgeschlagen')).toBeInTheDocument());
+    expect(screen.getByTestId('arbeitsplatz-laden-nochmal')).toBeInTheDocument();
+    expect(screen.queryByTestId('arbeitsplatz-kein-recht')).toBeNull();
+  });
+
+  it('Zusatz zu @AB-062 „nie der Hinweis, Olli habe kein Recht“ [App] Netz zurück, unbekanntes Turnier, der Abruf endet ohne Antwort (Zeitlimit): nie „kein Recht“, danach die Fehlerseite mit „Nochmal versuchen“', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    try {
+      const cloud = createFakeCloud(stand());
+      startOhneNetzDannOnline(cloud);
+      oeffne();
+      await act(async () => { await vi.advanceTimersByTimeAsync(10); });
+
+      vi.stubGlobal('navigator', { onLine: true });
+      act(() => { window.dispatchEvent(new Event('online')); });
+      await act(async () => { await vi.advanceTimersByTimeAsync(400); });
+      expect(cloud.fake.getWithMatchRevisions).toHaveBeenCalledTimes(2);
+      expect(screen.queryByTestId('arbeitsplatz-kein-recht')).toBeNull();
+      await act(async () => { await vi.advanceTimersByTimeAsync(CLOUD_READ_TIMEOUT_MS - 1_000); });
+      expect(screen.queryByTestId('arbeitsplatz-kein-recht')).toBeNull(); // kurz vor dem Zeitlimit
+
+      await act(async () => { await vi.advanceTimersByTimeAsync(1_000); });
+
+      expect(screen.getByTestId('arbeitsplatz-laden-fehlgeschlagen')).toBeInTheDocument();
+      expect(screen.getByTestId('arbeitsplatz-laden-nochmal')).toBeInTheDocument();
+      expect(screen.queryByTestId('arbeitsplatz-kein-recht')).toBeNull();
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('Zusatz zu @AB-046 Zeile 3 [App] Netz zurück, unbekanntes Turnier, der Abruf hängt, dann geht das Netz wieder: „liegt auf einem anderen Gerät“, nie „kein Recht“', async () => {
+    const cloud = createFakeCloud(stand());
+    startOhneNetzDannOnline(cloud);
+    oeffne();
+    await waitFor(() => expect(cloud.fake.getWithMatchRevisions).toHaveBeenCalledTimes(1));
+    vi.stubGlobal('navigator', { onLine: true });
+    act(() => { window.dispatchEvent(new Event('online')); });
+    await waitFor(() => expect(cloud.fake.getWithMatchRevisions).toHaveBeenCalledTimes(2));
+
+    vi.stubGlobal('navigator', { onLine: false });
+    act(() => { window.dispatchEvent(new Event('offline')); });
+
+    expect(screen.getByTestId('arbeitsplatz-anderes-geraet')).toBeInTheDocument();
+    expect(screen.queryByTestId('arbeitsplatz-kein-recht')).toBeNull();
   });
 });
