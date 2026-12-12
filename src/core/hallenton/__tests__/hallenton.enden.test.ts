@@ -157,6 +157,28 @@ describe('@HT-008 Jedes Ende ertönt genau einmal, ein fortgesetztes Spiel endet
   });
 });
 
+describe('@HT-008 Fortsetzen nach einem Abpfiff von Hand (Fortsetzen PR-6, @AP-015 Z. 1)', () => {
+  it('@HT-008 Tom pfeift von Hand bei 5:20 des zweiten Abschnitts ab und setzt 20 Sekunden später mit der Restzeit von vorher fort: beim Fortsetzen erklingt kein zweiter Abpfiff-Ton, beim neuen Ende genau einmal', () => {
+    const log = zweiterAbschnitt();
+    const vonHand = T0 + 580_000; // Spieluhr 8:40 = Abschnitt 2 bei 2:40, Wanduhr
+    const beendet = [...log, ev('MATCH_END', vonHand, 2, 520_000)];
+    const fortgesetzt = vonHand + 20_000;
+    const weiter = [...beendet, ev('REOPEN', fortgesetzt, 2, 520_000)]; // Uhr wie beim Abpfiff: Restzeit von vorher
+    const neuesEnde = fortgesetzt + (2 * ABSCHNITT_MS - 520_000); // die Spielzeit läuft ab
+    const felder = ausServer([
+      { ab: T0, log },
+      { ab: vonHand, log: beendet },
+      { ab: fortgesetzt, log: weiter },
+      { ab: neuesEnde, log: [...weiter, ev('MATCH_END', neuesEnde, 2, 2 * ABSCHNITT_MS)] },
+    ]);
+    const { gespielt } = lauf(felder, vonHand - 3000, neuesEnde + 8000, 100);
+    expect(gespielt.map((t) => t.art)).toEqual(['abpfiff', 'abpfiff']);
+    expect(Math.abs(gespielt[0].at - vonHand)).toBeLessThanOrEqual(1000);
+    expect(gespielt.filter((t) => t.at > fortgesetzt && t.at < neuesEnde - 1000)).toHaveLength(0);
+    expect(Math.abs(gespielt[1].at - neuesEnde)).toBeLessThanOrEqual(1000);
+  });
+});
+
 describe('Regel 4: ein Schlüssel je Ende (Spiel, Phase, Abschnitt, Wiedereröffnungen)', () => {
   it('@HT-008 Abpfiff von Hand 0,5 s vor Ablauf ergibt genau einen Ton, auch wenn die Nachricht nach dem Ablauf ankommt', () => {
     const log = zweiterAbschnitt();

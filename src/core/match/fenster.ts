@@ -83,7 +83,7 @@ export interface AbpfiffLage {
   /** Zeitpunkt des Abpfiffs (Wanduhr, ms). */
   abpfiffAt: number;
   jetzt: number;
-  /** Wie das Spiel endete; solange der Abpfiff von Hand am Gerät noch nicht angeboten wird (PR-6), unbekannt. */
+  /** Wie das Spiel endete (nur Auskunft: seit Fortsetzen PR-6 bietet das Gerät „Spiel fortsetzen“ nach beiden Enden an; beim Ablauf mit Regler, von Hand ohne). */
   ende?: AbpfiffEnde;
   folgespiel: AbpfiffFolgespiel;
   /** „Weiter“ ist schon getippt (beendet das Fenster nicht, @SL-162). */

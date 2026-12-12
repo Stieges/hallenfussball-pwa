@@ -3,9 +3,8 @@
  * Anforderung `docs/anforderungen/2026-10-02_spiel-leiten.md`: @SL-265, @SL-269, @SL-270, @SL-272, @SL-152, @SL-162; Fenster und Regel D: @SL-271, @AP-015 (Record Arbeitsplatz, Laufendes Spiel).
  * Gerüst wie LiveCockpit.fortsetzen.engine.test.tsx (Spiel 11, 2 × 6 Minuten, von selbst bei 2:1 beendet; echte Engine). Mit `zeigeFolgespiel` zeigt das Cockpit
  * „Spiel 12“, nachdem Tom „Nächstes Spiel“ getippt hat; Spiel 11 bleibt über die echte Regel (`fortsetzbaresSpielOf`) erreichbar.
- * Ebene `[App]`. Zeilen mit „von Hand abgepfiffen“ (@SL-265 Z. 1–3, @SL-269 Z. 2–3) sind als `it.fails` mit echtem Abpfiff von Hand geschrieben: das Gerät bietet
- * Taste und Zeile nach einem Abpfiff von Hand erst mit PR-6 an (`fortsetzenAlteRegel.ts`, Befund C-FORTSETZEN-NACH-HANDABPFIFF-FEHLT, Baupaket
- * C-FORTSETZEN-BAUPAKET-D); sie werden mit PR-6 grün (dann `.fails` entfernen). Dieselben Zeilen mit einem Ende von selbst stehen als „Zusatz“ daneben.
+ * Ebene `[App]`. Zeilen mit „von Hand abgepfiffen“ (@SL-265 Z. 1–3, @SL-269 Z. 2–3) laufen mit echtem Abpfiff von Hand; seit Fortsetzen PR-6 bietet das Gerät Taste und Zeile
+ * auch dann an (Befund C-FORTSETZEN-NACH-HANDABPFIFF-FEHLT behoben, vorher `it.fails`). Dieselben Zeilen mit einem Ende von selbst stehen als „Zusatz“ daneben.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
@@ -101,7 +100,7 @@ async function vonHandBeendetBei21(user: ReturnType<typeof userEvent.setup>): Pr
 }
 
 describe('@SL-265 Nach dem Abpfiff heißt die Funktion überall „Spiel fortsetzen“ und zeigt ihre Restfrist', () => {
-  it.fails('[App] @SL-265 Z. 1 (Abpfiff von Hand; rot bis PR-6, Befund C-FORTSETZEN-NACH-HANDABPFIFF-FEHLT) Tom sieht 10 Sekunden nach dem Abpfiff die Taste „Spiel fortsetzen“ mit „noch 20 s“ und kein „Rückgängig“ für den Abpfiff', async () => {
+  it('[App] @SL-265 Z. 1 (Abpfiff von Hand) Tom sieht 10 Sekunden nach dem Abpfiff die Taste „Spiel fortsetzen“ mit „noch 20 s“ und kein „Rückgängig“ für den Abpfiff', async () => {
     const user = userEvent.setup();
     render(<Harness turnier={SPIEL_11} />);
     await vonHandBeendetBei21(user);
@@ -121,7 +120,7 @@ describe('@SL-265 Nach dem Abpfiff heißt die Funktion überall „Spiel fortset
     expect(screen.queryByRole('button', { name: /Rückgängig/ })).toBeNull();
   });
 
-  it.fails('[App] @SL-265 Z. 2 (Abpfiff von Hand; rot bis PR-6, Befund C-FORTSETZEN-NACH-HANDABPFIFF-FEHLT) Tom tippt „Spiel fortsetzen“: der Dialog heißt „Spiel 11 fortsetzen“, die Taste darin „Fortsetzen“', async () => {
+  it('[App] @SL-265 Z. 2 (Abpfiff von Hand) Tom tippt „Spiel fortsetzen“: der Dialog heißt „Spiel 11 fortsetzen“, die Taste darin „Fortsetzen“', async () => {
     const user = userEvent.setup();
     render(<Harness turnier={SPIEL_11} />);
     await vonHandBeendetBei21(user);
@@ -144,7 +143,7 @@ describe('@SL-265 Nach dem Abpfiff heißt die Funktion überall „Spiel fortset
     expect(within(dialog).getByTestId('resume-apply')).toHaveTextContent('Fortsetzen');
   });
 
-  it.fails('[App] @SL-265 Z. 3 (Abpfiff von Hand; rot bis PR-6, Befund C-FORTSETZEN-NACH-HANDABPFIFF-FEHLT) nach „Nächstes Spiel“ steht über dem nächsten Spiel die Zeile „Spiel 11 · Ende 2:1 · Spiel 11 fortsetzen“ mit der verbleibenden Restfrist (hier 20 s)', async () => {
+  it('[App] @SL-265 Z. 3 (Abpfiff von Hand) nach „Nächstes Spiel“ steht über dem nächsten Spiel die Zeile „Spiel 11 · Ende 2:1 · Spiel 11 fortsetzen“ mit der verbleibenden Restfrist (hier 20 s)', async () => {
     const user = userEvent.setup();
     const { rerender } = render(<Harness turnier={SPIEL_11} />);
     await vonHandBeendetBei21(user);
@@ -211,7 +210,7 @@ describe('@SL-162 / @SL-269 „Nächstes Spiel“ lässt „Spiel fortsetzen“ 
     expect(zeile()!.compareDocumentPosition(kopf) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); // die Zeile steht über der Tafel von Spiel 12
   });
 
-  it.fails('[App] @SL-269 Z. 2 (Abpfiff von Hand; rot bis PR-6, Befund C-FORTSETZEN-NACH-HANDABPFIFF-FEHLT) zwölf Sekunden nach dem Abpfiff steht über Spiel 12 dieselbe Zeile mit „noch 18 s“', async () => {
+  it('[App] @SL-269 Z. 2 (Abpfiff von Hand) zwölf Sekunden nach dem Abpfiff steht über Spiel 12 dieselbe Zeile mit „noch 18 s“', async () => {
     const user = userEvent.setup();
     const { rerender } = render(<Harness turnier={SPIEL_11} />);
     await vonHandBeendetBei21(user);
@@ -229,7 +228,7 @@ describe('@SL-162 / @SL-269 „Nächstes Spiel“ lässt „Spiel fortsetzen“ 
     await waitFor(() => expect(text(zeile())).toBe('Spiel 11 · Ende 2:1 Spiel 11 fortsetzen noch 18 s'));
   });
 
-  it.fails('[App] @SL-269 Z. 3 Teil 1 (Abpfiff von Hand; rot bis PR-6, Befund C-FORTSETZEN-NACH-HANDABPFIFF-FEHLT) Olli sieht dieselbe Zeile mit „noch 18 s“', async () => {
+  it('[App] @SL-269 Z. 3 Teil 1 (Abpfiff von Hand) Olli sieht dieselbe Zeile mit „noch 18 s“', async () => {
     const user = userEvent.setup();
     const { rerender } = render(<Harness turnier={SPIEL_11} istLeitung />);
     await vonHandBeendetBei21(user);

@@ -5,13 +5,13 @@
  * Das Fenster hängt am Abpfiff-Zeitpunkt der Engine (`finishedAt`, Serverzeit) und gehört dem Feld: 30 Sekunden ab dem Abpfiff (`abpfiffFortsetzenAngebot`),
  * kürzer mit dem Anpfiff eines SPÄTER angepfiffenen Spiels desselben Felds (Regel D, `folgespielAmFeld`), einer Korrektur der Turnierleitung nach dem
  * Abpfiff und dem Fortsetzen selbst (dann ist das Spiel nicht mehr beendet). Ein Anpfiff auf einem anderen Feld ändert es nicht. Gleiche Sperre wie die Taste
- * (`fortsetzenSperreAmGeraet`: Strafstoßschießen, Abpfiff von Hand bis PR-6). Ohne Steuerrecht und ohne Leitung gibt es statt der Taste den Weg über die
+ * (`fortsetzenSperreAmGeraet`: Strafstoßschießen, Golden Goal bis @SL-279). Ohne Steuerrecht und ohne Leitung gibt es statt der Taste den Weg über die
  * Turnierleitung (`weg`). Der Endstand des Cockpits (`useEndstandHalten`) bleibt davon unberührt.
  */
 import { useCallback, useEffect, useState } from 'react';
 import type { ScheduledMatch } from '../../../core/generators';
 import type { MatchEngine } from '../../../core/match/client';
-import { fortsetzenSperreAmGeraet } from '../../../core/match/client/fortsetzenAlteRegel';
+import { fortsetzenSperreAmGeraet } from '../../../core/match/client/fortsetzenSperre';
 import { QUITTUNG_MS, quittungRestOf } from '../../../core/match/client/phaseView';
 import { abpfiffFortsetzenAngebot, type AbpfiffRolle } from '../../../core/match/fenster';
 import type { LiveMatch } from '../../../components/live-cockpit/types';

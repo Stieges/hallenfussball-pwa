@@ -10,14 +10,13 @@ import {
   elapsedAt,
   penaltyRemainingMs,
   shootoutWinner,
-  type ContinueBlockReason,
   type MatchContext,
   type MatchState,
   type MatchStatus,
   type Phase,
   type TiebreakMode,
 } from '..';
-import { fortsetzenSperreAmGeraet } from './fortsetzenAlteRegel';
+import { endeDurchAblaufOf, fortsetzenSperreAmGeraet, type FortsetzenSperre } from './fortsetzenSperre';
 
 export interface PhasePenalty {
   id: string;
@@ -98,10 +97,14 @@ export interface PhaseView {
   eingetragenImSpielplan: string | null;
   /**
    * LT-6 (@SL-074, @SL-075, @SL-146, @SL-104): warum der Helfer das Spiel jetzt nicht fortsetzen dürfte -- `continueBlockReason`
-   * der Engine (nur nach Ende durch Ablauf, einmal, nicht nach Strafstoßschießen); `null` = „Spiel fortsetzen“ ginge. Die 30 Sekunden
-   * prüft das Cockpit über `quittungRestMs`. Fehlt in der Ersatz-Ansicht ohne Engine: dann wird nie angeboten.
+   * der Engine (nach einem Abpfiff, von Hand oder durch Ablauf, mehrfach; nicht nach Strafstoßschießen), dazu der Gerätegrund für das Golden Goal
+   * (@SL-279, offen); `null` = „Spiel fortsetzen“ ginge. Die 30 Sekunden prüft das Cockpit über `quittungRestMs`. Fehlt in der Ersatz-Ansicht ohne Engine: dann wird nie angeboten.
    */
-  fortsetzenSperre?: ContinueBlockReason | 'SHOOTOUT_FINISHED' | null;
+  fortsetzenSperre?: FortsetzenSperre | null;
+  /** Fortsetzen PR-6 (@AP-015 Z. 1/2): das Spiel endete durch Ablauf der Spielzeit (dann stellt Tom die Restzeit ein) und nicht von Hand (dann ohne Regler). */
+  fortsetzenDurchAblauf?: boolean;
+  /** Fortsetzen PR-6: Uhrstand beim Abpfiff (absolute Spieluhr, ms); ohne Regler läuft das Spiel von hier weiter (Restzeit von vorher). */
+  fortsetzenAbpfiffUhrMs?: number;
   /** LT-6: kleinste Spielzeit im Abschnitt beim Fortsetzen (relativ): spätester Eintrag des Abschnitts ohne den Abpfiff selbst. */
   fortsetzenFruehestMs?: number;
 }
@@ -181,6 +184,8 @@ export function phaseViewOf(state: MatchState, ctx: MatchContext, serverNow: num
     penaltySeconds: rules?.penaltySeconds ?? null,
     eingetragenImSpielplan: eingetragenImSpielplanOf(state),
     fortsetzenSperre: fortsetzenSperreAmGeraet(state, serverNow),
+    fortsetzenDurchAblauf: endeDurchAblaufOf(state),
+    fortsetzenAbpfiffUhrMs: state.clock.elapsedMs,
     fortsetzenFruehestMs: earliestAdjustOf(state, ABPFIFF_TYPES).ms,
   };
 }

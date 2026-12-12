@@ -11,6 +11,7 @@ import { OutboxNotice } from '../../../features/collaboration/outbox/OutboxNotic
 import type { OutboxStatus } from '../../../core/match/client/outboxTypes';
 import { CockpitHallHinweis } from '../../../features/hallenton/ui/CockpitHallHinweis';
 import type { CockpitZustand } from '../model/cockpitPhase';
+import { WiederOffenHinweis } from './WiederOffenHinweis';
 import shell from '../LiveCockpitShell.module.css';
 
 export interface CockpitKopfStreifenProps {
@@ -54,6 +55,8 @@ export function CockpitKopfStreifen({ tournamentId, matchId, feldId, zustand, ve
       <AwaitingServerCopyLine tournamentId={tournamentId} />
       {/* H4-12: ruhige Hinweise zum Hallen-Lautsprecher (@HT-034, @HT-036, @HT-040, @HT-050); erscheinen nur mit eingerichtetem Lautsprecher am Feld */}
       <CockpitHallHinweis tournamentId={tournamentId} feldId={feldId} zustand={zustand} kannSteuern={!readOnly} verdeckt={verdeckt} />
+      {/* @AP-045: 10 Sekunden nach „Spiel fortsetzen“ „Spiel wieder offen – Halle informieren“, nur mit Lautsprecher am Feld */}
+      <WiederOffenHinweis tournamentId={tournamentId} matchId={matchId} feldId={feldId} />
       {/* Task R2: Read-Only-Banner — nur bei fehlender Berechtigung, nicht bei beendetem Spiel und nicht bei fremd gesteuertem Feld (B-49: Zeile in der Leiste). */}
       {readOnly && !fremdGesteuert && (
         <div className={shell.readOnlyBanner} data-testid="cockpit-readonly-banner" role="status">

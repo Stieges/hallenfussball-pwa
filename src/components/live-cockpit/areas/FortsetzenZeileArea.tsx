@@ -43,7 +43,7 @@ function ZeileMitDialog({ fortsetzbar, tournamentId, melde, onFortgesetzt }: Omi
     return id;
   }, [reopen, onFortgesetzt, fortsetzbar.matchId]);
   const fortsetzen = useFortsetzen({
-    engineView: view, kannSteuern: true, endstandSteht: true, reopen: fortsetzeUndWechsle, melde, meldung: t('meldung.fortgesetztNachAbpfiff'),
+    matchId: fortsetzbar.matchId, engineView: view, kannSteuern: true, endstandSteht: true, reopen: fortsetzeUndWechsle, melde, meldung: t('meldung.fortgesetztNachAbpfiff'),
   });
   if (!fortsetzen.moeglich) { return null; }
   const nummer = fortsetzbar.spielNummer;

@@ -3,8 +3,9 @@
  *
  * Angeboten nur, solange der Endstand als Quittung steht (höchstens 30 Sekunden nach dem Abpfiff, nicht nach „Weiter“,
  * @SL-075, @SL-162), solange auf demselben Feld kein später angepfiffenes Spiel steht (Regel D, @SL-075, @SL-263, @AP-015), mit Steuerrecht, und wenn die Engine es zuließe (Ende durch Ablauf, einmal, nicht nach dem
- * Strafstoßschießen – `fortsetzenSperre`, @SL-074, @SL-146, @SL-104). Tom stellt die Restzeit ein (@SL-074: „die Restzeit auf
- * 0:40“); daraus wird der Uhrstand des REOPEN: Grenze des Abschnitts minus Restzeit (`limitClockMs - rest`).
+ * Strafstoßschießen – `fortsetzenSperre`, @SL-074, @SL-146, @SL-104); nach einem Abpfiff von Hand genauso wie nach dem Ablauf, mehrfach (@AP-015). Nach dem Ablauf
+ * stellt Tom die Restzeit ein (@SL-074: „die Restzeit auf 0:40“); daraus wird der Uhrstand des REOPEN: Grenze des Abschnitts minus Restzeit
+ * (`limitClockMs - rest`). Nach einem Abpfiff von Hand gibt es keinen Regler: das Spiel läuft mit der Restzeit von vorher weiter (Uhrstand = Uhr beim Abpfiff).
  * Grenzen der Restzeit wie bei „Uhr korrigieren“ (@SL-012, @SL-077): die Spielzeit liegt vor dem Ende des Abschnitts und nicht
  * vor dem jüngsten Eintrag des Abschnitts.
  */
@@ -15,7 +16,7 @@ export const FORTSETZEN_SCHRITT_S = 10;
 /** Vorbelegung der Restzeit beim Öffnen: eine Minute (vergessenes Anhalten in der letzten Minute, Zone 1 B1.1). */
 export const FORTSETZEN_VORGABE_S = 60;
 
-export type FortsetzenAnsicht = Pick<PhaseView, 'status' | 'quittungRestMs' | 'fortsetzenSperre' | 'sectionLimitMs' | 'fortsetzenFruehestMs' | 'limitClockMs'>;
+export type FortsetzenAnsicht = Pick<PhaseView, 'status' | 'quittungRestMs' | 'fortsetzenSperre' | 'sectionLimitMs' | 'fortsetzenFruehestMs' | 'limitClockMs' | 'fortsetzenDurchAblauf' | 'fortsetzenAbpfiffUhrMs'>;
 
 /**
  * Das beendete Spiel des Felds, dessen „Spiel fortsetzen“ noch offen ist (30 Sekunden ab dem Abpfiff, @AP-015) – auch nachdem „Nächstes Spiel“
@@ -91,13 +92,19 @@ export interface RestGrenzen {
   min: number;
   /** Größte Restzeit: bis zum jüngsten Eintrag des Abschnitts. */
   max: number;
-  /** Vorbelegung beim Öffnen. */
+  /** Vorbelegung beim Öffnen; ohne Regler die Restzeit von vorher. */
   start: number;
+  /** Nach einem Abpfiff von Hand: der Dialog hat keinen Regler, das Spiel läuft mit der Restzeit von vorher weiter (@AP-015 Z. 1). */
+  ohneRegler: boolean;
 }
 
-export function restGrenzenOf(view: Pick<FortsetzenAnsicht, 'sectionLimitMs' | 'fortsetzenFruehestMs'>): RestGrenzen {
+export function restGrenzenOf(view: Pick<FortsetzenAnsicht, 'sectionLimitMs' | 'fortsetzenFruehestMs'> & Partial<Pick<FortsetzenAnsicht, 'limitClockMs' | 'fortsetzenDurchAblauf' | 'fortsetzenAbpfiffUhrMs'>>): RestGrenzen {
+  if (view.fortsetzenDurchAblauf === false && view.fortsetzenAbpfiffUhrMs !== undefined && view.limitClockMs !== undefined) {
+    const vorher = Math.max(0, Math.floor((view.limitClockMs - view.fortsetzenAbpfiffUhrMs) / 1000));
+    return { min: vorher, max: vorher, start: vorher, ohneRegler: true };
+  }
   const max = Math.max(0, Math.floor((view.sectionLimitMs - (view.fortsetzenFruehestMs ?? view.sectionLimitMs)) / 1000));
-  return { min: Math.min(FORTSETZEN_SCHRITT_S, max), max, start: Math.min(FORTSETZEN_VORGABE_S, max) };
+  return { min: Math.min(FORTSETZEN_SCHRITT_S, max), max, start: Math.min(FORTSETZEN_VORGABE_S, max), ohneRegler: false };
 }
 
 /** Bietet das Cockpit „Spiel fortsetzen“ jetzt an? */
@@ -108,7 +115,10 @@ export function fortsetzenMoeglich(view: FortsetzenAnsicht | null, lage: Fortset
   return (view.quittungRestMs ?? 0) > 0 && view.fortsetzenSperre === null && restGrenzenOf(view).max > 0;
 }
 
-/** Uhrstand (absolute Spieluhr, ms) für das REOPEN aus der eingestellten Restzeit. */
-export function fortsetzenUhrMs(view: Pick<FortsetzenAnsicht, 'limitClockMs'>, restSekunden: number): number {
+/** Uhrstand (absolute Spieluhr, ms) für das REOPEN: aus der eingestellten Restzeit; nach einem Abpfiff von Hand die Uhr beim Abpfiff (Restzeit von vorher, ohne Rundung). */
+export function fortsetzenUhrMs(view: Pick<FortsetzenAnsicht, 'limitClockMs' | 'fortsetzenDurchAblauf' | 'fortsetzenAbpfiffUhrMs'>, restSekunden: number): number {
+  if (view.fortsetzenDurchAblauf === false && view.fortsetzenAbpfiffUhrMs !== undefined) {
+    return view.fortsetzenAbpfiffUhrMs;
+  }
   return view.limitClockMs - restSekunden * 1000;
 }

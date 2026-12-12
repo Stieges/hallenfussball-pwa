@@ -49,7 +49,7 @@ const MIN = 60_000;
 /** Zeitpunkt des Anpfiffs: 14:02 (Mockup). */
 const ANPFIFF = new Date(2026, 10, 21, 14, 2).getTime();
 const SERVER_JETZT = ANPFIFF + 30_000;
-const FAELLE = ['kein-netz', 'lautsprecher-aus', 'ausgang-geaendert', 'ausgang-verloren', 'halbzeit', 'anpfiff', 'uhr', 'dialog', 'admin', 'ohne', 'ton-aktivieren', 'kombi', 'abgemeldet', 'kopf-ohne', 'kopf-bereit'] as const;
+const FAELLE = ['kein-netz', 'lautsprecher-aus', 'ausgang-geaendert', 'ausgang-verloren', 'halbzeit', 'anpfiff', 'uhr', 'dialog', 'admin', 'ohne', 'ton-aktivieren', 'kombi', 'abgemeldet', 'kopf-ohne', 'kopf-bereit', 'abgepfiffen'] as const;
 type Fall = (typeof FAELLE)[number];
 /** Fälle mit Lautsprecher-Antwort der Leitung im Spiel (angepfiffen). */
 const LEITUNG_FAELLE: readonly Fall[] = ['kein-netz', 'lautsprecher-aus', 'ausgang-geaendert', 'ausgang-verloren', 'halbzeit', 'anpfiff', 'ton-aktivieren'];
@@ -72,6 +72,7 @@ function lautsprecherAm(fall: Fall): Antwort | null {
     case 'kombi':
     case 'anpfiff': return { state: 'not_activated', ageMs: 1000, hint: false };
     case 'kein-netz':
+    case 'abgepfiffen': // Fortsetzen PR-6 (@AP-045): ein Lautsprecher ist für Feld 1 eingetragen und bereit
     case 'uhr': return { state: 'ready', ageMs: 1000, hint: false };
     default: return null;
   }
@@ -147,9 +148,16 @@ async function baueKontext(fall: Fall, jetzt: { wert: number }): Promise<MatchEn
     await befehle.goal(SPIEL, CTX, 'leitung', 'sv-sued', false);
     jetzt.wert = ANPFIFF + 5 * MIN;
     await befehle.goal(SPIEL, CTX, 'leitung', 'fc-nord', false);
-    jetzt.wert = ANPFIFF + 6 * MIN; // Ende der 1. Halbzeit (6 Minuten), danach 1 Minute Pause
-    await befehle.endSection(SPIEL, CTX, 'leitung');
-    if (fall === 'halbzeit') {
+    if (fall !== 'abgepfiffen') {
+      jetzt.wert = ANPFIFF + 6 * MIN; // Ende der 1. Halbzeit (6 Minuten), danach 1 Minute Pause
+      await befehle.endSection(SPIEL, CTX, 'leitung');
+    }
+    if (fall === 'abgepfiffen') {
+      // Fortsetzen PR-6: Tom pfeift in der 1. Halbzeit bei 5:30 von Hand ab (Stand 2:1); zehn Sekunden später steht „Spiel fortsetzen“ da
+      jetzt.wert = ANPFIFF + 5 * MIN + 30_000;
+      await befehle.finish(SPIEL, CTX, 'leitung');
+      jetzt.wert = ANPFIFF + 5 * MIN + 40_000;
+    } else if (fall === 'halbzeit') {
       jetzt.wert = ANPFIFF + 6 * MIN + 20_000;
     } else {
       jetzt.wert = ANPFIFF + 7 * MIN;
@@ -164,7 +172,7 @@ async function baueKontext(fall: Fall, jetzt: { wert: number }): Promise<MatchEn
 
 const nichts = (): undefined => undefined;
 
-function Cockpit({ kontext }: { kontext: MatchEngineContextValue }) {
+function Cockpit({ kontext, fall }: { kontext: MatchEngineContextValue; fall: Fall }) {
   const gueltig = useMemo(() => buildValidMatches(turnier), []);
   const berechne = useCallback(() => computeLiveMatches(kontext, gueltig, new Set([SPIEL]), turnier, new Map()), [kontext, gueltig]);
   const [spiele, setSpiele] = useState(berechne);
@@ -178,7 +186,7 @@ function Cockpit({ kontext }: { kontext: MatchEngineContextValue }) {
       onStart={(id) => { void verdrahtung.handleStart(id); }} onFinish={verdrahtung.handleFinish}
       onPause={(id) => { void verdrahtung.handlePause(id); }} onResume={(id) => { void verdrahtung.handleResume(id); }}
       onGoal={verdrahtung.handleGoal} onCard={verdrahtung.handleCard} onFoul={verdrahtung.handleFoul} onTimePenalty={verdrahtung.handleTimePenalty}
-      onLoadNextMatch={nichts} onUpdateSettings={nichts}
+      onLoadNextMatch={nichts} onUpdateSettings={nichts} endstandSteht={fall === 'abgepfiffen'}
     />
   );
 }
@@ -207,7 +215,7 @@ export function Seite() {
     let abgebrochen = false;
     void baueKontext(fall, { wert: ANPFIFF }).then((k) => {
       if (abgebrochen) { return; }
-      if (LEITUNG_FAELLE.includes(fall) || fall === 'uhr' || fall === 'kombi' || fall === 'admin') { starteServerStand(fall); }
+      if (LEITUNG_FAELLE.includes(fall) || fall === 'uhr' || fall === 'kombi' || fall === 'admin' || fall === 'abgepfiffen') { starteServerStand(fall); }
       if (LEITUNG_FAELLE.includes(fall)) { starteLeitung(fall, k); }
       // @OB-087 Zeile 5: dieses Gerät ist selbst Hallen-Lautsprecher von Feld 1
       if (fall === 'ton-aktivieren' || fall === 'kombi') { setzeEinschaltung({ turnierId: TID, felder: [1], name: 'Handy Tom' }); }
@@ -228,7 +236,7 @@ export function Seite() {
     <MatchEngineContext.Provider value={kontext}>
       <div style={{ height: '100vh', display: 'flex', flexDirection: 'column', background: cssVars.colors.background }}>
         {fall === 'abgemeldet' || fall === 'kopf-ohne' || fall === 'kopf-bereit' ? <StatusKopf eintrag={fall === 'abgemeldet' ? 'abgemeldet' : fall === 'kopf-bereit' ? 'bereit' : 'ohne'} /> : null}
-        <Cockpit kontext={kontext} />
+        <Cockpit kontext={kontext} fall={fall} />
       </div>
     </MatchEngineContext.Provider>
   );
