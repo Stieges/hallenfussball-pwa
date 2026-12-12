@@ -115,7 +115,7 @@ export function useTournamentManager(tournamentId: string) {
     // `holdWhenEmpty` (@W5-042): ergibt das Laden ein Turnier OHNE Spiele, bleibt `isLoading` stehen; der Aufrufer löst es mit dem
     // anschließenden frischen Lesen auf (dessen `finally` setzt es zurück). `cancelled`: eine abgebrochene Kette (Unmount, Turnier-/Dienstwechsel)
     // setzt `isLoading` nie zurück, ein neues erstes Laden hält es evtl. gerade fest. So blitzt der Hinweis „Spielplan noch nicht erstellt“ nie auf.
-    const loadTournament = useCallback(async (options?: { fresh?: boolean; holdWhenEmpty?: boolean; cancelled?: () => boolean; meldeAusgang?: boolean }): Promise<Tournament | null | undefined> => {
+    const loadTournament = useCallback(async (options?: { fresh?: boolean; holdWhenEmpty?: boolean; cancelled?: () => boolean }): Promise<Tournament | null | undefined> => {
         if (!tournamentId) {return undefined;}
         const stillActive = () => activeIdRef.current === tournamentId;
         let hold = false;
@@ -124,7 +124,7 @@ export function useTournamentManager(tournamentId: string) {
             if (!options?.fresh) { setIsLoading(true); } // A-08f3b: Laden-Anzeige nur beim ersten Laden
             if (!options?.fresh) { setServerAbruf('laeuft'); }
             const meldeAusgang = (ausgang: ServerAbruf): void => { if (stillActive()) { setServerAbruf(ausgang); } };
-            const data = await service.loadTournament(tournamentId, options?.fresh ? (options.meldeAusgang ? { fresh: true, onServerOutcome: meldeAusgang } : { fresh: true }) : { onServerOutcome: meldeAusgang });
+            const data = await service.loadTournament(tournamentId, options?.fresh ? { fresh: true, onServerOutcome: meldeAusgang } : { onServerOutcome: meldeAusgang });
             if (!stillActive()) { return undefined; }
             if (!(tournamentRepository instanceof OfflineRepository)) { setServerAbruf('ok'); } // ohne Cloud-Weg gibt es nichts, was ausbleiben könnte
             hold = !!options?.holdWhenEmpty && data?.matches.length === 0;
@@ -142,8 +142,8 @@ export function useTournamentManager(tournamentId: string) {
     }, [service, tournamentId, tournamentRepository]);
 
     // Außen bleibt `reload` ohne Rückgabewert (Aufrufer erwarten `void | Promise<void>`)
-    // @AB-062 „Nochmal versuchen“: frisches Lesen, dessen Ausgang beim Server in `serverAbruf` landet; sonst wie `reload`
-    const nochmalVersuchen = useCallback(async (): Promise<void> => { await loadTournament({ ...FRESH, meldeAusgang: true }); }, [loadTournament]);
+    // @AB-062 „Nochmal versuchen“: frisches Lesen; jedes Lesen (auch Push, Takt, Wiederverbinden) meldet seinen Ausgang beim Server in `serverAbruf`
+    const nochmalVersuchen = useCallback(async (): Promise<void> => { await loadTournament(FRESH); }, [loadTournament]);
     const reload = useCallback(async (options?: { fresh?: boolean }): Promise<void> => { await loadTournament(options); }, [loadTournament]);
 
     // Initial Load. @W5-042: das erste Laden ist local-first (die lokale Kopie steht sofort); der Cloud-Abruf läuft im Hintergrund und

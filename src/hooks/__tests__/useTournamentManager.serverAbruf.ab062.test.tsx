@@ -119,7 +119,7 @@ describe('@AB-062 useTournamentManager meldet den Ausgang des Abrufs beim Server
     expect(result.current.serverAbruf).toBe('abgelaufen');
   });
 
-  it('@AB-062 Zeile 3 [App] „Nochmal versuchen“ (frisches Laden) nach einem Fehler: antwortet der Server jetzt, steht das Turnier da und `serverAbruf` ist „ok“', async () => {
+  it('Zusatz zu @AB-062 Zeile 3 [App] „Nochmal versuchen“ (frisches Laden) nach einem Fehler: antwortet der Server jetzt, steht das Turnier da und `serverAbruf` ist „ok“', async () => {
     const cloud = createFakeCloud(stand());
     cloud.fake.getWithMatchRevisions.mockRejectedValueOnce(new Error('500 Server Error'));
     baue(cloud);
@@ -140,6 +140,38 @@ describe('@AB-062 useTournamentManager meldet den Ausgang des Abrufs beim Server
 
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect(result.current.tournament).toBeNull();
+    expect(result.current.serverAbruf).toBe('ok');
+  });
+
+  it('@AB-062 Zeile 2 [App] der erste Abruf scheitert, ein späteres frisches Lesen (Push, Takt, Wiederverbinden) gelingt: `serverAbruf` wird wieder „ok“, der Hinweis fällt weg', async () => {
+    stores.raw.set('tournaments', [turnier()]);
+    const cloud = createFakeCloud(stand());
+    cloud.fake.getWithMatchRevisions.mockRejectedValueOnce(new Error('500 Server Error'));
+    baue(cloud);
+    const { result } = renderHook(() => useTournamentManager('T'));
+    await waitFor(() => expect(result.current.serverAbruf).toBe('fehler'));
+
+    await act(async () => { await result.current.reload({ fresh: true }); });
+
+    expect(result.current.serverAbruf).toBe('ok');
+    expect(result.current.tournament?.id).toBe('T');
+  });
+
+  it('@AB-048 Zeile 4 / @AB-062 Zeile 2 [App] Start ohne Netz, dann kommt das Netz: ohne Netz meldet der Abruf keinen Serverfehler, danach liest das frische Lesen und `serverAbruf` ist „ok“', async () => {
+    stores.raw.set('tournaments', [turnier()]);
+    vi.stubGlobal('navigator', { onLine: false });
+    const cloud = createFakeCloud(stand());
+    cloud.fake.getWithMatchRevisions.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    baue(cloud);
+    const { result } = renderHook(() => useTournamentManager('T'));
+    await waitFor(() => expect(cloud.fake.getWithMatchRevisions).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    await act(async () => { await Promise.resolve(); });
+    expect(result.current.serverAbruf).not.toBe('fehler');
+
+    vi.stubGlobal('navigator', { onLine: true });
+    await act(async () => { await result.current.reload({ fresh: true }); });
+
     expect(result.current.serverAbruf).toBe('ok');
   });
 });

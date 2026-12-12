@@ -1,8 +1,8 @@
 /**
  * Arbeitsplatz, erste sichtbare Scheibe, PR-C (Feld-Umschalter und übrige Zustände): @AB-034, @AB-035, @AB-036, @AB-045 Rest, @AB-046 Zeile 1, @AB-048 Zeilen 1, 2 und 4.
  * Gemessen an der echten Seite `/#/tournament/<id>/turniertag` (lokaler Stand, Saaten `arbeitsplatz-*`, keine Produktion). Nur Profil `desktop` (setzt das Fenster selbst).
- * @AB-034 Zeile 1 läuft mit der Saat `nikolaus-laeuft` (ein Feld, ohne Engine-Daten, die Mitte zeigt „wird noch vorbereitet“); die Zeile betrifft nur den Umschalter. Nicht auf dieser Ebene: @AB-048 Zeile 3 (wartende Einträge brauchen eine Übertragungsstrecke), @AB-062 (ohne Server
- * gibt es keinen Ladefehler; Ebene „UI“ in `ArbeitsplatzScreen.laden.test.tsx`).
+ * @AB-034 Zeile 1 läuft mit der Saat `nikolaus-laeuft` (ein Feld, ohne Engine-Daten, die Mitte zeigt „wird noch vorbereitet“); die Zeile betrifft nur den Umschalter. Nicht auf dieser Ebene: @AB-048 Zeile 3 (wartende Einträge brauchen eine Übertragungsstrecke), @AB-062 (E2E nicht
+ * verlangt, Plan 7; Ebene „App“ über den echten Lader in `ArbeitsplatzScreen.laden.app.ab062.test.tsx`).
  */
 import { test, expect, type Page } from '@playwright/test';
 import { neuLaden } from './helpers/neuLaden';

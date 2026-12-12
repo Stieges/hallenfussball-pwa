@@ -80,7 +80,7 @@ describe('@FU-105 [Hook] useTournamentManager: Änderungssignal der Turnierzeile
     act(() => { signal.listeners.get('t1')?.(); signal.listeners.get('t1')?.(); signal.listeners.get('t1')?.(); });
     await act(async () => { await vi.advanceTimersByTimeAsync(PUSH_COALESCE_MAX_WAIT_MS + 50); });
     expect(mockLoadTournament).toHaveBeenCalledTimes(1);
-    expect(mockLoadTournament).toHaveBeenCalledWith('t1', { fresh: true });
+    expect(mockLoadTournament).toHaveBeenCalledWith('t1', { fresh: true, onServerOutcome: expect.any(Function) });
     await waitFor(() => expect(rendered.result.current.tournament?.location.name).toBe('Halle Z4-1'));
   });
 

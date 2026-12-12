@@ -274,7 +274,7 @@ export class OfflineRepository implements ITournamentRepository, ServerRevisionS
             return geholt;
         } catch (error) {
             if (!isAbortError(error)) {
-                options?.onServerOutcome?.(isCloudReadTimeout(error) ? 'abgelaufen' : 'fehler');
+                if (typeof navigator === 'undefined' || navigator.onLine) { options?.onServerOutcome?.(isCloudReadTimeout(error) ? 'abgelaufen' : 'fehler'); } // ohne Netz gilt @AB-048
                 console.warn('OfflineRepository: Cloud fetch failed.', error);
                 // @RE-007: dieser Zweig gilt fuer Geraete ohne Eigentuemer-Kopie (Co-Admin, Helfer) im 5-s-Takt: Netzfehler und
                 // Zeitgrenze nie melden, sonst einmal je Turnier und Sitzung
@@ -297,7 +297,8 @@ export class OfflineRepository implements ITournamentRepository, ServerRevisionS
             if (!isAbortError(error) && !isCloudReadTimeout(error) && !isPureNetworkError(error) && error instanceof Error && markReportedOnce('backgroundSync', id)) {
                 captureFeatureError(error, 'repository', 'backgroundSync', { tournamentId: id });
             }
-            return isAbortError(error) ? 'abgebrochen' : isCloudReadTimeout(error) ? 'abgelaufen' : 'fehler';
+            if (isAbortError(error) || (typeof navigator !== 'undefined' && !navigator.onLine)) { return 'abgebrochen'; } // ohne Netz gilt @AB-048, nicht @AB-062
+            return isCloudReadTimeout(error) ? 'abgelaufen' : 'fehler';
         }
     }
 

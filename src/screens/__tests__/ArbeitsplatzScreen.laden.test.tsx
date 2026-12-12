@@ -129,4 +129,12 @@ describe('@AB-062 Scheitert das Laden oder dauert es lange, sagt der Arbeitsplat
     oeffne();
     expect(screen.getByTestId('ansicht')).toHaveAttribute('data-lade-hinweis', '');
   });
+
+  it('Zusatz zu @AB-062 Zeile 2 [UI] ein Speicherfehler (`loadingError`) ist keine fehlende Antwort des Servers: antwortet der Server (ok), steht kein Hinweis „Der Server antwortet nicht“ (H-16)', () => {
+    lader.turnier = bekannt();
+    lader.abruf = 'ok';
+    lader.fehler = 'Speichern fehlgeschlagen';
+    oeffne();
+    expect(screen.getByTestId('ansicht')).toHaveAttribute('data-lade-hinweis', '');
+  });
 });

@@ -27,7 +27,7 @@ export function ArbeitsplatzScreen({ tournamentId }: ArbeitsplatzScreenProps): R
   const { t } = useTranslation('arbeitsplatz');
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const { tournament, schedule, isLoading, loadingError, serverAbruf, reload, nochmalVersuchen } = useTournamentManager(tournamentId);
+  const { tournament, schedule, isLoading, serverAbruf, reload, nochmalVersuchen } = useTournamentManager(tournamentId);
   const reloadFresh = useCallback(() => { void reload({ fresh: true }); }, [reload]);
   // „Nochmal versuchen“ (@AB-062): solange der Versuch läuft, meldet die Taste das (H-9)
   const [versucht, setVersucht] = useState(false);
@@ -37,8 +37,8 @@ export function ArbeitsplatzScreen({ tournamentId }: ArbeitsplatzScreenProps): R
   const { isOnline } = useOnlineStatus();
   // @AB-062: Das Gerät kennt das Turnier und zeigt seinen Stand; dauert das Laden über 10 Sekunden oder antwortet der Server mit einem Fehler, steht ein Hinweis dabei
   // Der Ausgang des Abrufs beim Server kommt vom Lader (`serverAbruf`), nicht aus einem Fehler des Ladens: das lokale Lesen scheitert praktisch nie
-  const langesLaden = useLadeDauer(isLoading || serverAbruf === 'laeuft');
-  const serverOhneAntwort = isOnline && (serverAbruf === 'fehler' || serverAbruf === 'abgelaufen' || loadingError !== null);
+  const langesLaden = useLadeDauer(isLoading || (isOnline && serverAbruf === 'laeuft')); // ohne Netz gilt @AB-048, kein „dauert länger“
+  const serverOhneAntwort = isOnline && (serverAbruf === 'fehler' || serverAbruf === 'abgelaufen');
   const ladeHinweis = tournament === null ? undefined : serverOhneAntwort ? 'serverAntwortetNicht' : langesLaden ? 'dauertLaenger' : undefined;
   const ladeText = tournament === null && langesLaden ? t('ladeHinweis.dauertLaenger') : t('ladenTurnier.text');
 
