@@ -32,11 +32,15 @@ describe('@TA-041 Workflow-Dateien', () => {
     }
   })
 
-  it('@TA-041 „bricht der Schritt mit dieser Meldung ab“ [Workflow-Datei]: der Aufruf liegt in der Versuchsschleife mit „exit 1“ nach dem letzten Versuch', () => {
+  it('@TA-041 „bricht der Schritt ab, statt weiterzulaufen“ [Workflow-Datei]: Schleife mit „exit 1“ nach dem letzten Versuch, „exit 0“ nur beim Erfolg (maßgeblich für den Abbruch ist der Container-Test)', () => {
     for (const d of ['ci.yml', 'e2e-cloud.yml', 'prod-smoke.yml']) {
       const text = lies(d)
+      const aufrufe = zaehle(text)
       expect(text).toContain('bash -c "$CMD"')
-      expect(text).toContain('Playwright-Install nach 3 Versuchen gescheitert')
+      const beiErfolg = text.match(/then exit 0; fi/g)?.length ?? 0
+      expect(beiErfolg).toBeGreaterThanOrEqual(aufrufe)
+      expect(text.match(/\bexit 0\b/g)?.length).toBe(beiErfolg) // kein „exit 0“ im Fehlerfall
+      expect(text.match(/Playwright-Install nach 3 Versuchen gescheitert"\n\s+exit 1/g)?.length).toBe(aufrufe)
     }
   })
 })

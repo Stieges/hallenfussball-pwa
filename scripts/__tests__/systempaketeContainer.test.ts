@@ -59,5 +59,18 @@ describe.skipIf(!aktiv)('@TA-041 Skript gegen echtes apt (Wegwerf-Container)', (
     expect(r.aus).toContain('Lesen der Ubuntu-Paketquellen gescheitert')
     expect(r.aus).not.toContain('EXIT=0')
   })
-})
 
+  it('@TA-041 „im Runner-Abbild fehlen die Ubuntu-Paketquellen mit universe“ [Skript im Container]: Ubuntu-Quelle ohne universe wird um universe ergänzt, Exit 0', () => {
+    const r = lauf('ohne-universe', `sed -i 's/ universe//' /etc/apt/sources.list.d/ubuntu.sources; bash /s.sh chromium false; echo EXIT=$?; apt-cache policy fonts-unifont`)
+    expect(r.aus).toMatch(/ergänze resolute \(universe\)/)
+    expect(r.aus).toContain('EXIT=0')
+    expect(r.aus).not.toContain('Candidate: (none)')
+  })
+
+  it('@TA-041 „scheitert das Lesen der Ubuntu-Quellen, bricht der Schritt ab, statt ohne die Pakete weiterzulaufen“ [Skript im Container]: wird universe trotz erfolgreichem Update nicht gelesen, Abbruch mit Meldung', () => {
+    const quelle = `printf 'Types: deb\\nURIs: http://archive.ubuntu.com/ubuntu\\nSuites: resolute\\nComponents: main\\nX-Hinweis: universe\\n' > /etc/apt/sources.list.d/ubuntu.sources`
+    const r = lauf('universe-fehlt', `${quelle}; bash /s.sh chromium false; echo EXIT=$?`)
+    expect(r.aus).toContain('keine Ubuntu-Quelle mit universe gelesen')
+    expect(r.aus).not.toContain('EXIT=0')
+  })
+})

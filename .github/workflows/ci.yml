@@ -238,6 +238,7 @@ jobs:
           # @TA-041: Die Installation läuft über scripts/ci/playwright-systempakete.sh (ergänzt fehlende Ubuntu-Quellen mit
           # universe, nennt die gelesenen Quellen, bricht ohne sie ab); `install-deps` allein reichte auf Abbildern ohne
           # Ubuntu-Quellen nicht (Befund C-CI-HAERTETEST-APT-SCHRIFTPAKETE).
+          # Nebenwirkung: Fremde Paketquellen (nicht Ubuntu) bleiben danach für den Rest des Jobs abgeschaltet.
           CMD="bash scripts/ci/playwright-systempakete.sh $PW_BROWSER $CACHE_HIT"; if [ "$CACHE_HIT" = "true" ]; then LIMIT=200; else LIMIT=300; fi
           for versuch in 1 2 3; do
             echo "Playwright-Install, Versuch $versuch von 3: $CMD"
@@ -342,6 +343,7 @@ jobs:
           # @TA-041: Die Installation läuft über scripts/ci/playwright-systempakete.sh (ergänzt fehlende Ubuntu-Quellen mit
           # universe, nennt die gelesenen Quellen, bricht ohne sie ab); `install-deps` allein reichte auf Abbildern ohne
           # Ubuntu-Quellen nicht (Befund C-CI-HAERTETEST-APT-SCHRIFTPAKETE).
+          # Nebenwirkung: Fremde Paketquellen (nicht Ubuntu) bleiben danach für den Rest des Jobs abgeschaltet.
           CMD="bash scripts/ci/playwright-systempakete.sh chromium $CACHE_HIT"; if [ "$CACHE_HIT" = "true" ]; then LIMIT=200; else LIMIT=300; fi
           for versuch in 1 2 3; do
             echo "Playwright-Install, Versuch $versuch von 3: $CMD"

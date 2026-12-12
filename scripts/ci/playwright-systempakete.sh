@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Installiert die Systempakete für Playwright (@TA-041). Aufruf: playwright-systempakete.sh <browser> <cache-hit>
 #
-# Warum: Auf manchen Runner-Abbildern fehlen die Ubuntu-Paketquellen ganz (nur die Quelle des Browser-Anbieters ist
+# Warum: Auf manchen Runner-Abbildern fehlen die Ubuntu-Paketquellen ganz (nur eine fremde Paketquelle, nicht Ubuntu, ist
 # eingetragen). Die Schriftpakete liegen in „universe“; ein weiteres „apt-get update“ hilft dann nicht, die Installation
 # endet mit „Unable to locate package“. Dieses Skript
 #   1. ergänzt eine fehlende Ubuntu-Quelle mit „universe“ (deb822, Release aus /etc/os-release),
 #   2. schaltet fremde Quellen für diesen Lauf ab (die Browser-Pakete brauchen sie nicht; eine unerreichbare oder nicht
-#      mehr signierte Fremdquelle lässt „apt-get update“ sonst scheitern – Runner sind Wegwerf-Maschinen),
+#      mehr signierte Fremdquelle lässt „apt-get update“ sonst scheitern – Runner sind Wegwerf-Maschinen).
+#      Nebenwirkung: Die fremde Quelle bleibt für den Rest des Jobs aus; ein späterer Schritt, der ein Paket aus ihr
+#      braucht, findet es nicht,
 #   3. liest die Ubuntu-Quellen mit „--error-on=any“ (auch Teilausfälle brechen ab), nennt die gelesenen Quellen und
 #      bricht hart ab, wenn „universe“ nicht gelesen wurde,
 #   4. ruft erst dann „playwright install-deps“ (bei Cache-Treffer) bzw. „install --with-deps“ auf.
