@@ -48,16 +48,28 @@ describe('@AB-048 Das Gerät zeigt, ob alles gespeichert ist, und bietet bei feh
     expect(screen.getByTestId('arbeitsplatz-verbindung-verbinden')).toHaveTextContent('Verbinde …');
   });
 
-  it('@AB-048 Zeile 4 [UI] das Netz kommt zurück und alles ist nachgereicht: wieder „gespeichert“', () => {
+  it('@AB-048 Zeile 4 [UI] das Netz kommt zurück: solange noch Einträge unterwegs sind, steht „Wird übertragen …“, erst wenn alles nachgereicht ist, wieder „gespeichert“', () => {
     welt.online = false;
     welt.wartend = 3;
     const { rerender } = render(<ArbeitsplatzVerbindung turnierId="t1" />);
     expect(zeichen()).toHaveAttribute('data-status', 'offline');
-    welt.online = true;
-    welt.wartend = 0;
+    welt.online = true; // Netz zurück, die 3 Einträge sind noch unterwegs
+    rerender(<ArbeitsplatzVerbindung turnierId="t1" />);
+    expect(zeichen()).toHaveTextContent('Wird übertragen …');
+    expect(zeichen()).not.toHaveTextContent('gespeichert');
+    welt.wartend = 0; // alles nachgereicht
     rerender(<ArbeitsplatzVerbindung turnierId="t1" />);
     expect(zeichen()).toHaveTextContent('gespeichert');
     expect(zeichen()).toHaveAttribute('data-status', 'online');
+  });
+
+  it('@AB-048 Zeile 5 [UI] das Netz ist da, Einträge sind noch unterwegs: ruhig „Wird übertragen …“ ohne Warnfarbe (Zustand „online“), ohne Knopf, nicht „gespeichert“', () => {
+    welt.wartend = 2;
+    render(<ArbeitsplatzVerbindung turnierId="t1" />);
+    expect(zeichen()).toHaveTextContent('Wird übertragen …');
+    expect(zeichen()).not.toHaveTextContent('gespeichert');
+    expect(zeichen()).toHaveAttribute('data-status', 'online'); // der Warnzustand heißt „offline“
+    expect(screen.queryByTestId('arbeitsplatz-verbindung-verbinden')).toBeNull();
   });
 });
 

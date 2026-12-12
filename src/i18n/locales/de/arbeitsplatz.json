@@ -129,6 +129,7 @@
     "online": "gespeichert",
     "offlineNachgereicht": "Keine Verbindung – wird nachgereicht",
     "offline": "Offline",
+    "uebertraegt": "Wird übertragen …",
     "verbinden": "Verbinden",
     "verbindet": "Verbinde …",
     "wartend_one": "{{count}} Eintrag wartet",
@@ -142,6 +143,7 @@
   "ladenFehler": {
     "titel": "Das Turnier konnte nicht geladen werden",
     "text": "Der Server hat nicht geantwortet, und dieses Gerät kennt das Turnier nicht.",
+    "versucht": "Versuche es …",
     "nochmal": "Nochmal versuchen",
     "start": "Zur Startseite"
   }

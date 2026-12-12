@@ -1,5 +1,5 @@
 import { MutationQueue } from '../services/MutationQueue';
-import { ITournamentRepository, type MakePublicOptions } from './ITournamentRepository';
+import { ITournamentRepository, type MakePublicOptions, type ServerAbruf, type TournamentGetOptions } from './ITournamentRepository';
 import { Tournament, MatchUpdate } from '../models/types';
 import { LocalStorageRepository } from './LocalStorageRepository';
 import { SupabaseRepository } from './SupabaseRepository';
@@ -252,7 +252,7 @@ export class OfflineRepository implements ITournamentRepository, ServerRevisionS
      * A-08f3b `fresh` (Push/Abfrage-Ausweichen, @FU-087/@FU-001): wartet auf den Cloud-Abruf, führt zusammen und
      * liefert das Ergebnis, bei Fehler die lokale Kopie. Das erste Laden bleibt local-first.
      */
-    async get(id: string, options?: { fresh?: boolean; onLocalFallback?: () => void }): Promise<Tournament | null> {
+    async get(id: string, options?: TournamentGetOptions): Promise<Tournament | null> {
         // 1. LOCAL-FIRST: Try local storage immediately
         const localData = await this.localRepo.get(id);
 
@@ -260,16 +260,21 @@ export class OfflineRepository implements ITournamentRepository, ServerRevisionS
             // A-08f3b-F F3: Sperre a2 auch nach Neuladen ohne Netz – Revisionen aus der lokalen Kopie
             this.serverRevisions.record(id, await this.localRepo.readServerRevisions(id));
             const refreshed = this.refreshFromCloudInBackground(id, options?.fresh);
+            // @AB-062: nur gemeldet, ob der Abruf beim Server gelang; am Laden und am Ergebnis ändert das nichts
+            const gemeldet = refreshed.then((ausgang) => { if (ausgang !== 'abgebrochen') { options?.onServerOutcome?.(ausgang); } return ausgang; });
             if (!options?.fresh) { return localData; }
-            if (!(await refreshed)) { options.onLocalFallback?.(); } // Y3: der Cloud-Stand kam nicht, es gilt die lokale Kopie
+            if ((await gemeldet) !== 'ok') { options.onLocalFallback?.(); } // Y3: der Cloud-Stand kam nicht, es gilt die lokale Kopie
             return (await this.localRepo.get(id)) ?? localData;
         }
 
         // 2. Not found locally - try cloud (A-08f3b: mit Revisionen; N-2: eine fremde lokale Kopie bleibt unangetastet)
         try {
-            return await this.syncFromCloud(id, !localData?.ownerId || localData.ownerId === this.accountId || this.accountId === undefined);
+            const geholt = await this.syncFromCloud(id, !localData?.ownerId || localData.ownerId === this.accountId || this.accountId === undefined);
+            options?.onServerOutcome?.('ok'); // der Server hat geantwortet (auch mit „gibt es nicht“)
+            return geholt;
         } catch (error) {
             if (!isAbortError(error)) {
+                options?.onServerOutcome?.(isCloudReadTimeout(error) ? 'abgelaufen' : 'fehler');
                 console.warn('OfflineRepository: Cloud fetch failed.', error);
                 // @RE-007: dieser Zweig gilt fuer Geraete ohne Eigentuemer-Kopie (Co-Admin, Helfer) im 5-s-Takt: Netzfehler und
                 // Zeitgrenze nie melden, sonst einmal je Turnier und Sitzung
@@ -283,16 +288,16 @@ export class OfflineRepository implements ITournamentRepository, ServerRevisionS
     }
 
     /** Background sync: Cloud lesen und zusammenführen (Versionsweg oder Feldweg). Fehler werden nur gemeldet. */
-    private async refreshFromCloudInBackground(id: string, fresh?: boolean): Promise<boolean> {
+    private async refreshFromCloudInBackground(id: string, fresh?: boolean): Promise<ServerAbruf | 'abgebrochen'> {
         try {
             await this.syncFromCloud(id, undefined, fresh);
-            return true;
+            return 'ok';
         } catch (error) {
             // @RE-007: reiner Netzfehler = nie melden; sonst hoechstens einmal je Turnier und Sitzung (Takt 5 s bei unterbrochenem Kanal)
             if (!isAbortError(error) && !isCloudReadTimeout(error) && !isPureNetworkError(error) && error instanceof Error && markReportedOnce('backgroundSync', id)) {
                 captureFeatureError(error, 'repository', 'backgroundSync', { tournamentId: id });
             }
-            return false;
+            return isAbortError(error) ? 'abgebrochen' : isCloudReadTimeout(error) ? 'abgelaufen' : 'fehler';
         }
     }
 

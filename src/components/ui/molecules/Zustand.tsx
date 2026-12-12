@@ -11,6 +11,8 @@ export interface ZustandAktion {
   label: string;
   onAktion: () => void;
   testId: string;
+  /** Der Versuch läuft: die Taste reagiert nicht erneut und meldet `aria-busy` (@AB-062, Rückmeldung bei „Nochmal versuchen“). */
+  beschaeftigt?: boolean;
 }
 
 export interface ZustandWeitere {
@@ -53,7 +55,9 @@ export function Zustand({ variante, titel, text, aktion, zweiteAktion, weitere, 
             <button
               type="button"
               data-testid={aktion.testId}
-              onClick={aktion.onAktion}
+              aria-busy={aktion.beschaeftigt === true ? 'true' : undefined}
+              aria-disabled={aktion.beschaeftigt === true ? 'true' : undefined}
+              onClick={() => { if (aktion.beschaeftigt !== true) { aktion.onAktion(); } }}
               className="min-h-(--touch-target-primary) rounded-md bg-primary px-lg text-body-md font-semibold text-on-primary"
             >
               {aktion.label}

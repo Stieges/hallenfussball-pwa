@@ -129,6 +129,7 @@
     "online": "saved",
     "offlineNachgereicht": "No connection – will be sent later",
     "offline": "Offline",
+    "uebertraegt": "Sending …",
     "verbinden": "Connect",
     "verbindet": "Connecting …",
     "wartend_one": "{{count}} entry waiting",
@@ -142,6 +143,7 @@
   "ladenFehler": {
     "titel": "The tournament could not be loaded",
     "text": "The server did not respond, and this device does not know the tournament.",
+    "versucht": "Trying …",
     "nochmal": "Try again",
     "start": "Go to start page"
   }

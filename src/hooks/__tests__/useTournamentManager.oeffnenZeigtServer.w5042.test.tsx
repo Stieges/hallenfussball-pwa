@@ -60,8 +60,8 @@ describe('@W5-042 useTournamentManager: Öffnen zeigt den Stand des Servers und 
 
     await waitFor(() => expect(result.current.tournament?.matches.length).toBe(15));
     expect(mockLoadTournament).toHaveBeenCalledTimes(2);
-    expect(mockLoadTournament.mock.calls[0][1]).toBeUndefined(); // local-first: die Anzeige wartet nicht auf die Cloud
-    expect(mockLoadTournament.mock.calls[1][1]).toEqual({ fresh: true });
+    expect(mockLoadTournament.mock.calls[0][1]).not.toHaveProperty('fresh'); // local-first: die Anzeige wartet nicht auf die Cloud (nur die Meldung `onServerOutcome` kommt dazu, @AB-062)
+    expect(mockLoadTournament.mock.calls[1][1]).toMatchObject({ fresh: true });
     expect(mockUpdateTournament).not.toHaveBeenCalled();
   });
 
