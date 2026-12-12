@@ -708,7 +708,9 @@
     "mehr": "Add 10 seconds",
     "hoechstens": "at most {{zeit}}",
     "abbrechen": "Cancel",
-    "fortsetzen": "Continue"
+    "fortsetzen": "Continue",
+    "ohneRegler": "The match continues with the time left before the whistle: {{zeit}}",
+    "wiederOffen": "Match open again – inform the hall"
   },
   "eventLog": {
     "title": "Event log",

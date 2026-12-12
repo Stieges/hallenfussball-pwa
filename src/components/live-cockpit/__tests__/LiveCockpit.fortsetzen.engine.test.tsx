@@ -4,7 +4,8 @@
  * Pause; Tom hat in der letzten Minute vergessen anzuhalten, Spiel 11 ist mit Ablauf bei 2:1 von selbst beendet (@SL-074).
  * Echte Engine (fake-indexeddb), gemockt nur Ton, Sync-Anzeige, Rolle, Toast; Datum über `vi.setSystemTime`.
  * Szenarien: @SL-074, @SL-075 (alle drei Zeilen), @SL-152 Z. 4 („Nächstes Spiel“ und „Spiel fortsetzen“, keine Taste zum Bestätigen),
- * @SL-146 Z. 1 (nach Abpfiff von Hand nie), @SL-147 (Client-Teil: angeboten nur in der Frist).
+ * @SL-147 (Client-Teil: angeboten nur in der Frist). Der Abpfiff von Hand steht seit Fortsetzen PR-6 in `LiveCockpit.fortsetzen.handAbpfiff.test.tsx`
+ * (@SL-146 Z. 1 gilt am Server und in der Engine nach 30 Sekunden, nicht mehr „nie“).
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
@@ -13,7 +14,7 @@ import type { EngineEvent } from '../../../core/match/types';
 import { initRealDeI18n } from '../../../test/realDeI18n';
 import { looseVs } from '../../../test/matchSlotFixtures';
 import { Harness } from './engineHarness';
-import { HARNESS_MATCH_ID, anpfiff, eintraegeImLog, halte, harnessContext, warteSperre } from './engineHarnessSupport';
+import { HARNESS_MATCH_ID, anpfiff, eintraegeImLog, harnessContext, warteSperre } from './engineHarnessSupport';
 import { T0 } from './enginePhaseFixture';
 
 vi.unmock('i18next');
@@ -184,7 +185,7 @@ describe('@SL-075 Nach dem Anpfiff des Folgespiels, nach 30 Sekunden, ohne Steue
     expect(reopens()).toHaveLength(0);
   });
 
-  it('Zusatz alte Regel bis PR-6 (ALREADY_CONTINUED; im Record seit 03.12. keine Grenze „nur einmal“): Tom hat Spiel 11 schon einmal fortgesetzt, und es ist wieder von selbst beendet → kein „Spiel fortsetzen“', async () => {
+  it('[App] @SL-074 Zusatz „mehrfach“ (keine Grenze „nur einmal“): Tom hat Spiel 11 schon einmal fortgesetzt, und es ist wieder von selbst beendet → „Spiel fortsetzen“ steht wieder', async () => {
     const user = userEvent.setup();
     render(<Harness turnier={SPIEL_11} />);
     await vonSelbstBeendetBei21(user);
@@ -193,26 +194,12 @@ describe('@SL-075 Nach dem Anpfiff des Folgespiels, nach 30 Sekunden, ohne Steue
     await waitFor(() => expect(zustand()).toHaveTextContent('Live'));
     zu(ABPFIFF + 20_000 + 40_000); // die 0:40 sind abgelaufen
     await waitFor(() => expect(zustand()).toHaveTextContent('Ende'));
-    expect(fortsetzenTaste()).toBeNull();
+    await waitFor(() => expect(fortsetzenTaste()).not.toBeNull());
     expect(screen.getByTestId('match-next-button')).toBeInTheDocument();
   });
 });
 
-describe('Gegenbeispiele: kein Fortsetzen ohne Ende durch Ablauf und ohne Steuer', () => {
-  it('@SL-146 Z. 1 Tom hat Spiel 11 bei Spielzeit 3:00 von Hand abgepfiffen → „Spiel fortsetzen“ wird nie angeboten', async () => {
-    const user = userEvent.setup();
-    render(<Harness turnier={SPIEL_11} />);
-    await anpfiff(user);
-    await waitFor(() => expect(zustand()).toHaveTextContent('Live'));
-    zu(180_000);
-    await halte(screen.getByTestId('match-finish-button'));
-    await user.click(await screen.findByRole('button', { name: 'Beenden' }));
-    await waitFor(() => expect(zustand()).toHaveTextContent('Ende'));
-    zu(185_000);
-    expect(fortsetzenTaste()).toBeNull();
-    expect(screen.getByTestId('match-next-button')).toBeInTheDocument();
-  });
-
+describe('Gegenbeispiele: kein Fortsetzen ohne Steuerrecht und nach einer Korrektur der Turnierleitung', () => {
   it('[App] @SL-075 Z. 3 Toms Gerät hat für das Feld kein Steuerrecht (anderes Gerät leitet): kein „Spiel fortsetzen“', async () => {
     const user = userEvent.setup();
     const { rerender } = render(<Harness turnier={SPIEL_11} />);

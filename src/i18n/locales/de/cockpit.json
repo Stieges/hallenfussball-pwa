@@ -708,7 +708,9 @@
     "mehr": "10 Sekunden mehr",
     "hoechstens": "höchstens {{zeit}}",
     "abbrechen": "Abbrechen",
-    "fortsetzen": "Fortsetzen"
+    "fortsetzen": "Fortsetzen",
+    "ohneRegler": "Das Spiel läuft mit der Restzeit von vorher weiter: {{zeit}}",
+    "wiederOffen": "Spiel wieder offen – Halle informieren"
   },
   "eventLog": {
     "title": "Ereignisprotokoll",

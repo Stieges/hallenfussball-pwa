@@ -215,8 +215,7 @@ describe('ManagementTab – Endstand nach dem Abpfiff von selbst (B-10a)', () =>
     expect(zeigt()).toBe('m12');
   });
 
-  // Bis PR-6 liefert die alte Regel (fortsetzenAlteRegel.ts, NOT_ENDED_BY_CLOCK) nach einem Abpfiff von Hand nichts: it.fails, grün mit PR-6.
-  it.fails('[App] @AP-015 Z. 10 (Abpfiff von Hand; rot bis PR-6, Befund C-FORTSETZEN-NACH-HANDABPFIFF-FEHLT) 20 Sekunden nach dem Abpfiff von Hand und „Nächstes Spiel“ schon getippt: Spiel 11 bleibt fortsetzbar (Zeile über Spiel 12)', () => {
+  it('[App] @AP-015 Z. 10 (Abpfiff von Hand) 20 Sekunden nach dem Abpfiff von Hand und „Nächstes Spiel“ schon getippt: Spiel 11 bleibt fortsetzbar (Zeile über Spiel 12)', () => {
     zeige(20_000, undefined, { vonHand: true });
     act(() => { fireEvent.click(screen.getByTestId('weiter')); });
     expect(fortsetzbar()).toBe('m11');
@@ -249,7 +248,7 @@ describe('ManagementTab – Endstand nach dem Abpfiff von selbst (B-10a)', () =>
     expect(fortsetzbar()).toBe('');
   });
 
-  it.fails('[App] @AP-015 Z. 9 (Abpfiff von Hand; rot bis PR-6, Befund C-FORTSETZEN-NACH-HANDABPFIFF-FEHLT) auf Feld 2 wird 20 Sekunden nach dem Abpfiff von Hand Spiel 22 angepfiffen: Spiel 11 (Feld 1) bleibt fortsetzbar', () => {
+  it('[App] @AP-015 Z. 9 (Abpfiff von Hand) auf Feld 2 wird 20 Sekunden nach dem Abpfiff von Hand Spiel 22 angepfiffen: Spiel 11 (Feld 1) bleibt fortsetzbar', () => {
     mockLiveMatches = new Map(mockLiveMatches).set('m22', { id: 'm22', status: 'RUNNING' } as unknown as LiveMatch);
     zeige(20_000, 'm11', { vonHand: true, plan: planMitFeld2, engineSpiele: { m22: { status: 'running', accepted: { s1: { id: 's1', type: 'MATCH_START', at: Date.now() - 1_000 } } } } });
     expect(fortsetzbar()).toBe('m11');

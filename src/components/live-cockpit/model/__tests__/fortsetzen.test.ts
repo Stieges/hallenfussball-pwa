@@ -19,7 +19,7 @@ describe('LT-6 fortsetzenMoeglich', () => {
   it.each([
     ['@SL-075 Z. 1 nach „Weiter“', BEENDET, { ...LAGE, endstandSteht: false }],
     ['@SL-075 Z. 2 nach 30 Sekunden', { ...BEENDET, quittungRestMs: 0 }, LAGE],
-    ['@SL-075 Z. 3 schon einmal fortgesetzt', { ...BEENDET, fortsetzenSperre: 'ALREADY_CONTINUED' as const }, LAGE],
+    ['Zusatz: Engine-Sperre ALREADY_CONTINUED (seit PR-6 vergibt sie niemand mehr, @SL-074 „mehrfach“)', { ...BEENDET, fortsetzenSperre: 'ALREADY_CONTINUED' as const }, LAGE],
     ['@SL-146 Abpfiff von Hand', { ...BEENDET, fortsetzenSperre: 'NOT_ENDED_BY_CLOCK' as const }, LAGE],
     ['@SL-104 nach dem Strafstoßschießen', { ...BEENDET, fortsetzenSperre: 'SHOOTOUT_FINISHED' as const }, LAGE],
     ['ohne Steuer', BEENDET, { ...LAGE, kannSteuern: false }],
@@ -41,11 +41,11 @@ describe('LT-6 Restzeit und Uhrstand', () => {
   });
 
   it('Grenzen: höchstens bis zum letzten Eintrag des Abschnitts (5:00), Vorbelegung 1:00, kleinster Schritt 0:10', () => {
-    expect(restGrenzenOf(BEENDET)).toEqual({ min: 10, max: 300, start: 60 });
+    expect(restGrenzenOf(BEENDET)).toEqual({ min: 10, max: 300, start: 60, ohneRegler: false });
   });
 
   it('Grenzen: Eintrag 5 Sekunden vor Schluss → höchstens 0:05, Vorbelegung und Minimum ebenso', () => {
-    expect(restGrenzenOf({ sectionLimitMs: 360_000, fortsetzenFruehestMs: 355_000 })).toEqual({ min: 5, max: 5, start: 5 });
+    expect(restGrenzenOf({ sectionLimitMs: 360_000, fortsetzenFruehestMs: 355_000 })).toEqual({ min: 5, max: 5, start: 5, ohneRegler: false });
   });
 });
 

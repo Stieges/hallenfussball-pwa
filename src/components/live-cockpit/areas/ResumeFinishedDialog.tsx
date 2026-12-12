@@ -2,6 +2,7 @@
  * ResumeFinishedDialog – „Spiel fortsetzen“ mit Restzeit (LT-6, @SL-074): Tom stellt die Restzeit ein, „Fortsetzen“ lässt das Spiel
  * mit dem Stand weiterlaufen. Auf `DialogSurface` (Plan Auflage 13); Regler `TimeStepper` wie „Uhr korrigieren“ (10 Sekunden je
  * Schritt, Grenzen aus `restGrenzenOf`). „Abbrechen“, Esc und Tipp daneben ändern nichts – der Endstand steht weiter.
+ * Nach einem Abpfiff von Hand (`grenzen.ohneRegler`, @AP-015 Z. 1) entfällt der Regler: das Spiel läuft mit der Restzeit von vorher weiter, der Dialog sagt sie nur.
  * Tasten im Fuß-Slot über `DialogActions` (@OB-061: nie umbrochen, Haupttaste „Fortsetzen“ markiert und unten).
  */
 import { useEffect, useRef, useState, type CSSProperties, type ReactElement } from 'react';
@@ -52,14 +53,20 @@ export function ResumeFinishedDialog({ offen, spielNummer, grenzen, onFortsetzen
     >
       <div style={flaecheStil}>
         <h2 style={titelStil}>{titel}</h2>
-        <p style={textStil}>{t('fortsetzen.restzeit')}</p>
-        <div style={reglerStil}>
-          <TimeStepper
-            value={wert} min={grenzen.min} max={grenzen.max} step={FORTSETZEN_SCHRITT_S} format={mmss}
-            labelDecrease={t('fortsetzen.weniger')} labelIncrease={t('fortsetzen.mehr')} onChange={setRest} testId="resume-rest-stepper"
-          />
-        </div>
-        <p style={textStil}>{t('fortsetzen.hoechstens', { zeit: mmss(grenzen.max) })}</p>
+        {grenzen.ohneRegler ? (
+          <p style={textStil} data-testid="resume-ohne-regler">{t('fortsetzen.ohneRegler', { zeit: mmss(grenzen.start) })}</p>
+        ) : (
+          <>
+            <p style={textStil}>{t('fortsetzen.restzeit')}</p>
+            <div style={reglerStil}>
+              <TimeStepper
+                value={wert} min={grenzen.min} max={grenzen.max} step={FORTSETZEN_SCHRITT_S} format={mmss}
+                labelDecrease={t('fortsetzen.weniger')} labelIncrease={t('fortsetzen.mehr')} onChange={setRest} testId="resume-rest-stepper"
+              />
+            </div>
+            <p style={textStil}>{t('fortsetzen.hoechstens', { zeit: mmss(grenzen.max) })}</p>
+          </>
+        )}
       </div>
     </DialogSurface>
   );
