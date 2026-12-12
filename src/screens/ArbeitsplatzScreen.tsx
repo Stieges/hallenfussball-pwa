@@ -35,7 +35,7 @@ export function ArbeitsplatzScreen({ tournamentId }: ArbeitsplatzScreenProps): R
   useAutoRecompletion(tournamentId, tournament, reloadFresh);
   const { ergebnis, turnierZustand } = useArbeitsplatzZugang(tournamentId, tournament?.lifecycleStatus, tournament !== null || !isLoading);
   const { isOnline } = useOnlineStatus();
-  // @AB-062: Das Gerät kennt das Turnier und zeigt seinen Stand; dauert das Laden über 10 Sekunden oder antwortet der Server mit einem Fehler, steht ein Hinweis dabei
+  // @AB-062: Das Gerät kennt das Turnier und zeigt seinen Stand; dauert das Laden über 5 Sekunden oder antwortet der Server mit einem Fehler, steht ein Hinweis dabei
   // Der Ausgang des Abrufs beim Server kommt vom Lader (`serverAbruf`), nicht aus einem Fehler des Ladens: das lokale Lesen scheitert praktisch nie
   const langesLaden = useLadeDauer(isLoading || (isOnline && serverAbruf === 'laeuft')); // ohne Netz gilt @AB-048, kein „dauert länger“
   const serverOhneAntwort = isOnline && (serverAbruf === 'fehler' || serverAbruf === 'abgelaufen');

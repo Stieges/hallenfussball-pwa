@@ -38,7 +38,7 @@ export interface ArbeitsplatzLaptopProps {
   nurEigenesFeld?: boolean;
   /** Start der Seitenleisten, solange das Gerät nichts gemerkt hat (aus der Fenstergröße). Nur der Wert beim Einhängen zählt (@AB-013). */
   seitenleistenStart?: SeitenleistenZustand;
-  /** Das Laden dauert länger als 10 Sekunden oder der Server antwortet nicht; das Gerät zeigt seinen Stand dazu (@AB-062 Zeilen 1 und 2). */
+  /** Das Laden dauert länger als 5 Sekunden oder der Server antwortet nicht; das Gerät zeigt seinen Stand dazu (@AB-062 Zeilen 1 und 2). */
   ladeHinweis?: LadeHinweis;
 }
 

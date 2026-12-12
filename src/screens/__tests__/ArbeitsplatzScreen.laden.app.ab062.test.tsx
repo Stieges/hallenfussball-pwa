@@ -245,4 +245,47 @@ describe('@AB-062 Arbeitsplatz über den echten Lader: Fehler des Servers wird s
     expect(fehler).not.toHaveBeenCalled();
     fehler.mockRestore();
   });
+
+  it('@AB-062 Zeile 1 [App] der Abruf hängt, das Gerät kennt das Turnier: bis 5 Sekunden kein Hinweis, nach 5 Sekunden „Laden dauert länger“, nach dem Zeitlimit (8 Sekunden) „Der Server antwortet nicht“ (Zeile 2)', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    try {
+      stores.raw.set('tournaments', [turnier()]);
+      const cloud = createFakeCloud(stand());
+      cloud.fake.getWithMatchRevisions.mockImplementationOnce(() => new Promise(() => undefined));
+      baue(cloud);
+      oeffne();
+      await act(async () => { await vi.advanceTimersByTimeAsync(100); });
+      expect(screen.getByTestId('ansicht')).toHaveAttribute('data-lade-hinweis', '');
+
+      await act(async () => { await vi.advanceTimersByTimeAsync(4_800); }); // 4,9 s
+      expect(screen.getByTestId('ansicht')).toHaveAttribute('data-lade-hinweis', '');
+      await act(async () => { await vi.advanceTimersByTimeAsync(200); }); // 5,1 s
+      expect(screen.getByTestId('ansicht')).toHaveAttribute('data-lade-hinweis', 'dauertLaenger');
+
+      await act(async () => { await vi.advanceTimersByTimeAsync(CLOUD_READ_TIMEOUT_MS - 5_000); });
+      expect(screen.getByTestId('ansicht')).toHaveAttribute('data-lade-hinweis', 'serverAntwortetNicht');
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('@AB-062 Zeile 4 [App] der Abruf hängt, das Gerät kennt das Turnier nicht: die Platzhalter, nach 5 Sekunden „Laden dauert länger“, nach dem Zeitlimit (8 Sekunden) die Fehlerseite (Zeile 5), nie „kein Recht“', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    try {
+      const cloud = createFakeCloud(stand());
+      cloud.fake.getWithMatchRevisions.mockImplementationOnce(() => new Promise(() => undefined));
+      baue(cloud);
+      oeffne();
+      await act(async () => { await vi.advanceTimersByTimeAsync(100); });
+      expect(screen.getByTestId('arbeitsplatz-laedt-turnier')).not.toHaveTextContent('Laden dauert länger');
+
+      await act(async () => { await vi.advanceTimersByTimeAsync(4_800); });
+      expect(screen.getByTestId('arbeitsplatz-laedt-turnier')).not.toHaveTextContent('Laden dauert länger');
+      await act(async () => { await vi.advanceTimersByTimeAsync(200); });
+      expect(screen.getByTestId('arbeitsplatz-laedt-turnier')).toHaveTextContent('Laden dauert länger');
+      expect(screen.queryByTestId('arbeitsplatz-kein-recht')).toBeNull();
+
+      await act(async () => { await vi.advanceTimersByTimeAsync(CLOUD_READ_TIMEOUT_MS - 5_000); });
+      expect(screen.getByTestId('arbeitsplatz-laden-fehlgeschlagen')).toBeInTheDocument();
+      expect(screen.queryByTestId('arbeitsplatz-kein-recht')).toBeNull();
+    } finally { vi.useRealTimers(); }
+  });
 });

@@ -86,7 +86,7 @@ describe('@AB-036 Beim Öffnen zeigt der Arbeitsplatz das Feld, das Olli am wahr
 });
 
 describe('@AB-062 Scheitert das Laden oder dauert es lange, sagt der Arbeitsplatz das [UI]', () => {
-  it('@AB-062 Zeile 1 [UI] der Server antwortet nach 10 Sekunden noch nicht, das Gerät kennt das Turnier: der Stand vom Gerät mit dem Hinweis „Laden dauert länger“', () => {
+  it('@AB-062 Zeile 1 [UI] der Server antwortet nach 5 Sekunden noch nicht, das Gerät kennt das Turnier: der Stand vom Gerät mit dem Hinweis „Laden dauert länger“', () => {
     zeige('laeuft', 'dauertLaenger');
     expect(screen.getByTestId('arbeitsplatz-lade-hinweis')).toHaveTextContent('Laden dauert länger');
     expect(screen.getByTestId('tafel')).toBeInTheDocument();

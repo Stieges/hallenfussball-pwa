@@ -45,12 +45,12 @@ beforeEach(() => { vi.useFakeTimers(); lader.turnier = null; lader.lade = false;
 afterEach(() => { vi.useRealTimers(); });
 
 describe('@AB-062 Scheitert das Laden oder dauert es lange, sagt der Arbeitsplatz das und bietet einen Weg an [UI]', () => {
-  it('@AB-062 Zeile 1 [UI] der Server antwortet nach 10 Sekunden noch nicht, das Gerät kennt das Turnier: die Ansicht mit dem Stand vom Gerät und dem Hinweis „Laden dauert länger“ (vorher keiner)', () => {
+  it('@AB-062 Zeile 1 [UI] der Server antwortet nach 5 Sekunden noch nicht, das Gerät kennt das Turnier: die Ansicht mit dem Stand vom Gerät und dem Hinweis „Laden dauert länger“ (vorher keiner)', () => {
     lader.turnier = bekannt();
     lader.abruf = 'laeuft'; // das Turnier liegt auf dem Gerät: `isLoading` ist längst false, nur der Abruf beim Server läuft noch
     oeffne();
     expect(screen.getByTestId('ansicht')).toHaveAttribute('data-lade-hinweis', '');
-    act(() => { vi.advanceTimersByTime(9_999); });
+    act(() => { vi.advanceTimersByTime(4_999); });
     expect(screen.getByTestId('ansicht')).toHaveAttribute('data-lade-hinweis', '');
     act(() => { vi.advanceTimersByTime(1); });
     expect(screen.getByTestId('ansicht')).toHaveAttribute('data-lade-hinweis', 'dauertLaenger');
@@ -74,13 +74,13 @@ describe('@AB-062 Scheitert das Laden oder dauert es lange, sagt der Arbeitsplat
     expect(screen.getByTestId('ort').textContent).toBe('/');
   });
 
-  it('@AB-062 Zeile 4 [UI] der Server antwortet nach 10 Sekunden noch nicht, das Gerät kennt das Turnier nicht: die Platzhalter, nach 10 Sekunden mit dem Hinweis „Laden dauert länger“', () => {
+  it('@AB-062 Zeile 4 [UI] der Server antwortet nach 5 Sekunden noch nicht, das Gerät kennt das Turnier nicht: die Platzhalter, nach 5 Sekunden mit dem Hinweis „Laden dauert länger“', () => {
     lader.lade = true;
     lader.abruf = 'laeuft';
     oeffne();
     expect(screen.getByTestId('arbeitsplatz-laedt-turnier')).toHaveAttribute('aria-busy', 'true');
     expect(screen.getByTestId('arbeitsplatz-laedt-turnier')).not.toHaveTextContent('Laden dauert länger');
-    act(() => { vi.advanceTimersByTime(10_000); });
+    act(() => { vi.advanceTimersByTime(5_000); });
     expect(screen.getByTestId('arbeitsplatz-laedt-turnier')).toHaveTextContent('Laden dauert länger');
     expect(screen.queryByTestId('arbeitsplatz-kein-recht')).toBeNull();
   });
