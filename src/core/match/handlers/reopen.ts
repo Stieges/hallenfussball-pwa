@@ -13,11 +13,15 @@
  * 3. A-25n (@W2A-026, R-GA4-4): ist die letzte Überschreibung eine Nichtantritt-Wertung, nimmt REOPEN sie zurück --
  *    Spiel wieder `scheduled`, Wertung vom Stapel, kein Abpfiff, Uhr unverändert (nie angepfiffen: eine Wertung entsteht
  *    nur aus `scheduled`). Helfer scheitern vorher an 2a (eine Wertung hat keine Spielende-Prüfung).
- * 4. Wirkung sonst: `running`, Uhr läuft ab `clockMs` (Restzeit, die das Gerät gestellt hat) bzw. weiter.
+ * 4. Wirkung sonst: `running`, Uhr läuft ab `clockMs` (Restzeit, die das Gerät gestellt hat) bzw. weiter. Endete das Spiel durch ein Golden Goal
+ *    (`baseDecidedBy = 'goldenGoal'`), nimmt das Fortsetzen das beendende Tor zurück (@SL-279, Befund C-GOLDEN-GOAL-RUECKNAHME): der Stand sinkt um das
+ *    Tor, das Tor steht in `retracted`, `lastScoreEventId` ist das REOPEN; die Uhr stand seit dem Tor und läuft mit der Restzeit von vorher weiter.
+ *    Die Frist (2c) misst ab `finishedAt`, beim Golden Goal die Zeit des Tors -- ein Golden Goal zählt wie ein Abpfiff (@SL-082, @SL-279).
  * Den Zielzustand setzt diese Wirkung selbst (Übergangszeile `finished → @reopen`).
  */
 import { ERROR_CODES, type EngineEvent, type ErrorCode, type MatchState } from '../types';
 import { resumeClock } from './clock';
+import { reverseGoal } from './records';
 
 /** „Spiel fortsetzen“ höchstens 30 Sekunden nach dem Abpfiff, gemessen am Moment des Tippens (@SL-075, @SL-147, @AP-015). */
 export const CONTINUE_WINDOW_MS = 30_000;
@@ -72,6 +76,21 @@ export function continueBlockReason(state: MatchState, at: number): ContinueBloc
   return helperContinueBlock(state, at);
 }
 
+/**
+ * @SL-279: das beendende Tor eines Golden Goals zurücknehmen -- das letzte noch nicht zurückgenommene Tor (es hat das Spiel beendet; danach nimmt die
+ * Rechenfunktion kein Tor mehr an). SQL-Zwilling: `match_engine.apply_effect`, Zweig REOPEN.
+ */
+function takeBackEndingGoal(state: MatchState, event: EngineEvent): MatchState {
+  if (state.baseDecidedBy !== 'goldenGoal') {
+    return state;
+  }
+  const goal = [...state.goals].reverse().find((candidate) => !state.retracted.includes(candidate.id));
+  if (!goal) {
+    return state;
+  }
+  return { ...reverseGoal(state, goal.id), retracted: [...state.retracted, goal.id], lastScoreEventId: event.id };
+}
+
 export function applyReopen(state: MatchState, event: EngineEvent): ReopenOutcome {
   if (state.phase === 'shootout') {
     return { status: 'rejected', code: ERROR_CODES.INVALID_TRANSITION, detail: { reason: 'SHOOTOUT_FINISHED' } };
@@ -103,7 +122,7 @@ export function applyReopen(state: MatchState, event: EngineEvent): ReopenOutcom
   return {
     status: 'ok',
     state: {
-      ...state,
+      ...takeBackEndingGoal(state, event),
       status: 'running',
       clock: resumeClock(state.clock, event),
       finishedAt: null,

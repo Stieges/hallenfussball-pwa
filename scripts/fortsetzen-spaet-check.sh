@@ -43,6 +43,8 @@
 #   bash scripts/fortsetzen-spaet-check.sh --gegenprobe         je Lauf eine Mutation der Migration (M7-M17); Exit 0 NUR,
 #                                                               wenn JEDE Mutation mindestens eine Pruefung rot faerbt
 #   bash scripts/fortsetzen-spaet-check.sh --print-rueckweg     gibt den Rueckweg aus, ohne Container
+#   bash scripts/fortsetzen-spaet-check.sh --without-golden-goal Gegenprobe @SL-279: ohne 20261212_001 muessen die N-Pruefungen N14 bis N19 (Golden Goal) rot sein
+#   bash scripts/fortsetzen-spaet-check.sh --nur-golden-goal    nur die Pruefungen N14 bis N20 (@SL-279) nach allen Migrationen (schneller Lauf beim Bauen)
 #   bash scripts/fortsetzen-spaet-check.sh --without-frist      Gegenprobe PR-5: ohne 20261210_001 (Frist 30 s, Abpfiff von Hand) muessen die
 #                                                               N-Pruefungen (Server) rot sein; im normalen Lauf laufen sie nach allen
 #                                                               spaeteren Migrationen und muessen gruen sein
@@ -59,7 +61,9 @@ case "${1:-}" in
   --gegenprobe) MODE="gegenprobe" ;;
   --print-rueckweg) MODE="print-rueckweg" ;;
   --without-frist) MODE="without-frist" ;;
-  *) echo "::error::Unbekannte Option: $1 (erlaubt: --without-migration, --gegenprobe, --print-rueckweg, --without-frist)" >&2; exit 2 ;;
+  --without-golden-goal) MODE="without-golden-goal" ;;
+  --nur-golden-goal) MODE="nur-golden-goal" ;;
+  *) echo "::error::Unbekannte Option: $1 (erlaubt: --without-migration, --gegenprobe, --print-rueckweg, --without-frist, --without-golden-goal, --nur-golden-goal)" >&2; exit 2 ;;
 esac
 
 POSTGRES_IMAGE="supabase/postgres:17.6.1.063" # wie klaerungsliste-check.sh
@@ -80,6 +84,8 @@ MD5_009="a6f3496ea9773be2f0dd33f2b372d446"
 MD5_ALT="0e551ddbc872d443590586793503463a" # erste, ersetzte Fassung der Datei (nur lokale Stacks)
 MD5_NEU="abd514dc4f21b78f9abd912d880cdd25"
 FRIST_NAME="20261210_001_fortsetzen_frist_handabpfiff.sql" # PR-5: laeuft NACH allen anderen Proben, Kategorie N
+GG_NAME="20261212_001_golden_goal_fortsetzen.sql" # @SL-279 Golden Goal fortsetzen: Kategorie N (N14 bis N19), Rueckweg Kategorie X
+GG_ROLLBACK="$REPO_ROOT/supabase/rollbacks/20261212_001_golden_goal_fortsetzen_rollback.sql"
 
 # fn_block <Datei> <Funktionsanfang> -- die Funktion woertlich (CREATE OR REPLACE ... bis zur Zeile "$$;").
 fn_block() { awk -v pat="$2" 'index($0, pat) == 1 {f = 1} f {print} f && $0 == "$$;" {exit}' "$1"; }
@@ -803,6 +809,97 @@ run_frist_probes() {
     "review:AFTER_END|finished|2:1" "$(results "$out")|$(state_of "$out")"
 }
 
+# @SL-279 (Golden Goal fortsetzen, 20261212_001): Halbfinale mit Golden Goal, Spiel <name> auf Feld <feld>. Das Golden-Goal-Tor (Tom, Team FC Nord) faellt in der
+# Verlaengerung; sein Eintreffen bei der Datenbank liegt <sek> Sekunden zurueck, das Ende der regulaeren Zeit trifft 10 Minuten VOR dem Tor ein (so zeigt sich, dass
+# die Frist am Tor haengt und nicht am Abpfiff der regulaeren Zeit). Gibt die Geraetezeit des Tors aus; <ankunft-minuten> ueberschreibt die Eintreffzeit des Tors.
+gg_match() { # gg_match <name> <feld> [Spielnummer]
+  q "INSERT INTO public.matches (id, tournament_id, round, field, team_a_id, team_b_id, match_number, scheduled_start, phase, is_final)
+     VALUES ('$(M "$1")', '$T_CUP', 1, $2, '$TN', '$TS', ${3:-11}, '14:00', 'semifinal', true);" >/dev/null
+}
+gg_end() { # gg_end <name> <feld> <sek-seit-Ankunft-des-Tors> [Spielnummer] [sek-seit-Geraetezeit-des-Tors, Vorgabe wie die Ankunft] [sek-seit-Ankunft-des-regulaeren-Endes, Vorgabe Ankunft des Tors + 600]
+  local name="$1" now goal_at sec_at end_at start_at out dev="${5:-$3}" endalter="${6:-$(( $3 + 600 ))}"
+  gg_match "$name" "$2" "${4:-11}"
+  now="$(now_ms)"
+  goal_at=$(( now - dev * 1000 ))
+  sec_at=$(( goal_at - 170000 ))
+  end_at=$(( sec_at - 10000 ))
+  start_at=$(( end_at - 600000 ))
+  out="$(send "$U_TOM" "$D_TOM" "$(M "$name")" \
+    "$(evj MATCH_START "$(E "$name-start")" "$start_at" null)" \
+    "$(evj MATCH_END "$(E "$name-ende")" "$end_at" 600000)" \
+    "$(evj SECTION_START "$(E "$name-verl")" "$sec_at" 600000 "" "" 2)" \
+    "$(evj GOAL "$(E "$name-tor")" "$goal_at" 770000 "$TN" "" 2)")"
+  if [[ "$(results "$out")" != "accepted,accepted,accepted,accepted" ]] || [[ "$(state_of "$out")" != "finished|1:0" ]]; then
+    echo "::error::Vorbereitung $name (Golden Goal): $(results "$out") $(state_of "$out") $out" >&2
+  fi
+  psql_stdin <<<"BEGIN; ALTER TABLE public.match_events DISABLE TRIGGER match_events_guard_engine_rows;
+UPDATE public.match_events SET recorded_at = clock_timestamp() - interval '$endalter seconds' WHERE id = '$(E "$name-ende")';
+UPDATE public.match_events SET recorded_at = clock_timestamp() - interval '$3 seconds' WHERE id = '$(E "$name-tor")';
+ALTER TABLE public.match_events ENABLE TRIGGER match_events_guard_engine_rows; COMMIT;"
+  echo "$goal_at"
+}
+reopen_gg() { # reopen_gg <Nutzer> <Geraet> <name> <Tor-Geraetezeit> <Tippzeit-ms-nach-dem-Tor> [ID-Zusatz]
+  send "$1" "$2" "$(M "$3")" "$(evj REOPEN "$(E "$3-fortsetzen${6:-}")" "$(( $4 + $5 ))" 770000 "" "" 2)"
+}
+uhr_of() { jq -r '(.state.clock.running | tostring) + "|" + (.state.clock.elapsedMs | tostring)' <<<"$1" 2>/dev/null || echo "keine-json"; }
+run_gg_probes() {
+  local goal out take
+  q "UPDATE public.tournaments SET finals_config = '{\"tiebreaker\": \"goldenGoal\", \"tiebreakerDuration\": 5}'::jsonb WHERE id = '$T_CUP';" >/dev/null
+  # Z. 1 und Z. 2 (Hauptfall): Tom setzt 10 Sekunden nach dem Golden Goal fort, das Tor kam vor 5 Sekunden an: Tor zurueckgenommen, 0:0, Uhr laeuft ab 12:50 (Restzeit 2:10)
+  goal="$(gg_end n14 81 5)"
+  out="$(reopen_gg "$U_TOM" "$D_TOM" n14 "$goal" 10000)"
+  check N "N14 [Server] @SL-279 Z. 1 Golden Goal, Fortsetzen 10 s nach dem Tor (Tor vor 5 s eingetroffen, regulaeres Ende vor ueber 10 Minuten): angenommen, das Tor ist zurueckgenommen, 0:0, laeuft" \
+    "accepted|running|0:0" "$(results "$out")|$(state_of "$out")"
+  check N "N14 [Server] @SL-279 Z. 2 die Verlaengerung laeuft mit der Restzeit von vorher weiter (Uhr laeuft, Stand der Spielzeit 12:50 = 770000 ms, Restzeit 2:10)" \
+    "true|770000" "$(uhr_of "$out")"
+  check N "N14 Spielzeile, Monitor und Zuschauer-Seite zeigen das Spiel laufend 0:0; kein Klaerungseintrag" "0:0|running|running|0:0|running|0:0|" \
+    "$(row "$(M n14)")|$(q "SELECT harness.monitor('$(M n14)');")|$(q "SELECT harness.viewer('$(M n14)');")|$(reviews_of "$(M n14)")"
+  # Z. 3 (die Datenbank misst ab der Ankunft des Tors): 29 s nach der Ankunft angenommen, 31 s nach der Ankunft nicht mehr -- die Geraetezeit des Fortsetzens ist jeweils 10 s nach dem Tor
+  goal="$(gg_end n15 82 29)"
+  out="$(reopen_gg "$U_TOM" "$D_TOM" n15 "$goal" 10000)"
+  check N "N15 [Server] @SL-279 Z. 3 Grenzfall (ohne Beispielzeile) Tor vor 29 s eingetroffen, Fortsetzen mit Geraetezeit 10 s nach dem Tor: angenommen, 0:0, laeuft" \
+    "accepted|running|0:0" "$(results "$out")|$(state_of "$out")"
+  goal="$(gg_end n16 83 31)"
+  out="$(reopen_gg "$U_TOM" "$D_TOM" n16 "$goal" 10000)"
+  check N "N16 [Server] @SL-279 Z. 3 und Z. 4 Tor vor 31 s eingetroffen, Geraetezeit (zurueckgestellt) sagt 10 s nach dem Tor: die Datenbank misst ab Ankunft, das Fortsetzen kommt zur Klaerung (AFTER_END), Spiel bleibt beendet 1:0" \
+    "review:AFTER_END|finished|1:0|AFTER_END:REOPEN:CONTINUE_LATE" "$(results "$out")|$(state_of "$out")|$(reviews_of "$(M n16)")"
+  goal="$(gg_end n17 84 700)"
+  out="$(reopen_gg "$U_TOM" "$D_TOM" n17 "$goal" 10000)"
+  check N "N17 [Server] @SL-279 Z. 4 Tor vor 11:40 eingetroffen (ueber 30 s + 10 Minuten Spielraum): abgelehnt (CONTINUE_WINDOW_EXPIRED), Spiel bleibt beendet 1:0, kein Klaerungseintrag" \
+    "rejected:FORBIDDEN_ACTOR:CONTINUE_WINDOW_EXPIRED|finished|1:0|" "$(results "$out")|$(state_of "$out")|$(reviews_of "$(M n17)")"
+  # Z. 4 Tippzeit 30,1 s ab dem Tor (Rechenfunktion), Ankunft rechtzeitig: abgelehnt, kein Klaerungseintrag; 29,9 s angenommen
+  goal="$(gg_end n18 85 5 11 40)"
+  out="$(reopen_gg "$U_TOM" "$D_TOM" n18 "$goal" 30100)"
+  check N "N18 [Server] @SL-279 Z. 4 Tippzeit 30,1 s nach dem Golden Goal: abgelehnt (CONTINUE_WINDOW_EXPIRED), bleibt beendet 1:0, kein Klaerungseintrag" \
+    "rejected:FORBIDDEN_ACTOR:CONTINUE_WINDOW_EXPIRED|finished|1:0|" "$(results "$out")|$(state_of "$out")|$(reviews_of "$(M n18)")"
+  goal="$(gg_end n18b 86 5 11 40)"
+  out="$(reopen_gg "$U_TOM" "$D_TOM" n18b "$goal" 29900)"
+  check N "N18 [Server] @SL-279 Z. 4 Grenzfall (ohne Beispielzeile) Tippzeit 29,9 s nach dem Golden Goal: angenommen, 0:0, laeuft" \
+    "accepted|running|0:0" "$(results "$out")|$(state_of "$out")"
+  # Zusatz: die Turnierleitung (Olli, hat das Feld) oeffnet auch spaet (Tor vor 11:40 eingetroffen) wieder; das Tor ist zurueckgenommen
+  goal="$(gg_end n19 87 700)"
+  take="$(q "SELECT harness.take('$U_OLLI', 87, '$D_OLLI');")"
+  out="$(reopen_gg "$U_OLLI" "$D_OLLI" n19 "$goal" 300000)"
+  check N "N19 [Server] @SL-279 Zusatz Olli (Turnierleitung) oeffnet das Golden-Goal-Spiel 5 Minuten nach dem Tor wieder: angenommen, 0:0, laeuft" \
+    "taken|accepted|running|0:0" "$take|$(results "$out")|$(state_of "$out")"
+  # Bekannt (C-WEITERRUECKEN-BEIM-FORTSETZEN, PR-11, nicht Teil von @SL-279): der Sieger ist schon in das Finale gerueckt. Zustand: kein Absturz, keine Doppelung.
+  # Finale: Seite A = Sieger, Seite B = Verlierer des Halbfinales (n20); beide Seiten sind vorher offen (Herkunft matchResult).
+  q "INSERT INTO public.matches (id, tournament_id, round, field, team_a_id, team_b_id, match_number, scheduled_start, phase, is_final, slot_a_source, slot_b_source)
+     VALUES ('$(M n20-finale)', '$T_CUP', 2, 88, NULL, NULL, 99, '16:00', 'final', true,
+             jsonb_build_object('kind', 'matchResult', 'matchId', '$(M n20)', 'role', 'winner'),
+             jsonb_build_object('kind', 'matchResult', 'matchId', '$(M n20)', 'role', 'loser'));" | grep -i "error" >&2
+  finale() { q "SELECT coalesce(team_a_id::text, '-') || '|' || coalesce(team_b_id::text, '-') || '|' || (SELECT count(*) FROM public.bracket_log WHERE tournament_id = '$T_CUP' AND detail ->> 'matchId' = '$(M n20)') FROM public.matches WHERE id = '$(M n20-finale)';" \
+    | sed "s/$TN/FCNord/g; s/$TS/SVSued/g"; }
+  goal="$(gg_end n20 88 5 11)"
+  check N "N20 vorab: das Golden Goal von FC Nord rueckt FC Nord als Sieger und SV Sued als Verlierer ins Finale (Weiterruecken, 20261130_001)" "FCNord|SVSued|2" "$(finale)"
+  out="$(reopen_gg "$U_TOM" "$D_TOM" n20 "$goal" 10000)"
+  check N "N20 [Server] @SL-279 + C-WEITERRUECKEN-BEIM-FORTSETZEN Fortsetzen nach dem Golden Goal bei schon weitergerueckten Teams: angenommen, 0:0, laeuft; das Finale bleibt unveraendert (die Teams bleiben, keine zweite Besetzung)" \
+    "accepted|running|0:0|FCNord|SVSued|2" "$(results "$out")|$(state_of "$out")|$(finale)"
+  out="$(send "$U_TOM" "$D_TOM" "$(M n20)" "$(evj GOAL "$(E n20-tor2)" "$(( goal + 20000 ))" 790000 "$TS" "" 2)")"
+  check N "N20 [Server] das Spiel endet erneut durch ein Golden Goal (SV Sued): beendet 0:1, das Finale wird umbesetzt (SV Sued Sieger, FC Nord Verlierer), je Seite genau eine weitere Besetzung" \
+    "accepted|finished|0:1|SVSued|FCNord|4" "$(results "$out")|$(state_of "$out")|$(finale)"
+}
+
 # Rechte-Assertions als ci_schema_reader; neue Namen; Namensliste = db-drift-check.sh; Zuordnung.
 after_assertions() {
   awk -v pat="    $1)" '$0 == pat {f = 1; next} f && /echo "/ {sub(/^[^"]*"/, ""); sub(/".*$/, ""); print; exit} f && /;;/ {exit}' \
@@ -843,6 +940,35 @@ if [[ "$MODE" == "without-frist" ]]; then
     exit 0
   fi
   echo "::error::Ohne $FRIST_NAME muessen die N-Pruefungen rot sein, sind es aber nicht."
+  exit 1
+fi
+
+if [[ "$MODE" == "nur-golden-goal" ]]; then
+  apply_target >/dev/null || { echo "::error::Zieldatei scheitert" >&2; exit 1; }
+  for f in ${AFTER[@]+"${AFTER[@]}"}; do
+    psql_stdin < "$f" >/dev/null || { echo "::error::Migration scheitert: $f" >&2; exit 1; }
+  done
+  run_gg_probes
+  summary
+  [[ "$(total_dev)" -eq 0 ]] && exit 0
+  echo "::error::$(total_dev) Abweichung(en):$FAILED"
+  exit 1
+fi
+
+if [[ "$MODE" == "without-golden-goal" ]]; then
+  # Gegenprobe @SL-279: alle Migrationen ausser 20261212_001 -- die Pruefungen N14 bis N20 muessen rot sein.
+  apply_target >/dev/null || { echo "::error::Zieldatei scheitert" >&2; exit 1; }
+  for f in ${AFTER[@]+"${AFTER[@]}"}; do
+    [[ "$(basename "$f")" == "$GG_NAME" ]] && continue
+    psql_stdin < "$f" >/dev/null || { echo "::error::Migration scheitert: $f" >&2; exit 1; }
+  done
+  run_gg_probes
+  summary
+  if [[ "$(dev_of N)" -gt 0 ]]; then
+    echo "Ohne $GG_NAME: N rot ($(dev_of N) Abweichung(en)) -- Gegenprobe wie verlangt."
+    exit 0
+  fi
+  echo "::error::Ohne $GG_NAME muessen die N-Pruefungen (Golden Goal) rot sein, sind es aber nicht."
   exit 1
 fi
 
@@ -985,6 +1111,24 @@ for f in ${AFTER[@]+"${AFTER[@]}"}; do
   echo "OK    spaetere Migration laeuft: $(basename "$f")" >&2
 done
 [[ -f "$MIGRATIONS_DIR/$FRIST_NAME" ]] && run_frist_probes
+
+# @SL-279: Golden Goal fortsetzen (20261212_001) -- nach allen Migrationen; danach der Rueckweg dieser Datei (X)
+if [[ -f "$MIGRATIONS_DIR/$GG_NAME" ]]; then
+  run_gg_probes
+  GG_MD5="$(q "SELECT md5(prosrc) FROM pg_proc WHERE oid = to_regprocedure('match_engine.apply_effect(jsonb,jsonb,jsonb)');")|$(q "SELECT md5(prosrc) FROM pg_proc WHERE oid = to_regprocedure('public.append_match_events(uuid,jsonb,integer,uuid)');")"
+  check S "20261212_001: md5(prosrc) von apply_effect und append_match_events nach dem Einspielen = Wert in der Datei (Fail-fast der Datei)"     "229034daed4e3a5ae2bb17276feee136|15be9475d59b0bb525aba551956e5808" "$GG_MD5"
+  GG_DUMP="$(schema_dump)"
+  psql_stdin < "$GG_ROLLBACK" >/dev/null 2>"$WORK_DIR/gg-rueckweg.err"
+  check X "20261212_001: Rueckweg laeuft (Exit 0)" "0|" "$?|$(head -c 200 "$WORK_DIR/gg-rueckweg.err")"
+  check X "20261212_001: nach dem Rueckweg gelten wieder die Fassungen 20261210_001 (apply_effect) und 20261204_001 (append_match_events)"     "113039b045921971854a449998d354ad|abd514dc4f21b78f9abd912d880cdd25"     "$(q "SELECT md5(prosrc) FROM pg_proc WHERE oid = to_regprocedure('match_engine.apply_effect(jsonb,jsonb,jsonb)');")|$(q "SELECT md5(prosrc) FROM pg_proc WHERE oid = to_regprocedure('public.append_match_events(uuid,jsonb,integer,uuid)');")"
+  goal="$(gg_end x20 89 5 11 5 100)"
+  out="$(reopen_gg "$U_TOM" "$D_TOM" x20 "$goal" 10000)"
+  check X "20261212_001: nach dem Rueckweg (alter Stand) nimmt der Server das Fortsetzen an, das beendende Tor bleibt stehen, 1:0 laeuft (Grund fuer den Schalter der App: das Ende der regulaeren Zeit kam vor 100 s an)" "accepted|running|1:0" "$(results "$out")|$(state_of "$out")"
+  psql_stdin < "$MIGRATIONS_DIR/$GG_NAME" >/dev/null 2>&1
+  check X "20261212_001: danach erneut einspielbar (Exit 0, Schema wie nach dem ersten Einspielen)" "0|identisch" "$?|$([[ "$(schema_dump)" == "$GG_DUMP" ]] && echo identisch || echo verschieden)"
+  psql_stdin < "$MIGRATIONS_DIR/$GG_NAME" >/dev/null 2>&1
+  check W "20261212_001: zweites Einspielen laeuft (Exit 0, idempotent)" "0" "$?"
+fi
 
 echo
 summary

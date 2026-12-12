@@ -2027,4 +2027,30 @@ SELECT 'fortsetzen-frist-handabpfiff-engine',
                         AND has_function_privilege('anon', p.oid, 'EXECUTE')
                         AND has_function_privilege('service_role', p.oid, 'EXECUTE')
                    FROM pg_proc p WHERE p.oid = to_regprocedure('match_engine.apply_effect(jsonb,jsonb,jsonb)')), false)
+-- Golden Goal fortsetzen (20261212_001_golden_goal_fortsetzen.sql, @SL-279): match_engine.apply_effect nimmt beim Fortsetzen nach einem Golden Goal das
+-- beendende Tor zurueck (Kennzeichen 20261212_001, Zweig 'goldenGoal'), bleibt eine reine Rechenfunktion (nicht SECURITY DEFINER, IMMUTABLE, search_path fest,
+-- EXECUTE fuer authenticated, anon, service_role, nicht PUBLIC); public.append_match_events misst die Ankunft nach einem Golden Goal ab dem Tor
+-- (c_continue_window_golden_ms), bleibt SECURITY DEFINER mit festem search_path, EXECUTE fuer authenticated, nicht fuer anon und PUBLIC. Vor dem Einspielen: "f"
+-- (vom Drift-Check bis dahin ausgelassen). Nach dem Einspielen muss md5(prosrc) live der Pruefsumme in 20261212_001 (Fail-fast) entsprechen.
+UNION ALL
+SELECT 'golden-goal-fortsetzen-engine',
+       coalesce((SELECT position('20261212_001' IN p.prosrc) > 0
+                        AND position('goldenGoal' IN substr(p.prosrc, position('WHEN ''REOPEN'' THEN' IN p.prosrc),
+                                                            position('WHEN ''CLOCK_ADJUST'' THEN' IN p.prosrc) - position('WHEN ''REOPEN'' THEN' IN p.prosrc))) > 0
+                        AND position('c_continue_window_ms constant bigint := 30000;' IN p.prosrc) > 0
+                        AND NOT p.prosecdef
+                        AND p.provolatile = 'i'
+                        AND p.proconfig @> ARRAY['search_path=public, pg_temp']
+                        AND NOT EXISTS (SELECT 1 FROM aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a WHERE a.grantee = 0)
+                        AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
+                        AND has_function_privilege('anon', p.oid, 'EXECUTE')
+                        AND has_function_privilege('service_role', p.oid, 'EXECUTE')
+                   FROM pg_proc p WHERE p.oid = to_regprocedure('match_engine.apply_effect(jsonb,jsonb,jsonb)')), false)
+       AND coalesce((SELECT position('c_continue_window_golden_ms' IN p.prosrc) > 0
+                        AND p.prosecdef
+                        AND p.proconfig @> ARRAY['search_path=public, pg_temp']
+                        AND NOT EXISTS (SELECT 1 FROM aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a WHERE a.grantee = 0)
+                        AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
+                        AND NOT has_function_privilege('anon', p.oid, 'EXECUTE')
+                   FROM pg_proc p WHERE p.oid = to_regprocedure('public.append_match_events(uuid,jsonb,integer,uuid)')), false)
 ;

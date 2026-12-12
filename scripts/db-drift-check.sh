@@ -225,6 +225,10 @@ pending_assertions_for() {
     20261210_001_fortsetzen_frist_handabpfiff.sql)
       echo "fortsetzen-frist-handabpfiff-engine"
       ;;
+    # Golden Goal fortsetzen (@SL-279): CREATE OR REPLACE match_engine.apply_effect (Rücknahme des beendenden Tors) und public.append_match_events (Ankunft ab dem Tor)
+    20261212_001_golden_goal_fortsetzen.sql)
+      echo "golden-goal-fortsetzen-engine"
+      ;;
     20261118_005_endstand_tabellenwerte.sql)
       # R3-5b: nur CREATE OR REPLACE match_engine.final_standing_row_valid (tableValues) -- keine eigene Rechte-Assertion
       ;;
@@ -910,6 +914,8 @@ PRIVILEGE_ASSERTION_NAMES=(
   "speichern-eins-save-tournament-invoker-authenticated-only"
   # Fortsetzen PR-5 (20261210_001_fortsetzen_frist_handabpfiff.sql, @SL-147, @AP-015): gleicher Block am Ende von db_privilege_assertions.sql
   "fortsetzen-frist-handabpfiff-engine"
+  # Golden Goal fortsetzen (20261212_001_golden_goal_fortsetzen.sql, @SL-279): gleicher Block am Ende von db_privilege_assertions.sql
+  "golden-goal-fortsetzen-engine"
 )
 
 if [[ -n "${SUPABASE_DB_READONLY_URL:-}" ]]; then

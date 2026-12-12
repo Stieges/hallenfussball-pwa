@@ -2,8 +2,7 @@
  * Fortsetzen PR-6, Ebene [App] (Modell): „Spiel fortsetzen“ auch nach einem Abpfiff von Hand (Plan 3.5, Befund C-FORTSETZEN-NACH-HANDABPFIFF-FEHLT).
  * Tests aus dem Gherkin von `2026-11-30_arbeitsplatz-laufendes-spiel.md` (@AP-015 Z. 1, 2, 3, 4, 6, 13), `2026-10-02_spiel-leiten.md` (@SL-074, @SL-268, @SL-279):
  * Taste nach Hand-Abpfiff, Dialog ohne Regler (Uhrstand = Uhr beim Abpfiff), nach Zeitablauf Regler, mehrfach, abgebrochenes Spiel.
- * @SL-279 (Golden Goal) ist im Bau offen: die Taste wird nach einem Golden Goal nicht angeboten, bis Engine UND Datenbank die Rücknahme des Tors
- * können (Befund C-GOLDEN-GOAL-RUECKNAHME); der Test dafür steht als `[Engine]`-it.fails in `fortsetzen.goldenGoal.test.ts`.
+ * @SL-279 (Golden Goal): Tests in `fortsetzen.goldenGoal.test.ts` (App) und `core/match/__tests__/goldenGoalFortsetzen.test.ts` (Engine).
  */
 import { describe, expect, it } from 'vitest';
 import { continueLog } from '../../../../core/match/reduceMatch';

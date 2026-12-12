@@ -3,13 +3,16 @@
  *
  * Seit PR-6 und der Einspielung der Datenbank-Änderung 20261210_001 gilt am Gerät dieselbe Regel wie in der Engine: ein Abpfiff von Hand zählt wie
  * der Ablauf der Spielzeit, und es gibt keine Grenze „nur einmal“ (@AP-015, 04.12.). Die alte Sperre (`endedByClock`, `ALREADY_CONTINUED`) ist entfernt.
- * Bleibt eine einzige Sperre, die nur das Gerät kennt: nach einem Golden Goal bietet das Cockpit die Taste vorerst nicht an (@SL-279 ist offen:
- * das Fortsetzen müsste das beendende Tor zurücknehmen, das können Engine und Datenbank noch nicht, Befund C-GOLDEN-GOAL-RUECKNAHME).
+ * Bleibt eine einzige Sperre, die nur das Gerät kennt: nach einem Golden Goal bietet das Cockpit die Taste erst an, wenn die Datenbank das Fortsetzen
+ * mit Rücknahme des beendenden Tors kann (@SL-279, Befund C-GOLDEN-GOAL-RUECKNAHME; Datenbank-Änderung 20261212_001). Die Engine kann es mit diesem Stand;
+ * ein alter Server nähme das Fortsetzen an und ließe das Tor stehen (das Spiel liefe mit 1:0 weiter). Deshalb gilt der Schalter
+ * `VITE_FF_GOLDEN_GOAL_FORTSETZEN` (Bau-Umgebung, Vorgabe aus): erst nach dem Einspielen der Datenbank-Änderung auf `true` setzen und neu ausliefern.
  */
 import type { MatchState } from '../types';
 import { continueBlockReason, type ContinueBlockReason } from '../handlers/reopen';
+import { goldenGoalFortsetzenFreigegeben } from '../../../config/featureFlags';
 
-/** Gründe, aus denen das Gerät die Taste nicht anbietet: die der Engine, dazu der Gerätegrund `GOLDEN_GOAL_OFFEN` (bis @SL-279 gebaut ist). */
+/** Gründe, aus denen das Gerät die Taste nicht anbietet: die der Engine, dazu der Gerätegrund `GOLDEN_GOAL_OFFEN` (Datenbank kann @SL-279 noch nicht, Schalter aus). */
 export type FortsetzenSperre = ContinueBlockReason | 'SHOOTOUT_FINISHED' | 'GOLDEN_GOAL_OFFEN';
 
 /**
@@ -19,7 +22,7 @@ export type FortsetzenSperre = ContinueBlockReason | 'SHOOTOUT_FINISHED' | 'GOLD
 export function fortsetzenSperreAmGeraet(state: MatchState, serverNow: number): FortsetzenSperre | null {
   const engine = continueBlockReason(state, serverNow);
   if (engine !== null) { return engine; }
-  return state.baseDecidedBy === 'goldenGoal' ? 'GOLDEN_GOAL_OFFEN' : null;
+  return state.baseDecidedBy === 'goldenGoal' && !goldenGoalFortsetzenFreigegeben() ? 'GOLDEN_GOAL_OFFEN' : null;
 }
 
 /**
