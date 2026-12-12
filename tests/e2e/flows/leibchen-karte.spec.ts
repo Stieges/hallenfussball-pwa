@@ -440,8 +440,8 @@ const SCHRITTE: Record<'vor-gleich' | 'vor-verschieden' | 'end-gleich' | 'end-ve
 const MATRIX_FENSTER = FENSTER.filter((f) => f.handy);
 const NAMEN = [['normal', 'leibchen-7a'], ['50 Zeichen', 'leibchen-lang']] as const;
 
-interface Messung { tafel: number; tafelY: number; kopf: number; haupt: number; zeileY: number | null }
-/** `zeileY`: Oberkante der Zeile „Spiel fortsetzen“ (@SL-269), solange sie über der Tafel steht, sonst `null`. */
+interface Messung { tafel: number; tafelY: number; kopf: number; haupt: number; zeileY: number | null; karte: boolean }
+/** `zeileY`: Oberkante der Zeile „Spiel fortsetzen“ (@SL-269), solange sie über der Tafel steht, sonst `null`. `karte`: die volle Leibchen-Karte steht. */
 async function messeTafel(page: Page): Promise<Messung | null> {
   if (!(await page.getByTestId('scoreboard').isVisible())) { return null; }
   const haupt = page.getByTestId('match-start-button').or(page.getByTestId('match-next-button')).first();
@@ -450,23 +450,25 @@ async function messeTafel(page: Page): Promise<Messung | null> {
   return {
     tafel: tafel.height, tafelY: tafel.y, kopf: (await box(page.getByTestId('team-head-home'))).y, haupt: (await box(haupt)).y,
     zeileY: (await zeile.isVisible()) ? (await box(zeile)).y : null,
+    karte: await page.getByTestId('leibchen-karte').isVisible(),
   };
 }
 
 /**
  * @SL-241 Aber-Schritt: weicht die Zeile „Spiel fortsetzen“ (@SL-278) beim Öffnen über „Leibchen festlegen“, rücken die Köpfe EINMAL um die Höhe der Zeile
- * (samt Abstand zur Tafel) nach oben. Gilt nur, wenn die Zeile eben noch da war und jetzt fehlt; sonst bleibt `null` und es gilt „nichts springt“.
+ * (samt Abstand zur Tafel) nach oben. Gilt nur, wenn die Zeile eben noch da war und jetzt fehlt UND die Karte gerade aufgegangen ist (@SL-278: sie weicht
+ * der Karte, nicht aus anderem Grund, etwa einer abgelaufenen Frist); sonst bleibt `null` und es gilt „nichts springt“.
  */
 function zeileWeicht(davor: Messung, jetzt: Messung): number | null {
-  return davor.zeileY !== null && jetzt.zeileY === null ? davor.tafelY - davor.zeileY : null;
+  return davor.zeileY !== null && jetzt.zeileY === null && !davor.karte && jetzt.karte ? davor.tafelY - davor.zeileY : null;
 }
 
 /**
  * Gegenstück (@SL-278 Schritt 2): schließt Tom die Karte und steht die Zeile wieder da, rücken die Köpfe einmal um dieselbe Höhe nach unten. Nur wenn die Zeile
- * eben noch fehlte und jetzt steht; ohne Zeilenwechsel bleibt `null` und es gilt „nichts springt“.
+ * eben noch fehlte und jetzt steht UND die Karte gerade zugegangen ist; ohne Zeilenwechsel bleibt `null` und es gilt „nichts springt“.
  */
 function zeileErscheint(davor: Messung, jetzt: Messung): number | null {
-  return davor.zeileY === null && jetzt.zeileY !== null ? jetzt.tafelY - jetzt.zeileY : null;
+  return davor.zeileY === null && jetzt.zeileY !== null && davor.karte && !jetzt.karte ? jetzt.tafelY - jetzt.zeileY : null;
 }
 
 async function pruefeInvarianten(page: Page, fenster: { width: number; height: number }, schritt: Schritt, phase: 'vor' | 'end', wo: string): Promise<void> {
@@ -510,6 +512,10 @@ for (const f of MATRIX_FENSTER) {
           await schritt.aktion(page);
           const wo = `${schritt.zustand} [${f.name}, ${namenName}, ${trikots}]`;
           await pruefeInvarianten(page, f, schritt, 'vor', wo);
+          // @SL-278: bei offener Karte fehlt die Zeile „Spiel fortsetzen“, sonst steht sie (solange die Frist läuft). Fehlt sie ohne offene Karte, ist die Frist
+          // während des Laufs abgelaufen: roter Test statt stilles Weiter, denn dann wäre der Übergang nie geprüft worden.
+          if (schritt.erwartet === 'karte') { await expect(page.getByTestId('match-continue-row'), `${wo}: Karte offen, die Zeile weicht`).toHaveCount(0); }
+          else { await expect(page.getByTestId('match-continue-row'), `${wo}: ohne offene Karte steht die Zeile (Frist darf nicht abgelaufen sein)`).toBeVisible(); }
           const jetzt = await messeTafel(page);
           if (jetzt !== null) {
             basis ??= jetzt;
@@ -533,7 +539,7 @@ for (const f of MATRIX_FENSTER) {
       });
     }
   }
-  test(`@SL-241 Aber-Schritt [E2E]: öffnet Tom die Karte über „Leibchen festlegen“ und weicht dabei die Zeile „Spiel fortsetzen“ (@SL-278), rücken die Köpfe einmal um die Höhe der Zeile nach oben und bleiben vollständig (${f.name})`, async ({ page }) => {
+  test(`@SL-241 Aber-Schritt [E2E]: öffnet Tom die Karte über „Leibchen festlegen“ und weicht dabei die Zeile „Spiel fortsetzen“ (@SL-278), rücken die Köpfe einmal um die Höhe der Zeile nach oben; kommt sie nach „Bestätigen“ wieder, rücken sie einmal zurück; beide Male bleiben sie vollständig (${f.name})`, async ({ page }) => {
     await oeffne(page, f, undefined, 'leibchen-7a', true, true);
     await animationenFertig(page);
     await expect(page.getByTestId('leibchen-festlegen')).toBeVisible();
@@ -554,6 +560,20 @@ for (const f of MATRIX_FENSTER) {
     expect(await kopfRagtUeber(page, 'away'), 'Gast-Kopf vollständig').toBeLessThanOrEqual(0);
     const karte = await box(page.getByTestId('leibchen-karte'));
     expect((await box(page.getByTestId('team-head-home'))).y + (await box(page.getByTestId('team-head-home'))).height, 'Köpfe über der Karte').toBeLessThanOrEqual(karte.y + 1);
+    // Gegenstück (@SL-278 Schritt 2): „Bestätigen“ schließt die Karte, die Zeile steht mit Restfrist wieder da, die Köpfe rücken einmal zurück
+    await page.getByTestId('leibchen-bestaetigen').click();
+    await animationenFertig(page);
+    await expect(page.getByTestId('leibchen-karte'), 'die Karte ist zu').toHaveCount(0);
+    await expect(page.getByTestId('match-continue-row'), 'die Zeile steht wieder da (Frist nicht abgelaufen)').toBeVisible();
+    const danach = await messeTafel(page);
+    const kommtWieder = zeileErscheint(jetzt!, danach!);
+    expect(kommtWieder, 'die Zeile ist eben wiedergekommen').not.toBeNull();
+    expect(Math.abs(kommtWieder! - weicht!), 'dieselbe Höhe wie beim Weichen').toBeLessThanOrEqual(1);
+    expect(Math.abs((jetzt!.kopf + kommtWieder!) - danach!.kopf), 'die Köpfe rücken genau um die Höhe der Zeile nach unten').toBeLessThanOrEqual(1);
+    expect(Math.abs(danach!.kopf - davor!.kopf), 'die Köpfe stehen wieder wie vor dem Öffnen').toBeLessThanOrEqual(1);
+    expect(Math.abs(danach!.tafel - davor!.tafel), 'die Tafel behält ihre Höhe').toBeLessThanOrEqual(1);
+    expect(await kopfRagtUeber(page, 'home'), 'Heim-Kopf vollständig (Zeile wieder da)').toBeLessThanOrEqual(0);
+    expect(await kopfRagtUeber(page, 'away'), 'Gast-Kopf vollständig (Zeile wieder da)').toBeLessThanOrEqual(0);
   });
 
   for (const trikots of ['gleich', 'verschieden'] as const) {

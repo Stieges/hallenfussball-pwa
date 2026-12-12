@@ -337,40 +337,42 @@ describe('Zusatz zu @SL-271 Z. 1: die Zeile folgt im Cockpit selbst der Zeit der
 
 describe('@SL-278 Ist die Leibchen-Karte von Spiel 12 offen, weicht die Zeile „Spiel fortsetzen“ und kommt nach dem Schließen wieder', () => {
   const karte = (): HTMLElement | null => screen.queryByTestId('leibchen-karte');
-
-  it('[App] @SL-278 Schritt 1: Spiel 11 vor 5 Sekunden mit 2:1 beendet, „Nächstes Spiel“ getippt, die Leibchen-Karte von Spiel 12 steht offen: die Zeile ist ausgeblendet', async () => {
+  /** Gegeben: Spiel 11 vor 5 Sekunden mit 2:1 beendet, „Nächstes Spiel“ getippt, die Leibchen-Zeile von Spiel 12 steht (Wahl getroffen), darüber die Zeile „noch 25 s“. */
+  const aufgebaut = async () => {
     const user = userEvent.setup();
     const { rerender } = render(<Harness turnier={SPIEL_11} />);
     await vonSelbstBeendetBei21(user);
     zu(ABPFIFF + 5_000);
-    rerender(<Harness turnier={SPIEL_11} zeigeFolgespiel leibchenKarte="offen" />);
+    rerender(<Harness turnier={SPIEL_11} zeigeFolgespiel leibchenKarte="zu" />);
+    await waitFor(() => expect(text(zeile())).toBe('Spiel 11 · Ende 2:1 Spiel 11 fortsetzen noch 25 s'));
+    expect(karte()).toBeNull();
+    return user;
+  };
+
+  it('[App] @SL-278 Schritt 1: Tom öffnet die Karte von Spiel 12 über „Ändern“: die Zeile „Spiel fortsetzen“ ist ausgeblendet', async () => {
+    const user = await aufgebaut();
+    await user.click(screen.getByTestId('leibchen-aendern'));
     await waitFor(() => expect(karte()).not.toBeNull());
     expect(zeile()).toBeNull();
     expect(screen.queryByTestId('match-continue-row-turnierleitung')).toBeNull();
   });
 
   it('[App] @SL-278 Schritt 2: Tom schließt die Karte nach 10 Sekunden (15 Sekunden nach dem Abpfiff): die Zeile steht wieder da mit „noch 15 s“, die Frist lief hinter der Karte weiter', async () => {
-    const user = userEvent.setup();
-    const { rerender } = render(<Harness turnier={SPIEL_11} />);
-    await vonSelbstBeendetBei21(user);
-    zu(ABPFIFF + 5_000);
-    rerender(<Harness turnier={SPIEL_11} zeigeFolgespiel leibchenKarte="offen" />);
+    const user = await aufgebaut();
+    await user.click(screen.getByTestId('leibchen-aendern'));
     await waitFor(() => expect(karte()).not.toBeNull());
     zu(ABPFIFF + 15_000);
-    rerender(<Harness turnier={SPIEL_11} zeigeFolgespiel leibchenKarte="zu" />);
+    await user.click(screen.getByTestId('leibchen-keine'));
     await waitFor(() => expect(text(zeile())).toBe('Spiel 11 · Ende 2:1 Spiel 11 fortsetzen noch 15 s'));
     expect(karte()).toBeNull();
   });
 
   it('[App] @SL-278 Schritt 3: die Frist ist abgelaufen, während die Karte offen war: nach dem Schließen erscheint die Zeile nicht wieder', async () => {
-    const user = userEvent.setup();
-    const { rerender } = render(<Harness turnier={SPIEL_11} />);
-    await vonSelbstBeendetBei21(user);
-    zu(ABPFIFF + 5_000);
-    rerender(<Harness turnier={SPIEL_11} zeigeFolgespiel leibchenKarte="offen" />);
+    const user = await aufgebaut();
+    await user.click(screen.getByTestId('leibchen-aendern'));
     await waitFor(() => expect(karte()).not.toBeNull());
     zu(ABPFIFF + 31_000);
-    rerender(<Harness turnier={SPIEL_11} zeigeFolgespiel leibchenKarte="zu" />);
+    await user.click(screen.getByTestId('leibchen-keine'));
     await waitFor(() => expect(screen.getByTestId('leibchen-zeile')).toBeInTheDocument());
     expect(zeile()).toBeNull();
     expect(screen.queryByTestId('match-continue-row-turnierleitung')).toBeNull();
