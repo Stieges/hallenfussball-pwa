@@ -29,6 +29,7 @@
     "warnung_one": "one warning",
     "warnung_other": "{{count}} warnings",
     "nichtPruefbar": "{{count}} cannot be checked, no connection",
+    "nichtGemessen": "{{count}} not measured yet",
     "und": "and",
     "wirdGeprueft": "Checking",
     "zuletzt": "Last checked {{zeit}}",
@@ -93,7 +94,7 @@
       "gast": "Only on this device",
       "gastText": "Accounts for tournament organisers are currently set up by the operator – please contact them",
       "erledigt": "Shared online",
-      "nichtPruefbar": "Shared online",
+      "nichtPruefbar": "Not shared online",
       "offen": "Not shared online",
       "offenText": "Coaches cannot see the schedule yet"
     },

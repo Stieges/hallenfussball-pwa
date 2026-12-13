@@ -23,6 +23,7 @@ vi.mock('../../../../../hooks', () => ({
 vi.mock('../../../../../hooks/useRepository', () => ({
   useRepository: () => ({ get: (id: string) => Promise.resolve(id === OST_ID ? hallencupOstGespielt() : null) }),
 }));
+// `useInRouterContext: false`: ohne Router steht der Rückweg „Zurück zur Liste“ nicht da; diese Tests prüfen ihn nicht (Weiche in ZurueckZurListe).
 vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn(), useInRouterContext: () => false }));
 vi.mock('../../../../tournament-management/FieldManagement', () => ({ FieldManagement: () => null }));
 

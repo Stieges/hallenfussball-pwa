@@ -29,6 +29,7 @@
     "warnung_one": "eine Warnung",
     "warnung_other": "{{count}} Warnungen",
     "nichtPruefbar": "{{count}} nicht prüfbar, kein Netz",
+    "nichtGemessen": "{{count}} noch nicht gemessen",
     "und": "und",
     "wirdGeprueft": "Wird geprüft",
     "zuletzt": "Zuletzt geprüft {{zeit}}",
@@ -93,7 +94,7 @@
       "gast": "Nur auf diesem Gerät",
       "gastText": "Konten für Turnierleitungen legt im Moment der Betreiber an – wende dich an ihn",
       "erledigt": "Online geteilt",
-      "nichtPruefbar": "Online geteilt",
+      "nichtPruefbar": "Nicht online geteilt",
       "offen": "Nicht online geteilt",
       "offenText": "Trainer sehen den Plan noch nicht"
     },

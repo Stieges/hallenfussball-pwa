@@ -7,7 +7,8 @@
   width: 100%;
   max-width: var(--sizing-content-max);
   margin: 0 auto;
-  padding: var(--spacing-md);
+  /* unten Platz, damit das Offline-Band der App die letzte Zeile nicht verdeckt */
+  padding: var(--spacing-md) var(--spacing-md) calc(var(--spacing-xxl) * 2);
   grid-template-columns: minmax(0, 1fr);
   grid-template-areas: "hinweis" "summe" "liste" "geraet";
 }
@@ -19,7 +20,7 @@
 
 @media (min-width: 1024px) {
   .seite {
-    padding: var(--spacing-lg);
+    padding: var(--spacing-lg) var(--spacing-lg) calc(var(--spacing-xxl) * 2);
     gap: var(--spacing-md) var(--spacing-lg);
     grid-template-columns: minmax(0, 1fr) var(--sizing-sidebar-width);
     grid-template-rows: auto auto auto 1fr;

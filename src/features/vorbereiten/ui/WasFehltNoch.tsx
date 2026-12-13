@@ -47,7 +47,10 @@ export function WasFehltNoch({ tournament, rolle, neuLaden }: WasFehltNochProps)
   const nurGeraet = zeilen.filter((z) => z.sichtbarFuer === 'diesesGeraet');
   const erledigt = fuerAlle.filter((z) => z.stand === 'erledigt');
   const vorn = fuerAlle.filter((z) => z.stand !== 'erledigt').sort((a, b) => RANG[a.stand] - RANG[b.stand]);
-  const nichtPruefbar = fuerAlle.filter((z) => zaehltMit(z) && z.stand === 'nichtPruefbar').length;
+  // Der Grund steht im Text: „kein Netz“ nur, wenn es wirklich am Netz liegt; sonst „noch nicht gemessen“ (z. B. die Helfer-Liste kam nicht an)
+  const nichtMessbar = fuerAlle.filter((z) => zaehltMit(z) && z.stand === 'nichtPruefbar');
+  const nichtPruefbar = nichtMessbar.filter((z) => z.parameter.grund === 'keinNetz').length;
+  const nichtGemessen = nichtMessbar.length - nichtPruefbar;
   const nichtsOffen = ansicht.geprueft && zahl.offen === 0;
 
   const zahlText = (): string => {
@@ -56,6 +59,7 @@ export function WasFehltNoch({ tournament, rolle, neuLaden }: WasFehltNochProps)
     const teile = [
       ...(zahl.davonWarnung > 0 ? [t('summe.warnung', { count: zahl.davonWarnung })] : []),
       ...(nichtPruefbar > 0 ? [t('summe.nichtPruefbar', { count: nichtPruefbar })] : []),
+      ...(nichtGemessen > 0 ? [t('summe.nichtGemessen', { count: nichtGemessen })] : []),
     ];
     const davon = teile.length === 0 ? '' : `, ${t('summe.davon', { teile: teile.join(` ${t('summe.und')} `) })}`;
     return `${t('summe.offen', { count: zahl.offen })}${davon}`;

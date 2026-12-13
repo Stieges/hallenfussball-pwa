@@ -25,7 +25,8 @@ interface TestZustand {
   gast: boolean;
   rolle: TournamentRole | null;
   unversendet: number;
-  helfer: { requests: unknown[]; members: unknown[] };
+  helfer: { requests: unknown[]; members: unknown[] } | null;
+  helferZustand: 'ready' | 'error';
 }
 const zustand = vi.hoisted((): TestZustand => ({
   turnier: null,
@@ -34,6 +35,7 @@ const zustand = vi.hoisted((): TestZustand => ({
   rolle: 'owner',
   unversendet: 0,
   helfer: { requests: [], members: [] },
+  helferZustand: 'ready',
 }));
 
 vi.mock('../../auth/hooks/useAuth', () => ({ useAuth: () => ({ isGuest: zustand.gast }) }));
@@ -41,7 +43,7 @@ vi.mock('../../auth/hooks/useMyTournamentRole', () => ({ useMyTournamentRole: ()
 vi.mock('../../../hooks/useOnlineStatus', () => ({ useOnlineStatus: () => ({ isOnline: zustand.online, wasOffline: false }) }));
 vi.mock('../../match-engine/useEngineOutboxSummary', () => ({ useEngineOutboxSummary: () => ({ pendingCount: zustand.unversendet }) }));
 vi.mock('../../tournament-admin/categories/TeamHelpers/useJoinRequests', () => ({
-  useJoinRequests: () => ({ list: zustand.helfer, loadState: 'ready', offline: false, refresh: () => Promise.resolve() }),
+  useJoinRequests: () => ({ list: zustand.helfer, loadState: zustand.helferZustand, offline: false, refresh: () => Promise.resolve() }),
 }));
 vi.mock('../../../hooks/useTournamentManager', () => ({
   useTournamentManager: () => ({ tournament: zustand.turnier, isLoading: false, reload: () => Promise.resolve() }),
@@ -108,6 +110,7 @@ beforeEach(() => {
   zustand.gast = false;
   zustand.rolle = 'owner';
   zustand.unversendet = 0;
+  zustand.helferZustand = 'ready';
   zustand.helfer = { requests: [], members: [{ field: 1, controls: [], revokedAt: null, mode: 'scorer' }, { field: 2, controls: [], revokedAt: null, mode: 'scorer' }] };
 });
 
@@ -240,5 +243,23 @@ describe('@VS-025 Was ohne Netz nicht messbar ist, steht als „nicht prüfbar�
     expect(offeneZahl()).toBeGreaterThanOrEqual(zahlMitNetz);
     // Sichtbarkeit: die Zeile steht bei den offenen Zeilen, nie unter „Erledigt“
     expect(screen.queryByTestId('was-fehlt-noch-erledigt-liste')?.querySelector('[data-testid="zeile-onlineGeteilt"]') ?? null).toBeNull();
+  });
+});
+
+describe('Zahl nennt den Grund (Hilfstest zu @VS-025, ohne Kennung)', () => {
+  it('Zusatz [App] Netz da, aber die Helfer-Liste kommt nicht an: die Zahl sagt „noch nicht gemessen“, nicht „kein Netz“', () => {
+    zustand.online = true;
+    zustand.helfer = null;
+    zustand.helferZustand = 'error';
+    seite();
+    expect(screen.queryByTestId('was-fehlt-noch-kein-netz')).toBeNull();
+    expect(zahlText()).toMatch(/noch nicht gemessen/);
+    expect(zahlText()).not.toMatch(/kein Netz/);
+  });
+
+  it('Zusatz [App] ohne Netz bleibt es bei „nicht prüfbar, kein Netz“', () => {
+    zustand.online = false;
+    seite();
+    expect(zahlText()).toMatch(/nicht prüfbar, kein Netz/);
   });
 });

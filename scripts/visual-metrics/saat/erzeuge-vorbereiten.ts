@@ -14,6 +14,9 @@ export const VORBEREITEN_TURNIER_ID = 'hallencup-sued'
 /** Zweite und dritte Saat: fertiggestelltes „Hallencup Süd“ mit Spielplan (8 Teams, offen/geplant), mit dem Platzhalter „Team 3“ bzw. mit allem erledigt (für die Bilder). */
 export const FERTIG_SAAT_NAME = 'hallencup-sued-fertig'
 export const ERLEDIGT_SAAT_NAME = 'hallencup-sued-erledigt'
+/** Vierte Saat: wie „fertig“, dazu 3 unversendete Änderungen in der lokalen Warteschlange (Engine-Kopie des Gastgeräts, `pending`). */
+export const UNVERSENDET_SAAT_NAME = 'hallencup-sued-unversendet'
+const VERSENDET_ID = UNVERSENDET_SAAT_NAME
 const FARBEN = ['#C62828', '#1565C0', '#2E7D32', '#F9A825', '#212121', '#FFFFFF', '#E91E63', '#00BCD4']
 const NAMEN = ['FC Nordstadt', 'TSV Westtal', 'Team 3', 'SV Südpark', 'BSC Ostring', 'Turn- und Sportverein Ost']
 
@@ -59,8 +62,35 @@ export function erzeugeFertigDatei(mitPlatzhalter: boolean): Datei {
   }
 }
 
+/** „Fertig“ mit einer Engine-Kopie, in der 3 Tore auf das Senden warten (wie `useEngineOutboxSummary` sie zählt: `copy.pending`). Keine Attrappe in der App: die Daten liegen nur in der Saat. */
+export function erzeugeUnversendetDatei(): Datei {
+  const basis = erzeugeFertigDatei(true)
+  const turnier = (basis.datenbanken[0].eintraege.tournaments as (Eintrag & { matches: { id: string; slotA: { teamId: string }; slotB: { teamId: string } }[] })[])[0]
+  const spiel = turnier.matches[0]
+  const matchId = spiel.id.toLowerCase()
+  const tor = (n: number): Record<string, unknown> => ({
+    id: `00000002-0000-4000-8000-0000000002${String(n).padStart(2, '0')}`, type: 'GOAL', actor: 'helper', actorUser: 'helper',
+    at: '@jetzt-ms-' + String(n * 60000), section: 1, clockMs: n * 60000, payload: {}, teamId: spiel.slotA.teamId,
+  })
+  const kopie = {
+    formatVersion: 2, accountId: 'guest', matchId, tournamentId: VERSENDET_ID, ctx: { matchId, teamAId: spiel.slotA.teamId, teamBId: spiel.slotB.teamId },
+    confirmed: [], watermarkSeq: 0, acked: [], pending: [tor(1), tor(2), tor(3)], rejected: [], review: [], updatedAt: 0,
+  }
+  return {
+    ...basis,
+    name: UNVERSENDET_SAAT_NAME,
+    beschreibung: 'Hallencup Süd fertiggestellt, ein Team heißt noch „Team 3“, 3 unversendete Änderungen auf dem Gerät (Vorbereiten V1, Block „Nur dieses Gerät“).',
+    datenbanken: [
+      { ...basis.datenbanken[0], eintraege: { tournaments: [{ ...turnier, id: VERSENDET_ID }] } },
+      { name: 'hallenfussball-matches', version: 2, store: 'matches', eintraege: { [`guest|${matchId}`]: kopie } },
+    ],
+    kennzahlen: { turnierId: VERSENDET_ID, unversendet: 3 },
+  }
+}
+
 if (process.argv[1] !== undefined && fileURLToPath(import.meta.url) === process.argv[1]) {
   writeFileSync(join(HIER, `${VORBEREITEN_SAAT_NAME}.json`), `${JSON.stringify(erzeugeDatei(), null, 2)}\n`)
   writeFileSync(join(HIER, `${FERTIG_SAAT_NAME}.json`), `${JSON.stringify(erzeugeFertigDatei(true), null, 2)}\n`)
+  writeFileSync(join(HIER, `${UNVERSENDET_SAAT_NAME}.json`), `${JSON.stringify(erzeugeUnversendetDatei(), null, 2)}\n`)
   writeFileSync(join(HIER, `${ERLEDIGT_SAAT_NAME}.json`), `${JSON.stringify(erzeugeFertigDatei(false), null, 2)}\n`)
 }

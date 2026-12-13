@@ -7,6 +7,7 @@
 import type { ReactElement } from 'react';
 import { useInRouterContext, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { RueckwegLeiste } from '../../../components/ui/molecules/RueckwegLeiste';
 import { ArbeitsTaste } from '../../../components/ui/molecules/ArbeitsTaste';
 import { Icons } from '../../../components/ui/Icons';
 import { iconSizeValues } from '../../../design-tokens';
@@ -24,7 +25,7 @@ function Rueckweg(): ReactElement | null {
     return null;
   }
   return (
-    <div data-testid="zurueck-zur-liste-leiste">
+    <RueckwegLeiste testId="zurueck-zur-liste-leiste">
       <ArbeitsTaste
         icon={<Icons.ChevronLeft size={iconSizeValues.sm} />}
         aria-label={t('zurueckZurListe.name')}
@@ -33,7 +34,7 @@ function Rueckweg(): ReactElement | null {
       >
         {t('zurueckZurListe.taste')}
       </ArbeitsTaste>
-    </div>
+    </RueckwegLeiste>
   );
 }
 
