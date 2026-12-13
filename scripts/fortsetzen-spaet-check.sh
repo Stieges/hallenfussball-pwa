@@ -97,7 +97,7 @@ WEICHEN_NAME="20261213_001_fortsetzen_weichen.sql" # PR-9 Teil A (@SL-266, @SL-2
 WEICHEN_FILE="$MIGRATIONS_DIR/$WEICHEN_NAME"
 WEICHEN_ROLLBACK="$REPO_ROOT/supabase/rollbacks/20261213_001_fortsetzen_weichen_rollback.sql"
 MD5_GG_APPEND="569491e1c4c7e962c6ec6e5b845cd8b9"
-MD5_WEICHEN="ee645f6c3e2c8cbabdac7f9f39482580"
+MD5_WEICHEN="19ffbf3f139a2257e8a054b1d6af6ef4"
 
 # fn_block <Datei> <Funktionsanfang> -- die Funktion woertlich (CREATE OR REPLACE ... bis zur Zeile "$$;").
 fn_block() { awk -v pat="$2" 'index($0, pat) == 1 {f = 1} f {print} f && $0 == "$$;" {exit}' "$1"; }
@@ -979,7 +979,7 @@ ROLLBACK;" | grep -c 'Voraussetzungen fehlen')"
 }
 
 # ---------------------------------------------------------------------------------------------------------
-# V: Weichen beim Fortsetzen (20261213_001, PR-9 Teil A): @SL-266, @AP-015 Z. 12, @SL-267 Z. 1 bis 3 (Z. 4 = bekannter Befund)
+# V: Weichen beim Fortsetzen (20261213_001, PR-9 Teil A): @SL-266, @AP-015 Z. 12, @SL-267 Z. 1 bis 3 (Z. 4 = bekannter Befund, V12), @SL-266 Z. 1 bis 6
 # ---------------------------------------------------------------------------------------------------------
 # Halbfinale <name> (Spiel 11, mit Ablauf beendet 2:1, Abpfiff vor 20 s) auf <feld>; dazu das Finale <name>-fin (Spiel 15) auf Feld <feld>+100 mit beiden Teams und der
 # Herkunft „Sieger/Verlierer von <name>“ (origin_a/origin_b, matchResult). Gibt die Geraetezeit des Abpfiffs aus.
@@ -1048,11 +1048,11 @@ run_weichen_probes() {
   check V "V3 [Server] @SL-266 Z. 3 (nur „Fortsetzen wird angeboten“) Folgespiel 15 noch nicht angepfiffen: das Fortsetzen oeffnet, Spiel 11 laeuft 2:1, kein Klaerungseintrag" "accepted|running|2:1|" \
     "$(results "$out")|$(state_of "$out")|$(reviews_of "$(M v3)")"
 
-  # --- @SL-266 Z. 4: Gruppenspiel, auf Feld 2 laeuft ein anderes Spiel 14 ----------------------------------------------------------
+  # --- @SL-266 Z. 6: Gruppenspiel, auf Feld 2 laeuft ein anderes Spiel 14 ----------------------------------------------------------
   end="$(end_match v4 204 20)"
   start_next v4-andere 304 14 >/dev/null
   out="$(reopen "$U_TOM" "$D_TOM" v4 "$end")"
-  check V "V4 [Server] @SL-266 Z. 4 Gruppenspiel 11, auf Feld 2 laeuft Spiel 14: das Fortsetzen oeffnet (nur das Folgespiel des Siegers sperrt), Spiel 11 laeuft 2:1" "accepted|running|2:1|" \
+  check V "V4 [Server] @SL-266 Z. 6 Gruppenspiel 11, auf Feld 2 laeuft Spiel 14: das Fortsetzen oeffnet (nur ein Folgespiel dieses Spiels sperrt), Spiel 11 laeuft 2:1" "accepted|running|2:1|" \
     "$(results "$out")|$(state_of "$out")|$(reviews_of "$(M v4)")"
 
   # --- @AP-015 Z. 12: Halbfinale, Folgespiel des Siegers auf anderem Feld angepfiffen, Olli -----------------------------------------
@@ -1063,7 +1063,7 @@ run_weichen_probes() {
     "taken|review:AFTER_END|2:1|finished|AFTER_END:REOPEN:FOLLOW_UP_STARTED|review:AFTER_END:REOPEN:Olli:offen" \
     "$r|$(row "$(M v5)")|$(reviews_of "$(M v5)")|$(list_for "$U_OLLI" "$(E v5-olli-oeffnet)")"
 
-  # --- Zusatz (ohne Kennung): das Folgespiel verweist nur ueber origin_b auf das Spiel (Spiel um Platz 3: Verlierer beider Halbfinals) --
+  # --- @SL-266 Z. 4: Spiel um Platz 3 (Folgespiel des Verlierers, verweist nur ueber origin_b auf das Spiel) laeuft: kein Fortsetzen, „Korrigieren“ bleibt --
   end_match v6 206 20 >/dev/null
   end="$(end_match v6b 216 20)"
   q "INSERT INTO public.matches (id, tournament_id, round, field, team_a_id, team_b_id, match_number, scheduled_start, phase, is_final, origin_a, origin_b)
@@ -1072,8 +1072,19 @@ run_weichen_probes() {
              jsonb_build_object('kind', 'matchResult', 'matchId', '$(M v6b)', 'role', 'loser'));" | grep -i "error" >&2
   send "$U_TOM" "$D_TOM" "$(M v6-platz3)" "$(evj MATCH_START "$(E v6-platz3-start)" "$(now_ms)" null)" >/dev/null
   out="$(reopen "$U_TOM" "$D_TOM" v6b "$end")"
-  check V "V6 [Server] Zusatz (ohne Kennung): das Folgespiel verweist nur ueber origin_b auf Spiel 11 (Platz 3, Verlierer): das Fortsetzen oeffnet auch dann nicht" "review:AFTER_END|AFTER_END:REOPEN:FOLLOW_UP_STARTED|finished" \
+  check V "V6 [Server] @SL-266 Z. 4 Spiel 14 (Platz 3, Verlierer, Herkunft nur ueber origin_b) laeuft: das Fortsetzen oeffnet nicht (review AFTER_END, FOLLOW_UP_STARTED), Spiel 11 bleibt beendet" "review:AFTER_END|AFTER_END:REOPEN:FOLLOW_UP_STARTED|finished" \
     "$(results "$out")|$(reviews_of "$(M v6b)")|$(q "SELECT match_status FROM public.matches WHERE id = '$(M v6b)';")"
+  out="$(correct v6b 2 2)"
+  check V "V6 [Server] @SL-266 Z. 4 „Korrigieren“ bleibt erreichbar: Olli korrigiert Spiel 11 auf 2:2, angenommen, beendet" "accepted|finished|2:2" "$(results "$out")|$(state_of "$out")"
+
+  # --- @SL-266 Z. 5: Spiel um Platz 3 noch nicht angepfiffen: das Fortsetzen geht (Teil „Weiterruecken des Verlierers zurueckgedreht“ ist PR-11) --
+  end="$(end_match v15 220 20)"
+  q "INSERT INTO public.matches (id, tournament_id, round, field, team_a_id, team_b_id, match_number, scheduled_start, phase, is_final, origin_a, origin_b)
+     VALUES ('$(M v15-platz3)', '$T_CUP', 2, 320, '$TN', '$TS', 14, '15:30', 'thirdPlace', true,
+             jsonb_build_object('kind', 'matchResult', 'matchId', '$(M v15)', 'role', 'loser'), NULL);" | grep -i "error" >&2
+  out="$(reopen "$U_TOM" "$D_TOM" v15 "$end")"
+  check V "V15 [Server] @SL-266 Z. 5 (nur „Fortsetzen wird angeboten“; Zurueckdrehen = PR-11) Spiel 14 um Platz 3 noch nicht angepfiffen: das Fortsetzen oeffnet, Spiel 11 laeuft 2:1, kein Klaerungseintrag" "accepted|running|2:1|" \
+    "$(results "$out")|$(state_of "$out")|$(reviews_of "$(M v15)")"
 
   # --- @SL-267 Z. 1: Toms Fortsetzen kommt zuerst, Ollis danach ------------------------------------------------------------------
   end="$(end_match s1 211 20)"
@@ -1090,6 +1101,15 @@ run_weichen_probes() {
   check V "V8 [Server] @SL-267 Z. 2 Ollis Fortsetzen zuerst, Toms danach: Spiel 11 laeuft einmal weiter, Toms Geraet bekommt „schon fortgesetzt“ (nicht „anderes Geraet steuert“) und aendert nichts" \
     "taken|accepted|rejected:INVALID_TRANSITION:ALREADY_CONTINUED|1" \
     "$r|$(results "$out")|$(q "SELECT count(*) FROM public.match_events WHERE match_id = '$(M s2)' AND type = 'REOPEN';")"
+
+  # --- @SL-267 Z. 2 auf dem echten Weg (K1): Toms Geraet stempelt seine Steuer-Epoche, die Uebernahme durch Olli hat sie inzwischen erhoeht ------------------
+  # (G19: Tom stempelt Epoche 1, Olli uebernimmt). Ohne die Vorrangregel kaeme Toms Fortsetzen als CONTROL_LOST in die Klaerungsliste statt „schon fortgesetzt“.
+  end="$(end_match s2b 218 20)"
+  r="$(olli_reopen s2b 218)"
+  out="$(send "$U_TOM" "$D_TOM" "$(M s2b)" "$(evj REOPEN "$(E s2b-fortsetzen)" "$(( end + 20000 ))" 560000 | jq -c '.controlEpoch = 1')")"
+  check V "V8b [Server] @SL-267 Z. 2 Ollis Fortsetzen zuerst (Uebernahme, Epoche 2), Toms danach mit seiner Epoche 1: „schon fortgesetzt“ (nicht CONTROL_LOST), keine Klaerungszeile, genau ein Fortsetzen im Log" \
+    "taken|accepted|rejected:INVALID_TRANSITION:ALREADY_CONTINUED||1" \
+    "$r|$(results "$out")|$(reviews_of "$(M s2b)")|$(q "SELECT count(*) FROM public.match_events WHERE match_id = '$(M s2b)' AND type = 'REOPEN';")"
 
   # --- @SL-267 Z. 3: die Korrektur (Olli, 2:2) kommt zuerst, Toms Fortsetzen danach -----------------------------------------------
   end="$(end_match s3 213 20)"
@@ -1127,6 +1147,18 @@ run_weichen_probes() {
   out="$(reopen_gg "$U_TOM" "$D_TOM" v13 "$end" 10000)"
   check V "V13 [Server] Zusatz (ohne Kennung): das Halbfinale endete durch ein Golden Goal, das Folgespiel ist angepfiffen: das Fortsetzen oeffnet nicht (review AFTER_END, FOLLOW_UP_STARTED), 1:0 bleibt beendet, das Tor bleibt stehen" \
     "review:AFTER_END|finished|1:0|AFTER_END:REOPEN:FOLLOW_UP_STARTED" "$(results "$out")|$(state_of "$out")|$(reviews_of "$(M v13)")"
+
+  # --- Ausnahme „Wertung zuruecknehmen“ (Plan, Alle Wege): Nichtantritt-Wertung eines K.-o.-Halbfinals, Folgespiel schon angepfiffen: das Zuruecknehmen bleibt moeglich ----
+  add_match v14 219
+  q "INSERT INTO public.matches (id, tournament_id, round, field, team_a_id, team_b_id, match_number, scheduled_start, phase, is_final, origin_a, origin_b)
+     VALUES ('$(M v14-fin)', '$T_CUP', 2, 319, '$TN', '$TS', 15, '16:00', 'final', true,
+             jsonb_build_object('kind', 'matchResult', 'matchId', '$(M v14)', 'role', 'winner'),
+             jsonb_build_object('kind', 'matchResult', 'matchId', '$(M v14)', 'role', 'loser'));" | grep -i "error" >&2
+  send "$U_OLLI" "$D_OLLI" "$(M v14)" "$(evp RESULT_ENTRY "$(E v14-wertung)" "$(now_ms)" null "$(jq -cn --arg a "$TN" --arg b "$TS" '{scores: {($a): 0, ($b): 2}, forfeit: {absent: "A"}}')")" >/dev/null
+  fin_start v14
+  out="$(send "$U_OLLI" "$D_OLLI" "$(M v14)" "$(evj REOPEN "$(E v14-zurueck)" "$(now_ms)" null)")"
+  check V "V14 [Server] Ausnahme (ohne Kennung): „Wertung zuruecknehmen“ bei angepfiffenem Folgespiel (Finale laeuft) wird angenommen, das Halbfinale wird wieder angesetzt, keine Klaerung" "accepted|scheduled||running" \
+    "$(results "$out")|$(state_of "$out" | cut -d'|' -f1)|$(reviews_of "$(M v14)")|$(q "SELECT match_status FROM public.matches WHERE id = '$(M v14-fin)';")"
 
   # --- @SL-267 Z. 4: das Fortsetzen kam zuerst, die Korrektur danach -- BEKANNTER BEFUND (nicht Teil von 20261213_001) ------------------
   end="$(end_match s4 217 20)"
@@ -1202,10 +1234,15 @@ if [[ "$MODE" == "without-weichen" ]]; then
   weichen_vorbereiten
   run_weichen_probes
   summary
-  if [[ "$(dev_of V)" -gt 0 ]]; then
-    echo "Ohne $WEICHEN_NAME: V rot ($(dev_of V) Abweichung(en)) -- Gegenprobe wie verlangt."
+  wfehlt=""
+  for vn in V1 V2 V5 V6 V7 V8 V8b V9 V13; do
+    grep -qF "[V] $vn [Server]" <<<"$FAILED" || wfehlt="$wfehlt $vn"
+  done
+  if [[ "$(dev_of V)" -gt 0 && -z "$wfehlt" ]]; then
+    echo "Ohne $WEICHEN_NAME: V rot ($(dev_of V) Abweichung(en), V1 V2 V5 V6 V7 V8 V8b V9 V13 namentlich) -- Gegenprobe wie verlangt."
     exit 0
   fi
+  [[ -n "$wfehlt" ]] && echo "::error::Ohne $WEICHEN_NAME nicht rot:$wfehlt"
   echo "::error::Ohne $WEICHEN_NAME muessen die V-Pruefungen rot sein, sind es aber nicht."
   exit 1
 fi
@@ -1221,6 +1258,8 @@ if [[ "$MODE" == "gegenprobe-weichen" ]]; then
     "W7|Zweig FOLLOW_UP_STARTED entfernt|        IF v_result ->> 'status' = 'accepted' AND v_reopen_ko_follow_id IS NOT NULL THEN|        IF false AND v_result ->> 'status' = 'accepted' AND v_reopen_ko_follow_id IS NOT NULL THEN"
     "W8|origin_b wird nicht beachtet|                  OR (m3.origin_b ->> 'kind' = 'matchResult' AND m3.origin_b ->> 'matchId' = v_match.id::text))|                  OR false)"
     "W9|Fail-fast laesst fremde Fassung durch|  IF md5(v_append) NOT IN |  IF false AND md5(v_append) NOT IN "
+    "W10|ein zweites Fortsetzen mit verlorenem Steuer (alte Epoche) kommt als CONTROL_LOST in die Klaerung|        IF v_already_reject IS NOT NULL THEN\n          v_route := NULL;\n        END IF;|"
+    "W11|Wertung zuruecknehmen sperrt bei angepfiffenem Folgespiel mit|        IF v_event ->> 'type' = 'REOPEN' AND NOT v_forfeit_reopen THEN\n          SELECT m3.id|        IF v_event ->> 'type' = 'REOPEN' THEN\n          SELECT m3.id"
   )
   weichen_vorbereiten
   wnot=()

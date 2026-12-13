@@ -14,7 +14,7 @@
 --   (Kennzeichen „20261213_001 NEU“): drei Variablen, drei Berechnungen vor dem Block der Klaerungsliste, zwei Zweige nach dem Zweig von 20261204_001. Keine Zeile der Fassung
 --   20261212_001 wird entfernt oder geaendert. Keine Tabelle, Spalte, Policy, kein Trigger, keine Rechteaenderung (CREATE OR REPLACE behaelt EXECUTE). Der Zwilling in der
 --   Engine entfaellt: die Weichen liegen allein in der Serverschicht (wie die Folgespiel-Regel 20261204_001, Test: src/__tests__/architecture/fortsetzenWeichenTwins.test.ts).
--- Fail-fast: append_match_events nur in der Fassung 20261212_001 (md5 des Funktionstexts 569491e1c4c7e962c6ec6e5b845cd8b9) oder schon in dieser Fassung (md5 ee645f6c3e2c8cbabdac7f9f39482580) -- LOKAL aus den
+-- Fail-fast: append_match_events nur in der Fassung 20261212_001 (md5 des Funktionstexts 569491e1c4c7e962c6ec6e5b845cd8b9) oder schon in dieser Fassung (md5 19ffbf3f139a2257e8a054b1d6af6ef4) -- LOKAL aus den
 --   Dateitexten berechnet; jede andere Fassung (auch eine juengere) bricht ohne Aenderung ab.
 -- RUECKWEG: supabase/rollbacks/20261213_001_fortsetzen_weichen_rollback.sql (Funktion wieder woertlich aus 20261212_001).
 -- Produktion: nur nach Freigabe des woertlichen SQL durch den Product Owner; der PR spielt nichts ein. Die App-Regel, die Meldung „schon fortgesetzt“ und die Bilder (Teil B) folgen erst nach dem Einspielen.
@@ -33,7 +33,7 @@ BEGIN
     RAISE EXCEPTION '20261213_001_fortsetzen_weichen: Voraussetzungen fehlen – zuerst 20261212_001 und 20261026_001 einspielen';
   END IF;
   SELECT prosrc INTO v_append FROM pg_proc WHERE oid = to_regprocedure('public.append_match_events(uuid,jsonb,integer,uuid)');
-  IF md5(v_append) NOT IN ('569491e1c4c7e962c6ec6e5b845cd8b9', 'ee645f6c3e2c8cbabdac7f9f39482580') THEN
+  IF md5(v_append) NOT IN ('569491e1c4c7e962c6ec6e5b845cd8b9', '19ffbf3f139a2257e8a054b1d6af6ef4') THEN
     RAISE EXCEPTION '20261213_001_fortsetzen_weichen: append_match_events hat eine unbekannte Fassung (erwartet 20261212_001 oder diese) – erst klaeren';
   END IF;
 END;
@@ -431,7 +431,7 @@ BEGIN
         -- Spiel-ID ist) auf irgendeinem Feld schon angepfiffen, oeffnet das Fortsetzen (Helfer UND Turnierleitung) das beendete Spiel nicht. Angepfiffen heisst
         -- wie bei der Folgespiel-Regel desselben Felds (20261204_001): actual_start gesetzt, oder (Rueckfall bei unbekanntem Anpfiff) laeuft/pausiert; Wertung und
         -- Direkteintrag setzen actual_start nicht und sperren deshalb nie (ein ausgefallenes Spiel wurde nie angepfiffen). Gemeldet wird das ERSTE angepfiffene Folgespiel.
-        -- Ein Gruppenspiel (kein Spiel verweist auf sein Ergebnis) und ein noch nicht angepfiffenes Folgespiel sperren nicht (@SL-266 Z. 3/4). Das Zuruecknehmen
+        -- Ein Gruppenspiel (kein Spiel verweist auf sein Ergebnis) und ein noch nicht angepfiffenes Folgespiel sperren nicht (@SL-266 Z. 3, 5, 6). Das Zuruecknehmen
         -- einer Nichtantritt-Wertung (v_forfeit_reopen) bleibt unberuehrt. „Korrigieren“ bleibt moeglich (andere Ereignisart, nicht hier geweicht).
         IF v_event ->> 'type' = 'REOPEN' AND NOT v_forfeit_reopen THEN
           SELECT m3.id INTO v_reopen_ko_follow_id
@@ -475,6 +475,10 @@ BEGIN
             v_control_reject := NULL;
             v_claim_pending := false;
           END IF;
+        END IF;
+        -- 20261213_001 NEU (@SL-267 Z. 2): ein zweites Fortsetzen ist „schon fortgesetzt“, auch wenn das Geraet das Steuer inzwischen verloren hat (nicht CONTROL_LOST).
+        IF v_already_reject IS NOT NULL THEN
+          v_route := NULL;
         END IF;
         IF v_review_reject IS NOT NULL THEN
           v_result := v_review_reject || jsonb_build_object('id', v_event -> 'id');

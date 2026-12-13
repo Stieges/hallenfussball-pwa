@@ -62,5 +62,5 @@ jobs:
       - name: Gegenprobe Weichen (ohne 20261213_001 muessen die V-Pruefungen ROT sein, @SL-266, @SL-267)
         run: bash scripts/fortsetzen-spaet-check.sh --without-weichen
 
-      - name: Gegenprobe Weichen B (jede der Mutationen W1-W9 muss mindestens eine Pruefung ROT machen)
+      - name: Gegenprobe Weichen B (jede der Mutationen W1-W11 muss mindestens eine Pruefung ROT machen)
         run: bash scripts/fortsetzen-spaet-check.sh --gegenprobe-weichen
