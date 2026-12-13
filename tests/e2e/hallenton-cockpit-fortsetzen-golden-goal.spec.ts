@@ -1,7 +1,7 @@
 /**
  * @SL-279 „Spiel fortsetzen“ nach einem Golden Goal (Teil B). Am Prüfstand tests/e2e/harness/cockpit-hallenton.html, Fall `goldengoal` (echtes `LiveCockpit`, echte
  * Engine: Halbfinale 0:0, Verlängerung mit Golden Goal, Tor für FC Nord bei Restzeit 2:10, zehn Sekunden danach) und zum Vergleich Fall `abgepfiffen` (Abpfiff von Hand).
- * Läuft ohne Bedingung (kein Schalter mehr). Ohne GOLDEN_GOAL_BILDER nur Handy 390, Deutsch; mit dem Ordner zusätzlich Handy 360, Tablet quer, Englisch und Bilder (hell).
+ * Kein Schalter mehr, aber die Spec läuft in CI und Pre-Push NICHT: sie überspringt bei CI_E2E_USE_PREVIEW wie alle Prüfstand-Specs (Befund C-PRUEFSTAND-SPECS-OHNE-CI, hf-0h2); sie läuft nur von Hand am Dev-Server. Maßgeblich für Z. 2 ist nur handy-390 Deutsch; die übrigen Größen und Sprachen (nur mit Bilderordner) sind Zusatz. Ohne GOLDEN_GOAL_BILDER nur Handy 390, Deutsch; mit dem Ordner zusätzlich Handy 360, Tablet quer, Englisch und Bilder (hell).
  * Läuft nur im Projekt `desktop`.
  */
 import type { Page } from '@playwright/test';
@@ -24,7 +24,7 @@ async function bild(page: Page, name: string, groesse: string, sprache: string):
 test.describe('Cockpit: Spiel fortsetzen nach einem Golden Goal (@SL-279, Teil B)', () => {
   for (const g of GROESSEN) {
     for (const sprache of SPRACHEN) {
-      test(`[E2E] @SL-279 Z. 2 ${g.name} ${sprache}: nach dem Golden Goal steht „Spiel fortsetzen“, der Dialog nennt das zurückgenommene Tor; fortgesetzt steht es 0:0 und die Verlängerung läuft`, async ({ page, browserName }, testInfo) => {
+      test(`${g.name === 'handy-390' && sprache === 'de' ? '[E2E] @SL-279 Z. 2' : '[E2E] Zusatz (Bildmatrix, ohne Kennung)'} ${g.name} ${sprache}: nach dem Golden Goal steht „Spiel fortsetzen“, der Dialog nennt das zurückgenommene Tor; fortgesetzt steht es 0:0 und die Verlängerung läuft`, async ({ page, browserName }, testInfo) => {
         test.skip(testInfo.project.name !== 'desktop' || browserName !== 'chromium', 'setzt Fenstergröße selbst');
         test.skip(!!process.env.CI_E2E_USE_PREVIEW, 'Prüfstand nur am Dev-Server (im gebauten Stand nicht vorhanden)');
         await page.setViewportSize({ width: g.width, height: g.height });

@@ -11,6 +11,7 @@ import { cssVars } from '../../../design-tokens';
 import { DialogActions } from '../../ui/molecules/DialogActions';
 import { DialogSurface } from '../../ui/molecules/DialogSurface';
 import { TimeStepper } from '../../ui/molecules/TimeStepper';
+import { formatTime } from '../components/protocolEntries';
 import { FORTSETZEN_SCHRITT_S, type RestGrenzen } from '../model/fortsetzen';
 
 export interface ResumeFinishedDialogProps {
@@ -57,7 +58,7 @@ export function ResumeFinishedDialog({ offen, spielNummer, grenzen, teams, onFor
       <div style={flaecheStil}>
         <h2 style={titelStil}>{titel}</h2>
         {grenzen.tor && torTeam !== undefined && (
-          <p style={textStil} data-testid="resume-tor-zurueck">{t('fortsetzen.torZurueck', { team: torTeam, zeit: mmss(Math.floor(grenzen.tor.atMs / 1000)) })}</p>
+          <p style={textStil} data-testid="resume-tor-zurueck">{t('fortsetzen.torZurueck', { team: torTeam, zeit: formatTime(Math.floor(grenzen.tor.atMs / 1000)) })}</p>
         )}
         {grenzen.ohneRegler ? (
           <p style={textStil} data-testid="resume-ohne-regler">{t('fortsetzen.ohneRegler', { zeit: mmss(grenzen.start) })}</p>

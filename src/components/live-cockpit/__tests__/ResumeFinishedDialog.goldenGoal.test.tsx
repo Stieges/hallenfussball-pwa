@@ -25,6 +25,11 @@ describe('@SL-279 Dialog „Spiel fortsetzen“ nach einem Golden Goal', () => {
     expect(screen.getByTestId('resume-ohne-regler')).toBeTruthy();
   });
 
+  it('[App] Zusatz H6 (ohne Kennung): ein Tor vor 10:00 steht in derselben Form wie im Ereignisprotokoll (mm:ss, „09:30“)', () => {
+    zeige({ ...GRENZEN, tor: { teamId: 'fc-sued', atMs: 570_000 } });
+    expect(screen.getByTestId('resume-tor-zurueck').textContent).toBe('Das Tor für FC Süd (09:30) wird zurückgenommen.');
+  });
+
   it('[App] Zusatz H6 (ohne Kennung): nach einem normalen Abpfiff bleibt der Dialog unverändert, ohne zweite Zeile', () => {
     zeige(GRENZEN);
     expect(screen.queryByTestId('resume-tor-zurueck')).toBeNull();
