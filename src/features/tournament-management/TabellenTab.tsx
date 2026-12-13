@@ -31,6 +31,7 @@ import { useTieRenderers } from './standings/useTieRenderers';
 import { GroupCompletionTop } from './group-completion/GroupCompletionTop';
 import { GroupStateDetails, GroupStateMarks } from './group-completion/GroupStateHead';
 import { istEineTabelle, medalForRank, type Medal, tabellenAnsichtVorgabe, type TabellenAnsicht } from './tabellenAnsicht';
+import { TabellenReiterLeiste } from './TabellenReiterLeiste';
 import { RankingTables } from './ranking/RankingTables';
 import { FinalStandingsPanel } from '../tournament-finish/components/FinalStandingsPanel';
 
@@ -76,39 +77,6 @@ export const TabellenTab: React.FC<TabellenTabProps> = ({
     margin: '0 auto',
     padding: isMobile ? '12px' : '24px',
   };
-
-  // ============================================================================
-  // SEGMENT CONTROL
-  // ============================================================================
-
-  const segmentContainerStyle: CSSProperties = {
-    display: 'flex',
-    justifyContent: 'center',
-    marginBottom: cssVars.spacing.lg,
-  };
-
-  const segmentGroupStyle: CSSProperties = {
-    display: 'inline-flex',
-    gap: cssVars.spacing.xs, // F-10: die Segmente berühren sich nicht
-    background: cssVars.colors.surface,
-    borderRadius: cssVars.borderRadius.lg,
-    padding: cssVars.spacing.xs,
-    border: `1px solid ${cssVars.colors.borderControl}`,
-  };
-
-  const getSegmentButtonStyle = (isActive: boolean): CSSProperties => ({
-    padding: isMobile ? `${cssVars.spacing.sm} ${cssVars.spacing.md}` : `${cssVars.spacing.sm} ${cssVars.spacing.lg}`,
-    background: isActive ? cssVars.colors.primary : 'transparent',
-    color: isActive ? cssVars.colors.background : cssVars.colors.textSecondary,
-    border: 'none',
-    borderRadius: cssVars.borderRadius.md,
-    fontSize: isMobile ? cssVars.fontSizes.sm : cssVars.fontSizes.md,
-    fontWeight: isActive ? cssVars.fontWeights.semibold : cssVars.fontWeights.normal,
-    cursor: 'pointer',
-    transition: 'all 0.2s ease',
-    minWidth: isMobile ? '80px' : '120px',
-    minHeight: cssVars.touchTargets.minimum, // Touch-Ziel ≥ 44 px (R3-5, visual:metrics touch.min)
-  });
 
   // ============================================================================
   // GROUPS VIEW (from TableTab)
@@ -298,25 +266,6 @@ export const TabellenTab: React.FC<TabellenTabProps> = ({
   const medalOf = (placement: { rank: number; team: { id: string; group?: string }; decidedBy: string }): Medal =>
     placement.decidedBy === 'groupStage' && tieUi.isOpen(placement.team.id, hasGroups ? groupKeyOf(placement.team.group) : '') ? 'none' : medalForRank(placement.rank);
 
-  const fullscreenButtonStyle: CSSProperties = {
-    position: 'fixed',
-    top: isMobile ? cssVars.spacing.sm : cssVars.spacing.lg,
-    right: isMobile ? cssVars.spacing.sm : cssVars.spacing.lg,
-    padding: isMobile ? `${cssVars.spacing.sm} ${cssVars.spacing.md}` : `${cssVars.spacing.md} ${cssVars.spacing.lg}`,
-    background: cssVars.colors.primaryLight,
-    border: `1px solid ${cssVars.colors.primary}`,
-    borderRadius: cssVars.borderRadius.lg,
-    color: cssVars.colors.primary,
-    fontSize: isMobile ? '12px' : cssVars.fontSizes.md,
-    fontWeight: cssVars.fontWeights.semibold,
-    cursor: 'pointer',
-    display: 'flex',
-    alignItems: 'center',
-    gap: cssVars.spacing.sm,
-    transition: 'all 0.2s ease',
-    zIndex: 1000,
-  };
-
   const renderRankingView = () => {
     return (
       <div style={{ padding: isMobile ? cssVars.spacing.md : cssVars.spacing.lg }}>
@@ -430,43 +379,20 @@ export const TabellenTab: React.FC<TabellenTabProps> = ({
 
   return (
     <div style={containerStyle}>
-      {/* Fullscreen Button (only in ranking view) */}
-      {viewMode === 'ranking' && (
-        <button onClick={toggleFullscreen} style={fullscreenButtonStyle}>
-          {isFullscreen ? t('ranking.exitFullscreen') : t('ranking.fullscreen')}
-        </button>
-      )}
-
       {/* Handy: schmales Polster der Karte (statt xl), damit der Tabelle Breite für Name, Sp., Diff., Pkt. und Taste bleibt (@ZM-205) */}
       <Card style={isMobile ? { padding: cssVars.spacing.sm } : undefined}>
         {/* GA4 A-13c: Zustand der Phasen und Vorschlag „Gruppe abschließen“ (nur Turnierleitung), nicht im Verwaltungskopf */}
         <GroupCompletionTop />
-        {/* Segment Control */}
-        <div style={segmentContainerStyle}>
-          <div style={segmentGroupStyle}>
-            <button
-              style={getSegmentButtonStyle(viewMode === 'groups')}
-              onClick={() => setViewMode('groups')}
-            >
-              {singleTable ? t('tables.single') : t('tables.groups')}
-            </button>
-            {!finished && (
-              <button
-                style={getSegmentButtonStyle(viewMode === 'ranking')}
-                onClick={() => setViewMode('ranking')}
-              >
-                {t('ranking.title')}
-              </button>
-            )}
-            <button
-              style={getSegmentButtonStyle(viewMode === 'final')}
-              onClick={() => setViewMode('final')}
-              data-testid="tabellen-view-final"
-            >
-              {t('finalStandings.tab')}
-            </button>
-          </div>
-        </div>
+        {/* Reiter samt Taste „Vollbild“ in einer Leiste (@OB-092) */}
+        <TabellenReiterLeiste
+          viewMode={viewMode}
+          onSelect={setViewMode}
+          singleTable={singleTable}
+          finished={finished}
+          isMobile={isMobile}
+          isFullscreen={isFullscreen}
+          onToggleFullscreen={toggleFullscreen}
+        />
 
         {/* View Content */}
         {viewMode === 'groups' && renderGroupsView()}
