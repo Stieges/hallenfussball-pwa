@@ -4,6 +4,8 @@
  * Halbfinale 1 (Spiel 13, Feld 1) ist eben beendet (2:1, Endstand steht, bis hierhin wäre „Spiel fortsetzen“ da). Auf Feld 2 läuft das Spiel um Platz 3 (Spiel 15) seit
  * 1 Minute (Verlierer von Halbfinale 1 gegen den Verlierer von Halbfinale 2): Der Verlierer von Spiel 13 steht dort.
  *  - `ko-folgespiel-laeuft`: Das Cockpit auf Feld 1 zeigt Spiel 13 mit Endstand; mit der Sperre fehlt „Spiel fortsetzen“, „Korrigieren“ bleibt (@SL-266 Zeile 4).
+ *  - `ko-folgespiel-fortgesetzt`: Spiel 13 läuft wieder (ein anderes Gerät war schneller), das eigene „Spiel fortsetzen“ liegt abgelehnt in der Ablehnungsliste
+ *    (`INVALID_TRANSITION`, `ALREADY_CONTINUED`, @SL-267 Zeile 2); das Spiel um Platz 3 ist noch nicht angepfiffen.
  * Das Turnier entsteht über die ECHTE Erzeugung (`TournamentCreationService.publish`), die Gruppen über den echten lokalen Abschluss, die Stände über die echte
  * Spiel-Engine (`wendeEngineAn`). Abhängigkeit: Datenbank-Gerüst und localStorage aus `hallencup-messlauf.json`.
  * Neu erzeugen: `TZ=Europe/Berlin npx tsx scripts/visual-metrics/saat/erzeuge-ko-folgespiel.ts`. Wird nie von `src/` importiert.
@@ -16,17 +18,19 @@ import type { ITournamentRepository } from '../../../src/core/repositories/ITour
 import { resolveBracketAfterPlayoffMatch } from '../../../src/core/generators'
 import { matchCopyKey } from '../../../src/core/match/client/matchCopy'
 import { DEFAULT_MATCH_COCKPIT_SETTINGS, type Match, type Team, type Tournament } from '../../../src/types/tournament'
-import { LANG_A, LANG_B, halbfinaleVon, schliesseGruppenAb, wendeEngineAn, type EngineKopie } from './erzeuge-saat'
+import { halbfinaleVon, schliesseGruppenAb, wendeEngineAn, type EngineKopie } from './erzeuge-saat'
 
 const HIER = dirname(fileURLToPath(import.meta.url))
 const ZEIT = '2026-12-13T08:00:00.000Z'
-const NAMEN = [LANG_A, LANG_B, 'FC Nordstadt', 'SV Südpark', 'Turn- und Sportverein Ost', 'TSV Westtal', 'BSC Ostring', 'Sportvereinigung Nordheim']
+// lange Namen ohne Bindestrich im Wortinneren (die Messung bricht einen Namen an „Nordheim-Süd“ als Wortbruch)
+const NAMEN = ['Sportgemeinschaft Fußballfreunde Nordheim Süd 1921', 'Eintracht Oberweiler Niederstetten 1919', 'FC Nordstadt', 'SV Südpark', 'Turn- und Sportverein Ost', 'TSV Westtal', 'BSC Ostring', 'Sportvereinigung Nordheim']
 const ERGEBNISSE: [number, number][] = [[3, 1], [2, 2], [0, 1], [4, 0], [1, 1], [2, 0], [2, 1], [0, 0], [3, 2], [1, 0], [2, 2], [0, 3]]
 const keinSpeicher = { get: () => Promise.resolve(null), save: () => Promise.resolve(), updateMatches: () => Promise.resolve() } as unknown as ITournamentRepository
 
-export interface KoFolgespielFall { name: string; id: string; code: string; beschreibung: string }
+export interface KoFolgespielFall { art: 'gesperrt' | 'fortgesetzt'; name: string; id: string; code: string; beschreibung: string }
 export const FAELLE: KoFolgespielFall[] = [
-  { name: 'ko-folgespiel-laeuft', id: 'ko-folgespiel-laeuft', code: 'KOFL26', beschreibung: 'K.-o.-Folgespiel: zwei Felder, Halbfinale 1 (Spiel 13, Feld 1) eben beendet 2:1, das Spiel um Platz 3 (Spiel 15, Feld 2) mit seinem Verlierer läuft seit 1 Minute; das Cockpit auf Feld 1 zeigt den Endstand von Spiel 13 ohne „Spiel fortsetzen“' },
+  { art: 'gesperrt', name: 'ko-folgespiel-laeuft', id: 'ko-folgespiel-laeuft', code: 'KOFL26', beschreibung: 'K.-o.-Folgespiel: zwei Felder, Halbfinale 1 (Spiel 13, Feld 1) eben beendet 2:1, das Spiel um Platz 3 (Spiel 15, Feld 2) mit seinem Verlierer läuft seit 1 Minute; das Cockpit auf Feld 1 zeigt den Endstand von Spiel 13 ohne „Spiel fortsetzen“' },
+  { art: 'fortgesetzt', name: 'ko-folgespiel-fortgesetzt', id: 'ko-folgespiel-fortgesetzt', code: 'KOFF26', beschreibung: 'Schon fortgesetzt: Halbfinale 1 (Spiel 13, Feld 1) läuft wieder seit 1 Minute (ein anderes Gerät hat fortgesetzt), das eigene Fortsetzen liegt abgelehnt in der Ablehnungsliste; das Spiel um Platz 3 ist noch nicht angepfiffen' },
 ]
 
 const seite = (m: Match, s: 'slotA' | 'slotB'): string => {
@@ -41,7 +45,7 @@ const festeIds = (kopie: EngineKopie, nr: number): EngineKopie => ({ ...kopie, c
 export async function erzeugeFall(fall: KoFolgespielFall): Promise<{ turnier: Tournament; kopien: EngineKopie[] }> {
   const teams: Team[] = NAMEN.map((name, i) => ({ id: `0000000e-0013-4000-8000-${String(i + 1).padStart(12, '0')}`, name, group: i < 4 ? 'A' : 'B' }))
   const t = await new TournamentCreationService(keinSpeicher).publish({
-    id: fall.id, title: 'K.-o.-Folgespiel', ageClass: 'U11', date: '2026-12-13', startDate: '2026-12-13',
+    id: fall.id, title: 'Folgespiel Hallencup', ageClass: 'U11', date: '2026-12-13', startDate: '2026-12-13',
     startTime: '09:00', timeSlot: '09:00 - 16:00', location: { name: 'Sporthalle Nordheim' }, organizer: 'Turn- und Sportverein Ost',
     numberOfTeams: 8, numberOfGroups: 2, numberOfFields: 2, groupSystem: 'groupsAndFinals',
     groupPhaseGameDuration: 10, groupPhaseBreakDuration: 2, finalRoundGameDuration: 10, finalRoundBreakDuration: 2,
@@ -73,12 +77,22 @@ export async function erzeugeFall(fall: KoFolgespielFall): Promise<{ turnier: To
 
   const [hf1, hf2] = halbfinaleVon(t)
   ersetze(hf2, wendeEngineAn(t, hf2, seite(hf2, 'slotA'), seite(hf2, 'slotB'), { tore: tore(hf2, 1, 0), bis: 'ende' }, start + 20_000_000))
-  ersetze(hf1, wendeEngineAn(t, hf1, seite(hf1, 'slotA'), seite(hf1, 'slotB'), { tore: tore(hf1, 2, 1), bis: 'ende', ebenBeendet: true }, start + 21_000_000))
+  if (fall.art === 'gesperrt') {
+    ersetze(hf1, wendeEngineAn(t, hf1, seite(hf1, 'slotA'), seite(hf1, 'slotB'), { tore: tore(hf1, 2, 1), bis: 'ende', ebenBeendet: true }, start + 21_000_000))
+  } else {
+    ersetze(hf1, wendeEngineAn(t, hf1, seite(hf1, 'slotA'), seite(hf1, 'slotB'), { tore: tore(hf1, 2, 1), bis: 'laeuft', toreBisMs: 240_000, jetztNachAnpfiffMs: 360_000 }, start + 21_000_000))
+    // das eigene „Spiel fortsetzen“ kam zu spät: der Server hat es abgelehnt (zweites Gerät, @SL-267 Z. 2)
+    const kopie = kopien[kopien.length - 1]
+    const reopen = { id: '0000000e-0015-4000-8000-000000000001', type: 'REOPEN', actor: 'helper', at: '@jetzt-ms-5000', section: 1, clockMs: 350_000, teamId: null, targetId: null, payload: {} }
+    kopie.rejected = [{ event: reopen, code: 'INVALID_TRANSITION', detail: { reason: 'ALREADY_CONTINUED' }, rejectedAt: '@jetzt-ms-3000' }] as never[]
+  }
   resolveBracketAfterPlayoffMatch(t)
   const platzDrei = t.matches.find((m) => m.finalType === 'thirdPlace')
   if (platzDrei === undefined) { throw new Error('Spiel um Platz 3 fehlt') }
-  ersetze(platzDrei, wendeEngineAn(t, platzDrei, seite(platzDrei, 'slotA'), seite(platzDrei, 'slotB'),
-    { tore: tore(platzDrei, 1, 0), bis: 'laeuft', toreBisMs: 90_000, jetztNachAnpfiffMs: 60_000 }, start + 22_000_000))
+  if (fall.art === 'gesperrt') {
+    ersetze(platzDrei, wendeEngineAn(t, platzDrei, seite(platzDrei, 'slotA'), seite(platzDrei, 'slotB'),
+      { tore: tore(platzDrei, 1, 0), bis: 'laeuft', toreBisMs: 90_000, jetztNachAnpfiffMs: 60_000 }, start + 22_000_000))
+  }
   // Felder: Halbfinale 1 auf Feld 1, das Spiel um Platz 3 auf Feld 2 (anderes Feld als das beendete Spiel)
   t.matches = t.matches.map((m) => (m.id === hf1.id ? { ...m, field: 1 } : m.id === platzDrei.id ? { ...m, field: 2 } : m))
   t.lifecycleStatus = 'fixed'

@@ -17,25 +17,28 @@ const lies = (name: string): Datei => JSON.parse(readFileSync(join(__dirname, '.
 const spiele = (name: string): Spiel[] => (lies(name).datenbanken[0].eintraege.tournaments as { matches: Spiel[] }[])[0].matches
 const NEU = 'TZ=Europe/Berlin npx tsx scripts/visual-metrics/saat/erzeuge-ko-folgespiel.ts'
 const NAME = FAELLE[0].name
+const ZWEI = FAELLE[1].name
+const kopien = (name: string): { matchId: string; rejected: { code: string; detail: unknown }[] }[] => Object.values(lies(name).datenbanken.find((d) => d.store === 'matches')?.eintraege ?? {}) as { matchId: string; rejected: { code: string; detail: unknown }[] }[]
 
-let frisch: Record<string, unknown>
+let frisch: Record<string, Record<string, unknown>>
 let zeitzoneAlt: string | undefined
 beforeAll(async () => {
   zeitzoneAlt = process.env.TZ
   process.env.TZ = 'Europe/Berlin'
-  frisch = await erzeugeDatei(FAELLE[0])
+  frisch = {}
+  for (const fall of FAELLE) { frisch[fall.name] = await erzeugeDatei(fall) }
 })
 afterAll(() => {
   if (zeitzoneAlt === undefined) { delete process.env.TZ } else { process.env.TZ = zeitzoneAlt }
 })
 
 describe('Saat K.-o.-Folgespiel (@SL-266)', () => {
-  it('[Saat] die eingefrorene Datei entspricht einer frischen Erzeugung (sonst neu erzeugen)', () => {
-    expect(vergleicheSaat(lies(NAME), frisch).replace(NEU_ERZEUGEN, NEU)).toBe('')
+  it.each(FAELLE.map((f) => [f.name] as const))('[Saat] %s: die eingefrorene Datei entspricht einer frischen Erzeugung (sonst neu erzeugen)', (n) => {
+    expect(vergleicheSaat(lies(n), frisch[n]).replace(NEU_ERZEUGEN, NEU)).toBe('')
   })
 
-  it('[Saat] das Turnier entspricht dem Schema der App', () => {
-    const geladen = JSON.parse(JSON.stringify((lies(NAME).datenbanken[0].eintraege.tournaments as unknown[])[0]).replace(/"@heute"/g, '"2026-12-13"').replace(/"@jetzt[+-]\d+s"/g, '"2026-12-13T08:04:00.000Z"')) as unknown
+  it.each(FAELLE.map((f) => [f.name] as const))('[Saat] %s: das Turnier entspricht dem Schema der App', (n) => {
+    const geladen = JSON.parse(JSON.stringify((lies(n).datenbanken[0].eintraege.tournaments as unknown[])[0]).replace(/"@heute"/g, '"2026-12-13"').replace(/"@jetzt[+-]\d+s"/g, '"2026-12-13T08:04:00.000Z"')) as unknown
     const r = TournamentSchema.safeParse(geladen)
     expect(r.success, r.success ? '' : JSON.stringify(r.error.issues.slice(0, 3))).toBe(true)
   })
@@ -47,5 +50,14 @@ describe('Saat K.-o.-Folgespiel (@SL-266)', () => {
     expect([halbfinale?.field, halbfinale?.matchStatus]).toEqual([1, 'finished'])
     expect([platzDrei?.field, platzDrei?.matchStatus]).toEqual([2, 'running'])
     expect(platzDrei?.originA).toMatchObject({ kind: 'matchResult', matchId: halbfinale?.id, role: 'loser' })
+  })
+
+  it('[Saat] @SL-267 Zeile 2: Spiel 13 läuft wieder, das eigene Fortsetzen liegt abgelehnt mit ALREADY_CONTINUED in der Ablehnungsliste, das Spiel um Platz 3 ist nicht angepfiffen', () => {
+    const s = spiele(ZWEI)
+    const halbfinale = s.find((m) => m.matchNumber === 13)
+    expect(halbfinale?.matchStatus).toBe('running')
+    expect(s.find((m) => m.matchNumber === 15)?.matchStatus).not.toBe('running')
+    const abgelehnt = kopien(ZWEI).find((k) => k.matchId === halbfinale?.id.toLowerCase())?.rejected ?? []
+    expect(abgelehnt).toMatchObject([{ code: 'INVALID_TRANSITION', detail: { reason: 'ALREADY_CONTINUED' } }])
   })
 })

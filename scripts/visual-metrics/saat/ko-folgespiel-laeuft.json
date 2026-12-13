@@ -70,7 +70,7 @@
               "loss": 0
             },
             "isPublic": true,
-            "title": "K.-o.-Folgespiel",
+            "title": "Folgespiel Hallencup",
             "ageClass": "U11",
             "date": "@heute",
             "timeSlot": "09:00 - 16:00",
@@ -80,12 +80,12 @@
             "teams": [
               {
                 "id": "0000000e-0013-4000-8000-000000000001",
-                "name": "Sportgemeinschaft Fußballfreunde Nordheim-Süd 1921",
+                "name": "Sportgemeinschaft Fußballfreunde Nordheim Süd 1921",
                 "group": "A"
               },
               {
                 "id": "0000000e-0013-4000-8000-000000000002",
-                "name": "Eintracht Oberweiler-Niederstetten 1919",
+                "name": "Eintracht Oberweiler Niederstetten 1919",
                 "group": "A"
               },
               {
