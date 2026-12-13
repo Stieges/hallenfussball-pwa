@@ -57,11 +57,14 @@ export interface Lage {
 
 export type SichtbarFuer = 'berechtigte' | 'diesesGeraet';
 
-export interface Messstand {
-  /** Zahl oder Wort; die Oberfläche übersetzt. */
-  wert?: string | number;
-  zeitpunkt: Date;
+/** Ein gemessener Wert mit Zeitpunkt. Fehlt die Messung, ist die Quelle nicht messbar. */
+export interface Messung<T> {
+  wert: T;
+  gemessenUm: Date;
 }
+
+/** Messung an einer Zeile: Zahl oder Wort (die Oberfläche übersetzt) oder nur der Zeitpunkt („geprüft um …“). */
+export type ZeilenMessung = Messung<string | number | undefined>;
 
 export interface ChecklistenZeile {
   /** Stabile Kennung der Zeile, z. B. `teamname:t3`. */
@@ -75,19 +78,13 @@ export interface ChecklistenZeile {
   /** Werte für den Zeilentext (Teamname, Feldnummer, Anzahl …); Texte übersetzt die Oberfläche. */
   parameter: Readonly<Record<string, string | number>>;
   /** Was die App gemessen hat und wann zuletzt (@VS-024). */
-  messung?: Messstand;
+  messung?: ZeilenMessung;
   /** Nur Unmessbares lässt sich abhaken (@VS-024). */
   abhakbar: boolean;
 }
 
 /** Wer die Liste ansieht (@VS-031). Der Gast auf seinem eigenen Gerät ist `turnierleitung`. */
 export type Rolle = 'turnierleitung' | 'coAdmin' | 'helfer' | 'keine';
-
-/** Ein gemessener Wert mit Zeitpunkt. Fehlt er, ist die Quelle nicht messbar. */
-export interface Messung<T> {
-  wert: T;
-  gemessenUm: Date;
-}
 
 export interface Messwerte {
   /** Braucht Netz (@VS-025). */

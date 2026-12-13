@@ -17,7 +17,7 @@ import { useMatchProtectionNotices } from './hooks/useMatchProtectionNotices';
 import { useGuestTournamentNotices } from './hooks/useGuestTournamentNotices';
 import { useRouteMatch } from './hooks/useRouteMatch';
 import { useBackOrHome } from './hooks/useBackOrHome';
-import { matchRoute } from './core/routing';
+import { istVorbereitenAdresse, matchRoute } from './core/routing';
 import { AuthProvider } from './features/auth/context/AuthContext';
 import { useAuth } from './features/auth/hooks/useAuth';
 import { ThemeProvider } from './hooks/useTheme';
@@ -65,10 +65,9 @@ const TournamentManagementScreen = lazyWithRetry(
   'TournamentManagementScreen'
 );
 // Arbeitsplatz (erste sichtbare Scheibe, nur ansehen): Seite „Turniertag“ (Route in `routeRegistry.ts`), Plan 2026-12-05
-const ArbeitsplatzScreen = lazyWithRetry(
-  () => import('./screens/ArbeitsplatzScreen').then(m => ({ default: m.ArbeitsplatzScreen })),
-  'ArbeitsplatzScreen'
-);
+const ArbeitsplatzScreen = lazyWithRetry(() => import('./screens/ArbeitsplatzScreen').then(m => ({ default: m.ArbeitsplatzScreen })), 'ArbeitsplatzScreen');
+// Vorbereiten V1: Seite „Was fehlt noch“ (Route hinter dem Schalter `VORBEREITEN_ROUTE_AN` in `routeRegistry.ts`)
+const WasFehltNochScreen = lazyWithRetry(() => import('./screens/WasFehltNochScreen').then(m => ({ default: m.WasFehltNochScreen })), 'WasFehltNochScreen');
 const LiveViewScreen = lazyWithRetry(
   () => import('./screens/LiveViewScreen').then(m => ({ default: m.LiveViewScreen })),
   'LiveViewScreen'
@@ -397,7 +396,7 @@ function AppContent() {
       setScreen('datenschutz');
     } else if (matchedRoute?.name === 'dashboard' || matchedRoute?.name === 'archive' || matchedRoute?.name === 'trash') {
       setScreen('dashboard');
-    } else if (path.startsWith('/tournament/')) {
+    } else if (path.startsWith('/tournament/') && !(matchedRoute === null && istVorbereitenAdresse(path))) {
       // Tournament sub-routes handled by TournamentManagementScreen/Wizard.
       // Don't override screen here. INTENTIONALLY NOT registry-derived: unlike
       // the exact-pattern branches above, this is a broad prefix check that also
@@ -644,6 +643,7 @@ function AppContent() {
 
         {/* Arbeitsplatz: nur ansehen (Plan „erste sichtbare Scheibe“) */}
         {arbeitsplatzTournamentId && <ArbeitsplatzScreen key={arbeitsplatzTournamentId} tournamentId={arbeitsplatzTournamentId} />}
+        {route?.name === 'vorbereitenWasFehltNoch' && route.params.tournamentId && <WasFehltNochScreen key={route.params.tournamentId} tournamentId={route.params.tournamentId} />}
 
         {/* Live View via Share Code (e.g., /live/ABC123) */}
         {screen === 'live' && liveShareCode && (

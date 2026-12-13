@@ -18,6 +18,7 @@ import { EngineOutboxHeaderStatus } from '../features/tournament-management/comp
 import { joinMeta } from '../core/view';
 import { HallStatusZeile } from '../features/hallenton/ui/HallStatusZeile';
 import { KlaerungslisteEinstieg } from '../features/klaerungsliste/KlaerungslisteEinstieg';
+import { ZurueckZurListe } from '../features/vorbereiten/ui/ZurueckZurListe';
 
 export interface ManagementHeaderProps {
   tournament: Tournament;
@@ -160,6 +161,7 @@ export function ManagementHeader(p: ManagementHeaderProps): ReactElement {
         </div>
       </header>
       {p.statuszeile === undefined ? <HallStatusZeile tournamentId={tournament.id} /> : p.statuszeile}
+      <ZurueckZurListe />
 
       {!isMobile && (
         <nav style={tabBarStyle}>

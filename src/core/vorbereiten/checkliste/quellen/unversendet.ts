@@ -12,7 +12,7 @@ export const unversendet: ZeilenQuelle = (kontext) => {
       beginn: 'zaehlt',
       ziel: { punkt: 'geraet' },
       parameter: { anzahl: messung.wert },
-      messung: { wert: messung.wert, zeitpunkt: messung.gemessenUm },
+      messung: { wert: messung.wert, gemessenUm: messung.gemessenUm },
       sichtbarFuer: 'diesesGeraet',
     }),
   ];
