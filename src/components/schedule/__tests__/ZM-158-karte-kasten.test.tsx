@@ -300,3 +300,24 @@ describe('@ZM-158 Zusatz beim Stand statt in der Kopfzeile: Karte eines beendete
     expect(screen.getByTestId(`match-overtime-${SPIEL}-home`)).toHaveTextContent('nach Verlängerung');
   });
 });
+
+describe('@ZM-207 Namen auf der Karte der Spielliste stehen über HyphenSafe (Bindestrich-Wort als Ganzes, nie am Bindestrich zerrissen)', () => {
+  it('@ZM-207 Zeile „Bindestrich-Wort“ [Oberfläche]: „Nordheim-Süd“ und „Oberweiler-Niederstetten“ stehen auf der Karte in einem eigenen Element, das nur als Ganzes umbricht', () => {
+    const SPIEL = testUuid(207);
+    const A = testUuid(21);
+    const B = testUuid(22);
+    const teams = [{ id: A, name: 'SG Nordheim-Süd', colors: { primary: ROT } }, { id: B, name: 'Eintracht Oberweiler-Niederstetten', colors: { primary: '#FFFFFF' } }];
+    const start = new Date('2026-11-14T14:20:00');
+    const spiel: ScheduledMatch = {
+      id: SPIEL, matchNumber: 7, field: 1, phase: 'groupStage', group: 'A', isFinal: false, startTime: start, endTime: start,
+      duration: 10, time: '14:20', homeTeam: teams[0].name, awayTeam: teams[1].name, originalTeamA: A, originalTeamB: B,
+      slotA: teamSlot(A), slotB: teamSlot(B), label: 'Spiel 7',
+    };
+    const view = viewOf([matchOf(spiel, { matchStatus: 'scheduled' })], teams);
+    render(<GroupStageSchedule matches={[spiel]} hasGroups tournament={{ teams, view }} />);
+    const teile = (seite: 'home' | 'away') => screen.getAllByTestId(`match-name-${SPIEL}-${seite}`).map((el) => Array.from(el.querySelectorAll('span')).map((s) => [s.textContent, s.style.display]));
+    expect(teile('home').length).toBeGreaterThan(0);
+    for (const t of teile('home')) { expect(t).toEqual([['Nordheim-Süd', 'inline-block']]); }
+    for (const t of teile('away')) { expect(t).toEqual([['Oberweiler-Niederstetten', 'inline-block']]); }
+  });
+});
