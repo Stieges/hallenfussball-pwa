@@ -51,10 +51,11 @@ test.describe('Tabellen – Taste „Vollbild“ verdeckt nichts (@OB-092)', () 
   for (const geraet of GERAETE) {
     test(`@OB-092 Zeile „${geraet.name}“ – E2E: Taste steht in der Leiste der Reiter, überdeckt nichts, scrollt mit`, async ({ page }) => {
       await oeffne(page, geraet.breite, geraet.hoehe);
+      await expect(page.getByTestId('tabellen-vollbild'), 'Aber: in „Tabelle“ keine Taste').toHaveCount(0);
       await reiter(page, 'Gesamtplatzierung').click();
       const taste = page.getByTestId('tabellen-vollbild');
       await expect(taste).toBeVisible();
-      await expect(taste).toHaveText('Vollbild');
+      await expect(taste).toHaveAccessibleName('Vollbild');
 
       // nicht schwebend: keine feste Lage
       expect(await taste.evaluate((el) => getComputedStyle(el).position)).not.toBe('fixed');
@@ -95,23 +96,24 @@ test.describe('Tabellen – Taste „Vollbild“ verdeckt nichts (@OB-092)', () 
 
       // nach dem Tippen „Vollbild beenden“, an derselben Stelle
       const vorTippen = (await taste.boundingBox())!;
+      const reiterVorher = await Promise.all(['Tabelle', 'Gesamtplatzierung', 'Endstand'].map(async (n) => (await reiter(page, n).boundingBox())!.x));
       await taste.click();
-      await expect(taste).toHaveText('Vollbild beenden');
+      await expect(taste).toHaveAccessibleName('Vollbild beenden');
+      const reiterNachher = await Promise.all(['Tabelle', 'Gesamtplatzierung', 'Endstand'].map(async (n) => (await reiter(page, n).boundingBox())!.x));
+      reiterNachher.forEach((x, i) => expect(Math.abs(x - reiterVorher[i]), `Reiter ${i} springt beim Tippen`).toBeLessThanOrEqual(1));
+      expect(Math.abs((await taste.boundingBox())!.width - vorTippen.width), 'Taste behält ihre Breite').toBeLessThanOrEqual(1);
       const nachTippen = (await taste.boundingBox())!;
       expect(Math.abs(nachTippen.y - vorTippen.y), 'gleiche Zeile').toBeLessThan(2);
       expect(nachTippen.x + nachTippen.width, 'gleicher rechter Rand').toBeCloseTo(vorTippen.x + vorTippen.width, 0);
       for (const { was, kasten } of await fremdeKaesten(page)) {
         expect(schneiden(nachTippen, kasten), `Taste „Vollbild beenden“ überdeckt ${was}`).toBe(false);
       }
+
+      // Aber: in „Endstand“ (und wieder in „Tabelle“) keine Taste
+      await reiter(page, 'Endstand').click();
+      await expect(taste, 'Aber: in „Endstand“ keine Taste').toHaveCount(0);
+      await reiter(page, 'Tabelle').click();
+      await expect(taste, 'Aber: in „Tabelle“ keine Taste').toHaveCount(0);
     });
   }
-
-  test('@OB-092 Ansichten „Tabelle“ und „Endstand“ – E2E: keine Taste „Vollbild“', async ({ page }) => {
-    await oeffne(page, 1440, 900);
-    await expect(page.getByTestId('tabellen-vollbild')).toHaveCount(0);
-    await reiter(page, 'Gesamtplatzierung').click();
-    await expect(page.getByTestId('tabellen-vollbild')).toHaveCount(1);
-    await reiter(page, 'Endstand').click();
-    await expect(page.getByTestId('tabellen-vollbild')).toHaveCount(0);
-  });
 });

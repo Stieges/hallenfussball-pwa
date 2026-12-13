@@ -40,7 +40,7 @@ describe('@OB-092 Taste „Vollbild“ der Gesamtplatzierung', () => {
     for (const name of ['Tabelle', 'Gesamtplatzierung', 'Endstand'] as const) {
       expect(leiste).toContainElement(screen.getByRole('button', { name }));
     }
-    expect(taste).toHaveTextContent('Vollbild');
+    expect(taste).toHaveAccessibleName('Vollbild');
     expect(getComputedStyle(taste).position).not.toBe('fixed');
     expect(taste.style.minHeight).toBe('var(--touch-target-minimum)');
   });
@@ -50,16 +50,16 @@ describe('@OB-092 Taste „Vollbild“ der Gesamtplatzierung', () => {
     const taste = screen.getByTestId('tabellen-vollbild');
     await userEvent.click(taste);
     expect(screen.getByTestId('tabellen-vollbild')).toBe(taste);
-    expect(taste).toHaveTextContent('Vollbild beenden');
+    expect(taste).toHaveAccessibleName('Vollbild beenden');
     expect(screen.getByTestId('tabellen-reiter-leiste')).toContainElement(taste);
   });
 
   it('Komponente: englisch heißt sie „Fullscreen“ und danach „Exit fullscreen“', async () => {
     await zeige('ranking', 'en');
     const taste = screen.getByTestId('tabellen-vollbild');
-    expect(taste).toHaveTextContent('Fullscreen');
+    expect(taste).toHaveAccessibleName('Fullscreen');
     await userEvent.click(taste);
-    expect(taste).toHaveTextContent('Exit fullscreen');
+    expect(taste).toHaveAccessibleName('Exit fullscreen');
   });
 
   it('Komponente: in „Tabelle“ und „Endstand“ gibt es die Taste nicht, in „Gesamtplatzierung“ schon', async () => {

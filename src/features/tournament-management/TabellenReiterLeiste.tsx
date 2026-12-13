@@ -75,12 +75,22 @@ export const TabellenReiterLeiste: React.FC<TabellenReiterLeisteProps> = ({
     fontWeight: cssVars.fontWeights.semibold,
     cursor: 'pointer',
     whiteSpace: 'nowrap',
+    display: 'inline-grid',
+    justifyItems: 'center',
     transition: 'all 0.2s ease',
   };
 
+  // Feste Breite für beide Beschriftungen: beide stehen in derselben Zelle, die gerade nicht gültige ist unsichtbar. So springen
+  // die Reiter beim Tippen nicht (Review PR #673, N2).
+  const zelle: CSSProperties = { gridArea: '1 / 1' };
+  const unsichtbar: CSSProperties = { ...zelle, visibility: 'hidden' };
+  const label = (text: string, aktiv: boolean) => (
+    <span style={aktiv ? zelle : unsichtbar} aria-hidden={aktiv ? undefined : true}>{text}</span>
+  );
   const taste = showFullscreen ? (
     <button type="button" onClick={onToggleFullscreen} style={fullscreenButton} data-testid="tabellen-vollbild">
-      {isFullscreen ? t('ranking.exitFullscreen') : t('ranking.fullscreen')}
+      {label(t('ranking.fullscreen'), !isFullscreen)}
+      {label(t('ranking.exitFullscreen'), isFullscreen)}
     </button>
   ) : null;
 
