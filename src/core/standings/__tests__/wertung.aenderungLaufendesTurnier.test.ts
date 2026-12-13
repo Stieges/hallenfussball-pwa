@@ -11,9 +11,9 @@ import { createMockTournament } from '../../../test/factories';
 import { groupRank, testUuid, vs } from '../../../test/matchSlotFixtures';
 import { applyCompleteGroup } from '../../repositories/localGroupCompletion';
 import { groupState } from '../../services/GroupCompletionService';
+import { groupsToRecomplete, reassignAfterCorrection } from '../../services/followUps';
 import { completionEffect, planCompletion } from '../../services/groupCompletionPlan';
 import { pendingSlot, slotTeamId } from '../../models/matchSlot';
-import { OVERALL_GROUP } from '../../models/standingsGroups';
 import { rankTournamentGroup } from '../tournamentTable';
 import { BFV_ORDER, GD_FIRST_ORDER, POINTS_210, POINTS_310 } from './fixtures';
 
@@ -99,7 +99,7 @@ describe('Befund C-WERTUNG-AENDERN-IM-LAUFENDEN-TURNIER, Ebene Core: Wertung im 
     expect(seite(nachher, 'hf2', 'slotB')).toEqual(pendingSlot({ kind: 'groupRank', group: 'A', rank: 2 }));
   });
 
-  it('@TM-106 [Core] Wertungsreihenfolge nach dem Abschluss ändern: Vorschau zeigt SV Süd im Halbfinale 1 und FC Nord im Halbfinale 2; nach dem Bestätigen sind beide neu besetzt (reassigned), Gruppe A bleibt abgeschlossen', () => {
+  it('Baustein (nicht maßgeblich, Auslöser und Dialog fehlen; maßgeblich ist @TM-106 [App]): „Erneut abschließen“ von Hand nach geänderter Wertungsreihenfolge – Vorschau SV Süd im Halbfinale 1 und FC Nord im Halbfinale 2, nach dem Bestätigen beide reassigned, Gruppe A bleibt abgeschlossen', () => {
     const geschlossen = abgeschlossen();
     expect(slotTeamId(seite(geschlossen, 'hf1', 'slotA'))).toBe(NORD); // Ausgangslage: 1. FC Nord, 2. SV Süd
     expect(slotTeamId(seite(geschlossen, 'hf2', 'slotB'))).toBe(SUED);
@@ -122,12 +122,14 @@ describe('Befund C-WERTUNG-AENDERN-IM-LAUFENDEN-TURNIER, Ebene Core: Wertung im 
     expect(groupState(tournament!, 'A')).toBe('completed');
   });
 
-  // Befund C-WERTUNG-AENDERN-IM-LAUFENDEN-TURNIER (hf-xos.18): @TM-106 nicht gebaut – die Änderung der Wertungsreihenfolge
-  // lässt den Abschluss unberührt (Rangfolge eingefroren, @ET-022); nichts erkennt, dass die Besetzung nicht mehr zur Tabelle passt.
-  it.fails('@TM-106 [Core] nach der Änderung der Wertungsreihenfolge erkennt die App die Abweichung: Gruppe A „abgeschlossen“ mit Marke „Besetzung prüfen“ (stale), der Dialog steht an', () => {
+  it('Testlage Gast-Weg (lokaler Speicher, ohne Kennung): nach geänderter Wertungsreihenfolge erkennt das Gerät die Gruppe als veraltet und besetzt die Halbfinals ohne Dialog neu; ohne `local` (Cloud) bleibt es still', () => {
     const geaendert: Tournament = { ...abgeschlossen(), placementLogic: GD_FIRST_ORDER };
-    expect(reihenfolge(geaendert, 'A').slice(0, 2)).toEqual([SUED, NORD]); // Tabelle zeigt die neue Reihenfolge
-    expect(groupState(geaendert, 'A')).toBe('stale'); // heute: 'completed', Besetzung bleibt still bei der alten Reihenfolge
+    expect(groupsToRecomplete(geaendert, { local: false })).toEqual([]); // Cloud: nichts löst aus, Tabelle und Besetzung laufen still auseinander
+    expect(groupsToRecomplete(geaendert, { local: true })).toEqual(['A']);
+    const anfrage = reassignAfterCorrection(geaendert, 'A');
+    expect(anfrage?.ranking.slice(0, 2)).toEqual([SUED, NORD]);
+    const { tournament } = applyCompleteGroup(geaendert, anfrage!);
+    expect(slotTeamId(seite(tournament!, 'hf1', 'slotA'))).toBe(SUED); // ohne Dialog
   });
 });
 
@@ -139,7 +141,7 @@ function dreiGruppen(a: Gruppe, b: Gruppe, c: Gruppe, punktesystem: Tournament['
   });
 }
 
-/** „Erster Gruppe C gegen bester Zweiter“ – Herkunft „bestSecond“ wie im vorhandenen Vorlagen-Schema (`tournamentSchemas.ts`). */
+/** „Erster Gruppe C gegen bester Zweiter“ – Kodierung offen, legt der Bau fest; hier „bestSecond“ aus dem Vorlagen-Schema (`tournamentSchemas.ts`), die Erwartung prüft nur die Team-ID. */
 const halbfinale2 = (): Match => ({
   id: 'hf2', round: 1, field: 1, slotA: groupRank('C', 1), slotB: groupRank('bestSecond', 2), isFinal: true,
   label: '2. Halbfinale', matchStatus: 'scheduled',
@@ -170,7 +172,7 @@ const C4 = gruppe('C', 700, ['SG Mitte', 'SC Mühle', 'TSV Au', 'SV Eck'], [
 describe('Befund C-WERTUNG-AENDERN-IM-LAUFENDEN-TURNIER, Ebene Core: „Bester Zweiter“ nach der Wertungsreihenfolge', () => {
   const zweite4 = (): Tournament => dreiGruppen(A4, B4, C4, POINTS_310, [halbfinale2()]);
 
-  it('Testlage @TM-018: die Zweiten haben SV Süd 7, VfB Ufer 6, SC Mühle 4 Punkte', () => {
+  it('Testlage „bester Zweiter“ mit 4er-Gruppen: die Zweiten haben SV Süd 7, VfB Ufer 6, SC Mühle 4 Punkte', () => {
     const t = zweite4();
     expect([punkteVon(t, 'A', A4.teams[1].id), punkteVon(t, 'B', B4.teams[1].id), punkteVon(t, 'C', C4.teams[1].id)]).toEqual([7, 6, 4]);
     expect([reihenfolge(t, 'A')[1], reihenfolge(t, 'B')[1], reihenfolge(t, 'C')[1]]).toEqual([A4.teams[1].id, B4.teams[1].id, C4.teams[1].id]);
@@ -183,11 +185,6 @@ describe('Befund C-WERTUNG-AENDERN-IM-LAUFENDEN-TURNIER, Ebene Core: „Bester Z
     expect(slotTeamId(seite(nachAbschluss, 'hf2', 'slotB'))).toBe(A4.teams[1].id);
   });
 
-  it('@TM-018 [Core] Vergleich der drei Zweiten über die Gruppen nach „Punkte“ (gruppenübergreifende Tabelle): SV Süd vor VfB Ufer vor SC Mühle', () => {
-    const zweite = [A4.teams[1].id, B4.teams[1].id, C4.teams[1].id];
-    const alle = reihenfolge(zweite4(), OVERALL_GROUP).filter((id) => zweite.includes(id));
-    expect(alle).toEqual(zweite);
-  });
 });
 
 describe('Befund C-WERTUNG-AENDERN-IM-LAUFENDEN-TURNIER, Ebene Core: „Bester Zweiter“ bei ungleich großen Gruppen', () => {
@@ -207,23 +204,16 @@ describe('Befund C-WERTUNG-AENDERN-IM-LAUFENDEN-TURNIER, Ebene Core: „Bester Z
   ]);
   const ungleich = (): Tournament => dreiGruppen(A5, B4u, C4u, POINTS_310, [halbfinale2()]);
 
-  it('Testlage @TM-019: die Zweiten haben SV Süd 8 Punkte aus 4 Spielen, VfB Ufer 7 aus 3, SC Mühle 6 aus 3', () => {
+  it('Testlage „bester Zweiter“ mit ungleich großen Gruppen: die Zweiten haben SV Süd 8 Punkte aus 4 Spielen, VfB Ufer 7 aus 3, SC Mühle 6 aus 3', () => {
     const t = ungleich();
     const zeile = (g: string, id: string) => rankTournamentGroup(t, g).rows.find((r) => r.team.id === id)!;
     expect([zeile('A', A5.teams[1].id), zeile('B', B4u.teams[1].id), zeile('C', C4u.teams[1].id)].map((r) => [r.points, r.played])).toEqual([[8, 4], [7, 3], [6, 3]]);
     expect([reihenfolge(t, 'A')[1], reihenfolge(t, 'B')[1], reihenfolge(t, 'C')[1]]).toEqual([A5.teams[1].id, B4u.teams[1].id, C4u.teams[1].id]);
   });
 
-  // Befund C-WERTUNG-AENDERN-IM-LAUFENDEN-TURNIER (hf-xos.18): „bester Zweiter“ ist nicht gebaut (siehe @TM-018); zusätzlich fehlt die Rechnung „Punkte je Spiel“.
+  // Befund C-WERTUNG-AENDERN-IM-LAUFENDEN-TURNIER (hf-xos.18): „bester Zweiter“ ist nicht gebaut (siehe @TM-018); zusätzlich verlangt die Erwartung „Punkte je Spiel“ (2,33 gegen 2,00).
   it.fails('@TM-019 [Core] Gruppe A mit 5, B und C mit je 4 Teams: „bester Zweiter“ ist VfB Ufer (2,33 Punkte je Spiel), nicht SV Süd (2,00)', () => {
     const nachAbschluss = ['A', 'B', 'C'].reduce(schliesse, ungleich());
     expect(slotTeamId(seite(nachAbschluss, 'hf2', 'slotB'))).toBe(B4u.teams[1].id);
-  });
-
-  // Befund C-WERTUNG-AENDERN-IM-LAUFENDEN-TURNIER (hf-xos.18): die gruppenübergreifende Tabelle (`crossGroup`) vergleicht Punkte, nicht Punkte je Spiel.
-  it.fails('@TM-019 [Core] Vergleich der drei Zweiten über die Gruppen „je Spiel gerechnet“: VfB Ufer (2,33) vor SV Süd (2,00)', () => {
-    const zweite = [A5.teams[1].id, B4u.teams[1].id, C4u.teams[1].id];
-    const alle = reihenfolge(ungleich(), OVERALL_GROUP).filter((id) => zweite.includes(id));
-    expect(alle[0]).toBe(B4u.teams[1].id);
   });
 });

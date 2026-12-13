@@ -9,7 +9,7 @@
  */
 import { describe, it, expect, vi } from 'vitest';
 import { useState } from 'react';
-import { screen, fireEvent } from '@testing-library/react';
+import { screen, fireEvent, within } from '@testing-library/react';
 import { ToastProvider } from '../../../components/ui/Toast/ToastContext';
 import { renderInRouter, oeffneAlleAbschnitte } from '../../../__tests__/helpers/b03PlatzhalterHarness';
 import { Step2_ModeAndSystem } from '../Step2_ModeAndSystem';
@@ -20,7 +20,7 @@ import { BFV_ORDER, POINTS_310 } from '../../../core/standings/__tests__/fixture
 import type { Match, Team, Tournament } from '../../../types/tournament';
 
 vi.mock('../../auth/hooks/useAuth', () => ({
-  useAuth: () => ({ isAuthenticated: true, user: { id: 'user-1' } }),
+  useAuth: () => ({ isAuthenticated: true, user: { id: 'user-1', name: 'Olli' } }),
 }));
 
 const NORD = testUuid(200);
@@ -75,33 +75,55 @@ const waehlePunkteschema210 = (): void => {
   fireEvent.click(screen.getByText('2-1-0'));
 };
 
+/** Auslöser @TM-106: „Tordifferenz“ (dritter Eintrag) rückt vor den direkten Vergleich. Nur diese Hilfe kennt den Auslöser. */
+const aendereWertungsreihenfolge = (stand: { formData: Partial<Tournament> }): void => {
+  fireEvent.click(screen.getAllByLabelText(/Nach oben verschieben|placementLogic\.moveUp/)[2]);
+  expect(stand.formData.placementLogic?.map((c) => c.id)).toEqual(['points', 'goalDifference', 'directComparison', 'goalsFor']);
+};
+
+/** Bestätigen des Dialogs mit den Folgen; nur diese Hilfe kennt die Bedienung. */
+const bestaetigeFolgen = (dialog: HTMLElement): void => {
+  fireEvent.click(within(dialog).getByRole('button', { name: /bestätigen|übernehmen|confirm/i }));
+};
+
 describe('Befund C-WERTUNG-AENDERN-IM-LAUFENDEN-TURNIER, Ebene App: Wertung im laufenden Turnier ändern (Assistent Schritt 2)', () => {
-  it('@TM-107 [App] vor dem ersten Gruppenabschluss: Punkteschema auf 2/1/0 ändern übernimmt den Wert, es erscheint kein Dialog mit Folgen für die Finalrunde', () => {
+  it('@TM-107 [App] vor dem ersten Gruppenabschluss: Punkteschema auf 2/1/0 ändern übernimmt den Wert, es erscheint (auch nach einem Tick) kein Dialog mit Folgen für die Finalrunde', async () => {
     const stand = zeige(laufendes(false));
     waehlePunkteschema210();
     expect(stand.formData.pointSystem).toEqual({ win: 2, draw: 1, loss: 0 });
-    expect(screen.queryByRole('dialog')).toBeNull();
+    await expect(screen.findByRole('dialog', {}, { timeout: 300 })).rejects.toThrow();
   });
 
   // Befund C-WERTUNG-AENDERN-IM-LAUFENDEN-TURNIER (hf-xos.18): @TM-106 nicht gebaut – die Änderung der Wertungsreihenfolge
   // bei abgeschlossener Gruppe öffnet keinen Dialog; Schritt 2 kennt die Gruppenabschlüsse nicht.
-  it.fails('@TM-106 [App] Gruppe A abgeschlossen (1. FC Nord, 2. SV Süd): „Tordifferenz“ vor den direkten Vergleich setzen → Dialog zeigt vor dem Bestätigen SV Süd statt FC Nord im Halbfinale 1 und FC Nord statt SV Süd im Halbfinale 2', () => {
-    zeige(laufendes(true));
-    const hoch = screen.getAllByLabelText(/Nach oben verschieben|placementLogic\.moveUp/);
-    fireEvent.click(hoch[2]); // dritter Eintrag (Tordifferenz) rückt vor den direkten Vergleich
-    const dialog = screen.getByRole('dialog');
-    expect(dialog).toHaveTextContent('SV Süd');
-    expect(dialog).toHaveTextContent('FC Nord');
-    expect(dialog).toHaveTextContent('1. Halbfinale');
-    expect(dialog).toHaveTextContent('2. Halbfinale');
+  it.fails('@TM-106 [App] Gruppe A abgeschlossen (1. FC Nord, 2. SV Süd), „Tordifferenz“ vor den direkten Vergleich: Dialog zeigt SV Süd statt FC Nord im Halbfinale 1 und FC Nord statt SV Süd im Halbfinale 2; nach dem Bestätigen beide neu besetzt und markiert, Gruppe A bleibt abgeschlossen', async () => {
+    const stand = zeige(laufendes(true));
+    aendereWertungsreihenfolge(stand);
+    const dialog = await screen.findByRole('dialog');
+    const zeileOf = (halbfinale: string): HTMLElement => {
+      const zeile = within(dialog).getByText(new RegExp(halbfinale)).closest('li, tr, [role="row"], [role="listitem"]');
+      expect(zeile).not.toBeNull();
+      return zeile as HTMLElement;
+    };
+    expect(zeileOf('1\\. Halbfinale').textContent).toMatch(/SV Süd.*FC Nord/); // neu vor bisher
+    expect(zeileOf('2\\. Halbfinale').textContent).toMatch(/FC Nord.*SV Süd/);
+    bestaetigeFolgen(dialog);
+    const seiteOf = (id: string, side: 'slotA' | 'slotB') => stand.formData.matches?.find((m) => m.id === id)?.[side];
+    expect(seiteOf('hf1', 'slotA')).toMatchObject({ kind: 'team', teamId: SUED });
+    expect(seiteOf('hf2', 'slotB')).toMatchObject({ kind: 'team', teamId: NORD });
+    expect(screen.getAllByText(/neu besetzt/i).length).toBeGreaterThanOrEqual(2); // beide Seiten sichtbar markiert
+    expect(stand.formData.groupCompletions?.some((c) => c.groupId === 'A' && c.reopenedAt === undefined)).toBe(true); // Gruppe A bleibt abgeschlossen
   });
 
-  // Befund C-WERTUNG-AENDERN-IM-LAUFENDEN-TURNIER (hf-xos.18): @W2A-006 Verlauf nicht gebaut – eine Regeländerung hinterlässt
-  // keinen Eintrag mit Zeit und Person (das einzige Verlaufsmodell ist `Tournament.decisionLog`, Einträge nur für Gleichstand und Besetzung).
-  it.fails('@W2A-006 [App] laufendes Turnier, Punkteschema 3/1/0 → 2/1/0: die Änderung steht mit Zeit und Person im Verlauf', () => {
-    const stand = zeige(laufendes(false));
+  // Befund C-WERTUNG-AENDERN-IM-LAUFENDEN-TURNIER (hf-xos.18): @W2A-006 Verlauf nicht gebaut – kein Verlauf für Regeländerungen
+  // (`BracketLogKind` kennt nur Gleichstand und Besetzung, es gibt keine Anzeige). Der Test prüft nur Sichtbares nach der Änderung;
+  // wo der Verlauf sitzt (Server, Anzeige), entscheidet der Bau, dann ist der Zugriff in diesem Test umzuhängen, nicht abzuschwächen.
+  it.fails('@W2A-006 [App] laufendes Turnier, Punkteschema 3/1/0 → 2/1/0: der sichtbare Verlauf zeigt den Eintrag „3/1/0 → 2/1/0“ mit Zeit und Person', async () => {
+    zeige(laufendes(false));
     waehlePunkteschema210();
-    expect(stand.formData.pointSystem).toEqual({ win: 2, draw: 1, loss: 0 });
-    expect(stand.formData.decisionLog).toEqual([expect.objectContaining({ at: expect.any(String), actorName: expect.any(String) })]);
+    const eintrag = (await screen.findByRole('list', { name: /Verlauf/i })).querySelector('li');
+    expect(eintrag?.textContent).toMatch(/3\/1\/0\s*(→|->)\s*2\/1\/0/);
+    expect(eintrag?.querySelector('time')).not.toBeNull(); // Zeit
+    expect(eintrag?.textContent).toContain('Olli'); // Person (angemeldete Leitung im Test)
   });
 });
