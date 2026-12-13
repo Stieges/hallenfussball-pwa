@@ -41,7 +41,7 @@ function nachSiegHeim(tournament: ReturnType<typeof turnier>) {
 }
 
 describe('@TM-155 Rückfall schreibt keine vom Server geleerte Seite zurück', () => {
-  it('@TM-155 Zeile 1 [App]: Gerät hat Heim automatisch (veraltet), löst nur Gast auf → gesendet wird nur die Gastseite', () => {
+  it('@TM-155 [App]: Gerät hat Heim automatisch (veraltet), löst nur Gast auf → gesendet wird nur die Gastseite', () => {
     const updates = nachSiegHeim(turnier(teamSlot(FC_NORD, SIEGER_HF2), pendingSlot(SIEGER_HF1)));
     const finale = updates.find((update) => update.id === FINALE_ID);
     expect(finale).toBeDefined();
@@ -49,20 +49,20 @@ describe('@TM-155 Rückfall schreibt keine vom Server geleerte Seite zurück', (
     expect('slotA' in (finale ?? {})).toBe(false);
   });
 
-  it('@TM-155 Gegenbeispiel [App]: beide Seiten im selben Lauf neu aufgelöst → beide werden gesendet', () => {
+  it('Zusatz (ohne Kennung) [App]: beide Seiten im selben Lauf neu aufgelöst → beide werden gesendet', () => {
     const updates = nachSiegHeim(turnier(pendingSlot(SIEGER_HF1), pendingSlot({ ...SIEGER_HF1, role: 'loser' })));
     const finale = updates.find((update) => update.id === FINALE_ID);
     expect(finale?.slotA && slotTeamId(finale.slotA)).toBe(HEIM);
     expect(finale?.slotB && slotTeamId(finale.slotB)).toBe(GAST);
   });
 
-  it('@TM-155 Gegenbeispiel [App]: von Hand besetzte andere Seite wird ebenfalls nicht mitgeschickt', () => {
+  it('@TM-156 Zeile 3 [App]: von Hand besetzte andere Seite wird ebenfalls nicht mitgeschickt', () => {
     const updates = nachSiegHeim(turnier(teamSlot(SV_SUED), pendingSlot(SIEGER_HF1)));
     const finale = updates.find((update) => update.id === FINALE_ID);
     expect('slotA' in (finale ?? {})).toBe(false);
   });
 
-  it('@TM-155 Zeile 1 [App]: lokaler Stand übernimmt das Teil-Update und lässt die andere Seite unverändert', () => {
+  it('Zusatz (ohne Kennung) [App]: lokaler Stand übernimmt das Teil-Update und lässt die andere Seite unverändert', () => {
     const tournament = turnier(teamSlot(FC_NORD, SIEGER_HF2), pendingSlot(SIEGER_HF1));
     const angewendet = applySlotUpdates(tournament, nachSiegHeim(tournament));
     const finale = angewendet.matches.find((match) => match.id === FINALE_ID);
