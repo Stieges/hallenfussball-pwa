@@ -105,11 +105,22 @@ export function useGroupCompletion(tournament: Tournament): GroupCompletionApi {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canManage, online, tournament, failuresVersion]);
 
-  const reload = useCallback(() => { onChanged?.(); }, [onChanged]);
+  const reload = useCallback(() => { void onChanged?.(); }, [onChanged]);
+  /**
+   * @ET-060: nach einem angenommenen Abschluss bleibt der Dialog „beschäftigt“ stehen, bis die Tabelle den neuen Stand rechnet.
+   * Der Server hat gespeichert, das Nachladen ist nur noch Anzeige; scheitert es, geht der Ablauf trotzdem weiter.
+   */
+  const reloadAndWait = useCallback(async (): Promise<void> => {
+    try {
+      await onChanged?.();
+    } catch {
+      // gespeichert ist gespeichert
+    }
+  }, [onChanged]);
 
-  const handleResult = useCallback((groupId: string, plan: ReadyPlan, result: CompleteGroupResult, knownLogId: number): void => {
+  const handleResult = useCallback(async (groupId: string, plan: ReadyPlan, result: CompleteGroupResult, knownLogId: number): Promise<void> => {
     if (result.status === 'ok') {
-      reload();
+      await reloadAndWait();
       setFlow(result.alreadyCompleted ? { step: 'notice', groupId, kind: 'already', knownLogId } : IDLE);
       return;
     }
@@ -134,7 +145,7 @@ export function useGroupCompletion(tournament: Tournament): GroupCompletionApi {
       return;
     }
     setFlow({ step: 'confirm', groupId, plan, busy: false, error: 'UNKNOWN' });
-  }, [reload]);
+  }, [reload, reloadAndWait]);
 
   const submit = useCallback(async (groupId: string, plan: ReadyPlan): Promise<void> => {
     setFlow({ step: 'confirm', groupId, plan, busy: true, error: null });
@@ -143,7 +154,7 @@ export function useGroupCompletion(tournament: Tournament): GroupCompletionApi {
       if (tournamentRepository.completeGroup === undefined) {
         throw new Error('Repository kann Gruppen nicht abschließen');
       }
-      handleResult(groupId, plan, await tournamentRepository.completeGroup(tournament.id, plan.request), knownLogId);
+      await handleResult(groupId, plan, await tournamentRepository.completeGroup(tournament.id, plan.request), knownLogId);
     } catch (error) {
       setFlow({ step: 'confirm', groupId, plan, busy: false, error: errorOf(error) });
     }

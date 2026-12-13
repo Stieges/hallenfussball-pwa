@@ -25,6 +25,15 @@ export interface UseTieDraftOptions {
   onClose: () => void;
 }
 
+/** Wartet auf das Nachladen; scheitert es, gilt der gespeicherte Stand trotzdem (der nächste Takt holt ihn). */
+const settle = async (reload: () => void | Promise<void>): Promise<void> => {
+  try {
+    await reload();
+  } catch {
+    // gespeichert ist gespeichert
+  }
+};
+
 const parseCount = (value: string): number | null => (value.trim() === '' ? null : Number(value));
 
 export function useTieDraft({ tournament, block, mode, onDraft, onClose }: UseTieDraftOptions) {
@@ -111,10 +120,10 @@ export function useTieDraft({ tournament, block, mode, onDraft, onClose }: UseTi
     try {
       const result = await tie.service.decide(tournament.id, draft);
       if (result.ok) {
-        tie.onChanged();
+        await settle(tie.onChanged); // @ET-060: der Dialog schließt erst, wenn die Tabelle den neuen Stand zeigt
         onClose();
       } else if (result.code === 'ALREADY_DECIDED') {
-        tie.onChanged();
+        void tie.onChanged();
         setSeenBy(result.by);
         setStep('seen');
       } else {
