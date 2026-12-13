@@ -14,6 +14,7 @@ on:
       - 'supabase/migrations/**'
       - 'supabase/rollbacks/20261204_001_fortsetzen_nach_folgespiel_rollback.sql'
       - 'supabase/rollbacks/20261212_001_golden_goal_fortsetzen_rollback.sql'
+      - 'supabase/rollbacks/20261213_001_fortsetzen_weichen_rollback.sql'
       - 'scripts/fortsetzen-spaet-check.sh'
       - 'scripts/lib/migrations-since-baseline.sh'
       - 'scripts/db_privilege_assertions.sql'
@@ -25,6 +26,7 @@ on:
       - 'supabase/migrations/**'
       - 'supabase/rollbacks/20261204_001_fortsetzen_nach_folgespiel_rollback.sql'
       - 'supabase/rollbacks/20261212_001_golden_goal_fortsetzen_rollback.sql'
+      - 'supabase/rollbacks/20261213_001_fortsetzen_weichen_rollback.sql'
       - 'scripts/fortsetzen-spaet-check.sh'
       - 'scripts/lib/migrations-since-baseline.sh'
       - 'scripts/db_privilege_assertions.sql'
@@ -56,3 +58,9 @@ jobs:
 
       - name: Gegenprobe Golden Goal (ohne 20261212_001 muessen die Pruefungen N14 bis N20 ROT sein, @SL-279)
         run: bash scripts/fortsetzen-spaet-check.sh --without-golden-goal
+
+      - name: Gegenprobe Weichen (ohne 20261213_001 muessen die V-Pruefungen ROT sein, @SL-266, @SL-267)
+        run: bash scripts/fortsetzen-spaet-check.sh --without-weichen
+
+      - name: Gegenprobe Weichen B (jede der Mutationen W1-W9 muss mindestens eine Pruefung ROT machen)
+        run: bash scripts/fortsetzen-spaet-check.sh --gegenprobe-weichen

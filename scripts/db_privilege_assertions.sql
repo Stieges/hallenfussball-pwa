@@ -2055,4 +2055,20 @@ SELECT 'golden-goal-fortsetzen-engine',
                         AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
                         AND NOT has_function_privilege('anon', p.oid, 'EXECUTE')
                    FROM pg_proc p WHERE p.oid = to_regprocedure('public.append_match_events(uuid,jsonb,integer,uuid)')), false)
+-- Fortsetzen PR-9 Teil A (20261213_001_fortsetzen_weichen.sql, @SL-266, @SL-267): public.append_match_events legt ein Fortsetzen zur Klaerung (AFTER_END), wenn das K.-o.-Folgespiel
+-- schon angepfiffen ist (FOLLOW_UP_STARTED) oder die Turnierleitung das Ergebnis korrigiert hat (CORRECTED_AFTER_END), und lehnt ein zweites Fortsetzen ab (ALREADY_CONTINUED); bleibt
+-- SECURITY DEFINER mit festem search_path, EXECUTE fuer authenticated, nicht fuer anon und PUBLIC. Vor dem Einspielen: "f" (vom Drift-Check bis dahin ausgelassen). Nach dem Einspielen muss
+-- md5(prosrc) live der Pruefsumme in 20261213_001 (Fail-fast) entsprechen.
+UNION ALL
+SELECT 'fortsetzen-weichen-append',
+       coalesce((SELECT position('20261213_001' IN p.prosrc) > 0
+                        AND position('v_reopen_ko_follow_id' IN p.prosrc) > 0
+                        AND position('ALREADY_CONTINUED' IN p.prosrc) > 0
+                        AND position('CORRECTED_AFTER_END' IN p.prosrc) > 0
+                        AND p.prosecdef
+                        AND p.proconfig @> ARRAY['search_path=public, pg_temp']
+                        AND NOT EXISTS (SELECT 1 FROM aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a WHERE a.grantee = 0)
+                        AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
+                        AND NOT has_function_privilege('anon', p.oid, 'EXECUTE')
+                   FROM pg_proc p WHERE p.oid = to_regprocedure('public.append_match_events(uuid,jsonb,integer,uuid)')), false)
 ;

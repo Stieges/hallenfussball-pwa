@@ -45,6 +45,9 @@
 #   bash scripts/fortsetzen-spaet-check.sh --print-rueckweg     gibt den Rueckweg aus, ohne Container
 #   bash scripts/fortsetzen-spaet-check.sh --without-golden-goal Gegenprobe @SL-279: ohne 20261212_001 muessen die N-Pruefungen N14 bis N19 (Golden Goal) rot sein
 #   bash scripts/fortsetzen-spaet-check.sh --nur-golden-goal    nur die Pruefungen N14 bis N21 (@SL-279) nach allen Migrationen (schneller Lauf beim Bauen)
+#   bash scripts/fortsetzen-spaet-check.sh --nur-weichen         nur die Pruefungen der Kategorie V (Weichen, 20261213_001) nach allen Migrationen (schneller Lauf beim Bauen)
+#   bash scripts/fortsetzen-spaet-check.sh --without-weichen     Gegenprobe PR-9 Teil A: ohne 20261213_001 muessen die V-Pruefungen rot sein
+#   bash scripts/fortsetzen-spaet-check.sh --gegenprobe-weichen  je Lauf eine Mutation von 20261213_001 (W1 bis W6); Exit 0 NUR, wenn JEDE Mutation mindestens eine Pruefung rot faerbt
 #   bash scripts/fortsetzen-spaet-check.sh --without-frist      Gegenprobe PR-5: ohne 20261210_001 (Frist 30 s, Abpfiff von Hand) muessen die
 #                                                               N-Pruefungen (Server) rot sein; im normalen Lauf laufen sie nach allen
 #                                                               spaeteren Migrationen und muessen gruen sein
@@ -62,8 +65,11 @@ case "${1:-}" in
   --print-rueckweg) MODE="print-rueckweg" ;;
   --without-frist) MODE="without-frist" ;;
   --without-golden-goal) MODE="without-golden-goal" ;;
+  --nur-weichen) MODE="nur-weichen" ;;
+  --without-weichen) MODE="without-weichen" ;;
+  --gegenprobe-weichen) MODE="gegenprobe-weichen" ;;
   --nur-golden-goal) MODE="nur-golden-goal" ;;
-  *) echo "::error::Unbekannte Option: $1 (erlaubt: --without-migration, --gegenprobe, --print-rueckweg, --without-frist, --without-golden-goal, --nur-golden-goal)" >&2; exit 2 ;;
+  *) echo "::error::Unbekannte Option: $1 (erlaubt: --without-migration, --gegenprobe, --print-rueckweg, --without-frist, --without-golden-goal, --nur-golden-goal, --nur-weichen, --without-weichen, --gegenprobe-weichen)" >&2; exit 2 ;;
 esac
 
 POSTGRES_IMAGE="supabase/postgres:17.6.1.063" # wie klaerungsliste-check.sh
@@ -86,6 +92,12 @@ MD5_NEU="abd514dc4f21b78f9abd912d880cdd25"
 FRIST_NAME="20261210_001_fortsetzen_frist_handabpfiff.sql" # PR-5: laeuft NACH allen anderen Proben, Kategorie N
 GG_NAME="20261212_001_golden_goal_fortsetzen.sql" # @SL-279 Golden Goal fortsetzen: Kategorie N (N14 bis N21), Rueckweg Kategorie X
 GG_ROLLBACK="$REPO_ROOT/supabase/rollbacks/20261212_001_golden_goal_fortsetzen_rollback.sql"
+GG_FILE="$MIGRATIONS_DIR/$GG_NAME"
+WEICHEN_NAME="20261213_001_fortsetzen_weichen.sql" # PR-9 Teil A (@SL-266, @SL-267): Kategorie V, laeuft NACH allen anderen Proben (Fail-fast verlangt die Fassung 20261212_001)
+WEICHEN_FILE="$MIGRATIONS_DIR/$WEICHEN_NAME"
+WEICHEN_ROLLBACK="$REPO_ROOT/supabase/rollbacks/20261213_001_fortsetzen_weichen_rollback.sql"
+MD5_GG_APPEND="569491e1c4c7e962c6ec6e5b845cd8b9"
+MD5_WEICHEN="ee645f6c3e2c8cbabdac7f9f39482580"
 
 # fn_block <Datei> <Funktionsanfang> -- die Funktion woertlich (CREATE OR REPLACE ... bis zur Zeile "$$;").
 fn_block() { awk -v pat="$2" 'index($0, pat) == 1 {f = 1} f {print} f && $0 == "$$;" {exit}' "$1"; }
@@ -130,6 +142,8 @@ while IFS= read -r line; do
     SEEN_TARGET=1
   elif [[ "$SEEN_TARGET" -eq 0 ]]; then
     BEFORE+=("$line")
+  elif [[ "$(basename "$line")" == "$WEICHEN_NAME" ]]; then
+    : # 20261213_001 (Weichen) setzt die Fassung 20261212_001 voraus und wird erst nach allen anderen Proben eingespielt (Kategorie V)
   else
     AFTER+=("$line")
   fi
@@ -173,9 +187,9 @@ counts() { python3 "$REPO_ROOT/scripts/db_catalog_counts.py" /dev/stdin <<<"$1";
 count_of() { python3 -c "import json,sys; print(json.load(sys.stdin)['$2'])" <<<"$1"; }
 apply_target() { psql_stdin < "${1:-$TARGET_FILE}"; }
 
-CATS=(P F A G S W X N)
-DEVS=(0 0 0 0 0 0 0 0)
-OKS=(0 0 0 0 0 0 0 0)
+CATS=(P F A G S W X N V)
+DEVS=(0 0 0 0 0 0 0 0 0)
+OKS=(0 0 0 0 0 0 0 0 0)
 FAILED=""
 cat_index() {
   local i
@@ -192,9 +206,20 @@ check() { # check <Kategorie> <Name> <erwartet> <erhalten>
     FAILED="$FAILED"$'\n'"[$1] $2"
   fi
 }
+# Bekannter Befund (wie it.fails): gruen, solange das Soll NICHT erreicht ist; wird das Soll erreicht, faerbt sich die Pruefung rot (dann `check` benutzen).
+check_befund() { # check_befund <Kategorie> <Name> <Soll> <erhalten>
+  local i
+  i="$(cat_index "$1")"
+  if [[ "$3" != "$4" ]]; then
+    OKS[i]=$((OKS[i] + 1)); echo "OK          [$1] $2 (bekannter Befund, Soll noch nicht erreicht: $4)"
+  else
+    DEVS[i]=$((DEVS[i] + 1)); echo "ABWEICHUNG  [$1] $2 (Befund behoben? dann in check umwandeln)"
+    FAILED="$FAILED"$'\n'"[$1] $2"
+  fi
+}
 total_dev() { local s=0 d; for d in "${DEVS[@]}"; do s=$((s + d)); done; echo "$s"; }
 dev_of() { echo "${DEVS[$(cat_index "$1")]}"; }
-reset_counts() { DEVS=(0 0 0 0 0 0 0 0); OKS=(0 0 0 0 0 0 0 0); FAILED=""; }
+reset_counts() { DEVS=(0 0 0 0 0 0 0 0 0); OKS=(0 0 0 0 0 0 0 0 0); FAILED=""; }
 summary() {
   local i line=""
   for i in "${!CATS[@]}"; do line="$line ${CATS[$i]} ${OKS[$i]}/$((OKS[i] + DEVS[i]))"; done
@@ -939,6 +964,178 @@ run_gg_probes() {
     "accepted|finished|0:1|SVSued|FCNord|4" "$(results "$out")|$(state_of "$out")|$(finale)"
 }
 
+# F5/F6: Fail-fast von 20261213_001 (erstes DO $$ ... $$; der Datei), zurueckgerollt
+run_weichen_failfast() { # run_weichen_failfast <Datei>
+  local ff
+  ff="$(awk '/^DO \$\$/{f=1} f{print} f && /^\$\$;/{exit}' "$1")"
+  check F "F5 20261213_001: fremde Fassung von append_match_events (ein Leerzeichen anders als 20261212_001) -> Abbruch 'unbekannte Fassung'" "1" \
+    "$(q "BEGIN; $(fn_block "$GG_FILE" "$APPEND_HEAD" | sed 's/^  v_now := clock_timestamp();/  v_now :=  clock_timestamp();/')
+$ff
+ROLLBACK;" | grep -c 'append_match_events hat eine unbekannte Fassung')"
+  check F "F6 20261213_001: ohne match_engine.review_store -> Abbruch 'Voraussetzungen fehlen'" "1" \
+    "$(q "BEGIN; DROP FUNCTION match_engine.review_store(public.matches, jsonb, uuid, uuid, text, jsonb, bigint) CASCADE;
+$ff
+ROLLBACK;" | grep -c 'Voraussetzungen fehlen')"
+}
+
+# ---------------------------------------------------------------------------------------------------------
+# V: Weichen beim Fortsetzen (20261213_001, PR-9 Teil A): @SL-266, @AP-015 Z. 12, @SL-267 Z. 1 bis 3 (Z. 4 = bekannter Befund)
+# ---------------------------------------------------------------------------------------------------------
+# Halbfinale <name> (Spiel 11, mit Ablauf beendet 2:1, Abpfiff vor 20 s) auf <feld>; dazu das Finale <name>-fin (Spiel 15) auf Feld <feld>+100 mit beiden Teams und der
+# Herkunft „Sieger/Verlierer von <name>“ (origin_a/origin_b, matchResult). Gibt die Geraetezeit des Abpfiffs aus.
+ko_semi() { # ko_semi <name> <feld>
+  local end
+  end="$(end_match "$1" "$2" 20)"
+  q "INSERT INTO public.matches (id, tournament_id, round, field, team_a_id, team_b_id, match_number, scheduled_start, phase, is_final, origin_a, origin_b)
+     VALUES ('$(M "$1-fin")', '$T_CUP', 2, $(( $2 + 100 )), '$TN', '$TS', 15, '16:00', 'final', true,
+             jsonb_build_object('kind', 'matchResult', 'matchId', '$(M "$1")', 'role', 'winner'),
+             jsonb_build_object('kind', 'matchResult', 'matchId', '$(M "$1")', 'role', 'loser'));" | grep -i "error" >&2
+  echo "$end"
+}
+# Finale <name>-fin anpfeifen (Tom); der Anpfiff trifft vor 60 Sekunden bei der Datenbank ein.
+fin_start() { # fin_start <name>
+  send "$U_TOM" "$D_TOM" "$(M "$1-fin")" "$(evj MATCH_START "$(E "$1-fin-start")" "$(now_ms)" null)" >/dev/null
+  q "UPDATE public.matches SET actual_start = clock_timestamp() - interval '60 seconds' WHERE id = '$(M "$1-fin")';" >/dev/null
+}
+# Finale <name>-fin anpfeifen und von selbst beenden lassen (Ablauf).
+fin_start_end() { # fin_start_end <name>
+  local now
+  now="$(now_ms)"
+  send "$U_TOM" "$D_TOM" "$(M "$1-fin")" "$(evj MATCH_START "$(E "$1-fin-start")" "$(( now - 700000 ))" null)" \
+    "$(evj GOAL "$(E "$1-fin-tor")" "$(( now - 640000 ))" 60000 "$TN")" \
+    "$(evj MATCH_END "$(E "$1-fin-ende")" "$(( now - 100000 ))" 600000)" >/dev/null
+}
+# Korrektur der Turnierleitung (Olli) auf <tore-a>:<tore-b> fuer Spiel <name> (Stand zuletzt durch das dritte Tor von end_match, @SL-267 Z. 3)
+correct() { # correct <name> <tore-a> <tore-b> [ID-Zusatz]
+  local payload
+  payload="$(jq -cn --arg a "$TN" --arg b "$TS" --arg base "$(E "$1-tor3")" --argjson sa "$2" --argjson sb "$3" '{scores: {($a): $sa, ($b): $sb}, reason: "Torwart", basedOn: $base}')"
+  send "$U_OLLI" "$D_OLLI" "$(M "$1")" "$(evp CORRECTION "$(E "$1-korrektur${4:-}")" "$(now_ms)" null "$payload")"
+}
+olli_reopen() { # olli_reopen <name> <Feld> -- Olli uebernimmt das Feld und oeffnet (Turnierleitung, ohne Frist)
+  local take
+  take="$(q "SELECT harness.take('$U_OLLI', $2, '$D_OLLI');")"
+  echo "$take|$(results "$(send "$U_OLLI" "$D_OLLI" "$(M "$1")" "$(evj REOPEN "$(E "$1-olli-oeffnet")" "$(now_ms)" 560000)")")"
+}
+run_weichen_probes() {
+  local end out r
+  # --- @SL-266 Z. 1: Halbfinale 11, Folgespiel 15 des Siegers laeuft seit 1 Minute auf einem anderen Feld ------------------------
+  end="$(ko_semi v1 201)"
+  fin_start v1
+  out="$(reopen "$U_TOM" "$D_TOM" v1 "$end")"
+  check V "V1 [Server] @SL-266 Z. 1 Folgespiel 15 laeuft auf Feld 2: das Fortsetzen oeffnet nicht (Antwort review AFTER_END), Spiel 11 bleibt beendet 2:1" "review:AFTER_END|finished|2:1" \
+    "$(results "$out")|$(state_of "$out")"
+  check V "V1 [Server] @ZM-180 Spielzeile, Monitor und Zuschauer-Seite zeigen Spiel 11 weiter „beendet“ 2:1; Finale 15 laeuft" "2:1|finished|finished|2:1|finished|2:1|running" \
+    "$(row "$(M v1)")|$(q "SELECT harness.monitor('$(M v1)');")|$(q "SELECT harness.viewer('$(M v1)');")|$(q "SELECT match_status FROM public.matches WHERE id = '$(M v1-fin)';")"
+  check V "V1 [Server] @SL-266 Z. 1 Grund und Zusatz: AFTER_END, REOPEN, FOLLOW_UP_STARTED; das Folgespiel und sein Feld stehen im Eintrag" "AFTER_END:REOPEN:FOLLOW_UP_STARTED|t" \
+    "$(reviews_of "$(M v1)")|$(q "SELECT (detail ->> 'followMatchId') = '$(M v1-fin)' AND (detail ->> 'followField')::integer = 301 FROM public.match_reviews WHERE event_id = '$(E v1-fortsetzen)';")"
+  check V "V1 [Server] @SL-266 Z. 1 die Turnierleitung (Olli) findet das Fortsetzen von Tom in der Klaerungsliste, offen" "review:AFTER_END:REOPEN:Tom:offen" "$(list_for "$U_OLLI" "$(E v1-fortsetzen)")"
+  out="$(correct v1 2 2)"
+  check V "V1 [Server] @SL-266 Z. 1 „Korrigieren“ bleibt erreichbar: Olli korrigiert Spiel 11 auf 2:2, angenommen, beendet" "accepted|finished|2:2" "$(results "$out")|$(state_of "$out")"
+
+  # --- @SL-266 Z. 2: Folgespiel 15 ist angepfiffen und schon beendet ------------------------------------------------------------
+  end="$(ko_semi v2 202)"
+  fin_start_end v2
+  out="$(reopen "$U_TOM" "$D_TOM" v2 "$end")"
+  check V "V2 [Server] @SL-266 Z. 2 Folgespiel 15 angepfiffen und beendet: das Fortsetzen oeffnet nicht (review AFTER_END, FOLLOW_UP_STARTED), Spiel 11 bleibt beendet 2:1" \
+    "review:AFTER_END|finished|2:1|AFTER_END:REOPEN:FOLLOW_UP_STARTED|finished" \
+    "$(results "$out")|$(state_of "$out")|$(reviews_of "$(M v2)")|$(q "SELECT match_status FROM public.matches WHERE id = '$(M v2-fin)';")"
+  out="$(correct v2 2 2)"
+  check V "V2 [Server] @SL-266 Z. 2 „Korrigieren“ bleibt erreichbar (angenommen, 2:2)" "accepted|finished|2:2" "$(results "$out")|$(state_of "$out")"
+
+  # --- @SL-266 Z. 3 (teilweise: „Weiterruecken zurueckgedreht“ ist PR-11): Folgespiel 15 noch nicht angepfiffen -------------------
+  end="$(ko_semi v3 203)"
+  out="$(reopen "$U_TOM" "$D_TOM" v3 "$end")"
+  check V "V3 [Server] @SL-266 Z. 3 (nur „Fortsetzen wird angeboten“) Folgespiel 15 noch nicht angepfiffen: das Fortsetzen oeffnet, Spiel 11 laeuft 2:1, kein Klaerungseintrag" "accepted|running|2:1|" \
+    "$(results "$out")|$(state_of "$out")|$(reviews_of "$(M v3)")"
+
+  # --- @SL-266 Z. 4: Gruppenspiel, auf Feld 2 laeuft ein anderes Spiel 14 ----------------------------------------------------------
+  end="$(end_match v4 204 20)"
+  start_next v4-andere 304 14 >/dev/null
+  out="$(reopen "$U_TOM" "$D_TOM" v4 "$end")"
+  check V "V4 [Server] @SL-266 Z. 4 Gruppenspiel 11, auf Feld 2 laeuft Spiel 14: das Fortsetzen oeffnet (nur das Folgespiel des Siegers sperrt), Spiel 11 laeuft 2:1" "accepted|running|2:1|" \
+    "$(results "$out")|$(state_of "$out")|$(reviews_of "$(M v4)")"
+
+  # --- @AP-015 Z. 12: Halbfinale, Folgespiel des Siegers auf anderem Feld angepfiffen, Olli -----------------------------------------
+  ko_semi v5 205 >/dev/null
+  fin_start v5
+  r="$(olli_reopen v5 205)"
+  check V "V5 [Server] @AP-015 Z. 12 K.-o.-Halbfinale, Folgespiel auf anderem Feld angepfiffen, Olli (Turnierleitung) will fortsetzen: oeffnet nicht (review AFTER_END, FOLLOW_UP_STARTED), beendet 2:1" \
+    "taken|review:AFTER_END|2:1|finished|AFTER_END:REOPEN:FOLLOW_UP_STARTED|review:AFTER_END:REOPEN:Olli:offen" \
+    "$r|$(row "$(M v5)")|$(reviews_of "$(M v5)")|$(list_for "$U_OLLI" "$(E v5-olli-oeffnet)")"
+
+  # --- Zusatz (ohne Kennung): das Folgespiel verweist nur ueber origin_b auf das Spiel (Spiel um Platz 3: Verlierer beider Halbfinals) --
+  end_match v6 206 20 >/dev/null
+  end="$(end_match v6b 216 20)"
+  q "INSERT INTO public.matches (id, tournament_id, round, field, team_a_id, team_b_id, match_number, scheduled_start, phase, is_final, origin_a, origin_b)
+     VALUES ('$(M v6-platz3)', '$T_CUP', 2, 316, '$TN', '$TS', 14, '15:30', 'thirdPlace', true,
+             jsonb_build_object('kind', 'matchResult', 'matchId', '$(M v6)', 'role', 'loser'),
+             jsonb_build_object('kind', 'matchResult', 'matchId', '$(M v6b)', 'role', 'loser'));" | grep -i "error" >&2
+  send "$U_TOM" "$D_TOM" "$(M v6-platz3)" "$(evj MATCH_START "$(E v6-platz3-start)" "$(now_ms)" null)" >/dev/null
+  out="$(reopen "$U_TOM" "$D_TOM" v6b "$end")"
+  check V "V6 [Server] Zusatz (ohne Kennung): das Folgespiel verweist nur ueber origin_b auf Spiel 11 (Platz 3, Verlierer): das Fortsetzen oeffnet auch dann nicht" "review:AFTER_END|AFTER_END:REOPEN:FOLLOW_UP_STARTED|finished" \
+    "$(results "$out")|$(reviews_of "$(M v6b)")|$(q "SELECT match_status FROM public.matches WHERE id = '$(M v6b)';")"
+
+  # --- @SL-267 Z. 1: Toms Fortsetzen kommt zuerst, Ollis danach ------------------------------------------------------------------
+  end="$(end_match s1 211 20)"
+  out="$(reopen "$U_TOM" "$D_TOM" s1 "$end")"
+  r="$(send "$U_OLLI" "$D_OLLI" "$(M s1)" "$(evj REOPEN "$(E s1-olli)" "$(now_ms)" 560000)")"
+  check V "V7 [Server] @SL-267 Z. 1 Toms Fortsetzen zuerst, Ollis innerhalb einer Sekunde danach: Spiel 11 laeuft einmal weiter, Ollis Geraet bekommt „schon fortgesetzt“ (INVALID_TRANSITION, ALREADY_CONTINUED), aendert nichts" \
+    "accepted|rejected:INVALID_TRANSITION:ALREADY_CONTINUED|running|1|2:1" \
+    "$(results "$out")|$(results "$r")|$(state_of "$r" | cut -d'|' -f1)|$(q "SELECT count(*) FROM public.match_events WHERE match_id = '$(M s1)' AND type = 'REOPEN';")|$(state_of "$r" | cut -d'|' -f2)"
+
+  # --- @SL-267 Z. 2: Ollis Fortsetzen kommt zuerst, Toms danach ------------------------------------------------------------------
+  end="$(end_match s2 212 20)"
+  r="$(olli_reopen s2 212)"
+  out="$(reopen "$U_TOM" "$D_TOM" s2 "$end")"
+  check V "V8 [Server] @SL-267 Z. 2 Ollis Fortsetzen zuerst, Toms danach: Spiel 11 laeuft einmal weiter, Toms Geraet bekommt „schon fortgesetzt“ (nicht „anderes Geraet steuert“) und aendert nichts" \
+    "taken|accepted|rejected:INVALID_TRANSITION:ALREADY_CONTINUED|1" \
+    "$r|$(results "$out")|$(q "SELECT count(*) FROM public.match_events WHERE match_id = '$(M s2)' AND type = 'REOPEN';")"
+
+  # --- @SL-267 Z. 3: die Korrektur (Olli, 2:2) kommt zuerst, Toms Fortsetzen danach -----------------------------------------------
+  end="$(end_match s3 213 20)"
+  correct s3 2 2 >/dev/null
+  out="$(reopen "$U_TOM" "$D_TOM" s3 "$end")"
+  check V "V9 [Server] @SL-267 Z. 3 Korrektur auf 2:2 zuerst, Toms Fortsetzen danach: das Fortsetzen oeffnet nicht (review AFTER_END), Spiel 11 bleibt beendet mit 2:2" "review:AFTER_END|finished|2:2" \
+    "$(results "$out")|$(state_of "$out")"
+  check V "V9 [Server] @SL-267 Z. 3 @ZM-180 Spielzeile, Monitor und Zuschauer-Seite zeigen weiter „beendet“ 2:2" "2:2|finished|finished|2:2|finished|2:2" \
+    "$(row "$(M s3)")|$(q "SELECT harness.monitor('$(M s3)');")|$(q "SELECT harness.viewer('$(M s3)');")"
+  check V "V9 [Server] @SL-267 Z. 3 die Turnierleitung findet „Spiel fortsetzen“ in der Klaerungsliste (AFTER_END, CORRECTED_AFTER_END, offen, von Tom)" "AFTER_END:REOPEN:CORRECTED_AFTER_END|review:AFTER_END:REOPEN:Tom:offen" \
+    "$(reviews_of "$(M s3)")|$(list_for "$U_OLLI" "$(E s3-fortsetzen)")"
+
+  # --- Gegenbeispiele zu Z. 3 ---------------------------------------------------------------------------------------------------------
+  end="$(end_match s3g 214 20)"
+  correct s3g 2 2 >/dev/null
+  r="$(olli_reopen s3g 214)"
+  check V "V10 [Server] Gegenbeispiel zu @SL-267 Z. 3: die Turnierleitung selbst oeffnet nach ihrer Korrektur weiter ohne Frist (Wieder oeffnen ist ihre bewusste Entscheidung): angenommen, laeuft" "taken|accepted" "$r"
+  end="$(end_match s3h 215 20)"
+  correct s3h 2 2 >/dev/null
+  olli_reopen s3h 215 >/dev/null
+  out="$(send "$U_OLLI" "$D_OLLI" "$(M s3h)" "$(evj MATCH_END "$(E s3h-ende2)" "$(now_ms)" 600000)")"
+  q "SELECT harness.take('$U_TOM', 215, '$D_TOM');" >/dev/null
+  r="$(send "$U_TOM" "$D_TOM" "$(M s3h)" "$(evj REOPEN "$(E s3h-fortsetzen)" "$(( $(now_ms) + 5000 ))" 560000)")"
+  check V "V11 [Server] Gegenbeispiel zu @SL-267 Z. 3: nach der Korrektur wurde das Spiel von der Turnierleitung wieder geoeffnet und erneut beendet; ein spaeteres Fortsetzen von Tom (frische Frist) gilt nicht als „nach der Korrektur“" \
+    "accepted|finished|accepted|running" "$(results "$out")|$(state_of "$out" | cut -d'|' -f1)|$(results "$r")|$(state_of "$r" | cut -d'|' -f1)"
+
+  # --- Zusatz (ohne Kennung, „alle Wege zum selben Zustand“): Golden Goal beendet das K.-o.-Halbfinale, das Folgespiel ist angepfiffen -> auch dann kein Fortsetzen ----
+  q "UPDATE public.tournaments SET finals_config = '{\"tiebreaker\": \"goldenGoal\", \"tiebreakerDuration\": 5}'::jsonb WHERE id = '$T_CUP';" >/dev/null
+  end="$(gg_end v13 207 5 11)"
+  q "INSERT INTO public.matches (id, tournament_id, round, field, team_a_id, team_b_id, match_number, scheduled_start, phase, is_final, origin_a, origin_b)
+     VALUES ('$(M v13-fin)', '$T_CUP', 2, 307, '$TN', '$TS', 15, '16:00', 'final', true,
+             jsonb_build_object('kind', 'matchResult', 'matchId', '$(M v13)', 'role', 'winner'),
+             jsonb_build_object('kind', 'matchResult', 'matchId', '$(M v13)', 'role', 'loser'));" | grep -i "error" >&2
+  fin_start v13
+  out="$(reopen_gg "$U_TOM" "$D_TOM" v13 "$end" 10000)"
+  check V "V13 [Server] Zusatz (ohne Kennung): das Halbfinale endete durch ein Golden Goal, das Folgespiel ist angepfiffen: das Fortsetzen oeffnet nicht (review AFTER_END, FOLLOW_UP_STARTED), 1:0 bleibt beendet, das Tor bleibt stehen" \
+    "review:AFTER_END|finished|1:0|AFTER_END:REOPEN:FOLLOW_UP_STARTED" "$(results "$out")|$(state_of "$out")|$(reviews_of "$(M v13)")"
+
+  # --- @SL-267 Z. 4: das Fortsetzen kam zuerst, die Korrektur danach -- BEKANNTER BEFUND (nicht Teil von 20261213_001) ------------------
+  end="$(end_match s4 217 20)"
+  reopen "$U_TOM" "$D_TOM" s4 "$end" >/dev/null
+  out="$(correct s4 2 2)"
+  check_befund V "V12 [Server] @SL-267 Z. 4 Fortsetzen zuerst, Korrektur auf 2:2 danach: Soll (Weg a) = Spiel bleibt beendet mit 2:2 und das Fortsetzen liegt in der Klaerungsliste; Ist = die Korrektur wird abgelehnt, das Spiel laeuft weiter" \
+    "accepted|finished|2:2|AFTER_END:REOPEN:CORRECTED_AFTER_END" "$(results "$out")|$(state_of "$out")|$(reviews_of "$(M s4)")"
+}
+
 # Rechte-Assertions als ci_schema_reader; neue Namen; Namensliste = db-drift-check.sh; Zuordnung.
 after_assertions() {
   awk -v pat="    $1)" '$0 == pat {f = 1; next} f && /echo "/ {sub(/^[^"]*"/, ""); sub(/".*$/, ""); print; exit} f && /;;/ {exit}' \
@@ -948,6 +1145,7 @@ run_assertions() {
   local priv names_sql names_sh a later="" f
   priv="$( { echo "GRANT ci_schema_reader TO postgres; SET ROLE ci_schema_reader;"; cat "$REPO_ROOT/scripts/db_privilege_assertions.sql"; } | psql_value 2>&1)" || priv="nicht ausfuehrbar: $priv"
   for f in ${AFTER[@]+"${AFTER[@]}"}; do later="$later $(after_assertions "$(basename "$f")")"; done
+  later="$later $(after_assertions "$WEICHEN_NAME")"
   check S "Rechte-Assertion: keine Zeile |f" "" "$(grep -v '|t$' <<<"$priv" | { if [[ -n "${later// /}" ]]; then grep -vE "^($(echo $later | tr ' ' '|'))\\|"; else cat; fi; } || true)"
   for a in $NEW_ASSERTIONS; do
     check S "Rechte-Assertion: $a vorhanden und |t" "$a|t" "$(grep -E "^$a\|" <<<"$priv" || true)"
@@ -979,6 +1177,94 @@ if [[ "$MODE" == "without-frist" ]]; then
     exit 0
   fi
   echo "::error::Ohne $FRIST_NAME muessen die N-Pruefungen rot sein, sind es aber nicht."
+  exit 1
+fi
+
+# --- PR-9 Teil A: Weichen (Kategorie V) -----------------------------------------------------------------------------
+weichen_vorbereiten() { # Ziel-Datei und alle anderen spaeteren Migrationen (ohne die Weichen) einspielen
+  apply_target >/dev/null || { echo "::error::Zieldatei scheitert" >&2; exit 1; }
+  for f in ${AFTER[@]+"${AFTER[@]}"}; do
+    psql_stdin < "$f" >/dev/null || { echo "::error::Migration scheitert: $f" >&2; exit 1; }
+  done
+}
+if [[ "$MODE" == "nur-weichen" ]]; then
+  weichen_vorbereiten
+  psql_stdin < "$WEICHEN_FILE" >/dev/null || { echo "::error::$WEICHEN_NAME scheitert" >&2; exit 1; }
+  run_weichen_probes
+  summary
+  [[ "$(total_dev)" -eq 0 ]] && exit 0
+  echo "::error::$(total_dev) Abweichung(en):$FAILED"
+  exit 1
+fi
+
+if [[ "$MODE" == "without-weichen" ]]; then
+  # Gegenprobe PR-9 Teil A: alle Migrationen ausser 20261213_001 -- die V-Pruefungen muessen rot sein.
+  weichen_vorbereiten
+  run_weichen_probes
+  summary
+  if [[ "$(dev_of V)" -gt 0 ]]; then
+    echo "Ohne $WEICHEN_NAME: V rot ($(dev_of V) Abweichung(en)) -- Gegenprobe wie verlangt."
+    exit 0
+  fi
+  echo "::error::Ohne $WEICHEN_NAME muessen die V-Pruefungen rot sein, sind es aber nicht."
+  exit 1
+fi
+
+if [[ "$MODE" == "gegenprobe-weichen" ]]; then
+  WMUT=(
+    "W1|das Folgespiel zaehlt auch ohne Anpfiff|AND (m3.actual_start IS NOT NULL OR m3.match_status IN ('running', 'paused'))|AND true"
+    "W2|zweites Fortsetzen wird nicht erkannt (ALREADY_CONTINUED entfaellt)|        IF v_event ->> 'type' = 'REOPEN' AND NOT v_forfeit_reopen AND v_state ->> 'status' = ANY (c_live_states)|        IF false AND v_event ->> 'type' = 'REOPEN' AND NOT v_forfeit_reopen AND v_state ->> 'status' = ANY (c_live_states)"
+    "W3|die Antwort der Feldsteuerung bleibt vorn (NOT_CONTROLLER statt ALREADY_CONTINUED)|          v_control_reject := NULL;\\n          v_claim_pending := false;\\n          v_server_reject := v_already_reject;|          v_claim_pending := false;\\n          v_server_reject := v_already_reject;"
+    "W4|Zweig CORRECTED_AFTER_END entfernt|        IF v_result ->> 'status' = 'accepted' AND v_reopen_corrected THEN|        IF false AND v_result ->> 'status' = 'accepted' AND v_reopen_corrected THEN"
+    "W5|auch die Turnierleitung wird nach ihrer Korrektur gesperrt|IF v_event ->> 'type' = 'REOPEN' AND v_actor = 'helper' AND NOT v_forfeit_reopen|IF v_event ->> 'type' = 'REOPEN' AND NOT v_forfeit_reopen"
+    "W6|eine fruehere Korrektur sperrt auch nach erneutem Oeffnen und Beenden|            SELECT c.seq > coalesce(|            SELECT true OR c.seq > coalesce("
+    "W7|Zweig FOLLOW_UP_STARTED entfernt|        IF v_result ->> 'status' = 'accepted' AND v_reopen_ko_follow_id IS NOT NULL THEN|        IF false AND v_result ->> 'status' = 'accepted' AND v_reopen_ko_follow_id IS NOT NULL THEN"
+    "W8|origin_b wird nicht beachtet|                  OR (m3.origin_b ->> 'kind' = 'matchResult' AND m3.origin_b ->> 'matchId' = v_match.id::text))|                  OR false)"
+    "W9|Fail-fast laesst fremde Fassung durch|  IF md5(v_append) NOT IN |  IF false AND md5(v_append) NOT IN "
+  )
+  weichen_vorbereiten
+  wnot=()
+  for mut in "${WMUT[@]}"; do
+    IFS='|' read -r mid mtext mfrom mto <<<"$mut"
+    mutated="$WORK_DIR/$mid.sql"
+    if ! python3 - "$WEICHEN_FILE" "$mutated" "$mfrom" "$mto" <<'PY'
+import sys
+src, dst = sys.argv[1], sys.argv[2]
+frm = sys.argv[3].replace('\\n', '\n')
+to = sys.argv[4].replace('\\n', '\n')
+text = open(src, encoding='utf-8').read()
+if text.count(frm) != 1:
+    sys.exit(f"Mutation: Stelle nicht genau einmal gefunden: {frm!r} ({text.count(frm)}x)")
+open(dst, 'w', encoding='utf-8').write(text.replace(frm, to))
+PY
+    then
+      echo "::error::Mutation $mid nicht anwendbar"; exit 1
+    fi
+    reset_counts
+    echo "=== $mid: $mtext" >&2
+    # frischer Stand: die Fassung 20261212_001 direkt einspielen, dann die Mutante
+    { echo "BEGIN;"; fn_block "$GG_FILE" "$APPEND_HEAD"; echo "COMMIT;"; } | psql_stdin >/dev/null 2>&1
+    if ! psql_stdin < "$mutated" >"$WORK_DIR/$mid.apply" 2>&1; then
+      echo "ROT   $mid $mtext (Einspielen scheitert: $(head -c 160 "$WORK_DIR/$mid.apply"))"
+      continue
+    fi
+    { run_weichen_failfast "$mutated"; run_weichen_probes; } > "$WORK_DIR/$mid.log" 2>&1
+    q "SET session_replication_role = replica;
+       DELETE FROM public.match_reviews; DELETE FROM public.match_event_authors; DELETE FROM public.match_events;
+       DELETE FROM public.matches; DELETE FROM public.field_control_log; DELETE FROM public.field_control;
+       SET session_replication_role = origin;" >/dev/null
+    if [[ "$(total_dev)" -gt 0 ]]; then
+      echo "ROT   $mid $mtext ($(total_dev) Abweichung(en): $(grep '^ABWEICHUNG' "$WORK_DIR/$mid.log" | cut -c13-22 | sed 's/ *$//' | paste -sd',' -))"
+    else
+      echo "GRUEN $mid $mtext -- Mutation nicht erkannt"
+      wnot+=("$mid")
+    fi
+  done
+  if [[ ${#wnot[@]} -eq 0 ]]; then
+    echo "Gegenprobe Weichen: ${#WMUT[@]} von ${#WMUT[@]} Mutationen rot."
+    exit 0
+  fi
+  echo "::error::Gegenprobe Weichen: nicht erkannt: ${wnot[*]}"
   exit 1
 fi
 
@@ -1167,6 +1453,54 @@ if [[ -f "$MIGRATIONS_DIR/$GG_NAME" ]]; then
   check X "20261212_001: danach erneut einspielbar (Exit 0, Schema wie nach dem ersten Einspielen)" "0|identisch" "$?|$([[ "$(schema_dump)" == "$GG_DUMP" ]] && echo identisch || echo verschieden)"
   psql_stdin < "$MIGRATIONS_DIR/$GG_NAME" >/dev/null 2>&1
   check W "20261212_001: zweites Einspielen laeuft (Exit 0, idempotent)" "0" "$?"
+fi
+
+# PR-9 Teil A: Weichen beim Fortsetzen (20261213_001) -- nach allen anderen Migrationen; danach Schema, zweites Einspielen, Rueckweg (X)
+if [[ -f "$WEICHEN_FILE" ]]; then
+  run_weichen_failfast "$WEICHEN_FILE"
+  WA_DUMP_BEFORE="$(schema_dump)"
+  WA_COUNTS_BEFORE="$(counts "$WA_DUMP_BEFORE")"
+  check S "20261213_001: md5 vorher = Fassung 20261212_001" "$MD5_GG_APPEND" \
+    "$(q "SELECT md5(prosrc) FROM pg_proc WHERE oid = to_regprocedure('public.append_match_events(uuid,jsonb,integer,uuid)');")"
+  psql_stdin < "$WEICHEN_FILE" >/dev/null || { echo "::error::$WEICHEN_NAME scheitert" >&2; exit 1; }
+  WA_DUMP_AFTER="$(schema_dump)"
+  WA_COUNTS_AFTER="$(counts "$WA_DUMP_AFTER")"
+  for dim in tables columns functions triggers policies indexes rls_tables; do
+    check S "20261213_001: Katalogzaehlung $dim: Zuwachs 0" "0" $(( $(count_of "$WA_COUNTS_AFTER" "$dim") - $(count_of "$WA_COUNTS_BEFORE" "$dim") ))
+  done
+  check S "20261213_001: Diff-Waechter: append_match_events = 20261212_001 + nur hinzugefuegte Zeilen (entfernt 0, hinzugefuegt > 0)" "0|ja" \
+    "$(diff <(fn_block "$GG_FILE" "$APPEND_HEAD") <(fn_block "$WEICHEN_FILE" "$APPEND_HEAD") | grep -c '^<' || true)|$([[ "$(diff <(fn_block "$GG_FILE" "$APPEND_HEAD") <(fn_block "$WEICHEN_FILE" "$APPEND_HEAD") | grep -c '^>' || true)" -gt 0 ]] && echo ja || echo nein)"
+  check S "20261213_001: Rechte von append_match_events unveraendert (authenticated ja, anon nein), SECURITY DEFINER, search_path fest" 'true|false|true|{"search_path=public, pg_temp"}' \
+    "$(q "SELECT has_function_privilege('authenticated', p.oid, 'EXECUTE') || '|' || has_function_privilege('anon', p.oid, 'EXECUTE') || '|' || p.prosecdef || '|' || p.proconfig::text FROM pg_proc p WHERE p.oid = to_regprocedure('public.append_match_events(uuid,jsonb,integer,uuid)');")"
+  check S "20261213_001: md5(prosrc) nachher = Wert in der Datei (Fail-fast, Soll fuer Produktion)" "$MD5_WEICHEN" \
+    "$(q "SELECT md5(prosrc) FROM pg_proc WHERE oid = to_regprocedure('public.append_match_events(uuid,jsonb,integer,uuid)');")"
+  echo "md5(prosrc) nachher (Soll fuer Produktion):"
+  q "SELECT '    public.append_match_events ' || md5(prosrc) FROM pg_proc WHERE oid = to_regprocedure('public.append_match_events(uuid,jsonb,integer,uuid)');"
+  WA_PRIV="$( { echo "GRANT ci_schema_reader TO postgres; SET ROLE ci_schema_reader;"; cat "$REPO_ROOT/scripts/db_privilege_assertions.sql"; } | psql_value 2>&1)" || WA_PRIV="nicht ausfuehrbar: $WA_PRIV"
+  check S "20261213_001: Rechte-Assertion fortsetzen-weichen-append vorhanden und |t, Drift-Check-Zuordnung nennt sie" "fortsetzen-weichen-append|t|fortsetzen-weichen-append" \
+    "$(grep -E '^fortsetzen-weichen-append\|' <<<"$WA_PRIV" || true)|$(after_assertions "$WEICHEN_NAME")"
+  run_weichen_probes
+  WA_STATE="$(q "$STATE_SQL")"
+  psql_stdin < "$WEICHEN_FILE" >/dev/null 2>&1
+  check W "20261213_001: zweites Einspielen laeuft (Exit 0), danach Daten und Schema unveraendert" "0|$WA_STATE|identisch" \
+    "$?|$(q "$STATE_SQL")|$([[ "$(schema_dump)" == "$WA_DUMP_AFTER" ]] && echo identisch || echo verschieden)"
+  check X "20261213_001: Rueckweg-Datei = die Funktion woertlich aus 20261212_001 (Diff leer)" "" \
+    "$(diff <(fn_block "$GG_FILE" "$APPEND_HEAD") <(fn_block "$WEICHEN_ROLLBACK" "$APPEND_HEAD") || true)"
+  psql_stdin < "$WEICHEN_ROLLBACK" >/dev/null 2>"$WORK_DIR/wa-rueckweg.err"
+  check X "20261213_001: Rueckweg laeuft (Exit 0)" "0|" "$?|$(head -c 200 "$WORK_DIR/wa-rueckweg.err")"
+  check X "20261213_001: nach dem Rueckweg: Schema = vorher (pg_dump identisch), md5 = Fassung 20261212_001" "identisch|$MD5_GG_APPEND" \
+    "$([[ "$(schema_dump)" == "$WA_DUMP_BEFORE" ]] && echo identisch || echo verschieden)|$(q "SELECT md5(prosrc) FROM pg_proc WHERE oid = to_regprocedure('public.append_match_events(uuid,jsonb,integer,uuid)');")"
+  check X "20261213_001: nach dem Rueckweg: Daten unveraendert (Klaerungseintraege bleiben)" "$WA_STATE" "$(q "$STATE_SQL")"
+  check X "20261213_001: Rueckweg ein zweites Mal -> Abbruch durch den Waechter, nichts geaendert" "1|identisch" \
+    "$(psql_stdin < "$WEICHEN_ROLLBACK" 2>&1 | grep -c 'nicht in der Fassung 20261213_001')|$([[ "$(schema_dump)" == "$WA_DUMP_BEFORE" ]] && echo identisch || echo verschieden)"
+  end="$(ko_semi x40 240)"
+  fin_start x40
+  out="$(reopen "$U_TOM" "$D_TOM" x40 "$end")"
+  check X "20261213_001: nach dem Rueckweg gilt der alte Stand: das Fortsetzen oeffnet trotz angepfiffenem Folgespiel (Ist-Stand des alten Servers; deshalb kommt die App-Regel erst nach dem Einspielen, Teil B)" "accepted|running" \
+    "$(results "$out")|$(state_of "$out" | cut -d'|' -f1)"
+  psql_stdin < "$WEICHEN_FILE" >/dev/null 2>&1
+  check X "20261213_001: danach erneut einspielbar (Exit 0, Schema wie nach dem ersten Einspielen)" "0|identisch" \
+    "$?|$([[ "$(schema_dump)" == "$WA_DUMP_AFTER" ]] && echo identisch || echo verschieden)"
 fi
 
 echo

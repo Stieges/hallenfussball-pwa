@@ -230,6 +230,10 @@ pending_assertions_for() {
     20261212_001_golden_goal_fortsetzen.sql)
       echo "golden-goal-fortsetzen-engine public-read-core-unchanged"
       ;;
+    # Fortsetzen PR-9 Teil A (@SL-266, @SL-267): CREATE OR REPLACE public.append_match_events (Weichen: K.-o.-Folgespiel angepfiffen, zwei Geräte, Fortsetzen nach Korrektur)
+    20261213_001_fortsetzen_weichen.sql)
+      echo "fortsetzen-weichen-append"
+      ;;
     20261118_005_endstand_tabellenwerte.sql)
       # R3-5b: nur CREATE OR REPLACE match_engine.final_standing_row_valid (tableValues) -- keine eigene Rechte-Assertion
       ;;
@@ -917,6 +921,8 @@ PRIVILEGE_ASSERTION_NAMES=(
   "fortsetzen-frist-handabpfiff-engine"
   # Golden Goal fortsetzen (20261212_001_golden_goal_fortsetzen.sql, @SL-279): gleicher Block am Ende von db_privilege_assertions.sql
   "golden-goal-fortsetzen-engine"
+  # Fortsetzen PR-9 Teil A (20261213_001_fortsetzen_weichen.sql, @SL-266, @SL-267): gleicher Block am Ende von db_privilege_assertions.sql
+  "fortsetzen-weichen-append"
 )
 
 if [[ -n "${SUPABASE_DB_READONLY_URL:-}" ]]; then
