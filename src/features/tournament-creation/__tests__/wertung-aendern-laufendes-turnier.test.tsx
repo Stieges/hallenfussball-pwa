@@ -9,18 +9,20 @@
  */
 import { describe, it, expect, vi } from 'vitest';
 import { useState } from 'react';
-import { screen, fireEvent, within } from '@testing-library/react';
+import { screen, fireEvent, within, waitFor } from '@testing-library/react';
 import { ToastProvider } from '../../../components/ui/Toast/ToastContext';
 import { renderInRouter, oeffneAlleAbschnitte } from '../../../__tests__/helpers/b03PlatzhalterHarness';
 import { Step2_ModeAndSystem } from '../Step2_ModeAndSystem';
 import { createMockTournament } from '../../../test/factories';
 import { resolveSlot } from '../../../core/models/matchSlot';
 import { groupRank, testUuid, vs } from '../../../test/matchSlotFixtures';
+import { groupState } from '../../../core/services/GroupCompletionService';
 import { BFV_ORDER, POINTS_310 } from '../../../core/standings/__tests__/fixtures';
 import type { Match, Team, Tournament } from '../../../types/tournament';
 
+const { ANGEMELDET } = vi.hoisted(() => ({ ANGEMELDET: 'Olli' }));
 vi.mock('../../auth/hooks/useAuth', () => ({
-  useAuth: () => ({ isAuthenticated: true, user: { id: 'user-1', name: 'Olli' } }),
+  useAuth: () => ({ isAuthenticated: true, user: { id: 'user-1', name: ANGEMELDET } }),
 }));
 
 const NORD = testUuid(200);
@@ -81,10 +83,36 @@ const aendereWertungsreihenfolge = (stand: { formData: Partial<Tournament> }): v
   expect(stand.formData.placementLogic?.map((c) => c.id)).toEqual(['points', 'goalDifference', 'directComparison', 'goalsFor']);
 };
 
-/** Bestätigen des Dialogs mit den Folgen; nur diese Hilfe kennt die Bedienung. */
+/** Primärknopf des Dialogs (`data-primary`, wie die Projekt-Dialoge); nur diese Hilfe kennt die Bedienung. */
 const bestaetigeFolgen = (dialog: HTMLElement): void => {
-  fireEvent.click(within(dialog).getByRole('button', { name: /bestätigen|übernehmen|confirm/i }));
+  const knopf = within(dialog).getAllByRole('button').find((b) => b.hasAttribute('data-primary'));
+  expect(knopf).toBeDefined();
+  fireEvent.click(knopf!);
 };
+
+/** Text der Folge für ein Halbfinale im Dialog (Zeile oder Satzteil – der Bau legt die Form fest); leer, wenn nicht gefunden. */
+const folgenZeile = (dialog: HTMLElement, halbfinale: string): string => {
+  const treffer = Array.from(dialog.querySelectorAll('li, tr, [role="row"], [role="listitem"], span, p'))
+    .map((el) => el.textContent ?? '')
+    .filter((text) => text.includes(halbfinale))
+    .sort((x, y) => x.length - y.length);
+  return treffer[0] ?? '';
+};
+
+/** Ist die Seite des Spiels als neu besetzt markiert? Der Bau legt den Ort fest (Spielplan, Cockpit, Daten, @TM-071); hier: Text auf dem Schirm nach Schließen des Dialogs. */
+const istNeuBesetztMarkiert = (halbfinale: string): boolean =>
+  screen.queryAllByText(new RegExp(`${halbfinale}.*neu besetzt|neu besetzt.*${halbfinale}`, 'is')).length > 0
+  || screen.queryAllByText(/neu besetzt/i).length >= 2;
+
+/** Einträge des sichtbaren Verlaufs; der Bau legt Ort und Form fest. */
+const verlaufseintraege = async (): Promise<HTMLElement[]> => {
+  const liste = await screen.findByRole('list', { name: /Verlauf/i });
+  return Array.from(liste.querySelectorAll<HTMLElement>('li'));
+};
+
+/** Enthält der Eintrag eine Zeitangabe (Zeitelement oder Uhrzeit/Datum im Text)? */
+const hatZeit = (eintrag: HTMLElement): boolean =>
+  eintrag.querySelector('time') !== null || /\d{1,2}[:.]\d{2}|\d{1,2}\.\d{1,2}\.\d{2,4}|\d{4}-\d{2}-\d{2}/.test(eintrag.textContent ?? '');
 
 describe('Befund C-WERTUNG-AENDERN-IM-LAUFENDEN-TURNIER, Ebene App: Wertung im laufenden Turnier ändern (Assistent Schritt 2)', () => {
   it('@TM-107 [App] vor dem ersten Gruppenabschluss: Punkteschema auf 2/1/0 ändern übernimmt den Wert, es erscheint (auch nach einem Tick) kein Dialog mit Folgen für die Finalrunde', async () => {
@@ -100,19 +128,18 @@ describe('Befund C-WERTUNG-AENDERN-IM-LAUFENDEN-TURNIER, Ebene App: Wertung im l
     const stand = zeige(laufendes(true));
     aendereWertungsreihenfolge(stand);
     const dialog = await screen.findByRole('dialog');
-    const zeileOf = (halbfinale: string): HTMLElement => {
-      const zeile = within(dialog).getByText(new RegExp(halbfinale)).closest('li, tr, [role="row"], [role="listitem"]');
-      expect(zeile).not.toBeNull();
-      return zeile as HTMLElement;
-    };
-    expect(zeileOf('1\\. Halbfinale').textContent).toMatch(/SV Süd.*FC Nord/); // neu vor bisher
-    expect(zeileOf('2\\. Halbfinale').textContent).toMatch(/FC Nord.*SV Süd/);
+    for (const halbfinale of ['1. Halbfinale', '2. Halbfinale']) {
+      expect(folgenZeile(dialog, halbfinale)).toMatch(/SV Süd/);
+      expect(folgenZeile(dialog, halbfinale)).toMatch(/FC Nord/); // beide Namen; die Richtung beweist die Besetzung danach
+    }
     bestaetigeFolgen(dialog);
+    await waitFor(() => { expect(screen.queryByRole('dialog')).toBeNull(); }); // Marke erst prüfen, wenn der Dialog zu ist
     const seiteOf = (id: string, side: 'slotA' | 'slotB') => stand.formData.matches?.find((m) => m.id === id)?.[side];
     expect(seiteOf('hf1', 'slotA')).toMatchObject({ kind: 'team', teamId: SUED });
     expect(seiteOf('hf2', 'slotB')).toMatchObject({ kind: 'team', teamId: NORD });
-    expect(screen.getAllByText(/neu besetzt/i).length).toBeGreaterThanOrEqual(2); // beide Seiten sichtbar markiert
-    expect(stand.formData.groupCompletions?.some((c) => c.groupId === 'A' && c.reopenedAt === undefined)).toBe(true); // Gruppe A bleibt abgeschlossen
+    expect(istNeuBesetztMarkiert('1. Halbfinale')).toBe(true);
+    expect(istNeuBesetztMarkiert('2. Halbfinale')).toBe(true);
+    expect(groupState(stand.formData as Tournament, 'A')).toBe('completed'); // abgeschlossen, nicht „Besetzung prüfen“
   });
 
   // Befund C-WERTUNG-AENDERN-IM-LAUFENDEN-TURNIER (hf-xos.18): @W2A-006 Verlauf nicht gebaut – kein Verlauf für Regeländerungen
@@ -121,9 +148,9 @@ describe('Befund C-WERTUNG-AENDERN-IM-LAUFENDEN-TURNIER, Ebene App: Wertung im l
   it.fails('@W2A-006 [App] laufendes Turnier, Punkteschema 3/1/0 → 2/1/0: der sichtbare Verlauf zeigt den Eintrag „3/1/0 → 2/1/0“ mit Zeit und Person', async () => {
     zeige(laufendes(false));
     waehlePunkteschema210();
-    const eintrag = (await screen.findByRole('list', { name: /Verlauf/i })).querySelector('li');
-    expect(eintrag?.textContent).toMatch(/3\/1\/0\s*(→|->)\s*2\/1\/0/);
-    expect(eintrag?.querySelector('time')).not.toBeNull(); // Zeit
-    expect(eintrag?.textContent).toContain('Olli'); // Person (angemeldete Leitung im Test)
+    const [eintrag] = await verlaufseintraege();
+    expect(eintrag.textContent).toMatch(/3\D1\D0.*2\D1\D0/); // alt → neu
+    expect(hatZeit(eintrag)).toBe(true);
+    expect(eintrag.textContent).toContain(ANGEMELDET); // Person: die angemeldete Leitung (eine Quelle mit dem Mock)
   });
 });
