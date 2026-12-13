@@ -240,7 +240,7 @@ export function generateFullSchedule(
   const phases = createPhases(allMatches)
 
   // End-Zeit des Turniers
-  const endTime = allMatches.length > 0 ? allMatches[allMatches.length - 1].endTime : startTime
+  const endTime = allMatches.length > 0 ? new Date(Math.max(...allMatches.map((m) => m.endTime.getTime()))) : startTime
   const totalDuration = Math.round((endTime.getTime() - startTime.getTime()) / 60000)
 
   return {

@@ -287,14 +287,14 @@ describe('@ZM-158 Zusatz beim Stand statt in der Kopfzeile: Karte eines beendete
     render(<GroupStageSchedule matches={[spiel]} hasGroups tournament={{ teams, view: viewOf([matchOf(spiel, { matchStatus: 'finished', ...cache })], teams) }} />);
   };
 
-  it('@ZM-158 Zeile „2:2, Strafstoßschießen 4:3“ [Oberfläche]: das Strafstoßergebnis steht beim Stand, die Kopfzeile sagt nichts zusätzlich', () => {
+  it('C-ENDE-DOPPELT (@ZM-158, Gruppenkarte): das Strafstoßergebnis steht beim Stand, die Kopfzeile sagt nichts zusätzlich', () => {
     zeige({ scoreA: 2, scoreB: 2, penaltyScoreA: 4, penaltyScoreB: 3, decidedBy: 'penalty' });
     expect(screen.queryByTestId('match-card-decision')).toBeNull();
     expect(screen.getByTestId(`match-penalty-${SPIEL}-home`)).toHaveTextContent('4');
     expect(screen.getByTestId(`match-penalty-${SPIEL}-away`)).toHaveTextContent('3');
   });
 
-  it('@ZM-158 Zeile „3:2 nach Verlängerung“ [Oberfläche]: „nach Verlängerung“ steht klein beim Stand des Siegers, nicht in der Kopfzeile', () => {
+  it('C-ENDE-DOPPELT (@ZM-158, Gruppenkarte): „nach Verlängerung“ steht klein beim Stand des Siegers, nicht in der Kopfzeile', () => {
     zeige({ scoreA: 3, scoreB: 2, overtimeScoreA: 3, overtimeScoreB: 2, decidedBy: 'overtime' });
     expect(screen.queryByTestId('match-card-decision')).toBeNull();
     expect(screen.getByTestId(`match-overtime-${SPIEL}-home`)).toHaveTextContent('nach Verlängerung');

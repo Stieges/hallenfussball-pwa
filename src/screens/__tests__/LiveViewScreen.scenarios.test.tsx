@@ -116,6 +116,11 @@ describe('Zuschauer-Seite (LiveViewScreen) – Charakterisierung', () => {
     const { container } = await renderWith(t);
     // Soll: keine Tabelle im Spielplan-Tab
     expect(container.querySelector('.standings-table')).toBeNull();
+    // „Und sie sieht weiterhin den Spielplan und den Stand von Spiel 7“
+    expect(container.querySelector('.group-stage-schedule')).not.toBeNull();
+    const karte = screen.getByTestId(`match-circle-${matchOf(t, 7).id}`).closest<HTMLElement>('[role="article"]');
+    expect(karte).not.toBeNull();
+    expect(within(karte!).getByText('1:0')).toBeInTheDocument();
   });
 
   it('Bestand: Tabellen-Tab zeigt bei ausgeschalteten Tabellen Hinweis statt Tabelle', async () => {

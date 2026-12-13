@@ -33,3 +33,12 @@ describe('@TM-164 Im Spielplan stehen alle Spiele der Finalrunde unter „Finalr
     pruefe(tournament, finalIds);
   });
 });
+
+describe('@ZP-113 „Ende etwa“ über der Spielliste nennt das Ende des letzten Spiels', () => {
+  it('@ZP-113 Zeile „Ende etwa 11:30 Uhr“ [Rechenkern]: auch bei ungeordnet gespeicherten Spielen ist das Turnierende das späteste Spielende', () => {
+    const { tournament } = geladenesTurnier(8, 2, { preset: 'top-4' });
+    const schedule = generateFullSchedule(tournament);
+    const spaetestes = Math.max(...schedule.allMatches.map((m) => m.endTime.getTime()));
+    expect(schedule.endTime.getTime()).toBe(spaetestes);
+  });
+});

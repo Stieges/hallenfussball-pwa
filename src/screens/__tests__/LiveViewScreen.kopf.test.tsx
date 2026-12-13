@@ -184,7 +184,7 @@ describe('@ZM-158 @ZM-161 Ergebniskästen im Kopf', () => {
     expect(within(kopf()).getByTestId(`match-box-kopf-${id7}-away`)).toBeInTheDocument();
   });
 
-  it('@ZM-209 nächstes Spiel vor dem Anpfiff, keine Leibchen bestätigt: weder im Kopf noch im Spielplan ein Kasten oder „0 : 0“ (alle Spiele „–“)', async () => {
+  it('@ZM-209 nächstes Spiel vor dem Anpfiff, keine Leibchen bestätigt: weder im Kopf noch im Spielplan ein Kasten oder „0 : 0“ (kein Kasten bei nicht angepfiffenen Spielen; @ZM-160: beendete tragen ihn)', async () => {
     const cup = await fZEIT();
     const c = await zeige(cup.tournament);
     const id9 = idOf(cup.tournament, GAME[9]);

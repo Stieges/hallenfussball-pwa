@@ -25,12 +25,15 @@ function oeffne(teamsCount: number, groups: number, finalsConfig: FinalsConfig, 
   const teams = tournament.teams;
   const schedule = generateFullSchedule(tournament);
   const { container } = render(<ScheduleDisplay schedule={schedule} currentMatches={gemischt} view={viewOf(gemischt, teams)} />);
-  return { container, finalIds, groupIds: gemischt.filter((m) => !finalIds.includes(m.id)).map((m) => m.id) };
+  const anstossFolge = schedule.allMatches.filter((m) => finalIds.includes(m.id))
+    .sort((a, b) => a.startTime.getTime() - b.startTime.getTime() || a.field - b.field || a.matchNumber - b.matchNumber).map((m) => m.id);
+  return { container, finalIds, anstossFolge, groupIds: gemischt.filter((m) => !finalIds.includes(m.id)).map((m) => m.id) };
 }
 
-function pruefe({ container, finalIds, groupIds }: ReturnType<typeof oeffne>): void {
+function pruefe({ container, finalIds, anstossFolge, groupIds }: ReturnType<typeof oeffne>): void {
   const finalCards = [...container.querySelectorAll('[data-testid^="final-card-"]')].map((el) => (el.getAttribute('data-testid') ?? '').replace('final-card-', ''));
   expect([...finalCards].sort()).toEqual([...finalIds].sort());
+  expect(finalCards).toEqual(anstossFolge); // „in der Reihenfolge ihres Anstoßes“
   for (const id of finalIds) { expect(container.querySelector(`[data-testid="match-name-${id}-home"]`)).toBeNull(); }
   for (const id of groupIds) { expect(container.querySelector(`[data-testid="match-name-${id}-home"]`)).not.toBeNull(); }
 }
