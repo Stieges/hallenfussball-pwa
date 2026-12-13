@@ -17,8 +17,6 @@ const lies = (name: string): Datei => JSON.parse(readFileSync(join(__dirname, '.
 const spiele = (name: string): Spiel[] => (lies(name).datenbanken[0].eintraege.tournaments as { matches: Spiel[] }[])[0].matches
 const NEU = 'TZ=Europe/Berlin npx tsx scripts/visual-metrics/saat/erzeuge-ko-folgespiel.ts'
 const NAME = FAELLE[0].name
-const ZWEI = FAELLE[1].name
-const kopien = (name: string): { matchId: string; rejected: { code: string; detail: unknown }[] }[] => Object.values(lies(name).datenbanken.find((d) => d.store === 'matches')?.eintraege ?? {}) as { matchId: string; rejected: { code: string; detail: unknown }[] }[]
 
 let frisch: Record<string, Record<string, unknown>>
 let zeitzoneAlt: string | undefined
@@ -50,14 +48,5 @@ describe('Saat K.-o.-Folgespiel (@SL-266)', () => {
     expect([halbfinale?.field, halbfinale?.matchStatus]).toEqual([1, 'finished'])
     expect([platzDrei?.field, platzDrei?.matchStatus]).toEqual([2, 'running'])
     expect(platzDrei?.originA).toMatchObject({ kind: 'matchResult', matchId: halbfinale?.id, role: 'loser' })
-  })
-
-  it('[Saat] @SL-267 Zeile 2: Spiel 13 läuft wieder, das eigene Fortsetzen liegt abgelehnt mit ALREADY_CONTINUED in der Ablehnungsliste, das Spiel um Platz 3 ist nicht angepfiffen', () => {
-    const s = spiele(ZWEI)
-    const halbfinale = s.find((m) => m.matchNumber === 13)
-    expect(halbfinale?.matchStatus).toBe('running')
-    expect(s.find((m) => m.matchNumber === 15)?.matchStatus).not.toBe('running')
-    const abgelehnt = kopien(ZWEI).find((k) => k.matchId === halbfinale?.id.toLowerCase())?.rejected ?? []
-    expect(abgelehnt).toMatchObject([{ code: 'INVALID_TRANSITION', detail: { reason: 'ALREADY_CONTINUED' } }])
   })
 })

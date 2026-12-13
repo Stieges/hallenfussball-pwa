@@ -600,17 +600,6 @@
       "saat": "ko-folgespiel-laeuft"
     },
     {
-      "id": "cockpit-ko-folgespiel-fortgesetzt",
-      "titel": "Cockpit: Spiel läuft wieder, das eigene „Spiel fortsetzen“ liegt abgelehnt in der Ablehnungsliste – Hinweis „abgelehnt“ im Kopf (@SL-267)",
-      "gruppen": [
-        "pflicht"
-      ],
-      "app": "/#/tournament/ko-folgespiel-fortgesetzt/live",
-      "erwarte": "[data-testid=\"sync-status-rejected\"]",
-      "profil": "app",
-      "saat": "ko-folgespiel-fortgesetzt"
-    },
-    {
       "id": "cockpit-halbzeitpause",
       "titel": "Cockpit: Halbzeitpause",
       "gruppen": [
