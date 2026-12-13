@@ -22,7 +22,7 @@ export interface NurLesenLeisteProps {
   mitEreignissen: boolean;
   /** Nach dem Abpfiff, Helfer ohne Steuerrecht: „Spiel ist beendet – Korrektur über die Turnierleitung“ statt „Spiel fortsetzen“ (@SL-045, @SL-265 Z. 5). */
   beendetHinweis?: boolean;
-  /** Mit dem Hinweis auf das schon angepfiffene K.-o.-Folgespiel (@SL-266): „Korrektur ändert auch Spiel 15“. */
+  /** Mit dem Hinweis auf das schon angepfiffene K.-o.-Folgespiel (@SL-266): „Korrektur kann auch Spiel 15 ändern“. */
   koFolgespielNummer?: number;
   onEreignisse: () => void;
   onMehr: () => void;

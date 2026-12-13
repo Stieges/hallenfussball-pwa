@@ -47,7 +47,7 @@ function lauf(feld2: TurnierSpielKopie) {
   }), { wrapper }).result.current;
 }
 const nichtAngeboten = (r: ReturnType<typeof lauf>, folgespielNummer: number | null = null): void => {
-  expect(r.koFolgespielNummer).toBe(folgespielNummer); // für den Hinweis auf die Folgen („Korrektur ändert auch Spiel 15“, Lesart 13.12.)
+  expect(r.koFolgespielNummer).toBe(folgespielNummer); // für den Hinweis auf die Folgen („Korrektur kann auch Spiel 15 ändern“, Lesart 13.12.)
   expect(r.endstandSteht).toBe(false);
   expect(r.fortsetzbar).toBeNull();
   expect(r.folgespielAmFeld).toBe(true);

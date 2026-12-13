@@ -142,14 +142,14 @@ const Z1 = kopie({ matchNumber: 15, matchStatus: 'running', actualStart: ANGEPFI
 const Z2 = kopie({ matchNumber: 15, matchStatus: 'finished', actualStart: ANGEPFIFFEN });
 const Z4 = kopie({ matchNumber: 14, originA: VERLIERER, matchStatus: 'running', actualStart: ANGEPFIFFEN });
 const Z3 = kopie({ matchNumber: 15, matchStatus: 'scheduled' });
-const folgenText = (nummer: number): string => `Spiel ${String(nummer)} ist schon angepfiffen – eine Korrektur ändert auch Spiel ${String(nummer)}`;
+const folgenText = (nummer: number): string => `Spiel ${String(nummer)} ist schon angepfiffen – eine Korrektur kann auch Spiel ${String(nummer)} ändern`;
 
 describe('@SL-266 Lesart 13.12.: „Korrigieren“ der Leitung und der Weg des Helfers nennen die Folgen für das Folgespiel', () => {
   it.each([
     ['Z. 1 Halbfinale, Sieger im Finale 15, Spiel 15 läuft seit 1 Minute', Z1, 15],
     ['Z. 2 Halbfinale, Sieger im Finale 15, Spiel 15 angepfiffen und schon beendet', Z2, 15],
     ['Z. 4 Halbfinale, Verlierer im Spiel um Platz 3 (Spiel 14), Spiel 14 läuft seit 1 Minute', Z4, 14],
-  ] as const)('[App] @SL-266 %s → Turnierleitung: kein „Spiel fortsetzen“, „Korrigieren“ bleibt, der Hinweis nennt die Folgen für das Folgespiel', async (_zeile, folgespiele, nummer) => {
+  ] as const)('Zusatz [App] @SL-266 Rolle Turnierleitung, %s → kein „Spiel fortsetzen“, „Korrigieren“ bleibt, der Hinweis nennt die Folgen für das Folgespiel (Lesart 13.12.)', async (_zeile, folgespiele, nummer) => {
     const user = userEvent.setup();
     const onKorrigieren = vi.fn();
     render(<Harness turnier={SPIEL_11} endstandSteht istLeitung onKorrigieren={onKorrigieren} folgespiele={folgespiele} />);
@@ -163,10 +163,10 @@ describe('@SL-266 Lesart 13.12.: „Korrigieren“ der Leitung und der Weg des H
   });
 
   it.each([
-    ['Z. 1', Z1, 15],
-    ['Z. 2', Z2, 15],
-    ['Z. 4', Z4, 14],
-  ] as const)('Gegenprobe Rolle Tom (Helfer, steuert Feld 1) %s: kein „Spiel fortsetzen“, kein „Korrigieren“, der Weg über die Turnierleitung nennt die Folgen für das Folgespiel', async (_zeile, folgespiele, nummer) => {
+    ['Z. 1 Halbfinale, Sieger im Finale 15, Spiel 15 läuft seit 1 Minute', Z1, 15],
+    ['Z. 2 Halbfinale, Sieger im Finale 15, Spiel 15 angepfiffen und schon beendet', Z2, 15],
+    ['Z. 4 Halbfinale, Verlierer im Spiel um Platz 3 (Spiel 14), Spiel 14 läuft seit 1 Minute', Z4, 14],
+  ] as const)('[App] @SL-266 %s, Tom (Helfer, steuert Feld 1) → kein „Spiel fortsetzen“, kein „Korrigieren“, der Weg über die Turnierleitung nennt die Folgen für das Folgespiel (Lesart 13.12., maßgeblich)', async (_zeile, folgespiele, nummer) => {
     const user = userEvent.setup();
     render(<Harness turnier={SPIEL_11} endstandSteht folgespiele={folgespiele} />);
     await vonSelbstBeendetBei21(user);
@@ -174,11 +174,11 @@ describe('@SL-266 Lesart 13.12.: „Korrigieren“ der Leitung und der Weg des H
     expect(fortsetzenTaste()).toBeNull();
     expect(screen.queryByTestId('match-correct-button')).toBeNull();
     expect(screen.getByTestId('bar-finished')).toHaveTextContent(
-      `Spiel ist beendet – Korrektur über die Turnierleitung. Spiel ${String(nummer)} ist schon angepfiffen: Die Korrektur ändert auch Spiel ${String(nummer)}.`,
+      `Spiel ist beendet – Korrektur über die Turnierleitung. Spiel ${String(nummer)} ist schon angepfiffen: Die Korrektur kann auch Spiel ${String(nummer)} ändern.`,
     );
   });
 
-  it('Gegenprobe @SL-266 Z. 3 das Folgespiel ist noch nicht angepfiffen: „Spiel fortsetzen“ steht, kein Hinweis auf Folgen (Leitung und Tom)', async () => {
+  it('Gegenprobe [App] @SL-266 Z. 3 das Folgespiel ist noch nicht angepfiffen: „Spiel fortsetzen“ steht, kein Hinweis auf Folgen (Leitung und Tom)', async () => {
     const user = userEvent.setup();
     render(<Harness turnier={SPIEL_11} endstandSteht istLeitung onKorrigieren={vi.fn()} folgespiele={Z3} />);
     await vonSelbstBeendetBei21(user);
