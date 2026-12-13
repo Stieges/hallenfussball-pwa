@@ -30,6 +30,35 @@ async function oeffne(page: Page, breite: number, hoehe: number): Promise<void> 
   await expect(page.getByTestId('group-close-suggestion')).toBeVisible({ timeout: 25000 });
 }
 
+/** Wartet, bis keine Übergänge mehr laufen (die Reiter animieren mit `transition`), danach ist die Lage stabil. */
+async function ruhe(page: Page): Promise<void> {
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+}
+
+/** Mitte der Reiter-Gruppe (der fette aktive Reiter macht die Gruppe breiter, ihre Mitte bleibt), erst gemessen, wenn sie zweimal gleich ist. */
+async function reiterMitte(page: Page): Promise<number> {
+  const messe = async (): Promise<number> => {
+    await ruhe(page);
+    const links = await reiter(page, 'Tabelle').boundingBox();
+    const rechts = await reiter(page, 'Endstand').boundingBox();
+    return links === null || rechts === null ? Number.NaN : (links.x + rechts.x + rechts.width) / 2;
+  };
+  let letzte = await messe();
+  for (let i = 0; i < 20; i++) {
+    await page.waitForTimeout(50);
+    const jetzt = await messe();
+    if (Number.isFinite(jetzt) && Math.abs(jetzt - letzte) < 0.5) { return jetzt; }
+    letzte = jetzt;
+  }
+  return letzte;
+}
+
+/** x-Lage der drei Reiter, nach Ende der Übergänge. */
+async function reiterLagen(page: Page): Promise<number[]> {
+  await reiterMitte(page);
+  return Promise.all(['Tabelle', 'Gesamtplatzierung', 'Endstand'].map(async (n) => (await reiter(page, n).boundingBox())!.x));
+}
+
 const reiter = (page: Page, name: string): Locator => page.getByRole('button', { name, exact: true });
 
 /** Alle sichtbaren Kästen, die die Taste nicht überdecken darf: Hinweis, Kopf der App, jede andere Taste und jeder Link. */
@@ -52,7 +81,11 @@ test.describe('Tabellen – Taste „Vollbild“ verdeckt nichts (@OB-092)', () 
     test(`@OB-092 Zeile „${geraet.name}“ – E2E: Taste steht in der Leiste der Reiter, überdeckt nichts, scrollt mit`, async ({ page }) => {
       await oeffne(page, geraet.breite, geraet.hoehe);
       await expect(page.getByTestId('tabellen-vollbild'), 'Aber: in „Tabelle“ keine Taste').toHaveCount(0);
+      await ruhe(page);
+      const mitteTabelle = await reiterMitte(page);
       await reiter(page, 'Gesamtplatzierung').click();
+      await ruhe(page);
+      expect(Math.abs((await reiterMitte(page)) - mitteTabelle), 'Reiter springen beim Wechsel der Ansicht').toBeLessThanOrEqual(2);
       const taste = page.getByTestId('tabellen-vollbild');
       await expect(taste).toBeVisible();
       await expect(taste).toHaveAccessibleName('Vollbild');
@@ -74,6 +107,16 @@ test.describe('Tabellen – Taste „Vollbild“ verdeckt nichts (@OB-092)', () 
         expect(k.y, `Reiter ${name} in der Leiste`).toBeGreaterThanOrEqual(kLeiste.y - 0.5);
         expect(k.y + k.height, `Reiter ${name} in der Leiste`).toBeLessThanOrEqual(kLeiste.y + kLeiste.height + 0.5);
       }
+      const abstand = await taste.evaluate((el) => {
+        const text = [...el.querySelectorAll('span')].find((sp) => getComputedStyle(sp).visibility !== 'hidden')!;
+        const r = document.createRange();
+        r.selectNodeContents(text);
+        const t = r.getBoundingClientRect();
+        const b = el.getBoundingClientRect();
+        return { oben: t.top - b.top, unten: b.bottom - t.bottom };
+      });
+      expect(Math.abs(abstand.oben - abstand.unten), `Text sitzt senkrecht mittig (oben ${abstand.oben}, unten ${abstand.unten})`).toBeLessThanOrEqual(2);
+      await expect(taste.locator('span').nth(1), 'andere Beschriftung unsichtbar').not.toBeVisible();
       expect(kTaste.height, 'Touch-Ziel').toBeGreaterThanOrEqual(44);
 
       // überdeckt weder Hinweis noch Kopf noch eine andere Taste
@@ -95,11 +138,15 @@ test.describe('Tabellen – Taste „Vollbild“ verdeckt nichts (@OB-092)', () 
       await page.evaluate(() => { window.scrollTo(0, 0); });
 
       // nach dem Tippen „Vollbild beenden“, an derselben Stelle
+      await ruhe(page);
       const vorTippen = (await taste.boundingBox())!;
-      const reiterVorher = await Promise.all(['Tabelle', 'Gesamtplatzierung', 'Endstand'].map(async (n) => (await reiter(page, n).boundingBox())!.x));
+      const reiterVorher = await reiterLagen(page);
       await taste.click();
       await expect(taste).toHaveAccessibleName('Vollbild beenden');
-      const reiterNachher = await Promise.all(['Tabelle', 'Gesamtplatzierung', 'Endstand'].map(async (n) => (await reiter(page, n).boundingBox())!.x));
+      await ruhe(page);
+      await expect(taste.locator('span').nth(0), 'andere Beschriftung unsichtbar').not.toBeVisible();
+      await expect(taste.locator('span').nth(1)).toBeVisible();
+      const reiterNachher = await reiterLagen(page);
       reiterNachher.forEach((x, i) => expect(Math.abs(x - reiterVorher[i]), `Reiter ${i} springt beim Tippen`).toBeLessThanOrEqual(1));
       expect(Math.abs((await taste.boundingBox())!.width - vorTippen.width), 'Taste behält ihre Breite').toBeLessThanOrEqual(1);
       const nachTippen = (await taste.boundingBox())!;

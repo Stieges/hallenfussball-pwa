@@ -6,6 +6,7 @@
 import React, { type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cssVars } from '../../design-tokens';
+import { useBreakpoint } from '../../hooks/useBreakpoint';
 import type { TabellenAnsicht } from './tabellenAnsicht';
 
 export interface TabellenReiterLeisteProps {
@@ -24,6 +25,9 @@ export const TabellenReiterLeiste: React.FC<TabellenReiterLeisteProps> = ({
   viewMode, onSelect, singleTable, finished, isMobile, isFullscreen, onToggleFullscreen,
 }) => {
   const { t } = useTranslation('tournament');
+  // Unter dem Tablet-Haltepunkt (1024 px) reicht der Platz neben den mittigen Reitern nicht für die Taste: eigene Zeile (N7)
+  const { isMobileOrTablet } = useBreakpoint();
+  const eigeneZeile = isMobile || isMobileOrTablet;
   const showFullscreen = viewMode === 'ranking';
 
   const leiste: CSSProperties = {
@@ -77,6 +81,7 @@ export const TabellenReiterLeiste: React.FC<TabellenReiterLeisteProps> = ({
     whiteSpace: 'nowrap',
     display: 'inline-grid',
     justifyItems: 'center',
+    alignItems: 'center', // Text senkrecht mittig in der Mindesthöhe (H1)
     transition: 'all 0.2s ease',
   };
 
@@ -96,7 +101,7 @@ export const TabellenReiterLeiste: React.FC<TabellenReiterLeisteProps> = ({
 
   return (
     <div style={leiste} data-testid="tabellen-reiter-leiste">
-      {!isMobile && <div style={rand} aria-hidden="true" />}
+      {!eigeneZeile && <div style={rand} aria-hidden="true" />}
       <div style={group}>
         <button style={segment(viewMode === 'groups')} onClick={() => onSelect('groups')}>
           {singleTable ? t('tables.single') : t('tables.groups')}
@@ -110,8 +115,8 @@ export const TabellenReiterLeiste: React.FC<TabellenReiterLeisteProps> = ({
           {t('finalStandings.tab')}
         </button>
       </div>
-      {isMobile
-        ? (taste !== null && <div style={zeileRechts}>{taste}</div>) // Handy: eigene Zeile, rechtsbündig – die Taste bleibt beim Wechsel der Beschriftung an ihrem rechten Rand
+      {eigeneZeile
+        ? (taste !== null && <div style={zeileRechts}>{taste}</div>) // Handy und Tablet: eigene Zeile, rechtsbündig – die Taste bleibt beim Wechsel der Beschriftung an ihrem rechten Rand
         : <div style={randRechts}>{taste}</div>}
     </div>
   );

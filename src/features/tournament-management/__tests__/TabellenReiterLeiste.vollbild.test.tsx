@@ -45,6 +45,15 @@ describe('@OB-092 Taste „Vollbild“ der Gesamtplatzierung', () => {
     expect(taste.style.minHeight).toBe('var(--touch-target-minimum)');
   });
 
+  it('Komponente: nur die gültige Beschriftung ist sichtbar, die andere bleibt in beiden Zuständen unsichtbar', async () => {
+    await zeige('ranking');
+    expect(screen.getByText('Vollbild', { selector: 'span' })).toBeVisible();
+    expect(screen.getByText('Vollbild beenden', { selector: 'span' })).not.toBeVisible();
+    await userEvent.click(screen.getByTestId('tabellen-vollbild'));
+    expect(screen.getByText('Vollbild beenden', { selector: 'span' })).toBeVisible();
+    expect(screen.getByText('Vollbild', { selector: 'span' })).not.toBeVisible();
+  });
+
   it('Komponente: nach dem Tippen heißt sie „Vollbild beenden“ (EN „Exit fullscreen“), bleibt dieselbe Taste in derselben Leiste', async () => {
     await zeige('ranking');
     const taste = screen.getByTestId('tabellen-vollbild');
