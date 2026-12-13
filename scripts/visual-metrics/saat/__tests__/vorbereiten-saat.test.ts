@@ -5,9 +5,18 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { erzeugeDatei, VORBEREITEN_SAAT_NAME } from '../erzeuge-vorbereiten'
+import { ERLEDIGT_SAAT_NAME, erzeugeDatei, erzeugeFertigDatei, FERTIG_SAAT_NAME, VORBEREITEN_SAAT_NAME } from '../erzeuge-vorbereiten'
 
 const datei = JSON.parse(readFileSync(join(__dirname, '..', `${VORBEREITEN_SAAT_NAME}.json`), 'utf8')) as ReturnType<typeof erzeugeDatei>
+
+const lies = (name: string): unknown => JSON.parse(readFileSync(join(__dirname, '..', `${name}.json`), 'utf8'))
+
+describe('Saaten „Hallencup Süd“ fertig und erledigt', () => {
+  it('[Saat] die eingefrorenen Dateien entsprechen einer frischen Erzeugung', () => {
+    expect(lies(FERTIG_SAAT_NAME)).toEqual(erzeugeFertigDatei(true))
+    expect(lies(ERLEDIGT_SAAT_NAME)).toEqual(erzeugeFertigDatei(false))
+  })
+})
 
 describe('Saat „Hallencup Süd“', () => {
   it('[Saat] die eingefrorene Datei entspricht einer frischen Erzeugung', () => {

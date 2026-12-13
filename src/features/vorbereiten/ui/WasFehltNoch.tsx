@@ -4,7 +4,7 @@
  * die Rechnung aus dem Kern (`berechneCheckliste`); diese Datei setzt nur Bausteine zusammen.
  */
 import { useState, type ReactElement } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useHref, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { ChecklistenSeite } from '../../../components/layout/ChecklistenSeite';
@@ -61,20 +61,10 @@ export function WasFehltNoch({ tournament, rolle, neuLaden }: WasFehltNochProps)
     return `${t('summe.offen', { count: zahl.offen })}${davon}`;
   };
 
-  const zeileFuer = (z: ChecklistenZeile): { id: string; inhalt: ReactElement } => {
-    const a = zeilenAnzeige(z, t, zeit);
-    const pfad = sprungPfad(z.ziel, tournament.id);
-    return {
-      id: z.schluessel,
-      inhalt: (
-        <ZeileBaustein
-          stand={a.stand} standWort={a.standWort} titel={a.titel} ziel={a.ziel} href={pfad}
-          {...(a.text === undefined ? {} : { text: a.text })}
-          onOeffnen={() => { void navigate(pfad); }} testId={`zeile-${z.schluessel}`}
-        />
-      ),
-    };
-  };
+  const zeileFuer = (z: ChecklistenZeile, schmal = false): { id: string; inhalt: ReactElement } => ({
+    id: z.schluessel,
+    inhalt: <ZeileMitLink zeile={z} turnierId={tournament.id} zeit={zeit} schmal={schmal} />,
+  });
 
   return (
     <ChecklistenSeite
@@ -83,7 +73,7 @@ export function WasFehltNoch({ tournament, rolle, neuLaden }: WasFehltNochProps)
       zurueck={{ label: t('seite.zurueck'), name: t('seite.zurueckName'), onZurueck: () => { void navigate(`/tournament/${tournament.id}/admin`); } }}
       hinweis={ansicht.netz === 'keins' ? (
         <InlineNotice tone="warn" icon={<Icons.WifiOff size={iconSizeValues.sm} />} data-testid="was-fehlt-noch-kein-netz">
-          <p className="m-0"><strong>{t('keinNetz.titel')}</strong> {t('keinNetz.text')}</p>
+          <strong>{t('keinNetz.titel')}</strong> {t('keinNetz.text')}
         </InlineNotice>
       ) : undefined}
       summe={(
@@ -96,13 +86,13 @@ export function WasFehltNoch({ tournament, rolle, neuLaden }: WasFehltNochProps)
       liste={(
         <ChecklistenStapel>
           {nichtsOffen ? <Zustand variante="leer" testId="was-fehlt-noch-leer" titel={t('block.nichtsFehltTitel')} text={t('block.nichtsFehltText')} /> : null}
-          {vorn.length === 0 ? null : <ChecklistenListe testId="was-fehlt-noch-liste" eintraege={vorn.map(zeileFuer)} />}
+          {vorn.length === 0 ? null : <ChecklistenListe testId="was-fehlt-noch-liste" eintraege={vorn.map((z) => zeileFuer(z))} />}
           {erledigt.length === 0 ? null : (
             <AufklappBlock
               testId="was-fehlt-noch-erledigt" titel={t('block.erledigt', { count: erledigt.length })}
               offen={erledigtOffen || nichtsOffen} onUmklappen={() => { setErledigtOffen((o) => !o); }} inhaltId="was-fehlt-noch-erledigt-liste"
             >
-              <ChecklistenListe id="was-fehlt-noch-erledigt-liste" testId="was-fehlt-noch-erledigt-liste" eintraege={erledigt.map(zeileFuer)} />
+              <ChecklistenListe id="was-fehlt-noch-erledigt-liste" testId="was-fehlt-noch-erledigt-liste" eintraege={erledigt.map((z) => zeileFuer(z))} />
             </AufklappBlock>
           )}
         </ChecklistenStapel>
@@ -110,7 +100,7 @@ export function WasFehltNoch({ tournament, rolle, neuLaden }: WasFehltNochProps)
       {...(nurGeraet.length === 0 ? {} : {
         geraet: (
           <ChecklistenBlock testId="was-fehlt-noch-nur-geraet" titel={t('block.nurGeraet')} text={t('block.nurGeraetText')}>
-            <ChecklistenListe testId="was-fehlt-noch-nur-geraet-liste" eintraege={nurGeraet.map(zeileFuer)} />
+            <ChecklistenListe testId="was-fehlt-noch-nur-geraet-liste" eintraege={nurGeraet.map((z) => zeileFuer(z, true))} />
           </ChecklistenBlock>
         ),
       })}
@@ -122,4 +112,27 @@ function lageText(lage: Lage, gast: boolean, t: TFunction<'vorbereiten'>): strin
   if (gast) { return t('lage.gast'); }
   const tag = lage.tag === 'vortag' || lage.tag === 'turniertag' ? `, ${t(`lage.${lage.tag}`)}` : '';
   return `${t(`lage.${lage.status}`)}${tag}`;
+}
+
+interface ZeileMitLinkProps {
+  zeile: ChecklistenZeile;
+  turnierId: string;
+  zeit: (d: Date) => string;
+  schmal: boolean;
+}
+
+/** Eine Zeile mit echtem `href` (Tipp öffnet über den Router, „In neuem Tab öffnen“ führt auf dieselbe Adresse mit `#`). */
+function ZeileMitLink({ zeile, turnierId, zeit, schmal }: ZeileMitLinkProps): ReactElement {
+  const { t } = useTranslation('vorbereiten');
+  const navigate = useNavigate();
+  const pfad = sprungPfad(zeile.ziel, turnierId);
+  const href = useHref(pfad);
+  const a = zeilenAnzeige(zeile, t, zeit);
+  return (
+    <ZeileBaustein
+      stand={a.stand} standWort={a.standWort} titel={a.titel} ziel={a.ziel} href={href} schmal={schmal}
+      {...(a.text === undefined ? {} : { text: a.text })}
+      onOeffnen={() => { void navigate(pfad); }} testId={`zeile-${zeile.schluessel}`}
+    />
+  );
 }

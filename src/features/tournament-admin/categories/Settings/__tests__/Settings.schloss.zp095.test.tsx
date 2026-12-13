@@ -16,7 +16,7 @@ vi.mock('../../../../auth/hooks/useCan', () => ({ useCan: () => true }));
 vi.mock('../../../../../hooks/useTournamentStartState', () => ({ useTournamentStartState: () => ({ state: 'unknown' }) }));
 vi.mock('../../../../../hooks', () => ({ useTournaments: () => ({ saveTournament: vi.fn() }) }));
 vi.mock('../../../../../hooks/useRepository', () => ({ useRepository: () => ({ get: () => Promise.resolve(null) }) }));
-vi.mock('react-router-dom', () => ({ useNavigate: () => navigate }));
+vi.mock('react-router-dom', () => ({ useNavigate: () => navigate, useInRouterContext: () => false }));
 vi.mock('../../../../tournament-management/FieldManagement', () => ({ FieldManagement: () => null }));
 
 import { SettingsCategory } from '../index';

@@ -23,7 +23,7 @@ vi.mock('../../../../../hooks', () => ({
 vi.mock('../../../../../hooks/useRepository', () => ({
   useRepository: () => ({ get: (id: string) => Promise.resolve(id === OST_ID ? hallencupOstGespielt() : null) }),
 }));
-vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }));
+vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn(), useInRouterContext: () => false }));
 vi.mock('../../../../tournament-management/FieldManagement', () => ({ FieldManagement: () => null }));
 
 import { SettingsCategory } from '../index';

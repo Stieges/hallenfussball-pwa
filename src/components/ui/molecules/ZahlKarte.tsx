@@ -21,7 +21,7 @@ export function ZahlKarte({ titel, zahl, zusatz, taste }: ZahlKarteProps): React
       <h2 className="m-0 text-body-md font-bold text-text-secondary">{titel}</h2>
       <p data-testid="was-fehlt-noch-zahl" aria-live="polite" className="m-0 text-headline-sm font-bold wrap-break-word">{zahl}</p>
       {zusatz === undefined ? null : <p className="m-0 text-body-md text-text-secondary">{zusatz}</p>}
-      <ArbeitsTaste variant="primary" onClick={taste.onKlick} laeuft={taste.laeuft} data-testid="was-fehlt-noch-pruefen">{taste.label}</ArbeitsTaste>
+      <ArbeitsTaste variant="primary" data-primary onClick={taste.onKlick} laeuft={taste.laeuft} data-testid="was-fehlt-noch-pruefen">{taste.label}</ArbeitsTaste>
     </section>
   );
 }

@@ -1,7 +1,7 @@
 /**
  * WasFehltNochScreen – Seite `/tournament/<id>/vorbereiten/was-fehlt-noch` (Vorbereiten V1, PR-2; Route hinter dem Schalter `VORBEREITEN_ROUTE_AN`).
  * Lader und Zugang: das Turnier wird wie heute geladen (`useTournamentManager`); nur Turnierleitung und Co-Admin sehen die Liste (@VS-031),
- * ein Helfer oder Fremder bekommt „Kein Zugriff“ ohne Turniernamen. Trägt keine Klasse (@GS-016): die Bausteine liegen in `components/`.
+ * ein Helfer oder Fremder bekommt „Kein Zugriff“ ohne Turniernamen. Nach dem Abschluss bleibt die Liste für die Leitung offen (nur lesend, wie der Arbeitsplatz: `openAfterClose`), damit „Nur dieses Gerät“ sichtbar bleibt. Trägt keine Klasse (@GS-016): die Bausteine liegen in `components/`.
  */
 import { useCallback, type ReactElement } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -23,7 +23,7 @@ export function WasFehltNochScreen({ tournamentId }: WasFehltNochScreenProps): R
   const navigate = useNavigate();
   const { isOnline } = useOnlineStatus();
   const { tournament, isLoading, reload } = useTournamentManager(tournamentId);
-  const leitung = useCanState('leadMatches', tournamentId);
+  const leitung = useCanState('leadMatches', tournamentId, { openAfterClose: true });
   const spielbetrieb = useCanState('writeMatchData', tournamentId);
   const neuLaden = useCallback(async () => { await reload({ fresh: true }); }, [reload]);
   const start = (): void => { void navigate('/'); };

@@ -19,7 +19,7 @@ await initRealDeI18n();
 const zustand = vi.hoisted((): { start: MatchStartState; restructure: boolean } => ({ start: 'not-started', restructure: true }));
 vi.mock('../../../../hooks', () => ({ useTournaments: () => ({ saveTournament: vi.fn() }) }));
 vi.mock('../../../../hooks/useRepository', () => ({ useRepository: () => ({ get: () => Promise.resolve(null) }) }));
-vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }));
+vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn(), useInRouterContext: () => false }));
 vi.mock('../../../tournament-management/FieldManagement', () => ({ FieldManagement: () => null }));
 vi.mock('../../../../components/LocationForm', () => ({ LocationForm: () => null }));
 vi.mock('../../../../hooks/useTournamentStartState', () => ({ useTournamentStartState: () => ({ state: zustand.start }) }));

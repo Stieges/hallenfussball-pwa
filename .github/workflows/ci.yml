@@ -255,6 +255,9 @@ jobs:
 
       - name: Build for E2E tests
         run: npm run build
+        env:
+          # Nur dieser Test-Build zeigt die Seite „Was fehlt noch“ (Vorbereiten V1, Schalter VORBEREITEN_ROUTE_AN aus); der Build wird nicht ausgeliefert
+          VITE_VORBEREITEN_VORSCHAU: 'true'
 
       - name: Run E2E tests
         run: npx playwright test --project="${{ matrix.project }}"

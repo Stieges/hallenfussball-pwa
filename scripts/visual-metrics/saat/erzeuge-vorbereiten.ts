@@ -11,6 +11,10 @@ import { fileURLToPath } from 'node:url'
 const HIER = dirname(fileURLToPath(import.meta.url))
 export const VORBEREITEN_SAAT_NAME = 'hallencup-sued'
 export const VORBEREITEN_TURNIER_ID = 'hallencup-sued'
+/** Zweite und dritte Saat: fertiggestelltes „Hallencup Süd“ mit Spielplan (8 Teams, offen/geplant), mit dem Platzhalter „Team 3“ bzw. mit allem erledigt (für die Bilder). */
+export const FERTIG_SAAT_NAME = 'hallencup-sued-fertig'
+export const ERLEDIGT_SAAT_NAME = 'hallencup-sued-erledigt'
+const FARBEN = ['#C62828', '#1565C0', '#2E7D32', '#F9A825', '#6A1B9A', '#00838F', '#EF6C00', '#455A64']
 const NAMEN = ['FC Nordstadt', 'TSV Westtal', 'Team 3', 'SV Südpark', 'BSC Ostring', 'Turn- und Sportverein Ost']
 
 interface Eintrag { id: string; teams: { id: string; name: string; group?: string }[]; [k: string]: unknown }
@@ -33,6 +37,30 @@ export function erzeugeDatei(): Datei {
   }
 }
 
+/** Das fertiggestellte Turnier der Saat „Hallencup Messlauf“, auf „Hallencup Süd“ umgeschrieben: alle Spiele geplant, jedes Team mit eigener Farbe. */
+export function erzeugeFertigDatei(mitPlatzhalter: boolean): Datei {
+  const quelle = JSON.parse(readFileSync(join(HIER, 'hallencup-messlauf.json'), 'utf8')) as Datei
+  const turniere = quelle.datenbanken[0].eintraege.tournaments as (Eintrag & { matches: Record<string, unknown>[] })[]
+  const haupt = turniere.find((t) => t.id === 'hallencup-messlauf')
+  if (haupt === undefined) { throw new Error('Hauptturnier der Saat „Hallencup Messlauf“ fehlt') }
+  const teams = haupt.teams.map((team, i) => ({ ...team, name: mitPlatzhalter && i === 2 ? 'Team 3' : team.name, colors: { primary: FARBEN[i] } }))
+  const matches = haupt.matches.map((m) => {
+    const { scoreA: _a, scoreB: _b, decidedBy: _d, finishedAt: _f, timerElapsedSeconds: _t, ...rest } = m
+    return { ...rest, matchStatus: 'scheduled' }
+  })
+  const turnier = { ...haupt, id: mitPlatzhalter ? FERTIG_SAAT_NAME : ERLEDIGT_SAAT_NAME, title: 'Hallencup Süd', teams, matches, status: 'published', isPublic: !mitPlatzhalter, date: '2027-01-16', startDate: '2027-01-16' }
+  return {
+    formatVersion: 1,
+    name: turnier.id,
+    beschreibung: `Hallencup Süd fertiggestellt, alle Spiele geplant${mitPlatzhalter ? ', ein Team heißt noch „Team 3“, nicht online geteilt' : ', alle Teamnamen und Trikotfarben stehen, online geteilt'} (Vorbereiten V1, Seite „Was fehlt noch“).`,
+    datenbanken: [{ ...quelle.datenbanken[0], eintraege: { tournaments: [turnier] } }],
+    localStorage: quelle.localStorage,
+    kennzahlen: { turnierId: turnier.id, platzhalter: mitPlatzhalter ? 'Team 3' : null },
+  }
+}
+
 if (process.argv[1] !== undefined && fileURLToPath(import.meta.url) === process.argv[1]) {
   writeFileSync(join(HIER, `${VORBEREITEN_SAAT_NAME}.json`), `${JSON.stringify(erzeugeDatei(), null, 2)}\n`)
+  writeFileSync(join(HIER, `${FERTIG_SAAT_NAME}.json`), `${JSON.stringify(erzeugeFertigDatei(true), null, 2)}\n`)
+  writeFileSync(join(HIER, `${ERLEDIGT_SAAT_NAME}.json`), `${JSON.stringify(erzeugeFertigDatei(false), null, 2)}\n`)
 }

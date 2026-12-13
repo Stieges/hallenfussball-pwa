@@ -6,6 +6,7 @@
 import type { ReactElement } from 'react';
 import { Icons } from '../Icons';
 import { iconSizeValues } from '../../../design-tokens';
+import styles from './ChecklistenZeile.module.css';
 import { StandZeichen, type StandZeichenArt } from './StandZeichen';
 
 export interface ChecklistenZeileProps {
@@ -19,26 +20,30 @@ export interface ChecklistenZeileProps {
   href: string;
   onOeffnen: () => void;
   testId: string;
+  /** Gestapelte Form auch am breiten Fenster (Block „Nur dieses Gerät“). */
+  schmal?: boolean;
 }
 
-export function ChecklistenZeile({ stand, standWort, titel, text, ziel, href, onOeffnen, testId }: ChecklistenZeileProps): ReactElement {
+export function ChecklistenZeile({ stand, standWort, titel, text, ziel, href, onOeffnen, testId, schmal = false }: ChecklistenZeileProps): ReactElement {
   return (
     <a
       href={href}
       data-testid={testId}
       data-stand={stand}
       onClick={(e) => { e.preventDefault(); onOeffnen(); }}
-      className="flex min-h-(--touch-target-primary) flex-col gap-xs px-md py-sm text-text-primary no-underline"
+      className={`${styles.zeile} ${schmal ? '' : styles.breit}`}
     >
-      <span className="flex flex-wrap items-center justify-between gap-sm">
-        <StandZeichen stand={stand} wort={standWort} />
-        <span className="flex items-center gap-xs text-label-lg font-semibold">
+      <span className={styles.kopf}>
+        <span className={styles.stand}><StandZeichen stand={stand} wort={standWort} /></span>
+        <span className={`${styles.ziel} text-label-lg`}>
           <span>{ziel}</span>
           <Icons.ChevronRight size={iconSizeValues.sm} />
         </span>
       </span>
-      <span className="text-body-lg font-bold wrap-break-word">{titel}</span>
-      {text === undefined ? null : <span className="text-body-md wrap-break-word text-text-secondary">{text}</span>}
+      <span className={styles.inhalt}>
+        <span className="text-body-lg font-bold wrap-break-word">{titel}</span>
+        {text === undefined ? null : <span className="text-body-md wrap-break-word text-text-secondary">{text}</span>}
+      </span>
     </a>
   );
 }
