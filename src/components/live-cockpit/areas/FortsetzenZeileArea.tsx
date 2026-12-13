@@ -57,7 +57,7 @@ function ZeileMitDialog({ fortsetzbar, tournamentId, melde, onFortgesetzt }: Omi
         rest={t('leiste.fortsetzenRest', { sekunden })}
         onFortsetzen={fortsetzen.oeffne}
       />
-      <ResumeFinishedDialog offen={fortsetzen.offen} spielNummer={nummer} grenzen={fortsetzen.grenzen} onFortsetzen={fortsetzen.bestaetige} onAbbrechen={fortsetzen.schliesse} />
+      <ResumeFinishedDialog offen={fortsetzen.offen} spielNummer={nummer} grenzen={fortsetzen.grenzen} teams={[{ id: fortsetzbar.homeTeamId, name: fortsetzbar.homeTeamName }, { id: fortsetzbar.awayTeamId, name: fortsetzbar.awayTeamName }]} onFortsetzen={fortsetzen.bestaetige} onAbbrechen={fortsetzen.schliesse} />
     </>
   );
 }

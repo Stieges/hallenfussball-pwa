@@ -17,6 +17,8 @@ export interface ResumeFinishedDialogProps {
   offen: boolean;
   spielNummer: number;
   grenzen: RestGrenzen | null;
+  /** Teams des Spiels: der Dialog nennt damit das Team des Tors, das nach einem Golden Goal zurückgenommen wird (@SL-279, `grenzen.tor`). */
+  teams?: readonly { id: string; name: string }[];
   onFortsetzen: (restSekunden: number) => void;
   onAbbrechen: () => void;
 }
@@ -31,7 +33,7 @@ function mmss(sekunden: number): string {
   return `${Math.floor(sekunden / 60)}:${String(sekunden % 60).padStart(2, '0')}`;
 }
 
-export function ResumeFinishedDialog({ offen, spielNummer, grenzen, onFortsetzen, onAbbrechen }: ResumeFinishedDialogProps): ReactElement | null {
+export function ResumeFinishedDialog({ offen, spielNummer, grenzen, teams, onFortsetzen, onAbbrechen }: ResumeFinishedDialogProps): ReactElement | null {
   const { t } = useTranslation('cockpit');
   const abbrechenRef = useRef<HTMLButtonElement>(null);
   const [rest, setRest] = useState<number | null>(null);
@@ -40,6 +42,7 @@ export function ResumeFinishedDialog({ offen, spielNummer, grenzen, onFortsetzen
   if (!grenzen) { return null; }
   const wert = Math.min(grenzen.max, Math.max(grenzen.min, rest ?? grenzen.start));
   const titel = t('fortsetzen.titel', { spiel: spielNummer });
+  const torTeam = grenzen.tor ? teams?.find((team) => team.id === grenzen.tor?.teamId)?.name : undefined;
   return (
     <DialogSurface
       isOpen={offen} onClose={onAbbrechen} ariaLabel={titel} testId="resume-finished-dialog" initialFocusRef={abbrechenRef}
@@ -53,6 +56,9 @@ export function ResumeFinishedDialog({ offen, spielNummer, grenzen, onFortsetzen
     >
       <div style={flaecheStil}>
         <h2 style={titelStil}>{titel}</h2>
+        {grenzen.tor && torTeam !== undefined && (
+          <p style={textStil} data-testid="resume-tor-zurueck">{t('fortsetzen.torZurueck', { team: torTeam, zeit: mmss(Math.floor(grenzen.tor.atMs / 1000)) })}</p>
+        )}
         {grenzen.ohneRegler ? (
           <p style={textStil} data-testid="resume-ohne-regler">{t('fortsetzen.ohneRegler', { zeit: mmss(grenzen.start) })}</p>
         ) : (

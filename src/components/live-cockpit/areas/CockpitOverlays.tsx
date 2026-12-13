@@ -122,7 +122,7 @@ export function CockpitOverlays(props: CockpitOverlaysProps): ReactElement {
       />
 
       <ResumeFinishedDialog
-        offen={(dialogs.fortsetzen ?? null) !== null} spielNummer={match.number} grenzen={dialogs.fortsetzen ?? null}
+        offen={(dialogs.fortsetzen ?? null) !== null} spielNummer={match.number} grenzen={dialogs.fortsetzen ?? null} teams={[match.homeTeam, match.awayTeam]}
         onFortsetzen={(rest) => { handlers.confirmFortsetzen?.(rest); }} onAbbrechen={() => { handlers.closeFortsetzen?.(); }}
       />
 

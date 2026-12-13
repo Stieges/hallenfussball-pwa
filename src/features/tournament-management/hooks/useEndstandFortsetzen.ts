@@ -5,7 +5,7 @@
  * Das Fenster hängt am Abpfiff-Zeitpunkt der Engine (`finishedAt`, Serverzeit) und gehört dem Feld: 30 Sekunden ab dem Abpfiff (`abpfiffFortsetzenAngebot`),
  * kürzer mit dem Anpfiff eines SPÄTER angepfiffenen Spiels desselben Felds (Regel D, `folgespielAmFeld`), einer Korrektur der Turnierleitung nach dem
  * Abpfiff und dem Fortsetzen selbst (dann ist das Spiel nicht mehr beendet). Ein Anpfiff auf einem anderen Feld ändert es nicht. Gleiche Sperre wie die Taste
- * (`fortsetzenSperreAmGeraet`: Strafstoßschießen, Golden Goal bis @SL-279). Ohne Steuerrecht und ohne Leitung gibt es statt der Taste den Weg über die
+ * (`fortsetzenSperreAmGeraet`: Strafstoßschießen). Ohne Steuerrecht und ohne Leitung gibt es statt der Taste den Weg über die
  * Turnierleitung (`weg`). Der Endstand des Cockpits (`useEndstandHalten`) bleibt davon unberührt.
  */
 import { useCallback, useEffect, useState } from 'react';
@@ -65,7 +65,7 @@ export function fortsetzbaresSpielOf(
   const stand = liveMatchFinalScore(live);
   return {
     matchId: match.id, spielNummer: live.number, stand: `${String(stand.a)}:${String(stand.b)}`,
-    homeTeamId: live.homeTeam.id, awayTeamId: live.awayTeam.id, abpfiffAt, weg: angebot.angeboten ? null : angebot.weg,
+    homeTeamId: live.homeTeam.id, awayTeamId: live.awayTeam.id, homeTeamName: live.homeTeam.name, awayTeamName: live.awayTeam.name, abpfiffAt, weg: angebot.angeboten ? null : angebot.weg,
   };
 }
 

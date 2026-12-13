@@ -16,7 +16,7 @@ export const FORTSETZEN_SCHRITT_S = 10;
 /** Vorbelegung der Restzeit beim Öffnen: eine Minute (vergessenes Anhalten in der letzten Minute, Zone 1 B1.1). */
 export const FORTSETZEN_VORGABE_S = 60;
 
-export type FortsetzenAnsicht = Pick<PhaseView, 'status' | 'quittungRestMs' | 'fortsetzenSperre' | 'sectionLimitMs' | 'fortsetzenFruehestMs' | 'limitClockMs' | 'fortsetzenDurchAblauf' | 'fortsetzenAbpfiffUhrMs'>;
+export type FortsetzenAnsicht = Pick<PhaseView, 'status' | 'quittungRestMs' | 'fortsetzenSperre' | 'sectionLimitMs' | 'fortsetzenFruehestMs' | 'limitClockMs' | 'fortsetzenDurchAblauf' | 'fortsetzenAbpfiffUhrMs' | 'fortsetzenTor'>;
 
 /**
  * Das beendete Spiel des Felds, dessen „Spiel fortsetzen“ noch offen ist (30 Sekunden ab dem Abpfiff, @AP-015) – auch nachdem „Nächstes Spiel“
@@ -31,6 +31,9 @@ export interface FortsetzbaresSpiel {
   stand: string;
   homeTeamId: string;
   awayTeamId: string;
+  /** Namen der Teams (für die zweite Zeile des Dialogs nach einem Golden Goal, @SL-279). */
+  homeTeamName: string;
+  awayTeamName: string;
   /** Zeitpunkt des Abpfiffs auf der Serverzeit (ms). */
   abpfiffAt: number;
   /** `null`: dieses Gerät darf fortsetzen; `'turnierleitung'`: Helfer ohne Steuerrecht, der Weg geht über die Turnierleitung (@SL-045, @SL-265 Z. 5). */
@@ -96,16 +99,23 @@ export interface RestGrenzen {
   start: number;
   /** Nach einem Abpfiff von Hand: der Dialog hat keinen Regler, das Spiel läuft mit der Restzeit von vorher weiter (@AP-015 Z. 1). */
   ohneRegler: boolean;
+  /** @SL-279: nach einem Golden Goal das Tor, das mit dem Fortsetzen zurückgenommen wird (Team, Spieluhr in ms); sonst fehlt es. */
+  tor?: { teamId: string; atMs: number };
 }
 
-export function restGrenzenOf(view: Pick<FortsetzenAnsicht, 'sectionLimitMs' | 'fortsetzenFruehestMs'> & Partial<Pick<FortsetzenAnsicht, 'limitClockMs' | 'fortsetzenDurchAblauf' | 'fortsetzenAbpfiffUhrMs'>>): RestGrenzen {
+/** @SL-279: das Tor eines Golden Goals nur dann in die Grenzen aufnehmen, wenn es eins gibt. */
+function torVon(view: Partial<Pick<FortsetzenAnsicht, 'fortsetzenTor'>>): Pick<RestGrenzen, 'tor'> {
+  return view.fortsetzenTor ? { tor: view.fortsetzenTor } : {};
+}
+
+export function restGrenzenOf(view: Pick<FortsetzenAnsicht, 'sectionLimitMs' | 'fortsetzenFruehestMs'> & Partial<Pick<FortsetzenAnsicht, 'limitClockMs' | 'fortsetzenDurchAblauf' | 'fortsetzenAbpfiffUhrMs' | 'fortsetzenTor'>>): RestGrenzen {
   if (view.fortsetzenDurchAblauf === false && view.fortsetzenAbpfiffUhrMs !== undefined && view.limitClockMs !== undefined) {
     // Aufgerundet wie die Restzeit der Tafel (`restzeitText`): Dialog und Uhr zeigen denselben Wert; jede Restzeit über 0 ms ist „möglich“.
     const vorher = Math.max(0, Math.ceil((view.limitClockMs - view.fortsetzenAbpfiffUhrMs) / 1000));
-    return { min: vorher, max: vorher, start: vorher, ohneRegler: true };
+    return { min: vorher, max: vorher, start: vorher, ohneRegler: true, ...torVon(view) };
   }
   const max = Math.max(0, Math.floor((view.sectionLimitMs - (view.fortsetzenFruehestMs ?? view.sectionLimitMs)) / 1000));
-  return { min: Math.min(FORTSETZEN_SCHRITT_S, max), max, start: Math.min(FORTSETZEN_VORGABE_S, max), ohneRegler: false };
+  return { min: Math.min(FORTSETZEN_SCHRITT_S, max), max, start: Math.min(FORTSETZEN_VORGABE_S, max), ohneRegler: false, ...torVon(view) };
 }
 
 /** Bietet das Cockpit „Spiel fortsetzen“ jetzt an? */
