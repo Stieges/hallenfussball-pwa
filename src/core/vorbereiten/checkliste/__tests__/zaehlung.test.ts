@@ -89,7 +89,7 @@ describe('@VS-011 Jeder Punkt der Übersicht zeigt seinen Stand', () => {
   // und wird darum auch mit einer Quelle nicht von selbst rot.
   // Befund: die Anforderung nennt Zeile 3, im Modell gibt es kein Ende der Hallenzeit, also keine Quelle
   // (Vermerk an @VS-011 vom 13.12.; Plan Abschnitt 0.3 „Noch offen“; Klärung vor PR-6b).
-  it.fails('@VS-011 Z3 [Kern] Spielplan hat wegen zu knapper Hallenzeit eine Warnung: „Warnung“ (Quelle fehlt, Befund: Vermerk @VS-011 / Plan 0.3)', () => {
+  it.fails('@VS-011 Z3 [Kern] Spielplan hat wegen zu knapper Hallenzeit eine Warnung: „Warnung“ (Quelle fehlt, Befund C-VORBEREITEN-HALLENZEIT-OHNE-QUELLE)', () => {
     // Eingabe: erzeugter Spielplan, der über das Ende der Hallenzeit hinausläuft. Das Modell kann das nicht ausdrücken.
     expect(staende(eingabe({ spielplanErzeugt: true }))('spielplan')).toBe('warnung');
   });
