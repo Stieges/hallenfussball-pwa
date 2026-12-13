@@ -106,21 +106,9 @@ export function useGroupCompletion(tournament: Tournament): GroupCompletionApi {
   }, [canManage, online, tournament, failuresVersion]);
 
   const reload = useCallback(() => { void onChanged?.(); }, [onChanged]);
-  /**
-   * @ET-060: nach einem angenommenen Abschluss bleibt der Dialog „beschäftigt“ stehen, bis die Tabelle den neuen Stand rechnet.
-   * Der Server hat gespeichert, das Nachladen ist nur noch Anzeige; scheitert es, geht der Ablauf trotzdem weiter.
-   */
-  const reloadAndWait = useCallback(async (): Promise<void> => {
-    try {
-      await onChanged?.();
-    } catch {
-      // gespeichert ist gespeichert
-    }
-  }, [onChanged]);
-
   const handleResult = useCallback(async (groupId: string, plan: ReadyPlan, result: CompleteGroupResult, knownLogId: number): Promise<void> => {
     if (result.status === 'ok') {
-      await reloadAndWait();
+      await onChanged?.(); // @ET-060: der Dialog bleibt „beschäftigt“, bis die Tabelle den neuen Stand rechnet (das Nachladen fängt Fehler selbst)
       setFlow(result.alreadyCompleted ? { step: 'notice', groupId, kind: 'already', knownLogId } : IDLE);
       return;
     }
@@ -145,7 +133,7 @@ export function useGroupCompletion(tournament: Tournament): GroupCompletionApi {
       return;
     }
     setFlow({ step: 'confirm', groupId, plan, busy: false, error: 'UNKNOWN' });
-  }, [reload, reloadAndWait]);
+  }, [reload, onChanged]);
 
   const submit = useCallback(async (groupId: string, plan: ReadyPlan): Promise<void> => {
     setFlow({ step: 'confirm', groupId, plan, busy: true, error: null });

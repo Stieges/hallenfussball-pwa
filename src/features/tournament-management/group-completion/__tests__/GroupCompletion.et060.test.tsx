@@ -1,14 +1,17 @@
 /**
- * @ET-060 (Record Endstand und Torschützen) – Nach dem eingetragenen Strafstoßschießen zeigt Ollis Tabelle sofort die
- * Entscheidung. Ebene [App]: echte Anbieter und `TabellenTab` (Hallencup Nord, Gruppe A, West/Süd gleich auf 3/4), Repository-Attrappe
- * und ein Nachladen (`onChanged`), das der Test steuert. Aus dem Gherkin abgeleitet, nie am Code:
- *   Dann 1 „DJK Kammer steht vor TSV Waging rot, sobald sich der Dialog schließt“,
- *   Dann 2 „Gleichstand – Entscheidung nötig und die Taste erscheinen dazwischen nicht wieder“,
- *   Dann 3 „auch wenn Antwort des Servers oder Nachladen einige Sekunden dauern“.
+ * @ET-060 (Record Endstand und Torschützen) – Nach dem eingetragenen Strafstoßschießen zeigt Ollis Tabelle sofort die Entscheidung.
+ * Ebene [App]: echte Anbieter und `TabellenTab`, Lage des Gegeben: privates Turnier „Jeder gegen jeden“ (Nikolaus-Baukasten `nikolaus`,
+ * Platz 1 auszuspielen: zwei Teams nach allen Kriterien gleich, Tabelle zeigt „Gleichstand – Entscheidung nötig“ mit der Taste
+ * „Gleichstand entscheiden“), Repository-Attrappe und ein Nachladen (`onChanged`), das der Test steuert. Die Teams des Baukastens heißen
+ * TSV Petting und DJK Otting (das Gherkin nennt TSV Waging rot und DJK Kammer); eingetragen wird 4:3 für DJK Otting.
+ * Dann 1 „der Sieger steht vor dem anderen, sobald sich der Dialog schließt“,
+ * Dann 2 „Gleichstand – Entscheidung nötig“ und die Taste erscheinen dazwischen nicht wieder,
+ * Dann 3 „auch wenn Antwort des Servers oder Nachladen einige Sekunden dauern“.
  * Gegenrichtung (nicht im Szenario, aber Pflicht): lehnt der Server ab, zeigt die Tabelle keine Entscheidung.
+ * Zusatz: Tabellen-Weg und Pflichtform (Hallencup) stehen in den Nachbardateien.
  */
 import 'fake-indexeddb/auto';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
@@ -27,9 +30,9 @@ vi.unmock('react-i18next');
 import { generateFullSchedule } from '../../../../core/generators';
 import { calculateStandings, calculateStandingsPerGroup } from '../../../../utils/calculations';
 import type { CompleteGroupRequest, CompleteGroupResult } from '../../../../core/repositories/groupCompletionCloud';
-import { completion, HC, tournamentFromFixture } from '../../../../core/standings/__tests__/groupCompletionKit';
-import { draftToDecision } from '../../../../core/services/groupCompletionPlan';
-import { placeFollowUps } from '../../../../core/services/followUpPlacement';
+import { completion, NK } from '../../../../core/standings/__tests__/groupCompletionKit';
+import { MemoryRepo, nikolaus, shootout } from '../../../../core/standings/__tests__/decisionTestKit';
+import { rankingTitle } from '../../__tests__/openPlacementTestHelpers';
 import { i18nWrapper } from '../../standings/__tests__/tieTestKit';
 import { TabellenTab } from '../../TabellenTab';
 import { StandingTieProvider } from '../../standings/StandingTieProvider';
@@ -42,18 +45,16 @@ function offen<T = void>(): { promise: Promise<T>; erfuellen: (wert: T) => void 
   return { promise, erfuellen };
 }
 
-const gleichstand = (): Tournament => tournamentFromFixture('hallencup'); // Gruppe A: TSV West und SV Süd gleich auf Platz 3/4
+const gleichstand = (): Tournament => ({ ...nikolaus([1]), version: 1 }); // Petting und Otting gleich auf Platz 3, Wahl „Platz teilen“ erlaubt
 
-/** Der Stand nach der Annahme durch den Server: Entscheidung 4:3 für West, Gruppe A abgeschlossen. */
-const entschieden = (): Tournament => {
-  const olli = draftToDecision(gleichstand(), { groupId: 'A', teamIds: [HC.sued, HC.west], order: [HC.west, HC.sued], kind: 'shootout', shootout: { winner: 4, loser: 3 } }, 'e-olli');
-  const { reason: _grund, ...entscheidung } = olli;
-  const mitEntscheidung = { ...gleichstand(), standingDecisions: [entscheidung] };
-  return {
-    ...placeFollowUps(mitEntscheidung, 'A', [HC.nord, HC.west, HC.sued, HC.ost]).tournament,
-    groupCompletions: [completion('A', [HC.nord, HC.west, HC.sued, HC.ost])],
-  };
-};
+/** Der Stand nach der Annahme durch den Server: Entscheidung 4:3 für DJK Otting (wie der Dienst sie schreibt), Gruppe abgeschlossen. */
+let angenommen: Tournament;
+beforeAll(async () => {
+  const repo = new MemoryRepo(gleichstand());
+  await repo.service(['e-olli']).decide(repo.tournament.id, shootout('D', 'P', 4, 3));
+  angenommen = { ...repo.tournament, groupCompletions: [completion('', [NK.kammer, NK.waging1, NK.otting, NK.petting, NK.fridolfing, NK.waging2])] };
+});
+const entschieden = (): Tournament => angenommen;
 
 async function zeige(nachladen: () => Promise<void>, antwort: () => Promise<CompleteGroupResult>) {
   const repo = { completeGroup: vi.fn((_id: string, _request: CompleteGroupRequest) => antwort()) };
@@ -78,21 +79,24 @@ async function zeige(nachladen: () => Promise<void>, antwort: () => Promise<Comp
 
 /** Olli öffnet „Gleichstand entscheiden“ und trägt 3:4 ein (SV Süd : TSV West); gespeichert wird erst mit `speichern`. */
 const eintragen = async (): Promise<void> => {
-  await userEvent.click(screen.getByTestId('group-close-button-A'));
+  await userEvent.click(screen.getByRole('button', { name: rankingTitle('de') }));
+  await userEvent.click(screen.getByTestId('group-close-button-all')); // „Gleichstand entscheiden“
   await screen.findByTestId('tie-decision-dialog');
-  await userEvent.type(screen.getByTestId('tie-shootout-score-0'), '3');
-  await userEvent.type(screen.getByTestId('tie-shootout-score-1'), '4');
+  await userEvent.click(screen.getByTestId('tie-pick-shootout'));
+  await userEvent.type(screen.getByLabelText(/DJK Otting/), '4');
+  await userEvent.type(screen.getByLabelText(/TSV Petting/), '3');
 };
 const speichern = async (): Promise<void> => { await userEvent.click(screen.getByTestId('group-close-confirm')); };
 
 const dialogOffen = (): boolean => document.querySelector('[role="dialog"]') !== null;
+/** Der Gleichstands-Zustand aus dem Gegeben: der Text „Gleichstand – Entscheidung nötig“ oder die Taste „Gleichstand entscheiden“. */
 const gleichstandSichtbar = (): boolean =>
-  (document.body.textContent ?? '').includes('Gleichstand – Entscheidung nötig') || screen.queryByText('Strafstoßschießen eintragen') !== null;
-/** Ollis Gruppe-A-Tabelle: kommt TSV West vor SV Süd? */
-const westVorSued = (): boolean => {
+  (document.body.textContent ?? '').includes('Gleichstand – Entscheidung nötig') || screen.queryByRole('button', { name: 'Gleichstand entscheiden' }) !== null;
+/** Ollis Tabelle: steht DJK Otting vor TSV Petting? */
+const ottingVorPetting = (): boolean => {
   const zeilen = Array.from(document.querySelectorAll('tbody tr')).map((z) => z.textContent ?? '');
-  const [w, s] = [zeilen.findIndex((z) => z.includes('TSV West')), zeilen.findIndex((z) => z.includes('SV Süd'))];
-  return w >= 0 && s >= 0 && w < s;
+  const [o, p] = [zeilen.findIndex((z) => z.includes('DJK Otting')), zeilen.findIndex((z) => z.includes('TSV Petting'))];
+  return o >= 0 && p >= 0 && o < p;
 };
 
 /** Merkt jeden Zustand der Seite, in dem kein Dialog offen ist und trotzdem wieder der Gleichstand dasteht (Dann 2). */
@@ -107,16 +111,17 @@ function wacheUeberGleichstand(): { verstoesse: () => number; stop: () => void }
 afterEach(() => { cleanup(); });
 
 describe('[App] @ET-060 Nach dem Strafstoßschießen zeigt die Tabelle sofort die Entscheidung', () => {
-  it('[App] @ET-060 Dann 1: Sobald sich der Dialog schließt, steht der Sieger (TSV West, 4:3) vor SV Süd', async () => {
+  it('[App] @ET-060 Dann 1: Sobald sich der Dialog schließt, steht der Sieger (DJK Otting, 4:3) vor TSV Petting', async () => {
     const { stand } = await zeige(
       () => new Promise<void>((fertig) => { setTimeout(() => { stand(entschieden()); fertig(); }, 60); }),
       () => Promise.resolve({ status: 'ok', alreadyCompleted: false, changed: [] }),
     );
-    expect(westVorSued()).toBe(false); // vorher: Gleichstand, SV Süd steht vorn
+    expect(ottingVorPetting()).toBe(false); // vorher: Gleichstand
+    expect(gleichstandSichtbar()).toBe(true); // Gegeben: „Gleichstand – Entscheidung nötig“ mit der Taste „Gleichstand entscheiden“
     await eintragen();
     await speichern();
     await waitFor(() => { expect(dialogOffen()).toBe(false); });
-    expect(westVorSued()).toBe(true);
+    expect(ottingVorPetting()).toBe(true);
     expect(gleichstandSichtbar()).toBe(false);
   });
 
@@ -129,6 +134,7 @@ describe('[App] @ET-060 Nach dem Strafstoßschießen zeigt die Tabelle sofort di
     await waitFor(() => { expect(repo.completeGroup).toHaveBeenCalledTimes(1); });
     await act(async () => { await new Promise((r) => setTimeout(r, 120)); }); // das Nachladen steht noch aus
     expect(wacht.verstoesse()).toBe(0);
+    expect(screen.getByTestId('group-close-confirm')).toHaveAttribute('aria-busy', 'true'); // Zusatz: wartender Dialog mit Kreisel
     expect(dialogOffen() || !gleichstandSichtbar()).toBe(true);
     stand(entschieden());
     await act(async () => { nachladen.erfuellen(); await Promise.resolve(); });
@@ -155,7 +161,7 @@ describe('[App] @ET-060 Nach dem Strafstoßschießen zeigt die Tabelle sofort di
     await waitFor(() => { expect(dialogOffen()).toBe(false); });
     wacht.stop();
     expect(wacht.verstoesse()).toBe(0);
-    expect(westVorSued()).toBe(true);
+    expect(ottingVorPetting()).toBe(true);
   });
 
   it('[App] @ET-060 Gegenbeispiel: Lehnt der Server ab, zeigt die Tabelle keine Entscheidung (kein Sieger vorn, Gleichstand bleibt)', async () => {
@@ -164,6 +170,7 @@ describe('[App] @ET-060 Nach dem Strafstoßschießen zeigt die Tabelle sofort di
     await speichern();
     await waitFor(() => { expect(repo.completeGroup).toHaveBeenCalledTimes(1); });
     await screen.findByTestId('group-notice-dialog');
-    expect(westVorSued()).toBe(false);
+    expect(ottingVorPetting()).toBe(false);
+    expect(gleichstandSichtbar()).toBe(true);
   });
 });
