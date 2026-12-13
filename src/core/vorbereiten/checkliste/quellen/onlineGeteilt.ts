@@ -12,14 +12,14 @@ export const onlineGeteilt: ZeilenQuelle = (kontext) => {
   const letzte = kontext.eingabe.messwerte.onlineGeteilt;
   const messung = fernmessung(kontext, letzte);
   if (!messung) {
-    const alt = letzte ? { wert: letzte.wert ? 'ja' : 'nein', zeitpunkt: letzte.gemessenUm } : undefined;
+    const alt = letzte ? { wert: letzte.wert ? 'ja' : 'nein', gemessenUm: letzte.gemessenUm } : undefined;
     return [nichtPruefbarZeile(kontext, grund, alt)];
   }
   return [
     baueZeile({
       ...grund,
       stand: messung.wert ? 'erledigt' : 'offen',
-      messung: { wert: messung.wert ? 'ja' : 'nein', zeitpunkt: messung.gemessenUm },
+      messung: { wert: messung.wert ? 'ja' : 'nein', gemessenUm: messung.gemessenUm },
     }),
   ];
 };

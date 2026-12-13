@@ -7,6 +7,7 @@
 
 import { ReactNode, CSSProperties } from 'react';
 import { cssVars } from '../../../../design-tokens';
+import { ZurueckZurListe } from '../../../vorbereiten/ui/ZurueckZurListe';
 
 // =============================================================================
 // STYLES
@@ -86,6 +87,7 @@ export function CategoryPage({
 }: CategoryPageProps) {
   return (
     <div style={styles.container}>
+      <ZurueckZurListe />
       <div style={styles.header}>
         <div style={styles.titleRow}>
           <h1 style={styles.title}>

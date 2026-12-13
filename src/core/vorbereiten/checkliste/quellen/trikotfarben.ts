@@ -13,7 +13,7 @@ export const trikotfarben: ZeilenQuelle = (kontext) => {
       beginn,
       ziel: { punkt: 'teams' },
       parameter: { spiele: spieleMitProblem, von: spieleGesamt },
-      messung: { wert: spieleMitProblem, zeitpunkt: kontext.eingabe.jetzt },
+      messung: { wert: spieleMitProblem, gemessenUm: kontext.eingabe.jetzt },
     }),
   ];
 };

@@ -21,16 +21,16 @@ export const helfer: ZeilenQuelle = (kontext) => {
             nichtPruefbarZeile(
               kontext,
               { ...grund, schluessel: `feldOhneHelfer:${feld}`, parameter: { feld } },
-              { wert: feld, zeitpunkt: letzte.gemessenUm },
+              { wert: feld, gemessenUm: letzte.gemessenUm },
             ),
           );
         }
       } else {
-        const alt = letzte ? { wert: '', zeitpunkt: letzte.gemessenUm } : undefined;
+        const alt = letzte ? { wert: '', gemessenUm: letzte.gemessenUm } : undefined;
         zeilen.push(nichtPruefbarZeile(kontext, { ...grund, schluessel: 'feldOhneHelfer' }, alt));
       }
     } else if (m.wert.length === 0) {
-      zeilen.push(baueZeile({ ...grund, schluessel: 'feldOhneHelfer', stand: 'erledigt', messung: { zeitpunkt: m.gemessenUm } }));
+      zeilen.push(baueZeile({ ...grund, schluessel: 'feldOhneHelfer', stand: 'erledigt', messung: { wert: undefined, gemessenUm: m.gemessenUm } }));
     } else {
       for (const feld of m.wert) {
         zeilen.push(
@@ -39,7 +39,7 @@ export const helfer: ZeilenQuelle = (kontext) => {
             schluessel: `feldOhneHelfer:${feld}`,
             stand: 'offen',
             parameter: { feld },
-            messung: { wert: feld, zeitpunkt: m.gemessenUm },
+            messung: { wert: feld, gemessenUm: m.gemessenUm },
           }),
         );
       }
@@ -51,7 +51,7 @@ export const helfer: ZeilenQuelle = (kontext) => {
     const m = fernmessung(kontext, wartendeAnfragen);
     const grund = { schluessel: 'anfrageWartet', art: 'anfrageWartet', beginn: anfrageBeginn, ziel: ZIEL } as const;
     if (!m) {
-      const alt = wartendeAnfragen ? { wert: wartendeAnfragen.wert, zeitpunkt: wartendeAnfragen.gemessenUm } : undefined;
+      const alt = wartendeAnfragen ? { wert: wartendeAnfragen.wert, gemessenUm: wartendeAnfragen.gemessenUm } : undefined;
       zeilen.push(nichtPruefbarZeile(kontext, grund, alt));
     } else {
       zeilen.push(
@@ -59,7 +59,7 @@ export const helfer: ZeilenQuelle = (kontext) => {
           ...grund,
           stand: m.wert > 0 ? 'offen' : 'erledigt',
           parameter: { anzahl: m.wert },
-          messung: { wert: m.wert, zeitpunkt: m.gemessenUm },
+          messung: { wert: m.wert, gemessenUm: m.gemessenUm },
         }),
       );
     }

@@ -1,0 +1,38 @@
+/**
+ * Saat „Hallencup Süd“ für „Was fehlt noch“ (Vorbereiten V1, PR-2; @VS-028 [E2E], Bilder der Regel T2-UI): ein Entwurf mit 6 Teams, ein Team heißt noch
+ * „Team 3“, kein Spielplan erzeugt, Turniertag fest in der Zukunft (2027-01-16).
+ * Abgeleitet aus dem eingefrorenen Entwurf der Saat „Hallencup Messlauf“ (echte Erzeugung); keine eigene Rechnung. Wird nie von `src/` importiert.
+ * Neu erzeugen: `npx tsx scripts/visual-metrics/saat/erzeuge-vorbereiten.ts`.
+ */
+import { readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const HIER = dirname(fileURLToPath(import.meta.url))
+export const VORBEREITEN_SAAT_NAME = 'hallencup-sued'
+export const VORBEREITEN_TURNIER_ID = 'hallencup-sued'
+const NAMEN = ['FC Nordstadt', 'TSV Westtal', 'Team 3', 'SV Südpark', 'BSC Ostring', 'Turn- und Sportverein Ost']
+
+interface Eintrag { id: string; teams: { id: string; name: string; group?: string }[]; [k: string]: unknown }
+interface Datei { formatVersion: number; name: string; beschreibung: string; datenbanken: { name: string; version: number; store: string; eintraege: Record<string, unknown> }[]; localStorage: Record<string, unknown>; kennzahlen: Record<string, unknown> }
+
+export function erzeugeDatei(): Datei {
+  const quelle = JSON.parse(readFileSync(join(HIER, 'hallencup-messlauf.json'), 'utf8')) as Datei
+  const turniere = quelle.datenbanken[0].eintraege.tournaments as Eintrag[]
+  const entwurf = turniere.find((t) => t.id === 'hallencup-entwurf')
+  if (entwurf === undefined) { throw new Error('Entwurf der Saat „Hallencup Messlauf“ fehlt') }
+  const teams = entwurf.teams.slice(0, NAMEN.length).map((team, i) => ({ ...team, name: NAMEN[i] }))
+  const turnier = { ...entwurf, id: VORBEREITEN_TURNIER_ID, title: 'Hallencup Süd', teams, numberOfTeams: teams.length, date: '2027-01-16', startDate: '2027-01-16', matches: [] }
+  return {
+    formatVersion: 1,
+    name: VORBEREITEN_SAAT_NAME,
+    beschreibung: 'Hallencup Süd: Entwurf mit 6 Teams, ein Team heißt noch „Team 3“, kein Spielplan (Vorbereiten V1, Seite „Was fehlt noch“).',
+    datenbanken: [{ ...quelle.datenbanken[0], eintraege: { tournaments: [turnier] } }],
+    localStorage: quelle.localStorage,
+    kennzahlen: { turnierId: VORBEREITEN_TURNIER_ID, teams: NAMEN, platzhalter: 'Team 3' },
+  }
+}
+
+if (process.argv[1] !== undefined && fileURLToPath(import.meta.url) === process.argv[1]) {
+  writeFileSync(join(HIER, `${VORBEREITEN_SAAT_NAME}.json`), `${JSON.stringify(erzeugeDatei(), null, 2)}\n`)
+}

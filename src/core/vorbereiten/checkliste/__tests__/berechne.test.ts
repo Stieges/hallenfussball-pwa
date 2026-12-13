@@ -163,10 +163,14 @@ describe('@VS-035 Zählbeginn in den berechneten Zeilen', () => {
     expect(finde(zeilen, 'anfrageWartet')).toHaveLength(0);
   });
 
-  it('@VS-035 Gegenbeispiel Gast [Kern] ohne Konto gibt es keine Helfer-Zeilen', () => {
-    const zeilen = berechneZeilen(eingabe({ gast: true, datum: DATUM.heute }, helferMessung));
-    expect(finde(zeilen, 'feldOhneHelfer')).toHaveLength(0);
-    expect(finde(zeilen, 'anfrageWartet')).toHaveLength(0);
+  it('@VS-035 Z5 [Kern] Gast-Turnier nur auf diesem Gerät: Helfer-, Bildschirm- und Lautsprecher-Zeilen stehen gar nicht da, weder offen noch „kein Netz“', () => {
+    for (const netz of ['da', 'keins'] as const) {
+      const zeilen = berechneZeilen(eingabe({ gast: true, datum: DATUM.heute }, helferMessung, { netz }));
+      for (const art of ['feldOhneHelfer', 'anfrageWartet', 'bildschirm', 'lautsprecher', 'helferHandy'] as const) {
+        expect(finde(zeilen, art), `${art} bei Netz ${netz}`).toHaveLength(0);
+      }
+      expect(zeilen.some((z) => z.stand === 'nichtPruefbar'), `kein „nicht prüfbar“ bei Netz ${netz}`).toBe(false);
+    }
   });
 });
 
@@ -204,7 +208,7 @@ describe('Nicht prüfbar trägt Grund und letzten Messwert (Hilfstest, N5)', () 
     expect(finde(zeilen, 'feldOhneHelfer')[0]).toMatchObject({
       stand: 'nichtPruefbar',
       parameter: { grund: 'keinNetz' },
-      messung: { zeitpunkt: GEMESSEN },
+      messung: { gemessenUm: GEMESSEN },
     });
   });
 
@@ -251,7 +255,7 @@ describe('Gast, Rechte, Geräte', () => {
     );
     const feld = finde(zeilen, 'feldOhneHelfer')[0];
     expect(feld?.abhakbar).toBe(false);
-    expect(feld?.messung?.zeitpunkt).toEqual(GEMESSEN);
+    expect(feld?.messung?.gemessenUm).toEqual(GEMESSEN);
   });
 });
 

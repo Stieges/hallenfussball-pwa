@@ -17,7 +17,7 @@ export const teamnamen: ZeilenQuelle = (kontext) => {
   const ohneName = teams.filter((team) => team.name.trim() === '' || PLATZHALTER.test(team.name));
   const erstes = ohneName[0];
   if (!erstes) {
-    return [baueZeile({ schluessel: 'teamname', art: 'teamname', stand: 'erledigt', beginn, ziel: { punkt: 'teams' }, messung: { zeitpunkt } })];
+    return [baueZeile({ schluessel: 'teamname', art: 'teamname', stand: 'erledigt', beginn, ziel: { punkt: 'teams' }, messung: { wert: undefined, gemessenUm: zeitpunkt } })];
   }
   return [
     baueZeile({
@@ -27,7 +27,7 @@ export const teamnamen: ZeilenQuelle = (kontext) => {
       beginn,
       ziel: { punkt: 'teams', detail: erstes.id },
       parameter: { anzahl: ohneName.length },
-      messung: { wert: ohneName.length, zeitpunkt },
+      messung: { wert: ohneName.length, gemessenUm: zeitpunkt },
     }),
   ];
 };

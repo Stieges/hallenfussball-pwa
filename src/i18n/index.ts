@@ -17,6 +17,7 @@ import dePublicView from './locales/de/publicView.json';
 import deHelpers from './locales/de/helpers.json';
 import deHallenton from './locales/de/hallenton.json';
 import deArbeitsplatz from './locales/de/arbeitsplatz.json';
+import deVorbereiten from './locales/de/vorbereiten.json';
 
 import enCommon from './locales/en/common.json';
 import enAuth from './locales/en/auth.json';
@@ -33,6 +34,7 @@ import enPublicView from './locales/en/publicView.json';
 import enHelpers from './locales/en/helpers.json';
 import enHallenton from './locales/en/hallenton.json';
 import enArbeitsplatz from './locales/en/arbeitsplatz.json';
+import enVorbereiten from './locales/en/vorbereiten.json';
 
 // Import types for module augmentation side-effect
 import './types';
@@ -96,6 +98,7 @@ export const NAMESPACES = [
   'helpers',
   'hallenton',
   'arbeitsplatz',
+  'vorbereiten',
 ] as const;
 
 export type Namespace = (typeof NAMESPACES)[number];
@@ -122,6 +125,7 @@ void i18n.use(initReactI18next).init({
       helpers: deHelpers,
       hallenton: deHallenton,
       arbeitsplatz: deArbeitsplatz,
+      vorbereiten: deVorbereiten,
     },
     en: {
       common: enCommon,
@@ -139,6 +143,7 @@ void i18n.use(initReactI18next).init({
       helpers: enHelpers,
       hallenton: enHallenton,
       arbeitsplatz: enArbeitsplatz,
+      vorbereiten: enVorbereiten,
     },
   },
 

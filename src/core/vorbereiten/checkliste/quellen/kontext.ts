@@ -7,8 +7,8 @@ import type {
   ChecklistenEingabe,
   ChecklistenZeile,
   Lage,
-  Messstand,
   Messung,
+  ZeilenMessung,
   ZeilenArt,
   ZeilenStand,
   ZielRef,
@@ -33,7 +33,7 @@ export interface ZeilenBau {
   beginn: Zaehlbeginn;
   ziel: ZielRef;
   parameter?: Readonly<Record<string, string | number>>;
-  messung?: Messstand;
+  messung?: ZeilenMessung;
   sichtbarFuer?: ChecklistenZeile['sichtbarFuer'];
 }
 
@@ -54,7 +54,7 @@ export function baueZeile(bau: ZeilenBau): ChecklistenZeile {
 }
 
 /** Warum eine Zeile nicht prüfbar ist: ohne Netz oder ohne Messwert (die Oberfläche unterscheidet beides). */
-export function nichtPruefbarZeile(kontext: QuellenKontext, bau: Omit<ZeilenBau, 'stand'>, letzte?: Messstand): ChecklistenZeile {
+export function nichtPruefbarZeile(kontext: QuellenKontext, bau: Omit<ZeilenBau, 'stand'>, letzte?: ZeilenMessung): ChecklistenZeile {
   return baueZeile({
     ...bau,
     stand: 'nichtPruefbar',
