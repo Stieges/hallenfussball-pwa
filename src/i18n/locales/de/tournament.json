@@ -1801,7 +1801,12 @@
       "fortsetzenFolgespiel": "Spiel fortsetzen kam an, als auf Feld {{field}} schon Spiel {{number}} angepfiffen war",
       "fortsetzenFolgespielOhneNummer": "Spiel fortsetzen kam an, als auf Feld {{field}} schon ein späteres Spiel angepfiffen war",
       "fortsetzenFolgespielOhneFeld": "Spiel fortsetzen kam an, als auf dem Feld schon Spiel {{number}} angepfiffen war",
-      "fortsetzenFolgespielOhneAngaben": "Spiel fortsetzen kam an, als auf dem Feld schon ein späteres Spiel angepfiffen war"
+      "fortsetzenFolgespielOhneAngaben": "Spiel fortsetzen kam an, als auf dem Feld schon ein späteres Spiel angepfiffen war",
+      "fortsetzenFolgespielKo": "Spiel fortsetzen kam an, als das Folgespiel {{number}} auf Feld {{field}} schon angepfiffen war",
+      "fortsetzenFolgespielKoOhneNummer": "Spiel fortsetzen kam an, als das Folgespiel auf Feld {{field}} schon angepfiffen war",
+      "fortsetzenFolgespielKoOhneFeld": "Spiel fortsetzen kam an, als das Folgespiel {{number}} schon angepfiffen war",
+      "fortsetzenFolgespielKoOhneAngaben": "Spiel fortsetzen kam an, als das Folgespiel schon angepfiffen war",
+      "fortsetzenNachKorrektur": "Spiel fortsetzen kam an, nachdem die Turnierleitung das Ergebnis korrigiert hatte"
     },
     "aufklappen": "Einträge zeigen",
     "zuklappen": "Einträge ausblenden",

@@ -140,6 +140,7 @@ FS_FILE=""
 FOLGE_FILE=""
 FRIST_FILE=""
 GG_FILE=""
+WEICHEN_FILE=""
 # 20261119_001 (A1 Veranstaltung): fasst tournaments_guard_lifecycle (c_free + gathering_id) neu -- nach dem erneuten
 # 20261113_003 wieder einspielen (Assertion gatherings-guards). Optional: fehlt die Datei, entfaellt sie.
 GA_FILE=""
@@ -202,6 +203,7 @@ while IFS= read -r line; do
     20261204_001_fortsetzen_nach_folgespiel.sql) FOLGE_FILE="$line" ;;
     20261210_001_fortsetzen_frist_handabpfiff.sql) FRIST_FILE="$line" ;;
     20261212_001_golden_goal_fortsetzen.sql) GG_FILE="$line" ;;
+    20261213_001_fortsetzen_weichen.sql) WEICHEN_FILE="$line" ;;
     20261119_001_gatherings.sql) GA_FILE="$line" ;;
     20261207_001_speichern_in_einem_schritt.sql) SV_FILE="$line" ;;
     20261124_002_leibchen_schritt2.sql) K2A_FILE="$line" ;;
@@ -295,6 +297,8 @@ reapply_after_sb() {
   if [[ -n "$FRIST_FILE" ]]; then psql_stdin < "$FRIST_FILE"; fi
   # Golden Goal fortsetzen (@SL-279): apply_effect (Rücknahme des beendenden Tors) und append_match_events (Ankunft ab dem Tor), nach 20261204_001 und 20261210_001
   if [[ -n "$GG_FILE" ]]; then psql_stdin < "$GG_FILE"; fi
+  # Fortsetzen PR-9 Teil A (Weichen): append_match_events (nur Serverschicht, kein Engine-Zwilling), nach 20261212_001
+  if [[ -n "$WEICHEN_FILE" ]]; then psql_stdin < "$WEICHEN_FILE"; fi
 }
 
 echo "Baseline + ${#NEWER_MIGRATIONS[@]} neuere Migration(en) einspielen..." >&2

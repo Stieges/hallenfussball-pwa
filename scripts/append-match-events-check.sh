@@ -186,6 +186,7 @@ FS_FILE=""
 FOLGE_FILE=""
 FRIST_FILE=""
 GG_FILE=""
+WEICHEN_FILE=""
 # 20261119_001 (A1 Veranstaltung): fasst tournaments_guard_lifecycle (c_free + gathering_id) und public_view.public_payload
 # neu -- das erneute 20261113_003 in der Idempotenz-Kette stellte den Waechter ohne gathering_id wieder her (Assertion
 # gatherings-guards), deshalb danach wieder einspielen. Setzt 20261113_003 und 20261117_104 voraus.
@@ -271,6 +272,11 @@ while IFS= read -r line; do
   if [[ "$(basename "$line")" == "20261212_001_golden_goal_fortsetzen.sql" ]]; then
     [[ "$MODE" == "without-sw" ]] && continue
     GG_FILE="$line"
+  fi
+  # 20261213_001 (Fortsetzen PR-9 Teil A, Weichen: append_match_events) setzt 20261212_001 voraus (Fail-fast) -- ohne SW faellt sie weg.
+  if [[ "$(basename "$line")" == "20261213_001_fortsetzen_weichen.sql" ]]; then
+    [[ "$MODE" == "without-sw" ]] && continue
+    WEICHEN_FILE="$line"
   fi
   if [[ "$(basename "$line")" == "20261119_001_gatherings.sql" ]]; then
     [[ "$MODE" == "without-sw" ]] && continue
@@ -371,6 +377,8 @@ if [[ "$MODE" != "without-migration" ]]; then
   if [[ -n "$FRIST_FILE" && "$MODE" != "without-sw" ]]; then psql_stdin < "$FRIST_FILE"; fi
   # 20261212_001: juengste Fassung von apply_effect und append_match_events (Golden Goal fortsetzen); ersetzt die Fassungen aus 20261204_001/20261210_001.
   if [[ -n "$GG_FILE" && "$MODE" != "without-sw" ]]; then psql_stdin < "$GG_FILE"; fi
+  # 20261213_001: juengste Fassung von append_match_events (Weichen beim Fortsetzen); ersetzt die Fassung aus 20261212_001.
+  if [[ -n "$WEICHEN_FILE" && "$MODE" != "without-sw" ]]; then psql_stdin < "$WEICHEN_FILE"; fi
   # R8: 20261028_005 oben setzt matches_bump_change_revision auf die Fassung ohne original_start zurueck.
   if [[ -n "$R8_FILE" ]]; then psql_stdin < "$R8_FILE"; fi
   # M1: 20261028_001 oben setzt server_rules auf die Fassung mit 120 s/5 Schuetzen zurueck.
@@ -406,6 +414,8 @@ if [[ "$MODE" == "gegenprobe" ]]; then
   [[ -n "$FOLGE_FILE" ]] && NEWEST_APPEND_FILE="$FOLGE_FILE"
   # 20261212_001: seit dort steht die juengste Fassung (Golden Goal fortsetzen) -- diese Datei wird mutiert (falls vorhanden).
   [[ -n "$GG_FILE" ]] && NEWEST_APPEND_FILE="$GG_FILE"
+  # 20261213_001: seit dort steht die juengste Fassung (Weichen beim Fortsetzen) -- diese Datei wird mutiert (falls vorhanden).
+  [[ -n "$WEICHEN_FILE" ]] && NEWEST_APPEND_FILE="$WEICHEN_FILE"
   HITS="$(grep -c "has_tournament_permission(v_tournament_id, 'leadMatches')" "$NEWEST_APPEND_FILE" || true)"
   if [[ "$HITS" -ne 1 ]]; then
     echo "::error::Gegenprobe: Akteurszeile nicht genau einmal gefunden ($HITS)." >&2

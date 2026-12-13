@@ -47,6 +47,14 @@ export function entryLine(t: TFunction, review: MatchReview, teamName: TeamNameO
   if (review.reason === 'AFTER_END' && review.detail.why === 'FOLLOW_MATCH_STARTED') {
     return folgespielLine(t, review, matchNumberOf);
   }
+  // @SL-266, @AP-015 Z. 12 (Migration 20261213_001): das K.-o.-Folgespiel (anderes Feld) war schon angepfiffen
+  if (review.reason === 'AFTER_END' && review.detail.why === 'FOLLOW_UP_STARTED') {
+    return koFolgespielLine(t, review, matchNumberOf);
+  }
+  // @SL-267 Z. 3 (Migration 20261213_001): die Turnierleitung hatte das Ergebnis schon korrigiert, das Spiel blieb beendet
+  if (review.reason === 'AFTER_END' && review.detail.why === 'CORRECTED_AFTER_END') {
+    return t('tournament:klaerung.zeile.fortsetzenNachKorrektur');
+  }
   const what = t(`common:${eventTypeKey(review.entry.type)}`);
   const team = teamName(review.entry.teamId);
   const nr = review.entry.payload.playerNumber;
@@ -72,6 +80,21 @@ function folgespielLine(t: TFunction, review: MatchReview, matchNumberOf?: Match
   const key = field !== null && number !== null ? 'fortsetzenFolgespiel'
     : field !== null ? 'fortsetzenFolgespielOhneNummer'
       : number !== null ? 'fortsetzenFolgespielOhneFeld' : 'fortsetzenFolgespielOhneAngaben';
+  return t(`tournament:klaerung.zeile.${key}`, { field, number });
+}
+
+/**
+ * @SL-266: das Folgespiel des Siegers eines K.-o.-Spiels war auf einem anderen Feld schon angepfiffen. Feld = `detail.followField` (das Feld des Folgespiels,
+ * nicht das des Eintrags), Spielnummer aus `detail.followMatchId`. Rückfall wie bei `folgespielLine`: fehlt eine Angabe, entfällt nur sie.
+ */
+function koFolgespielLine(t: TFunction, review: MatchReview, matchNumberOf?: MatchNumberOf): string {
+  const followId = review.detail.followMatchId;
+  const number = typeof followId === 'string' && matchNumberOf ? matchNumberOf(followId) : null;
+  const followField = review.detail.followField;
+  const field = typeof followField === 'number' ? followField : null;
+  const key = field !== null && number !== null ? 'fortsetzenFolgespielKo'
+    : field !== null ? 'fortsetzenFolgespielKoOhneNummer'
+      : number !== null ? 'fortsetzenFolgespielKoOhneFeld' : 'fortsetzenFolgespielKoOhneAngaben';
   return t(`tournament:klaerung.zeile.${key}`, { field, number });
 }
 
