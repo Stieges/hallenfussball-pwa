@@ -97,8 +97,7 @@ export interface PhaseView {
   eingetragenImSpielplan: string | null;
   /**
    * LT-6 (@SL-074, @SL-075, @SL-146, @SL-104): warum der Helfer das Spiel jetzt nicht fortsetzen dürfte -- `continueBlockReason`
-   * der Engine (nach einem Abpfiff, von Hand oder durch Ablauf, mehrfach; nicht nach Strafstoßschießen), dazu der Gerätegrund für das Golden Goal
-   * (@SL-279, offen); `null` = „Spiel fortsetzen“ ginge. Die 30 Sekunden prüft das Cockpit über `quittungRestMs`. Fehlt in der Ersatz-Ansicht ohne Engine: dann wird nie angeboten.
+   * der Engine (nach einem Abpfiff, von Hand oder durch Ablauf, mehrfach; nicht nach Strafstoßschießen; nach einem Golden Goal wie nach einem Abpfiff, @SL-279); `null` = „Spiel fortsetzen“ ginge. Die 30 Sekunden prüft das Cockpit über `quittungRestMs`. Fehlt in der Ersatz-Ansicht ohne Engine: dann wird nie angeboten.
    */
   fortsetzenSperre?: FortsetzenSperre | null;
   /** Fortsetzen PR-6 (@AP-015 Z. 1/2): das Spiel endete durch Ablauf der Spielzeit (dann stellt Tom die Restzeit ein) und nicht von Hand (dann ohne Regler). */
@@ -107,6 +106,11 @@ export interface PhaseView {
   fortsetzenAbpfiffUhrMs?: number;
   /** LT-6: kleinste Spielzeit im Abschnitt beim Fortsetzen (relativ): spätester Eintrag des Abschnitts ohne den Abpfiff selbst. */
   fortsetzenFruehestMs?: number;
+  /**
+   * @SL-279 (Teil B): nach einem Golden Goal das beendende Tor (Team, Spieluhr in ms), das „Spiel fortsetzen“ zurücknimmt; sonst `null`. Gleiche Wahl wie die
+   * Engine (`takeBackEndingGoal`): das letzte nicht zurückgenommene Tor. Speist die zweite Zeile des Dialogs.
+   */
+  fortsetzenTor?: { teamId: string; atMs: number } | null;
 }
 
 /** Dauer der Quittung nach dem Abpfiff in ms (@SL-152): so lange steht die Zeile „Abgepfiffen · 2:1 gespeichert“. */
@@ -187,7 +191,15 @@ export function phaseViewOf(state: MatchState, ctx: MatchContext, serverNow: num
     fortsetzenDurchAblauf: endeDurchAblaufOf(state),
     fortsetzenAbpfiffUhrMs: state.clock.elapsedMs,
     fortsetzenFruehestMs: earliestAdjustOf(state, ABPFIFF_TYPES).ms,
+    fortsetzenTor: fortsetzenTorOf(state),
   };
+}
+
+/** @SL-279: das Tor, das „Spiel fortsetzen“ nach einem Golden Goal zurücknimmt (das letzte nicht zurückgenommene); sonst `null`. */
+function fortsetzenTorOf(state: MatchState): { teamId: string; atMs: number } | null {
+  if (state.baseDecidedBy !== 'goldenGoal') { return null; }
+  const tor = [...state.goals].reverse().find((g) => !state.retracted.includes(g.id));
+  return tor ? { teamId: tor.scoringTeamId, atMs: tor.atMs } : null;
 }
 
 /**

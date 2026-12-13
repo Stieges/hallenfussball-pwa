@@ -1,8 +1,8 @@
 /**
  * @SL-279 Golden Goal zählt wie ein Abpfiff: 30 Sekunden „Spiel fortsetzen“, Fortsetzen nimmt das beendende Tor zurück (Befund C-GOLDEN-GOAL-RUECKNAHME,
  * Review PR #647 K7). Ebene `[App]` (Modell des Cockpits); die Ebene `[Engine]` steht in `src/core/match/__tests__/goldenGoalFortsetzen.test.ts`, die Ebene
- * `[Server]` in `scripts/fortsetzen-spaet-check.sh`. Die Taste folgt in Teil B, nach dem Einspielen von 20261212_001: bis dahin sperrt das Gerät
- * ohne Bedingung (`GOLDEN_GOAL_OFFEN`); die zwei Hauptfälle stehen als `it.fails` bereit.
+ * `[Server]` in `scripts/fortsetzen-spaet-check.sh`. Teil B (Datenbank-Änderung 20261212_001 ist eingespielt): die Gerätesperre `GOLDEN_GOAL_OFFEN` ist
+ * entfernt, nach dem Golden Goal steht die Taste wie nach einem Abpfiff.
  */
 import { describe, expect, it } from 'vitest';
 import { continueLog } from '../../../../core/match/reduceMatch';
@@ -33,8 +33,7 @@ const ansichtNach = (ms: number) => {
 
 
 describe('@SL-279 Nach einem Golden Goal lässt sich das Spiel 30 Sekunden lang fortsetzen wie nach einem Abpfiff', () => {
-  // Teil B (nach dem Einspielen von 20261212_001): die Sperre GOLDEN_GOAL_OFFEN entfällt, diese beiden Fälle werden normale `it`.
-  it.fails('[App] @SL-279 Z. 2 Hauptfall (Teil B, Befund C-GOLDEN-GOAL-RUECKNAHME): 10 Sekunden nach dem Golden Goal steht die Taste „Spiel fortsetzen“; der Dialog hat keinen Regler und setzt die Uhr auf 12:50, die Restzeit von vorher (2:10)', () => {
+  it('[App] @SL-279 Z. 2 Hauptfall: 10 Sekunden nach dem Golden Goal steht die Taste „Spiel fortsetzen“; der Dialog hat keinen Regler und setzt die Uhr auf 12:50, die Restzeit von vorher (2:10)', () => {
     const { state, ansicht } = ansichtNach(10_000);
     expect(state.baseDecidedBy).toBe('goldenGoal');
     expect(fortsetzenMoeglich(ansicht, LAGE)).toBe(true);
@@ -48,13 +47,13 @@ describe('@SL-279 Nach einem Golden Goal lässt sich das Spiel 30 Sekunden lang 
     expect(fortsetzenMoeglich(ansichtNach(30_100).ansicht, LAGE)).toBe(false);
   });
 
-  it.fails('[App] Zusatz Grenzfall (ohne Kennung, Teil B, Befund C-GOLDEN-GOAL-RUECKNAHME): 29,9 Sekunden nach dem Golden Goal steht die Taste noch da', () => {
+  it('[App] Zusatz Grenzfall (ohne Kennung): 29,9 Sekunden nach dem Golden Goal steht die Taste noch da', () => {
     expect(fortsetzenMoeglich(ansichtNach(29_900).ansicht, LAGE)).toBe(true);
   });
 
-  it('[App] @SL-279 Zusatz bis Teil B: nach einem Golden Goal bietet das Cockpit die Taste „Spiel fortsetzen“ nicht an (Sperre GOLDEN_GOAL_OFFEN, ohne Bedingung)', () => {
-    const { ansicht } = ansichtNach(10_000);
-    expect(ansicht.fortsetzenSperre).toBe('GOLDEN_GOAL_OFFEN');
-    expect(fortsetzenMoeglich(ansicht, LAGE)).toBe(false);
+  it('[App] Zusatz H6 (ohne Kennung): die Ansicht nennt das beendende Tor (Team und Spielzeit 12:50) für die zweite Zeile des Dialogs; nach einem Abpfiff ohne Golden Goal fehlt es', () => {
+    expect(ansichtNach(10_000).ansicht.fortsetzenTor).toEqual({ teamId: 'fc-nord', atMs: 770_000 });
+    const { state } = continueLog(initialState(ctx), GOLDEN_GOAL_LOG.slice(0, 2), ctx);
+    expect(phaseViewOf(state, ctx, T0 + 700_000).fortsetzenTor).toBeNull();
   });
 });

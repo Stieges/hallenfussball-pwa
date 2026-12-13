@@ -710,6 +710,7 @@
     "abbrechen": "Abbrechen",
     "fortsetzen": "Fortsetzen",
     "ohneRegler": "Das Spiel läuft mit der Restzeit von vorher weiter: {{zeit}}",
+    "torZurueck": "Das Tor für {{team}} ({{zeit}}) wird zurückgenommen.",
     "wiederOffen": "Spiel wieder offen – Halle informieren"
   },
   "eventLog": {
