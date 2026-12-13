@@ -607,6 +607,8 @@
     "mehr": "More",
     "ereignisse": "Events",
     "beendet": "Match has ended – corrections via the organisers",
+    "beendetFolgespiel": "Match has ended – corrections via the organisers. Match {{nummer}} has already kicked off: a correction may also change match\u00a0{{nummer}}.",
+    "folgespielHinweis": "Match {{nummer}} has already kicked off – a correction may also change match\u00a0{{nummer}}",
     "leitet": "{{feld}} is controlled by {{name}}",
     "leitetOhneName": "{{feld}} is controlled by another device",
     "uebergegangen": "{{name}} now runs the match",
@@ -683,6 +685,7 @@
     "leibchen": "Bibs needed, the colours are too similar"
   },
   "steuer": {
+    "schonFortgesetzt": "Match {{number}} has already been continued and is running again. Control is not taken over.",
     "titel": "Take over the match?",
     "gesteuert": "{{feld}} is currently controlled by {{name}}",
     "gesteuertOhneName": "{{feld}} is currently controlled by another device",

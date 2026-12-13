@@ -33,10 +33,16 @@ export interface LiveCockpitLeisteProps extends LiveCockpitFarbenProps {
    */
   endstandSteht?: boolean;
   /**
-   * Auf demselben Feld steht ein SPÄTER angepfiffenes Spiel (läuft, pausiert oder beendet; Regel D, `folgespielAmFeld`): dann entfällt
+   * Auf demselben Feld steht ein SPÄTER angepfiffenes Spiel (läuft, pausiert oder beendet; Regel D, `folgespielAmFeld`) ODER ein K.-o.-Folgespiel des gezeigten Spiels auf irgendeinem Feld ist angepfiffen (@SL-266, `koFolgespielNummer`): dann entfällt
    * „Spiel fortsetzen“ (@SL-075 Z. 1, @SL-263, @AP-015); ein früher angepfiffenes, noch laufendes („hängendes“) Spiel sperrt nicht; verspätete Meldungen parkt der Server in der Klärungsliste (@SL-146). Ohne Angabe: kein Folgespiel bekannt.
    */
   folgespielAmFeld?: boolean;
+  /**
+   * Spielnummer des schon angepfiffenen K.-o.-Folgespiels (Sieger oder Verlierer, jedes Feld) des gezeigten Spiels (@SL-266): „Spiel fortsetzen“ entfällt, der Weg
+   * zurück bleibt – die Turnierleitung mit „Korrigieren“, ein Helfer über die Turnierleitung (@SL-045) –, beide mit dem Hinweis auf die Folgen für dieses Spiel.
+   * Ohne Angabe: kein solches Folgespiel bekannt.
+   */
+  koFolgespielNummer?: number | null;
   /**
    * Das beendete Spiel des Felds, dessen „Spiel fortsetzen“ noch offen ist (30 Sekunden ab dem Abpfiff) – auch nach „Nächstes Spiel“ (`useEndstandFortsetzen`,
    * @SL-269, Entscheidung B). Zeigt das Cockpit ein anderes Spiel, steht es als Zeile darüber; Helfer ohne Steuerrecht bekommen den Weg über die

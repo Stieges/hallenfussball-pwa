@@ -607,6 +607,8 @@
     "mehr": "Mehr",
     "ereignisse": "Ereignisse",
     "beendet": "Spiel ist beendet – Korrektur über die Turnierleitung",
+    "beendetFolgespiel": "Spiel ist beendet – Korrektur über die Turnierleitung. Spiel {{nummer}} ist schon angepfiffen: Die Korrektur kann auch Spiel {{nummer}} ändern.",
+    "folgespielHinweis": "Spiel {{nummer}} ist schon angepfiffen – eine Korrektur kann auch Spiel {{nummer}} ändern",
     "leitet": "{{feld}} wird von {{name}} gesteuert",
     "leitetOhneName": "{{feld}} wird von einem anderen Gerät gesteuert",
     "uebergegangen": "Die Spielleitung hat jetzt {{name}}",
@@ -683,6 +685,7 @@
     "leibchen": "Leibchen nötig, die Farben sind zu ähnlich"
   },
   "steuer": {
+    "schonFortgesetzt": "Spiel {{number}} ist schon fortgesetzt und läuft wieder. Die Spielleitung wird nicht übernommen.",
     "titel": "Spielleitung übernehmen?",
     "gesteuert": "{{feld}} wird gerade von {{name}} gesteuert",
     "gesteuertOhneName": "{{feld}} wird gerade von einem anderen Gerät gesteuert",

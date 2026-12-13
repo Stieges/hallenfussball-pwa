@@ -1098,7 +1098,7 @@ run_weichen_probes() {
   end="$(end_match s2 212 20)"
   r="$(olli_reopen s2 212)"
   out="$(reopen "$U_TOM" "$D_TOM" s2 "$end")"
-  check V "V8 [Server] @SL-267 Z. 2 Ollis Fortsetzen zuerst, Toms danach: Spiel 11 laeuft einmal weiter, Toms Geraet bekommt „schon fortgesetzt“ (nicht „anderes Geraet steuert“) und aendert nichts" \
+  check V "V8 [Server] @SL-267 Z. 2 (Variante ohne Epoche, nicht maßgeblich) Ollis Fortsetzen zuerst, Toms danach: Spiel 11 laeuft einmal weiter, Toms Geraet bekommt „schon fortgesetzt“ (nicht „anderes Geraet steuert“) und aendert nichts" \
     "taken|accepted|rejected:INVALID_TRANSITION:ALREADY_CONTINUED|1" \
     "$r|$(results "$out")|$(q "SELECT count(*) FROM public.match_events WHERE match_id = '$(M s2)' AND type = 'REOPEN';")"
 
@@ -1107,7 +1107,7 @@ run_weichen_probes() {
   end="$(end_match s2b 218 20)"
   r="$(olli_reopen s2b 218)"
   out="$(send "$U_TOM" "$D_TOM" "$(M s2b)" "$(evj REOPEN "$(E s2b-fortsetzen)" "$(( end + 20000 ))" 560000 | jq -c '.controlEpoch = 1')")"
-  check V "V8b [Server] @SL-267 Z. 2 Ollis Fortsetzen zuerst (Uebernahme, Epoche 2), Toms danach mit seiner Epoche 1: „schon fortgesetzt“ (nicht CONTROL_LOST), keine Klaerungszeile, genau ein Fortsetzen im Log" \
+  check V "V8b [Server] @SL-267 Z. 2 (maßgeblich) Ollis Fortsetzen zuerst (Uebernahme, Epoche 2), Toms danach mit seiner Epoche 1: „schon fortgesetzt“ (nicht CONTROL_LOST), keine Klaerungszeile, genau ein Fortsetzen im Log" \
     "taken|accepted|rejected:INVALID_TRANSITION:ALREADY_CONTINUED||1" \
     "$r|$(results "$out")|$(reviews_of "$(M s2b)")|$(q "SELECT count(*) FROM public.match_events WHERE match_id = '$(M s2b)' AND type = 'REOPEN';")"
 

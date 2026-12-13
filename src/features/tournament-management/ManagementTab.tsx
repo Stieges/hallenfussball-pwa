@@ -214,6 +214,7 @@ export const ManagementTab: React.FC<ManagementTabProps> = ({
             fortsetzbar={fortsetzen.fortsetzbar} onFortgesetzt={fortsetzen.onFortgesetzt}
             haengendeSpiele={haengendeSpiele}
             onPruefeHaengendes={waehleSpiel} rueckwegZumLaufenden={rueckweg}
+            koFolgespielNummer={fortsetzen.koFolgespielNummer}
             folgespielAmFeld={fortsetzen.folgespielAmFeld} // Regel D (@SL-263): kein „Spiel fortsetzen“, sobald auf dem Feld ein später angepfiffenes Spiel steht
             onNichtAngetreten={istLeitung ? (matchId) => { void forfeit.markForfeit(matchId); } : undefined}
             currentMatch={currentMatch}

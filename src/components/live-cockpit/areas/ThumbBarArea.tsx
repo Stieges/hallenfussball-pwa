@@ -34,6 +34,8 @@ export interface ThumbBarAreaProps {
   controls: CockpitControls;
   /** Restfrist von „Spiel fortsetzen“ in ganzen Sekunden (@SL-265: „noch 25 s“ neben der Taste); eine Zeit mit der Zeile über dem nächsten Spiel. */
   fortsetzenRestS?: number;
+  /** Spielnummer des schon angepfiffenen K.-o.-Folgespiels (@SL-266): nach dem Abpfiff der Hinweis auf die Folgen einer Korrektur, für die Leitung und für Helfer. */
+  koFolgespielNummer?: number;
   /** „Nächstes Spiel“ nach dem Abpfiff: das nächste Spiel des Felds (@SL-162, @SL-272). */
   onWeiterNaechstes: () => void;
   /** „Korrigieren“ nach dem Abpfiff (@SL-159): öffnet die Korrektur mit Grund; ohne Handler keine Taste. */
@@ -71,7 +73,7 @@ export function ThumbBarArea(p: ThumbBarAreaProps): ReactElement | null {
       <div style={klebtUnten} data-leibchen-leiste="">
         {p.karte}
         <NurLesenLeiste
-          fieldName={p.fieldName} steuerung={p.steuerung} abgeschlossen={p.abgeschlossen} mitEreignissen={modell.aktionen.includes('ereignisse')} beendetHinweis={modell.hinweis === 'beendetHelfer'}
+          fieldName={p.fieldName} steuerung={p.steuerung} abgeschlossen={p.abgeschlossen} mitEreignissen={modell.aktionen.includes('ereignisse')} beendetHinweis={modell.hinweis === 'beendetHelfer'} koFolgespielNummer={p.koFolgespielNummer}
           onEreignisse={controls.onEventLog} onMehr={controls.onMore}
         />
       </div>
@@ -128,7 +130,9 @@ export function ThumbBarArea(p: ThumbBarAreaProps): ReactElement | null {
   const hinweis = controls.undoPending
     ? { text: t('leiste.rueckgaengigWartet'), testId: 'match-undo-pending' }
     : modell.hinweis === 'beendetHelfer'
-    ? { text: t('leiste.beendet'), testId: 'bar-finished' }
+    ? { text: p.koFolgespielNummer === undefined ? t('leiste.beendet') : t('leiste.beendetFolgespiel', { nummer: p.koFolgespielNummer }), testId: 'bar-finished' }
+    : istLeitung && phase.zustand === 'abgepfiffen' && p.koFolgespielNummer !== undefined
+    ? { text: t('leiste.folgespielHinweis', { nummer: p.koFolgespielNummer }), testId: 'match-ko-folgespiel-hinweis' }
     : controls.undoHint && phase.zustand !== 'abgepfiffen' ? { text: controls.undoHint, testId: 'match-undo-hint' } : undefined;
 
   return (

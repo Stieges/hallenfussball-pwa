@@ -162,6 +162,7 @@
   "outbox": {
     "rejection": {
       "INVALID_TRANSITION": "Die Eingabe passt nicht zum aktuellen Spielablauf.",
+      "ALREADY_CONTINUED": "Schon fortgesetzt: Das Spiel läuft bereits wieder, dieses Fortsetzen ändert nichts.",
       "FORBIDDEN_ACTOR": "Das darf nur die Turnierleitung eingeben.",
       "UNKNOWN_TARGET": "Die Eingabe, auf die sich das bezieht, wurde nicht gefunden.",
       "ALREADY_RETRACTED": "Die Eingabe wurde schon zurückgenommen.",

@@ -12,6 +12,7 @@ import { looseVs } from '../../../test/matchSlotFixtures';
 import { Harness } from './engineHarness';
 import { HARNESS_MATCH_ID, anpfiff, eintraegeImLog, warteSperre } from './engineHarnessSupport';
 import { T0 } from './enginePhaseFixture';
+import type { TurnierSpielKopie } from '../../../features/tournament-management/hooks/useFolgespielAmFeld';
 
 vi.unmock('i18next');
 vi.unmock('react-i18next');
@@ -124,5 +125,65 @@ describe('@SL-075 Z. 1 Nach dem Anpfiff des nächsten Spiels desselben Felds bie
     expect(zustand()).toHaveTextContent('Ende');
     expect(fortsetzenTaste()).toBeNull();
     expect(screen.getByTestId('match-next-button')).toHaveTextContent('Nächstes Spiel');
+  });
+});
+
+/**
+ * @SL-266 Z. 1, 2 und 4, Lesart 13.12.2026 (Review PR #669 H1): „Korrigieren bleibt erreichbar“ heißt für die Turnierleitung die Taste „Korrigieren“ MIT dem Hinweis auf die
+ * Folgen für das Folgespiel, für einen Helfer wie Tom (Helfer korrigieren nicht) der Weg über die Turnierleitung (@SL-045) mit demselben Hinweis. Das Gerät bekommt die
+ * Nummer des Folgespiels aus der echten Regel (`koFolgespielOf`) über die Turnierkopie; die Sperre der Taste prüft `useEndstandFortsetzen.koFolgespiel.test.tsx`.
+ */
+const SPIEL_11_ID = HARNESS_MATCH_ID;
+const SIEGER = { kind: 'matchResult', matchId: SPIEL_11_ID, role: 'winner' } as const;
+const VERLIERER = { kind: 'matchResult', matchId: SPIEL_11_ID, role: 'loser' } as const;
+const ANGEPFIFFEN = new Date(T0 - 60_000).toISOString();
+const kopie = (extra: Partial<TurnierSpielKopie>): readonly TurnierSpielKopie[] => [{ id: 'match-ko-folge', field: 2, originA: SIEGER, ...extra }];
+const Z1 = kopie({ matchNumber: 15, matchStatus: 'running', actualStart: ANGEPFIFFEN });
+const Z2 = kopie({ matchNumber: 15, matchStatus: 'finished', actualStart: ANGEPFIFFEN });
+const Z4 = kopie({ matchNumber: 14, originA: VERLIERER, matchStatus: 'running', actualStart: ANGEPFIFFEN });
+const Z3 = kopie({ matchNumber: 15, matchStatus: 'scheduled' });
+const folgenText = (nummer: number): string => `Spiel ${String(nummer)} ist schon angepfiffen – eine Korrektur kann auch Spiel ${String(nummer)} ändern`;
+
+describe('@SL-266 Lesart 13.12.: „Korrigieren“ der Leitung und der Weg des Helfers nennen die Folgen für das Folgespiel', () => {
+  it.each([
+    ['Z. 1 Halbfinale, Sieger im Finale 15, Spiel 15 läuft seit 1 Minute', Z1, 15],
+    ['Z. 2 Halbfinale, Sieger im Finale 15, Spiel 15 angepfiffen und schon beendet', Z2, 15],
+    ['Z. 4 Halbfinale, Verlierer im Spiel um Platz 3 (Spiel 14), Spiel 14 läuft seit 1 Minute', Z4, 14],
+  ] as const)('Zusatz [App] @SL-266 Rolle Turnierleitung, %s → kein „Spiel fortsetzen“, „Korrigieren“ bleibt, der Hinweis nennt die Folgen für das Folgespiel (Lesart 13.12.)', async (_zeile, folgespiele, nummer) => {
+    const user = userEvent.setup();
+    const onKorrigieren = vi.fn();
+    render(<Harness turnier={SPIEL_11} endstandSteht istLeitung onKorrigieren={onKorrigieren} folgespiele={folgespiele} />);
+    await vonSelbstBeendetBei21(user);
+    zu(ABPFIFF + 10_000);
+    expect(fortsetzenTaste()).toBeNull();
+    expect(screen.getByTestId('match-ko-folgespiel-hinweis')).toHaveTextContent(folgenText(nummer));
+    await user.click(screen.getByTestId('match-correct-button'));
+    expect(onKorrigieren).toHaveBeenCalledWith(HARNESS_MATCH_ID);
+    expect(reopens()).toHaveLength(0);
+  });
+
+  it.each([
+    ['Z. 1 Halbfinale, Sieger im Finale 15, Spiel 15 läuft seit 1 Minute', Z1, 15],
+    ['Z. 2 Halbfinale, Sieger im Finale 15, Spiel 15 angepfiffen und schon beendet', Z2, 15],
+    ['Z. 4 Halbfinale, Verlierer im Spiel um Platz 3 (Spiel 14), Spiel 14 läuft seit 1 Minute', Z4, 14],
+  ] as const)('[App] @SL-266 %s, Tom (Helfer, steuert Feld 1) → kein „Spiel fortsetzen“, kein „Korrigieren“, der Weg über die Turnierleitung nennt die Folgen für das Folgespiel (Lesart 13.12., maßgeblich)', async (_zeile, folgespiele, nummer) => {
+    const user = userEvent.setup();
+    render(<Harness turnier={SPIEL_11} endstandSteht folgespiele={folgespiele} />);
+    await vonSelbstBeendetBei21(user);
+    zu(ABPFIFF + 10_000);
+    expect(fortsetzenTaste()).toBeNull();
+    expect(screen.queryByTestId('match-correct-button')).toBeNull();
+    expect(screen.getByTestId('bar-finished')).toHaveTextContent(
+      `Spiel ist beendet – Korrektur über die Turnierleitung. Spiel ${String(nummer)} ist schon angepfiffen: Die Korrektur kann auch Spiel ${String(nummer)} ändern.`,
+    );
+  });
+
+  it('Gegenprobe [App] @SL-266 Z. 3 das Folgespiel ist noch nicht angepfiffen: „Spiel fortsetzen“ steht, kein Hinweis auf Folgen (Leitung und Tom)', async () => {
+    const user = userEvent.setup();
+    render(<Harness turnier={SPIEL_11} endstandSteht istLeitung onKorrigieren={vi.fn()} folgespiele={Z3} />);
+    await vonSelbstBeendetBei21(user);
+    zu(ABPFIFF + 10_000);
+    expect(fortsetzenTaste()).toHaveTextContent('Spiel fortsetzen');
+    expect(screen.queryByTestId('match-ko-folgespiel-hinweis')).toBeNull();
   });
 });
