@@ -70,7 +70,7 @@ export const TabellenReiterLeiste: React.FC<TabellenReiterLeisteProps> = ({
     background: cssVars.colors.primaryLight,
     border: `1px solid ${cssVars.colors.primary}`,
     borderRadius: cssVars.borderRadius.lg,
-    color: cssVars.colors.primary,
+    color: cssVars.colors.primaryDark, // Schrift auf dem getönten Grund: primary erreicht im hellen Thema nur 4,44 : 1 (visual:metrics), primaryDark mehr als 4,5 : 1
     fontSize: isMobile ? cssVars.fontSizes.sm : cssVars.fontSizes.md,
     fontWeight: cssVars.fontWeights.semibold,
     cursor: 'pointer',
