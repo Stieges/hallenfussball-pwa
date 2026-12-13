@@ -23,16 +23,21 @@ describe('@VS-022 Die App misst, was messbar ist (V1-eigene Zeilen)', () => {
 
   it('@VS-022 Z1b [Kern] drei Teams heißen noch „Team 1“ bis „Team 3“: eine Zeile „3 Teamnamen fehlen“, Ziel das erste Team ohne Namen, eine offene Zeile', () => {
     const teams = [
-      { id: 't1', name: 'Team 1' },
-      { id: 't2', name: 'Team 2' },
-      { id: 't3', name: 'Team 3' },
-      { id: 't4', name: 'Adler' },
+      { id: 't1', name: 'Adler' },
+      { id: 't2', name: 'Team 1' },
+      { id: 't3', name: 'Team 2' },
+      { id: 't4', name: 'Team 3' },
     ];
-    const zeilen = berechneZeilen(eingabe({ teams }));
+    const zeilen = berechneZeilen(eingabe({ teams, fertiggestellt: false }));
     const namen = finde(zeilen, 'teamname');
     expect(namen).toHaveLength(1);
-    expect(namen[0]).toMatchObject({ stand: 'offen', ziel: { punkt: 'teams', detail: 't1' }, parameter: { anzahl: 3 } });
-    expect(zaehleOffene(namen).offen).toBe(1);
+    expect(namen[0]).toMatchObject({
+      stand: 'offen',
+      sichtbarFuer: 'berechtigte',
+      ziel: { punkt: 'teams', detail: 't2' },
+      parameter: { anzahl: 3 },
+    });
+    expect(zaehleOffene(zeilen).offen).toBe(1);
   });
 
   it('@VS-022 Z2a [Kern] Entwurf aus dem Assistenten ohne Spielplan: „Pflichtangabe fehlt: Spielplan“, Ziel Spielplan, offen ab dem Anlegen', () => {
@@ -166,15 +171,28 @@ describe('@VS-035 Zählbeginn in den berechneten Zeilen', () => {
 });
 
 describe('Ohne Netz: „nicht prüfbar“, nie „erledigt“', () => {
-  it('@VS-025 [Kern] kein Netz: „online geteilt“ und die Helfer-Zeilen stehen „nicht prüfbar“, auch bei alten Messwerten; Teamnamen und Trikotfarben sind geprüft', () => {
-    const zeilen = berechneZeilen(eingabe({}, {}, { netz: 'keins' }));
+  it('@VS-025 [Kern] kein Netz: online geteilt, Helfer-Zeilen „nicht prüfbar“ und je Feld einzeln, zählen als offen, Zahl nicht kleiner als mit Netz; lokale Zeilen geprüft; Sichtbarkeit „offen“', () => {
+    const felder = { felderOhneHelfer: { wert: [1, 2, 3, 4], gemessenUm: GEMESSEN } };
+    const mitNetz = berechneZeilen(eingabe({}, felder));
+    const zeilen = berechneZeilen(eingabe({}, felder, { netz: 'keins' }));
+    expect(finde(zeilen, 'feldOhneHelfer').map((z) => z.schluessel)).toEqual([
+      'feldOhneHelfer:1',
+      'feldOhneHelfer:2',
+      'feldOhneHelfer:3',
+      'feldOhneHelfer:4',
+    ]);
     for (const art of ['onlineGeteilt', 'feldOhneHelfer', 'anfrageWartet'] as const) {
-      const z = finde(zeilen, art);
-      expect(z, art).toHaveLength(1);
-      expect(z[0]?.stand, art).toBe('nichtPruefbar');
+      for (const z of finde(zeilen, art)) {
+        expect(z.stand, art).toBe('nichtPruefbar');
+      }
     }
+    expect(finde(zeilen, 'onlineGeteilt')).toHaveLength(1);
+    expect(finde(zeilen, 'anfrageWartet')).toHaveLength(1);
     expect(finde(zeilen, 'teamname')[0]?.stand).toBe('erledigt');
     expect(finde(zeilen, 'trikotfarben')[0]?.stand).toBe('erledigt');
+    expect(zaehleOffene(mitNetz).offen).toBe(4);
+    expect(zaehleOffene(zeilen).offen).toBeGreaterThanOrEqual(4);
+    expect(punktStand('sichtbarkeit', zeilen)).toBe('offen');
   });
 });
 

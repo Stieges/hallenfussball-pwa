@@ -13,8 +13,22 @@ export const helfer: ZeilenQuelle = (kontext) => {
     const m = fernmessung(kontext, felderOhneHelfer);
     const grund = { art: 'feldOhneHelfer', beginn: feldBeginn, ziel: ZIEL } as const;
     if (!m) {
-      const alt = felderOhneHelfer ? { wert: felderOhneHelfer.wert.join(','), zeitpunkt: felderOhneHelfer.gemessenUm } : undefined;
-      zeilen.push(nichtPruefbarZeile(kontext, { ...grund, schluessel: 'feldOhneHelfer' }, alt));
+      // Ohne Netz bleibt jedes zuletzt gemessene Feld eine eigene Zeile, damit die Zahl nicht sinkt (Kopf der Übersicht).
+      const letzte = felderOhneHelfer;
+      if (letzte && letzte.wert.length > 0) {
+        for (const feld of letzte.wert) {
+          zeilen.push(
+            nichtPruefbarZeile(
+              kontext,
+              { ...grund, schluessel: `feldOhneHelfer:${feld}`, parameter: { feld } },
+              { wert: feld, zeitpunkt: letzte.gemessenUm },
+            ),
+          );
+        }
+      } else {
+        const alt = letzte ? { wert: '', zeitpunkt: letzte.gemessenUm } : undefined;
+        zeilen.push(nichtPruefbarZeile(kontext, { ...grund, schluessel: 'feldOhneHelfer' }, alt));
+      }
     } else if (m.wert.length === 0) {
       zeilen.push(baueZeile({ ...grund, schluessel: 'feldOhneHelfer', stand: 'erledigt', messung: { zeitpunkt: m.gemessenUm } }));
     } else {

@@ -24,7 +24,12 @@ function tagVon(datum: string | null, jetzt: Date, zeitzone: string): TurnierTag
   return tage === 1 ? 'vortag' : 'vorher';
 }
 
-/** Status aus dem Turnier, Tag aus Datum und eingereichter Zeit in Turnier-Ortszeit. */
+/**
+ * Tag `danach`: der Turniertag ist vorbei. Ist das Turnier noch nicht als beendet markiert (z. B. über Mitternacht),
+ * behält es seine Turnier- und Helfer-Zeilen, die Geräte-Zeilen entfallen um 0 Uhr, und die Karte zeigt nichts mehr.
+ *
+ * Status aus dem Turnier, Tag aus Datum und eingereichter Zeit in Turnier-Ortszeit.
+ */
 export function bestimmeLage(turnier: TurnierSicht, jetzt: Date, zeitzone: string): Lage {
   const status: TurnierStatus = turnier.beendet ? 'beendet' : turnier.fertiggestellt ? 'fertig' : 'entwurf';
   return { status, tag: tagVon(turnier.datum, jetzt, zeitzone) };

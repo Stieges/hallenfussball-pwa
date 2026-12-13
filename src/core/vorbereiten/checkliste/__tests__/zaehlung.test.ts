@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { berechneZeilen } from '../berechne';
 import { anzeigeFuerLage, bestimmeLage } from '../lage';
 import { punktStand, zaehleOffene } from '../zaehlung';
-import { DATUM, GEMESSEN, JETZT, eingabe, turnier, zeile } from './fixtures';
+import { DATUM, JETZT, eingabe, turnier, zeile } from './fixtures';
 
 /** Sechs Zeilen: 3 offen, 1 Warnung, 1 Hinweis, 1 erledigt (@VS-029). */
 const SECHS_ZEILEN = [
@@ -39,21 +39,6 @@ describe('Zählregel (Kopf der Übersicht)', () => {
       zeile({ schluessel: 'o', stand: 'offen', ziel: { punkt: 'spielplan' } }),
     ];
     expect(punktStand('spielplan', gemischt)).toBe('offen');
-  });
-});
-
-describe('Nicht prüfbar zählt als offen (Kopf der Übersicht, Vorschlag der Hauptsitzung)', () => {
-  it('Zählregel Kopf der Übersicht [Kern] ohne Netz sinkt die Zahl nicht: „nicht prüfbar“ zählt als offen, der Punkt steht „offen“', () => {
-    const mitNetz = berechneZeilen(
-      eingabe({}, { felderOhneHelfer: { wert: [1, 2], gemessenUm: GEMESSEN } }),
-    );
-    const ohneNetz = berechneZeilen(
-      eingabe({}, { felderOhneHelfer: { wert: [1, 2], gemessenUm: GEMESSEN } }, { netz: 'keins' }),
-    );
-    expect(zaehleOffene(mitNetz).offen).toBe(2);
-    expect(zaehleOffene(ohneNetz).offen).toBeGreaterThanOrEqual(zaehleOffene(mitNetz).offen);
-    const sichtbarkeit = berechneZeilen(eingabe({}, {}, { netz: 'keins' }));
-    expect(punktStand('sichtbarkeit', sichtbarkeit)).toBe('offen');
   });
 });
 
