@@ -90,13 +90,22 @@ const bestaetigeFolgen = (dialog: HTMLElement): void => {
   fireEvent.click(knopf!);
 };
 
-/** Text der Folge für ein Halbfinale im Dialog (Zeile oder Satzteil – der Bau legt die Form fest); leer, wenn nicht gefunden. */
+/**
+ * Text der Folge für ein Halbfinale im Dialog (Zeile oder Satzteil – der Bau legt die Form fest): nur der Abschnitt vom
+ * eigenen Halbfinale bis zum nächsten anderen, damit ein Satz für beide Halbfinals nicht beide erfüllt; leer, wenn nicht gefunden.
+ */
 const folgenZeile = (dialog: HTMLElement, halbfinale: string): string => {
-  const treffer = Array.from(dialog.querySelectorAll('li, tr, [role="row"], [role="listitem"], span, p'))
-    .map((el) => el.textContent ?? '')
-    .filter((text) => text.includes(halbfinale))
-    .sort((x, y) => x.length - y.length);
-  return treffer[0] ?? '';
+  const andere = ['1. Halbfinale', '2. Halbfinale'].filter((h) => h !== halbfinale);
+  const element = Array.from(dialog.querySelectorAll<HTMLElement>('li, tr, [role="row"], [role="listitem"], span, p'))
+    .filter((e) => (e.textContent ?? '').includes(halbfinale))
+    .sort((x, y) => (x.textContent ?? '').length - (y.textContent ?? '').length)[0];
+  if (element === undefined) {
+    return '';
+  }
+  const text = element.textContent ?? '';
+  const rest = text.slice(text.indexOf(halbfinale) + halbfinale.length);
+  const ende = Math.min(rest.length, ...andere.map((h) => rest.indexOf(h)).filter((i) => i >= 0));
+  return rest.slice(0, ende);
 };
 
 /** Ist die Seite des Spiels als neu besetzt markiert? Der Bau legt den Ort fest (Spielplan, Cockpit, Daten, @TM-071); hier: Text auf dem Schirm nach Schließen des Dialogs. */
@@ -148,9 +157,8 @@ describe('Befund C-WERTUNG-AENDERN-IM-LAUFENDEN-TURNIER, Ebene App: Wertung im l
   it.fails('@W2A-006 [App] laufendes Turnier, Punkteschema 3/1/0 → 2/1/0: der sichtbare Verlauf zeigt den Eintrag „3/1/0 → 2/1/0“ mit Zeit und Person', async () => {
     zeige(laufendes(false));
     waehlePunkteschema210();
-    const [eintrag] = await verlaufseintraege();
-    expect(eintrag.textContent).toMatch(/3\D1\D0.*2\D1\D0/); // alt → neu
-    expect(hatZeit(eintrag)).toBe(true);
-    expect(eintrag.textContent).toContain(ANGEMELDET); // Person: die angemeldete Leitung (eine Quelle mit dem Mock)
+    const eintraege = await verlaufseintraege();
+    // ein Eintrag mit alt → neu, Zeit und der angemeldeten Person (eine Quelle mit dem Mock)
+    expect(eintraege.some((e) => /3\D1\D0.*2\D1\D0/.test(e.textContent ?? '') && hatZeit(e) && (e.textContent ?? '').includes(ANGEMELDET))).toBe(true);
   });
 });
