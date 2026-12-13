@@ -105,11 +105,10 @@ export function useGroupCompletion(tournament: Tournament): GroupCompletionApi {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canManage, online, tournament, failuresVersion]);
 
-  const reload = useCallback(() => { onChanged?.(); }, [onChanged]);
-
-  const handleResult = useCallback((groupId: string, plan: ReadyPlan, result: CompleteGroupResult, knownLogId: number): void => {
+  const reload = useCallback(() => { void onChanged?.(); }, [onChanged]);
+  const handleResult = useCallback(async (groupId: string, plan: ReadyPlan, result: CompleteGroupResult, knownLogId: number): Promise<void> => {
     if (result.status === 'ok') {
-      reload();
+      await onChanged?.(); // @ET-060: der Dialog bleibt „beschäftigt“, bis die Tabelle den neuen Stand rechnet (das Nachladen fängt Fehler selbst)
       setFlow(result.alreadyCompleted ? { step: 'notice', groupId, kind: 'already', knownLogId } : IDLE);
       return;
     }
@@ -134,7 +133,7 @@ export function useGroupCompletion(tournament: Tournament): GroupCompletionApi {
       return;
     }
     setFlow({ step: 'confirm', groupId, plan, busy: false, error: 'UNKNOWN' });
-  }, [reload]);
+  }, [reload, onChanged]);
 
   const submit = useCallback(async (groupId: string, plan: ReadyPlan): Promise<void> => {
     setFlow({ step: 'confirm', groupId, plan, busy: true, error: null });
@@ -143,7 +142,7 @@ export function useGroupCompletion(tournament: Tournament): GroupCompletionApi {
       if (tournamentRepository.completeGroup === undefined) {
         throw new Error('Repository kann Gruppen nicht abschließen');
       }
-      handleResult(groupId, plan, await tournamentRepository.completeGroup(tournament.id, plan.request), knownLogId);
+      await handleResult(groupId, plan, await tournamentRepository.completeGroup(tournament.id, plan.request), knownLogId);
     } catch (error) {
       setFlow({ step: 'confirm', groupId, plan, busy: false, error: errorOf(error) });
     }

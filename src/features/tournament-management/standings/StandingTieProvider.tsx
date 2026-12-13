@@ -12,7 +12,7 @@ import { useCan } from '../../auth/hooks/useCan';
 import { buildTournamentTabPath } from '../utils/tournamentTabUtils';
 import { StandingTieContext, type StandingTieContextValue } from './standingTieContext';
 
-export const StandingTieProvider = ({ tournamentId, onChanged, children }: { tournamentId: string; onChanged: () => void; children: ReactNode }) => {
+export const StandingTieProvider = ({ tournamentId, onChanged, children }: { tournamentId: string; onChanged: () => Promise<void>; children: ReactNode }) => {
   const { tournamentRepository } = useRepositories();
   const canDecide = useCan('manageLifecycle', tournamentId);
   const online = useIsOnline();

@@ -63,7 +63,7 @@ window.__harness = { tournament: () => current };
 // eslint-disable-next-line react-refresh/only-export-components -- Prüfstand, kein Teil der App (keine Schnellaktualisierung nötig)
 function Seite() {
   const [tournament, setTournament] = useState<Tournament>(current);
-  const onChanged = useCallback(() => setTournament(JSON.parse(JSON.stringify(current)) as Tournament), []);
+  const onChanged = useCallback(() => { setTournament(JSON.parse(JSON.stringify(current)) as Tournament); return Promise.resolve(); }, []);
   const value = useMemo<StandingTieContextValue>(() => ({
     tournamentId: current.id, canDecide: rolle === 'leitung', online, service, onChanged, openRules: () => { window.__harness = { ...window.__harness }; },
   }), [onChanged]);

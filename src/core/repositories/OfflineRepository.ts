@@ -460,9 +460,22 @@ export class OfflineRepository implements ITournamentRepository, ServerRevisionS
             if (!result.alreadyCompleted && result.tournamentVersion !== undefined && carriesNewDecision(request)) {
                 rememberOwnDecisionVersion(id, result.tournamentVersion);
             }
+            // @ET-060: die Entscheidung gilt auf diesem Gerät sofort, auch wenn Regel Q (wartender Eintrag) die ganze Cloud-Kopie nicht
+            // übernimmt – der Feldweg bringt `standingDecisions` nicht mit (wie `recordStandingDecision` für den Tabellen-Weg)
+            if (!result.alreadyCompleted) { await this.keepOwnTieDecisions(id, request); }
             await this.refreshAfterServerWrite(id);
         }
         return result;
+    }
+
+    /** Die mit dem Abschluss angenommenen Entscheidungen in die lokale Kopie schreiben (ohne den Grund, der steht nur im Verlauf). */
+    private async keepOwnTieDecisions(id: string, request: CompleteGroupRequest): Promise<void> {
+        if (request.tieDecisions.length === 0) { return; }
+        const local = await this.localRepo.get(id);
+        if (!local) { return; }
+        const added = request.tieDecisions.map(({ reason: _reason, ...decision }) => decision);
+        const standingDecisions = [...(local.standingDecisions ?? []).filter((d) => !added.some((a) => a.id === d.id)), ...added];
+        await this.localRepo.cacheCloudCopy({ ...local, standingDecisions });
     }
 
     /** GA4 A-13b-C: Gruppe wieder öffnen, nur mit Netz. */
