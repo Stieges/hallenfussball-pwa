@@ -1,0 +1,48 @@
+import { baueZeile, beginnFuer, fernmessung, type ZeilenQuelle } from './kontext';
+
+const ZIEL = { punkt: 'turniertagHelfer' } as const;
+
+/** „Feld n ohne Helfer“ und „n Anfrage(n) wartet“: ab dem Fertigstellen, nie im Gast-Turnier, ohne Netz „nicht prüfbar“. */
+export const helfer: ZeilenQuelle = (kontext) => {
+  const zeilen = [];
+
+  const feldBeginn = beginnFuer(kontext, 'feldOhneHelfer');
+  if (feldBeginn !== 'keine') {
+    const m = fernmessung(kontext, kontext.eingabe.messwerte.felderOhneHelfer);
+    const grund = { art: 'feldOhneHelfer', beginn: feldBeginn, ziel: ZIEL } as const;
+    if (!m) {zeilen.push(baueZeile({ ...grund, schluessel: 'feldOhneHelfer', stand: 'nichtPruefbar' }));}
+    else if (m.wert.length === 0) {
+      zeilen.push(baueZeile({ ...grund, schluessel: 'feldOhneHelfer', stand: 'erledigt', messung: { zeitpunkt: m.gemessenUm } }));
+    } else {
+      for (const feld of m.wert) {
+        zeilen.push(
+          baueZeile({
+            ...grund,
+            schluessel: `feldOhneHelfer:${feld}`,
+            stand: 'offen',
+            parameter: { feld },
+            messung: { wert: feld, zeitpunkt: m.gemessenUm },
+          }),
+        );
+      }
+    }
+  }
+
+  const anfrageBeginn = beginnFuer(kontext, 'anfrageWartet');
+  if (anfrageBeginn !== 'keine') {
+    const m = fernmessung(kontext, kontext.eingabe.messwerte.wartendeAnfragen);
+    const grund = { schluessel: 'anfrageWartet', art: 'anfrageWartet', beginn: anfrageBeginn, ziel: ZIEL } as const;
+    if (!m) {zeilen.push(baueZeile({ ...grund, stand: 'nichtPruefbar' }));}
+    else {
+      zeilen.push(
+        baueZeile({
+          ...grund,
+          stand: m.wert > 0 ? 'offen' : 'erledigt',
+          parameter: { anzahl: m.wert },
+          messung: { wert: m.wert, zeitpunkt: m.gemessenUm },
+        }),
+      );
+    }
+  }
+  return zeilen;
+};
