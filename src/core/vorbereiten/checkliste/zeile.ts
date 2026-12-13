@@ -43,8 +43,17 @@ export type ZeilenArt =
   | 'helferHandy'
   | 'testton';
 
-/** Wo ein Turnier in seiner Vorbereitung steht (@VS-029, @VS-035). */
-export type Lage = 'entwurf' | 'fertigVorTag' | 'vortag' | 'turniertag' | 'vorbei';
+/** Zustand des Turniers (@VS-035: die Zuteilung der Helfer zählt ab dem Fertigstellen). */
+export type TurnierStatus = 'entwurf' | 'fertig' | 'beendet';
+
+/** Abstand zum Turniertag in Turnier-Ortszeit (@VS-029, @VS-038). Ohne Datum: `vorher`. */
+export type TurnierTag = 'vorher' | 'vortag' | 'turniertag' | 'danach';
+
+/** Zwei getrennte Achsen: ein Entwurf kann am Vortag oder am Turniertag stehen. */
+export interface Lage {
+  status: TurnierStatus;
+  tag: TurnierTag;
+}
 
 export type SichtbarFuer = 'berechtigte' | 'diesesGeraet';
 
@@ -59,7 +68,7 @@ export interface ChecklistenZeile {
   schluessel: string;
   art: ZeilenArt;
   /** Scheibe, die die Zeile besitzt (Spalte „Herkunft“ in @VS-022). */
-  herkunft: 'V1';
+  herkunft: `V${number}`;
   stand: ZeilenStand;
   sichtbarFuer: SichtbarFuer;
   ziel: ZielRef;
@@ -71,7 +80,7 @@ export interface ChecklistenZeile {
   abhakbar: boolean;
 }
 
-/** Wer die Liste ansieht (@VS-031). */
+/** Wer die Liste ansieht (@VS-031). Der Gast auf seinem eigenen Gerät ist `turnierleitung`. */
 export type Rolle = 'turnierleitung' | 'coAdmin' | 'helfer' | 'keine';
 
 /** Ein gemessener Wert mit Zeitpunkt. Fehlt er, ist die Quelle nicht messbar. */

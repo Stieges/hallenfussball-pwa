@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { berechneZeilen } from '../berechne';
 import { anzeigeFuerLage, bestimmeLage } from '../lage';
 import { punktStand, zaehleOffene } from '../zaehlung';
-import { DATUM, JETZT, eingabe, turnier, zeile } from './fixtures';
+import { DATUM, GEMESSEN, JETZT, eingabe, turnier, zeile } from './fixtures';
 
 /** Sechs Zeilen: 3 offen, 1 Warnung, 1 Hinweis, 1 erledigt (@VS-029). */
 const SECHS_ZEILEN = [
@@ -17,12 +17,12 @@ const SECHS_ZEILEN = [
 const lageMit = (t: Parameters<typeof turnier>[0]) => bestimmeLage(turnier(t), JETZT, 'Europe/Berlin');
 
 describe('Zählregel (Kopf der Übersicht)', () => {
-  it('@VS-029 Zählregel [Kern] offen und Warnung zählen, Hinweis und Empfehlung zählen nicht, erledigt zählt nicht', () => {
-    // Eine Empfehlung ist wie bei @PB-032 ein Hinweis: derselbe Stand, derselbe Ausschluss.
+  it('@VS-029 Zählregel [Kern] offen und Warnung zählen, Hinweis und erledigt zählen nicht', () => {
+    // Eine Empfehlung (wie bei @PB-032) bekommt einen eigenen Stand, sobald eine Scheibe sie liefert.
     expect(zaehleOffene(SECHS_ZEILEN)).toEqual({ offen: 4, davonWarnung: 1 });
   });
 
-  it('@VS-036 Zählregel [Kern] „nur dieses Gerät“ zählt nie in der Zahl für alle, auch wenn die Zeile offen ist', () => {
+  it('Zählregel (Hilfstest): „nur dieses Gerät“ zählt nie in der Zahl für alle, auch wenn die Zeile offen ist', () => {
     const mitGeraet = [...SECHS_ZEILEN, zeile({ schluessel: 'g', stand: 'offen', sichtbarFuer: 'diesesGeraet' })];
     expect(zaehleOffene(mitGeraet)).toEqual({ offen: 4, davonWarnung: 1 });
   });
@@ -39,6 +39,21 @@ describe('Zählregel (Kopf der Übersicht)', () => {
       zeile({ schluessel: 'o', stand: 'offen', ziel: { punkt: 'spielplan' } }),
     ];
     expect(punktStand('spielplan', gemischt)).toBe('offen');
+  });
+});
+
+describe('Nicht prüfbar zählt als offen (Kopf der Übersicht, Vorschlag der Hauptsitzung)', () => {
+  it('Zählregel Kopf der Übersicht [Kern] ohne Netz sinkt die Zahl nicht: „nicht prüfbar“ zählt als offen, der Punkt steht „offen“', () => {
+    const mitNetz = berechneZeilen(
+      eingabe({}, { felderOhneHelfer: { wert: [1, 2], gemessenUm: GEMESSEN } }),
+    );
+    const ohneNetz = berechneZeilen(
+      eingabe({}, { felderOhneHelfer: { wert: [1, 2], gemessenUm: GEMESSEN } }, { netz: 'keins' }),
+    );
+    expect(zaehleOffene(mitNetz).offen).toBe(2);
+    expect(zaehleOffene(ohneNetz).offen).toBeGreaterThanOrEqual(zaehleOffene(mitNetz).offen);
+    const sichtbarkeit = berechneZeilen(eingabe({}, {}, { netz: 'keins' }));
+    expect(punktStand('sichtbarkeit', sichtbarkeit)).toBe('offen');
   });
 });
 
@@ -85,6 +100,8 @@ describe('@VS-011 Jeder Punkt der Übersicht zeigt seinen Stand', () => {
     expect(staende(e)('teams')).toBe('offen');
   });
 
+  // Vor PR-6b neu schreiben, sobald `TurnierSicht` ein Ende der Hallenzeit trägt: dieser Test reicht kein Ende ein
+  // und wird darum auch mit einer Quelle nicht von selbst rot.
   // Befund: die Anforderung nennt Zeile 3, im Modell gibt es kein Ende der Hallenzeit, also keine Quelle
   // (Vermerk an @VS-011 vom 13.12.; Plan Abschnitt 0.3 „Noch offen“; Klärung vor PR-6b).
   it.fails('@VS-011 Z3 [Kern] Spielplan hat wegen zu knapper Hallenzeit eine Warnung: „Warnung“ (Quelle fehlt, Befund: Vermerk @VS-011 / Plan 0.3)', () => {

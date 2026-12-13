@@ -1,4 +1,4 @@
-import { baueZeile, beginnFuer, fernmessung, type ZeilenQuelle } from './kontext';
+import { baueZeile, beginnFuer, fernmessung, nichtPruefbarZeile, type ZeilenQuelle } from './kontext';
 
 /**
  * „Nicht online geteilt“ (@VS-022). Mit Konto ab dem Fertigstellen offen, ohne Netz „nicht prüfbar“ (@VS-025);
@@ -8,9 +8,13 @@ export const onlineGeteilt: ZeilenQuelle = (kontext) => {
   const beginn = beginnFuer(kontext, 'onlineGeteilt');
   if (beginn === 'keine') {return [];}
   const grund = { schluessel: 'onlineGeteilt', art: 'onlineGeteilt', beginn, ziel: { punkt: 'sichtbarkeit' } } as const;
-  if (kontext.eingabe.turnier.gast) {return [baueZeile({ ...grund, stand: 'hinweis' })];}
-  const messung = fernmessung(kontext, kontext.eingabe.messwerte.onlineGeteilt);
-  if (!messung) {return [baueZeile({ ...grund, stand: 'nichtPruefbar' })];}
+  if (kontext.eingabe.turnier.gast) {return [baueZeile({ ...grund, stand: 'hinweis', parameter: { gast: 1 } })];}
+  const letzte = kontext.eingabe.messwerte.onlineGeteilt;
+  const messung = fernmessung(kontext, letzte);
+  if (!messung) {
+    const alt = letzte ? { wert: letzte.wert ? 'ja' : 'nein', zeitpunkt: letzte.gemessenUm } : undefined;
+    return [nichtPruefbarZeile(kontext, grund, alt)];
+  }
   return [
     baueZeile({
       ...grund,

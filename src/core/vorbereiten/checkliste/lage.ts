@@ -1,53 +1,64 @@
 /**
  * Lage eines Turniers und Zählbeginn je Zeilenart (@VS-029, @VS-035, Frage 4 des Plans).
+ * Die Lage hat zwei Achsen: Status (Entwurf, fertig, beendet) und Tag (Abstand zum Turniertag).
  * Der Zählbeginn steht als Tabelle, nicht als verstreute `if`.
  */
-import type { Lage, TurnierSicht, ZeilenArt } from './zeile';
+import { localDateIso } from '../../view/time';
+import type { Lage, TurnierSicht, TurnierStatus, TurnierTag, ZeilenArt } from './zeile';
 
 const TAG_MS = 86_400_000;
+const ISO_TAG = /^\d{4}-\d{2}-\d{2}/;
 
-/** `JJJJ-MM-TT` der Zeit in der Zeitzone des Turniers. */
-function ortsdatum(jetzt: Date, zeitzone: string): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: zeitzone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(jetzt);
+function tagVon(datum: string | null, jetzt: Date, zeitzone: string): TurnierTag {
+  const tag = datum?.match(ISO_TAG)?.[0];
+  if (!tag) {
+    return 'vorher';
+  }
+  const tage = Math.round((Date.parse(tag) - Date.parse(localDateIso(jetzt, zeitzone))) / TAG_MS);
+  if (tage < 0) {
+    return 'danach';
+  }
+  if (tage === 0) {
+    return 'turniertag';
+  }
+  return tage === 1 ? 'vortag' : 'vorher';
 }
 
-/** Entwurf, fertig vor dem Vortag, Vortag, Turniertag oder vorbei. Zeit und Zeitzone werden eingereicht. */
+/** Status aus dem Turnier, Tag aus Datum und eingereichter Zeit in Turnier-Ortszeit. */
 export function bestimmeLage(turnier: TurnierSicht, jetzt: Date, zeitzone: string): Lage {
-  if (turnier.beendet) {return 'vorbei';}
-  if (!turnier.fertiggestellt) {return 'entwurf';}
-  if (turnier.datum === null) {return 'fertigVorTag';}
-  const tage = Math.round((Date.parse(turnier.datum) - Date.parse(ortsdatum(jetzt, zeitzone))) / TAG_MS);
-  if (tage < 0) {return 'vorbei';}
-  if (tage === 0) {return 'turniertag';}
-  if (tage === 1) {return 'vortag';}
-  return 'fertigVorTag';
+  const status: TurnierStatus = turnier.beendet ? 'beendet' : turnier.fertiggestellt ? 'fertig' : 'entwurf';
+  return { status, tag: tagVon(turnier.datum, jetzt, zeitzone) };
 }
 
 export type Zaehlbeginn = 'keine' | 'hinweis' | 'zaehlt';
 
-const LAGEN: readonly Lage[] = ['entwurf', 'fertigVorTag', 'vortag', 'turniertag', 'vorbei'];
+type NachStatus = Readonly<Record<TurnierStatus, Zaehlbeginn>>;
+type NachTag = Readonly<Record<TurnierTag, Zaehlbeginn>>;
 
-/** Zählbeginn je Art und Lage, für ein Turnier mit Konto. Reihenfolge der Spalten wie `LAGEN`. */
-const ZAEHLBEGINN_MIT_KONTO: Record<ZeilenArt, readonly Zaehlbeginn[]> = {
-  //                      entwurf  fertigVorTag  vortag     turniertag  vorbei
-  pflichtangabe: ['zaehlt', 'zaehlt', 'zaehlt', 'zaehlt', 'keine'],
-  teamname: ['zaehlt', 'zaehlt', 'zaehlt', 'zaehlt', 'keine'],
-  trikotfarben: ['zaehlt', 'zaehlt', 'zaehlt', 'zaehlt', 'keine'],
-  unversendet: ['zaehlt', 'zaehlt', 'zaehlt', 'zaehlt', 'keine'],
-  // Zuteilung der Helfer: ab dem Fertigstellen (@VS-035)
-  onlineGeteilt: ['keine', 'zaehlt', 'zaehlt', 'zaehlt', 'keine'],
-  feldOhneHelfer: ['keine', 'zaehlt', 'zaehlt', 'zaehlt', 'keine'],
-  anfrageWartet: ['keine', 'zaehlt', 'zaehlt', 'zaehlt', 'keine'],
-  // Geräte melden sich erst in der Halle: davor Hinweis, am Turniertag zählt es (@VS-035)
-  bildschirm: ['keine', 'hinweis', 'hinweis', 'zaehlt', 'keine'],
-  lautsprecher: ['keine', 'hinweis', 'hinweis', 'zaehlt', 'keine'],
-  helferHandy: ['keine', 'hinweis', 'hinweis', 'zaehlt', 'keine'],
-  testton: ['keine', 'keine', 'keine', 'zaehlt', 'keine'],
+const IMMER: NachStatus = { entwurf: 'zaehlt', fertig: 'zaehlt', beendet: 'zaehlt' };
+const BIS_BEENDET: NachStatus = { entwurf: 'zaehlt', fertig: 'zaehlt', beendet: 'keine' };
+const AB_FERTIG: NachStatus = { entwurf: 'keine', fertig: 'zaehlt', beendet: 'keine' };
+
+/** Arten, die am Status hängen, für ein Turnier mit Konto. Helfer-Zuteilung zählt ab dem Fertigstellen (@VS-035). */
+const NACH_STATUS: Partial<Record<ZeilenArt, NachStatus>> = {
+  pflichtangabe: BIS_BEENDET,
+  teamname: BIS_BEENDET,
+  trikotfarben: BIS_BEENDET,
+  // Datenrisiko: nach dem Finale ist dies der wichtigste Hinweis; die Zeile zählt nie in der Zahl für alle (H3).
+  unversendet: IMMER,
+  onlineGeteilt: AB_FERTIG,
+  feldOhneHelfer: AB_FERTIG,
+  anfrageWartet: AB_FERTIG,
+};
+
+const GERAET: NachTag = { vorher: 'hinweis', vortag: 'hinweis', turniertag: 'zaehlt', danach: 'keine' };
+
+/** Geräte melden sich erst in der Halle: davor Hinweis, am Turniertag zählt es; sie hängen nur am Tag (@VS-035). */
+const NACH_TAG: Partial<Record<ZeilenArt, NachTag>> = {
+  bildschirm: GERAET,
+  lautsprecher: GERAET,
+  helferHandy: GERAET,
+  testton: { vorher: 'keine', vortag: 'keine', turniertag: 'zaehlt', danach: 'keine' },
 };
 
 /** Arten, die es ohne Konto nie gibt (@VS-022 „nie im Gast-Turnier“, @VS-035). */
@@ -60,16 +71,22 @@ const NUR_MIT_KONTO: ReadonlySet<ZeilenArt> = new Set([
   'testton',
 ]);
 
-/** Wann eine Zeile der Art in der Lage auftaucht und ob sie zählt. Gast: „online geteilt“ nur als Hinweis (@VS-030). */
+/** Wann eine Zeile der Art in der Lage auftaucht und ob sie zählt. Gast: „online geteilt“ ab dem Anlegen als Hinweis (@VS-030). */
 export function zaehlbeginn(art: ZeilenArt, lage: Lage, gast: boolean): Zaehlbeginn {
-  const mitKonto = ZAEHLBEGINN_MIT_KONTO[art][LAGEN.indexOf(lage)] ?? 'keine';
-  if (!gast) {return mitKonto;}
-  if (NUR_MIT_KONTO.has(art)) {return 'keine';}
-  if (art === 'onlineGeteilt') {return mitKonto === 'keine' ? 'keine' : 'hinweis';}
-  return mitKonto;
+  if (gast && NUR_MIT_KONTO.has(art)) {
+    return 'keine';
+  }
+  if (gast && art === 'onlineGeteilt') {
+    return lage.status === 'beendet' ? 'keine' : 'hinweis';
+  }
+  const status = NACH_STATUS[art];
+  if (status) {
+    return status[lage.status];
+  }
+  return lage.status === 'beendet' ? 'keine' : (NACH_TAG[art]?.[lage.tag] ?? 'keine');
 }
 
-/** Wo die Zahl steht: Karte auf der Startseite bis zum Vortag, Zahl oben in der Übersicht am Vortag (@VS-029, @VS-038). */
+/** Wo die Zahl steht: Karte auf der Startseite bis zum Vortag, Zahl oben in der Übersicht am Vortag (@VS-029, @VS-038). Nur der Tag zählt. */
 export function anzeigeFuerLage(lage: Lage): { karte: boolean; zahlOben: boolean } {
-  return { karte: lage === 'entwurf' || lage === 'fertigVorTag' || lage === 'vortag', zahlOben: lage === 'vortag' };
+  return { karte: lage.tag === 'vorher' || lage.tag === 'vortag', zahlOben: lage.tag === 'vortag' };
 }

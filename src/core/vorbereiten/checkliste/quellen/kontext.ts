@@ -25,7 +25,7 @@ export function beginnFuer(kontext: QuellenKontext, art: ZeilenArt): Zaehlbeginn
   return zaehlbeginn(art, kontext.lage, kontext.eingabe.turnier.gast);
 }
 
-interface ZeilenBau {
+export interface ZeilenBau {
   schluessel: string;
   art: ZeilenArt;
   /** Stand, wenn die Zeile zählt; vor dem Zählbeginn („hinweis“) wird aus Offenem ein Hinweis. */
@@ -51,6 +51,16 @@ export function baueZeile(bau: ZeilenBau): ChecklistenZeile {
     // Eine messbare Zeile lässt sich nie von Hand abhaken (@VS-024); Haken kommen mit dem Testton (PR-5).
     abhakbar: false,
   };
+}
+
+/** Warum eine Zeile nicht prüfbar ist: ohne Netz oder ohne Messwert (die Oberfläche unterscheidet beides). */
+export function nichtPruefbarZeile(kontext: QuellenKontext, bau: Omit<ZeilenBau, 'stand'>, letzte?: Messstand): ChecklistenZeile {
+  return baueZeile({
+    ...bau,
+    stand: 'nichtPruefbar',
+    parameter: { ...bau.parameter, grund: kontext.eingabe.netz === 'keins' ? 'keinNetz' : 'keineMessung' },
+    ...(letzte ? { messung: letzte } : {}),
+  });
 }
 
 /** Messung, die Netz braucht: ohne Netz oder ohne Messwert ist sie nicht prüfbar (@VS-025), nie erledigt. */

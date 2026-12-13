@@ -1,17 +1,21 @@
-import { baueZeile, beginnFuer, fernmessung, type ZeilenQuelle } from './kontext';
+import { baueZeile, beginnFuer, fernmessung, nichtPruefbarZeile, type ZeilenQuelle } from './kontext';
+import type { ChecklistenZeile } from '../zeile';
 
 const ZIEL = { punkt: 'turniertagHelfer' } as const;
 
 /** „Feld n ohne Helfer“ und „n Anfrage(n) wartet“: ab dem Fertigstellen, nie im Gast-Turnier, ohne Netz „nicht prüfbar“. */
 export const helfer: ZeilenQuelle = (kontext) => {
-  const zeilen = [];
+  const zeilen: ChecklistenZeile[] = [];
+  const { felderOhneHelfer, wartendeAnfragen } = kontext.eingabe.messwerte;
 
   const feldBeginn = beginnFuer(kontext, 'feldOhneHelfer');
   if (feldBeginn !== 'keine') {
-    const m = fernmessung(kontext, kontext.eingabe.messwerte.felderOhneHelfer);
+    const m = fernmessung(kontext, felderOhneHelfer);
     const grund = { art: 'feldOhneHelfer', beginn: feldBeginn, ziel: ZIEL } as const;
-    if (!m) {zeilen.push(baueZeile({ ...grund, schluessel: 'feldOhneHelfer', stand: 'nichtPruefbar' }));}
-    else if (m.wert.length === 0) {
+    if (!m) {
+      const alt = felderOhneHelfer ? { wert: felderOhneHelfer.wert.join(','), zeitpunkt: felderOhneHelfer.gemessenUm } : undefined;
+      zeilen.push(nichtPruefbarZeile(kontext, { ...grund, schluessel: 'feldOhneHelfer' }, alt));
+    } else if (m.wert.length === 0) {
       zeilen.push(baueZeile({ ...grund, schluessel: 'feldOhneHelfer', stand: 'erledigt', messung: { zeitpunkt: m.gemessenUm } }));
     } else {
       for (const feld of m.wert) {
@@ -30,10 +34,12 @@ export const helfer: ZeilenQuelle = (kontext) => {
 
   const anfrageBeginn = beginnFuer(kontext, 'anfrageWartet');
   if (anfrageBeginn !== 'keine') {
-    const m = fernmessung(kontext, kontext.eingabe.messwerte.wartendeAnfragen);
+    const m = fernmessung(kontext, wartendeAnfragen);
     const grund = { schluessel: 'anfrageWartet', art: 'anfrageWartet', beginn: anfrageBeginn, ziel: ZIEL } as const;
-    if (!m) {zeilen.push(baueZeile({ ...grund, stand: 'nichtPruefbar' }));}
-    else {
+    if (!m) {
+      const alt = wartendeAnfragen ? { wert: wartendeAnfragen.wert, zeitpunkt: wartendeAnfragen.gemessenUm } : undefined;
+      zeilen.push(nichtPruefbarZeile(kontext, grund, alt));
+    } else {
       zeilen.push(
         baueZeile({
           ...grund,

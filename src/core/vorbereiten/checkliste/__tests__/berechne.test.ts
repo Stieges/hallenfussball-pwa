@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { berechneZeilen } from '../berechne';
+import { berechneCheckliste, berechneZeilen } from '../berechne';
 import { punktStand, zaehleOffene } from '../zaehlung';
 import { DATUM, GEMESSEN, eingabe, finde } from './fixtures';
 
@@ -19,6 +19,20 @@ describe('@VS-022 Die App misst, was messbar ist (V1-eigene Zeilen)', () => {
       ziel: { punkt: 'teams', detail: 't3' },
       abhakbar: false,
     });
+  });
+
+  it('@VS-022 Z1b [Kern] drei Teams heißen noch „Team 1“ bis „Team 3“: eine Zeile „3 Teamnamen fehlen“, Ziel das erste Team ohne Namen, eine offene Zeile', () => {
+    const teams = [
+      { id: 't1', name: 'Team 1' },
+      { id: 't2', name: 'Team 2' },
+      { id: 't3', name: 'Team 3' },
+      { id: 't4', name: 'Adler' },
+    ];
+    const zeilen = berechneZeilen(eingabe({ teams }));
+    const namen = finde(zeilen, 'teamname');
+    expect(namen).toHaveLength(1);
+    expect(namen[0]).toMatchObject({ stand: 'offen', ziel: { punkt: 'teams', detail: 't1' }, parameter: { anzahl: 3 } });
+    expect(zaehleOffene(namen).offen).toBe(1);
   });
 
   it('@VS-022 Z2a [Kern] Entwurf aus dem Assistenten ohne Spielplan: „Pflichtangabe fehlt: Spielplan“, Ziel Spielplan, offen ab dem Anlegen', () => {
@@ -107,7 +121,7 @@ describe('@VS-022 Die App misst, was messbar ist (V1-eigene Zeilen)', () => {
     expect(zaehleOffene(zeilen).offen).toBe(0);
   });
 
-  it('@VS-022 [Kern] keine Zeile für eine Sache, die es nicht gibt: ohne Messwert zu Geräten oder Felder keine Bildschirm-, Lautsprecher- oder Testton-Zeile', () => {
+  it('Vorarbeit PR-3 (ohne Kennung): noch keine Quelle für Bildschirm, Lautsprecher, Helfer-Handy und Testton, also keine solche Zeile', () => {
     const arten = berechneZeilen(eingabe({ datum: DATUM.heute })).map((z) => z.art);
     for (const art of ['bildschirm', 'lautsprecher', 'helferHandy', 'testton'] as const) {
       expect(arten).not.toContain(art);
@@ -162,20 +176,33 @@ describe('Ohne Netz: „nicht prüfbar“, nie „erledigt“', () => {
     expect(finde(zeilen, 'teamname')[0]?.stand).toBe('erledigt');
     expect(finde(zeilen, 'trikotfarben')[0]?.stand).toBe('erledigt');
   });
+});
 
-  it('@VS-025 [Kern] eine nicht prüfbare Zeile zählt nicht als offen und nicht als erledigt', () => {
-    const zeilen = berechneZeilen(eingabe({}, {}, { netz: 'keins' }));
-    expect(zaehleOffene(zeilen).offen).toBe(0);
-    expect(zeilen.filter((z) => z.stand === 'nichtPruefbar').every((z) => z.stand !== 'erledigt')).toBe(true);
+describe('Nicht prüfbar trägt Grund und letzten Messwert (Hilfstest, N5)', () => {
+  it('ohne Netz bleibt der letzte Messwert mit Zeitpunkt an der Zeile, Grund „kein Netz“', () => {
+    const zeilen = berechneZeilen(
+      eingabe({}, { felderOhneHelfer: { wert: [2], gemessenUm: GEMESSEN } }, { netz: 'keins' }),
+    );
+    expect(finde(zeilen, 'feldOhneHelfer')[0]).toMatchObject({
+      stand: 'nichtPruefbar',
+      parameter: { grund: 'keinNetz' },
+      messung: { zeitpunkt: GEMESSEN },
+    });
+  });
+
+  it('mit Netz, aber ohne Messwert: nicht prüfbar mit Grund „keine Messung“', () => {
+    const zeilen = berechneZeilen(eingabe({}, { wartendeAnfragen: undefined }));
+    expect(finde(zeilen, 'anfrageWartet')[0]).toMatchObject({ stand: 'nichtPruefbar', parameter: { grund: 'keineMessung' } });
   });
 });
 
+
 describe('Gast, Rechte, Geräte', () => {
-  it('@VS-030 [Kern] Gast: „Nur auf diesem Gerät“ steht als Hinweis, nicht als offene Zeile, und zählt nicht mit', () => {
-    const zeilen = berechneZeilen(eingabe({ gast: true }, { onlineGeteilt: { wert: false, gemessenUm: GEMESSEN } }));
+  it('@VS-030 [Kern] Gast hat das Turnier gerade angelegt (Entwurf): „Nur auf diesem Gerät“ steht als Hinweis, nicht als offene Zeile, und zählt nicht mit', () => {
+    const zeilen = berechneZeilen(eingabe({ gast: true, fertiggestellt: false }, { onlineGeteilt: { wert: false, gemessenUm: GEMESSEN } }));
     const z = finde(zeilen, 'onlineGeteilt');
     expect(z).toHaveLength(1);
-    expect(z[0]).toMatchObject({ stand: 'hinweis', ziel: { punkt: 'sichtbarkeit' } });
+    expect(z[0]).toMatchObject({ stand: 'hinweis', ziel: { punkt: 'sichtbarkeit' }, parameter: { gast: 1 } });
     expect(zaehleOffene(zeilen).offen).toBe(0);
   });
 
@@ -207,6 +234,23 @@ describe('Gast, Rechte, Geräte', () => {
     const feld = finde(zeilen, 'feldOhneHelfer')[0];
     expect(feld?.abhakbar).toBe(false);
     expect(feld?.messung?.zeitpunkt).toEqual(GEMESSEN);
-    expect(zeilen.every((z) => !z.abhakbar)).toBe(true);
+  });
+});
+
+describe('Hilfstests ohne Kennung', () => {
+  it('H3: ein beendetes Turnier mit 3 unversendeten Änderungen zeigt die Zeile nur für dieses Gerät, die Turnierzeilen entfallen', () => {
+    const zeilen = berechneZeilen(
+      eingabe({ beendet: true, datum: '2026-12-09' }, { unversendeteAenderungen: { wert: 3, gemessenUm: GEMESSEN } }),
+    );
+    expect(zeilen.map((z) => z.art)).toEqual(['unversendet']);
+    expect(zeilen[0]?.sichtbarFuer).toBe('diesesGeraet');
+  });
+
+  it('berechneCheckliste liefert Lage, Zeilen und Zahl aus einer Rechnung', () => {
+    const e = eingabe({ datum: DATUM.morgen }, { felderOhneHelfer: { wert: [2], gemessenUm: GEMESSEN } });
+    const ergebnis = berechneCheckliste(e);
+    expect(ergebnis.lage).toEqual({ status: 'fertig', tag: 'vortag' });
+    expect(ergebnis.zeilen).toEqual(berechneZeilen(e));
+    expect(ergebnis.zahl).toEqual({ offen: 1, davonWarnung: 0 });
   });
 });

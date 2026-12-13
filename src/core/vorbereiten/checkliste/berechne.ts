@@ -10,13 +10,26 @@ import { pflichtangaben } from './quellen/pflichtangaben';
 import { teamnamen } from './quellen/teamnamen';
 import { trikotfarben } from './quellen/trikotfarben';
 import { unversendet } from './quellen/unversendet';
-import type { ChecklistenEingabe, ChecklistenZeile } from './zeile';
+import { zaehleOffene } from './zaehlung';
+import type { ChecklistenEingabe, ChecklistenZeile, Lage } from './zeile';
 
 const QUELLEN: readonly ZeilenQuelle[] = [pflichtangaben, teamnamen, trikotfarben, onlineGeteilt, helfer, unversendet];
 
-/** Nur Turnierleitung und Co-Admin sehen die Liste (@VS-031); alle anderen bekommen keine Zeile. */
-export function berechneZeilen(eingabe: ChecklistenEingabe): ChecklistenZeile[] {
-  if (eingabe.rolle !== 'turnierleitung' && eingabe.rolle !== 'coAdmin') {return [];}
+export interface Checkliste {
+  lage: Lage;
+  zeilen: ChecklistenZeile[];
+  zahl: { offen: number; davonWarnung: number };
+}
+
+/** Lage, Zeilen und Zahl aus einer Rechnung, damit die Lage nicht doppelt bestimmt wird. */
+export function berechneCheckliste(eingabe: ChecklistenEingabe): Checkliste {
   const lage = bestimmeLage(eingabe.turnier, eingabe.jetzt, eingabe.zeitzone);
-  return QUELLEN.flatMap((quelle) => quelle({ eingabe, lage }));
+  // Nur Turnierleitung und Co-Admin sehen die Liste (@VS-031); alle anderen bekommen keine Zeile.
+  const berechtigt = eingabe.rolle === 'turnierleitung' || eingabe.rolle === 'coAdmin';
+  const zeilen = berechtigt ? QUELLEN.flatMap((quelle) => quelle({ eingabe, lage })) : [];
+  return { lage, zeilen, zahl: zaehleOffene(zeilen) };
+}
+
+export function berechneZeilen(eingabe: ChecklistenEingabe): ChecklistenZeile[] {
+  return berechneCheckliste(eingabe).zeilen;
 }
