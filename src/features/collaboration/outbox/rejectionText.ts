@@ -94,8 +94,14 @@ export function eventTypeKey(type: EventType): string {
   return TYPE_KEYS[type] ?? UNKNOWN_TYPE_KEY;
 }
 
-/** i18n-Schluessel zum Ablehnungscode; unbekannte Codes laufen auf „unbekannter Grund“. */
-export function rejectionReasonKey(code: string): string {
+/**
+ * i18n-Schluessel zum Ablehnungscode; unbekannte Codes laufen auf „unbekannter Grund“. `INVALID_TRANSITION` mit `detail.reason = ALREADY_CONTINUED`
+ * (zweites Gerät setzt ein schon fortgesetztes Spiel fort, @SL-267 Z. 1/2) heißt „schon fortgesetzt“ statt „passt nicht zum Spielablauf“.
+ */
+export function rejectionReasonKey(code: string, detail?: unknown): string {
+  if (code === 'INVALID_TRANSITION' && typeof detail === 'object' && detail !== null && 'reason' in detail && detail.reason === 'ALREADY_CONTINUED') {
+    return 'outbox.rejection.ALREADY_CONTINUED';
+  }
   return REASON_KEYS[code] ?? UNKNOWN_REASON_KEY;
 }
 

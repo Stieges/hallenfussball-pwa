@@ -125,4 +125,16 @@ describe('@SL-075 Z. 1 Nach dem Anpfiff des nächsten Spiels desselben Felds bie
     expect(fortsetzenTaste()).toBeNull();
     expect(screen.getByTestId('match-next-button')).toHaveTextContent('Nächstes Spiel');
   });
+
+  it('Zusatz [App] @SL-266 Z. 1/2/4: ist ein K.-o.-Folgespiel auf einem anderen Feld angepfiffen, fehlt „Spiel fortsetzen“, „Korrigieren“ der Turnierleitung bleibt erreichbar (die Quelle der Sperre prüft useEndstandFortsetzen.koFolgespiel.test.tsx)', async () => {
+    const user = userEvent.setup();
+    const onKorrigieren = vi.fn();
+    render(<Harness turnier={SPIEL_11} endstandSteht folgespielAmFeld istLeitung onKorrigieren={onKorrigieren} />);
+    await vonSelbstBeendetBei21(user);
+    zu(ABPFIFF + 10_000);
+    expect(fortsetzenTaste()).toBeNull();
+    await user.click(screen.getByTestId('match-correct-button'));
+    expect(onKorrigieren).toHaveBeenCalledWith(HARNESS_MATCH_ID);
+    expect(reopens()).toHaveLength(0);
+  });
 });

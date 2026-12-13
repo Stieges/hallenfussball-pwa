@@ -3,7 +3,8 @@
  * „Spiel fortsetzen“ anbietet – unabhängig davon, ob „Nächstes Spiel“ schon getippt wurde (Entscheidung B: der Wechsel beendet das Fenster nicht).
  *
  * Das Fenster hängt am Abpfiff-Zeitpunkt der Engine (`finishedAt`, Serverzeit) und gehört dem Feld: 30 Sekunden ab dem Abpfiff (`abpfiffFortsetzenAngebot`),
- * kürzer mit dem Anpfiff eines SPÄTER angepfiffenen Spiels desselben Felds (Regel D, `folgespielAmFeld`), einer Korrektur der Turnierleitung nach dem
+ * kürzer mit dem Anpfiff eines SPÄTER angepfiffenen Spiels desselben Felds (Regel D, `folgespielAmFeld`), dem Anpfiff eines K.-o.-Folgespiels (Sieger oder
+ * Verlierer) auf irgendeinem Feld (@SL-266, `koFolgespielOf`; „Korrigieren“ bleibt), einer Korrektur der Turnierleitung nach dem
  * Abpfiff und dem Fortsetzen selbst (dann ist das Spiel nicht mehr beendet). Ein Anpfiff auf einem anderen Feld ändert es nicht. Gleiche Sperre wie die Taste
  * (`fortsetzenSperreAmGeraet`: Strafstoßschießen). Ohne Steuerrecht und ohne Leitung gibt es statt der Taste den Weg über die
  * Turnierleitung (`weg`). Der Endstand des Cockpits (`useEndstandHalten`) bleibt davon unberührt.
@@ -18,12 +19,10 @@ import type { LiveMatch } from '../../../components/live-cockpit/types';
 import { folgespielAmFeld, type FortsetzbaresSpiel } from '../../../components/live-cockpit/model/fortsetzen';
 import { liveMatchFinalScore } from '../../../utils/matchScore';
 import { useMatchEngineContextOptional } from '../../match-engine/useMatchEngineContext';
-import { feldSpieleOf, folgespielAmFeldOf } from './useFolgespielAmFeld';
+import { feldSpieleOf, folgespielAmFeldOf, koFolgespielOf, type TurnierSpielKopie } from './useFolgespielAmFeld';
 
 /** Reserve, damit der Wechsel nach dem Fristende sicher hinter ihr liegt (wie `useEndstandHalten`). */
 const NACHLAUF_MS = 50;
-
-type TurnierSpielKopie = { id: string; matchStatus?: string; actualStart?: string };
 
 /**
  * Rein: das beendete Spiel des Felds mit dem jüngsten Abpfiff, wenn sein „Spiel fortsetzen“ noch offen ist; sonst `null`. `rolle`: Gerät mit Steuerrecht,
@@ -54,7 +53,8 @@ export function fortsetzbaresSpielOf(
   if (rolle === 'steuerndesGeraet' && fortsetzenSperreAmGeraet(zustand, jetzt) !== null) { return null; }
   const spiele = feldSpieleOf(fieldMatches, liveMatches, engine, turnierSpiele);
   const dieses = spiele.find((s) => s.id === match.id);
-  const folgespiel = dieses !== undefined && folgespielAmFeld(dieses, spiele);
+  // Regel D (selbes Feld) und die K.-o.-Sperre (Folgespiel des Siegers oder Verlierers auf irgendeinem Feld, @SL-266) beenden das Angebot gleich
+  const folgespiel = (dieses !== undefined && folgespielAmFeld(dieses, spiele)) || koFolgespielOf(match.id, liveMatches, engine, turnierSpiele) !== null;
   const korrigiert = zustand.overrides.some((o) => o.kind === 'correction' && o.at >= abpfiffAt);
   const angebot = abpfiffFortsetzenAngebot({
     abpfiffAt, jetzt, folgespiel: folgespiel ? 'selbesFeldAngepfiffen' : 'nichtAngepfiffen',
@@ -110,7 +110,8 @@ export function useEndstandFortsetzen({ fieldMatches, liveMatches, turnierSpiele
   return {
     fortsetzbar,
     endstandSteht: fortsetzbar !== null && fortsetzbar.weg === null && fortsetzbar.matchId === gezeigteId,
-    folgespielAmFeld: folgespielAmFeldOf(gezeigteId, fieldMatches, liveMatches, engine, turnierSpiele),
+    folgespielAmFeld: folgespielAmFeldOf(gezeigteId, fieldMatches, liveMatches, engine, turnierSpiele)
+      || (gezeigteId !== null && koFolgespielOf(gezeigteId, liveMatches, engine, turnierSpiele) !== null),
     onFortgesetzt,
   };
 }

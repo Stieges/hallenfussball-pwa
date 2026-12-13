@@ -589,6 +589,17 @@
       "saat": "haengend-beendet"
     },
     {
+      "id": "cockpit-ko-folgespiel",
+      "titel": "Cockpit: Halbfinale eben beendet, das Spiel um Platz 3 mit seinem Verlierer läuft auf Feld 2 – kein „Spiel fortsetzen“, „Korrigieren“ bleibt (@SL-266)",
+      "gruppen": [
+        "pflicht"
+      ],
+      "app": "/#/tournament/ko-folgespiel-laeuft/live",
+      "erwarte": "[data-testid=\"match-correct-button\"]",
+      "profil": "app",
+      "saat": "ko-folgespiel-laeuft"
+    },
+    {
       "id": "cockpit-halbzeitpause",
       "titel": "Cockpit: Halbzeitpause",
       "gruppen": [

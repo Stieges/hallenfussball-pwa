@@ -22,6 +22,7 @@ import type { LiveCockpitLeisteProps } from '../../../components/live-cockpit/ty
 import { fieldHolderText } from '../../match-engine/fieldHolderText';
 import { useFieldControl } from '../../match-engine/useFieldControl';
 import { useTakeoverDialog } from '../../match-engine/useTakeoverDialog';
+import { useMatchEngineContextOptional } from '../../match-engine/useMatchEngineContext';
 
 export interface CockpitFieldControlInput {
   tournamentId: string;
@@ -79,6 +80,7 @@ export function useCockpitFieldControl(input: CockpitFieldControlInput): Cockpit
   const fc = useFieldControl(tournamentId);
   const view = fieldControlView(fc.list, feld);
   const { open: openTakeover, dialog } = useTakeoverDialog(fc.takeOver);
+  const engine = useMatchEngineContextOptional()?.engine ?? null;
 
   // „Die Spielleitung hat jetzt Olli“: dieses Gerät steuerte das Feld, jetzt ein anderes (gleiche Epoche wie beim Verlust)
   const [spur, setSpur] = useState<Spur>({ tournamentId, feld, kind: view.kind, verlorenEpoch: null });
@@ -111,6 +113,14 @@ export function useCockpitFieldControl(input: CockpitFieldControlInput): Cockpit
       ? () => {
         openTakeover({
           field: feld, feldName, epoch: view.epoch, halter,
+          // @SL-267 Z. 1/2 (H2): zeigt dieses Gerät das Spiel noch als beendet, erst den Stand vom Server lesen – läuft es schon wieder, nicht übernehmen
+          vorPruefung: match?.status === 'FINISHED' && engine !== null
+            ? async () => {
+              try { await engine.catchUp(match.id); } catch { /* ohne Netz entscheidet der Server beim Übernehmen */ }
+              const status = engine.view(match.id)?.result.state.status;
+              return status !== undefined && status !== 'finished' ? t('steuer.schonFortgesetzt', { number: match.number }) : null;
+            }
+            : undefined,
           onTaken: (result) => {
             if (result.kind === 'taken' && result.previous && match && LAUFEND.has(match.status)) {
               setUebernahme({ matchId: match.id, name: result.previous.holderName?.trim() ?? '' });
@@ -120,7 +130,7 @@ export function useCockpitFieldControl(input: CockpitFieldControlInput): Cockpit
       }
       : undefined;
     return { leitetName: halter, verloren, ...(onUebernehmen ? { onUebernehmen } : {}) };
-  }, [view, verloren, istLeitung, feldLaeuft, canPlay, openTakeover, feld, feldName, currentMatch]);
+  }, [view, verloren, istLeitung, feldLaeuft, canPlay, openTakeover, feld, feldName, currentMatch, engine, t]);
 
   const halter = useMemo(() => {
     const map: Record<number, string> = {};
