@@ -14,7 +14,7 @@ export const VORBEREITEN_TURNIER_ID = 'hallencup-sued'
 /** Zweite und dritte Saat: fertiggestelltes „Hallencup Süd“ mit Spielplan (8 Teams, offen/geplant), mit dem Platzhalter „Team 3“ bzw. mit allem erledigt (für die Bilder). */
 export const FERTIG_SAAT_NAME = 'hallencup-sued-fertig'
 export const ERLEDIGT_SAAT_NAME = 'hallencup-sued-erledigt'
-const FARBEN = ['#C62828', '#1565C0', '#2E7D32', '#F9A825', '#6A1B9A', '#00838F', '#EF6C00', '#455A64']
+const FARBEN = ['#C62828', '#1565C0', '#2E7D32', '#F9A825', '#212121', '#FFFFFF', '#E91E63', '#00BCD4']
 const NAMEN = ['FC Nordstadt', 'TSV Westtal', 'Team 3', 'SV Südpark', 'BSC Ostring', 'Turn- und Sportverein Ost']
 
 interface Eintrag { id: string; teams: { id: string; name: string; group?: string }[]; [k: string]: unknown }

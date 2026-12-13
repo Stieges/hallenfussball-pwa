@@ -115,7 +115,7 @@
                 "name": "Eintracht Oberweiler-Niederstetten 1919",
                 "group": "B",
                 "colors": {
-                  "primary": "#6A1B9A"
+                  "primary": "#212121"
                 }
               },
               {
@@ -123,7 +123,7 @@
                 "name": "TSV Westtal",
                 "group": "B",
                 "colors": {
-                  "primary": "#00838F"
+                  "primary": "#FFFFFF"
                 }
               },
               {
@@ -131,7 +131,7 @@
                 "name": "BSC Ostring",
                 "group": "B",
                 "colors": {
-                  "primary": "#EF6C00"
+                  "primary": "#E91E63"
                 }
               },
               {
@@ -139,7 +139,7 @@
                 "name": "Sportvereinigung Nordheim",
                 "group": "B",
                 "colors": {
-                  "primary": "#455A64"
+                  "primary": "#00BCD4"
                 }
               }
             ],
