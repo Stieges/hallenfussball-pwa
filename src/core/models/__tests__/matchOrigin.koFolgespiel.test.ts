@@ -23,11 +23,11 @@ describe('[Kern] @SL-266 Folgespiel eines K.-o.-Spiels angepfiffen', () => {
     expect(folgespielDesSpielsAngepfiffen(SPIEL_11, [finale(true)])).toEqual({ matchId: SPIEL_15, field: 2 });
   });
 
-  it('[Kern] @SL-266 Z. 2 Halbfinale, Sieger im Finale 15, Spiel 15 angepfiffen und schon beendet (angepfiffen bleibt wahr) → Sperre', () => {
+  it('[Kern] @SL-266 Z. 2 (Kern sieht nur „angepfiffen“, ob es schon beendet ist, kennt erst die App-Ebene) Halbfinale, Sieger im Finale 15, Spiel 15 angepfiffen und schon beendet → Sperre', () => {
     expect(folgespielDesSpielsAngepfiffen(SPIEL_11, [finale(true)])?.matchId).toBe(SPIEL_15);
   });
 
-  it('[Kern] @SL-266 Z. 3 Halbfinale, Sieger im Finale 15, Spiel 15 noch nicht angepfiffen → keine Sperre', () => {
+  it('[Kern] @SL-266 Z. 3 (teilweise: „bietet an“; das Zurückdrehen des Weiterrückens ist PR-11) Halbfinale, Sieger im Finale 15, Spiel 15 noch nicht angepfiffen → keine Sperre', () => {
     expect(folgespielDesSpielsAngepfiffen(SPIEL_11, [finale(false)])).toBeNull();
   });
 
@@ -35,7 +35,7 @@ describe('[Kern] @SL-266 Folgespiel eines K.-o.-Spiels angepfiffen', () => {
     expect(folgespielDesSpielsAngepfiffen(SPIEL_11, [platzDrei(true)])).toEqual({ matchId: SPIEL_14, field: 2 });
   });
 
-  it('[Kern] @SL-266 Z. 5 Halbfinale, Verlierer im Spiel um Platz 3 (Spiel 14), Spiel 14 noch nicht angepfiffen → keine Sperre', () => {
+  it('[Kern] @SL-266 Z. 5 (teilweise: „bietet an“; das Zurückdrehen ist PR-11) Halbfinale, Verlierer im Spiel um Platz 3 (Spiel 14), Spiel 14 noch nicht angepfiffen → keine Sperre', () => {
     expect(folgespielDesSpielsAngepfiffen(SPIEL_11, [platzDrei(false)])).toBeNull();
   });
 

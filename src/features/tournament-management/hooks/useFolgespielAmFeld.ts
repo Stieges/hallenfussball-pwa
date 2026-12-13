@@ -12,7 +12,7 @@ import type { MatchEngine } from '../../../core/match/client';
 import type { LiveMatch } from '../../../components/live-cockpit/types';
 import { folgespielAmFeld, type FeldSpiel } from '../../../components/live-cockpit/model/fortsetzen';
 import { laeuftOderRuht } from '../../../core/models/feldAnpfiff';
-import { folgespielDesSpielsAngepfiffen, type MatchOrigins } from '../../../core/models/matchOrigin';
+import { istFolgespielVon, type MatchOrigins } from '../../../core/models/matchOrigin';
 import type { MatchState } from '../../../core/match/types';
 
 /** Zeit des jüngsten nicht zurückgenommenen Anpfiffs (`MATCH_START`) im Engine-Zustand; `null`, wenn das Spiel nie angepfiffen wurde. */
@@ -33,7 +33,7 @@ function msOf(iso: string | undefined): number | null {
 }
 
 /** Ein Spiel der Turnierkopie; Feld und Herkunft nur für die K.-o.-Sperre (@SL-266). */
-export type TurnierSpielKopie = { id: string; matchStatus?: string; actualStart?: string; field?: number } & MatchOrigins;
+export type TurnierSpielKopie = { id: string; matchStatus?: string; actualStart?: string; field?: number; matchNumber?: number } & MatchOrigins;
 
 /** Rein: die Spiele des Felds, wie dieses Gerät sie kennt (Engine-Sicht, Spielstatus und Anpfiff der Turnierkopie) – Grundlage für Regel D und „hängend“ (@SL-264). */
 export function feldSpieleOf(
@@ -72,21 +72,19 @@ export function folgespielAmFeldOf(
 /**
  * Rein: ist ein K.-o.-Folgespiel (Sieger oder Verlierer) von `matchId` auf irgendeinem Feld schon angepfiffen (@SL-266)? Angepfiffen wie in der Datenbank: Anpfiff laut
  * Server (Turnierkopie), läuft oder ruht (Engine-Sicht oder Spielstatus), oder der Anpfiff steht im Engine-Zustand dieses Geräts. Ein gewertetes oder
- * direkt eingetragenes Spiel hat keinen Anpfiff und sperrt nicht. Liefert das Folgespiel (Nummer und Feld für den Hinweis) oder `null`.
+ * direkt eingetragenes Spiel hat keinen Anpfiff und sperrt nicht. Zuerst nach der Herkunft filtern, nur für die Treffer die Engine-Sicht rechnen.
+ * Liefert das Folgespiel (Nummer und Feld für den Hinweis) oder `null`; mehrere: das erste der Liste.
  */
 export function koFolgespielOf(
   matchId: string,
-  liveMatches: ReadonlyMap<string, Pick<LiveMatch, 'status'>>,
+  liveMatches: ReadonlyMap<string, Pick<LiveMatch, 'status'> & { number?: number }>,
   engine: Pick<MatchEngine, 'view'> | null,
   turnierSpiele: readonly TurnierSpielKopie[],
-): { matchId: string; field: number | null } | null {
-  return folgespielDesSpielsAngepfiffen(matchId, turnierSpiele.map((m) => ({
-    id: m.id,
-    ...(m.field !== undefined && { field: m.field }),
-    ...(m.originA !== undefined && { originA: m.originA }),
-    ...(m.originB !== undefined && { originB: m.originB }),
-    angepfiffen: msOf(m.actualStart) !== null
-      || laeuftOderRuht({ liveStatus: liveMatches.get(m.id)?.status, kopieStatus: m.matchStatus })
-      || anpfiffOf(engine?.view(m.id)?.result.state) !== null,
-  })));
+): { matchId: string; field: number | null; nummer: number | null } | null {
+  const treffer = turnierSpiele.find((m) => istFolgespielVon(m, matchId) && (
+    msOf(m.actualStart) !== null
+    || laeuftOderRuht({ liveStatus: liveMatches.get(m.id)?.status, kopieStatus: m.matchStatus })
+    || anpfiffOf(engine?.view(m.id)?.result.state) !== null
+  ));
+  return treffer === undefined ? null : { matchId: treffer.id, field: treffer.field ?? null, nummer: treffer.matchNumber ?? liveMatches.get(treffer.id)?.number ?? null };
 }

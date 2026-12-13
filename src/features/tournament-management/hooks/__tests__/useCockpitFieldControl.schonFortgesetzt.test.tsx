@@ -30,7 +30,7 @@ const feldInfo = () => ({
 });
 
 /** Der Stand, den `engine.catchUp` aus dem Server nachlädt: `running` = Tom hat inzwischen fortgesetzt. */
-const stand = { status: 'finished' as 'finished' | 'running', nachgeladen: 0 };
+const stand = { status: 'finished' as 'finished' | 'running' | 'scheduled' | 'skipped', nachgeladen: 0 };
 const engine = {
   accountId: 'konto',
   sender: { subscribe: () => () => undefined, kick: () => Promise.resolve() },
@@ -93,5 +93,17 @@ describe('[App] @SL-267 Z. 1 Ollis Gerät nimmt Tom das laufende Spiel nicht ab'
     expect(stand.nachgeladen).toBe(1);
     expect(screen.queryByTestId('takeover-fehler')).toBeNull();
     await waitFor(() => expect(screen.getByTestId('kann')).toHaveTextContent('true'));
+  });
+
+  it.each([
+    ['scheduled', 'die Wertung von Spiel 11 ist zurückgenommen, das Spiel steht wieder auf „angesetzt“'],
+    ['skipped', 'Spiel 11 ist ausgefallen'],
+  ] as const)('Gegenprobe (N1 „läuft“ statt „nicht beendet“): %s – %s → kein „schon fortgesetzt“, Olli übernimmt', async (status, _grund) => {
+    stand.status = status;
+    render(<MatchEngineContext.Provider value={engine}><OllisCockpit /></MatchEngineContext.Provider>);
+    await userEvent.click(await screen.findByTestId('uebernehmen'));
+    await userEvent.click(await screen.findByTestId('takeover-confirm'));
+    await waitFor(() => expect(uebernahmen()).toHaveLength(1));
+    expect(screen.queryByTestId('takeover-fehler')).toBeNull();
   });
 });

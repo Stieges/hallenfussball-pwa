@@ -13,6 +13,7 @@ import { DEFAULT_MATCH_COCKPIT_SETTINGS, type MatchCockpitSettings, type Tournam
 import { LiveCockpit } from '../LiveCockpit';
 import type { ScheduledMatch } from '../../../core/generators';
 import { fortsetzbaresSpielOf } from '../../../features/tournament-management/hooks/useEndstandFortsetzen';
+import { koFolgespielOf, type TurnierSpielKopie } from '../../../features/tournament-management/hooks/useFolgespielAmFeld';
 import { looseVs } from '../../../test/matchSlotFixtures';
 import { HARNESS_MATCH_ID, baueKontext, harnessTournament, storeSender, type SenderFabrik } from './engineHarnessSupport';
 
@@ -51,13 +52,18 @@ export interface HarnessProps {
    * zeigt das Gerüst wieder Spiel 11, wie `ManagementTab` (`waehleSpiel`).
    */
   zeigeFolgespiel?: boolean;
+  /**
+   * @SL-266: die anderen Spiele der Turnierkopie (Herkunft, Feld, Anpfiff, Spielnummer); ist darunter ein angepfiffenes K.-o.-Folgespiel von Spiel 11, bekommt das Cockpit
+   * dessen Nummer (`koFolgespielNummer`) und `folgespielAmFeld` – berechnet mit der echten Regel (`koFolgespielOf`), wie `useEndstandFortsetzen`. Stabil halten.
+   */
+  folgespiele?: readonly TurnierSpielKopie[];
   /** Wird gerufen, wenn Spiel 11 über die Zeile fortgesetzt wurde (Argument: die Spiel-Kennung des Gerüsts). */
   onFortgesetzt?: (matchId: string) => void;
   /** @SL-278 (nur mit `zeigeFolgespiel`): Spiel 12 hat gleiche Trikotfarben; `offen` = seine Leibchen-Karte steht da, `zu` = Tom hat „Keine Leibchen“ gewählt (nur die Zeile steht). Vorgabe: kein Leibchen-Teil. */
   leibchenKarte?: 'offen' | 'zu';
 }
 
-function Cockpit({ context, turnier, einstellungen, zeitKorrektur, kannSteuern, istLeitung, onKorrigieren, onNichtAngetreten, onTastenuebersicht, endstandSteht, folgespielAmFeld, zeigeFolgespiel, onFortgesetzt, leibchenKarte }: { context: MatchEngineContextValue; turnier?: Partial<Tournament>; einstellungen?: Partial<MatchCockpitSettings>; zeitKorrektur?: boolean; kannSteuern: boolean; istLeitung?: boolean; onKorrigieren?: (matchId: string) => void; onNichtAngetreten?: (matchId: string) => void; onTastenuebersicht?: () => void; endstandSteht?: boolean; folgespielAmFeld?: boolean; zeigeFolgespiel?: boolean; onFortgesetzt?: (matchId: string) => void; leibchenKarte?: 'offen' | 'zu' }): ReactElement | null {
+function Cockpit({ context, turnier, einstellungen, zeitKorrektur, kannSteuern, istLeitung, onKorrigieren, onNichtAngetreten, onTastenuebersicht, endstandSteht, folgespielAmFeld, zeigeFolgespiel, onFortgesetzt, leibchenKarte, folgespiele }: { context: MatchEngineContextValue; turnier?: Partial<Tournament>; einstellungen?: Partial<MatchCockpitSettings>; zeitKorrektur?: boolean; kannSteuern: boolean; istLeitung?: boolean; onKorrigieren?: (matchId: string) => void; onNichtAngetreten?: (matchId: string) => void; onTastenuebersicht?: () => void; endstandSteht?: boolean; folgespielAmFeld?: boolean; zeigeFolgespiel?: boolean; onFortgesetzt?: (matchId: string) => void; leibchenKarte?: 'offen' | 'zu'; folgespiele?: readonly TurnierSpielKopie[] }): ReactElement | null {
   const tournament = useMemo((): Tournament => ({ ...harnessTournament, ...turnier }), [turnier]);
   const validMatches = useMemo(() => buildValidMatches(tournament), [tournament]);
   const compute = useCallback(
@@ -83,8 +89,9 @@ function Cockpit({ context, turnier, einstellungen, zeitKorrektur, kannSteuern, 
   const folgespielGezeigt = zeigeFolgespiel === true && !zurueckBeiSpiel11;
   // Spiel 12: ein anderes, noch nicht angepfiffenes Spiel desselben Felds ohne Engine-Kopie
   const spiel12 = { ...match, id: 'match-harness-2', number: 12, status: 'NOT_STARTED' as const, homeScore: 0, awayScore: 0, events: [], elapsedSeconds: 0 };
+  const koFolgespiel = koFolgespielOf(HARNESS_MATCH_ID, liveMatches, context.engine, folgespiele ?? []);
   const rolle = kannSteuern ? 'steuerndesGeraet' as const : istLeitung === true ? null : 'helferOhneSteuerrecht' as const;
-  const fortsetzbar = folgespielGezeigt ? fortsetzbaresSpielOf([{ id: HARNESS_MATCH_ID } as ScheduledMatch], liveMatches, context.engine, [], rolle) : null;
+  const fortsetzbar = folgespielGezeigt ? fortsetzbaresSpielOf([{ id: HARNESS_MATCH_ID } as ScheduledMatch], liveMatches, context.engine, folgespiele ?? [], rolle) : null;
   return (
     <LiveCockpit
       {...STABLE_PROPS}
@@ -94,7 +101,8 @@ function Cockpit({ context, turnier, einstellungen, zeitKorrektur, kannSteuern, 
       onKorrigieren={onKorrigieren}
       onTastenuebersicht={onTastenuebersicht}
       endstandSteht={endstandSteht}
-      folgespielAmFeld={folgespielAmFeld}
+      folgespielAmFeld={folgespielAmFeld === true || koFolgespiel !== null}
+      koFolgespielNummer={koFolgespiel?.nummer ?? undefined}
       currentMatch={folgespielGezeigt ? spiel12 : match}
       fortsetzbar={fortsetzbar}
       leibchenTurnier={leibchenTurnier}
@@ -114,7 +122,7 @@ function Cockpit({ context, turnier, einstellungen, zeitKorrektur, kannSteuern, 
 }
 
 /** Baut die Engine im Hintergrund auf und zeigt dann das Cockpit mit einem noch nicht angepfiffenen Spiel. */
-export function Harness({ senderFabrik = storeSender, gastKonto = false, turnier, einstellungen, zeitKorrektur = false, kannSteuern = true, istLeitung, onKorrigieren, onNichtAngetreten, onTastenuebersicht, endstandSteht = true, endstandOhneAngabe = false, folgespielAmFeld = false, zeigeFolgespiel = false, onFortgesetzt, leibchenKarte }: HarnessProps): ReactElement | null {
+export function Harness({ senderFabrik = storeSender, gastKonto = false, turnier, einstellungen, zeitKorrektur = false, kannSteuern = true, istLeitung, onKorrigieren, onNichtAngetreten, onTastenuebersicht, endstandSteht = true, endstandOhneAngabe = false, folgespielAmFeld = false, zeigeFolgespiel = false, onFortgesetzt, leibchenKarte, folgespiele }: HarnessProps): ReactElement | null {
   const [context, setContext] = useState<MatchEngineContextValue | null>(null);
   useEffect(() => {
     let abgebrochen = false;
@@ -122,6 +130,6 @@ export function Harness({ senderFabrik = storeSender, gastKonto = false, turnier
     return () => { abgebrochen = true; };
   }, [senderFabrik, gastKonto]);
   if (!context) { return null; }
-  return <MatchEngineContext.Provider value={context}><Cockpit context={context} turnier={turnier} einstellungen={einstellungen} zeitKorrektur={zeitKorrektur} kannSteuern={kannSteuern} istLeitung={istLeitung} onKorrigieren={onKorrigieren} onNichtAngetreten={onNichtAngetreten} onTastenuebersicht={onTastenuebersicht} endstandSteht={endstandOhneAngabe ? undefined : endstandSteht} folgespielAmFeld={folgespielAmFeld} zeigeFolgespiel={zeigeFolgespiel} onFortgesetzt={onFortgesetzt} leibchenKarte={leibchenKarte} /></MatchEngineContext.Provider>;
+  return <MatchEngineContext.Provider value={context}><Cockpit context={context} turnier={turnier} einstellungen={einstellungen} zeitKorrektur={zeitKorrektur} kannSteuern={kannSteuern} istLeitung={istLeitung} onKorrigieren={onKorrigieren} onNichtAngetreten={onNichtAngetreten} onTastenuebersicht={onTastenuebersicht} endstandSteht={endstandOhneAngabe ? undefined : endstandSteht} folgespielAmFeld={folgespielAmFeld} zeigeFolgespiel={zeigeFolgespiel} onFortgesetzt={onFortgesetzt} leibchenKarte={leibchenKarte} folgespiele={folgespiele} /></MatchEngineContext.Provider>;
 }
 

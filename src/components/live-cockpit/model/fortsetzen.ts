@@ -46,7 +46,7 @@ export interface FortsetzenLage {
   /** Der Endstand dieses Spiels steht noch als Quittung (nicht nach „Weiter“). */
   endstandSteht: boolean;
   /**
-   * Auf demselben Feld steht ein später angepfiffenes Spiel (`folgespielAmFeld`, Regel D): „Spiel fortsetzen“ steht dann nicht mehr da (@SL-075 Z. 1,
+   * Auf demselben Feld steht ein später angepfiffenes Spiel (`folgespielAmFeld`, Regel D) oder ein K.-o.-Folgespiel dieses Spiels ist auf irgendeinem Feld angepfiffen (@SL-266): „Spiel fortsetzen“ steht dann nicht mehr da (@SL-075 Z. 1,
    * @AP-015). Ohne Angabe gilt: kein Folgespiel bekannt; kommt die Meldung dennoch spät an, parkt der Server sie (@SL-146, @ZM-180).
    */
   folgespielAmFeld?: boolean;

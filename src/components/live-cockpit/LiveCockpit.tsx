@@ -260,6 +260,7 @@ export const LiveCockpit: React.FC<LiveCockpitProps> = (props) => {
         controls={cmd.controls}
         tastenAn={tastenAktiv}
         karte={layout === 'breit' ? null : leibchen.karte}
+        koFolgespielNummer={props.koFolgespielNummer ?? undefined}
         fortsetzenRestS={Math.ceil((view?.quittungRestMs ?? 0) / 1000)}
         onWeiterNaechstes={() => { props.onLoadNextMatch(match.fieldId); }}
         onKorrigieren={props.onKorrigieren ? () => { props.onKorrigieren?.(match.id); } : undefined}

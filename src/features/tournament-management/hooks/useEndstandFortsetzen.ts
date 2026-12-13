@@ -88,6 +88,8 @@ export interface EndstandFortsetzen {
   endstandSteht: boolean;
   /** Regel D für das gezeigte Spiel (@SL-263): ein später angepfiffenes Spiel steht auf dem Feld. */
   folgespielAmFeld: boolean;
+  /** Spielnummer des angepfiffenen K.-o.-Folgespiels des gezeigten Spiels (@SL-266: der Hinweis auf die Folgen einer Korrektur); `null`: keins oder Nummer unbekannt. */
+  koFolgespielNummer: number | null;
   /** Spiel 11 wurde über die Zeile fortgesetzt: das Cockpit zeigt es wieder. */
   onFortgesetzt: (matchId: string) => void;
 }
@@ -106,12 +108,13 @@ export function useEndstandFortsetzen({ fieldMatches, liveMatches, turnierSpiele
     return () => { clearTimeout(timer); };
   }, [engine, abpfiffAt, takt]);
 
+  const koFolgespiel = gezeigteId === null ? null : koFolgespielOf(gezeigteId, liveMatches, engine, turnierSpiele);
   const onFortgesetzt = useCallback((matchId: string) => { waehleSpiel(matchId); }, [waehleSpiel]);
   return {
     fortsetzbar,
     endstandSteht: fortsetzbar !== null && fortsetzbar.weg === null && fortsetzbar.matchId === gezeigteId,
-    folgespielAmFeld: folgespielAmFeldOf(gezeigteId, fieldMatches, liveMatches, engine, turnierSpiele)
-      || (gezeigteId !== null && koFolgespielOf(gezeigteId, liveMatches, engine, turnierSpiele) !== null),
+    folgespielAmFeld: folgespielAmFeldOf(gezeigteId, fieldMatches, liveMatches, engine, turnierSpiele) || koFolgespiel !== null,
+    koFolgespielNummer: koFolgespiel?.nummer ?? null,
     onFortgesetzt,
   };
 }

@@ -54,6 +54,8 @@ export interface CockpitFieldControl {
 interface Spur { tournamentId: string; feld: number; kind: FieldControlView['kind']; verlorenEpoch: number | null }
 
 /** Laufend aus Sicht der Steuer: `RUNNING`, sowie `PAUSED` (= paused, section_break, decision_pending, shootout, `viewAdapters.mapStatus`). */
+/** Engine-Stände, in denen ein Spiel „wieder läuft“ (wie `c_live_states` der Weiche in der Datenbank). */
+const LAEUFT_WIEDER: ReadonlySet<string> = new Set(['running', 'paused', 'section_break', 'decision_pending', 'shootout']);
 const LAUFEND: ReadonlySet<LiveMatch['status']> = new Set(['RUNNING', 'PAUSED']);
 
 /**
@@ -118,7 +120,8 @@ export function useCockpitFieldControl(input: CockpitFieldControlInput): Cockpit
             ? async () => {
               try { await engine.catchUp(match.id); } catch { /* ohne Netz entscheidet der Server beim Übernehmen */ }
               const status = engine.view(match.id)?.result.state.status;
-              return status !== undefined && status !== 'finished' ? t('steuer.schonFortgesetzt', { number: match.number }) : null;
+              // Nur „läuft wieder“ sperrt (wie `c_live_states` der Datenbank); eine zurückgenommene Wertung oder ein ausgefallenes Spiel nicht
+              return status !== undefined && LAEUFT_WIEDER.has(status) ? t('steuer.schonFortgesetzt', { number: match.number }) : null;
             }
             : undefined,
           onTaken: (result) => {

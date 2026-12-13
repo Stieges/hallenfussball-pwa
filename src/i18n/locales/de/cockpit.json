@@ -607,6 +607,8 @@
     "mehr": "Mehr",
     "ereignisse": "Ereignisse",
     "beendet": "Spiel ist beendet – Korrektur über die Turnierleitung",
+    "beendetFolgespiel": "Spiel ist beendet – Korrektur über die Turnierleitung. Spiel {{nummer}} ist schon angepfiffen: Die Korrektur ändert auch Spiel {{nummer}}.",
+    "folgespielHinweis": "Spiel {{nummer}} ist schon angepfiffen – eine Korrektur ändert auch Spiel {{nummer}}",
     "leitet": "{{feld}} wird von {{name}} gesteuert",
     "leitetOhneName": "{{feld}} wird von einem anderen Gerät gesteuert",
     "uebergegangen": "Die Spielleitung hat jetzt {{name}}",

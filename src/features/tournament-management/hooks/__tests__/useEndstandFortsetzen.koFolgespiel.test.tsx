@@ -12,7 +12,7 @@ import type { ScheduledMatch } from '../../../../core/generators';
 import type { LiveMatch } from '../../../../components/live-cockpit/types';
 import { MatchEngineContext, type MatchEngineContextValue } from '../../../match-engine/matchEngineContextInstance';
 import { useEndstandFortsetzen } from '../useEndstandFortsetzen';
-import type { TurnierSpielKopie } from '../useFolgespielAmFeld';
+import { koFolgespielOf, type TurnierSpielKopie } from '../useFolgespielAmFeld';
 
 const JETZT = 1_000_000;
 const ABPFIFF = JETZT - 10_000;
@@ -36,8 +36,8 @@ const live = new Map<string, LiveMatch>([[SPIEL_11, {
 } as unknown as LiveMatch]]);
 
 const halbfinale11: TurnierSpielKopie = { id: SPIEL_11, field: 1, matchStatus: 'finished', actualStart: new Date(ABPFIFF - 60_000).toISOString(), originA: GRUPPE, originB: GRUPPE };
-const finale = (extra: Partial<TurnierSpielKopie>): TurnierSpielKopie => ({ id: SPIEL_15, field: 2, originA: SIEGER, originB: ANDERER, ...extra });
-const platzDrei = (extra: Partial<TurnierSpielKopie>): TurnierSpielKopie => ({ id: SPIEL_14, field: 2, originA: VERLIERER, originB: ANDERER, ...extra });
+const finale = (extra: Partial<TurnierSpielKopie>): TurnierSpielKopie => ({ id: SPIEL_15, field: 2, matchNumber: 15, originA: SIEGER, originB: ANDERER, ...extra });
+const platzDrei = (extra: Partial<TurnierSpielKopie>): TurnierSpielKopie => ({ id: SPIEL_14, field: 2, matchNumber: 14, originA: VERLIERER, originB: ANDERER, ...extra });
 const minuteHer = new Date(JETZT - 60_000).toISOString();
 
 function lauf(feld2: TurnierSpielKopie) {
@@ -46,12 +46,14 @@ function lauf(feld2: TurnierSpielKopie) {
     fieldMatches: feld1, liveMatches: live, turnierSpiele: [halbfinale11, feld2], gezeigteId: SPIEL_11, kannSteuern: true, istLeitung: false, waehleSpiel: () => undefined,
   }), { wrapper }).result.current;
 }
-const nichtAngeboten = (r: ReturnType<typeof lauf>): void => {
+const nichtAngeboten = (r: ReturnType<typeof lauf>, folgespielNummer: number | null = null): void => {
+  expect(r.koFolgespielNummer).toBe(folgespielNummer); // für den Hinweis auf die Folgen („Korrektur ändert auch Spiel 15“, Lesart 13.12.)
   expect(r.endstandSteht).toBe(false);
   expect(r.fortsetzbar).toBeNull();
   expect(r.folgespielAmFeld).toBe(true);
 };
 const angeboten = (r: ReturnType<typeof lauf>): void => {
+  expect(r.koFolgespielNummer).toBeNull();
   expect(r.endstandSteht).toBe(true);
   expect(r.fortsetzbar?.matchId).toBe(SPIEL_11);
   expect(r.folgespielAmFeld).toBe(false);
@@ -59,22 +61,22 @@ const angeboten = (r: ReturnType<typeof lauf>): void => {
 
 describe('[App] @SL-266 Folgespiel eines K.-o.-Spiels angepfiffen: kein „Spiel fortsetzen“ an Toms Gerät', () => {
   it('[App] @SL-266 Z. 1 Halbfinale, Sieger im Finale 15, Spiel 15 läuft seit 1 Minute → Taste und Zeile fehlen', () => {
-    nichtAngeboten(lauf(finale({ matchStatus: 'running', actualStart: minuteHer })));
+    nichtAngeboten(lauf(finale({ matchStatus: 'running', actualStart: minuteHer })), 15);
   });
 
   it('[App] @SL-266 Z. 2 Halbfinale, Sieger im Finale 15, Spiel 15 angepfiffen und schon beendet → Taste und Zeile fehlen', () => {
-    nichtAngeboten(lauf(finale({ matchStatus: 'finished', actualStart: minuteHer })));
+    nichtAngeboten(lauf(finale({ matchStatus: 'finished', actualStart: minuteHer })), 15);
   });
 
-  it('[App] @SL-266 Z. 3 Halbfinale, Sieger im Finale 15, Spiel 15 noch nicht angepfiffen → „Spiel fortsetzen“ steht', () => {
+  it('[App] @SL-266 Z. 3 (teilweise: „bietet an“; das Zurückdrehen des Weiterrückens ist PR-11) Halbfinale, Sieger im Finale 15, Spiel 15 noch nicht angepfiffen → „Spiel fortsetzen“ steht', () => {
     angeboten(lauf(finale({ matchStatus: 'scheduled' })));
   });
 
   it('[App] @SL-266 Z. 4 Halbfinale, Verlierer im Spiel um Platz 3 (Spiel 14), Spiel 14 läuft seit 1 Minute → Taste und Zeile fehlen', () => {
-    nichtAngeboten(lauf(platzDrei({ matchStatus: 'running', actualStart: minuteHer })));
+    nichtAngeboten(lauf(platzDrei({ matchStatus: 'running', actualStart: minuteHer })), 14);
   });
 
-  it('[App] @SL-266 Z. 5 Halbfinale, Verlierer im Spiel um Platz 3 (Spiel 14), Spiel 14 noch nicht angepfiffen → „Spiel fortsetzen“ steht', () => {
+  it('[App] @SL-266 Z. 5 (teilweise: „bietet an“; das Zurückdrehen ist PR-11) Halbfinale, Verlierer im Spiel um Platz 3 (Spiel 14), Spiel 14 noch nicht angepfiffen → „Spiel fortsetzen“ steht', () => {
     angeboten(lauf(platzDrei({ matchStatus: 'scheduled' })));
   });
 
@@ -83,10 +85,19 @@ describe('[App] @SL-266 Folgespiel eines K.-o.-Spiels angepfiffen: kein „Spiel
   });
 
   it('Zusatz: dem Gerät fehlt der Anpfiff laut Server, aber der Spielstatus der Kopie sagt „running“ (Rückfall wie in der Datenbank) → Sperre', () => {
-    nichtAngeboten(lauf(finale({ matchStatus: 'running' })));
+    nichtAngeboten(lauf(finale({ matchStatus: 'running' })), 15);
   });
 
   it('Zusatz @AP-015: das Folgespiel wurde nie angepfiffen (gewertet, ohne Anpfiff, Spielstatus „finished“) → „Spiel fortsetzen“ steht', () => {
     angeboten(lauf(finale({ matchStatus: 'finished' })));
+  });
+
+  it('Zusatz (Review N6): die Engine-Sicht wird nur für Spiele gerechnet, die auf dieses Spiel verweisen – nicht für jedes Spiel des Turniers', () => {
+    const gefragt: string[] = [];
+    const spaeher = { view: (id: string) => { gefragt.push(id); return null; } } as unknown as MatchEngineContextValue['engine'];
+    const fremd = (id: string): TurnierSpielKopie => ({ id, field: 3, originA: GRUPPE, originB: GRUPPE });
+    const r = koFolgespielOf(SPIEL_11, new Map(), spaeher, [fremd('a'), fremd('b'), finale({ matchStatus: 'scheduled' }), fremd('c')]);
+    expect(r).toBeNull();
+    expect(gefragt).toEqual([SPIEL_15]);
   });
 });
