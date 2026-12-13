@@ -4,7 +4,7 @@
  *  - public.append_match_events = Fassung 20261212_001, nur hinzugefügte Zeilen (die Weichen liegen allein in der Serverschicht, kein Zwilling in der Engine),
  *  - Fail-fast: die Prüfsummen der alten und der neuen Fassung, Rückweg = der Funktionstext wörtlich aus 20261212_001, mit Prüfsummen-Wächter,
  *  - keine neue Konstante (gleiche Regel, gleiche Zahl: die Fristen bleiben die aus @SL-147), keine Tabelle/Spalte/Policy/Trigger, eine Funktion,
- *  - Rechte-Assertion + Zuordnung im Drift-Check, PENDING-LIVE-Zeile (Format, Frist 7 Tage).
+ *  - Rechte-Assertion + Zuordnung im Drift-Check, PENDING-LIVE ohne Zeile (live seit 13.12.2026).
  */
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -94,10 +94,8 @@ describe('20261213_001: Drift-Check, PENDING-LIVE', () => {
     expect(block).toContain("NOT has_function_privilege('anon', p.oid, 'EXECUTE')");
   });
 
-  it('PENDING-LIVE: genau eine Zeile für die Datei, Frist 7 Tage nach dem Anlegen (2026-12-20), commit-vorher = 40 Hex', () => {
+  it('keine PENDING-LIVE-Zeile: 20261213_001 ist live (eingespielt 13.12.2026) – sonst ließe der Drift-Check die Assertion aus', () => {
     const lines = pending.split('\n').map((l) => l.replace(/#.*/, '').trim()).filter(Boolean);
-    const mine = lines.filter((l) => l.startsWith(`${MIGRATION_NAME} `));
-    expect(mine).toHaveLength(1);
-    expect(mine[0]).toMatch(/^20261213_001_fortsetzen_weichen\.sql 2026-12-20 [0-9a-f]{40}$/);
+    expect(lines.filter((l) => l.startsWith(`${MIGRATION_NAME} `))).toHaveLength(0);
   });
 });
