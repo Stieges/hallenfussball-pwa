@@ -162,7 +162,7 @@ describe('@ZM-213 Anordnung und Mindestgrößen (Anteil der Höhe der Folienflä
     expect(gast.innerHTML).toContain('<wbr>'); // Umbruchstelle nach dem Schrägstrich
     expect(gast.textContent).toBe('SG Taching/Tengling'); // der Text bleibt unverändert
     expect(heim.querySelector('span')?.textContent).toBe('Rot-Weiß'); // Bindestrich-Wort steht für sich
-    expect(heim.querySelector('span')?.style.whiteSpace).toBe('nowrap');
+    expect(heim.querySelector('span')?.style.display).toBe('inline-block');
     expect(heim.style.whiteSpace).toBe('normal'); // sonst nur Umbruch an Leerzeichen
   });
 

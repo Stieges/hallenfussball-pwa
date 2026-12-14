@@ -185,7 +185,7 @@ const LiveViewScreenContent: React.FC<LiveViewScreenProps> = ({ shareCode }) => 
                   view={view}
                   locale={ANZEIGE_SPRACHE}
                   currentStandings={filteredStandings}
-                  showGroupTables={standingsTabAvailable(view.rules)}
+                  showGroupTables={standingsTabAvailable(view.rules) && view.rules.tables}
                   participantStandings={view.rules.results ? undefined : schedule.initialStandings}
                   currentMatches={currentMatches}
                   tournamentTeams={tournament.teams}

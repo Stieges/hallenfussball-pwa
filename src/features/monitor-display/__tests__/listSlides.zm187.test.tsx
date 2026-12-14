@@ -393,16 +393,16 @@ describe('@ZM-188 Namen mit Bindestrich brechen vor dem Bindestrich-Wort, solang
     return Array.from(document.querySelectorAll<HTMLElement>('[data-teamname]')).find(el => el.textContent?.includes(name.split(' ').at(-1) ?? ''))!;
   };
 
-  it('„Nordheim-Süd“ bleibt zusammen (nowrap), der Text bleibt unverändert mit echtem Bindestrich', () => {
+  it('„Nordheim-Süd“ bleibt zusammen (als Ganzes, inline-block), der Text bleibt unverändert mit echtem Bindestrich', () => {
     const el = zeigeName('Hallenfreunde Nordheim-Süd');
     expect(el.textContent).toBe('Hallenfreunde Nordheim-Süd');
-    const zusammen = Array.from(el.querySelectorAll<HTMLElement>('span')).filter(sp => sp.style.whiteSpace === 'nowrap');
+    const zusammen = Array.from(el.querySelectorAll<HTMLElement>('span')).filter(sp => sp.style.display === 'inline-block');
     expect(zusammen.map(sp => sp.textContent)).toEqual(['Nordheim-Süd']);
   });
 
-  it('Gegenbeispiel: ein zu langes Wort („Oberweiler-Niederstetten“ mit 24 Zeichen bei Rand 10 %) darf am Bindestrich brechen, kein nowrap', () => {
+  it('Gegenbeispiel: ein zu langes Wort („Oberweiler-Niederstetten“ mit 24 Zeichen bei Rand 10 %) darf am Bindestrich brechen, kein Ganzes-Stück', () => {
     const el = zeigeName('Eintracht Oberweiler-Niederstetten');
-    expect(Array.from(el.querySelectorAll<HTMLElement>('span')).some(sp => sp.style.whiteSpace === 'nowrap' && sp.textContent?.includes('Niederstetten'))).toBe(false);
+    expect(Array.from(el.querySelectorAll<HTMLElement>('span')).some(sp => sp.style.display === 'inline-block' && sp.textContent?.includes('Niederstetten'))).toBe(false);
   });
 
   it('die Zeilenschätzung kennt das: „Hallenfreunde Nordheim-Süd“ braucht bei knapper Breite zwei Zeilen, nie drei', () => {
