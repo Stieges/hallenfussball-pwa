@@ -11,6 +11,7 @@
  * - Änderungssignal (@HT-003, @HT-007): jedes Signal merkt beim Feldstand eine sofortige Abfrage vor und startet die Runde, wenn
  *   keine läuft; es plant und tönt nichts selbst (der Ton entsteht nur aus dem Stand am Server im nächsten Takt, @HT-044).
  *   Angemeldet ab `beginnen`, abgemeldet mit dem Takt (Ausschalten, Turnierende, Sperre verloren).
+ *   Die Signal-Runde misst den Uhrsprung nicht; ein Sprung wird im nächsten Takt erkannt (`syncLaeuft` sperrt dann).
  * - Uhrsprung (`uhrsprungMs`): erst bestätigen (mit der Zeit vor dem Sprung), dann alles noch nicht Begonnene abbrechen,
  *   `sync()`, danach neu planen (@HT-010, W1).
  */

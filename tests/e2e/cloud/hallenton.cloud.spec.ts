@@ -31,8 +31,13 @@ import type { Browser, BrowserContext, Page } from '@playwright/test';
 const LAUTSPRECHER = 'Rechner der Turnierleitung';
 /**
  * Abpfiff-Ton nach dem Klick auf „Beenden“: Anforderung: höchstens etwa 1 s (@HT-003/@HT-007, Beschreibung „Wie der Lautsprecher das Ende kennt“).
- * Der Lautsprecher hört auf das Änderungssignal des Monitors und fragt sofort nach; der 1-s-Takt ist nur der Rückfall. Fällt das Signal aus,
- * schlägt dieser Test zu Recht an. Die gemessene Zeit steht im Protokoll (`[H4-14] Abpfiff-Ton … ms`).
+ * Der Lautsprecher hört auf das Änderungssignal des Monitors und fragt sofort nach; der 1-s-Takt ist nur der Rückfall.
+ * Was dieser Test belegt: der Ton kommt im echten Zusammenspiel (Cockpit, Server, Lautsprecher-Gerät) höchstens etwa 1 s nach dem Klick,
+ * gemessen mit Signal lokal 117 bis 350 ms. Was er NICHT sicher belegt: dass das Signal wirkt. Ohne Signal läge die Zeit je nach Lage des
+ * Takts bei 500 bis 1600 ms (Median 673 ms) und der Test wäre meist trotzdem grün. Dass der Lautsprecher im Browser auf das Signal seines
+ * Turniers hört, belegt `src/features/hallenton/__tests__/hallenton.signal.test.tsx`; dass ein Signal die Abfrage sofort anstößt und der
+ * Ton dann unter 1 s kommt, belegen `feldStand.signal.test.ts` und `laufzeit.signal.test.ts` (dort mit einer Lage, in der der Takt allein
+ * über 1 s bräuchte). Die gemessene Zeit steht im Protokoll (`[H4-14] Abpfiff-Ton … ms`).
  */
 const TON_NACH_BESTAETIGUNG_MS = 1_000;
 

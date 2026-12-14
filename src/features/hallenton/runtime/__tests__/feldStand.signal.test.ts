@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { ABSCHNITT_MS, CTX_11, ENDE_A2, T0, anpfiff, ev, zweiterAbschnitt } from '../../../../core/hallenton/__tests__/hallentonFixtures';
-import { Lage } from './feldStandTestlage';
+import { Lage, flush } from './feldStandTestlage';
 
 const bestaetigt = T0 + 340_000;
 const halbzeit = ev('SECTION_END', bestaetigt, 1, 340_000);
@@ -115,5 +115,46 @@ describe('@HT-044 Logik: ein Signal ist nur ein Anstoß, nie ein Stand', () => {
     lage.fs.sofortAbfragen();
     await lage.runde();
     expect(sammelabfragen(lage)).toBe(vorher);
+  });
+});
+
+describe('@HT-007 Logik: ein Signal während einer laufenden Abfrage bleibt vorgemerkt', () => {
+  /** Die Abfrage der Ereignisse hängt (Antwort = Stand zu ihrem Beginn); währenddessen endet die Halbzeit am Server. */
+  async function laufendeAbfrage(mitSignalWaehrenddessen: boolean) {
+    const lage = await lageMitLaufendemSpiel(bestaetigt - 1000);
+    lage.vor(1000); // der Takt ist fällig
+    let freigeben = (): void => undefined;
+    lage.sb.tore.set('match_events', new Promise<void>((resolve) => { freigeben = resolve; }));
+    const lauf = lage.fs.aktualisieren(lage.uhr.jetzt());
+    await flush();
+    const unterwegs = sammelabfragen(lage);
+    lage.sende(CTX_11, [halbzeit]); // nach dem Beginn der Abfrage: ihre Antwort kennt das Ende nicht
+    if (mitSignalWaehrenddessen) {
+      lage.fs.sofortAbfragen();
+    }
+    lage.sb.tore.delete('match_events');
+    freigeben();
+    await lauf;
+    return { lage, unterwegs };
+  }
+
+  it('@HT-007 Signal während der Abfrage → 250 ms nach ihrem Beginn folgt die nächste Abfrage und kennt das Ende, nicht erst nach 1 s', async () => {
+    const { lage, unterwegs } = await laufendeAbfrage(true);
+    expect(lage.stand()?.state.status).toBe('running'); // die Antwort der laufenden Abfrage kannte das Ende nicht
+    lage.vor(250);
+    await lage.runde();
+    expect(sammelabfragen(lage)).toBe(unterwegs + 1);
+    expect(lage.stand()?.state.status).toBe('section_break');
+  });
+
+  it('@HT-007 Gegenbeispiel: ohne Signal während der Abfrage folgt nach 250 ms keine Abfrage, das Ende kommt erst mit dem Takt', async () => {
+    const { lage, unterwegs } = await laufendeAbfrage(false);
+    lage.vor(250);
+    await lage.runde();
+    expect(sammelabfragen(lage)).toBe(unterwegs);
+    expect(lage.stand()?.state.status).toBe('running');
+    lage.vor(750);
+    await lage.runde();
+    expect(lage.stand()?.state.status).toBe('section_break');
   });
 });

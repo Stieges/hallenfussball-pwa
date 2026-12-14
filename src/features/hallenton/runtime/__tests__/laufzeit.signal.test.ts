@@ -5,8 +5,8 @@
  * @HT-033 Regel 2, @HT-044 (ein Signal löst nur eine Abfrage aus, nie einen Ton).
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CTX_11, CTX_12, ENDE_A2, T0, anpfiff, ev, stateAus, zweiterAbschnitt, ABSCHNITT_MS, stand, server } from '../../../../core/hallenton/__tests__/hallentonFixtures';
-import { flush } from './feldStandTestlage';
+import { CTX_11, CTX_12, ENDE_A2, T0, anpfiff, ev, zweiterAbschnitt, ABSCHNITT_MS } from '../../../../core/hallenton/__tests__/hallentonFixtures';
+import { flush, spielZeile } from './feldStandTestlage';
 import { FalschesSignal, Tab } from './laufzeitTestlage';
 
 afterEach(() => {
@@ -14,6 +14,12 @@ afterEach(() => {
 });
 
 const bestaetigt = T0 + 340_000;
+/**
+ * Versatz des Starts: der Takt (1 s) fragt dann knapp vor der Bestätigung zuletzt ab. Ohne Signal käme der Ton erst nach etwa
+ * 1,2 s (Gegenprobe), nur mit Signal liegt er unter 1 s. Dieser Test ist auf der Ebene Laufzeit der maßgebliche für „höchstens
+ * 1 s mit Signal“; `laufzeit.szenarien.test.ts` bleibt der für Art und Zahl der Töne.
+ */
+const VERSATZ_TAKT_MS = 300;
 const halbzeit = ev('SECTION_END', bestaetigt, 1, 340_000);
 
 async function tabMitEchtemFeldStand(signal: FalschesSignal | undefined, start: number, log = anpfiff()): Promise<Tab> {
@@ -24,10 +30,10 @@ async function tabMitEchtemFeldStand(signal: FalschesSignal | undefined, start: 
   return tab;
 }
 
-describe('@HT-007 Laufzeit: Halbzeit von Hand, höchstens 1 Sekunde bis zum Ton', () => {
-  it('@HT-007 Signal im Augenblick der Bestätigung → ein Halbzeit-Ton höchstens 1 s danach, bei 6:00 kein weiterer', async () => {
+describe('@HT-007 Laufzeit mit Signal: Halbzeit von Hand, höchstens 1 Sekunde bis zum Ton', () => {
+  it('@HT-007 mit Signal: Bestätigung 300 ms nach der letzten Takt-Abfrage → ein Halbzeit-Ton höchstens 1 s danach, bei 6:00 kein weiterer', async () => {
     const signal = new FalschesSignal();
-    const tab = await tabMitEchtemFeldStand(signal, T0 + 330_000);
+    const tab = await tabMitEchtemFeldStand(signal, T0 + 330_000 - VERSATZ_TAKT_MS);
     await tab.vor(11_000, [{ um: bestaetigt, tu: () => { tab.lage?.sende(CTX_11, [halbzeit]); signal.sende(); } }]);
     await tab.vor(10_000);
     const toene = tab.toene();
@@ -54,11 +60,11 @@ describe('@HT-007 Laufzeit: Halbzeit von Hand, höchstens 1 Sekunde bis zum Ton'
   });
 });
 
-describe('@HT-003 Laufzeit: Abpfiff von Hand', () => {
-  it('@HT-003 Zeile 2 „von Hand abpfeift“: Signal → genau ein Abpfiff-Ton höchstens 1 s nach dem Ende', async () => {
+describe('@HT-003 Laufzeit mit Signal: Abpfiff von Hand', () => {
+  it('@HT-003 Zeile 2 „von Hand abpfeift“ mit Signal (Takt allein bräuchte über 1 s) → genau ein Abpfiff-Ton höchstens 1 s nach dem Ende', async () => {
     const signal = new FalschesSignal();
     const handEnde = ENDE_A2 - 100_000;
-    const tab = await tabMitEchtemFeldStand(signal, handEnde - 10_000, zweiterAbschnitt());
+    const tab = await tabMitEchtemFeldStand(signal, handEnde - 10_000 - VERSATZ_TAKT_MS, zweiterAbschnitt());
     await tab.vor(12_000, [{ um: handEnde, tu: () => { tab.lage?.sende(CTX_11, [ev('MATCH_END', handEnde, 2, 2 * ABSCHNITT_MS - 100_000)]); signal.sende(); } }]);
     const toene = tab.toene();
     expect(toene.map((t) => t.art)).toEqual(['abpfiff']);
@@ -75,15 +81,25 @@ describe('@HT-008 / @HT-032 Laufzeit: Signale erzeugen keinen zweiten Ton', () =
     expect(tab.toene().map((t) => t.art)).toEqual(['abpfiff']);
   });
 
-  it('@HT-032 zwei Enden auf zwei Feldern innerhalb 1 s, Signale dazu → ein Ton', async () => {
+  it('@HT-032 zwei Enden von Hand auf zwei Feldern 500 ms nacheinander, je ein Signal → am Rechner ein Ton', async () => {
     const signal = new FalschesSignal();
-    const tab = new Tab({ start: ENDE_A2 - 12_000, felder: [1, 2], signal });
-    const eins = stateAus(zweiterAbschnitt(), CTX_11);
-    const zwei = stateAus(zweiterAbschnitt(T0 + 500), CTX_12); // endet 500 ms nach Spiel 11
-    tab.ffs.staendeZu = () => [stand(eins, CTX_11, server(200), T0 + 300, 'field-1'), stand(zwei, CTX_12, server(200), T0 + 300, 'field-2')];
+    const tab = new Tab({ start: ENDE_A2 - 100_000 - 10_000, felder: [1, 2], feldStand: 'echt', signal });
+    const lage = tab.lage;
+    if (lage === null) {
+      throw new Error('Testlage ohne echten Feldstand');
+    }
+    lage.sb.tabellen.matches = [spielZeile(CTX_11, 1, 11, '14:12:00'), spielZeile(CTX_12, 2, 12, '14:12:00')];
+    lage.setzeSpiel(CTX_11.matchId, { match_status: 'running' });
+    lage.setzeSpiel(CTX_12.matchId, { match_status: 'running' });
+    lage.sende(CTX_11, zweiterAbschnitt());
+    lage.sende(CTX_12, zweiterAbschnitt());
     await tab.starte();
-    await tab.vor(20_000, Array.from({ length: 30 }, (_, i) => ({ um: ENDE_A2 - 1000 + i * 100, tu: () => signal.sende() })));
-    expect(tab.toene()).toHaveLength(1);
+    const ende = ENDE_A2 - 100_000;
+    await tab.vor(14_000, [
+      { um: ende, tu: () => { lage.sende(CTX_11, [ev('MATCH_END', ende, 2, 2 * ABSCHNITT_MS - 100_000)]); signal.sende(); } },
+      { um: ende + 500, tu: () => { lage.sende(CTX_12, [ev('MATCH_END', ende + 500, 2, 2 * ABSCHNITT_MS - 100_000)]); signal.sende(); } },
+    ]);
+    expect(tab.toene().map((t) => t.art)).toEqual(['abpfiff']);
   });
 });
 
@@ -105,7 +121,7 @@ describe('@HT-044 Laufzeit: ein Signal löst nur eine Abfrage aus, nie einen Ton
     expect(tab.toene()).toEqual([]);
   });
 
-  it('@HT-044 ein Signal läuft in keine zweite Runde, solange eine Abfrage hängt', async () => {
+  it('Bauvorgabe (laufzeitTakt.ts): ein Signal startet keine zweite Runde, solange eine Abfrage hängt', async () => {
     const signal = new FalschesSignal();
     const tab = new Tab({ start: T0 + 60_000, signal });
     tab.ffs.haengt = true;
@@ -120,7 +136,7 @@ describe('@HT-044 Laufzeit: ein Signal löst nur eine Abfrage aus, nie einen Ton
   });
 });
 
-describe('@HT-008 Laufzeit: Anmelden und Abmelden des Signals', () => {
+describe('Änderungssignal Laufzeit: Anmelden und Abmelden (Beschreibung „Wie der Lautsprecher das Ende kennt“)', () => {
   it('ein wartender (nicht aktivierter) Tab hört nicht auf das Signal und fragt nichts ab', async () => {
     const signal = new FalschesSignal();
     const tab = new Tab({ start: T0 + 60_000, signal });
