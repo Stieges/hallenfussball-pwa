@@ -7,7 +7,8 @@ description: >-
 # Datei supabase_linux_amd64.tar.gz) ab ca. 08:56 UTC nur noch HTTP 504, andere GitHub-
 # Releases gingen. Damit waren main und jeder PR rot. Die Binärdateien liegen auch als
 # npm-Paket vor (@supabase/cli-linux-x64) -- anderer Bezugsweg, gleiche Version.
-# Die Version steht nur hier; die Workflows rufen die Action ohne Eingabe auf.
+# Seit setup-cli@v3 kommt die CLI zuerst über npm (eigener Rückfall auf den Release inklusive);
+# der npm-Ausweichweg unten bleibt als zweites Netz. Die Version steht nur hier; die Workflows rufen die Action ohne Eingabe auf.
 
 inputs:
   version:
@@ -32,7 +33,7 @@ runs:
     - name: Supabase CLI über setup-cli (GitHub-Release)
       id: setup
       if: steps.cache.outputs.cache-hit != 'true'
-      uses: supabase/setup-cli@v1
+      uses: supabase/setup-cli@v3
       continue-on-error: true
       with:
         version: ${{ inputs.version }}
@@ -91,6 +92,24 @@ runs:
       run: |
         set -euo pipefail
         src="$(dirname "$(command -v supabase)")"
+        # setup-cli@v3 legt über npm nur eine JS-Verknüpfung (node_modules/.bin/supabase ->
+        # supabase/dist/supabase.js) in den PATH. Die echte Binärdatei liegt im Plattformpaket
+        # (node_modules/@supabase/cli-<plattform>/bin); nur sie darf in den Cache.
+        real="$(readlink -f "$(command -v supabase)")"
+        case "$real" in
+          *.js)
+            case "${RUNNER_OS}-${RUNNER_ARCH}" in
+              Linux-X64) pkg="cli-linux-x64" ;;
+              Linux-ARM64) pkg="cli-linux-arm64" ;;
+              *) echo "::error::Kein Cache der CLI-Binärdatei für ${RUNNER_OS}-${RUNNER_ARCH} vorgesehen."; exit 1 ;;
+            esac
+            src="$(cd "$(dirname "$real")/../../@supabase/${pkg}/bin" && pwd)"
+            ;;
+        esac
+        if [ ! -x "$src/supabase" ] || [ -d "$src/supabase" ] || head -c 2 "$src/supabase" | grep -q '^#!'; then
+          echo "::error::Unter ${src} liegt keine echte supabase-Binärdatei (Verknüpfung statt Programm?)."
+          exit 1
+        fi
         mkdir -p "${RUNNER_TEMP}/supabase-cli-bin"
         cp "$src/supabase" "${RUNNER_TEMP}/supabase-cli-bin/"
         if [ -f "$src/supabase-go" ]; then cp "$src/supabase-go" "${RUNNER_TEMP}/supabase-cli-bin/"; fi

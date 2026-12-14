@@ -32,7 +32,7 @@ updates:
       - "Stieges"
 
   # GitHub Actions aktuell halten (die CI warnt vor auslaufendem Node 20 in
-  # actions/checkout@v4 und supabase/setup-cli@v1).
+  # actions/checkout@v4 und supabase/setup-cli@v1; beide inzwischen auf v7 bzw. v3).
   - package-ecosystem: "github-actions"
     directories:
       - "/"
