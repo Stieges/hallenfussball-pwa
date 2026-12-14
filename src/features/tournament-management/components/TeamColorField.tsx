@@ -28,8 +28,9 @@ interface TeamColorFieldProps {
 export function TeamColorField({ value, onCommit }: TeamColorFieldProps) {
   const { t } = useTranslation('tournament');
   const [draft, setDraft] = useState<string | undefined>(undefined);
-  // Gerade gespeicherte Farbe, deren Wert vom Elternteil noch nicht zurück ist. Ohne sie bekäme der Wähler zwischen Loslassen und Rückkehr
-  // des Werts kurz die ALTE Farbe zurück und setzte seinen Farbton zurück (react-colorful ≥ 5.9, @W3-028: Farbton, dann Fläche).
+  // Nur beim freien Wähler: gerade gespeicherte Farbe, deren Wert vom Elternteil noch nicht zurück ist. react-colorful übernimmt jede neue
+  // `color`-Prop samt Farbton; ein verspätet zurückkommender Wert brächte kurz die alte Farbe und setzte den Farbton zurück
+  // (@W3-028: Farbton, dann Fläche; bekannte Grenze der Bibliothek, react-colorful #261). Palettenfarben zeigen bis zum Speichern den alten Wert.
   const [pending, setPending] = useState<string | undefined>(undefined);
   const pendingTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const draftRef = useRef<string | undefined>(undefined);
@@ -38,18 +39,23 @@ export function TeamColorField({ value, onCommit }: TeamColorFieldProps) {
   const valueRef = useRef(value);
   useEffect(() => { commitRef.current = onCommit; valueRef.current = value; });
 
-  const flush = useCallback(() => {
+  /** Speichert die offene Ziehfarbe; `halten`: Farbe bis zur Rückkehr des Werts weiter zeigen (freier Wähler). */
+  const speichern = useCallback((halten: boolean) => {
     clearTimeout(timer.current);
     const color = draftRef.current;
     draftRef.current = undefined;
     setDraft(undefined);
     if (color !== undefined && !sameColor(color, valueRef.current)) {
-      setPending(color);
-      clearTimeout(pendingTimer.current);
-      pendingTimer.current = setTimeout(() => setPending(undefined), COLOR_PENDING_MAX_MS);
+      if (halten) {
+        setPending(color);
+        clearTimeout(pendingTimer.current);
+        pendingTimer.current = setTimeout(() => setPending(undefined), COLOR_PENDING_MAX_MS);
+      }
       commitRef.current(color);
     }
   }, []);
+  // Als Ereignis-Handler (Loslassen, Taste, Blur) bekommt `flush` ein Ereignis; darum kein Parameter
+  const flush = useCallback(() => speichern(true), [speichern]);
 
   // Der Wert ist beim Elternteil angekommen: die gemerkte Farbe wird nicht mehr gebraucht
   useEffect(() => {
@@ -71,7 +77,7 @@ export function TeamColorField({ value, onCommit }: TeamColorFieldProps) {
     draftRef.current = color;
     setDraft(color);
     clearTimeout(timer.current);
-    if (isPresetColor(color)) { flush(); return; }
+    if (isPresetColor(color)) { speichern(false); return; }
     timer.current = setTimeout(flush, COLOR_COMMIT_DELAY_MS);
   };
 
