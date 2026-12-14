@@ -73,7 +73,8 @@ runs:
       env:
         CLI_VERSION: ${{ inputs.version }}
         CACHE_HIT: ${{ steps.cache.outputs.cache-hit }}
-        CACHE_KEY: ${{ steps.cache.outputs.cache-primary-key }}
+        # Muss zu `key` im Schritt `cache` passen (actions/cache liefert den Schlüssel nicht als Ausgabe).
+        CACHE_KEY: supabase-cli-npm-${{ runner.os }}-${{ runner.arch }}-${{ inputs.version }}
       run: |
         set -euo pipefail
         # Erste Zeile der Standardausgabe vergleichen; Hinweise der CLI (Update-Empfehlung) stehen danach.
