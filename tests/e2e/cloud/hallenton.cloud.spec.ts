@@ -23,7 +23,7 @@ import { E2E_USERS } from './testData';
 import { abpfiffHaltenBisRueckfrage } from '../helpers/abpfiff';
 import { neuLaden } from '../helpers/neuLaden';
 import {
-  aktiviereTon, beobachteAbfragen, beobachteKeinenWeiterenTon, bleibtText, entferneAusgang, frist, installiereAusgangAttrappe, installiereTonSpion,
+  aktiviereTon, beobachteAbfragen, beobachteKeinenWeiterenTon, beobachteSignal, bleibtText, entferneAusgang, frist, installiereAusgangAttrappe, installiereTonSpion,
   klingtUm, medienPlays, neuesGeraet, oeffneVerwaltung, richteLautsprecherEin, sinkAufrufe, steckeAusgangAn, stelleUhrVor, tonBeginne, warteAufEndeAmServer, warteAufToene,
 } from './hallentonHelfer';
 import type { Browser, BrowserContext, Page } from '@playwright/test';
@@ -167,6 +167,7 @@ test.describe('Hallenton (zwei Geräte, lokaler Stack)', () => {
     try {
       await installiereTonSpion(b.context);
       const abfragen = beobachteAbfragen(b.page);
+      const signal = beobachteSignal(b.page, cup.id);
       await richteLautsprecherEin(b.page, cup.id, LAUTSPRECHER);
       expect(await tonBeginne(b.page), 'vor dem Ende kein Ton auf B').toHaveLength(0);
 
@@ -185,6 +186,7 @@ test.describe('Hallenton (zwei Geräte, lokaler Stack)', () => {
       const toene = await tonBeginne(b.page);
       expect(toene, 'genau ein hörbarer Ton auf B (@HT-008)').toHaveLength(1);
       const verzoegerung = klingtUm(toene[0]) - bestaetigt;
+      process.stdout.write(`${signal.zeile(bestaetigt, klingtUm(toene[0]))}\n`);
       process.stdout.write(`[H4-14] Abpfiff-Ton ${Math.round(verzoegerung)} ms nach der Bestätigung (Anforderung: höchstens etwa 1 s, Grenze ${TON_NACH_BESTAETIGUNG_MS} ms)\n`);
       expect(verzoegerung, `Anforderung: höchstens etwa 1 s (@HT-003/@HT-007): Ton spätestens ${TON_NACH_BESTAETIGUNG_MS} ms nach dem Klick (gemessen ${Math.round(verzoegerung)} ms)`).toBeLessThanOrEqual(TON_NACH_BESTAETIGUNG_MS);
       await beobachteKeinenWeiterenTon(b.page, 1);
