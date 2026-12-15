@@ -168,7 +168,7 @@ function phoenixRahmen(roh: string | Buffer): { thema: string; ereignis: string;
  * `realtime:display:<turnier-id>` beigetreten ist (`phx_reply` ok), wann der Broadcast `changed` ankam und wann Sammelabfragen (`match_events`)
  * begannen. Nur Ereignis und Zeit, nie der Inhalt eines Rahmens. Vor dem ersten Laden der Seite aufrufen (der WebSocket entsteht beim Laden).
  */
-export function beobachteSignal(page: Page, turnierId: string): { zeile(klick: number, tonUm: number): string } {
+export function beobachteSignal(page: Page, turnierId: string): { zeile(klick: number, tonUm: number): string; signalUm(klick: number): number | null } {
   const thema = `realtime:display:${turnierId}`;
   const beitritte: number[] = [];
   const signale: number[] = [];
@@ -203,6 +203,10 @@ export function beobachteSignal(page: Page, turnierId: string): { zeile(klick: n
     });
   });
   return {
+    /** Ankunftszeit des ersten Änderungssignals ab dem Klick auf B, oder null, wenn keins ankam. */
+    signalUm(klick) {
+      return signale.find((z) => z >= klick) ?? null;
+    },
     zeile(klick, tonUm) {
       const vorKlick = beitritte.filter((t) => t <= klick);
       const beigetreten = vorKlick.length > 0 ? `${klick - vorKlick[vorKlick.length - 1]} ms vor Klick` : (beitritte.length > 0 ? `${beitritte[0] - klick} ms NACH Klick` : 'nie');
