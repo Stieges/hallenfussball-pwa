@@ -8,6 +8,10 @@
  *   das Gedächtnis teilen die Tabs je Turnier (W2).
  * - Regel 2: nur der Stand am Server. Freigabe je Feld (@HT-011 ↔ @HT-029): die Antwort **dieses Felds** liegt nicht vor
  *   `at − 5 s`; ein Ton für mehrere Felder ist frei, wenn eines frei ist.
+ * - Änderungssignal (@HT-003, @HT-007): jedes Signal merkt beim Feldstand eine sofortige Abfrage vor und startet die Runde, wenn
+ *   keine läuft; es plant und tönt nichts selbst (der Ton entsteht nur aus dem Stand am Server im nächsten Takt, @HT-044).
+ *   Angemeldet ab `beginnen`, abgemeldet mit dem Takt (Ausschalten, Turnierende, Sperre verloren).
+ *   Die Signal-Runde misst den Uhrsprung nicht; ein Sprung wird im nächsten Takt erkannt (`syncLaeuft` sperrt dann).
  * - Uhrsprung (`uhrsprungMs`): erst bestätigen (mit der Zeit vor dem Sprung), dann alles noch nicht Begonnene abbrechen,
  *   `sync()`, danach neu planen (@HT-010, W1).
  */
@@ -96,6 +100,24 @@ export function erzeugeLaufzeitTakt({ deps, rolle, abschalten, melden, wahl, tor
     z.warnFelder = warnFelderAus(plan.warnungen, z.staende, quelle.letzterVersuchGescheitert());
   }
 
+  /** Eine Netzrunde starten, wenn keine läuft (Takt und Signal); das Ergebnis wird nie abgewartet. */
+  function starteRunde(quelle: FeldStandQuelle, now: number): void {
+    if (runde === null && !wache.syncLaeuft()) {
+      runde = quelle.aktualisieren(now, letzterPlan?.abfrageTaktMs ?? null).catch(() => undefined).finally(() => {
+        runde = null;
+      });
+    }
+  }
+
+  function beiSignal(): void {
+    const quelle = z.fs;
+    if (rolle() !== 'toent' || !quelle) {
+      return;
+    }
+    quelle.sofortAbfragen();
+    starteRunde(quelle, uhr.serverNow());
+  }
+
   function imTakt(): void {
     const quelle = z.fs;
     if (rolle() !== 'toent' || !quelle) {
@@ -109,11 +131,7 @@ export function erzeugeLaufzeitTakt({ deps, rolle, abschalten, melden, wahl, tor
       z.toene?.allesAbbrechen(now);
       wache.abgleichen();
     }
-    if (runde === null && !wache.syncLaeuft()) {
-      runde = quelle.aktualisieren(now, letzterPlan?.abfrageTaktMs ?? null).catch(() => undefined).finally(() => {
-        runde = null;
-      });
-    }
+    starteRunde(quelle, now);
     if (!wache.syncLaeuft()) {
       planeJetzt(quelle, now);
     }
@@ -145,6 +163,9 @@ export function erzeugeLaufzeitTakt({ deps, rolle, abschalten, melden, wahl, tor
           melden();
         }),
       );
+      if (deps.hoereAufAenderung) {
+        taktAufraeumen.push(deps.hoereAufAenderung(deps.turnierId, beiSignal));
+      }
       neuerTakt.start();
       z.taktFehler = neuerTakt.zustand() === 'fehler';
       gedaechtnis = vereineGedaechtnis(speicher, deps.turnierId, gedaechtnis, uhr.serverNow());

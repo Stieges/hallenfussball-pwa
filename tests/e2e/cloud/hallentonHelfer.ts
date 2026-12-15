@@ -141,6 +141,81 @@ export function beobachteAbfragen(page: Page): { warteAufEngenTakt(timeout?: num
   };
 }
 
+/** Ereignis und Thema eines Phoenix-Rahmens (Inhalt wird nie gelesen oder ausgegeben, nur ob ein Beitritt gelang bzw. welches Ereignis ein Broadcast trägt). */
+function phoenixRahmen(roh: string | Buffer): { thema: string; ereignis: string; status: string | null; broadcast: string | null } | null {
+  try {
+    const wert: unknown = JSON.parse(typeof roh === 'string' ? roh : roh.toString('utf8'));
+    const teile = Array.isArray(wert)
+      ? { thema: wert[2], ereignis: wert[3], nutzlast: wert[4] }
+      : { thema: (wert as { topic?: unknown }).topic, ereignis: (wert as { event?: unknown }).event, nutzlast: (wert as { payload?: unknown }).payload };
+    if (typeof teile.thema !== 'string' || typeof teile.ereignis !== 'string') {
+      return null;
+    }
+    const nutzlast = (teile.nutzlast ?? {}) as { status?: unknown; event?: unknown };
+    return {
+      thema: teile.thema,
+      ereignis: teile.ereignis,
+      status: typeof nutzlast.status === 'string' ? nutzlast.status : null,
+      broadcast: typeof nutzlast.event === 'string' ? nutzlast.event : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Diagnose zum Änderungssignal (Befund C-HALLENTON-TON-NACH-ENDE-ZU-SPAET, Hypothesen H1 bis H4): schneidet auf `page` mit, wann das Gerät dem Kanal
+ * `realtime:display:<turnier-id>` beigetreten ist (`phx_reply` ok), wann der Broadcast `changed` ankam und wann Sammelabfragen (`match_events`)
+ * begannen. Nur Ereignis und Zeit, nie der Inhalt eines Rahmens. Vor dem ersten Laden der Seite aufrufen (der WebSocket entsteht beim Laden).
+ */
+export function beobachteSignal(page: Page, turnierId: string): { zeile(klick: number, tonUm: number): string; signalUm(klick: number): number | null } {
+  const thema = `realtime:display:${turnierId}`;
+  const beitritte: number[] = [];
+  const signale: number[] = [];
+  const abfragen: number[] = [];
+  const beitrittsRefs = new Set<string>();
+  page.on('request', (req) => { if (req.url().includes('/rest/v1/match_events')) { abfragen.push(Date.now()); } });
+  page.on('websocket', (ws) => {
+    ws.on('framesent', ({ payload }) => {
+      const r = phoenixRahmen(payload);
+      if (r?.thema === thema && r.ereignis === 'phx_join') {
+        beitrittsRefs.add(thema);
+      }
+    });
+    ws.on('framereceived', ({ payload }) => {
+      // Broadcasts kommen als Binärrahmen (Thema und Ereignisname im Kopf); nur danach gesucht, der Inhalt wird nicht gelesen
+      if (typeof payload !== 'string') {
+        const kopf = payload.subarray(0, 160).toString('latin1');
+        if (kopf.includes(thema) && kopf.includes('changed')) {
+          signale.push(Date.now());
+        }
+        return;
+      }
+      const r = phoenixRahmen(payload);
+      if (r?.thema !== thema) {
+        return;
+      }
+      if (r.ereignis === 'phx_reply' && r.status === 'ok' && beitrittsRefs.has(thema)) {
+        beitritte.push(Date.now());
+      } else if (r.ereignis === 'broadcast' && r.broadcast === 'changed') {
+        signale.push(Date.now());
+      }
+    });
+  });
+  return {
+    /** Ankunftszeit des ersten Änderungssignals ab dem Klick auf B, oder null, wenn keins ankam. */
+    signalUm(klick) {
+      return signale.find((z) => z >= klick) ?? null;
+    },
+    zeile(klick, tonUm) {
+      const vorKlick = beitritte.filter((t) => t <= klick);
+      const beigetreten = vorKlick.length > 0 ? `${klick - vorKlick[vorKlick.length - 1]} ms vor Klick` : (beitritte.length > 0 ? `${beitritte[0] - klick} ms NACH Klick` : 'nie');
+      const erstes = (zeiten: number[]): string => { const t = zeiten.find((z) => z >= klick); return t === undefined ? 'keins' : `+${t - klick} ms`; };
+      return `[H4-14 Signal] beigetreten ${beigetreten} | Signal ${erstes(signale)} (${signale.filter((t) => t >= klick).length} bis Ende) | Abfrage ${erstes(abfragen)} | Ton +${Math.round(tonUm - klick)} ms`;
+    },
+  };
+}
+
 export function verwaltungUrl(turnierId: string): string {
   return `/#/tournament/${turnierId}/admin/hallenton`;
 }
