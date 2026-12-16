@@ -1,5 +1,5 @@
 /**
- * Plan Schritt 4 (ohne eigene Kennung, Planinhalt zu @GS-003 und @GS-006): das ESLint-Plugin für Tailwind-Klassen ist genau in Version 4.11.0
+ * Plan Schritt 4 (ohne eigene Kennung, Planinhalt zu @GS-003 und @GS-006): das ESLint-Plugin für Tailwind-Klassen ist genau in Version 4.12.0
  * eingebunden, nur für `*.tsx` unter `src`, mit der Eintrittsdatei, und `no-unknown-classes` bleibt aus (siehe Begründung in eslint.config.js).
  */
 import { readFileSync } from 'node:fs';
@@ -11,8 +11,8 @@ const konfig = readFileSync(resolve(WURZEL, 'eslint.config.js'), 'utf8');
 const paket = JSON.parse(readFileSync(resolve(WURZEL, 'package.json'), 'utf8')) as { devDependencies: Record<string, string> };
 
 describe('ESLint-Anbindung der Tailwind-Klassen (Plan Schritt 4)', () => {
-  it('das Plugin steht mit genau der Version 4.11.0 in den devDependencies (kein ^, kein ~)', () => {
-    expect(paket.devDependencies['eslint-plugin-better-tailwindcss']).toBe('4.11.0');
+  it('das Plugin steht mit genau der Version 4.12.0 in den devDependencies (kein ^, kein ~)', () => {
+    expect(paket.devDependencies['eslint-plugin-better-tailwindcss']).toBe('4.12.0');
   });
 
   it('die Regeln gelten für src/**/*.tsx ohne Tests und nutzen die Eintrittsdatei', () => {
