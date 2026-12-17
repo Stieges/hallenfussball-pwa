@@ -51,7 +51,7 @@ export interface EngineCommandHandlers {
   /** @OB-009 (@SL-053): Wahl im Blatt „Wie wird entschieden?“ (TIEBREAK_CHOICE). */
   handleChooseTiebreak: (matchId: string, choice: TiebreakChoice) => Promise<string | null>;
   /** @SL-103: ein Schuss im Strafstoßschießen (SHOOTOUT_KICK), `scored` = Treffer. */
-  handleRecordShot: (matchId: string, teamId: string, scored: boolean) => Promise<string | null>;
+  handleRecordShot: (matchId: string, teamId: string, scored: boolean, shooterNumber?: number) => Promise<string | null>;
   /** @SL-104: Strafstoßschießen beenden, sobald der Sieger feststeht (SHOOTOUT_END). */
   handleEndShootout: (matchId: string) => Promise<string | null>;
 }

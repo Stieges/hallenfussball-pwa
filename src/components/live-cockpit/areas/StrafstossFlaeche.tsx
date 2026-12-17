@@ -4,22 +4,25 @@
  * Statt der Torspalten steht hier der Stand im Strafstoßschießen und der Dialog `PenaltyShootoutDialog`, in dem Tom jeden Schuss erfasst.
  * Die Schüsse kommen aus der Engine-Ansicht (`PhaseView.shootout`): ein Schuss steht erst in der Tabelle, wenn die Engine ihn angenommen hat;
  * ob der Sieger feststeht, sagt die Engine (Schützenzahl der Spielregel). Schließt Tom den Dialog, bleibt Stand und „Schüsse erfassen“ stehen.
+ * Steht der Sieger fest, sendet das Gerät, das den entscheidenden Schuss gesendet hat, das Ende selbst, einmal (@SL-104, Präzisierung 18.10.).
+ * Solange ein Schuss unterwegs ist, sind die Schusstasten gesperrt (kein Doppeltipp).
  */
-import { useMemo, useState, type CSSProperties, type ReactElement } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cssVars } from '../../../design-tokens';
 import { Button } from '../../ui/Button';
 import type { PhaseShootout } from '../../../core/match/client/phaseView';
 import type { LiveMatch } from '../types';
 import { PenaltyShootoutDialog } from '../components/Tiebreaker/PenaltyShootoutDialog';
-import { shotsOf } from './strafstossShots';
+import { PenaltyShotLog } from '../components/Tiebreaker/PenaltyShotLog';
+import { shotsOf, eintraegeOf } from './strafstossShots';
 
 export interface StrafstossFlaecheProps {
   match: Pick<LiveMatch, 'homeTeam' | 'awayTeam'>;
   shootout: PhaseShootout | null;
   /** Nur mit Steuerrecht: ohne es zeigt die Fläche nur den Stand. */
   kannSteuern: boolean;
-  onShot: (team: 'home' | 'away', scored: boolean) => void;
+  onShot: (team: 'home' | 'away', scored: boolean, shooterNumber?: number) => unknown;
   onFinish: (homeScore: number, awayScore: number) => void;
   /** „Letzten Schuss korrigieren“: nimmt den letzten Schuss in der Engine zurück. */
   onUndoShot?: () => void;
@@ -38,6 +41,31 @@ export function StrafstossFlaeche({ match, shootout, kannSteuern, onShot, onFini
   const [dialogOffen, setDialogOffen] = useState(true);
   const shots = useMemo(() => shotsOf(shootout, match.homeTeam.id, match.awayTeam.id), [shootout, match.homeTeam.id, match.awayTeam.id]);
   const tore = (id: string): number => shootout?.goals[id] ?? 0;
+  const eintraege = useMemo(() => eintraegeOf(shootout, match).map(({ scored, team, nummer }) => {
+    if (nummer === undefined) { return scored ? t('strafstoss.eintrag.treffer', { team }) : t('strafstoss.eintrag.fehlschuss', { team }); }
+    return scored ? t('strafstoss.eintrag.trefferNr', { team, nummer }) : t('strafstoss.eintrag.fehlschussNr', { team, nummer });
+  }), [shootout, match, t]);
+
+  // Schuss unterwegs: synchron per Ref (zweiter Tipp im selben Takt), für die Anzeige per State.
+  const unterwegs = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const eigenerSchuss = useRef(false);
+  const schiesse = (team: 'home' | 'away', scored: boolean, schuetze?: number): void => {
+    if (unterwegs.current) { return; }
+    unterwegs.current = true;
+    eigenerSchuss.current = true;
+    setBusy(true);
+    void Promise.resolve(onShot(team, scored, schuetze)).finally(() => { unterwegs.current = false; setBusy(false); });
+  };
+  const sieger = shootout?.winner ?? null;
+  const siegerVorher = useRef(sieger);
+  useEffect(() => {
+    if (siegerVorher.current === null && sieger !== null && eigenerSchuss.current && kannSteuern) {
+      eigenerSchuss.current = false;
+      onFinish(0, 0);
+    }
+    siegerVorher.current = sieger;
+  }, [sieger, kannSteuern, onFinish]);
   return (
     <div style={flaecheStil} data-testid="strafstoss-flaeche">
       <strong>{tSport('events.penaltyShootout')}</strong>
@@ -47,11 +75,13 @@ export function StrafstossFlaeche({ match, shootout, kannSteuern, onShot, onFini
           {shootout?.winner ? t('strafstoss.entschieden') : t('strafstoss.erfassen')}
         </Button>
       )}
+      {eintraege.length > 0 && <PenaltyShotLog eintraege={eintraege} testId="strafstoss-eintraege" />}
       {kannSteuern && dialogOffen && (
         <PenaltyShootoutDialog
           homeTeamName={match.homeTeam.name} awayTeamName={match.awayTeam.name}
-          shots={shots} entschieden={shootout?.winner !== null && shootout?.winner !== undefined}
-          onRecordShot={onShot} onUndoShot={onUndoShot}
+          shots={shots} entschieden={sieger !== null} busy={busy} eintraege={eintraege}
+          rounds={shootout !== null && shootout.shooters > 0 ? shootout.shooters : undefined}
+          onRecordShot={schiesse} onUndoShot={onUndoShot}
           onFinish={(heim, gast) => { onFinish(heim, gast); }} onCancel={() => { setDialogOffen(false); }}
         />
       )}

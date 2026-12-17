@@ -649,7 +649,23 @@
   },
   "strafstoss": {
     "erfassen": "Schüsse erfassen",
-    "entschieden": "Der Sieger steht fest – das Strafstoßschießen beenden"
+    "entschieden": "Der Sieger steht fest – das Strafstoßschießen beenden",
+    "runde": "Runde",
+    "tor": "TOR",
+    "daneben": "DANEBEN",
+    "gewinnt": "{{team}} gewinnt das {{term}}!",
+    "schiesst": "Runde {{runde}}: <strong>{{team}}</strong> schießt",
+    "korrigieren": "Letzten Schuss korrigieren",
+    "abbrechen": "Abbrechen",
+    "beenden": "{{term}} beenden",
+    "nummer": "Schützennummer",
+    "nummerOptional": "optional",
+    "eintrag": {
+      "treffer": "Treffer {{team}}",
+      "trefferNr": "Treffer {{team}}, #{{nummer}}",
+      "fehlschuss": "Fehlschuss {{team}}",
+      "fehlschussNr": "Fehlschuss {{team}}, #{{nummer}}"
+    }
   },
   "tasten": {
     "titel": "Tastenkürzel",

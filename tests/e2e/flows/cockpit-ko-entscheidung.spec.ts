@@ -1,8 +1,9 @@
 /**
  * E2E (offline, lokale Engine): K.-o.-Spiel endet im Cockpit unentschieden → Strafstoßschießen mit Eintragen der Schüsse → Sieger rückt weiter
  * (Befund C-KO-ENTSCHEIDUNG-HAENGT). Szenarien: @OB-009 (jeder angebotene Weg führt in die Entscheidung, Halbfinale 1 bleibt nicht hängen),
- * @SL-053 / @TM-051 Z2 (Strafstoßschießen beginnt, kein Endstand), @SL-103 (jeder Schuss als Treffer/Fehlschuss), @SL-104 (Sieger steht fest → kein weiterer Schuss),
- * @TM-052 Z1 (Strafstoßschießen 3:1 → im Finale steht die Heimseite „FC Nord“).
+ * @SL-053 / @TM-051 Z2 (Strafstoßschießen beginnt, kein Endstand), @SL-103 (jeder Schuss als Treffer/Fehlschuss, Schützennummer, Eintragsliste),
+ * @SL-104 (Sieger steht fest → kein weiterer Schuss, das Spiel endet von selbst).
+ * Nicht Teil dieser Datei: das Weiterrücken in das Finale (@TM-052) – offline gibt es keine Weiterbesetzung, das macht der Server; Beleg ist der Cloud-Lauf d09-hf-elfmeter.
  */
 import { test, expect } from '../helpers/test-fixtures';
 import { wartePicker } from '../helpers/cockpitNeu';
@@ -26,7 +27,7 @@ function turnier(): Record<string, unknown> {
     placementLogic: ['points', 'goalDifference', 'goalsFor'], finals: { enabled: true }, finalsConfig: { preset: 'top-4', tiebreaker: 'shootout' },
     isKidsTournament: false, hideScoresForPublic: false, hideRankingsForPublic: false, resultMode: 'goals', pointSystem: { win: 3, draw: 1, loss: 0 },
     title: 'KO-Entscheidung-Cup', ageClass: 'U12', date, timeSlot: '10:00 - 14:00', startDate: date, startTime: '10:00', location: { name: 'Halle Nord' },
-    teams: [{ id: NORD, name: 'FC Nord' }, { id: SUED, name: 'SV Süd' }, { id: WEST, name: 'TSV West' }],
+    teams: [{ id: NORD, name: 'FC Nord' }, { id: SUED, name: 'SC Ost' }, { id: WEST, name: 'TSV West' }],
     matches: [
       {
         id: HF1, matchNumber: 1, round: 1, field: 1, phase: 'semifinal', isFinal: true, label: 'Halbfinale 1', teamA: NORD, teamB: SUED,
@@ -69,7 +70,7 @@ test.describe('Cockpit: K.-o.-Entscheidung im Strafstoßschießen (C-KO-ENTSCHEI
     await seedIndexedDB({ tournaments: [turnier()] });
   });
 
-  test('@OB-009 @SL-053 @SL-103 @SL-104 @TM-052 Halbfinale 1:1 → Strafstoßschießen im Cockpit erfassen → Sieger steht im Finale', async ({ page }, testInfo) => {
+  test('@OB-009 @SL-053 @SL-103 @SL-104 Halbfinale 1:1 → Strafstoßschießen im Cockpit erfassen → Sieger steht fest → das Spiel endet von selbst', async ({ page }, testInfo) => {
     await bisStrafstoss(page);
 
     // @SL-053 / @TM-051 Z2: das Strafstoßschießen beginnt, kein Endstand mit „Nächstes Spiel“
@@ -84,28 +85,31 @@ test.describe('Cockpit: K.-o.-Entscheidung im Strafstoßschießen (C-KO-ENTSCHEI
     expect(await hoehe('penalty-cancel')).toBeGreaterThanOrEqual(44);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
-    // @SL-103: FC Nord trifft, SV Süd verschießt – Stand 1:0, FC Nord zuerst
+    // @SL-103: FC Nord trifft mit der Nummer 7, SC Ost verschießt ohne Nummer – Stand 1:0, die Liste zeigt beide Einträge, FC Nord ist wieder am Schuss
+    await dialog.getByTestId('penalty-shooter-number').fill('7');
     await dialog.getByTestId('penalty-shot-scored').click();
     await expect(dialog.getByTestId('penalty-score-home')).toHaveText('1');
     await dialog.getByTestId('penalty-shot-missed').click();
     await expect(dialog.getByTestId('penalty-score-away')).toHaveText('0');
     await expect(dialog.getByTestId('penalty-shot-1-away')).toHaveText('✖'); // erst wenn die Engine den Schuss angenommen hat, nicht nur geklickt
+    await expect(dialog.getByTestId('penalty-log-eintrag')).toHaveText(['Treffer FC Nord, #7', 'Fehlschuss SC Ost']);
+    await expect(dialog.locator('strong', { hasText: 'FC Nord' })).toBeVisible();
     await bild(page, 'nachher-2-schuesse');
     // Reload hält den Stand (die Schüsse stehen in der Engine, nicht nur im Dialog)
     await neuLaden(page);
     await expect(page.getByTestId('penalty-shootout-dialog').getByTestId('penalty-score-home')).toHaveText('1', { timeout: 10_000 });
-    // @SL-104: drei Schützen je Team (Vorgabe): Nord trifft, Süd daneben → nach 2:2 Schüssen steht es 2:0, Süd kann mit dem letzten Schuss nicht mehr aufholen
+    // @SL-104: drei Schützen je Team (Vorgabe): Nord trifft, Ost daneben → nach 2:2 Schüssen steht es 2:0, Ost kann mit dem letzten Schuss nicht mehr aufholen
     const d2 = page.getByTestId('penalty-shootout-dialog');
     await expect(d2.getByTestId('penalty-shot-1-away')).toHaveText('✖');
     await d2.getByTestId('penalty-shot-scored').click(); // Nord
     await expect(d2.getByTestId('penalty-shot-2-home')).toHaveText('⚽');
-    await d2.getByTestId('penalty-shot-missed').click(); // Süd
+    await d2.getByTestId('penalty-shot-missed').click(); // Ost
     await expect(d2.getByTestId('penalty-shot-2-away')).toHaveText('✖');
     await expect(d2.getByTestId('penalty-shot-scored')).toHaveCount(0);
     await expect(d2.getByTestId('penalty-shot-missed')).toHaveCount(0);
     await bild(page, 'nachher-3-sieger');
     await testInfo.attach('strafstoss-sieger', { body: await page.screenshot(), contentType: 'image/png' });
-    await d2.getByTestId('penalty-finish').click();
+    // @SL-104 (Präzisierung 18.10.): kein Tipp auf „beenden“ – das Gerät sendet das Ende selbst
 
     // Halbfinale 1 ist beendet (kein Strafstoß-Dialog mehr, Endstand 1:1 mit Strafstoßschießen) und bleibt nicht in der Entscheidung hängen
     await expect(page.getByTestId('penalty-shootout-dialog')).toHaveCount(0);
@@ -116,8 +120,11 @@ test.describe('Cockpit: K.-o.-Entscheidung im Strafstoßschießen (C-KO-ENTSCHEI
     await page.goto(`/#/tournament/${ID}/schedule`);
     const spiel = page.locator(`[data-testid="final-row-${HF1}"], [data-testid="final-card-${HF1}"]`).filter({ visible: true });
     await expect(spiel).toHaveCount(1, { timeout: 10_000 });
-    await bild(page, 'nachher-5-spielplan');
     await spiel.scrollIntoViewIfNeeded();
+    await expect(spiel).toContainText('Halbfinale 1');
+    await expect(spiel).toContainText(/1:1|1\s*\(2\)/); // Endstand 1:1 (Karte: „1 (2)“ neben „1 (0)“ = Strafstoßschießen 2:0)
+    await expect(spiel).toContainText(/2:0|\(2\)/);
+    await bild(page, 'nachher-5-spielplan');
     await testInfo.attach('spielplan-nach-strafstoss', { body: await page.screenshot(), contentType: 'image/png' });
   });
 });

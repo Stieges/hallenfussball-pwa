@@ -16,6 +16,11 @@ import { MatchCommands } from '../../../core/match/client';
 import type { MatchContext, MatchRules } from '../../../core/match';
 import type { MatchEngineContextValue } from '../../match-engine/matchEngineContextInstance';
 import { emptyOutboxStatus } from '../../../core/match/client/outboxTypes';
+import { initRealDeI18n } from '../../../test/realDeI18n';
+
+vi.unmock('i18next');
+vi.unmock('react-i18next');
+await initRealDeI18n();
 
 const toast = vi.hoisted(() => ({ showWarning: vi.fn(), showError: vi.fn(), showSuccess: vi.fn(), showInfo: vi.fn() }));
 vi.mock('../../../components/ui/Toast/ToastContext', () => ({ useToast: () => toast }));
@@ -134,7 +139,7 @@ describe('@OB-009 [App] K.-o.-Entscheidung im Cockpit mit echter Engine', () => 
     expect(toast.showWarning).not.toHaveBeenCalled();
   });
 
-  it('@OB-009 @SL-053 @SL-103 @SL-104 Knopf „Strafstoßschießen“ → Dialog; drei Fehlschüsse von SV Süd gegen drei Treffer von FC Nord → Sieger steht, „beenden“ beendet das Spiel im Strafstoßschießen', async () => {
+  it('@OB-009 @SL-053 @SL-103 @SL-104 Knopf „Strafstoßschießen“ → Dialog; drei Fehlschüsse von Gast gegen drei Treffer von Heim → Sieger steht, das Spiel endet von selbst im Strafstoßschießen (ohne Tipp auf „beenden“)', async () => {
     const user = userEvent.setup();
     await waehle('tiebreak-shootout');
     await waitFor(() => { expect(zustand()?.status).toBe('shootout'); });
@@ -145,11 +150,35 @@ describe('@OB-009 [App] K.-o.-Entscheidung im Cockpit mit echter Engine', () => 
       await user.click(within(dialog).getByTestId('penalty-shot-missed')); // Gast schießt
       await waitFor(() => { expect(zustand()?.shootoutKicks).toHaveLength((i + 1) * 2); });
     }
-    expect(within(dialog).queryByTestId('penalty-shot-scored')).toBeNull(); // @SL-104: kein weiterer Schuss
-    await user.click(within(dialog).getByTestId('penalty-finish'));
-    await waitFor(() => { expect(zustand()?.status).toBe('finished'); });
+    await waitFor(() => { expect(zustand()?.status).toBe('finished'); }); // @SL-104: kein Tipp auf „beenden“
     expect(zustand()?.baseDecidedBy).toBe('shootout');
+    expect(zustand()?.shootoutKicks).toHaveLength(6);
     expect(toast.showWarning).not.toHaveBeenCalled();
+  });
+
+  it('@SL-103 Gegenbeispiel Doppeltipp: zwei schnelle Tipps auf „Treffer“ ergeben genau einen Schuss in der Engine', async () => {
+    const user = userEvent.setup();
+    await waehle('tiebreak-shootout');
+    const dialog = await screen.findByTestId('penalty-shootout-dialog');
+    await user.dblClick(within(dialog).getByTestId('penalty-shot-scored'));
+    await waitFor(() => { expect(zustand()?.shootoutKicks).toHaveLength(1); });
+    await waitFor(() => { expect(within(dialog).getByTestId('penalty-shot-scored')).toBeEnabled(); });
+    expect(zustand()?.shootoutKicks).toHaveLength(1);
+  });
+
+  it('@SL-103 Schützennummer: „Treffer“ mit der Nummer 7 für Heim, „Fehlschuss“ ohne Nummer für Gast → die Liste zeigt „Treffer Heim, #7“ und „Fehlschuss Gast“, Heim ist wieder am Schuss', async () => {
+    const user = userEvent.setup();
+    await waehle('tiebreak-shootout');
+    const dialog = await screen.findByTestId('penalty-shootout-dialog');
+    await user.type(within(dialog).getByTestId('penalty-shooter-number'), '7');
+    await user.click(within(dialog).getByTestId('penalty-shot-scored'));
+    await waitFor(() => { expect(zustand()?.shootoutKicks).toHaveLength(1); });
+    await waitFor(() => { expect(within(dialog).getByTestId('penalty-shot-scored')).toBeEnabled(); });
+    await user.click(within(dialog).getByTestId('penalty-shot-missed'));
+    await waitFor(() => { expect(zustand()?.shootoutKicks).toHaveLength(2); });
+    expect(zustand()?.shootoutKicks.map((k) => k.shooterNumber)).toEqual([7, undefined]);
+    await waitFor(() => { expect(within(dialog).getAllByTestId('penalty-log-eintrag').map((e) => e.textContent)).toEqual(['Treffer Heim, #7', 'Fehlschuss Gast']); });
+    expect(within(dialog).getByText('Heim', { selector: 'strong' })).toBeInTheDocument();
   });
 
   it('@SL-103 „Letzten Schuss korrigieren“ im Dialog nimmt den letzten Schuss in der Engine zurück', async () => {

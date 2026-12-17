@@ -649,7 +649,23 @@
   },
   "strafstoss": {
     "erfassen": "Record shots",
-    "entschieden": "The winner is decided – finish the shootout"
+    "entschieden": "The winner is decided – finish the shootout",
+    "runde": "Round",
+    "tor": "GOAL",
+    "daneben": "MISS",
+    "gewinnt": "{{team}} wins the {{term}}!",
+    "schiesst": "Round {{runde}}: <strong>{{team}}</strong> to shoot",
+    "korrigieren": "Correct last shot",
+    "abbrechen": "Cancel",
+    "beenden": "Finish {{term}}",
+    "nummer": "Shooter number",
+    "nummerOptional": "optional",
+    "eintrag": {
+      "treffer": "Goal {{team}}",
+      "trefferNr": "Goal {{team}}, #{{nummer}}",
+      "fehlschuss": "Miss {{team}}",
+      "fehlschussNr": "Miss {{team}}, #{{nummer}}"
+    }
   },
   "tasten": {
     "titel": "Keyboard shortcuts",

@@ -104,7 +104,7 @@ describe('@OB-009 [App] ManagementTab reicht die K.-o.-Entscheidung ans Cockpit 
   it('@SL-103 ein Schuss im Strafstoßschießen erreicht die Engine (Heim = erste Seite, Treffer)', () => {
     zeige();
     fireEvent.click(screen.getByTestId('schuss-heim'));
-    expect(handler.handleRecordShot).toHaveBeenCalledWith('hf1', HOME.id, true);
+    expect(handler.handleRecordShot).toHaveBeenCalledWith('hf1', HOME.id, true, undefined);
   });
 
   it('@SL-104 „Strafstoßschießen beenden“ erreicht die Engine (SHOOTOUT_END), das Spiel bleibt nicht in der Entscheidung hängen', () => {

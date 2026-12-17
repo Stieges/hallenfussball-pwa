@@ -15,7 +15,7 @@ export function strafstossFlaecheFuer({ props, match, shootout, kannSteuern, onU
   return (
     <StrafstossFlaeche
       match={match} shootout={shootout} kannSteuern={kannSteuern} onUndoShot={onUndo}
-      onShot={(team, scored) => { props.onRecordPenaltyShot?.(match.id, team, scored); }}
+      onShot={(team, scored, schuetze) => props.onRecordPenaltyShot?.(match.id, team, scored, schuetze)}
       onFinish={(heim, gast) => { props.onRecordPenaltyResult?.(match.id, heim, gast); }}
     />
   );

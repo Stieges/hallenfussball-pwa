@@ -125,17 +125,17 @@ describe('@SL-104 @OB-055 B-43b2-F – Strafstoßschießen im Live-Cockpit füll
     for (const b of footer.querySelectorAll('button')) {
       expect(b.style.minHeight).toBe('var(--touch-target-minimum)');
     }
-    for (const name of ['TOR', 'DANEBEN']) {
-      expect(screen.getByRole('button', { name: new RegExp(name) }).style.minHeight).toBe('var(--touch-target-primary)');
+    for (const id of ['penalty-shot-scored', 'penalty-shot-missed']) { // TOR / DANEBEN (Texte kommen aus i18n)
+      expect(screen.getByTestId(id).style.minHeight).toBe('var(--touch-target-primary)');
     }
     // Entscheidung herbeiführen: Heim trifft immer, Gast verschießt immer -> nach wenigen Runden entschieden.
-    for (let i = 0; i < 10 && screen.queryByRole('button', { name: /TOR/ }); i += 1) {
-      await user.click(screen.getByRole('button', { name: /TOR/ }));
-      if (!screen.queryByRole('button', { name: /DANEBEN/ })) {break;}
-      await user.click(screen.getByRole('button', { name: /DANEBEN/ }));
+    for (let i = 0; i < 10 && screen.queryByTestId('penalty-shot-scored'); i += 1) {
+      await user.click(screen.getByTestId('penalty-shot-scored'));
+      if (!screen.queryByTestId('penalty-shot-missed')) {break;}
+      await user.click(screen.getByTestId('penalty-shot-missed'));
     }
-    const finish = Array.from(footer.querySelectorAll('button')).find((b) => /beenden/i.test(b.textContent ?? ''));
-    expect(finish, '„beenden“ nach entschiedenem Schießen').toBeDefined();
+    const finish = footer.querySelector<HTMLElement>('[data-testid="penalty-finish"]');
+    expect(finish, '„beenden“ nach entschiedenem Schießen').not.toBeNull();
     expect(finish!.style.minHeight).toBe('var(--touch-target-primary)');
   });
 });

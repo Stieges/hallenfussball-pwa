@@ -223,8 +223,8 @@ export function useEngineCommandWiring(
   );
 
   const handleRecordShot = useCallback(
-    (matchId: string, teamId: string, scored: boolean) =>
-      runSimpleCommand(matchId, (cmd, ctx) => cmd.recordShot(matchId, ctx, actor, teamId.toLowerCase(), scored)),
+    (matchId: string, teamId: string, scored: boolean, shooterNumber?: number) =>
+      runSimpleCommand(matchId, (cmd, ctx) => cmd.recordShot(matchId, ctx, actor, teamId.toLowerCase(), scored, shooterNumber)),
     [runSimpleCommand, actor],
   );
 

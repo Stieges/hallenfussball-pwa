@@ -236,7 +236,8 @@ export const ManagementTab: React.FC<ManagementTabProps> = ({
             // A-08c (@FU-071): Undo, Direkteintrag, Zeit, Wiedereröffnen und Ereignis-Bearbeiten/-Löschen haben keinen Engine-Weg (nicht übergeben)
             // @OB-009 (C-KO-ENTSCHEIDUNG-HAENGT): Wahl der Entscheidung, Schüsse und Ende des Strafstoßschießens laufen über die Engine
             onChooseTiebreak={(matchId, wahl) => { void handleChooseTiebreak(matchId, wahl); }}
-            onRecordPenaltyShot={(matchId, team, scored) => { void handleRecordShot(matchId, team === 'home' ? currentMatch.homeTeam.id : currentMatch.awayTeam.id, scored); }}
+            onRecordPenaltyShot={(matchId, team, scored, schuetze) => handleRecordShot(matchId, team === 'home' ? currentMatch.homeTeam.id : currentMatch.awayTeam.id, scored, schuetze)}
+            // Die Zahlen des Dialogs gelten nicht: die Engine rechnet das Ergebnis selbst aus den Schüssen (nie die Zahlen des Dialogs als Ergebnis schreiben)
             onRecordPenaltyResult={(matchId) => { void handleEndShootout(matchId); }}
             onLoadNextMatch={ladeNaechstes}
             // Event tracking callbacks

@@ -3,7 +3,7 @@
  * (Dialog `PenaltyShootoutDialog`), der Stand kommt aus der Engine-Ansicht (`useEnginePhase`, hier gemockt), das Ende geht als Ergebnis raus.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { initRealDeI18n } from '../../../test/realDeI18n';
 import { LiveCockpit } from '../LiveCockpit';
@@ -31,16 +31,19 @@ vi.mock('../hooks/useEnginePhase', () => ({ useEnginePhase: () => aktuelleView }
 const NORD = 'fc-nord';
 const OST = 'sv-sued';
 
-function strafstoss(results: Record<string, boolean[]>, winner: string | null = null): PhaseView {
+function strafstoss(results: Record<string, boolean[]>, winner: string | null = null, nummern: Record<string, (number | undefined)[]> = {}): PhaseView {
   const kicks = { [NORD]: results[NORD].length, [OST]: results[OST].length };
   const goals = { [NORD]: results[NORD].filter(Boolean).length, [OST]: results[OST].filter(Boolean).length };
   const nextTeam = winner !== null ? null : kicks[NORD] <= kicks[OST] ? NORD : OST;
-  return makePhaseView({ status: 'shootout', phase: 'shootout', shootout: { kicks, goals, results, winner, nextTeam } });
+  const entries = Array.from({ length: Math.max(results[NORD].length, results[OST].length) }, (_, i) => [NORD, OST].flatMap((team) => (i < results[team].length
+    ? [{ teamId: team, scored: results[team][i], ...(nummern[team]?.[i] !== undefined ? { shooterNumber: nummern[team][i] } : {}) }] : [])))
+    .flat(); // Reihenfolge der Abgabe: abwechselnd Nord, Ost
+  return makePhaseView({ status: 'shootout', phase: 'shootout', shootout: { kicks, goals, results, entries, shooters: 3, winner, nextTeam } });
 }
 
 function zeige(view: PhaseView, handler: Record<string, unknown> = {}) {
   aktuelleView = view;
-  const props = makeProps(makeLiveMatch({ status: 'PAUSED', homeScore: 1, awayScore: 1 }), {
+  const props = makeProps(makeLiveMatch({ status: 'PAUSED', homeScore: 1, awayScore: 1, awayTeam: { id: OST, name: 'SC Ost' } }), {
     onRecordPenaltyShot: vi.fn(), onRecordPenaltyResult: vi.fn(), ...handler,
   });
   render(<LiveCockpit {...props} />);
@@ -55,16 +58,16 @@ describe('@SL-103 [App] Strafstoßschießen im Cockpit: jeder Schuss wird erfass
     expect(screen.getByTestId('penalty-shootout-dialog')).toBeInTheDocument();
     expect(screen.getByText('FC Nord', { selector: 'strong' })).toBeInTheDocument();
     await userEvent.click(screen.getByTestId('penalty-shot-scored'));
-    expect(props.onRecordPenaltyShot).toHaveBeenCalledWith('match-11', 'home', true);
+    expect(props.onRecordPenaltyShot).toHaveBeenCalledWith('match-11', 'home', true, undefined);
   });
 
-  it('@SL-103 nach „Treffer FC Nord“ zeigt das Cockpit 1:0 und SV Süd als nächstes Team; „Fehlschuss“ geht als Schuss von SV Süd raus', async () => {
+  it('@SL-103 nach „Treffer FC Nord“ zeigt das Cockpit 1:0 und SC Ost als nächstes Team; „Fehlschuss“ geht als Schuss von SC Ost raus', async () => {
     const props = zeige(strafstoss({ [NORD]: [true], [OST]: [] }));
     expect(screen.getByTestId('penalty-score-home')).toHaveTextContent('1');
     expect(screen.getByTestId('penalty-score-away')).toHaveTextContent('0');
-    expect(screen.getByText('SV Süd', { selector: 'strong' })).toBeInTheDocument();
+    expect(screen.getByText('SC Ost', { selector: 'strong' })).toBeInTheDocument();
     await userEvent.click(screen.getByTestId('penalty-shot-missed'));
-    expect(props.onRecordPenaltyShot).toHaveBeenCalledWith('match-11', 'away', false);
+    expect(props.onRecordPenaltyShot).toHaveBeenCalledWith('match-11', 'away', false, undefined);
   });
 
   it('@SL-103 Der Stand im Dialog ist der Stand der Engine: ein Schuss, den die Engine nicht angenommen hat, steht nicht in der Tabelle', async () => {
@@ -123,5 +126,98 @@ describe('@OB-009 @SL-053 [App] Bei offener Entscheidung steht kein Banner ohne 
     aktuelleView = makePhaseView({ status: 'decision_pending', tiebreakMode: null });
     render(<LiveCockpit {...makeProps(makeLiveMatch({ status: 'PAUSED', homeScore: 1, awayScore: 1, awaitingTiebreakerChoice: true }), { onStartPenaltyShootout: vi.fn() })} />);
     expect(screen.getByTestId('tiebreaker-banner')).toBeInTheDocument();
+  });
+});
+
+describe('@SL-103 [App] Schützennummer, Eintragsliste und nächstes Team', () => {
+  it('@SL-103 „Treffer“ mit der Nummer 7 geht mit der Nummer raus; ohne Nummer geht der Schuss ohne Nummer raus', async () => {
+    const props = zeige(strafstoss({ [NORD]: [], [OST]: [] }));
+    await userEvent.type(screen.getByTestId('penalty-shooter-number'), '7');
+    await userEvent.click(screen.getByTestId('penalty-shot-scored'));
+    expect(props.onRecordPenaltyShot).toHaveBeenLastCalledWith('match-11', 'home', true, 7);
+    expect(screen.getByTestId('penalty-shooter-number')).toHaveValue('');
+    await userEvent.click(screen.getByTestId('penalty-shot-missed'));
+    expect(props.onRecordPenaltyShot).toHaveBeenLastCalledWith('match-11', 'home', false, undefined);
+  });
+
+  it('@SL-103 nach „Treffer FC Nord #7“ und „Fehlschuss SC Ost“: Stand 1:0, die Liste zeigt „Treffer FC Nord, #7“ und „Fehlschuss SC Ost“, FC Nord ist wieder am Schuss', () => {
+    zeige(strafstoss({ [NORD]: [true], [OST]: [false] }, null, { [NORD]: [7] }));
+    expect(screen.getByTestId('penalty-score-home')).toHaveTextContent('1');
+    expect(screen.getByTestId('penalty-score-away')).toHaveTextContent('0');
+    const eintraege = screen.getAllByTestId('penalty-log-eintrag').map((e) => e.textContent);
+    expect(eintraege).toEqual(['Treffer FC Nord, #7', 'Fehlschuss SC Ost']);
+    expect(screen.getByText('FC Nord', { selector: 'strong' })).toBeInTheDocument();
+  });
+
+  it('@SL-103 Gegenbeispiel: ohne Schüsse gibt es keine Eintragsliste', () => {
+    zeige(strafstoss({ [NORD]: [], [OST]: [] }));
+    expect(screen.queryByTestId('penalty-log')).toBeNull();
+  });
+
+  it('@SL-103 Die Tabelle hat so viele Runden wie die Spielregel Schützen nennt (3), nicht fest 5', () => {
+    zeige(strafstoss({ [NORD]: [true], [OST]: [] }));
+    expect(screen.getByTestId('penalty-shot-3-home')).toBeInTheDocument();
+    expect(screen.queryByTestId('penalty-shot-4-home')).toBeNull();
+  });
+
+  it('@SL-103 „Letzten Schuss korrigieren“ steht nur da, wenn es einen Schuss gibt und ein Rückgängig-Weg besteht', () => {
+    zeige(strafstoss({ [NORD]: [true], [OST]: [] }));
+    expect(screen.queryByTestId('penalty-undo')).toBeNull();
+  });
+});
+
+describe('@SL-103 [App] Ein Doppeltipp ergibt genau einen Schuss', () => {
+  it('@SL-103 zwei schnelle Tipps auf „Treffer“ schicken einen Schuss; solange er unterwegs ist, sind die Tasten gesperrt; danach geht der nächste', async () => {
+    let fertig: () => void = () => undefined;
+    const unterwegs = new Promise<void>((resolve) => { fertig = resolve; });
+    const props = zeige(strafstoss({ [NORD]: [], [OST]: [] }), { onRecordPenaltyShot: vi.fn(() => unterwegs) });
+    const treffer = screen.getByTestId('penalty-shot-scored');
+    await userEvent.dblClick(treffer);
+    expect(props.onRecordPenaltyShot).toHaveBeenCalledTimes(1);
+    expect(treffer).toBeDisabled();
+    expect(screen.getByTestId('penalty-shot-missed')).toBeDisabled();
+    fertig();
+    await waitFor(() => { expect(screen.getByTestId('penalty-shot-scored')).toBeEnabled(); });
+    await userEvent.click(screen.getByTestId('penalty-shot-scored'));
+    expect(props.onRecordPenaltyShot).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('@SL-104 [App] Steht der Sieger fest, endet das Strafstoßschießen von selbst (Präzisierung 18.10.)', () => {
+  const vorher = strafstoss({ [NORD]: [true, true, true], [OST]: [false, false] });
+  const nachher = strafstoss({ [NORD]: [true, true, true], [OST]: [false, false] }, NORD);
+
+  function zeigeWechsel(schliesseDialog: boolean) {
+    aktuelleView = vorher;
+    const props = makeProps(makeLiveMatch({ status: 'PAUSED', homeScore: 1, awayScore: 1, awayTeam: { id: OST, name: 'SC Ost' } }), { onRecordPenaltyShot: vi.fn(), onRecordPenaltyResult: vi.fn() });
+    const { rerender } = render(<LiveCockpit {...props} />);
+    return { props, rerender, schliesseDialog };
+  }
+
+  it('@SL-104 der angenommene Schuss entscheidet: das Gerät sendet das Ende selbst, einmal – auch bei geschlossenem Dialog', async () => {
+    const { props, rerender } = zeigeWechsel(true);
+    await userEvent.click(screen.getByTestId('penalty-cancel'));
+    await userEvent.click(screen.getByTestId('penalty-open'));
+    await userEvent.click(screen.getByTestId('penalty-shot-missed'));
+    await userEvent.click(screen.getByTestId('penalty-cancel'));
+    aktuelleView = nachher;
+    rerender(<LiveCockpit {...props} />);
+    rerender(<LiveCockpit {...props} />);
+    expect(props.onRecordPenaltyResult).toHaveBeenCalledTimes(1);
+    expect(props.onRecordPenaltyResult).toHaveBeenCalledWith('match-11', 0, 0);
+  });
+
+  it('@SL-104 Gegenbeispiel: Sieger steht schon beim Öffnen (Neuladen) – das Cockpit sendet nichts von selbst, der Knopf „beenden“ bleibt', () => {
+    aktuelleView = nachher;
+    const props = zeige(nachher);
+    expect(props.onRecordPenaltyResult).not.toHaveBeenCalled();
+    expect(screen.getByTestId('penalty-finish')).toBeInTheDocument();
+  });
+
+  it('@SL-104 Gegenbeispiel: den entscheidenden Schuss hat ein anderes Gerät gesendet – dieses Gerät sendet kein zweites Ende', () => {
+    const { props, rerender } = zeigeWechsel(false);
+    aktuelleView = nachher;
+    rerender(<LiveCockpit {...props} />);
+    expect(props.onRecordPenaltyResult).not.toHaveBeenCalled();
   });
 });

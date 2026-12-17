@@ -12,21 +12,20 @@
  */
 
 import { useState, useMemo, useCallback, type CSSProperties } from 'react';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import { cssVars } from '../../../../design-tokens';
 import { DialogSurface } from '../../../ui/molecules/DialogSurface';
 import { useIsMobile } from '../../../../hooks/useIsMobile';
 import moduleStyles from '../../LiveCockpit.module.css';
+import { calculateScore, isShootoutDecided, getNextTeam, getCurrentRound, type PenaltyShot } from './penaltyShootoutLogic';
+import { PenaltyShotLog } from './PenaltyShotLog';
+import { PenaltyShooterNumber } from './PenaltyShooterNumber';
 
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
 
-export interface PenaltyShot {
-  round: number;
-  team: 'home' | 'away';
-  scored: boolean;
-}
+export type { PenaltyShot } from './penaltyShootoutLogic';
 
 interface PenaltyShootoutDialogProps {
   homeTeamName: string;
@@ -41,68 +40,19 @@ interface PenaltyShootoutDialogProps {
   entschieden?: boolean;
   /** „Letzten Schuss korrigieren“ im gesteuerten Betrieb: nimmt den letzten Schuss in der Engine zurück. */
   onUndoShot?: () => void;
-  /** Called when a shot is recorded */
-  onRecordShot: (team: 'home' | 'away', scored: boolean) => void;
+  /** Runden der Tabelle (Schützen je Team laut Spielregel); ohne Angabe 5. */
+  rounds?: number;
+  /** Ein Schuss ist unterwegs: die Schusstasten sind gesperrt (kein Doppeltipp). */
+  busy?: boolean;
+  /** Eintragsliste („Treffer FC Nord, #7“), fertig beschriftet. */
+  eintraege?: string[];
+  /** Called when a shot is recorded (Schützennummer optional) */
+  onRecordShot: (team: 'home' | 'away', scored: boolean, shooterNumber?: number) => void;
   /** Called when shootout is finished */
   onFinish: (homeScore: number, awayScore: number) => void;
   /** Cancel/close handler */
   onCancel: () => void;
 }
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-const calculateScore = (shots: PenaltyShot[], team: 'home' | 'away'): number => {
-  return shots.filter(s => s.team === team && s.scored).length;
-};
-
-const isShootoutDecided = (shots: PenaltyShot[]): boolean => {
-  const homeScore = calculateScore(shots, 'home');
-  const awayScore = calculateScore(shots, 'away');
-  const homeShots = shots.filter(s => s.team === 'home').length;
-  const awayShots = shots.filter(s => s.team === 'away').length;
-
-  // Minimum 5 rounds each (if still tied, continue)
-  if (homeShots < 5 || awayShots < 5) {
-    // Check if one team can't catch up
-    const remainingHome = 5 - homeShots;
-    const remainingAway = 5 - awayShots;
-
-    // If team is behind and can't catch up even if they score all remaining
-    if (homeScore + remainingHome < awayScore && awayShots >= homeShots) {
-      return true;
-    }
-    if (awayScore + remainingAway < homeScore && homeShots >= awayShots) {
-      return true;
-    }
-    return false;
-  }
-
-  // After 5 rounds, sudden death - decided when scores differ after equal shots
-  if (homeShots === awayShots && homeScore !== awayScore) {
-    return true;
-  }
-
-  return false;
-};
-
-const getNextTeam = (shots: PenaltyShot[]): 'home' | 'away' => {
-  const homeShots = shots.filter(s => s.team === 'home').length;
-  const awayShots = shots.filter(s => s.team === 'away').length;
-
-  // Home shoots first, then alternate
-  if (homeShots <= awayShots) {
-    return 'home';
-  }
-  return 'away';
-};
-
-const getCurrentRound = (shots: PenaltyShot[]): number => {
-  const homeShots = shots.filter(s => s.team === 'home').length;
-  const awayShots = shots.filter(s => s.team === 'away').length;
-  return Math.max(1, Math.min(homeShots, awayShots) + 1);
-};
 
 // ---------------------------------------------------------------------------
 // Component
@@ -115,12 +65,17 @@ export const PenaltyShootoutDialog: React.FC<PenaltyShootoutDialogProps> = ({
   shots: gesteuerteShots,
   entschieden,
   onUndoShot,
+  rounds = 5,
+  busy = false,
+  eintraege,
   onRecordShot,
   onFinish,
   onCancel,
 }) => {
   const isMobile = useIsMobile();
   const { t } = useTranslation('sport');
+  const { t: tCockpit } = useTranslation('cockpit');
+  const [nummer, setNummer] = useState('');
   const penaltyShootoutTerm = t('events.penaltyShootout');
   const [eigeneShots, setShots] = useState<PenaltyShot[]>(initialShots);
   const shots = gesteuerteShots ?? eigeneShots;
@@ -143,9 +98,11 @@ export const PenaltyShootoutDialog: React.FC<PenaltyShootoutDialogProps> = ({
   const handleShot = (scored: boolean) => {
     const round = currentRound;
     const team = nextTeam;
+    const schuetze = /^\d+$/.test(nummer.trim()) ? Number(nummer.trim()) : undefined;
 
     if (gesteuerteShots === undefined) { setShots(prev => [...prev, { round, team, scored }]); }
-    onRecordShot(team, scored);
+    setNummer('');
+    onRecordShot(team, scored, schuetze);
   };
 
   const handleUndo = () => {
@@ -396,45 +353,51 @@ export const PenaltyShootoutDialog: React.FC<PenaltyShootoutDialogProps> = ({
         <div style={roundsContainerStyle}>
           {/* Header */}
           <div style={{ ...roundRowStyle, background: 'transparent' }}>
-            <span style={{ ...roundLabelStyle, fontWeight: cssVars.fontWeights.semibold }}>Runde</span>
+            <span style={{ ...roundLabelStyle, fontWeight: cssVars.fontWeights.semibold }}>{tCockpit('strafstoss.runde')}</span>
             <span style={{ ...roundLabelStyle, fontWeight: cssVars.fontWeights.semibold }}>{homeTeamName}</span>
             <span style={{ ...roundLabelStyle, fontWeight: cssVars.fontWeights.semibold }}>{awayTeamName}</span>
           </div>
 
           {/* Rounds 1-5 (or more for sudden death) */}
-          {Array.from({ length: Math.max(5, currentRound) }, (_, i) => i + 1).map(renderRound)}
+          {Array.from({ length: Math.max(rounds, currentRound) }, (_, i) => i + 1).map(renderRound)}
         </div>
+
+        {eintraege && eintraege.length > 0 && <PenaltyShotLog eintraege={eintraege} testId="penalty-log" />}
 
         {/* Current Turn Prompt or Decision */}
         {isDecided ? (
           <div style={{ ...promptStyle, background: cssVars.colors.primaryLight, color: cssVars.colors.primary }}>
-            ✓ {homeScore > awayScore ? homeTeamName : awayTeamName} gewinnt das {penaltyShootoutTerm}!
+            ✓ {tCockpit('strafstoss.gewinnt', { team: homeScore > awayScore ? homeTeamName : awayTeamName, term: penaltyShootoutTerm })}
           </div>
         ) : (
           <>
             <div style={promptStyle}>
-              Runde {currentRound}: <strong>{nextTeamName}</strong> schießt
+              <Trans ns="cockpit" i18nKey="strafstoss.schiesst" values={{ runde: currentRound, team: nextTeamName }} components={{ strong: <strong /> }} />
             </div>
+
+            <PenaltyShooterNumber value={nummer} onChange={setNummer} />
 
             {/* Shot Buttons */}
             <div style={actionsStyle}>
               <button
                 style={actionButtonStyle('goal')}
                 onClick={() => handleShot(true)}
+                disabled={busy}
                 type="button"
                 data-testid="penalty-shot-scored"
               >
                 <span>⚽</span>
-                <span>TOR</span>
+                <span>{tCockpit('strafstoss.tor')}</span>
               </button>
               <button
                 style={actionButtonStyle('miss')}
                 onClick={() => handleShot(false)}
+                disabled={busy}
                 type="button"
                 data-testid="penalty-shot-missed"
               >
                 <span>✖</span>
-                <span>DANEBEN</span>
+                <span>{tCockpit('strafstoss.daneben')}</span>
               </button>
             </div>
           </>
@@ -443,14 +406,14 @@ export const PenaltyShootoutDialog: React.FC<PenaltyShootoutDialogProps> = ({
 
       {/* Footer */}
       <footer style={footerStyle}>
-        {shots.length > 0 && (!isDecided || gesteuerteShots !== undefined) && (
+        {shots.length > 0 && (!isDecided || gesteuerteShots !== undefined) && (gesteuerteShots === undefined || onUndoShot !== undefined) && (
           <button
             style={footerButtonStyle('ghost')}
             onClick={handleUndo}
             type="button"
             data-testid="penalty-undo"
           >
-            ↶ Letzten Schuss korrigieren
+            ↶ {tCockpit('strafstoss.korrigieren')}
           </button>
         )}
 
@@ -460,7 +423,7 @@ export const PenaltyShootoutDialog: React.FC<PenaltyShootoutDialogProps> = ({
           type="button"
           data-testid="penalty-cancel"
         >
-          Abbrechen
+          {tCockpit('strafstoss.abbrechen')}
         </button>
 
         {isDecided && (
@@ -470,7 +433,7 @@ export const PenaltyShootoutDialog: React.FC<PenaltyShootoutDialogProps> = ({
             type="button"
             data-testid="penalty-finish"
           >
-            ✓ {penaltyShootoutTerm} beenden
+            ✓ {tCockpit('strafstoss.beenden', { term: penaltyShootoutTerm })}
           </button>
         )}
       </footer>
