@@ -35,6 +35,23 @@ const breite = (px: number): void => { Object.defineProperty(window, 'innerWidth
 const nummer = (n: string) => within(screen.getByTestId('number-picker')).getByRole('button', { name: n });
 const retractCount = (): number => eintraegeImLog().filter((e) => e.type === 'RETRACT').length;
 
+/** MediaQueryList-Attrappe „mit Maus“: das Cockpit liest nur `matches` und hört auf `change` (useFeinerZeiger).
+ * addListener/removeListener verlangt lib.dom als Teil der Schnittstelle; gerufen werden sie nie. */
+class MausMediaQueryList implements MediaQueryList {
+  readonly matches: boolean;
+  readonly media: string;
+  onchange = null;
+  addEventListener = vi.fn();
+  removeEventListener = vi.fn();
+  addListener = vi.fn();
+  removeListener = vi.fn();
+  dispatchEvent = vi.fn();
+  constructor(q: string) {
+    this.media = q;
+    this.matches = q.includes('hover: hover');
+  }
+}
+
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   zu(0);
@@ -86,7 +103,7 @@ describe('Daumenleiste am Handy: fünf Plätze (Entscheidung A2)', () => {
 
   it('@SL-188 mit Maus oder Trackpad steht der Hinweis „Leertaste“ auf dem Knopf, ohne Maus (Tablet quer) nicht', async () => {
     const alt = window.matchMedia;
-    window.matchMedia = ((q: string) => ({ matches: q.includes('hover: hover'), media: q, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn(), onchange: null, dispatchEvent: vi.fn() }));
+    window.matchMedia = (q: string) => new MausMediaQueryList(q);
     try {
       const user = userEvent.setup();
       render(<Harness />); await starte(user);

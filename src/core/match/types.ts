@@ -133,7 +133,7 @@ export const MatchContextSchema = z
     teamBId: z.string().min(1),
   })
   .refine((ctx) => ctx.teamAId !== ctx.teamBId, {
-    message: 'teamAId und teamBId müssen unterschiedlich sein',
+    error: 'teamAId und teamBId müssen unterschiedlich sein',
     path: ['teamBId'],
   });
 export type MatchContext = z.infer<typeof MatchContextSchema>;

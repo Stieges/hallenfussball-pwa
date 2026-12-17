@@ -32,8 +32,24 @@ const breite = (px: number): void => { Object.defineProperty(window, 'innerWidth
 const zustand = (): string => screen.getByTestId('scoreboard-state').textContent ?? '';
 const retractAnzahl = (): number => eintraegeImLog().filter((e) => e.type === 'RETRACT').length;
 const fouls = (): number => wirksameImLog().filter((e) => e.type === 'FOUL').length;
+/** MediaQueryList-Attrappe „mit Maus“: das Cockpit liest nur `matches` und hört auf `change` (useFeinerZeiger).
+ * addListener/removeListener verlangt lib.dom als Teil der Schnittstelle; gerufen werden sie nie. */
+class MausMediaQueryList implements MediaQueryList {
+  readonly matches: boolean;
+  readonly media: string;
+  onchange = null;
+  addEventListener = vi.fn();
+  removeEventListener = vi.fn();
+  addListener = vi.fn();
+  removeListener = vi.fn();
+  dispatchEvent = vi.fn();
+  constructor(q: string) {
+    this.media = q;
+    this.matches = q.includes('hover: hover');
+  }
+}
 const mitMaus = (): void => {
-  window.matchMedia = ((q: string) => ({ matches: q.includes('hover: hover'), media: q, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn(), onchange: null, dispatchEvent: vi.fn() }));
+  window.matchMedia = (q: string) => new MausMediaQueryList(q);
 };
 const matchMediaAlt = window.matchMedia;
 

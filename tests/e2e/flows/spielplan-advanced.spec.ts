@@ -124,7 +124,7 @@ async function navigateToSpielplan(page: Page) {
 
   for (const selector of spielplanSelectors) {
     const element = page.locator(selector).first();
-    const isVisible = await element.isVisible({ timeout: 1000 }).catch(() => false);
+    const isVisible = await element.isVisible().catch(() => false);
 
     if (isVisible) {
       await element.click({ force: true });
@@ -135,7 +135,7 @@ async function navigateToSpielplan(page: Page) {
 
   // Fallback: If nothing found, try clicking on any element with "Spielplan" text
   const textElement = page.getByText('Spielplan', { exact: true }).first();
-  if (await textElement.isVisible({ timeout: 2000 }).catch(() => false)) {
+  if (await textElement.isVisible().catch(() => false)) {
     await textElement.click({ force: true });
   }
   await page.waitForTimeout(500);
@@ -185,7 +185,7 @@ test.describe('Spielwechsel-Logik', () => {
     // Find a scheduled match circle (VS text indicates scheduled)
     const scheduledCircle = page.locator('[data-match-status="scheduled"]').first();
 
-    if (await scheduledCircle.isVisible({ timeout: 3000 })) {
+    if (await scheduledCircle.isVisible()) {
       await scheduledCircle.click();
       await page.waitForTimeout(300);
 
@@ -205,11 +205,11 @@ test.describe('Spielwechsel-Logik', () => {
         });
 
         // Check if the dialog appeared (desktop/tablet) and confirm it
-        if (await runningMatchDialog.isVisible({ timeout: 2000 }).catch(() => false)) {
+        if (await runningMatchDialog.isVisible().catch(() => false)) {
           const endMatchBtn = page.locator('button').filter({
             hasText: /Spiel beenden|wechseln/i
           });
-          if (await endMatchBtn.isVisible({ timeout: 1000 }).catch(() => false)) {
+          if (await endMatchBtn.isVisible().catch(() => false)) {
             await endMatchBtn.click();
           }
         }
@@ -249,7 +249,7 @@ test.describe('Spielwechsel-Logik', () => {
     // WHEN - Click on scheduled match circle
     const scheduledCircle = page.locator('[data-match-status="scheduled"]').first();
 
-    if (await scheduledCircle.isVisible({ timeout: 3000 })) {
+    if (await scheduledCircle.isVisible()) {
       await scheduledCircle.click();
       await page.waitForTimeout(300);
 
@@ -314,7 +314,7 @@ test.describe('Offline & Persistence', () => {
 
       // Try to enter a score in the sheet
       const homeField = page.getByTestId('result-sheet-score-home');
-      if (await homeField.isVisible({ timeout: 2000 })) {
+      if (await homeField.isVisible()) {
         await homeField.fill('1');
         await page.getByTestId('result-sheet-score-away').fill('0');
 
@@ -367,7 +367,7 @@ test.describe('Offline & Persistence', () => {
     if (!urlAfter.includes('/live') && !urlAfter.includes('/cockpit')) {
       // Re-navigate to tournament first if we're back at list
       const tournamentLink = page.getByText('Spielplan Advanced Test');
-      if (await tournamentLink.isVisible({ timeout: 2000 }).catch(() => false)) {
+      if (await tournamentLink.isVisible().catch(() => false)) {
         await tournamentLink.click();
         await page.waitForLoadState('networkidle');
       }
@@ -567,7 +567,7 @@ test.describe('Panel schließen', () => {
     // Verify expand is open (look for any expand indicator)
     const expandVisible = await page.locator('[data-testid="result-sheet"], [data-testid="start-match-expand"], [data-testid="live-info-expand"]')
       .first()
-      .isVisible({ timeout: 2000 })
+      .isVisible()
       .catch(() => false);
 
     if (expandVisible) {
@@ -601,7 +601,7 @@ test.describe('Panel schließen', () => {
     // Click on finished match circle
     const finishedCircle = page.locator('[data-match-status="finished"]').first();
 
-    if (await finishedCircle.isVisible({ timeout: 3000 })) {
+    if (await finishedCircle.isVisible()) {
       await finishedCircle.click();
       await page.waitForTimeout(500);
 
@@ -609,7 +609,7 @@ test.describe('Panel schließen', () => {
       const summaryDialog = page.getByTestId('match-summary-dialog');
       const backdrop = page.getByTestId('match-summary-backdrop');
 
-      if (await summaryDialog.isVisible({ timeout: 2000 })) {
+      if (await summaryDialog.isVisible()) {
         // WHEN - Click on backdrop
         await backdrop.click({ position: { x: 10, y: 10 } }); // Click top-left corner (outside dialog)
         await page.waitForTimeout(300);
@@ -665,13 +665,13 @@ test.describe('LiveInfoExpand', () => {
     // WHEN - Click on running match circle
     const runningCircle = page.locator('[data-match-status="running"]').first();
 
-    if (await runningCircle.isVisible({ timeout: 3000 })) {
+    if (await runningCircle.isVisible()) {
       await runningCircle.click();
       await page.waitForTimeout(500);
 
       // THEN - Some expand should be visible (LiveInfoExpand on mobile, might differ on desktop)
       const liveInfoExpand = page.getByTestId('live-info-expand');
-      const isLiveExpandVisible = await liveInfoExpand.isVisible({ timeout: 2000 }).catch(() => false);
+      const isLiveExpandVisible = await liveInfoExpand.isVisible().catch(() => false);
 
       if (isLiveExpandVisible) {
         // Should show LIVE badge
@@ -681,7 +681,7 @@ test.describe('LiveInfoExpand', () => {
       } else if (!isMobileOrTabletPortrait) {
         // On desktop, just verify the match is indicated as running somewhere
         // and clicking it shows some interaction (could be different UI)
-        const hasAnyExpand = await page.locator('[data-testid*="expand"]').first().isVisible({ timeout: 1000 }).catch(() => false);
+        const hasAnyExpand = await page.locator('[data-testid*="expand"]').first().isVisible().catch(() => false);
         // Test passes if we can see ANY expand or if the running indicator is shown
         expect(hasAnyExpand || await runningCircle.isVisible()).toBeTruthy();
       }
@@ -701,13 +701,13 @@ test.describe('LiveInfoExpand', () => {
     // Click on running match circle
     const runningCircle = page.locator('[data-match-status="running"]').first();
 
-    if (await runningCircle.isVisible({ timeout: 3000 })) {
+    if (await runningCircle.isVisible()) {
       await runningCircle.click();
       await page.waitForTimeout(500);
 
       // WHEN - Click "Zum Cockpit" button
       const cockpitBtn = page.getByTestId('goto-cockpit-btn');
-      const isCockpitBtnVisible = await cockpitBtn.isVisible({ timeout: 2000 }).catch(() => false);
+      const isCockpitBtnVisible = await cockpitBtn.isVisible().catch(() => false);
 
       if (isCockpitBtnVisible) {
         await cockpitBtn.click();
@@ -720,7 +720,7 @@ test.describe('LiveInfoExpand', () => {
         // On desktop, there might be a different navigation method
         // Navigate to Live tab directly instead
         const liveButton = page.locator('button[aria-label="Live"], a:has-text("Live"), button:has-text("Live")').first();
-        if (await liveButton.isVisible({ timeout: 2000 })) {
+        if (await liveButton.isVisible()) {
           await liveButton.click();
           await page.waitForTimeout(500);
           // Verify we're in cockpit
