@@ -88,18 +88,20 @@ export function MatchCockpitSettingsPanel({
 
       {!ohneTonwahl && <MatchSoundSection settings={settings} onChange={onChange} tournamentId={tournamentId} onTestSound={onTestSound} />}
 
-      {/* Feedback Section */}
-      <section style={styles.section}>
-        <h3 style={styles.sectionTitle}>{t('settings.feedback')}</h3>
+      {/* Feedback Section: die Vorbelegung des Turniers; im Cockpit gilt die Vibration je Gerät (@W2A-038) */}
+      {!ohneTonwahl && (
+        <section style={styles.section}>
+          <h3 style={styles.sectionTitle}>{t('settings.feedback')}</h3>
 
-        <SettingRow label={t('settings.vibration')} description={t('settings.vibrationDesc')}>
-          <ToggleSwitch
-            checked={settings.hapticEnabled}
-            onChange={(v) => updateSetting('hapticEnabled', v)}
-            label={t('settings.enableVibration')}
-          />
-        </SettingRow>
-      </section>
+          <SettingRow label={t('settings.vibration')} description={t('settings.vibrationDesc')}>
+            <ToggleSwitch
+              checked={settings.hapticEnabled}
+              onChange={(v) => updateSetting('hapticEnabled', v)}
+              label={t('settings.enableVibration')}
+            />
+          </SettingRow>
+        </section>
+      )}
     </fieldset>
   );
 }

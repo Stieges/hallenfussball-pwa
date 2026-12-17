@@ -73,6 +73,7 @@ export const LiveCockpit: React.FC<LiveCockpitProps> = (props) => {
   // Ton an/aus und Lautstärke gelten je Gerät (@HT-009); die Tonwahl bleibt Sache des Turniers, ohne Tonwahl kein Ton
   const geraetTon = useCockpitTon();
   const tonAn = geraetTon.an && cockpitSettings.soundId !== null;
+  const vibrationAn = cockpitSettings.hapticEnabled && geraetTon.vibration; // Vorbelegung des Turniers UND Gerät (@W2A-038)
   const sound = useMatchSound(cockpitSettings.soundId, geraetTon.lautstaerke, tonAn, tournamentId);
   const { isMobile, isTablet, width } = useBreakpoint();
   const layout = width >= breakpointValues.desktop ? 'breit' : 'daumen';
@@ -130,7 +131,7 @@ export const LiveCockpit: React.FC<LiveCockpitProps> = (props) => {
     turnier: props.leibchenTurnier, matchId: currentMatch?.id, zustand: phase.zustand, melde: notices.melde, kannSteuern, onUebernehmen: props.steuerung?.onUebernehmen,
   });
   const cmd = useCockpitCommands({
-    props, settings: cockpitSettings, tonAn, sound, flows, sides, melde: notices.melde, engineView, view,
+    props, settings: cockpitSettings, tonAn, vibrationAn, sound, flows, sides, melde: notices.melde, engineView, view,
   });
   // Tastenkürzel (@SL-153): nur am Laptop mit Steuerrecht und eingeschaltetem Schalter; `?` auch ohne Steuerrecht
   const [tastenAn] = useTastenkuerzelAn();

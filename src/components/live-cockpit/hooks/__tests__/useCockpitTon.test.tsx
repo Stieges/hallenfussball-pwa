@@ -41,7 +41,7 @@ describe('@HT-009 @SL-125 Ton je Gerät', () => {
     act(() => { result.current.setAn(false); result.current.setLautstaerke(30); });
     wechsleGeraet(neuerSpeicher()); // Claras Gerät
     const clara = renderHook(() => useCockpitTon());
-    expect(clara.result.current).toMatchObject({ an: true, lautstaerke: 100 });
+    expect(clara.result.current).toMatchObject({ an: true, lautstaerke: 100, vibration: true });
   });
 
   it('die Lautstärke gilt je Gerät, bleibt zwischen 0 und 100 und wird gerundet', () => {
@@ -69,10 +69,11 @@ describe('@HT-009 @SL-125 Ton je Gerät', () => {
   });
 
   it('der turnierweite Wert wird nicht gelesen: nur `cockpit:ton` zählt, Unlesbares fällt auf die Vorgabe', () => {
-    expect(liesCockpitTon(null)).toEqual({ an: true, lautstaerke: 100 });
-    expect(liesCockpitTon('kaputt')).toEqual({ an: true, lautstaerke: 100 });
-    expect(liesCockpitTon(JSON.stringify({ an: 'nein', lautstaerke: 500 }))).toEqual({ an: true, lautstaerke: 100 });
-    expect(liesCockpitTon(JSON.stringify({ an: false }))).toEqual({ an: false, lautstaerke: 100 });
+    expect(liesCockpitTon(null)).toEqual({ an: true, lautstaerke: 100, vibration: true });
+    expect(liesCockpitTon('kaputt')).toEqual({ an: true, lautstaerke: 100, vibration: true });
+    expect(liesCockpitTon(JSON.stringify({ an: 'nein', lautstaerke: 500 }))).toEqual({ an: true, lautstaerke: 100, vibration: true });
+    expect(liesCockpitTon(JSON.stringify({ an: false }))).toEqual({ an: false, lautstaerke: 100, vibration: true });
+    expect(liesCockpitTon(JSON.stringify({ an: true, vibration: false }))).toEqual({ an: true, lautstaerke: 100, vibration: false }); // alter Eintrag ohne Vibration: Vorgabe an
   });
 
   it('gesperrter Speicher (privates Fenster): nichts wirft, der Wert gilt bis zum Neuladen', () => {
@@ -84,7 +85,7 @@ describe('@HT-009 @SL-125 Ton je Gerät', () => {
   });
 
   it('K4 Speicher voll: ein alter Wert steht noch da, Schreiben wirft → „Ton aus“ wirkt trotzdem sofort', () => {
-    gerät.setItem(COCKPIT_TON_SCHLUESSEL, JSON.stringify({ an: true, lautstaerke: 100 }));
+    gerät.setItem(COCKPIT_TON_SCHLUESSEL, JSON.stringify({ an: true, lautstaerke: 100, vibration: true }));
     const { result } = renderHook(() => useCockpitTon());
     expect(result.current.an).toBe(true);
     vi.spyOn(gerät, 'setItem').mockImplementation(() => { throw new DOMException('voll', 'QuotaExceededError'); });
