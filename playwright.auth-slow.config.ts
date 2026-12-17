@@ -27,7 +27,7 @@ export default defineConfig({
     { name: 'laptop-1280x720', use: { viewport: { width: 1280, height: 720 } } },
   ],
   webServer: {
-    command: `npm run dev -- --port ${PORT} --strictPort`,
+    command: `npm run dev -- --port ${PORT} --strictPort --bypass-lock`,
     url: `http://localhost:${PORT}`,
     reuseExistingServer: false,
     timeout: 120_000,

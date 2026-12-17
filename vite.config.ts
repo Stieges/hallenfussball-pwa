@@ -147,17 +147,24 @@ export default defineConfig(({ mode }) => ({
     cssTarget: ['chrome109', 'edge109', 'firefox128', 'safari16.4', 'ios16.4'],
     sourcemap: true,
     chunkSizeWarningLimit: 600, // Erhöht von 500KB auf 600KB
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        // Vite 7+ / rolldown only accepts the function form of manualChunks.
-        manualChunks: (id) => {
-          if (id.includes('node_modules/react-dom') || id.includes('node_modules/react/')) {
-            return 'react-vendor';
-          }
-          if (id.includes('node_modules/jspdf')) {
-            return 'pdf-vendor';
-          }
-          return undefined;
+        // Vite 8 / Rolldown: `codeSplitting.groups` ersetzt das veraltete `manualChunks`
+        // (gleiche Funktion, gleiche Chunk-Namen).
+        codeSplitting: {
+          groups: [
+            {
+              name: (id) => {
+                if (id.includes('node_modules/react-dom') || id.includes('node_modules/react/')) {
+                  return 'react-vendor';
+                }
+                if (id.includes('node_modules/jspdf')) {
+                  return 'pdf-vendor';
+                }
+                return null;
+              },
+            },
+          ],
         },
       },
     },
