@@ -253,6 +253,14 @@ describe('Aufräumen (findRemovableImages)', () => {
     expect(findRemovableImages([img], stack, PROJECT)).toEqual([]);
   });
 
+  it('@LT-007 ein namenloses Playwright-Image mit dem gepinnten Digest bleibt, ein anderes namenloses wird weggeräumt', () => {
+    const gepinnt = image({ id: sha('a'), repository: 'mcr.microsoft.com/playwright', tag: '<none>', digest: 'sha256:aaaa' });
+    const fremd = image({ id: sha('b'), repository: 'mcr.microsoft.com/playwright', tag: '<none>', digest: 'sha256:bbbb' });
+    const ohneDigest = image({ id: sha('c'), repository: 'mcr.microsoft.com/playwright', tag: '<none>' });
+    const result = findRemovableImages([gepinnt, fremd, ohneDigest], stack, PROJECT, new Set(['sha256:aaaa']));
+    expect(result.map((r) => r.target)).toEqual([sha('b'), sha('c')]);
+  });
+
   it('@LT-010 Version ohne Container, die kein Dienst abgelöst hat, bleibt', () => {
     const rest = image({ id: sha('8'), repository: `${ECR}/rest`, tag: 'v0.9' });
     // Kein Container des Projekts nutzt ein anderes rest-Tag.

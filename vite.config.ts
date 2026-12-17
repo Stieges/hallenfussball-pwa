@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react'
 import { visualizer } from 'rollup-plugin-visualizer'
 import { VitePWA } from 'vite-plugin-pwa'
 import { sentryVitePlugin } from '@sentry/vite-plugin'
-import { legalCheckPlugin } from './scripts/vite/legalCheckPlugin'
+import { legalCheckPlugin } from './scripts/vite/legalCheckPlugin.ts'
 import tailwindcss from '@tailwindcss/vite'
 
 // Build identifier — short Vercel commit SHA in production, timestamp marker locally.
