@@ -147,9 +147,8 @@ describe('B4 Korrektur eines beendeten K.-o.-Spiels', () => {
   ])('@EK-015 Finale und Spiel um Platz 3 $stand', ({ status, hinweis }) => {
     // Server-Teil (Paarungen bleiben, Folgen-Hinweis je Spiel, Speichern trotzdem) deckt scripts/ko-weiterrueck-check.sh P-8 ab.
     // Hier der Dialog-Teil: „Dann warnt der Dialog vor dem Speichern, dass SG Mitte statt FC Nord ins Finale … käme und beide Spiele <Hinweis>“.
-    // WARTET auf eine Befund-Kennung (Vorschlag C-KORREKTUR-DIALOG-OHNE-FOLGENWARNUNG, Hauptsitzung trägt ein): dann `it.skip` → `it.fails` mit der Kennung im Titel.
-    // Rot-Beleg am 17.12. geführt: Der Dialog zeigt nur „bisher 2:1 – neu 2:3“, keine Warnung zu Finale und Spiel um Platz 3.
-    it.skip(`@EK-015 [App] Zeile „${status}“: Olli ändert Halbfinale 1 auf 2:3 → der Dialog warnt vor dem Speichern (Auswärtsteam statt Heimteam ins Finale, Heimteam statt Auswärtsteam ins Spiel um Platz 3) und kann trotzdem speichern`, async () => {
+    // Rot-Beleg: Der Dialog zeigt nur „bisher 2:1 – neu 2:3“, keine Warnung zu Finale und Spiel um Platz 3.
+    it.fails(`@EK-015 [App] Befund C-KORREKTUR-DIALOG-OHNE-FOLGENWARNUNG: Zeile „${status}“: Olli ändert Halbfinale 1 auf 2:3 → der Dialog warnt vor dem Speichern (Auswärtsteam statt Heimteam ins Finale, Heimteam statt Auswärtsteam ins Spiel um Platz 3) und kann trotzdem speichern`, async () => {
       const tournament = cup(status);
       const { hook, enter, answer } = await mitZweiEinsBeendet(h, tournament);
       const done = enter(HF1, 2, 3);

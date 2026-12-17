@@ -8,8 +8,7 @@ import { describe, expect, it } from 'vitest';
 import de from '../../../i18n/locales/de/tournament.json';
 
 describe('@EK-016 Folgen-Hinweis zu einem gespielten Folgespiel', () => {
-  // WARTET auf eine Befund-Kennung (Vorschlag C-FOLGEN-HINWEIS-OHNE-OBERFLAECHE, B2b hf-xos.14): dann `it.skip` → `it.fails` mit der Kennung im Titel.
-  it.skip('@EK-016 [Texte] der Folgen-Hinweis bietet „so belassen“ und „Finale annullieren und neu ansetzen“ an – nicht „das Finale mit einem anderen Team neu zu besetzen“ (B2b, hf-xos.14)', () => {
+  it.fails('@EK-016 [Texte] Befund C-FOLGEN-HINWEIS-OHNE-OBERFLAECHE: der Folgen-Hinweis bietet „so belassen“ und „Finale annullieren und neu ansetzen“ an – nicht „das Finale mit einem anderen Team neu zu besetzen“ (B2b, hf-xos.14)', () => {
     const text = JSON.stringify(de);
     expect(text).toMatch(/so belassen/);
     expect(text).toMatch(/annullieren und neu ansetzen/);
