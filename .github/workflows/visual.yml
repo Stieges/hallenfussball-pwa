@@ -91,7 +91,7 @@ jobs:
           IMAGE_VERSION="$(echo "$PLAYWRIGHT_CONTAINER_IMAGE" | sed -E 's#.*:v([0-9.]+)-[a-z]+(@.*)?$#\1#')"
           echo "Installiert (@playwright/test): $INSTALLED — Container-Image: $IMAGE_VERSION ($PLAYWRIGHT_CONTAINER_IMAGE)"
           if [ "$INSTALLED" != "$IMAGE_VERSION" ]; then
-            echo "::error::Container-Image ($PLAYWRIGHT_CONTAINER_IMAGE) passt NICHT zur installierten @playwright/test-Version ($INSTALLED). Nach einem Dependabot-Bump von @playwright/test im selben PR anheben (Tag UND Digest, Digest per `docker buildx imagetools inspect <Image>:<Tag>`): .github/workflows/ci.yml (matrix.container), .github/workflows/visual.yml (container.image), scripts/visual-in-container.sh, docs/TESTUMGEBUNG.md, Kommentar in playwright.config.ts. Alle Stellen listet `npx tsx scripts/check-playwright-pins.ts` mit Datei:Zeile." >&2
+            echo "::error::Container-Image ($PLAYWRIGHT_CONTAINER_IMAGE) passt NICHT zur installierten @playwright/test-Version ($INSTALLED). Nach einem Dependabot-Bump von @playwright/test im selben PR anheben (Tag UND Digest, Digest per docker buildx imagetools inspect auf Image und Tag): .github/workflows/ci.yml (matrix.container), .github/workflows/visual.yml (container.image), scripts/visual-in-container.sh, docs/TESTUMGEBUNG.md, Kommentar in playwright.config.ts. Alle Stellen listet `npx tsx scripts/check-playwright-pins.ts` mit Datei:Zeile." >&2
             exit 1
           fi
 
