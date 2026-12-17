@@ -686,11 +686,18 @@ export interface MatchCockpitSettings {
   finalPhaseMinutes: number;
 
   // Sound Settings
-  /** Vorbelegung des Turniers für den Ton (@W2A-038); Gerätewert je Gerät über `useCockpitTon` (@HT-009). Default: true */
+  /**
+   * Wird beim Speichern der Tonwahl mitgeschrieben, aber nicht mehr gelesen. Die Ton-Vorbelegung des Turniers (@W2A-038)
+   * ist `soundId` (null = kein Ton); Ton an/aus je Gerät über `useCockpitTon` (@HT-009). Default: true.
+   * Entfernen im Paket Vibration je Gerät (Bead hf-ls4).
+   */
   soundEnabled: boolean;
   /** Sound preset ID or 'custom' for uploaded sound. Default: 'horn-1' */
   soundId: MatchSoundPreset | null;
-  /** Vorbelegung des Turniers für die Lautstärke (0-100, @W2A-038); Gerätewert je Gerät über `useCockpitTon` (@HT-009). Default: 80 */
+  /**
+   * Wird mitgeschrieben, aber nicht mehr gelesen. Die Lautstärke gilt je Gerät über `useCockpitTon` (@HT-009).
+   * Default: 80. Entfernen im Paket Vibration je Gerät (Bead hf-ls4).
+   */
   soundVolume: number;
   /** Whether a custom sound has been uploaded. Default: false */
   hasCustomSound: boolean;
