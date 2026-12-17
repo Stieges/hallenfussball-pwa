@@ -74,15 +74,20 @@ describe('@RE-002 Standarderhebung des SDK ist ausdrücklich abgeschaltet', () =
   it('Optionen: jede Kategorie von dataCollection steht ausdrücklich auf aus, kein veraltetes sendDefaultPii', async () => {
     await starte();
     const optionen = init.mock.calls[0][0] as InitOptionen;
-    expect(optionen.dataCollection).toMatchObject({
+    expect(optionen.dataCollection).toEqual({
       userInfo: false,
       cookies: false,
+      httpHeaders: { request: false, response: false },
       httpBodies: [],
+      urlQueryParams: true,
+      graphQL: { document: false, variables: false },
       genAI: { inputs: false, outputs: false },
+      mcp: { inputs: false, outputs: false },
       databaseQueryData: false,
       queues: false,
+      stackFrameVariables: false,
+      frameContextLines: 5,
     });
-    expect(optionen.dataCollection?.httpHeaders).toEqual({ request: false, response: false });
     expect('sendDefaultPii' in optionen).toBe(false);
   });
 
@@ -104,6 +109,7 @@ describe('@RE-002 Gegenbeispiel: was das echte SDK sendet, enthält keine persö
     expect(gefangen.length).toBeGreaterThan(0);
     expect(roh).toContain('kaputt');
     expect(roh).toContain('u-1');
+    expect(roh).toContain('"infer_ip":"never"');
     for (const verboten of ['petra@example.org', 'Petra', '203.0.113.7', 'geheim123', 'ABCDEFGH23', 'ip_address', '"cookies"']) {
       expect(roh).not.toContain(verboten);
     }
@@ -115,6 +121,7 @@ describe('@RE-002 Gegenbeispiel: was das echte SDK sendet, enthält keine persö
     await Sentry.flush(2000);
     const roh = JSON.stringify(gefangen);
     expect(roh).toContain('ohne Nutzer');
+    expect(roh).toContain('"infer_ip":"never"');
     expect(roh).not.toMatch(/ip_address|\{\{auto\}\}|"user"/);
   });
 });
