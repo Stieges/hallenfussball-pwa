@@ -29,11 +29,16 @@ export interface FolgenHinweiseState {
   verwerfe: (id: number) => void;
 }
 
-export function useFolgenHinweise(tournamentId: string): FolgenHinweiseState {
+export interface FolgenHinweiseOptionen {
+  /** `false` = keine Abfrage (Standard `true`): der Abschluss braucht die Hinweise nur bei geöffnetem Dialog, der Kopf fragt ohnehin schon. */
+  aktiv?: boolean;
+}
+
+export function useFolgenHinweise(tournamentId: string, { aktiv = true }: FolgenHinweiseOptionen = {}): FolgenHinweiseState {
   const recht = useCan('manageLifecycle', tournamentId);
   const context = useMatchEngineContextOptional();
   const cloud = context !== null && context.accountId !== 'guest';
-  const enabled = recht && cloud;
+  const enabled = recht && cloud && aktiv;
   const { isOnline } = useOnlineStatus();
   const [alle, setAlle] = useState<FolgenHinweis[]>([]);
   const [standVom, setStandVom] = useState<Date | null>(null);
@@ -66,12 +71,12 @@ export function useFolgenHinweise(tournamentId: string): FolgenHinweiseState {
 
   useEffect(() => {
     alive.current = true;
+    lauf.current += 1; // Abfragen des vorigen Turniers/Rechts gelten nicht mehr – auch wenn das Recht gerade entfällt (N11)
     if (!enabled) {
       setAlle([]);
       setStandVom(null);
       return () => { alive.current = false; };
     }
-    lauf.current += 1; // Abfragen des vorigen Turniers/Rechts gelten nicht mehr
     void refresh();
     // bei verdecktem Fenster ruht die Abfrage (wie die Klärungsliste); beim Sichtbarwerden kommt sofort eine
     const timer = window.setInterval(() => { if (document.visibilityState === 'visible') { void refresh(); } }, FOLGEN_POLL_MS);

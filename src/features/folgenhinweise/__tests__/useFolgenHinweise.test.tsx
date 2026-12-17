@@ -74,6 +74,30 @@ describe('useFolgenHinweise: wer liest, wann (Review H5)', () => {
     expect(result.current.offen).toEqual([]);
   });
 
+  it('N11: entfällt das Recht, während eine Abfrage läuft, wird deren späte Antwort verworfen', async () => {
+    Object.assign(lage, { recht: true, online: true, accountId: 'olli' });
+    read.mockReset();
+    let spaet: (v: FolgenHinweis[]) => void = () => undefined;
+    read.mockImplementationOnce(() => new Promise<FolgenHinweis[]>((res) => { spaet = res; }));
+    const { result, rerender } = renderHook(() => useFolgenHinweise('folgen-cup'));
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+    lage.recht = false;
+    rerender();
+    await act(async () => { spaet([offen]); });
+    expect(result.current.offen).toEqual([]);
+  });
+
+  it('N10: mit aktiv=false (Abschluss bei geschlossenem Dialog) wird nicht abgefragt', async () => {
+    Object.assign(lage, { recht: true, online: true, accountId: 'olli' });
+    read.mockReset();
+    read.mockResolvedValue([offen]);
+    const { result, rerender } = renderHook(({ aktiv }) => useFolgenHinweise('folgen-cup', { aktiv }), { initialProps: { aktiv: false } });
+    await act(async () => { await vi.advanceTimersByTimeAsync(FOLGEN_POLL_MS * 2); });
+    expect(read).not.toHaveBeenCalled();
+    rerender({ aktiv: true });
+    await waitFor(() => expect(result.current.offen).toEqual([offen]));
+  });
+
   it('verwerfe nimmt einen Hinweis aus dem Stand', async () => {
     const { result } = lauf();
     await waitFor(() => expect(result.current.offen).toHaveLength(1));
