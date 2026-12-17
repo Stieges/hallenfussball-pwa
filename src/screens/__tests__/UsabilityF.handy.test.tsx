@@ -16,6 +16,7 @@ vi.mock('../../lib/supabase', () => ({ supabase: {} }));
 vi.mock('../../components/layout/AuthSection', () => ({ AuthSection: () => null }));
 vi.mock('../../features/tournament-management/components/EngineOutboxHeaderStatus', () => ({ EngineOutboxHeaderStatus: () => null }));
 vi.mock('../../features/klaerungsliste/KlaerungslisteEinstieg', () => ({ KlaerungslisteEinstieg: () => null }));
+vi.mock('../../features/folgenhinweise/FolgenHinweisEinstieg', () => ({ FolgenHinweisEinstieg: () => null })); // B2b: wie die Klärungsliste, braucht AuthProvider
 vi.mock('../../hooks/useIsMobile', () => ({ useIsMobile: () => true }));
 
 const { ManagementHeader } = await import('../ManagementChrome');

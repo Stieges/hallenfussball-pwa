@@ -29,6 +29,7 @@ vi.mock('../../hooks/useIsMobile', () => ({ useIsMobile: () => geraet.mobil }));
 vi.mock('../../features/auth/hooks/useCan', () => ({ useCan: () => true })); // der Hinweis „Spielplan fehlt“ fragt das Recht; hier nicht Gegenstand
 vi.mock('../../components/layout/AuthSection', () => ({ AuthSection: () => null }));
 vi.mock('../../features/klaerungsliste/KlaerungslisteEinstieg', () => ({ KlaerungslisteEinstieg: () => null })); // B-50: braucht AuthProvider, hier nicht Gegenstand
+vi.mock('../../features/folgenhinweise/FolgenHinweisEinstieg', () => ({ FolgenHinweisEinstieg: () => null })); // B2b: wie die Klärungsliste, braucht AuthProvider
 // Der Vorschlag „Turnier abschließen“ im Spielplan (@LZ-007) braucht den Datenzugang; dieser Test prüft ihn nicht
 vi.mock('../../features/tournament-finish/components/FinishTournamentSection', () => ({ FinishTournamentSection: () => null }));
 vi.mock('../../features/tournament-management/ScheduleTab', () => ({

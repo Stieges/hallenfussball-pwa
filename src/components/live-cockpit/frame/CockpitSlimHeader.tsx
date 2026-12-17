@@ -24,6 +24,8 @@ export interface CockpitSlimHeaderProps {
   verbindung: ReactNode;
   /** B-50 Q8: unauffälliger Einstieg in die Klärungsliste (nur Turnierleitung, nur bei offenen Fällen), links der Verbindung. */
   klaerung?: ReactNode;
+  /** B2b: Zähler der offenen Folgen-Hinweise (nur Turnierleitung, nur bei offenen), neben der Klärungsliste; unauffällig wie diese (@FU-132). */
+  folgen?: ReactNode;
   /** H4-5: Statuszeile unter dem Kopf (Hallenton, später auch die Probe); eine Zeile im Fluss, `null`/leer = nichts. */
   statuszeile?: ReactNode;
   /** Nur ab 1024 px (`layout === 'breit'`) und nur mit Handler. */
@@ -73,6 +75,7 @@ export function CockpitSlimHeader(p: CockpitSlimHeaderProps): ReactElement {
         <button type="button" style={knopfStil} data-testid="cockpit-tastenkuerzel" onClick={p.onTastenkuerzel}>{t('rahmen.tastenkuerzel')}</button>
       )}
       {p.klaerung}
+      {p.folgen}
       {p.verbindung}
     </header>
     {p.statuszeile}

@@ -20,6 +20,7 @@ vi.mock('../../features/tournament-management/group-completion/GroupCompletionPr
 vi.mock('../../hooks/useIsMobile', () => ({ useIsMobile: () => false }));
 vi.mock('../../components/layout/AuthSection', () => ({ AuthSection: () => null }));
 vi.mock('../../features/klaerungsliste/KlaerungslisteEinstieg', () => ({ KlaerungslisteEinstieg: () => null }));
+vi.mock('../../features/folgenhinweise/FolgenHinweisEinstieg', () => ({ FolgenHinweisEinstieg: () => null })); // B2b: wie die Klärungsliste, braucht AuthProvider
 vi.mock('../../features/tournament-management/components/EngineOutboxHeaderStatus', () => ({ EngineOutboxHeaderStatus: () => null }));
 vi.mock('../../features/tournament-finish/components/FinishTournamentSection', () => ({
   FinishTournamentSection: ({ placement }: { placement?: string }) => <div data-testid="abschluss-vorschlag" data-placement={placement} />,

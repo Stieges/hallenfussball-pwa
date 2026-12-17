@@ -24,6 +24,7 @@ vi.mock('../group-completion/GroupCompletionProvider', () => ({ GroupCompletionP
 vi.mock('../../../hooks/useIsMobile', () => ({ useIsMobile: () => false }));
 vi.mock('../../../components/layout/AuthSection', () => ({ AuthSection: () => null }));
 vi.mock('../../klaerungsliste/KlaerungslisteEinstieg', () => ({ KlaerungslisteEinstieg: () => null }));
+vi.mock('../../folgenhinweise/FolgenHinweisEinstieg', () => ({ FolgenHinweisEinstieg: () => null }));
 vi.mock('../components/EngineOutboxHeaderStatus', () => ({ EngineOutboxHeaderStatus: () => null }));
 vi.mock('../../tournament-finish/components/FinishTournamentSection', () => ({ FinishTournamentSection: () => null }));
 vi.mock('../ScheduleTab', () => ({ ScheduleTab: () => <p data-testid="spielplan-tab">Spielplan-Tab</p> }));

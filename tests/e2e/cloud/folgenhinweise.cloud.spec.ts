@@ -1,0 +1,81 @@
+/**
+ * tests/e2e/cloud/folgenhinweise.cloud.spec.ts — B2b (hf-xos.14): ein offener Folgen-Hinweis sperrt den Turnierabschluss, die Liste der
+ * Folgen-Hinweise führt dorthin, „So belassen“ erledigt ihn am Server, danach nennt der Abschluss ihn nicht mehr (@TM-077, @TM-076, @LZ-029,
+ * @TM-075). Der Hinweis entsteht im echten Betrieb durch eine Korrektur (match_engine.apply_follow_up, Skript ko-weiterrueck-check.sh);
+ * hier legt der Test ihn für den Engine-Cup FOLGENHINWEIS per Service-Role an (lokaler Stack, `getLocalServiceRoleClient` sperrt Produktion)
+ * und räumt ihn am Ende weg. Lokal nicht lauffähig ohne den Stack auf den Ports 54321/54322 (für diesen Auftrag tabu): läuft in der CI auf
+ * `cloud-desktop`; lokal nur bauen und `--list`.
+ * Der Cup hat nur ein Gruppenspiel: der Abschluss bleibt wegen „Gruppe nicht abgeschlossen“ gesperrt, belegt wird deshalb der Punkt
+ * „Folgen-Hinweis“ in der Liste „noch offen“ (verschwindet nach „So belassen“), nicht das fertige Abschließen (das belegt D11 im Turniertag).
+ */
+import path from 'node:path';
+import { test, expect, AUTH_DIR } from './fixtures';
+import { getLocalServiceRoleClient, safeCleanup } from './helpers';
+import { engineCupIds } from './testData';
+
+async function legeHinweisAn(ids: ReturnType<typeof engineCupIds>): Promise<number> {
+  const { url, headers } = getLocalServiceRoleClient();
+  const res = await fetch(`${url}/rest/v1/bracket_notices`, {
+    method: 'POST',
+    headers: { ...headers, 'Content-Type': 'application/json', Prefer: 'return=representation' },
+    body: JSON.stringify({ tournament_id: ids.tournamentId, match_id: ids.matchId, side: 'A', kind: 'manual_kept', origin_team_id: ids.awayTeamId, current_team_id: ids.homeTeamId }),
+  });
+  if (!res.ok) {
+    throw new Error(`Folgen-Hinweis anlegen fehlgeschlagen: ${res.status} ${await res.text()}`);
+  }
+  return ((await res.json()) as Array<{ id: number }>)[0].id;
+}
+
+async function loescheHinweis(noticeId: number): Promise<void> {
+  const { url, headers } = getLocalServiceRoleClient();
+  await fetch(`${url}/rest/v1/bracket_notices?id=eq.${noticeId}`, { method: 'DELETE', headers });
+}
+
+test.describe('@TM-077 @TM-076 B2b: Folgen-Hinweis sperrt den Abschluss, die Liste führt zum Erledigen', () => {
+  test.describe.configure({ timeout: 90_000 });
+
+  // eslint-disable-next-line no-empty-pattern
+  test.beforeEach(async ({}, testInfo) => {
+    test.skip(!testInfo.project.name.includes('desktop'), 'Kopf mit Beschriftung erst ab 1024 px; die Handy-Ansicht belegen die Vitest-Tests');
+  });
+
+  test('@TM-077 [E2E-Cloud] offener Folgen-Hinweis: der Abschluss nennt ihn und führt zur Liste; @TM-076 „So belassen“: Hinweis erledigt, Abschluss nennt ihn nicht mehr', async ({ browser }) => {
+    const ids = engineCupIds('FOLGENHINWEIS');
+    const noticeId = await legeHinweisAn(ids);
+    const context = await browser.newContext({ storageState: path.join(AUTH_DIR, 'owner.json') });
+    try {
+      const page = await context.newPage();
+      await page.goto(`/#/tournament/${ids.tournamentId}/admin/dashboard`);
+      await page.getByTestId('tournament-finish-open').click({ timeout: 20_000 });
+      const dialog = page.getByTestId('finish-dialog');
+      const eintrag = dialog.locator('[data-testid="finish-open-item"][data-target*="folgen=1"]');
+      await expect(eintrag, 'der Abschluss nennt den offenen Folgen-Hinweis und führt in die Liste').toBeVisible({ timeout: 20_000 });
+      await expect(eintrag).toHaveAttribute('data-target', new RegExp(`folgen=1&hinweis=${noticeId}$`));
+
+      await eintrag.click();
+      const liste = page.getByTestId('folgenhinweise-liste');
+      await expect(liste, 'die Liste der Folgen-Hinweise öffnet über ?folgen=1').toBeVisible({ timeout: 20_000 });
+      await expect(page).toHaveURL(new RegExp(`folgen=1&hinweis=${noticeId}`));
+      const karte = page.getByTestId(`folgenhinweis-karte-${noticeId}`);
+      await expect(karte).toHaveAttribute('data-hervorgehoben', 'true');
+      await expect(karte).toContainText('Von Hand mit');
+
+      await page.getByTestId(`folgenhinweis-belassen-${noticeId}`).click();
+      await expect(page.getByTestId('folgenhinweis-leer'), 'der Hinweis ist erledigt, die Liste hat keinen offenen mehr').toBeVisible({ timeout: 20_000 });
+      await expect.poll(async () => {
+        const { url, headers } = getLocalServiceRoleClient();
+        const res = await fetch(`${url}/rest/v1/bracket_notices?id=eq.${noticeId}&select=resolved_at`, { headers });
+        return ((await res.json()) as Array<{ resolved_at: string | null }>)[0]?.resolved_at !== null;
+      }, { message: 'am Server ist der Hinweis erledigt (resolved_at gesetzt)', timeout: 15_000 }).toBe(true);
+
+      // Danach nennt der Abschluss den Folgen-Hinweis nicht mehr
+      await page.goto(`/#/tournament/${ids.tournamentId}/admin/dashboard`);
+      await page.getByTestId('tournament-finish-open').click({ timeout: 20_000 });
+      await expect(page.getByTestId('finish-dialog').locator('[data-testid="finish-open-item"]').first()).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByTestId('finish-dialog').locator('[data-testid="finish-open-item"][data-target*="folgen=1"]')).toHaveCount(0);
+    } finally {
+      await safeCleanup('Folgen-Hinweis des Tests entfernen', () => loescheHinweis(noticeId));
+      await context.close();
+    }
+  });
+});

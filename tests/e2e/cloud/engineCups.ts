@@ -158,6 +158,8 @@ export const E2E_ENGINE_CUPS = [
   finishedCup('NACHTRAG'),
   // @AB-071 Zeile 2 (Vorsorge @ZM-180): Kein Spiel mehr; Abpfiff 20 s vor dem Seed-Lauf, die Tafel erscheint nie (arbeitsplatz-beendet.cloud.spec.ts; der Test schreibt nichts).
   finishedCup('ARBEITSPLATZENDE'),
+  // B2b @TM-077, @TM-076, @LZ-029: ein offener Folgen-Hinweis (vom Test per Service-Role eingefügt) sperrt den Abschluss; die Liste führt zum Erledigen (folgenhinweise.cloud.spec.ts).
+  finishedCup('FOLGENHINWEIS'),
   {
     slug: 'HELPERAMEND',
     title: 'Engine-Cup HELPERAMEND',

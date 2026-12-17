@@ -18,6 +18,7 @@ import { EngineOutboxHeaderStatus } from '../features/tournament-management/comp
 import { joinMeta } from '../core/view';
 import { HallStatusZeile } from '../features/hallenton/ui/HallStatusZeile';
 import { KlaerungslisteEinstieg } from '../features/klaerungsliste/KlaerungslisteEinstieg';
+import { FolgenHinweisEinstieg } from '../features/folgenhinweise/FolgenHinweisEinstieg';
 import { ZurueckZurListe } from '../features/vorbereiten/ui/ZurueckZurListe';
 
 export interface ManagementHeaderProps {
@@ -152,6 +153,8 @@ export function ManagementHeader(p: ManagementHeaderProps): ReactElement {
         {activeTab !== 'management' && <EngineOutboxHeaderStatus tournament={tournament} />}
         {/* B-50: Klärungsliste der Turnierleitung (Zähler offener Einträge, Liste über ?klaerung=1) */}
         <KlaerungslisteEinstieg tournament={tournament} compact={isMobile} />
+        {/* B2b: Folgen-Hinweise der Finalrunde (Zähler offener Hinweise, Liste über ?folgen=1) */}
+        <FolgenHinweisEinstieg tournament={tournament} compact={isMobile} />
         <AuthSection
           onNavigateToLogin={p.onNavigateToLogin}
           onNavigateToRegister={p.onNavigateToRegister}

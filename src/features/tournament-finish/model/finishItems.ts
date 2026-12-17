@@ -3,8 +3,9 @@
  * (`finish_preflight`/`finish_tournament`) und der Klärungsliste entsteht je Punkt EIN Eintrag mit Titel, Zusatzzeile und
  * Sprungziel. Rein bis auf das übergebene `t`; die Texte stehen in `tournament:finish.item.*`.
  *
- * Sprungziele (Plan R3-4, Mockup Zustand A): Spiel → Cockpit mit dem Spiel; Gruppe, Gleichstand, Folgen-Hinweis und
- * Klärung der Gruppe → Tabelle (dort stehen Abschluss, Entscheidung und Hinweise); Klärungsliste → Spielplan mit geöffneter Liste.
+ * Sprungziele (Plan R3-4, Mockup Zustand A): Spiel → Cockpit mit dem Spiel; Gruppe, Gleichstand und
+ * Klärung der Gruppe → Tabelle (dort stehen Abschluss, Entscheidung und Hinweise); Klärungsliste → Spielplan mit geöffneter Liste;
+ * Folgen-Hinweis → Spielplan mit geöffneter Liste der Folgen-Hinweise, zum Hinweis (`?folgen=1&hinweis=<id>`, B2b @TM-077).
  */
 import type { Tournament } from '../../../types/tournament';
 import type { FinishItem, ReviewOpenItem } from '../../../core/repositories/lifecycleRpc';
@@ -12,6 +13,7 @@ import { slotLabel, teamDisplayName } from '../../../core/view/originText';
 import { getGroupDisplayName } from '../../../utils/displayNames';
 import { formatClock } from './finishFormat';
 import { OVERALL_GROUP } from '../../../core/models/standingsGroups';
+import { folgenSpielName } from '../../folgenhinweise/model/hinweisText';
 
 export type FinishT = (key: string, options?: Record<string, unknown>) => string;
 
@@ -38,10 +40,12 @@ export function finishItemTarget(item: FinishItem, tournamentId: string): string
       return `${base}/live?matchId=${encodeURIComponent(item.matchId)}`;
     case 'review_open':
       return `${base}/schedule?klaerung=1`;
+    case 'notice_open':
+      // B2b (@TM-077): in die Liste der Folgen-Hinweise, zum betroffenen Hinweis (vorher /standings ohne Hinweis)
+      return `${base}/schedule?folgen=1&hinweis=${item.noticeId}`;
     case 'group_open':
     case 'group_stale':
     case 'tie_open':
-    case 'notice_open':
     case 'clarification_open':
     case 'unknown':
       return `${base}/standings`;
@@ -113,7 +117,7 @@ function serverItemView(item: Exclude<FinishItem, ReviewOpenItem>, tournament: T
       const match = tournament.matches.find((candidate) => candidate.id === item.matchId);
       return {
         title: t('tournament:finish.item.noticeOpen'),
-        detail: match?.matchNumber === undefined ? t('tournament:finish.item.noticeOpenDetailPlain') : t('tournament:finish.item.noticeOpenDetail', { number: match.matchNumber }),
+        detail: match === undefined ? t('tournament:finish.item.noticeOpenDetailPlain') : t('tournament:finish.item.noticeOpenDetail', { name: folgenSpielName(match, t) }),
       };
     }
     case 'clarification_open':

@@ -1,11 +1,12 @@
 /**
  * ManagementTabKopf – der schmale Kopf des Live-Bereichs der Turnierverwaltung (aus `ManagementTab` herausgelöst, H4-5; Verhalten
- * unverändert): `CockpitSlimHeader` mit Feldwahl, Verbindungsanzeige und Klärungsliste.
+ * unverändert): `CockpitSlimHeader` mit Feldwahl, Verbindungsanzeige, Klärungsliste und Folgen-Hinweise (B2b).
  */
 import type { ReactElement } from 'react';
 import { CockpitSlimHeader } from '../../../components/live-cockpit/frame/CockpitSlimHeader';
 import { ConnectionPill } from '../../../components/live-cockpit/frame/ConnectionPill';
 import { KLAERUNG_IM_COCKPIT_KOPF, KlaerungslisteEinstieg } from '../../klaerungsliste/KlaerungslisteEinstieg';
+import { FolgenHinweisEinstieg } from '../../folgenhinweise/FolgenHinweisEinstieg';
 import { HallStatusZeile } from '../../hallenton/ui/HallStatusZeile';
 import type { Tournament } from '../../../types/tournament';
 
@@ -25,6 +26,7 @@ export function ManagementTabKopf({ tournament, feld, onFeld, halter, onTastenku
       verbindung={<ConnectionPill tournamentId={tournament.id} />} onTastenkuerzel={onTastenkuerzel}
       statuszeile={<HallStatusZeile tournamentId={tournament.id} nurStoerungen />}
       klaerung={KLAERUNG_IM_COCKPIT_KOPF ? <KlaerungslisteEinstieg tournament={tournament} variant="cockpit" /> : undefined}
+      folgen={<FolgenHinweisEinstieg tournament={tournament} variant="cockpit" />}
     />
   );
 }

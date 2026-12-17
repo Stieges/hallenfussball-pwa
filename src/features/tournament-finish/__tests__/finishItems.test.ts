@@ -63,10 +63,10 @@ describe('@LZ-010 Abschluss wird verweigert, solange etwas offen ist – Eintrag
     expect(v.target).toBe(`/tournament/${turnier.id}/schedule?klaerung=1`);
   });
 
-  it('ein offener Folgen-Hinweis führt zum Folgen-Hinweis (Tabelle der Gruppe, dort steht der Hinweis)', () => {
+  it('ein offener Folgen-Hinweis führt zum Folgen-Hinweis (Liste der Folgen-Hinweise im Spielplan, B2b @TM-077; vorher Sackgasse /standings)', () => {
     const v = view({ kind: 'notice_open', noticeId: 4, matchId: turnier.matches[0].id, side: 'A' });
     expect(v.title).toBe('Folgen-Hinweis ist offen');
-    expect(v.target).toBe(`/tournament/${turnier.id}/standings`);
+    expect(v.target).toBe(`/tournament/${turnier.id}/schedule?folgen=1&hinweis=4`);
   });
 
   it('Nikolaus: Gleichstand Petting/Otting auf Platz 3 und 4 → „Entscheidung nötig“ mit beiden Namen, führt zur Tabelle der Gruppe', () => {
