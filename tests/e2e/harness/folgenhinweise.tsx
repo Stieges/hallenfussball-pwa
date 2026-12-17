@@ -11,7 +11,8 @@ import i18n from '../../../src/i18n';
 import '@fontsource-variable/inter';
 import '../../../src/styles/global.css';
 import { ThemeProvider } from '../../../src/hooks/useTheme';
-import { cssVars } from '../../../src/design-tokens';
+import { cssVars, iconSizeValues } from '../../../src/design-tokens';
+import { Icons } from '../../../src/components/ui/Icons';
 import { useBreakpoint } from '../../../src/hooks/useBreakpoint';
 import type { CSSProperties } from 'react';
 import { useLooseT } from '../../../src/features/klaerungsliste/useLooseT';
@@ -61,6 +62,7 @@ function KlaerungNachbau({ compact, cockpit }: { compact: boolean; cockpit: bool
   const t = useLooseT();
   return (
     <button type="button" style={cockpit ? klCockpit : klKopf} data-testid={cockpit ? 'klaerung-nachbau-cockpit' : 'klaerung-nachbau'}>
+      <span aria-hidden="true" style={{ display: 'flex' }}><Icons.HelpCircle size={iconSizeValues.sm} /></span>
       {!compact && !cockpit && <span>{t('tournament:klaerung.knopf')}</span>}
       <span style={cockpit ? undefined : klBadge}>2</span>
       {!cockpit && <span>· {t('tournament:klaerung.hinweiseKurz', { count: 1 })}</span>}

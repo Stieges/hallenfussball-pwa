@@ -9,7 +9,8 @@
  */
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { cssVars } from '../../design-tokens';
+import { cssVars, iconSizeValues } from '../../design-tokens';
+import { Icons } from '../../components/ui/Icons';
 import type { Tournament } from '../../types/tournament';
 import { openReviewCount } from '../../core/match/review/reviewCases';
 import { KlaerungslisteDialog } from './KlaerungslisteDialog';
@@ -84,6 +85,7 @@ export function KlaerungslisteEinstieg({ tournament, compact = false, variant = 
           data-testid={cockpit ? 'klaerungsliste-knopf-cockpit' : 'klaerungsliste-knopf'}
           aria-label={t('tournament:klaerung.knopfAria', { offen: open, hinweise: unseen })}
         >
+          <span aria-hidden="true" style={{ display: 'flex' }}><Icons.HelpCircle size={iconSizeValues.sm} /></span>
           {!compact && !cockpit && <span>{t('tournament:klaerung.knopf')}</span>}
           {open > 0 && <span style={cockpit ? undefined : badge} data-testid="klaerungsliste-zaehler">{open}</span>}
           {/* @FU-131: ungesehene Hinweise getrennt neben der Fallzahl („2 · 1 Hinweis“); im Cockpit-Kopf nur die Fälle (@FU-132) */}

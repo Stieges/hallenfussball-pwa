@@ -9,7 +9,8 @@
  */
 import { useSearchParams } from 'react-router-dom';
 import type { CSSProperties } from 'react';
-import { cssVars } from '../../design-tokens';
+import { cssVars, iconSizeValues } from '../../design-tokens';
+import { Icons } from '../../components/ui/Icons';
 import type { Tournament } from '../../types/tournament';
 import { useLooseT } from '../klaerungsliste/useLooseT';
 import { FolgenHinweisDialog } from './FolgenHinweisDialog';
@@ -78,6 +79,7 @@ export function FolgenHinweisEinstiegAnzeige({ tournament, compact = false, vari
           data-testid={cockpit ? 'folgenhinweise-knopf-cockpit' : 'folgenhinweise-knopf'}
           aria-label={t('tournament:folgenhinweis.knopfAria', { offen })}
         >
+          <span aria-hidden="true" style={{ display: 'flex' }}><Icons.ArrowRightLeft size={iconSizeValues.sm} /></span>
           {!compact && !cockpit && <span>{t('tournament:folgenhinweis.knopf')}</span>}
           <span style={cockpit ? undefined : badge} data-testid="folgenhinweise-zaehler">{offen}</span>
         </button>
