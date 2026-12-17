@@ -5,7 +5,7 @@
  *   Und Halbfinale 1 bleibt nicht in der Entscheidung hängen.
  * Das Cockpit bietet die Entscheidung über „Entscheidung“ → Blatt „Wie wird entschieden?“ (Verlängerung, Golden Goal, Strafstoßschießen) an;
  * die Knöpfe rufen `onChooseTiebreak`. Der Test liest, was `ManagementTab` dem Cockpit mitgibt (Rest wie in ManagementTab.endstandHalten).
- * Befund C-KO-ENTSCHEIDUNG-HAENGT (Nachprüfung 24.10.: weiter offen).
+ * Befund C-KO-ENTSCHEIDUNG-HAENGT (Nachprüfung 24.10.: war offen; mit PR #707 behoben).
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
@@ -108,11 +108,8 @@ describe('@OB-009 Jeder angebotene Knopf der K.-o.-Entscheidung wirkt', () => {
     ]);
   });
 
-  // ROT-OFFEN (Befund C-KO-ENTSCHEIDUNG-HAENGT): ManagementTab gibt `onChooseTiebreak` nicht weiter
-  // (Kommentar im Quelltext: „K.-o.-/Strafstoß-Handler haben keinen Engine-Weg und werden NICHT übergeben“); das Blatt „Wie wird entschieden?“
-  // kann ohne Handler gar nicht geöffnet werden: der Knopf „Entscheidung“ ist gesperrt (`ThumbBarArea.tsx:94`), das Halbfinale bleibt in der Entscheidung.
-  // Stellvertreter-Test (prüft nur den Handler); beim Bau durch einen Klick-Test ersetzen: Knopf → Blatt → Wahl → TIEBREAK_CHOICE → Zustand verlässt `decision_pending`.
-  it.fails('@OB-009 [App] Befund C-KO-ENTSCHEIDUNG-HAENGT: das Cockpit bekommt für die angebotene Entscheidung (Verlängerung, Golden Goal, Strafstoßschießen) einen Handler', () => {
+  // Befund C-KO-ENTSCHEIDUNG-HAENGT behoben (PR #707): ManagementTab gibt `onChooseTiebreak` an das Cockpit weiter. Klick-Tests mit echter Engine: `ManagementTab.koEntscheidung.engine.test.tsx`.
+  it('@OB-009 [App] das Cockpit bekommt für die angebotene Entscheidung (Verlängerung, Golden Goal, Strafstoßschießen) einen Handler', () => {
     render(
       <MatchEngineContext.Provider value={kontext}>
         <ManagementTab tournament={tournament} schedule={schedule} onTournamentUpdate={vi.fn()} onLocalTournamentUpdate={vi.fn()} initialMatchId="hf1" />
