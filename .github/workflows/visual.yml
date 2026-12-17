@@ -51,7 +51,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     container:
-      image: &playwright_container_image mcr.microsoft.com/playwright:v1.63.0-noble
+      image: &playwright_container_image mcr.microsoft.com/playwright:v1.66.0-noble
     env:
       # Abschluss-Review (final-review.md, M9): EINE Quelle für die Image-Version — der
       # Pin-Check-Schritt unten vergleicht sie gegen die installierte @playwright/test-Version.
@@ -73,7 +73,7 @@ jobs:
         run: npm ci
 
       # Kein "Install Playwright browsers"-Schritt: das Container-Image bringt Chromium/Firefox/
-      # WebKit exakt passend zur gepinnten Version v1.63.0-noble bereits mit (offizielles
+      # WebKit exakt passend zur gepinnten Version v1.66.0-noble bereits mit (offizielles
       # Playwright-Docker-Muster) — eine zusätzliche `playwright install` würde nur denselben
       # Stand redundant neu herunterladen. GENAU DESHALB muss die Image-Version zur installierten
       # @playwright/test-Version passen — der nächste Schritt erzwingt das.

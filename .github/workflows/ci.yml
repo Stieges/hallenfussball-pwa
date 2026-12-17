@@ -177,7 +177,7 @@ jobs:
           - project: tablet-portrait
           - project: desktop
           - project: desktop-webkit
-            container: mcr.microsoft.com/playwright:v1.63.0-noble
+            container: mcr.microsoft.com/playwright:v1.66.0-noble
 
     steps:
       - name: Checkout

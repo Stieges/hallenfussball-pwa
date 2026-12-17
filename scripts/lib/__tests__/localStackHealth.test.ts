@@ -249,7 +249,7 @@ describe('Aufräumen (findRemovableImages)', () => {
   });
 
   it('@LT-007 das benannte Playwright-Image bleibt auch ohne Container', () => {
-    const img = image({ id: sha('a'), repository: 'mcr.microsoft.com/playwright', tag: 'v1.63.0-noble' });
+    const img = image({ id: sha('a'), repository: 'mcr.microsoft.com/playwright', tag: 'v1.66.0-noble' });
     expect(findRemovableImages([img], stack, PROJECT)).toEqual([]);
   });
 

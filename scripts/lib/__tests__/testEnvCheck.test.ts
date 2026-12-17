@@ -221,7 +221,7 @@ describe('--aufraeumen', () => {
   });
 
   it('@LT-007 das benannte Playwright-Image bleibt', () => {
-    const pw: FakeImage = { id: sha('4'), repository: 'mcr.microsoft.com/playwright', tag: 'v1.63.0-noble', size: '2GB' };
+    const pw: FakeImage = { id: sha('4'), repository: 'mcr.microsoft.com/playwright', tag: 'v1.66.0-noble', size: '2GB' };
     const { deps, calls } = setup({ containers: gesunderStack(), images: [pw] });
     runCheck('--aufraeumen', deps);
     expect(rmiCalls(calls)).toEqual([]);
