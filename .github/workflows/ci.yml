@@ -207,7 +207,7 @@ jobs:
           IMAGE_VERSION="$(echo "${{ matrix.container }}" | sed -E 's#.*:v([0-9.]+)-[a-z]+(@.*)?$#\1#')"
           echo "Installiert (@playwright/test): $INSTALLED — Container-Image: $IMAGE_VERSION"
           if [ "$INSTALLED" != "$IMAGE_VERSION" ]; then
-            echo "::error::Container-Image passt nicht zu @playwright/test ($INSTALLED). Im selben PR anheben (Tag UND Digest): .github/workflows/ci.yml (matrix.container), .github/workflows/visual.yml, scripts/visual-in-container.sh, docs/TESTUMGEBUNG.md, Kommentar in playwright.config.ts. Alle Stellen listet npx tsx scripts/check-playwright-pins.ts." >&2
+            echo "::error::Container-Image passt nicht zu @playwright/test ($INSTALLED). Im selben PR anheben (Tag UND Digest): .github/workflows/ci.yml (matrix.container), .github/workflows/visual.yml, scripts/visual-in-container.sh, docs/TESTUMGEBUNG.md, Kommentar in playwright.config.ts. Alle Stellen listet npx tsx scripts/check-playwright-pins.ts." &2
             exit 1
           fi
 
