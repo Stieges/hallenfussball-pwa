@@ -76,7 +76,7 @@ const pilleKnopfStil: CSSProperties = {
 const kleinStil: CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: cssVars.spacing.xs, fontSize: cssVars.fontSizes.xs, fontWeight: cssVars.fontWeights.medium, whiteSpace: 'nowrap' };
 /** Nur für Bildschirmleser: die dauerhafte Live-Region („Offline, 3 Einträge warten“), nie um den Knopf. */
 const unsichtbarStil: CSSProperties = {
-  position: 'absolute', width: cssVars.sizing.hairline, height: cssVars.sizing.hairline, overflow: 'hidden', clip: 'rect(0, 0, 0, 0)',
+  position: 'absolute', width: cssVars.sizing.hairline, height: cssVars.sizing.hairline, overflow: 'hidden', clipPath: 'inset(50%)',
   whiteSpace: 'nowrap', margin: `calc(-1 * ${cssVars.sizing.hairline})`, padding: 0, border: 0,
 };
 
