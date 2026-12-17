@@ -91,6 +91,9 @@ jobs:
       - name: Check Terminology Sync
         run: npm run terms:check
 
+      - name: Playwright-Versionsangaben prüfen (Container-Tags, Skript, Doku)
+        run: npx tsx scripts/check-playwright-pins.ts
+
       - name: Run ESLint
         run: npm run lint
 

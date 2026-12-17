@@ -418,6 +418,12 @@ Lokale Docker-Läufe UND die CI (`.github/workflows/visual.yml`) verwenden exakt
 `@playwright/test` (`npx playwright --version`). Nur so ist ein lokal (im Container) erzeugter
 Snapshot mit dem in der CI (im selben Container) erzeugten identisch.
 
+Das Bild ist zusätzlich per Digest des Multiarch-Index festgenagelt (`@sha256:…`, ermittelt mit
+`docker buildx imagetools inspect mcr.microsoft.com/playwright:<Tag>`, Zeile „Digest:“ der Liste). Ob alle festen
+Versionsangaben (ci.yml, visual.yml, `scripts/visual-in-container.sh`, diese Datei, Kommentar in
+`playwright.config.ts`) zur installierten `@playwright/test`-Version passen, prüft
+`npx tsx scripts/check-playwright-pins.ts` (CI: Job „Unit Tests"); Meldung mit Datei:Zeile, erwartet/gefunden.
+
 **`npm run test:visual`** (Vergleichsmodus) und **`npm run test:visual:update`**
 (`--update-snapshots=all`) rufen dafür `scripts/visual-in-container.sh compare`/`update` auf.
 
