@@ -5,6 +5,9 @@
  * dass SV Süd Erster und FC Nord Zweiter ist. Dann bleibt Gruppe A abgeschlossen, und
  *  Zeile 1 „ist nicht angepfiffen“: Heimseite von Halbfinale 1 ist „SV Süd“, als neu besetzt markiert;
  *  Zeile 2 „läuft“: die Paarung von Halbfinale 1 bleibt unverändert (den Folgen-Hinweis führt nur der Server, B2b).
+ * NUR TEIL: das „Wenn“ (Korrektur ausführen) prüft useScheduleResultEntry.b4KoKorrektur (@EK-019:teil [App]); der Folgen-Hinweis der Zeile „läuft“ ist B2b
+ * (dort `it.fails`, C-FOLGEN-HINWEIS-OHNE-OBERFLAECHE). Diese Datei ist ein Test der lokalen Besetzung (`placeFollowUps`); „Gruppe bleibt abgeschlossen“
+ * ist hier nur Nebenprobe, belegt wird es am Server (group-completion-check.sh RT-9, @TM-071).
  * Testwerte: Hallencup Nord (HC.nord = FC Nord, HC.sued = SV Süd), wie followUpPlacement.test.ts.
  */
 import { describe, expect, it } from 'vitest';
@@ -18,7 +21,7 @@ const heim = (t: ReturnType<typeof tournamentFromFixture>) => slotTeamId(matchLa
 const abgeschlossen = () => placeFollowUps(tournamentFromFixture('hallencup'), 'A', NORD_ERSTER).tournament;
 
 describe('@EK-019 Korrektur in einer abgeschlossenen Gruppe', () => {
-  it('@EK-019 [Kern] Zeile „ist nicht angepfiffen“: SV Süd Erster → Heimseite von Halbfinale 1 ist „SV Süd“, neu besetzt, Gruppe bleibt abgeschlossen', () => {
+  it('@EK-019:teil [Kern] Zeile „ist nicht angepfiffen“: SV Süd Erster → Heimseite von Halbfinale 1 ist „SV Süd“, neu besetzt, Gruppe bleibt abgeschlossen', () => {
     const start = abgeschlossen();
     expect(heim(start)).toBe(HC.nord);
     const { tournament, changed } = placeFollowUps(start, 'A', SUED_ERSTER);
@@ -27,7 +30,7 @@ describe('@EK-019 Korrektur in einer abgeschlossenen Gruppe', () => {
     expect(tournament.groupCompletions).toEqual(start.groupCompletions);
   });
 
-  it('@EK-019 [Kern] Zeile „läuft“: die Paarung von Halbfinale 1 bleibt unverändert', () => {
+  it('@EK-019:teil [Kern] Zeile „läuft“: die Paarung von Halbfinale 1 bleibt unverändert', () => {
     const start = abgeschlossen();
     const hf1 = matchLabelled(start, '1. Halbfinale');
     const laeuft = { ...start, matches: start.matches.map((m) => (m.id === hf1.id ? { ...m, matchStatus: 'running' as const } : m)) };

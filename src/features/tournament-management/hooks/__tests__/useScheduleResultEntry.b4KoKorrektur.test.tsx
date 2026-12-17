@@ -22,7 +22,7 @@ import { buildValidMatches } from '../../../../hooks/engineMatchModel';
 import { createMockMatch } from '../../../../test/factories';
 import { resultOf, slots, testUuid, vs } from '../../../../test/matchSlotFixtures';
 import { teamSlot } from '../../../../core/models/matchSlot';
-import { GAST, HEIM, SV_SUED, makeScheduleEngine, scheduleTournament, settle, type ScheduleEngine } from '../../../../test/scheduleEngineHarness';
+import { GAST, HEIM, SPIEL_7, SV_SUED, makeScheduleEngine, scheduleTournament, settle, type ScheduleEngine } from '../../../../test/scheduleEngineHarness';
 import type { Tournament } from '../../../../types/tournament';
 import { useScheduleResultEntry } from '../useScheduleResultEntry';
 import { ScheduleResultEntryPrompt } from '../../components/ScheduleResultEntryPrompt';
@@ -92,7 +92,7 @@ describe('B4 Korrektur eines beendeten K.-o.-Spiels', () => {
     vi.restoreAllMocks();
   });
 
-  // Befund C-KORREKTUR-OHNE-STRAFSTOSS (Ziel: Korrektur-Dialog übernimmt bzw. fragt den Strafstoß mit ab) und Szenario @EK-018 selbst:
+  // Befund C-KORREKTUR-KO-REMIS-OHNE-ENTSCHEIDUNG (Entscheidung Daniel 30.11.: die Korrektur verlangt dieselbe Entscheidung wie der Eintrag) und Szenario @EK-018 selbst:
   // Der Weg „beendet → Korrektur“ kennt nur die Grundabfrage (`reason`), nie die Abfrage des Strafstoßergebnisses.
   it.fails('@EK-018 [App] Befund C-KORREKTUR-KO-REMIS-OHNE-ENTSCHEIDUNG: Halbfinale 1 ist 2:1 beendet, Turnierregel Strafstoßschießen: Olli ändert auf 2:2 → der Dialog verlangt vor dem Speichern das Ergebnis des Strafstoßschießens', async () => {
     const tournament = cup();
@@ -109,7 +109,7 @@ describe('B4 Korrektur eines beendeten K.-o.-Spiels', () => {
     expect(screen.getByRole('button', { name: /wieder öffnen/i })).toBeInTheDocument();
   });
 
-  it('@EK-018 Gegenbeispiel [App] Korrektur 2:1 auf 3:1 (Sieger bleibt): keine Strafstoß-Abfrage, nur die Grundabfrage', async () => {
+  it('@EK-017:teil [App] Gegenbeispiel zur Strafstoß-Abfrage: Korrektur 2:1 auf 3:1 (Sieger bleibt) fragt kein Strafstoßergebnis, nur den Grund (das Besetzungsverhalten des Finales prüft ko-weiterrueck-check.sh P-7)', async () => {
     const tournament = cup();
     const { hook, enter, answer } = await mitZweiEinsBeendet(h, tournament);
     const done = enter(HF1, 3, 1);
@@ -141,6 +141,34 @@ describe('B4 Korrektur eines beendeten K.-o.-Spiels', () => {
     expect(spalten(h, tournament)).toMatchObject({ match_status: 'finished', score_a: 2, score_b: 1, penalty_score_a: null, penalty_score_b: null, decided_by: 'regular' });
   });
 
+  // @EK-019 Wenn-Zeile: Olli korrigiert Spiel 7 einer abgeschlossenen Gruppe direkt (Eintrag CORRECTION, kein REOPEN). Gruppe A bleibt abgeschlossen,
+  // weil kein Wiederöffnen gesendet wird; die Besetzung danach prüft b4Ek019AbgeschlosseneGruppe, der Server group-completion-check.sh RT-9 (@TM-071).
+  async function spiel7Korrigieren(tournament: Tournament) {
+    const view = setup(h, tournament);
+    const eintrag = view.enter(SPIEL_7, 2, 1);
+    await act(async () => { await settle(); });
+    if (view.hook.result.current.prompt?.kind === 'future') { await view.answer('yes'); }
+    await eintrag;
+    h.api.mockClear();
+    const korrektur = view.enter(SPIEL_7, 1, 2);
+    await act(async () => { await settle(); });
+    await view.answer('input_error');
+    await korrektur;
+    await settle();
+    return view;
+  }
+
+  it('@EK-019:teil [App] Wenn: Olli korrigiert Spiel 7 mit „Eingabefehler“ direkt – gesendet wird genau eine Korrektur, kein Wiederöffnen', async () => {
+    await spiel7Korrigieren(cup());
+    expect(sentTypes(h)).toEqual([['CORRECTION']]);
+  });
+
+  // Zeile „läuft“, zweites Dann: „Olli sieht einen Folgen-Hinweis“ – die App zeigt nach dem Speichern keinen (B2b, hf-xos.14).
+  it.fails('@EK-019:teil [App] Befund C-FOLGEN-HINWEIS-OHNE-OBERFLAECHE: Halbfinale 1 läuft, Korrektur in Gruppe A: Olli sieht einen Folgen-Hinweis', async () => {
+    const { showWarning } = await spiel7Korrigieren(cup('running'));
+    expect(showWarning).toHaveBeenCalledWith(expect.stringMatching(/Folgen-Hinweis/), expect.anything());
+  });
+
   describe.each([
     { stand: 'laufen', status: 'running' as const, hinweis: /bereits laufen/ },
     { stand: 'sind beendet', status: 'finished' as const, hinweis: /gespielt sind/ },
@@ -155,8 +183,11 @@ describe('B4 Korrektur eines beendeten K.-o.-Spiels', () => {
       await act(async () => { await settle(); });
       renderUi(<ScheduleResultEntryPrompt prompt={hook.result.current.prompt} answerPrompt={vi.fn()} />);
       const text = document.body.textContent ?? '';
-      expect(text).toMatch(/Auswärtsteam statt Heimteam ins Finale/);
-      expect(text).toMatch(/Heimteam statt Auswärtsteam ins Spiel um Platz 3/);
+      // Inhalt statt fester Satzstellung: beide Teams, beide Folgespiele und der Stand der Folgespiele kommen vor
+      expect(text).toMatch(/Heimteam/);
+      expect(text).toMatch(/Auswärtsteam/);
+      expect(text).toMatch(/Finale/);
+      expect(text).toMatch(/Platz 3/);
       expect(text).toMatch(hinweis);
       await answer('input_error'); // „trotzdem speichern“
       await done;

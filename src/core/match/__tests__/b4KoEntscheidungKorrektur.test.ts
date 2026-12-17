@@ -4,6 +4,8 @@
  * `plattform/2026-09-24_fundament-gemeinsamer-stand.md` @FU-078 (K.-o.-Unentschieden beginnt ohne Auswahl).
  * Testwerte wörtlich aus dem Gherkin: Halbfinale 1 „FC Nord gegen SG Mitte“ endete 1:1, FC Nord gewann das Strafstoßschießen 4:3,
  * Olli korrigiert mit Grund auf 2:1 für FC Nord. „Und die Schüsse des Strafstoßschießens zählen nirgends mehr.“
+ * „Auch auf Mama Petras Zuschauer-Seite“: belegt über `cacheColumns` (Zwilling des Server-Caches, aus dem die Zuschauer-Seite liest), nicht über die Seite selbst.
+ * „Der Verlauf von Halbfinale 1 zeigt sie als zurückgenommen“: eigener Test (rot, `state.retracted`).
  * Der Gherkin sagt nicht, ob das Strafstoßschießen am Feld geleitet oder im Spielplan eingetragen wurde: beide Wege je ein Test.
  * Befund C-KORREKTUR-OHNE-STRAFSTOSS (Nebenbefund 2026-10-24): nach der Korrektur eines geleiteten Strafstoßschießens steht
  * `decided_by` auf `regular`, `penalty_score` aber noch auf den Schüssen.
@@ -81,5 +83,15 @@ describe('@EK-053 Ergibt die Korrektur einen Sieger, entfällt das Strafstoßsch
     const { state, results } = reduceMatch([...log, korrekturAufZweiEins(vorher.state.lastScoreEventId)], ctx);
     expect(results[results.length - 1].status).toBe('accepted');
     expect(cacheColumns(state, ctx)).toMatchObject({ match_status: 'finished', score_a: 2, score_b: 1, penalty_score_a: null, penalty_score_b: null, decided_by: 'regular' });
+  });
+
+  // ROT-OFFEN, Befund C-KORREKTUR-OHNE-STRAFSTOSS: die CORRECTION nimmt die Schüsse nicht zurück – sie bleiben gültig im Verlauf (`state.retracted` leer).
+  it.fails('@EK-053 [Kern] Befund C-KORREKTUR-OHNE-STRAFSTOSS: der Verlauf von Halbfinale 1 zeigt die Schüsse nach der Korrektur auf 2:1 als zurückgenommen', () => {
+    const alle = schuesseVierDrei();
+    const schuesse = alle.filter((e) => e.type === 'SHOOTOUT_KICK');
+    const log = [...einsEins(), ...alle];
+    const vorher = reduceMatch(log, ctx);
+    const { state } = reduceMatch([...log, korrekturAufZweiEins(vorher.state.lastScoreEventId)], ctx);
+    expect(schuesse.every((kick) => state.retracted.includes(kick.id))).toBe(true);
   });
 });

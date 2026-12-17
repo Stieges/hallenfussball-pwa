@@ -110,7 +110,8 @@ describe('@OB-009 Jeder angebotene Knopf der K.-o.-Entscheidung wirkt', () => {
 
   // ROT-OFFEN (Befund C-KO-ENTSCHEIDUNG-HAENGT): ManagementTab gibt `onChooseTiebreak` nicht weiter
   // (Kommentar im Quelltext: „K.-o.-/Strafstoß-Handler haben keinen Engine-Weg und werden NICHT übergeben“); das Blatt „Wie wird entschieden?“
-  // ruft `p.onChooseTiebreak?.()` – alle drei Knöpfe tun nichts, das Halbfinale bleibt in der Entscheidung.
+  // kann ohne Handler gar nicht geöffnet werden: der Knopf „Entscheidung“ ist gesperrt (`ThumbBarArea.tsx:94`), das Halbfinale bleibt in der Entscheidung.
+  // Stellvertreter-Test (prüft nur den Handler); beim Bau durch einen Klick-Test ersetzen: Knopf → Blatt → Wahl → TIEBREAK_CHOICE → Zustand verlässt `decision_pending`.
   it.fails('@OB-009 [App] Befund C-KO-ENTSCHEIDUNG-HAENGT: das Cockpit bekommt für die angebotene Entscheidung (Verlängerung, Golden Goal, Strafstoßschießen) einen Handler', () => {
     render(
       <MatchEngineContext.Provider value={kontext}>
