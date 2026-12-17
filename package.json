@@ -78,7 +78,7 @@
     "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^10.0.1",
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "@playwright/test": "^1.63.0",
+    "@playwright/test": "^1.66.0",
     "@sentry/vite-plugin": "^5.4.0",
     "@tailwindcss/node": "4.3.5",
     "@tailwindcss/oxide": "4.3.5",
