@@ -464,7 +464,19 @@ export async function logoutViaUiConfirmingWarning(page: Page, waitingCount: num
   }
   // Erst nach der Bestätigung wird abgemeldet: bis dahin besteht die Sitzung noch.
   expect(await readSessionAccessToken(page)).not.toBeNull();
+  // auth-js löscht die lokale Sitzung VOR dem Request `POST /auth/v1/logout?scope=local`. Token weg und
+  // Avatar weg beweisen deshalb nicht, dass der Server die Sitzung beendet hat; ein Neuladen danach kann
+  // den Request abbrechen. Darum auf das Ende des Requests warten (Antwort 2xx; ohne Netz: Request scheitert).
+  const logoutRequest = (url: string): boolean => new URL(url).pathname === '/auth/v1/logout';
+  const logoutEnded = Promise.race([
+    page.waitForResponse((res) => logoutRequest(res.url()), { timeout: 10000 }),
+    page.waitForEvent('requestfailed', { predicate: (req) => logoutRequest(req.url()), timeout: 10000 }),
+  ]);
   await page.locator('[data-testid="logout-warning-confirm"]').click();
+  const ended = await logoutEnded;
+  if ('status' in ended) {
+    expect(ended.status(), 'POST /auth/v1/logout wird vom Server angenommen').toBeLessThan(300);
+  }
   // Auf der Cockpit-Seite zeigt das Gerät danach „Turnier nicht gefunden“ ohne Kopfzeile (kein
   // Konto-Inhalt mehr), deshalb ist die gelöschte Sitzung das Merkmal, nicht ein Anmelde-Knopf.
   await expect(dialog).toHaveCount(0, { timeout: 10000 });
