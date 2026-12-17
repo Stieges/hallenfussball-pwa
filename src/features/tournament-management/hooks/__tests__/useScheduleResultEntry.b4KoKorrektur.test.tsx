@@ -21,8 +21,9 @@ import { cacheColumns } from '../../../../core/match/client/cacheColumns';
 import { buildValidMatches } from '../../../../hooks/engineMatchModel';
 import { createMockMatch } from '../../../../test/factories';
 import { resultOf, slots, testUuid, vs } from '../../../../test/matchSlotFixtures';
-import { teamSlot } from '../../../../core/models/matchSlot';
-import { GAST, HEIM, SPIEL_7, SV_SUED, makeScheduleEngine, scheduleTournament, settle, type ScheduleEngine } from '../../../../test/scheduleEngineHarness';
+import { resolveSlot, teamSlot } from '../../../../core/models/matchSlot';
+import { completion } from '../../../../core/standings/__tests__/groupCompletionKit';
+import { FC_NORD, GAST, HEIM, SPIEL_7, SPIEL_9, SV_SUED, makeScheduleEngine, scheduleTournament, settle, type ScheduleEngine } from '../../../../test/scheduleEngineHarness';
 import type { Tournament } from '../../../../types/tournament';
 import { useScheduleResultEntry } from '../useScheduleResultEntry';
 import { ScheduleResultEntryPrompt } from '../../components/ScheduleResultEntryPrompt';
@@ -141,8 +142,18 @@ describe('B4 Korrektur eines beendeten K.-o.-Spiels', () => {
     expect(spalten(h, tournament)).toMatchObject({ match_status: 'finished', score_a: 2, score_b: 1, penalty_score_a: null, penalty_score_b: null, decided_by: 'regular' });
   });
 
-  // @EK-019 Wenn-Zeile: Olli korrigiert Spiel 7 einer abgeschlossenen Gruppe direkt (Eintrag CORRECTION, kein REOPEN). Gruppe A bleibt abgeschlossen,
-  // weil kein Wiederöffnen gesendet wird; die Besetzung danach prüft b4Ek019AbgeschlosseneGruppe, der Server group-completion-check.sh RT-9 (@TM-071).
+  // @EK-019, Gegeben: Gruppe A ist abgeschlossen (1. FC Nord, 2. SV Süd), Spiel 7 und 9 sind beendet, Halbfinale 1 hat die Heimseite „FC Nord“
+  // (Herkunft „Erster Gruppe A“). `hf1`: Halbfinale 1 nicht angepfiffen bzw. läuft. Spiel 7 liegt in der Engine (wird im Test mit 2:1 eingetragen).
+  const HF_A = testUuid(404);
+  const gruppeAAbgeschlossen = (hf1: 'scheduled' | 'running'): Tournament => {
+    const quelle = { kind: 'groupRank' as const, group: 'A', rank: 1 };
+    const t = scheduleTournament({ [SPIEL_9]: { matchStatus: 'finished', scoreA: 0, scoreB: 1 } }, [
+      createMockMatch({ id: HF_A, matchNumber: 15, group: undefined, phase: 'semifinal', isFinal: true, slotA: resolveSlot(quelle, FC_NORD), originA: quelle, slotB: teamSlot(HEIM), matchStatus: hf1 }),
+    ]);
+    return { ...t, groupCompletions: [completion('A', [FC_NORD, SV_SUED], { openRanks: [] })] };
+  };
+
+  /** Wenn: Olli korrigiert Spiel 7 (FC Nord – SV Süd, bisher 2:1) mit „Eingabefehler“ auf 1:2, sodass SV Süd Erster ist. */
   async function spiel7Korrigieren(tournament: Tournament) {
     const view = setup(h, tournament);
     const eintrag = view.enter(SPIEL_7, 2, 1);
@@ -158,15 +169,21 @@ describe('B4 Korrektur eines beendeten K.-o.-Spiels', () => {
     return view;
   }
 
-  it('@EK-019:teil [App] Wenn: Olli korrigiert Spiel 7 mit „Eingabefehler“ direkt – gesendet wird genau eine Korrektur, kein Wiederöffnen', async () => {
-    await spiel7Korrigieren(cup());
+  it('@EK-019:teil [App] Wenn: Gruppe A abgeschlossen, Olli korrigiert Spiel 7 mit „Eingabefehler“ so, dass SV Süd Erster ist – genau eine Korrektur, kein Wiederöffnen, Abschluss unangetastet', async () => {
+    const tournament = gruppeAAbgeschlossen('scheduled');
+    await spiel7Korrigieren(tournament);
     expect(sentTypes(h)).toEqual([['CORRECTION']]);
+    // Der Abschluss von Gruppe A liegt am Server; die App sendet kein Wiederöffnen. „Gruppe bleibt abgeschlossen“ und die Neubesetzung belegt group-completion-check.sh RT-9 (@TM-071).
+    expect(tournament.groupCompletions?.[0]).toMatchObject({ groupId: 'A', stale: false });
   });
 
-  // Zeile „läuft“, zweites Dann: „Olli sieht einen Folgen-Hinweis“ – die App zeigt nach dem Speichern keinen (B2b, hf-xos.14).
-  it.fails('@EK-019:teil [App] Befund C-FOLGEN-HINWEIS-OHNE-OBERFLAECHE: Halbfinale 1 läuft, Korrektur in Gruppe A: Olli sieht einen Folgen-Hinweis', async () => {
-    const { showWarning } = await spiel7Korrigieren(cup('running'));
-    expect(showWarning).toHaveBeenCalledWith(expect.stringMatching(/Folgen-Hinweis/), expect.anything());
+  // Zeile „läuft“, zweites Dann: „Olli sieht einen Folgen-Hinweis“ – gemeint ist der Hinweis zu Halbfinale 1 (Spiel 15), in dem jetzt SV Süd statt FC Nord käme.
+  // Die App zeigt nach dem Speichern keinen (B2b, hf-xos.14).
+  it.fails('@EK-019:teil [App] Befund C-FOLGEN-HINWEIS-OHNE-OBERFLAECHE: Halbfinale 1 läuft, Korrektur in Gruppe A: Olli sieht einen Folgen-Hinweis zu Halbfinale 1 (SV Süd statt FC Nord)', async () => {
+    const { showWarning } = await spiel7Korrigieren(gruppeAAbgeschlossen('running'));
+    const meldungen = showWarning.mock.calls.map((call) => String(call[0])).join(' | ');
+    expect(meldungen).toMatch(/Spiel 15|Halbfinale 1/);
+    expect(meldungen).toMatch(/SV Süd/);
   });
 
   describe.each([
