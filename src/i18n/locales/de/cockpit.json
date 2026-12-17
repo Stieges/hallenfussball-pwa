@@ -413,6 +413,9 @@
     "deviceTitle": "Ton dieses Geräts",
     "deviceSwitch": "Ton für das Spielende",
     "deviceSwitchDesc": "Gilt nur für dieses Gerät, nicht für das ganze Turnier.",
+    "deviceVibration": "Vibration beim Abpfiff",
+    "deviceVibrationDesc": "Gilt nur für dieses Gerät, nicht für das ganze Turnier.",
+    "deviceVibrationAria": "Vibration auf diesem Gerät",
     "deviceSwitchAria": "Ton auf diesem Gerät",
     "deviceVolumeDesc": "Lautstärke dieses Geräts: {{percent}} %"
   },

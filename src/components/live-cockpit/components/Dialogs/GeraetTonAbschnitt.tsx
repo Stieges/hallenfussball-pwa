@@ -1,5 +1,5 @@
 /**
- * GeraetTonAbschnitt (H4-12, @HT-009, @SL-125): „Ton dieses Geräts“ im Cockpit-Dialog – nur Ton an/aus und Lautstärke dieses Geräts
+ * GeraetTonAbschnitt (H4-12, @HT-009, @SL-125): „Ton dieses Geräts“ im Cockpit-Dialog – Ton an/aus, Lautstärke und Vibration dieses Geräts (@W2A-038)
  * (`useCockpitTon`, lokal, nicht im Turnier). Die Tonwahl und der eigene Ton bleiben Sache der Turnierleitung (Admin „Match Cockpit“).
  * Unter `readOnly` (kein Steuerrecht) bleibt der Abschnitt bedienbar: es ist die Einstellung des Geräts, nicht des Turniers.
  */
@@ -41,6 +41,9 @@ export function GeraetTonAbschnitt({ onTestSound }: GeraetTonAbschnittProps): Re
           </div>
         </SettingRow>
       )}
+      <SettingRow label={t('settings.deviceVibration')} description={t('settings.deviceVibrationDesc')}>
+        <ToggleSwitch checked={ton.vibration} onChange={ton.setVibration} label={t('settings.deviceVibrationAria')} data-testid="cockpit-vibration-schalter" />
+      </SettingRow>
     </section>
   );
 }

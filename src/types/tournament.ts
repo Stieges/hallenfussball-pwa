@@ -689,21 +689,21 @@ export interface MatchCockpitSettings {
   /**
    * Wird beim Speichern der Tonwahl mitgeschrieben, aber nicht mehr gelesen. Die Ton-Vorbelegung des Turniers (@W2A-038)
    * ist `soundId` (null = kein Ton); Ton an/aus je Gerät über `useCockpitTon` (@HT-009). Default: true.
-   * Entfernen im Paket Vibration je Gerät (Bead hf-ls4).
+   * Entfernen: eigener Aufräum-Schritt mit Schema-Prüfung (Bead hf-ls4); bleibt, damit Altdaten weiter laden.
    */
   soundEnabled: boolean;
   /** Sound preset ID or 'custom' for uploaded sound. Default: 'horn-1' */
   soundId: MatchSoundPreset | null;
   /**
    * Wird mitgeschrieben, aber nicht mehr gelesen. Die Lautstärke gilt je Gerät über `useCockpitTon` (@HT-009).
-   * Default: 80. Entfernen im Paket Vibration je Gerät (Bead hf-ls4).
+   * Default: 80. Entfernen: eigener Aufräum-Schritt mit Schema-Prüfung (Bead hf-ls4); bleibt, damit Altdaten weiter laden.
    */
   soundVolume: number;
   /** Whether a custom sound has been uploaded. Default: false */
   hasCustomSound: boolean;
 
   // Feedback Settings
-  /** Enable haptic feedback (vibration) on events. Default: true */
+  /** Vorbelegung des Turniers für die Vibration beim Abpfiff (@W2A-038); ein Gerät schaltet sie für sich aus (`useCockpitTon`). Default: true */
   hapticEnabled: boolean;
   /** Keep screen awake during active match. Default: true */
   wakeLockEnabled: boolean;
