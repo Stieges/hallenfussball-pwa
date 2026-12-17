@@ -2,9 +2,8 @@
  * Liste „Folgen-Hinweise“ als Dialog (B2b hf-xos.14; URL `?folgen=1`, URL-ROUTING). Der Server schreibt die Hinweise, die Leitung
  * liest und erledigt sie hier (@TM-156, @EK-015 letzte Zeile, @EK-016, @TM-075, @TM-076, @TM-077):
  * - Offene Hinweise zuerst, je Karte Spiel, Seite, Satz, „Zum Spiel“ und „So belassen“/„Verstanden“; Erledigte eingeklappt.
- * - „So belassen“ ruft `resolve_bracket_notice`; schon erledigt oder nicht mehr zugänglich endet leise (Liste liest neu),
+ * - „So belassen“ ruft `resolve_bracket_notice`; schon erledigt endet leise (Liste liest neu), nicht mehr zugänglich nimmt die Karte weg,
  *   keine Antwort zeigt eine Meldung, der Hinweis bleibt. Ohne Netz sind die Tasten gesperrt („Stand vom Gerät hh:mm“).
- * - Ist das Turnier abgeschlossen oder abgebrochen, ist die Liste nur lesbar (Annahme zu @TM-ERG-4, beim Bild-OK zu bestätigen).
  * - Der Dialog sperrt nie selbst: den Turnierabschluss sperrt allein der Server (`notice_open`).
  */
 import { useCallback, useMemo, useState, type CSSProperties } from 'react';
@@ -46,8 +45,7 @@ export function FolgenHinweisDialog({ isOpen, onClose, tournament, state, hervor
   const [busyId, setBusyId] = useState<number | null>(null);
   const [meldung, setMeldung] = useState<string | null>(null);
   const [erledigtOffen, setErledigtOffen] = useState(false);
-  const beendet = tournament.lifecycleStatus === 'finished' || tournament.lifecycleStatus === 'cancelled';
-  const { refresh } = state;
+  const { refresh, verwerfe } = state;
 
   const beschreibungen = useMemo(
     () => new Map(state.alle.map((h) => [h.id, describeFolgenHinweis(h, tournament, t)] as const)),
@@ -66,12 +64,14 @@ export function FolgenHinweisDialog({ isOpen, onClose, tournament, state, hervor
       const ergebnis = await resolveBracketNotice(supabase, hinweis.id);
       if (ergebnis === 'noAnswer') {
         setMeldung(t('tournament:folgenhinweis.fehler'));
+      } else if (ergebnis === 'gone') {
+        verwerfe(hinweis.id); // nicht mehr zugänglich: die Karte bleibt nicht mit toter Taste stehen
       }
       await refresh();
     } finally {
       setBusyId(null);
     }
-  }, [refresh, t]);
+  }, [refresh, verwerfe, t]);
 
   const karte = (hinweis: FolgenHinweis, erledigt: boolean) => {
     const beschreibung = beschreibungen.get(hinweis.id);
@@ -81,7 +81,7 @@ export function FolgenHinweisDialog({ isOpen, onClose, tournament, state, hervor
         hinweis={hinweis}
         beschreibung={beschreibung}
         hervorgehoben={hervorgehoben === hinweis.id}
-        erledigenErlaubt={!erledigt && !beendet}
+        erledigenErlaubt={!erledigt}
         gesperrt={!state.online}
         busy={busyId !== null}
         onZumSpiel={() => zumSpiel(hinweis)}

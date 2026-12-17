@@ -11,8 +11,9 @@ import { GERAETE, hartBefunde, speichereBild } from './helpers/hallentonPruefsta
 const STAENDE = ['vorher', 'nachher'] as const;
 const SZENEN = [
   { id: 'kopf', sichtbar: 'kopf-verwaltung', nachher: /Folgen-Hinweise\s*2/ },
+  { id: 'warnknoepfe', sichtbar: 'kopf-verwaltung', nachher: /Folgen-Hinweise\s*2/ },
   { id: 'liste', sichtbar: 'folgenhinweise-liste', nachher: /Das Turnier lässt sich\s*erst abschließen, wenn alle Folgen-Hinweise erledigt sind/ },
-  { id: 'abschluss', sichtbar: 'finish-blocked', nachher: /wer im Finale antritt/ },
+  { id: 'abschluss', sichtbar: 'finish-blocked', nachher: /DJK Berg statt FC Nord im Finale/ },
 ] as const;
 
 test.describe('@TM-156 @TM-077 B2b Folgen-Hinweise (Prüfstand)', () => {
@@ -35,7 +36,13 @@ test.describe('@TM-156 @TM-077 B2b Folgen-Hinweise (Prüfstand)', () => {
               await expect(page.getByTestId(szene.sichtbar)).toBeVisible({ timeout: 15_000 });
             }
             if (stand === 'nachher') {
-              await expect(page.locator('body')).toContainText(szene.id === 'kopf' && g.schmal ? /2/ : szene.nachher); // Handy: im Kopf nur der Zähler (compact, wie die Klärungsliste)
+              await expect(page.locator('body')).toContainText((szene.id === 'kopf' || szene.id === 'warnknoepfe') && g.schmal ? /2/ : szene.nachher); // Handy: im Kopf nur der Zähler (compact, wie die Klärungsliste)
+              if (szene.id === 'warnknoepfe') {
+                await expect(page.getByTestId('klaerung-nachbau')).toBeVisible();
+                for (const knopf of ['klaerung-nachbau', 'folgenhinweise-knopf', 'klaerung-nachbau-cockpit', 'folgenhinweise-knopf-cockpit']) {
+                  expect((await page.getByTestId(knopf).boundingBox())?.height ?? 0, `${knopf} ≥ 44 px`).toBeGreaterThanOrEqual(44);
+                }
+              }
               if (szene.id === 'kopf') {
                 await expect(page.getByTestId('folgenhinweise-knopf-cockpit')).toBeVisible();
                 const hoehe = (await page.getByTestId('folgenhinweise-knopf-cockpit').boundingBox())?.height ?? 0;
@@ -48,6 +55,7 @@ test.describe('@TM-156 @TM-077 B2b Folgen-Hinweise (Prüfstand)', () => {
                 }
               }
             }
+            await page.waitForTimeout(600); // Dialog fertig eingeblendet (sonst misst visual:metrics einen Kontrast mitten in der Überblendung)
             expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'keine waagrechte Rollleiste').toBe(true);
             expect(await hartBefunde(page, g.art), 'HART-Befunde von visual:metrics').toEqual([]);
             await speichereBild(page, join(testInfo.outputDir, 'bilder'), 'FOLGEN_BILDER', `${stand}-${szene.id}-${g.name}-${thema}`, false);

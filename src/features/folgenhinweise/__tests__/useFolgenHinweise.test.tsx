@@ -52,6 +52,35 @@ describe('useFolgenHinweise: wer liest, wann (Review H5)', () => {
     expect(read.mock.calls.length).toBeGreaterThanOrEqual(2);
   });
 
+  it('N3: bei verdecktem Fenster ruht die Abfrage im 15-Sekunden-Takt', async () => {
+    lauf();
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+    const spy = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    await act(async () => { await vi.advanceTimersByTimeAsync(FOLGEN_POLL_MS * 3); });
+    expect(read).toHaveBeenCalledTimes(1);
+    spy.mockRestore();
+  });
+
+  it('N3: Wechsel des Turniers – die späte Antwort des alten Turniers überschreibt den Stand nicht', async () => {
+    Object.assign(lage, { recht: true, online: true, accountId: 'olli' });
+    read.mockReset();
+    let alteAntwort: (v: FolgenHinweis[]) => void = () => undefined;
+    read.mockImplementationOnce(() => new Promise<FolgenHinweis[]>((res) => { alteAntwort = res; }));
+    read.mockResolvedValue([erledigt]);
+    const { result, rerender } = renderHook(({ id }) => useFolgenHinweise(id), { initialProps: { id: 'a' } });
+    rerender({ id: 'b' });
+    await waitFor(() => expect(result.current.erledigt).toEqual([erledigt]));
+    await act(async () => { alteAntwort([offen]); });
+    expect(result.current.offen).toEqual([]);
+  });
+
+  it('verwerfe nimmt einen Hinweis aus dem Stand', async () => {
+    const { result } = lauf();
+    await waitFor(() => expect(result.current.offen).toHaveLength(1));
+    act(() => { result.current.verwerfe(offen.id); });
+    expect(result.current.offen).toEqual([]);
+  });
+
   it('beim Sichtbarwerden des Fensters (visibilitychange) wird neu gelesen', async () => {
     lauf();
     await waitFor(() => expect(read).toHaveBeenCalledTimes(1));

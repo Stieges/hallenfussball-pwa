@@ -44,14 +44,6 @@ const RowSchema = z.object({
 
 const COLUMNS = 'id, match_id, side, kind, origin_team_id, current_team_id, created_at, resolved_at';
 
-type UntypedFrom = (table: string) => {
-  select: (columns: string) => {
-    eq: (column: string, value: string) => PromiseLike<{ data: unknown; error: { code?: string; message: string } | null }> & {
-      order: (column: string, options: { ascending: boolean }) => PromiseLike<{ data: unknown; error: { code?: string; message: string } | null }>;
-    };
-  };
-};
-
 const mapRow = (row: z.infer<typeof RowSchema>): FolgenHinweis => ({
   id: row.id,
   matchId: row.match_id,
@@ -67,8 +59,7 @@ export async function readBracketNotices(client: SupabaseClient<Database> | null
   if (!client) {
     return undefined; // kein Cloud-Client (Gast, lokal): unbekannt
   }
-  const from = client.from.bind(client) as unknown as UntypedFrom;
-  const { data, error } = await from('bracket_notices').select(COLUMNS).eq('tournament_id', tournamentId).order('id', { ascending: true });
+  const { data, error } = await client.from('bracket_notices').select(COLUMNS).eq('tournament_id', tournamentId).order('id', { ascending: true });
   if (error) {
     if (error.code === '42501' || error.code === 'PGRST205' || error.code === '42P01') {
       return undefined;

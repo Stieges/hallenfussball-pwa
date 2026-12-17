@@ -11,7 +11,7 @@ import type { FolgenHinweis } from '../../../core/repositories/bracketNoticesClo
 export const TEAM = { nord: testUuid(1), berg: testUuid(2), mitte: testUuid(3), sued: testUuid(4), west: testUuid(5) } as const;
 export const SPIEL = { hf1: testUuid(101), hf2: testUuid(102), platz3: testUuid(103), finale: testUuid(104) } as const;
 
-export function folgenTurnier(over: { finale?: MatchStatus; platz3?: MatchStatus; lifecycle?: Tournament['lifecycleStatus'] } = {}): Tournament {
+export function folgenTurnier(over: { finale?: MatchStatus; platz3?: MatchStatus } = {}): Tournament {
   const namen: Record<string, string> = { [TEAM.nord]: 'FC Nord', [TEAM.berg]: 'DJK Berg', [TEAM.mitte]: 'SG Mitte', [TEAM.sued]: 'SV Süd', [TEAM.west]: 'TSV West' };
   const teams = Object.entries(namen).map(([id, name]) => createMockTeam({ id, name, group: 'A' }));
   const hf1Sieger = { kind: 'matchResult', matchId: SPIEL.hf1, role: 'winner' } as const;
@@ -30,7 +30,7 @@ export function folgenTurnier(over: { finale?: MatchStatus; platz3?: MatchStatus
       slotA: teamSlot(TEAM.nord, hf1Sieger), slotB: teamSlot(TEAM.berg, hf2Sieger), originA: hf1Sieger, originB: hf2Sieger,
     }),
   ];
-  return createMockTournament({ id: 'folgen-cup', teams, matches, lifecycleStatus: over.lifecycle ?? 'fixed' });
+  return createMockTournament({ id: 'folgen-cup', teams, matches, lifecycleStatus: 'fixed' });
 }
 
 /** Ein Turnier, dessen Finale-Heimseite wieder offen ist („Sieger Halbfinale 1“), für `released`. */

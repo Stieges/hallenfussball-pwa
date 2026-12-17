@@ -25,6 +25,8 @@ export interface FolgenHinweiseState {
   /** Zeitpunkt des letzten erfolgreichen Lesens (für „Stand vom Gerät hh:mm“ ohne Netz). */
   standVom: Date | null;
   refresh: () => Promise<void>;
+  /** Nimmt einen Hinweis aus dem Stand (Antwort „nicht mehr zugänglich“), ohne auf die nächste Abfrage zu warten. */
+  verwerfe: (id: number) => void;
 }
 
 export function useFolgenHinweise(tournamentId: string): FolgenHinweiseState {
@@ -36,14 +38,18 @@ export function useFolgenHinweise(tournamentId: string): FolgenHinweiseState {
   const [alle, setAlle] = useState<FolgenHinweis[]>([]);
   const [standVom, setStandVom] = useState<Date | null>(null);
   const alive = useRef(true);
+  const lauf = useRef(0);
 
   const refresh = useCallback(async () => {
     if (!enabled || !isOnline) {
       return;
     }
+    lauf.current += 1;
+    const nummer = lauf.current;
     try {
       const gelesen = await readBracketNotices(supabase, tournamentId);
-      if (alive.current && gelesen !== undefined) {
+      // eine ältere Antwort (anderes Turnier, überholte Abfrage) überschreibt nie den neueren Stand
+      if (alive.current && nummer === lauf.current && gelesen !== undefined) {
         setAlle(gelesen);
         setStandVom(new Date());
       }
@@ -53,14 +59,22 @@ export function useFolgenHinweise(tournamentId: string): FolgenHinweiseState {
   }, [enabled, isOnline, tournamentId]);
 
   useEffect(() => {
+    // anderes Turnier: der Stand des vorigen gilt nicht weiter (nur hier, nicht bei Netzwechsel – offline bleibt der letzte Stand)
+    setAlle([]);
+    setStandVom(null);
+  }, [tournamentId]);
+
+  useEffect(() => {
     alive.current = true;
     if (!enabled) {
       setAlle([]);
       setStandVom(null);
       return () => { alive.current = false; };
     }
+    lauf.current += 1; // Abfragen des vorigen Turniers/Rechts gelten nicht mehr
     void refresh();
-    const timer = window.setInterval(() => { void refresh(); }, FOLGEN_POLL_MS);
+    // bei verdecktem Fenster ruht die Abfrage (wie die Klärungsliste); beim Sichtbarwerden kommt sofort eine
+    const timer = window.setInterval(() => { if (document.visibilityState === 'visible') { void refresh(); } }, FOLGEN_POLL_MS);
     const onVisible = () => {
       if (document.visibilityState === 'visible') {
         void refresh();
@@ -76,5 +90,6 @@ export function useFolgenHinweise(tournamentId: string): FolgenHinweiseState {
 
   const offen = useMemo(() => alle.filter((h) => h.resolvedAt === undefined), [alle]);
   const erledigt = useMemo(() => alle.filter((h) => h.resolvedAt !== undefined), [alle]);
-  return { enabled, online: isOnline, alle, offen, erledigt, standVom, refresh };
+  const verwerfe = useCallback((id: number) => { setAlle((bisher) => bisher.filter((h) => h.id !== id)); }, []);
+  return { enabled, online: isOnline, alle, offen, erledigt, standVom, refresh, verwerfe };
 }

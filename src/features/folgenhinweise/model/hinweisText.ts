@@ -39,6 +39,29 @@ export function folgenSpielName(match: Pick<Match, 'finalType' | 'label' | 'matc
   return match.matchNumber === undefined ? t('tournament:folgenhinweis.spielUnbekannt') : t('tournament:finish.item.match', { number: match.matchNumber });
 }
 
+/** „im Finale“ / „im Spiel 16“; Englisch mit Artikel nur bei Endspiel-Arten („in the Final“), sonst „in Game 16“. */
+export function folgenImSpiel(match: Pick<Match, 'finalType' | 'label' | 'matchNumber'> | undefined, t: HinweisT): string {
+  const spiel = folgenSpielName(match, t);
+  const art = match !== undefined && FINAL_TYPES.some((known) => known === match.finalType);
+  return t(art || match === undefined ? 'tournament:folgenhinweis.im' : 'tournament:folgenhinweis.imOhneArtikel', { spiel });
+}
+
+/**
+ * Zeile im Abschluss (@LZ-029): „DJK Berg statt FC Nord im Finale“ – was die Herkunft jetzt ergibt statt dessen, was dort steht.
+ * Nur bildbar, wenn beide Teams bekannt sind; sonst `null` (der Aufrufer nimmt den neutralen Satz). Das frühere Herkunftsteam
+ * speichert `bracket_notices` nicht (Planreview K1).
+ */
+export function abschlussTeamsSatz(hinweis: FolgenHinweis, tournament: TournamentForHinweis, t: HinweisT): string | null {
+  const find = (teamId: string | undefined) => (teamId === undefined ? undefined : tournament.teams.find((team) => team.id.toLowerCase() === teamId.toLowerCase()));
+  const neu = find(hinweis.originTeamId);
+  const aktuell = find(hinweis.currentTeamId);
+  const match = tournament.matches.find((candidate) => candidate.id.toLowerCase() === hinweis.matchId.toLowerCase());
+  if (neu === undefined || aktuell === undefined || match === undefined) {
+    return null;
+  }
+  return t('tournament:finish.item.noticeOpenTeams', { neu: neu.name, aktuell: aktuell.name, im: folgenImSpiel(match, t) });
+}
+
 function sourceOf(match: Match, side: 'A' | 'B'): SlotSource | undefined {
   const origin = side === 'A' ? match.originA : match.originB;
   if (origin !== undefined) {
@@ -63,17 +86,21 @@ export function describeFolgenHinweis(hinweis: FolgenHinweis, tournament: Tourna
   const source = sourceOf(match, hinweis.side);
   const herkunft = source === undefined ? undefined : slotLabel({ kind: 'pending', source }, { teams: tournament.teams, matches: tournament.matches, groups: tournament.groups });
   const werte = {
-    im: t('tournament:folgenhinweis.im', { spiel }),
+    im: folgenImSpiel(match, t),
     aktuell: name(hinweis.currentTeamId),
     neu: name(hinweis.originTeamId),
     herkunft: herkunft ?? '',
   };
   const keinSieger = hinweis.originTeamId === undefined;
-  const gespielt = match.matchStatus === 'finished';
+  // „läuft bereits“ nur bei laufendem/pausiertem, „gespielt“ nur bei beendetem Folgespiel; sonst (z. B. zurückgesetzt) neutral
+  const stand = match.matchStatus === 'finished' ? 'beendet' : match.matchStatus === 'running' || match.matchStatus === 'paused' ? 'laeuft' : null;
   let key: string;
   switch (hinweis.kind) {
     case 'started_follow_up':
-      key = `${keinSieger ? 'startedKein' : 'startedNeu'}.${gespielt ? 'beendet' : 'laeuft'}`;
+      if (stand === null) {
+        return neutral;
+      }
+      key = `${keinSieger ? 'startedKein' : 'startedNeu'}.${stand}`;
       break;
     case 'manual_kept':
       key = keinSieger ? 'handKein' : 'handNeu';

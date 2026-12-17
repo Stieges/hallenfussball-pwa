@@ -36,9 +36,9 @@ describe('@TM-156 Olli sieht einen Folgen-Hinweis zum Finale (je Beispielzeile)'
   it.each([
     ['Zeile 1: das Finale läuft', 'running' as const, 'started_follow_up' as const, 'Das Spiel läuft bereits'],
     ['Zeile 2: das Finale ist beendet', 'finished' as const, 'started_follow_up' as const, 'Das Spiel ist schon gespielt'],
-    ['Zeile 3: Heimseite von Hand gesetzt, nicht angepfiffen', 'scheduled' as const, 'manual_kept' as const, 'Von Hand mit FC Nord besetzt'],
+    ['Zeile 3: Heimseite von Hand gesetzt, nicht angepfiffen', 'scheduled' as const, 'manual_kept' as const, 'Von Hand mit SV Süd besetzt'],
   ])('%s', (_name, status, kind, satz) => {
-    const h = hinweis({ kind, matchId: SPIEL.finale, currentTeamId: TEAM.nord });
+    const h = hinweis({ kind, matchId: SPIEL.finale, currentTeamId: kind === 'manual_kept' ? TEAM.sued : TEAM.nord });
     zeige(folgenTurnier({ finale: status }), zustand([h]));
     const karte = screen.getByTestId(`folgenhinweis-karte-${h.id}`);
     expect(within(karte).getByTestId('folgenhinweis-spiel')).toHaveTextContent('Finale');
@@ -72,8 +72,8 @@ describe('@EK-016 Folgen-Hinweis zu einem gespielten Folgespiel', () => {
     expect(screen.queryByRole('button', { name: /neu besetzen/i })).toBeNull();
   });
 
-  // Daniel 17.12.: kein Scheinknopf. Das Werkzeug „Annullieren und neu ansetzen“ liegt in B12b (@TM-078); Befund C-FOLGEN-HINWEIS-OHNE-OBERFLAECHE.
-  it.fails('Zeile 2: die App bietet „Finale annullieren und neu ansetzen“ an (C-FOLGEN-HINWEIS-OHNE-OBERFLAECHE, Werkzeug B12b/@TM-078)', () => {
+  // Daniel 17.12.: kein Scheinknopf. Das Werkzeug „Annullieren und neu ansetzen“ liegt in B12b (Bead hf-xos.12, @TM-078).
+  it.fails('Zeile 2: die App bietet „Finale annullieren und neu ansetzen“ an (hf-xos.12 / B12b, @TM-078)', () => {
     gespielt();
     expect(screen.getByRole('button', { name: 'Finale annullieren und neu ansetzen' })).toBeInTheDocument();
   });
@@ -117,6 +117,16 @@ describe('@TM-076 Einen Folgen-Hinweis bewusst so belassen', () => {
 describe('Gegenfälle: schon erledigt, ohne Verbindung, keine Antwort', () => {
   const offenesFinale = () => hinweis({ kind: 'started_follow_up', matchId: SPIEL.finale, originTeamId: TEAM.mitte, currentTeamId: TEAM.nord });
 
+  it('„nicht mehr zugänglich“ (gone): die Karte wird entfernt, kein Fehlerbild', async () => {
+    resolve.mockResolvedValue('gone');
+    const h = offenesFinale();
+    const state = zustand([h]);
+    zeige(folgenTurnier({ finale: 'running' }), state);
+    fireEvent.click(screen.getByTestId(`folgenhinweis-belassen-${h.id}`));
+    await waitFor(() => expect(state.verwerfe).toHaveBeenCalledWith(h.id));
+    expect(screen.queryByTestId('folgenhinweis-meldung')).toBeNull();
+  });
+
   it.each([['alreadyResolved'], ['gone']])('Maria war schneller (%s): kein Fehlerbild, die Liste liest neu', async (antwort) => {
     resolve.mockResolvedValue(antwort);
     const h = offenesFinale();
@@ -142,13 +152,6 @@ describe('Gegenfälle: schon erledigt, ohne Verbindung, keine Antwort', () => {
     fireEvent.click(screen.getByTestId(`folgenhinweis-belassen-${h.id}`));
     expect(await screen.findByTestId('folgenhinweis-meldung')).toHaveTextContent('Das hat nicht geklappt');
     expect(screen.getByTestId(`folgenhinweis-karte-${h.id}`)).toBeInTheDocument();
-  });
-
-  it('Annahme (Vorschlag @TM-ERG-4, noch kein Szenario): nach dem Abschluss ist die Liste lesbar, ohne schreibende Taste', () => {
-    const h = offenesFinale();
-    zeige(folgenTurnier({ finale: 'finished', lifecycle: 'finished' }), zustand([h]));
-    expect(screen.getByTestId(`folgenhinweis-karte-${h.id}`)).toBeInTheDocument();
-    expect(screen.queryByTestId(`folgenhinweis-belassen-${h.id}`)).toBeNull();
   });
 });
 

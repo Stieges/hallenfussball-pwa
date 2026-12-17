@@ -28,6 +28,11 @@ describe('@TM-156 / @EK-015 Z.letzte: Satz je Zelle der Satztabelle', () => {
     expect(d.satz).toBe('Für „Sieger Halbfinale 1“ steht kein Team mehr fest, im Finale steht FC Nord. Das Spiel ist schon gespielt.');
   });
 
+  it.each(['scheduled', 'waiting'] as const)('Folgespiel (%s) nicht angepfiffen: weder „läuft bereits“ noch „gespielt“, sondern der neutrale Satz', (status) => {
+    const d = describeFolgenHinweis(hinweis({ kind: 'started_follow_up', matchId: SPIEL.finale, originTeamId: TEAM.mitte, currentTeamId: TEAM.nord }), folgenTurnier({ finale: status }), t);
+    expect(d.satz).toBe('Eine Korrektur ändert, wer in einem Folgespiel antritt.');
+  });
+
   it('@EK-015 Z.letzte „laufen“: neues Team käme, Spiel läuft → müsste neu angesetzt werden', () => {
     const d = describeFolgenHinweis(hinweis({ kind: 'started_follow_up', matchId: SPIEL.finale, originTeamId: TEAM.mitte, currentTeamId: TEAM.nord }), folgenTurnier({ finale: 'running' }), t);
     expect(d.satz).toBe('Nach der Korrektur käme SG Mitte, im Finale steht FC Nord. Das Spiel läuft bereits und müsste neu angesetzt werden.');

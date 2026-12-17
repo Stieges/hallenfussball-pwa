@@ -11,7 +11,8 @@
 import path from 'node:path';
 import { test, expect, AUTH_DIR } from './fixtures';
 import { getLocalServiceRoleClient, safeCleanup } from './helpers';
-import { engineCupIds } from './testData';
+import { engineCupIds, E2E_USERS } from './testData';
+import { fetchUserIdByEmail } from './engineHelpers';
 
 async function legeHinweisAn(ids: ReturnType<typeof engineCupIds>): Promise<number> {
   const { url, headers } = getLocalServiceRoleClient();
@@ -24,6 +25,21 @@ async function legeHinweisAn(ids: ReturnType<typeof engineCupIds>): Promise<numb
     throw new Error(`Folgen-Hinweis anlegen fehlgeschlagen: ${res.status} ${await res.text()}`);
   }
   return ((await res.json()) as Array<{ id: number }>)[0].id;
+}
+
+interface VerlaufZeile { actor: string | null; created_at: string | null; detail: { noticeId?: number } }
+
+/** Verlaufszeilen `notice_kept` zu einem Hinweis (@TM-076 Z.2: „der Verlauf zeigt, wer ihn wann belassen hat“; Server schreibt Person und Zeit). */
+async function ladeVerlauf(tournamentId: string, noticeId: number): Promise<VerlaufZeile[]> {
+  const { url, headers } = getLocalServiceRoleClient();
+  const res = await fetch(`${url}/rest/v1/bracket_log?tournament_id=eq.${tournamentId}&kind=eq.notice_kept&select=id,actor,created_at,detail`, { headers });
+  const zeilen = (await res.json()) as Array<VerlaufZeile>;
+  return zeilen.filter((z) => z.detail.noticeId === noticeId);
+}
+
+async function loescheVerlauf(tournamentId: string, noticeId: number): Promise<void> {
+  const { url, headers } = getLocalServiceRoleClient();
+  await fetch(`${url}/rest/v1/bracket_log?tournament_id=eq.${tournamentId}&kind=eq.notice_kept&detail->>noticeId=eq.${noticeId}`, { method: 'DELETE', headers });
 }
 
 async function loescheHinweis(noticeId: number): Promise<void> {
@@ -52,6 +68,7 @@ test.describe('@TM-077 @TM-076 B2b: Folgen-Hinweis sperrt den Abschluss, die Lis
       await expect(eintrag, 'der Abschluss nennt den offenen Folgen-Hinweis und führt in die Liste').toBeVisible({ timeout: 20_000 });
       await expect(eintrag).toHaveAttribute('data-target', new RegExp(`folgen=1&hinweis=${noticeId}$`));
 
+      await expect(eintrag, '@LZ-029 der Eintrag nennt die Teams („A statt B im …“)').toContainText(' statt ');
       await eintrag.click();
       const liste = page.getByTestId('folgenhinweise-liste');
       await expect(liste, 'die Liste der Folgen-Hinweise öffnet über ?folgen=1').toBeVisible({ timeout: 20_000 });
@@ -68,12 +85,20 @@ test.describe('@TM-077 @TM-076 B2b: Folgen-Hinweis sperrt den Abschluss, die Lis
         return ((await res.json()) as Array<{ resolved_at: string | null }>)[0]?.resolved_at !== null;
       }, { message: 'am Server ist der Hinweis erledigt (resolved_at gesetzt)', timeout: 15_000 }).toBe(true);
 
+      // @TM-076 Z.2: der Server hält im Verlauf fest, wer den Hinweis wann belassen hat (Person = Olli, Zeit gesetzt)
+      const olli = await fetchUserIdByEmail(E2E_USERS.owner.email);
+      await expect.poll(async () => (await ladeVerlauf(ids.tournamentId, noticeId)).length, { message: 'Verlauf: eine Zeile notice_kept zu diesem Hinweis', timeout: 15_000 }).toBe(1);
+      const [zeile] = await ladeVerlauf(ids.tournamentId, noticeId);
+      expect(zeile.actor, 'Verlauf nennt die Person (Olli)').toBe(olli);
+      expect(Number.isNaN(Date.parse(zeile.created_at ?? '')), 'Verlauf nennt die Zeit').toBe(false);
+
       // Danach nennt der Abschluss den Folgen-Hinweis nicht mehr
       await page.goto(`/#/tournament/${ids.tournamentId}/admin/dashboard`);
       await page.getByTestId('tournament-finish-open').click({ timeout: 20_000 });
       await expect(page.getByTestId('finish-dialog').locator('[data-testid="finish-open-item"]').first()).toBeVisible({ timeout: 20_000 });
       await expect(page.getByTestId('finish-dialog').locator('[data-testid="finish-open-item"][data-target*="folgen=1"]')).toHaveCount(0);
     } finally {
+      await safeCleanup('Verlaufszeile des Tests entfernen', () => loescheVerlauf(ids.tournamentId, noticeId));
       await safeCleanup('Folgen-Hinweis des Tests entfernen', () => loescheHinweis(noticeId));
       await context.close();
     }

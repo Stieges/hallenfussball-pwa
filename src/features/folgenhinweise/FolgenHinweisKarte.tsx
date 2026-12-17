@@ -24,11 +24,10 @@ export interface FolgenHinweisKarteProps {
   onErledigen: () => void;
 }
 
-const karte = (hervorgehoben: boolean, erledigt: boolean): CSSProperties => ({
+const karte = (hervorgehoben: boolean): CSSProperties => ({
   display: 'flex', flexDirection: 'column', gap: cssVars.spacing.sm, minWidth: 0, padding: cssVars.spacing.md,
   borderRadius: cssVars.borderRadius.md, background: cssVars.colors.surface,
   border: `${hervorgehoben ? cssVars.borderWidth.medium : cssVars.borderWidth.thin} solid ${hervorgehoben ? cssVars.colors.warningBorderStrong : cssVars.colors.border}`,
-  opacity: erledigt ? 0.8 : 1,
 });
 const kopf: CSSProperties = { display: 'flex', alignItems: 'center', gap: cssVars.spacing.sm, color: cssVars.colors.textPrimary, fontWeight: cssVars.fontWeights.semibold, fontSize: cssVars.fontSizes.md };
 const satzStil: CSSProperties = { margin: 0, fontSize: cssVars.fontSizes.md, color: cssVars.colors.textPrimary, overflowWrap: 'break-word' };
@@ -45,7 +44,7 @@ export function FolgenHinweisKarte(p: FolgenHinweisKarteProps) {
   }, [p.hervorgehoben]);
   const id = p.hinweis.id;
   return (
-    <div ref={wurzel} style={karte(p.hervorgehoben, erledigt)} data-testid={`folgenhinweis-karte-${id}`} data-hervorgehoben={String(p.hervorgehoben)}>
+    <div ref={wurzel} style={karte(p.hervorgehoben)} data-testid={`folgenhinweis-karte-${id}`} data-hervorgehoben={String(p.hervorgehoben)}>
       <div style={kopf}>
         {!erledigt && <span style={{ color: cssVars.colors.warning, display: 'flex' }} aria-hidden="true"><Icons.AlertTriangle size={iconSizeValues.sm} /></span>}
         <span data-testid="folgenhinweis-spiel">{p.beschreibung.spiel}</span>

@@ -7,6 +7,7 @@
  * Nur mit Recht `manageLifecycle` (Helfer: bietet die App das nicht an, @LZ-022) und nur für Turniere mit Konto (E9). Der Dienst
  * bekommt den frisch gelesenen rohen Cloud-Stand, nie die Überlagerung der Anzeige (Review #393 H-2).
  */
+import { useFolgenHinweise } from '../../folgenhinweise/useFolgenHinweise';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { Tournament } from '../../../types/tournament';
@@ -47,6 +48,7 @@ export function FinishTournamentSection({ tournament, onReload, placement = 'ove
   // Ruling #394 H-1: nach dem Abschluss ist `manageLifecycle` gesperrt – dieser Bereich liest nur und bleibt offen
   const canManage = useCan('manageLifecycle', tournament.id, { openAfterClose: true });
   const { reviews } = useMatchReviews(tournament.id);
+  const folgen = useFolgenHinweise(tournament.id);
   const [open, setOpen] = useState(false);
   const [now] = useState(() => new Date());
   const lifecycle = lifecycleOf(tournament);
@@ -90,7 +92,7 @@ export function FinishTournamentSection({ tournament, onReload, placement = 'ove
       <FinishSectionCards suggest={suggest} facts={facts} openReviews={openReviews} lateSince={placement === 'schedule' ? null : lateHint} onOpen={() => { setOpen(true); }} />
       <FinishTournamentDialog
         isOpen={open} tournament={tournament} finish={finish} onClose={closeDialog} onJump={jump}
-        onReloadState={async () => { await reloadFresh(); }}
+        onReloadState={async () => { await reloadFresh(); }} hinweise={folgen.alle}
       />
     </div>
   );
