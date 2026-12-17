@@ -4,6 +4,7 @@
 // grenzwerte.json. Ausgabe: JSON-Bericht + gebuendelte Befundliste.
 // Exit 0 gruen · 1 HART-Verstoss · 2 Aufruf falsch · 3 BLOCKED (Gate rot) · 4 Werkzeugfehler.
 import { createHash } from 'node:crypto'
+import { createRequire } from 'node:module'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { execFileSync } from 'node:child_process'
@@ -19,6 +20,31 @@ import { fuehreAnsichtenAus } from './ansichten.mjs'
 import { STUB_URL, installiereStub, leseStub } from './stub.mjs'
 
 const HIER = dirname(fileURLToPath(import.meta.url))
+
+// Aufraeum-Zustand (hf-02f): Server und Browser leben auf Modulebene, damit auch ein Fehler zwischen Serverstart und
+// Messschleife (z. B. Browserstart) sie beendet. Sonst haelt der offene Preview-Server den Prozess ewig am Leben.
+let laufenderBrowser = null
+let laufendeApp = null
+async function raeumeAuf() {
+  const b = laufenderBrowser, a = laufendeApp
+  laufenderBrowser = null
+  laufendeApp = null
+  if (b) await b.close().catch(() => {})
+  if (a) await a.stop().catch(() => {})
+}
+
+/** Startet Chromium vor dem App-Build; fehlt der Browser der installierten Playwright-Version, endet der Lauf mit Exit 4. */
+async function starteBrowser() {
+  try {
+    return await chromium.launch()
+  } catch (e) {
+    const version = createRequire(import.meta.url)('@playwright/test/package.json').version
+    const fehlt = /Executable doesn't exist|playwright install/i.test(String(e?.message ?? e))
+    const meldung = fehlt ? `Browser für Playwright ${version} fehlt – npx playwright install chromium` : `Browser nicht startbar (Playwright ${version}): ${String(e?.message ?? e).split('\n')[0]}`
+    process.stderr.write(`Fehler: ${meldung}\n`)
+    return null
+  }
+}
 const STANDARD_GW = join(HIER, 'grenzwerte.json')
 const STANDARD_PRIMARY = '[data-primary], [data-variant="primary"]'
 const STANDARD_TEAM = '[data-teamname]'
@@ -300,6 +326,11 @@ async function main() {
     return 3
   }
 
+  // Browser zuerst: fehlt er, endet der Lauf sofort mit Exit 4, bevor ein Build oder Server entsteht.
+  laufenderBrowser = await starteBrowser()
+  if (!laufenderBrowser) return 4
+  const browser = laufenderBrowser
+
   // ---------- Ziel aufloesen und Build-Nachweis (App) ----------
   let url, app = null
   const head = gitStand()
@@ -313,6 +344,7 @@ async function main() {
   } else {
     if (o.app) {
       app = await starteApp({ neuBauen: o.neuBauen, stubUrl: stub ? STUB_URL : null, log: (t) => process.stderr.write(`${t}\n`) })
+      laufendeApp = app
       url = new URL(o.app, app.basisUrl).href
     } else {
       url = o.ziel
@@ -344,7 +376,6 @@ async function main() {
     return 3
   }
 
-  const browser = await chromium.launch()
   try {
     outer: for (const name of profile) {
       const profil = PROFILE[name]
@@ -486,6 +517,6 @@ async function main() {
 }
 
 main().then(
-  (code) => { process.exitCode = code },
-  (e) => { process.stderr.write(`Fehler: ${e?.stack ?? e}\n`); process.exitCode = 4 },
+  async (code) => { await raeumeAuf(); process.exitCode = code },
+  async (e) => { process.stderr.write(`Fehler: ${e?.stack ?? e}\n`); await raeumeAuf(); process.exitCode = 4 },
 )

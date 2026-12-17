@@ -5,7 +5,8 @@
 // gefunden, jedes Gegenbeispiel ist gruen. Dazu: Gate (Build-Nachweis, Umleitung, erwartete Ansicht,
 // Produktion, Mockup-Rahmen), Fehlalarm-Faelle (Langtext, Dialog, Verlauf, Emoji) und Schummel-Wege.
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { basename, join, resolve } from 'node:path'
@@ -185,6 +186,23 @@ describe('Fehler 3 Attrappe statt echter Stand: Gate', () => {
     const r = await messe('--ziel', FIX('leer.html'), '--profil', 'handy-360', ...SCHNELL)
     expect(r.code).toBe(3)
     expect(gruende(r.b)).toMatch(/Ansicht leer/)
+  })
+  it('Plattform @hf-02f: fehlender Playwright-Browser endet binnen Sekunden mit Exit 4 und klarer Meldung, ohne Server-Hänger', () => {
+    const leer = mkdtempSync(join(tmpdir(), 'vm-ohne-browser-'))
+    const t0 = Date.now()
+    try {
+      const r = spawnSync('node', [join(ORDNER, 'messen.mjs'), '--app', '/login', '--erwarte', 'body'], {
+        encoding: 'utf8',
+        timeout: 60_000,
+        env: { ...process.env, PLAYWRIGHT_BROWSERS_PATH: leer },
+      })
+      expect(r.error, 'Prozess hing bis zum Timeout').toBeUndefined()
+      expect(r.status, r.stderr).toBe(4)
+      expect(r.stderr).toMatch(/Browser für Playwright \d+\.\d+\.\d+ fehlt – npx playwright install chromium/)
+      expect(Date.now() - t0).toBeLessThan(30_000)
+    } finally {
+      rmSync(leer, { recursive: true, force: true })
+    }
   })
   it('App ohne --erwarte ist ein Aufruffehler (Exit 2)', async () => {
     const r = spawnSync('node', [join(ORDNER, 'messen.mjs'), '--app', '/'], { encoding: 'utf8' })
