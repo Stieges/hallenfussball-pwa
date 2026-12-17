@@ -275,7 +275,7 @@ test.describe('Live Cockpit', () => {
 
       // Handle confirmation if present
       const confirmButton = page.getByRole('button', { name: /Bestätigen|Confirm|Ja/i });
-      if (await confirmButton.isVisible({ timeout: 2000 }).catch(() => false)) {
+      if (await confirmButton.isVisible().catch(() => false)) {
         await confirmButton.click();
       }
 

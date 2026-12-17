@@ -83,7 +83,7 @@ export const PlacesToPlayOutPicker = ({ places, selected, onChange, placeLabel, 
   };
   return (
     <fieldset style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }} data-testid="playout-places">
-      <legend style={{ position: 'absolute', width: cssVars.sizing.hairline, height: cssVars.sizing.hairline, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }}>{legend}</legend>
+      <legend style={{ position: 'absolute', width: cssVars.sizing.hairline, height: cssVars.sizing.hairline, overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap' }}>{legend}</legend>
       <div style={grid}>
         {places.map((place) => (
           <Chip key={place} place={place} checked={selected.includes(place)} label={placeLabel(place)} disabled={disabled} onToggle={toggle(place)} />

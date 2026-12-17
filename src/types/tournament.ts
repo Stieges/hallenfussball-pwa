@@ -687,15 +687,16 @@ export interface MatchCockpitSettings {
 
   // Sound Settings
   /**
-   * Enable end-of-match horn sound. Default: true (@W2A-038, Vorbelegung des Turniers)
-   * @deprecated seit H4-12 nicht mehr gelesen; Ein/Aus und Lautstärke je Gerät über `useCockpitTon` (@HT-009)
+   * Wird beim Speichern der Tonwahl mitgeschrieben, aber nicht mehr gelesen. Die Ton-Vorbelegung des Turniers (@W2A-038)
+   * ist `soundId` (null = kein Ton); Ton an/aus je Gerät über `useCockpitTon` (@HT-009). Default: true.
+   * Entfernen im Paket Vibration je Gerät (Bead hf-ls4).
    */
   soundEnabled: boolean;
   /** Sound preset ID or 'custom' for uploaded sound. Default: 'horn-1' */
   soundId: MatchSoundPreset | null;
   /**
-   * Sound volume (0-100). Default: 80
-   * @deprecated seit H4-12 nicht mehr gelesen; Ein/Aus und Lautstärke je Gerät über `useCockpitTon` (@HT-009)
+   * Wird mitgeschrieben, aber nicht mehr gelesen. Die Lautstärke gilt je Gerät über `useCockpitTon` (@HT-009).
+   * Default: 80. Entfernen im Paket Vibration je Gerät (Bead hf-ls4).
    */
   soundVolume: number;
   /** Whether a custom sound has been uploaded. Default: false */

@@ -19,11 +19,13 @@ vi.mock('../../utils/safeStorage', () => ({
   },
 }));
 vi.mock('../../../lib/sentry', () => ({ captureFeatureError: vi.fn() }));
-vi.mock('../../../lib/supabase', () => ({ supabase: null, isSupabaseConfigured: false }));
+// `isSupabaseConfigured: true` lässt nur den echten `SupabaseRepository`-Konstruktor passieren (wirft bei false).
+// Die Queue bleibt offline (navigator.onLine = false, supabase: null) und ruft das Repository nie auf; das geprüfte Ladeverhalten ist davon unberührt.
+vi.mock('../../../lib/supabase', () => ({ supabase: null, isSupabaseConfigured: true }));
 vi.mock('../../match/client/guestEngineEntries', () => ({ hasGuestEngineEntries: vi.fn(async () => false) }));
 
 import { MutationQueue } from '../MutationQueue';
-import type { SupabaseRepository } from '../../repositories/SupabaseRepository';
+import { SupabaseRepository } from '../../repositories/SupabaseRepository';
 
 const FAILED_KEY = 'mutation_queue_failed_v1';
 
@@ -56,7 +58,7 @@ describe('BP-1 Review A3 C-ENDGUELTIG-SOFORT-MELDEN: unbekannter Grund aus einer
     // R3-2a: 'tournamentFinished' ist seitdem bekannt – als unbekannter Grund dient ein erfundener Wert
     mockStorage.set(FAILED_KEY, JSON.stringify([abgelegt('neu-1', 'grundAusNeuererVersion')]));
 
-    mq = new MutationQueue({} as SupabaseRepository);
+    mq = new MutationQueue(new SupabaseRepository());
 
     expect(mq.getFailedCount()).toBe(1);
     const [item] = mq.getFailedMutations();
@@ -66,14 +68,14 @@ describe('BP-1 Review A3 C-ENDGUELTIG-SOFORT-MELDEN: unbekannter Grund aus einer
     // ein späteres Ablegen der Liste verliert ihn nicht
     mq.clearFailedMutation('gibt-es-nicht');
     mq.dispose();
-    mq = new MutationQueue({} as SupabaseRepository);
+    mq = new MutationQueue(new SupabaseRepository());
     expect(mq.getFailedMutations().map((f) => f.id)).toEqual(['neu-1']);
   });
 
   it('@FU-126 Gegenbeispiel: ein bekannter Grund bleibt erhalten', async () => {
     mockStorage.set(FAILED_KEY, JSON.stringify([abgelegt('alt-1', 'tournamentGone')]));
 
-    mq = new MutationQueue({} as SupabaseRepository);
+    mq = new MutationQueue(new SupabaseRepository());
 
     expect(mq.getFailedMutations().map((f) => f.rejection)).toEqual(['tournamentGone']);
   });

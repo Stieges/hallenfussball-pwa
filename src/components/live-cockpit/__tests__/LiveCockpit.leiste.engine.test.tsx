@@ -11,6 +11,7 @@ import { initRealDeI18n } from '../../../test/realDeI18n';
 import { Harness } from './engineHarness';
 import { anpfiff, detailsVon, eintraegeImLog, torImLog, warteSperre } from './engineHarnessSupport';
 import { T0 } from './enginePhaseFixture';
+import { MausMediaQueryList } from '../../../test/mausMediaQueryList';
 
 vi.unmock('i18next');
 vi.unmock('react-i18next');
@@ -86,7 +87,7 @@ describe('Daumenleiste am Handy: fünf Plätze (Entscheidung A2)', () => {
 
   it('@SL-188 mit Maus oder Trackpad steht der Hinweis „Leertaste“ auf dem Knopf, ohne Maus (Tablet quer) nicht', async () => {
     const alt = window.matchMedia;
-    window.matchMedia = ((q: string) => ({ matches: q.includes('hover: hover'), media: q, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn(), onchange: null, dispatchEvent: vi.fn() }));
+    window.matchMedia = (q: string) => new MausMediaQueryList(q);
     try {
       const user = userEvent.setup();
       render(<Harness />); await starte(user);

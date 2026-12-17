@@ -28,7 +28,7 @@ const listStyle: CSSProperties = { listStyle: 'none', margin: 0, padding: 0 };
 const itemStyle: CSSProperties = { display: 'flex', alignItems: 'center', gap: cssVars.spacing.sm, padding: `${cssVars.spacing.sm} 0`, borderBottom: `${cssVars.borderWidth.thin} solid ${cssVars.colors.border}`, minWidth: 0 };
 const numberStyle: CSSProperties = { width: cssVars.spacing.lg, flex: 'none', textAlign: 'right', fontSize: cssVars.fontSizes.sm, color: cssVars.colors.textSecondary, fontVariantNumeric: 'tabular-nums' };
 const nameStyle: CSSProperties = { fontSize: cssVars.fontSizes.md, fontWeight: cssVars.fontWeights.semibold, color: cssVars.colors.textPrimary, overflowWrap: 'break-word', minWidth: 0 };
-const srOnly: CSSProperties = { position: 'absolute', width: cssVars.sizing.hairline, height: cssVars.sizing.hairline, overflow: 'hidden', clip: 'rect(0, 0, 0, 0)', whiteSpace: 'nowrap', margin: `calc(-1 * ${cssVars.sizing.hairline})`, padding: 0, border: 0 };
+const srOnly: CSSProperties = { position: 'absolute', width: cssVars.sizing.hairline, height: cssVars.sizing.hairline, overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap', margin: `calc(-1 * ${cssVars.sizing.hairline})`, padding: 0, border: 0 };
 
 /** Pfeil zum Auf- und Zuklappen; auch der Kopf der Seite nutzt ihn (@ZM-210), damit beide Zeilen gleich aussehen. */
 export function Chevron({ up }: { up: boolean }): ReactElement {

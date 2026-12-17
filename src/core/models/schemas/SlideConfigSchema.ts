@@ -69,7 +69,7 @@ export const SlideConfigSchema = z.object({
     showQrCode: z.boolean().optional(),
     qrTarget: QrTargetTypeSchema.optional(),
     customQrUrl: z.string().refine((val) => val === '' || /^https?:\/\//.test(val), {
-        message: 'Bitte eine gültige URL eingeben',
+        error: 'Bitte eine gültige URL eingeben',
     }).optional(),
 
     // For: custom-text
