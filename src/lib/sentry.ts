@@ -10,7 +10,8 @@
 
 import * as Sentry from '@sentry/react';
 import { isErrorReportingEnabled } from './errorReportPreference';
-import { scrubBreadcrumb, scrubEventUrls, scrubEventUser } from './sentryScrub';
+import { SENTRY_DATA_COLLECTION } from './sentryDatenerhebung';
+import { scrubBreadcrumb, scrubEventUrls, scrubEventUser, scrubSpan } from './sentryScrub';
 
 let isInitialized = false;
 
@@ -48,8 +49,9 @@ export function initSentry(): void {
     environment: import.meta.env.MODE,
     release: `hallenfussball-pwa@${__BUILD_HASH__}`,
 
-    // Keine Standard-Personendaten (IP, Cookies, Header); keine Sitzungsaufzeichnung (keine Replay-Integration)
-    sendDefaultPii: false,
+    // Keine Standard-Personendaten (IP, Cookies, Header, Anfragekörper): jede Kategorie ausdrücklich aus (seit SDK 11 statt
+    // `sendDefaultPii`); keine Sitzungsaufzeichnung (keine Replay-Integration)
+    dataCollection: SENTRY_DATA_COLLECTION,
 
     // Sampling Rates
     tracesSampleRate: 0.1, // 10% of transactions
@@ -74,13 +76,8 @@ export function initSentry(): void {
       return scrubEventUrls(event);
     },
 
-    beforeSendTransaction(event) {
-      if (!isErrorReportingEnabled()) {
-        return null;
-      }
-      scrubEventUser(event);
-      return scrubEventUrls(event);
-    },
+    // Seit SDK 11 gibt es keine Transaktionen mehr, Spans werden einzeln gesendet: Kürzung hier statt in `beforeSendTransaction`
+    beforeSendSpan: scrubSpan,
 
     // Filter breadcrumbs
     beforeBreadcrumb(breadcrumb) {
