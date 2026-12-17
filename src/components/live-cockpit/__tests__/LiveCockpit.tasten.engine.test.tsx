@@ -12,6 +12,7 @@ import { Harness } from './engineHarness';
 import { anpfiff, detailsVon, eintraegeImLog, toreImLog, wirksameImLog, HARNESS_CTX } from './engineHarnessSupport';
 import { T0 } from './enginePhaseFixture';
 import { setzeTastenkuerzel } from '../hooks/useTastenkuerzelAn';
+import { MausMediaQueryList } from '../../../test/mausMediaQueryList';
 
 vi.unmock('i18next');
 vi.unmock('react-i18next');
@@ -32,22 +33,6 @@ const breite = (px: number): void => { Object.defineProperty(window, 'innerWidth
 const zustand = (): string => screen.getByTestId('scoreboard-state').textContent ?? '';
 const retractAnzahl = (): number => eintraegeImLog().filter((e) => e.type === 'RETRACT').length;
 const fouls = (): number => wirksameImLog().filter((e) => e.type === 'FOUL').length;
-/** MediaQueryList-Attrappe „mit Maus“: das Cockpit liest nur `matches` und hört auf `change` (useFeinerZeiger).
- * addListener/removeListener verlangt lib.dom als Teil der Schnittstelle; gerufen werden sie nie. */
-class MausMediaQueryList implements MediaQueryList {
-  readonly matches: boolean;
-  readonly media: string;
-  onchange = null;
-  addEventListener = vi.fn();
-  removeEventListener = vi.fn();
-  addListener = vi.fn();
-  removeListener = vi.fn();
-  dispatchEvent = vi.fn();
-  constructor(q: string) {
-    this.media = q;
-    this.matches = q.includes('hover: hover');
-  }
-}
 const mitMaus = (): void => {
   window.matchMedia = (q: string) => new MausMediaQueryList(q);
 };

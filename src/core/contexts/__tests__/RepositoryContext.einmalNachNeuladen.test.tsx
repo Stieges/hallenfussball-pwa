@@ -83,7 +83,8 @@ const rendered: OfflineRepository[] = [];
 function renderProvider(strict: boolean): void {
   const { result } = renderHook(() => useRepositories(), { wrapper: wrapperFor(strict) });
   const repo = result.current.tournamentRepository;
-  if (repo instanceof OfflineRepository) { rendered.push(repo); }
+  if (!(repo instanceof OfflineRepository)) { throw new Error('Test-Annahme verletzt: tournamentRepository ist kein OfflineRepository'); }
+  rendered.push(repo);
 }
 
 /** Wie `renderProvider`, mit `rerender` für Konto- und Rollenwechsel; jedes entstehende Konto-Repo wird abgeräumt. */

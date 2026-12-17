@@ -11,6 +11,7 @@ import { initRealDeI18n } from '../../../test/realDeI18n';
 import { Harness } from './engineHarness';
 import { anpfiff, detailsVon, eintraegeImLog, torImLog, warteSperre } from './engineHarnessSupport';
 import { T0 } from './enginePhaseFixture';
+import { MausMediaQueryList } from '../../../test/mausMediaQueryList';
 
 vi.unmock('i18next');
 vi.unmock('react-i18next');
@@ -34,23 +35,6 @@ const zu = (ms: number): void => { vi.setSystemTime(T0 + ms); };
 const breite = (px: number): void => { Object.defineProperty(window, 'innerWidth', { writable: true, configurable: true, value: px }); };
 const nummer = (n: string) => within(screen.getByTestId('number-picker')).getByRole('button', { name: n });
 const retractCount = (): number => eintraegeImLog().filter((e) => e.type === 'RETRACT').length;
-
-/** MediaQueryList-Attrappe „mit Maus“: das Cockpit liest nur `matches` und hört auf `change` (useFeinerZeiger).
- * addListener/removeListener verlangt lib.dom als Teil der Schnittstelle; gerufen werden sie nie. */
-class MausMediaQueryList implements MediaQueryList {
-  readonly matches: boolean;
-  readonly media: string;
-  onchange = null;
-  addEventListener = vi.fn();
-  removeEventListener = vi.fn();
-  addListener = vi.fn();
-  removeListener = vi.fn();
-  dispatchEvent = vi.fn();
-  constructor(q: string) {
-    this.media = q;
-    this.matches = q.includes('hover: hover');
-  }
-}
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
