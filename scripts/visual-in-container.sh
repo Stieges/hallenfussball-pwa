@@ -46,7 +46,7 @@ esac
 # Exakt dieselbe Version wie @playwright/test in package.json — Pin-Check-Schritt dafür in
 # .github/workflows/visual.yml. Bei einem Dependabot-Bump von @playwright/test IMMER gemeinsam
 # mit visual.yml#container.image UND dieser Zeile anheben (final-review.md, M9).
-PLAYWRIGHT_IMAGE="mcr.microsoft.com/playwright:v1.63.0-noble"
+PLAYWRIGHT_IMAGE="mcr.microsoft.com/playwright:v1.66.0-noble"
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SNAPSHOT_DIR="$REPO_ROOT/tests/e2e/visual/__screenshots__"

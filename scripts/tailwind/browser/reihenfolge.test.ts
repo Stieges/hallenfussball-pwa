@@ -45,7 +45,9 @@ beforeAll(async () => {
         });
       },
     }],
-    optimizeDeps: { entries: ['src/dev/gestaltung/GestaltungPruefseite.tsx'] },
+    // `react` und `react-dom/client` stehen nur im Inline-Skript der Seite, nicht im Einstieg: ohne `include`
+    // findet Vite sie erst beim ersten Laden, baut sie neu und lädt mit hmr:false nicht neu (zwei React-Kopien, Vite 8.4).
+    optimizeDeps: { entries: ['src/dev/gestaltung/GestaltungPruefseite.tsx'], include: ['react', 'react-dom/client'] },
     server: { port: 5240, strictPort: false, host: '127.0.0.1', hmr: false, watch: null },
   });
   await server.listen();

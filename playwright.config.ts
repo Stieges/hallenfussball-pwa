@@ -126,7 +126,7 @@ export default defineConfig({
   // Container dort liefern andere Pixel).
   testIgnore: ['**/cloud/**', '**/visual/**', '**/auth-slow/**', '**/prod-smoke/**'],
   // Kein {platform}-Token (Ruling Y, Punkt 6): CI-Runner und der lokale Docker-Lauf sind BEIDE
-  // derselbe Linux-Container (mcr.microsoft.com/playwright:v1.63.0-noble) -- ein
+  // derselbe Linux-Container (mcr.microsoft.com/playwright:v1.66.0-noble) -- ein
   // Plattform-Suffix würde hier nie zwischen zwei legitimen Quellen unterscheiden, nur
   // versehentlich verhindern, dass ein lokaler Mac-Lauf (siehe VISUAL_SNAPSHOT_ROOT oben) sich
   // als "gleich" ausgeben könnte. {projectName} bleibt nötig, weil visual-mobile/-tablet/-desktop
@@ -435,7 +435,7 @@ export default defineConfig({
       name: 'offline',
       command: process.env.CI_E2E_USE_PREVIEW
         ? `npm run preview -- --port ${PORT} --strictPort`
-        : `npm run dev -- --port ${PORT} --strictPort`,
+        : `npm run dev -- --port ${PORT} --strictPort --bypass-lock`,
       url: baseURL,
       reuseExistingServer: false,
       timeout: 120000,
@@ -449,6 +449,11 @@ export default defineConfig({
         VITE_SUPABASE_ANON_KEY: '',
       },
     },
+    // Vite >= 8.4 sperrt je Projekt-Wurzel/Config/Modus nur EINEN `vite`-Dev-Prozess (Lockdatei in
+    // `node_modules/.vite/lock`, Doku "Process locks"); der zweite beendet sich mit "Found another
+    // Vite dev process". Offline (3000) und cloud (3100) sind hier ABSICHTLICH zwei Dev-Server
+    // derselben Wurzel mit verschiedener Umgebung -- deshalb `--bypass-lock` an beiden. Der Schutz vor
+    // fremden Servern bleibt `--strictPort` + `reuseExistingServer: false`.
     // cloud (Task T3) — fester, eigener Port 3100, gegen den LOKALEN Supabase-Stack (nie
     // Produktion, siehe getCloudSupabaseEnv() oben). `--strictPort` aus demselben Grund wie
     // beim offline-Server oben (kein stilles Ausweichen auf einen anderen Port).
@@ -460,7 +465,7 @@ export default defineConfig({
       : [
           {
             name: 'cloud',
-            command: `npm run dev -- --port ${CLOUD_PORT} --strictPort`,
+            command: `npm run dev -- --port ${CLOUD_PORT} --strictPort --bypass-lock`,
             url: cloudBaseURL,
             reuseExistingServer: false,
             timeout: 120000,

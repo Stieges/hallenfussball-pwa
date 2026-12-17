@@ -10,7 +10,7 @@ const { init, close, replayIntegration } = vi.hoisted(() => ({ init: vi.fn(), cl
 vi.mock('@sentry/react', () => ({ init, close, replayIntegration }));
 
 interface InitOptionen {
-  sendDefaultPii?: boolean;
+  dataCollection?: { userInfo?: boolean; cookies?: unknown };
   integrations?: unknown[];
   replaysSessionSampleRate?: number;
   replaysOnErrorSampleRate?: number;
@@ -58,9 +58,11 @@ describe('@RE-002 Fehlerberichte ohne Einwilligung', () => {
     expect(optionen.replaysOnErrorSampleRate).toBeUndefined();
   });
 
-  it('keine Standard-Personendaten (sendDefaultPii aus)', async () => {
+  it('keine Standard-Personendaten (Nutzerdaten und Cookies in dataCollection aus)', async () => {
     await starte();
-    expect((init.mock.calls[0][0] as InitOptionen).sendDefaultPii).toBe(false);
+    const { dataCollection } = init.mock.calls[0][0] as InitOptionen;
+    expect(dataCollection?.userInfo).toBe(false);
+    expect(dataCollection?.cookies).toBe(false);
   });
 
   it('der Bericht enthält keine IP-Adresse, keine E-Mail, keinen Namen; nur die zufällige Kennung bleibt', async () => {
