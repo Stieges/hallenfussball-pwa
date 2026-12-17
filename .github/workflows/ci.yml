@@ -91,9 +91,6 @@ jobs:
       - name: Check Terminology Sync
         run: npm run terms:check
 
-      - name: Playwright-Versionsangaben prüfen (Container-Tags, Skript, Doku)
-        run: npx tsx scripts/check-playwright-pins.ts
-
       - name: Run ESLint
         run: npm run lint
 
@@ -143,6 +140,12 @@ jobs:
       - name: Szenario-Abdeckung (blockierend, Ratchet gegen origin/main)
         shell: bash
         run: npm run test:scenarios -- --base origin/main 2>&1 | tee scenario-bericht.txt
+
+      # Bewusst nach Lint und Tests: ein gewollt rotes Pin-Ergebnis (Dependabot-Bump von @playwright/test)
+      # darf Lint und Tests der übrigen Pakete eines Sammel-PRs nicht verdecken.
+      - name: Playwright-Versionsangaben prüfen (Container-Tags, Skript, Doku)
+        if: ${{ !cancelled() }}
+        run: npx tsx scripts/check-playwright-pins.ts
 
       - name: Upload coverage artifact
         if: always()
@@ -207,7 +210,7 @@ jobs:
           IMAGE_VERSION="$(echo "${{ matrix.container }}" | sed -E 's#.*:v([0-9.]+)-[a-z]+(@.*)?$#\1#')"
           echo "Installiert (@playwright/test): $INSTALLED — Container-Image: $IMAGE_VERSION"
           if [ "$INSTALLED" != "$IMAGE_VERSION" ]; then
-            echo "::error::Container-Image passt nicht zu @playwright/test ($INSTALLED). Im selben PR anheben (Tag UND Digest): .github/workflows/ci.yml (matrix.container), .github/workflows/visual.yml, scripts/visual-in-container.sh, docs/TESTUMGEBUNG.md, Kommentar in playwright.config.ts. Alle Stellen listet npx tsx scripts/check-playwright-pins.ts." &2
+            echo "::error::Container-Image passt nicht zu @playwright/test ($INSTALLED). Im selben PR anheben (Tag UND Digest): .github/workflows/ci.yml (matrix.container), .github/workflows/visual.yml, scripts/visual-in-container.sh, docs/TESTUMGEBUNG.md, Kommentar in playwright.config.ts. Alle Stellen listet npx tsx scripts/check-playwright-pins.ts." >&2
             exit 1
           fi
 
