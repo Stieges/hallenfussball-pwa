@@ -189,7 +189,7 @@ async function readPage(page: pdfjs.PDFPageProxy): Promise<LayoutPage> {
 
 /** Alle Seiten eines PDFs (Bytes). Die Bytes werden kopiert, pdfjs übergibt sie an den Worker. */
 export async function readLayout(bytes: Uint8Array): Promise<LayoutPage[]> {
-  const doc = await pdfjs.getDocument({ data: bytes.slice(), useSystemFonts: false, standardFontDataUrl: STANDARD_FONTS }).promise;
+  const doc = await pdfjs.getDocument({ data: bytes.slice(), useSystemFonts: false, fontExtraProperties: true, standardFontDataUrl: STANDARD_FONTS }).promise;
   const pages: LayoutPage[] = [];
   for (let n = 1; n <= doc.numPages; n++) {
     pages.push(await readPage(await doc.getPage(n)));
@@ -199,7 +199,7 @@ export async function readLayout(bytes: Uint8Array): Promise<LayoutPage[]> {
 
 /** Titel und Sprache der Datei (@DR-039). pdfjs liefert die Sprache des Katalogs als `Language` im Info-Objekt. */
 export async function readMetadata(bytes: Uint8Array): Promise<LayoutMeta> {
-  const doc = await pdfjs.getDocument({ data: bytes.slice(), useSystemFonts: false, standardFontDataUrl: STANDARD_FONTS }).promise;
+  const doc = await pdfjs.getDocument({ data: bytes.slice(), useSystemFonts: false, fontExtraProperties: true, standardFontDataUrl: STANDARD_FONTS }).promise;
   const { info } = await doc.getMetadata();
   const fields = info as { Title?: unknown; Language?: unknown };
   return {
