@@ -67,3 +67,9 @@ export function pruefePlaywrightPins(installiert: string, dateien: Readonly<Reco
   }
   return funde;
 }
+
+/** Der gepinnte Digest (sha256:…) aus dem Text von scripts/visual-in-container.sh; gleiche Quelle wie die Prüfung. */
+export function gepinnterDigest(skriptText: string): string | undefined {
+  const m = /playwright:v\d+\.\d+\.\d+-[a-z]+@(sha256:[0-9a-f]{64})/.exec(skriptText);
+  return m?.[1];
+}

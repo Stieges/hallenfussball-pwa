@@ -77,5 +77,9 @@ if [ "$MODE" = "update" ]; then
   DOCKER_ARGS+=(-v "$SNAPSHOT_DIR:/out")
 fi
 
+# Ein per Digest gezogenes Bild hat keinen Namen (<none>); ohne Namen räumt test:env:aufraeumen es weg (@LT-007).
+docker pull "$PLAYWRIGHT_IMAGE" >&2
+docker tag "$PLAYWRIGHT_IMAGE" "${PLAYWRIGHT_IMAGE%@*}"
+
 echo "docker run ${DOCKER_ARGS[*]} $PLAYWRIGHT_IMAGE bash -c '…'" >&2
 docker run "${DOCKER_ARGS[@]}" "$PLAYWRIGHT_IMAGE" bash -c "$CONTAINER_SCRIPT"
