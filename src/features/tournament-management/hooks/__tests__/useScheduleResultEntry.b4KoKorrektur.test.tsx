@@ -143,7 +143,10 @@ describe('B4 Korrektur eines beendeten K.-o.-Spiels', () => {
   });
 
   // @EK-019, Gegeben: Gruppe A ist abgeschlossen (1. FC Nord, 2. SV Süd), Spiel 7 und 9 sind beendet, Halbfinale 1 hat die Heimseite „FC Nord“
-  // (Herkunft „Erster Gruppe A“). `hf1`: Halbfinale 1 nicht angepfiffen bzw. läuft. Spiel 7 liegt in der Engine (wird im Test mit 2:1 eingetragen).
+  // (Herkunft „Erster Gruppe A“).
+  // Tabelle nach der Korrektur: Spiel 9 SV Süd – FC Nord 0:1, Spiel 7 FC Nord – SV Süd korrigiert auf 0:2 → SV Süd 3 Punkte, Tore 2:1 (Differenz +1);
+  // FC Nord 3 Punkte, Tore 1:2 (Differenz −1): SV Süd eindeutig Erster, FC Nord Zweiter. (Vor der Korrektur: Spiel 7 2:1 → FC Nord Erster.)
+  // `hf1`: Halbfinale 1 nicht angepfiffen bzw. läuft. Spiel 7 liegt in der Engine (wird im Test mit 2:1 eingetragen).
   const HF_A = testUuid(404);
   const gruppeAAbgeschlossen = (hf1: 'scheduled' | 'running'): Tournament => {
     const quelle = { kind: 'groupRank' as const, group: 'A', rank: 1 };
@@ -153,7 +156,7 @@ describe('B4 Korrektur eines beendeten K.-o.-Spiels', () => {
     return { ...t, groupCompletions: [completion('A', [FC_NORD, SV_SUED], { openRanks: [] })] };
   };
 
-  /** Wenn: Olli korrigiert Spiel 7 (FC Nord – SV Süd, bisher 2:1) mit „Eingabefehler“ auf 1:2, sodass SV Süd Erster ist. */
+  /** Wenn: Olli korrigiert Spiel 7 (FC Nord – SV Süd, bisher 2:1) mit „Eingabefehler“ auf 0:2, sodass SV Süd Erster ist. */
   async function spiel7Korrigieren(tournament: Tournament) {
     const view = setup(h, tournament);
     const eintrag = view.enter(SPIEL_7, 2, 1);
@@ -161,7 +164,7 @@ describe('B4 Korrektur eines beendeten K.-o.-Spiels', () => {
     if (view.hook.result.current.prompt?.kind === 'future') { await view.answer('yes'); }
     await eintrag;
     h.api.mockClear();
-    const korrektur = view.enter(SPIEL_7, 1, 2);
+    const korrektur = view.enter(SPIEL_7, 0, 2);
     await act(async () => { await settle(); });
     await view.answer('input_error');
     await korrektur;
@@ -169,12 +172,10 @@ describe('B4 Korrektur eines beendeten K.-o.-Spiels', () => {
     return view;
   }
 
-  it('@EK-019:teil [App] Wenn: Gruppe A abgeschlossen, Olli korrigiert Spiel 7 mit „Eingabefehler“ so, dass SV Süd Erster ist – genau eine Korrektur, kein Wiederöffnen, Abschluss unangetastet', async () => {
-    const tournament = gruppeAAbgeschlossen('scheduled');
-    await spiel7Korrigieren(tournament);
+  it('@EK-019:teil [App] Wenn: Gruppe A abgeschlossen, Olli korrigiert Spiel 7 mit „Eingabefehler“ so, dass SV Süd Erster ist – genau eine Korrektur, kein Wiederöffnen', async () => {
+    await spiel7Korrigieren(gruppeAAbgeschlossen('scheduled'));
     expect(sentTypes(h)).toEqual([['CORRECTION']]);
     // Der Abschluss von Gruppe A liegt am Server; die App sendet kein Wiederöffnen. „Gruppe bleibt abgeschlossen“ und die Neubesetzung belegt group-completion-check.sh RT-9 (@TM-071).
-    expect(tournament.groupCompletions?.[0]).toMatchObject({ groupId: 'A', stale: false });
   });
 
   // Zeile „läuft“, zweites Dann: „Olli sieht einen Folgen-Hinweis“ – gemeint ist der Hinweis zu Halbfinale 1 (Spiel 15), in dem jetzt SV Süd statt FC Nord käme.
