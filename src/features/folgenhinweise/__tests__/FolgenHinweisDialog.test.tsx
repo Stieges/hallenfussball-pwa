@@ -73,7 +73,7 @@ describe('@EK-016 Folgen-Hinweis zu einem gespielten Folgespiel', () => {
   });
 
   // Daniel 17.12.: kein Scheinknopf. Das Werkzeug „Annullieren und neu ansetzen“ liegt in B12b (Bead hf-xos.12, @TM-078).
-  it.fails('Zeile 2: die App bietet „Finale annullieren und neu ansetzen“ an (hf-xos.12 / B12b, @TM-078)', () => {
+  it.fails('Zeile 2: die App bietet „Finale annullieren und neu ansetzen“ an (C-FOLGEN-HINWEIS-OHNE-OBERFLAECHE; das Werkzeug kommt mit hf-xos.12 / B12b, @TM-078)', () => {
     gespielt();
     expect(screen.getByRole('button', { name: 'Finale annullieren und neu ansetzen' })).toBeInTheDocument();
   });
