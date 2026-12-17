@@ -238,6 +238,7 @@ describe('phaseViewOf (B-08a)', () => {
     expect(phase.shootout).toEqual({
       kicks: { teama: 0, teamb: 0 },
       goals: { teama: 0, teamb: 0 },
+      results: { teama: [], teamb: [] },
       winner: null,
       nextTeam: 'teama',
     });
@@ -254,6 +255,18 @@ describe('phaseViewOf (B-08a)', () => {
     expect(shootout?.goals.teama).toBe(1);
     expect(shootout?.winner).toBe('teama');
     expect(shootout?.nextTeam).toBeNull();
+  });
+
+  it('@SL-103 Strafstoßschießen: die Ansicht nennt je Team die Schüsse in Reihenfolge (Treffer/Fehlschuss), Grundlage der Schusstabelle im Cockpit', async () => {
+    const spiel = await spielAnlegen();
+    const ko = { ...REGEL_2X6, knockout: true, tiebreak: 'shootout' as const, shootersPerTeam: 3 };
+    await spiel.a.commands.start(spiel.matchId, spiel.ctx, 'leitung', ko);
+    zu(720_000);
+    await spiel.a.commands.finish(spiel.matchId, spiel.ctx, 'leitung');
+    await spiel.a.commands.recordShot(spiel.matchId, spiel.ctx, 'leitung', 'teama', true);
+    await spiel.a.commands.recordShot(spiel.matchId, spiel.ctx, 'leitung', 'teamb', false);
+    await spiel.a.commands.recordShot(spiel.matchId, spiel.ctx, 'leitung', 'teama', false);
+    expect(sichtAuf(spiel.a, spiel).shootout?.results).toEqual({ teama: [true, false], teamb: [false] });
   });
 
   it('@TM-051 Entscheidungsart je Runde: Golden Goal in der K.-o.-Runde', async () => {

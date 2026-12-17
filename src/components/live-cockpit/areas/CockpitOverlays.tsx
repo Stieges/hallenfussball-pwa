@@ -40,6 +40,8 @@ export interface CockpitDialogState {
   /** „Spiel fortsetzen“ offen (LT-6): Grenzen der Restzeit, sonst `null`. */
   fortsetzen?: RestGrenzen | null;
   showPenaltyShootout: boolean;
+  /** Das Banner „Unentschieden im Finalspiel“ gehört zum alten Weg; mit dem Blatt „Wie wird entschieden?“ (`onChooseTiebreak`) steht es nicht darüber (@OB-009). */
+  showTiebreakerBanner: boolean;
 }
 
 /** Alle `on…`-Rückrufe der Overlays. Tiebreak-Handler sind `undefined`, wenn der Aufrufer sie nicht liefert. */
@@ -174,7 +176,7 @@ export function CockpitOverlays(props: CockpitOverlaysProps): ReactElement {
 
       {/* L1: Tiebreaker-Banner. Task R2: bei isLocked (readOnly/finished) ohne die vier Handler,
           damit TiebreakerBanner die zugehörigen Knöpfe gar nicht erst anzeigt. */}
-      {match.awaitingTiebreakerChoice && (
+      {match.awaitingTiebreakerChoice && dialogs.showTiebreakerBanner && (
         <TiebreakerBanner
           homeTeamName={match.homeTeam.name} awayTeamName={match.awayTeam.name}
           score={effectiveScore.home} tiebreakerMode={match.tiebreakerMode}

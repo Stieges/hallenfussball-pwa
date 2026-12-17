@@ -34,6 +34,8 @@ export interface PhasePenalty {
 export interface PhaseShootout {
   kicks: Record<string, number>;
   goals: Record<string, number>;
+  /** Die Schüsse je Team in der Reihenfolge der Abgabe (`true` = Treffer); Grundlage der Schusstabelle im Cockpit (@SL-103). */
+  results: Record<string, boolean[]>;
   winner: string | null;
   nextTeam: string | null;
 }
@@ -291,15 +293,17 @@ function shootoutOf(state: MatchState, ctx: MatchContext): PhaseShootout | null 
   const teams = [ctx.teamAId, ctx.teamBId];
   const kicks: Record<string, number> = {};
   const goals: Record<string, number> = {};
+  const results: Record<string, boolean[]> = {};
   for (const teamId of teams) {
     const own = state.shootoutKicks.filter((kick) => kick.teamId === teamId);
     kicks[teamId] = own.length;
     goals[teamId] = own.filter((kick) => kick.scored).length;
+    results[teamId] = own.map((kick) => kick.scored);
   }
   const winner = shootoutWinner(state, ctx);
   // Die Reihenfolge wird nicht erzwungen (Engine); der Schütze wechselt, Gleichstand beginnt Team A.
   const nextTeam = winner !== null ? null : kicks[ctx.teamAId] <= kicks[ctx.teamBId] ? ctx.teamAId : ctx.teamBId;
-  return { kicks, goals, winner, nextTeam };
+  return { kicks, goals, results, winner, nextTeam };
 }
 
 /** Uhr-Stellungen aus dem Log (CLOCK_ADJUST, nicht zurückgenommen), in Log-Reihenfolge. */

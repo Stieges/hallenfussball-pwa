@@ -33,6 +33,14 @@ interface PenaltyShootoutDialogProps {
   awayTeamName: string;
   /** Initial shots (for resuming) */
   initialShots?: PenaltyShot[];
+  /**
+   * Gesteuerter Betrieb (@SL-103, Engine): die Schüsse kommen von außen (Engine-Ansicht) statt aus dem eigenen Zustand;
+   * ein Schuss steht erst in der Tabelle, wenn die Engine ihn angenommen hat. `entschieden` sagt die Engine (Schützenzahl der Spielregel).
+   */
+  shots?: PenaltyShot[];
+  entschieden?: boolean;
+  /** „Letzten Schuss korrigieren“ im gesteuerten Betrieb: nimmt den letzten Schuss in der Engine zurück. */
+  onUndoShot?: () => void;
   /** Called when a shot is recorded */
   onRecordShot: (team: 'home' | 'away', scored: boolean) => void;
   /** Called when shootout is finished */
@@ -104,6 +112,9 @@ export const PenaltyShootoutDialog: React.FC<PenaltyShootoutDialogProps> = ({
   homeTeamName,
   awayTeamName,
   initialShots = [],
+  shots: gesteuerteShots,
+  entschieden,
+  onUndoShot,
   onRecordShot,
   onFinish,
   onCancel,
@@ -111,7 +122,8 @@ export const PenaltyShootoutDialog: React.FC<PenaltyShootoutDialogProps> = ({
   const isMobile = useIsMobile();
   const { t } = useTranslation('sport');
   const penaltyShootoutTerm = t('events.penaltyShootout');
-  const [shots, setShots] = useState<PenaltyShot[]>(initialShots);
+  const [eigeneShots, setShots] = useState<PenaltyShot[]>(initialShots);
+  const shots = gesteuerteShots ?? eigeneShots;
 
   // Esc und Zurück-Taste brechen ab (Fokusfalle und Scroll-Sperre kommen aus DialogSurface)
   const handleEscape = useCallback(() => {
@@ -122,7 +134,7 @@ export const PenaltyShootoutDialog: React.FC<PenaltyShootoutDialogProps> = ({
   // Computed values
   const homeScore = useMemo(() => calculateScore(shots, 'home'), [shots]);
   const awayScore = useMemo(() => calculateScore(shots, 'away'), [shots]);
-  const isDecided = useMemo(() => isShootoutDecided(shots), [shots]);
+  const isDecided = useMemo(() => entschieden ?? isShootoutDecided(shots), [entschieden, shots]);
   const nextTeam = useMemo(() => getNextTeam(shots), [shots]);
   const currentRound = useMemo(() => getCurrentRound(shots), [shots]);
   const nextTeamName = nextTeam === 'home' ? homeTeamName : awayTeamName;
@@ -132,12 +144,12 @@ export const PenaltyShootoutDialog: React.FC<PenaltyShootoutDialogProps> = ({
     const round = currentRound;
     const team = nextTeam;
 
-    const newShot: PenaltyShot = { round, team, scored };
-    setShots(prev => [...prev, newShot]);
+    if (gesteuerteShots === undefined) { setShots(prev => [...prev, { round, team, scored }]); }
     onRecordShot(team, scored);
   };
 
   const handleUndo = () => {
+    if (gesteuerteShots !== undefined) { onUndoShot?.(); return; }
     if (shots.length > 0) {
       setShots(prev => prev.slice(0, -1));
     }
@@ -333,10 +345,10 @@ export const PenaltyShootoutDialog: React.FC<PenaltyShootoutDialogProps> = ({
     return (
       <div key={round} style={roundRowStyle}>
         <span style={roundLabelStyle}>{round}</span>
-        <span style={shotResultStyle(homeResult)}>
+        <span style={shotResultStyle(homeResult)} data-testid={`penalty-shot-${round}-home`}>
           {homeResult === null ? '—' : homeResult ? '⚽' : '✖'}
         </span>
-        <span style={shotResultStyle(awayResult)}>
+        <span style={shotResultStyle(awayResult)} data-testid={`penalty-shot-${round}-away`}>
           {awayResult === null ? '—' : awayResult ? '⚽' : '✖'}
         </span>
       </div>
@@ -375,9 +387,9 @@ export const PenaltyShootoutDialog: React.FC<PenaltyShootoutDialogProps> = ({
 
         {/* Score */}
         <div style={scoreDisplayStyle}>
-          <span style={scoreStyle}>{homeScore}</span>
+          <span style={scoreStyle} data-testid="penalty-score-home">{homeScore}</span>
           <span style={separatorStyle}>:</span>
-          <span style={scoreStyle}>{awayScore}</span>
+          <span style={scoreStyle} data-testid="penalty-score-away">{awayScore}</span>
         </div>
 
         {/* Rounds Table */}
@@ -410,6 +422,7 @@ export const PenaltyShootoutDialog: React.FC<PenaltyShootoutDialogProps> = ({
                 style={actionButtonStyle('goal')}
                 onClick={() => handleShot(true)}
                 type="button"
+                data-testid="penalty-shot-scored"
               >
                 <span>⚽</span>
                 <span>TOR</span>
@@ -418,6 +431,7 @@ export const PenaltyShootoutDialog: React.FC<PenaltyShootoutDialogProps> = ({
                 style={actionButtonStyle('miss')}
                 onClick={() => handleShot(false)}
                 type="button"
+                data-testid="penalty-shot-missed"
               >
                 <span>✖</span>
                 <span>DANEBEN</span>
@@ -429,11 +443,12 @@ export const PenaltyShootoutDialog: React.FC<PenaltyShootoutDialogProps> = ({
 
       {/* Footer */}
       <footer style={footerStyle}>
-        {shots.length > 0 && !isDecided && (
+        {shots.length > 0 && (!isDecided || gesteuerteShots !== undefined) && (
           <button
             style={footerButtonStyle('ghost')}
             onClick={handleUndo}
             type="button"
+            data-testid="penalty-undo"
           >
             ↶ Letzten Schuss korrigieren
           </button>
@@ -443,6 +458,7 @@ export const PenaltyShootoutDialog: React.FC<PenaltyShootoutDialogProps> = ({
           style={footerButtonStyle('ghost')}
           onClick={onCancel}
           type="button"
+          data-testid="penalty-cancel"
         >
           Abbrechen
         </button>
@@ -452,6 +468,7 @@ export const PenaltyShootoutDialog: React.FC<PenaltyShootoutDialogProps> = ({
             style={footerButtonStyle('primary')}
             onClick={handleFinish}
             type="button"
+            data-testid="penalty-finish"
           >
             ✓ {penaltyShootoutTerm} beenden
           </button>

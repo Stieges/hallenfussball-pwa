@@ -84,6 +84,9 @@ export const ManagementTab: React.FC<ManagementTabProps> = ({
     handleCard,
     handleSubstitution,
     handleFoul,
+    handleChooseTiebreak,
+    handleRecordShot,
+    handleEndShootout,
   } = useCockpitExecution(tournament);
 
   // A-11 (useCan): Spielregeln (@W2A-030) = tournamentSettings; Spielbetrieb im Cockpit = writeMatchData. Ohne bekannte
@@ -230,9 +233,11 @@ export const ManagementTab: React.FC<ManagementTabProps> = ({
             onResume={(matchId) => { void handleResume(matchId); }}
             onFinish={handleFinishAndReset}
             onGoal={(matchId, teamId, delta, options) => handleGoal(matchId, teamId, delta, options)}
-            // A-08c (@FU-071): Undo, Direkteintrag, Zeit, Wiedereröffnen, K.-o.-/Strafstoß-Handler und
-            // Ereignis-Bearbeiten/-Löschen haben keinen Engine-Weg und werden NICHT übergeben
-            // -- das Cockpit blendet die zugehörigen Knöpfe aus.
+            // A-08c (@FU-071): Undo, Direkteintrag, Zeit, Wiedereröffnen und Ereignis-Bearbeiten/-Löschen haben keinen Engine-Weg (nicht übergeben)
+            // @OB-009 (C-KO-ENTSCHEIDUNG-HAENGT): Wahl der Entscheidung, Schüsse und Ende des Strafstoßschießens laufen über die Engine
+            onChooseTiebreak={(matchId, wahl) => { void handleChooseTiebreak(matchId, wahl); }}
+            onRecordPenaltyShot={(matchId, team, scored) => { void handleRecordShot(matchId, team === 'home' ? currentMatch.homeTeam.id : currentMatch.awayTeam.id, scored); }}
+            onRecordPenaltyResult={(matchId) => { void handleEndShootout(matchId); }}
             onLoadNextMatch={ladeNaechstes}
             // Event tracking callbacks
             onTimePenalty={(matchId, teamId, options) => { void handleTimePenalty(matchId, teamId, options); }}

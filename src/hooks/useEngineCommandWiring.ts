@@ -12,7 +12,7 @@ import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DEFAULT_MATCH_COCKPIT_SETTINGS, type Tournament } from '../types/tournament';
 import type { LiveMatch } from '../core/models/LiveMatch';
-import { MatchCommandRejectedError, type CommandResult, type MatchCommands } from '../core/match/client';
+import { MatchCommandRejectedError, type CommandResult, type MatchCommands, type TiebreakChoice } from '../core/match/client';
 import type { MatchContext } from '../core/match';
 import { sharedMatchCommands } from '../features/match-engine/sharedMatchCommands';
 import type { MatchEngineContextValue } from '../features/match-engine/matchEngineContextInstance';
@@ -216,7 +216,27 @@ export function useEngineCommandWiring(
     [runSimpleCommand, actor],
   );
 
+  // @OB-009 (C-KO-ENTSCHEIDUNG-HAENGT): K.-o.-Entscheidung über die Engine; ohne Engine-Weg lehnt `runSimpleCommand` mit Hinweis ab
+  const handleChooseTiebreak = useCallback(
+    (matchId: string, choice: TiebreakChoice) => runSimpleCommand(matchId, (cmd, ctx) => cmd.chooseTiebreak(matchId, ctx, actor, choice)),
+    [runSimpleCommand, actor],
+  );
+
+  const handleRecordShot = useCallback(
+    (matchId: string, teamId: string, scored: boolean) =>
+      runSimpleCommand(matchId, (cmd, ctx) => cmd.recordShot(matchId, ctx, actor, teamId.toLowerCase(), scored)),
+    [runSimpleCommand, actor],
+  );
+
+  const handleEndShootout = useCallback(
+    (matchId: string) => runSimpleCommand(matchId, (cmd, ctx) => cmd.endShootout(matchId, ctx, actor)),
+    [runSimpleCommand, actor],
+  );
+
   return {
+    handleChooseTiebreak,
+    handleRecordShot,
+    handleEndShootout,
     handleStart,
     handlePause,
     handleResume,

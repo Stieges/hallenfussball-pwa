@@ -59,6 +59,7 @@ import { useCockpitTon } from './hooks/useCockpitTon';
 import { useCockpitUebergabe } from './hooks/useCockpitUebergabe';
 import { CockpitKopfStreifen } from './areas/CockpitKopfStreifen';
 import { HaengendesSpielZeile } from './areas/HaengendesSpielZeile';
+import { strafstossFlaecheFuer } from './areas/strafstossFlaecheFuer';
 import { FortsetzenZeileArea } from './areas/FortsetzenZeileArea';
 const NO_SPERREN: readonly SperrHinweis[] = [];
 const NO_TEAMS = { home: { id: '', name: '' }, away: { id: '', name: '' } };
@@ -244,7 +245,7 @@ export const LiveCockpit: React.FC<LiveCockpitProps> = (props) => {
           isMobile={isMobile}
           isDesktop={layout === 'breit'}
           zustand={phase.zustand}
-          strafstossForm={props.strafstossForm}
+          strafstossForm={props.strafstossForm ?? strafstossFlaecheFuer({ props, match, shootout: view?.shootout ?? null, kannSteuern, onUndo: cmd.controls.onUndo })} // @SL-103
           columns={spalten}
           zusammenfassung={zusammenfassung}
           sidebar={{ strafen, onEventEdit: cmd.onSidebarEventEdit }}

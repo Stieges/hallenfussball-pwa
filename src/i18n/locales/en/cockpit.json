@@ -647,6 +647,10 @@
     "goldenGoal": "$t(sport:phases.goldenGoal)",
     "strafstoss": "$t(sport:events.penaltyShootout)"
   },
+  "strafstoss": {
+    "erfassen": "Record shots",
+    "entschieden": "The winner is decided – finish the shootout"
+  },
   "tasten": {
     "titel": "Keyboard shortcuts",
     "leertaste": "Space",
