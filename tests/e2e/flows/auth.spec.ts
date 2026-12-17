@@ -246,8 +246,7 @@ test.describe('Authentication Flows', () => {
         page.getByText(/name.*(zu kurz|mindestens)/i)
       );
 
-      const hasError = await errorMessage.isVisible().catch(() => false);
-      expect(hasError).toBe(true);
+      await expect(errorMessage.first()).toBeVisible({ timeout: 5000 });
     });
 
     test('Validierung: E-Mail ungültig', async ({ page }) => {
@@ -453,14 +452,10 @@ test.describe('Authentication Flows', () => {
       await page.waitForTimeout(500); // Wait for redirect to process
 
       // Should either redirect to login, show login heading, or show "registriere dich" message from AuthGuard
-      const isOnLogin = await page.locator('h1', { hasText: /anmelden/i })
-        .isVisible()
-        .catch(() => false);
-      const hasAccessDenied = await page.getByText(/registriere dich|nicht verfügbar|zugriff verweigert|anmelden/i)
-        .isVisible()
-        .catch(() => false);
+      const isOnLogin = page.locator('h1', { hasText: /anmelden/i });
+      const hasAccessDenied = page.getByText(/registriere dich|nicht verfügbar|zugriff verweigert|anmelden/i);
 
-      expect(isOnLogin || hasAccessDenied).toBe(true);
+      await expect(isOnLogin.or(hasAccessDenied).first()).toBeVisible({ timeout: 5000 });
     });
   });
 
@@ -654,13 +649,11 @@ test.describe('Authentication Flows', () => {
         await page.waitForURL(/\/(login|auth|dashboard|$)/, { timeout: 5000 });
 
         // User should no longer be logged in (guest banner or login prompt)
-        const isGuestOrLogin =
-          (await page.locator('[data-testid="guest-banner"]').isVisible()
-            .catch(() => false)) ||
-          (await page.locator('[data-testid="login-email-input"]').isVisible()
-            .catch(() => false));
-
-        expect(isGuestOrLogin).toBe(true);
+        await expect(
+          page.locator('[data-testid="guest-banner"]')
+            .or(page.locator('[data-testid="login-email-input"]'))
+            .first(),
+        ).toBeVisible({ timeout: 5000 });
       }
     });
   });
