@@ -5,7 +5,7 @@
  */
 import { type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { cssVars, touchTargets } from '../../../design-tokens';
+import { cssVars, iconSizeValues, touchTargets } from '../../../design-tokens';
 import type { RuntimeMatchEvent } from '../../../types/tournament';
 import type { MinutenRegeln } from '../../../core/match/spielminute';
 import { bindTrailingNumber, splitProtocolText } from './protocolText';
@@ -14,6 +14,7 @@ import { retractedMarkStyle, retractedRowStyle, formatTime, type ProtocolEntry }
 import { cardKindOf } from '../../../utils/cardKind';
 import { FOUL_SYMBOL } from '../../../utils/eventSymbols';
 import { KartenSymbol } from '../../ui/atoms/KartenSymbol';
+import { MatchIcons } from '../../ui/IconsMatch';
 
 export interface ProtocolRowProps {
   entry: ProtocolEntry;
@@ -30,7 +31,7 @@ export interface ProtocolRowProps {
 
 const getEventIcon = (event: ProtocolEntry['event']): ReactNode => {
   switch (event.type) {
-    case 'GOAL': return '⚽';
+    case 'GOAL': return <MatchIcons.Ball size={iconSizeValues.xs} />;
     case 'YELLOW_CARD': return <KartenSymbol art="YELLOW" />;
     // F3b2 (Ruling PC30): Gelb-Rot NUR ueber cardKindOf unterscheiden.
     case 'RED_CARD': return <KartenSymbol art={cardKindOf(event) === 'YELLOW_RED' ? 'YELLOW_RED' : 'RED'} />;

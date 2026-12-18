@@ -8,6 +8,8 @@ import { regulaereSpielminuteKurz, type MinutenEreignis, type MinutenRegeln } fr
 import { cardKindOf } from '../../../utils/cardKind';
 import { FOUL_SYMBOL } from '../../../utils/eventSymbols';
 import { KartenSymbol } from '../../ui/atoms/KartenSymbol';
+import { iconSizeValues } from '../../../design-tokens';
+import { MatchIcons } from '../../ui/IconsMatch';
 import type { MatchEvent, Team } from './LiveInfoExpand';
 
 /**
@@ -28,7 +30,7 @@ export function showsMinuteInLabel(event: MatchEvent): boolean {
 export function getEventIcon(event: MatchEvent): ReactNode {
   switch (event.type) {
     case 'GOAL':
-      return '⚽';
+      return <MatchIcons.Ball size={iconSizeValues.xs} />;
     case 'YELLOW_CARD':
       return <KartenSymbol art="YELLOW" />;
     // F3b2 (Ruling PC30): Gelb-Rot NUR ueber cardKindOf unterscheiden (MatchEvent ist hier flach,

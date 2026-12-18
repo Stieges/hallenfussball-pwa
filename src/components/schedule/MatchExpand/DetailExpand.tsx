@@ -24,9 +24,10 @@
 
 import { type CSSProperties, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { cssVars } from '../../../design-tokens'
+import { cssVars, iconSizeValues } from '../../../design-tokens'
 import { ScoreStepper } from '../../ui/ScoreStepper';
 import { Button } from '../../ui/Button';
+import { MatchIcons } from '../../ui/IconsMatch';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -299,7 +300,7 @@ export const DetailExpand: React.FC<DetailExpandProps> = ({
               return (
                 <div key={goal.id} style={goalItemStyle}>
                   <div style={goalInfoStyle}>
-                    <span>⚽</span>
+                    <MatchIcons.Ball size={iconSizeValues.xs} />
                     <span style={goalTeamStyle}>{teamName}</span>
                     <span style={goalNumberStyle(hasNumber)}>
                       #{hasNumber ? goal.playerNumber : '__'}
