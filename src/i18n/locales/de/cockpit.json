@@ -679,6 +679,11 @@
     "marke": {
       "offen": "{{team}}, Runde {{runde}}: offen",
       "amSchuss": "{{team}}, Runde {{runde}}: am Schuss"
+    },
+    "tasten": {
+      "wartetTor": "Treffer – Nummer eingeben",
+      "wartetDaneben": "Fehlschuss – Nummer eingeben",
+      "chipTitel": "Enter: Nummer übernehmen · Esc: ohne Nummer"
     }
   },
   "tasten": {
@@ -700,7 +705,16 @@
     "schalter": {
       "label": "Tastenkürzel",
       "hinweis": "Tasten wie Leertaste, 1, 2, F, J und Strg+Z leiten das Spiel am Laptop. Gilt nur für dieses Gerät."
-    }
+    },
+    "strafstossTitel": "$t(sport:events.penaltyShootout)",
+    "strafstoss": {
+      "oeffnen": "Dialog öffnen, wenn das Strafstoßschießen ansteht",
+      "tor": "Treffer; danach Nummer tippen und Enter (leeres Enter = ohne Nummer)",
+      "daneben": "Fehlschuss; danach Nummer tippen und Enter",
+      "schliessen": "Dialog schließen, ohne Rückfrage; bei wartender Nummer: Schuss ohne Nummer, Dialog bleibt offen",
+      "rueckgaengig": "letzten Schuss korrigieren"
+    },
+    "torOderEnter": "T / Enter"
   },
   "rahmen": {
     "zurueck": "Zurück",

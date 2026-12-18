@@ -13,6 +13,9 @@ import { Button } from '../../../ui/Button';
 import { Icons } from '../../../ui/Icons';
 import { MatchIcons } from '../../../ui/IconsMatch';
 import { DialogSurface } from '../../../ui/molecules/DialogSurface';
+import { useFeinerZeiger } from '../../hooks/useFeinerZeiger';
+import { usePenaltyShootoutTasten } from '../../hooks/usePenaltyShootoutTasten';
+import type { StrafstossAktion } from '../../model/strafstossTaste';
 import { calculateScore, isShootoutDecided, getNextTeam, getCurrentRound, type PenaltyShot } from './penaltyShootoutLogic';
 import { PenaltyShotPanel } from './PenaltyShotPanel';
 import { PenaltyShotRows } from './PenaltyShotRows';
@@ -36,6 +39,11 @@ interface PenaltyShootoutDialogProps {
   rounds?: number;
   /** Ein Schuss ist unterwegs: die Schusstasten sind gesperrt (kein Doppeltipp). */
   busy?: boolean;
+  /**
+   * Tasten im offenen Dialog (@SL-281 bis @SL-286): `T`/`Enter` = Treffer, `D` = Fehlschuss, dann Nummer und `Enter`, Strg/Cmd+Z = letzten Schuss korrigieren.
+   * Nur mit eingeschaltetem Schalter „Tastenkürzel“ am Laptop; Hinweise in den Knöpfen zusätzlich nur mit Maus oder Trackpad.
+   */
+  tasten?: boolean;
   onRecordShot: (team: 'home' | 'away', scored: boolean, shooterNumber?: number) => void;
   onFinish: (homeScore: number, awayScore: number) => void;
   /** Schließen (X, „Abbrechen“, Esc): ohne Rückfrage; leicht um eine Rückfrage erweiterbar. */
@@ -50,13 +58,17 @@ const fussStil = { display: 'flex', flexWrap: 'wrap', gap: cssVars.spacing.sm } 
 const fussTasteStil = { flex: '1 1 auto', minHeight: cssVars.touchTargets.minimum, padding: `${cssVars.spacing.xs} ${cssVars.spacing.xs}`, fontSize: cssVars.fontSizes.md, whiteSpace: 'nowrap' } as const;
 
 export const PenaltyShootoutDialog: React.FC<PenaltyShootoutDialogProps> = ({
-  homeTeamName, awayTeamName, initialShots = [], shots: gesteuerteShots, entschieden, onUndoShot, rounds = 5, busy = false, onRecordShot, onFinish, onCancel,
+  homeTeamName, awayTeamName, initialShots = [], shots: gesteuerteShots, entschieden, onUndoShot, rounds = 5, busy = false, tasten = false, onRecordShot, onFinish, onCancel,
 }) => {
   const { t } = useTranslation('sport');
   const { t: tCockpit } = useTranslation('cockpit');
   const titelId = useId();
   const hauptRef = useRef<HTMLButtonElement>(null);
+  const nummerRef = useRef<HTMLInputElement>(null);
+  const hinweise = useFeinerZeiger() && tasten;
   const [nummer, setNummer] = useState('');
+  /** Per Taste „T“/„D“ gewählt, die Nummer steht aus (Enter übernimmt; leer = ohne Nummer, @SL-283). */
+  const [wartet, setWartet] = useState<boolean | null>(null);
   const [eigeneShots, setShots] = useState<PenaltyShot[]>(initialShots);
   const shots = gesteuerteShots ?? eigeneShots;
   const term = t('events.penaltyShootout');
@@ -68,17 +80,31 @@ export const PenaltyShootoutDialog: React.FC<PenaltyShootoutDialogProps> = ({
   const currentRound = getCurrentRound(shots);
   const columns = isDecided ? Math.max(rounds, ...(['home', 'away'] as const).map((tm) => shots.filter((s) => s.team === tm).length)) : Math.max(rounds, currentRound);
 
-  const handleShot = (scored: boolean) => {
-    const schuetze = /^\d+$/.test(nummer.trim()) ? Number(nummer.trim()) : undefined;
+  const handleShot = (scored: boolean, ohneNummer = false) => {
+    const schuetze = !ohneNummer && /^\d+$/.test(nummer.trim()) ? Number(nummer.trim()) : undefined;
     if (gesteuerteShots === undefined) { setShots((prev) => [...prev, { round: currentRound, team: nextTeam, scored, ...(schuetze !== undefined ? { shooterNumber: schuetze } : {}) }]); }
     setNummer('');
     onRecordShot(nextTeam, scored, schuetze);
   };
   const handleUndo = () => {
+    setWartet(null);
+    setNummer('');
     if (gesteuerteShots !== undefined) { onUndoShot?.(); return; }
     setShots((prev) => prev.slice(0, -1));
   };
   const kannKorrigieren = shots.length > 0 && (gesteuerteShots === undefined ? !isDecided : onUndoShot !== undefined);
+  const beiTaste = (aktion: StrafstossAktion): void => {
+    if (aktion === 'rueckgaengig') { handleUndo(); return; }
+    if (aktion === 'uebernehmen' || aktion === 'ohneNummer') {
+      if (wartet !== null) { handleShot(wartet, aktion === 'ohneNummer'); }
+      setWartet(null);
+      hauptRef.current?.focus();
+      return;
+    }
+    setWartet(aktion === 'tor'); // der Schuss entsteht erst mit Enter, die Nummer wird im Feld getippt
+    nummerRef.current?.focus();
+  };
+  usePenaltyShootoutTasten({ aktiv: tasten, lage: { wartetNummer: wartet !== null, entschieden: isDecided, busy, kannKorrigieren }, onAktion: beiTaste });
 
   const header = (
     <div style={kopfStil}>
@@ -108,7 +134,8 @@ export const PenaltyShootoutDialog: React.FC<PenaltyShootoutDialogProps> = ({
         <PenaltyShotPanel
           entschieden={isDecided} siegerText={tCockpit('strafstoss.gewinnt', { team: homeScore > awayScore ? homeTeamName : awayTeamName, term })}
           runde={currentRound} team={nextTeam === 'home' ? homeTeamName : awayTeamName} suddenDeath={currentRound > rounds}
-          nummer={nummer} onNummer={setNummer} busy={busy} onShot={handleShot} hauptRef={hauptRef}
+          nummer={nummer} onNummer={setNummer} busy={busy} onShot={(scored) => { setWartet(null); handleShot(scored); }} hauptRef={hauptRef}
+          nummerRef={nummerRef} tasten={tasten} hinweise={hinweise} wartet={wartet}
         />
         <PenaltyShotRows shots={shots} homeTeamName={homeTeamName} awayTeamName={awayTeamName} rounds={rounds} columns={columns} entschieden={isDecided} homeScore={homeScore} awayScore={awayScore} />
       </div>

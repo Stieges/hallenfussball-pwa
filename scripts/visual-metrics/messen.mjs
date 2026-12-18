@@ -66,7 +66,7 @@ const HILFE = `Aufruf:
                             weitere Optionen (--themen, --sprachen, --varianten, --ohne-axe, --screenshots, --aus) gelten fuer jede
                             Ansicht; --profil <p> ersetzt das Profil der App-Ansichten, --monitor-profil <p> das der Monitor-Folien;
                             --nur <id,id> misst nur diese Ansichten
-  --klick <selektor>        Vorbedingung, mehrfach (z. B. einen Dialog öffnen: 'role=button[name=/Neues Turnier/i]'); 'warte:<ms>' wartet statt zu klicken, 'scroll:oben' rollt alles an den Anfang
+  --klick <selektor>        Vorbedingung, mehrfach (z. B. einen Dialog öffnen: 'role=button[name=/Neues Turnier/i]'); 'warte:<ms>' wartet statt zu klicken, 'taste:<Taste>' drückt eine Taste, 'scroll:oben' rollt alles an den Anfang
   --profil <liste>          app (Standard) | monitor | handy | tablet | desktop | reflow | Profilname(n)
                             Profile: ${Object.keys(PROFILE).join(', ')}
                             Monitor-Profile laufen immer paarweise (Rand 0 + Standard)
@@ -420,6 +420,9 @@ async function main() {
                 try { await page.locator(fuell[1]).first().fill(fuell[2], { timeout: 5000 }) } catch { gr.push(`Vorbedingung nicht erfuellbar: Eingabe in ${fuell[1]}`) }
                 continue
               }
+              // 'taste:<Taste>' drückt eine Taste (z. B. 'taste:?' öffnet die Übersicht der Tastenkürzel, @SL-286), dann weiter
+              const taste = /^taste:(.+)$/.exec(k)
+              if (taste) { await page.keyboard.press(taste[1]); await page.waitForTimeout(200); continue }
               // 'scroll:oben' stellt den Messzustand ohne Klick-Scroll her (Fenster und alle Rollbereiche an den Anfang)
               if (k === 'scroll:oben') {
                 await page.evaluate(() => { window.scrollTo(0, 0); for (const el of document.querySelectorAll('*')) if (el.scrollTop > 0) el.scrollTop = 0 })

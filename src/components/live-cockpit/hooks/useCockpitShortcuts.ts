@@ -15,7 +15,7 @@ export interface CockpitShortcutsParams {
   aktionen: Readonly<Record<KurzAktion, () => void>>;
 }
 
-const istEingabeFeld = (ziel: EventTarget | null): boolean => {
+export const istEingabeFeld = (ziel: EventTarget | null): boolean => {
   if (!(ziel instanceof HTMLElement)) { return false; }
   const tag = ziel.tagName;
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || Boolean(ziel.isContentEditable);
