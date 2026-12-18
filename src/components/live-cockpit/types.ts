@@ -7,6 +7,7 @@
 
 import type { DiscardedProtocolEntry } from './components/protocolEntries';
 import type { RuntimeMatchEvent } from '../../types/tournament';
+import type { ShootoutKickEntry } from '../../core/models/LiveMatch';
 import type { MinutenRegeln, SperrHinweis } from '../../core/match';
 import type { GoalHandlerOptions } from '../../hooks/engineCommandWiringTypes';
 import type { LeerGrund } from './model/cockpitPhase';
@@ -57,6 +58,8 @@ export interface LiveMatch {
   events: MatchEvent[];
   /** C3b-1 (G6): zurückgenommene Einträge eines Engine-Spiels, nur für die Protokoll-Anzeige. */
   retractedEvents?: MatchEvent[];
+  /** @SL-280: Schüsse des Strafstoßschießens in Erfassungsreihenfolge, nur für die Ereignisliste (nie in `events`). */
+  shootoutKicks?: ShootoutKickEntry[];
   /** B-50 (@FU-095, B6.3): verworfene Klärungseinträge des Spiels, nur für die Turnierleitung und nur im Protokoll. */
   discardedEntries?: DiscardedProtocolEntry[];
   /** Abschnitte und reguläre Spielzeit (erst nach dem Anpfiff bekannt): Spielminute am Abschnittsende, Verlängerung bleibt mm:ss (@AE-021, @AE-022). */

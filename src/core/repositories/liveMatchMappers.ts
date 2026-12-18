@@ -13,10 +13,13 @@ import type {
   MatchEventType,
   MatchStatus,
   PlayPhase,
+  ShootoutKickEntry,
   TournamentPhase,
   TiebreakerMode,
 } from '../models/LiveMatch';
 import type { TeamLogo, TeamColors } from '../../types/tournament';
+import { reduceMatch, type EngineEvent } from '../match';
+import { rowToEngineEvent } from '../match/client/catchUp';
 
 // ============================================================================
 // TYPE ALIASES
@@ -143,6 +146,44 @@ interface LiveStateJson {
 }
 
 /**
+ * @SL-280: die wirksamen Schüsse des Strafstoßschießens aus den match_events-Zeilen eines Spiels, in Reihenfolge der Erfassung.
+ * Der Engine-Log (Zeilen mit `event_format`, ohne Klärungsliste) läuft durch dieselbe Engine wie im Cockpit: zurückgenommene
+ * Schüsse und abgelehnte Ereignisse fallen so heraus. Fehlerhafte Zeilen ergeben „keine Schüsse“, nie einen Absturz der Liste.
+ */
+export function shootoutKicksFromRows(
+  rows: readonly MatchEventRow[],
+  ctx: { matchId: string; teamAId: string; teamBId: string },
+): ShootoutKickEntry[] {
+  if (!rows.some((row) => row.type === 'SHOOTOUT_KICK')) {
+    return [];
+  }
+  try {
+    const log: EngineEvent[] = rows
+      .filter((row) => !row.is_deleted && row.event_format !== null && (row.review_state ?? null) === null)
+      .sort((a, b) => a.seq - b.seq)
+      .map((row) => rowToEngineEvent({
+        ...row,
+        payload: typeof row.payload === 'object' && !Array.isArray(row.payload) ? row.payload : {},
+      }));
+    const state = reduceMatch(log, {
+      matchId: ctx.matchId.toLowerCase(),
+      teamAId: ctx.teamAId.toLowerCase(),
+      teamBId: ctx.teamBId.toLowerCase(),
+    }).state;
+    return state.shootoutKicks.map((kick) => ({
+      id: kick.id,
+      teamId: kick.teamId,
+      scored: kick.scored,
+      ...(kick.shooterNumber !== undefined ? { shooterNumber: kick.shooterNumber } : {}),
+    }));
+  } catch {
+    return [];
+  }
+}
+
+const withKicks = (kicks: ShootoutKickEntry[]): { shootoutKicks?: ShootoutKickEntry[] } => (kicks.length === 0 ? {} : { shootoutKicks: kicks });
+
+/**
  * Maps Supabase match row + events to LiveMatch
  *
  * @param matchRow - The match row from Supabase
@@ -209,7 +250,13 @@ export function mapLiveMatchFromSupabase(
     timerElapsedSeconds: matchRow.timer_elapsed_seconds ?? undefined,
 
     // Events
-    events: sortedEvents.map(mapMatchEventFromSupabase),
+    // @SL-280: ein Schuss des Strafstoßschießens ist kein Eintrag der Spielzeit (kein Tor, keine Karte) -- er steht getrennt in `shootoutKicks`
+    events: sortedEvents.filter((e) => e.type !== 'SHOOTOUT_KICK').map(mapMatchEventFromSupabase),
+    ...withKicks(shootoutKicksFromRows(events, {
+      matchId: matchRow.id,
+      teamAId: matchRow.team_a_id ?? '',
+      teamBId: matchRow.team_b_id ?? '',
+    })),
 
     // Tournament context
     tournamentPhase,

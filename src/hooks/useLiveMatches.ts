@@ -58,6 +58,8 @@ export interface LiveMatch {
   status: MatchStatus;
   elapsedSeconds: number;
   events: MatchEvent[];
+  /** @SL-280: Schüsse des Strafstoßschießens, nur für die Ereignisliste (Protokoll ansehen) – nie in `events`. */
+  shootoutKicks?: import('../core/models/LiveMatch').ShootoutKickEntry[];
   timerStartTime?: string;
   timerPausedAt?: string;
   timerElapsedSeconds?: number;
@@ -170,6 +172,7 @@ function coreToLocalMatch(coreMatch: CoreLiveMatch): LiveMatch {
     // schrieb den Zeitstempel unter dem falschen Schlüssel `timestamp` statt
     // `timestampSeconds` — daher der frühere Doppel-Cast.
     events: toRuntimeMatchEvents(coreMatch.events, coreMatch.homeTeam, coreMatch.awayTeam),
+    ...(coreMatch.shootoutKicks === undefined ? {} : { shootoutKicks: coreMatch.shootoutKicks }), // @SL-280
     timerStartTime: coreMatch.timerStartTime,
     timerPausedAt: coreMatch.timerPausedAt,
     timerElapsedSeconds: coreMatch.timerElapsedSeconds,

@@ -153,6 +153,7 @@ export function CockpitOverlays(props: CockpitOverlaysProps): ReactElement {
         onClose={handlers.closeEventLog}
         events={match.events}
         retractedEvents={match.retractedEvents}
+        shootoutKicks={match.shootoutKicks}
         discardedEntries={match.discardedEntries}
         homeTeamName={match.homeTeam.name}
         awayTeamName={match.awayTeam.name}
