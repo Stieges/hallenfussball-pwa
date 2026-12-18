@@ -9,6 +9,7 @@ const chipStil: CSSProperties = {
   color: 'inherit', // Schriftfarbe aus dem Knopf: auf hellem wie dunklem Sekundärknopf lesbar (Kontrast wie die Knopfbeschriftung)
 };
 
-export function PenaltyKeyChip({ taste, testId }: { taste: string; testId: string }): ReactElement {
-  return <kbd aria-hidden="true" data-testid={testId} style={chipStil}>{taste}</kbd>;
+/** `inline`: steht im Textfluss (Nummernfeld) statt oben rechts im Knopf; `title`: Hover-Erklärung. */
+export function PenaltyKeyChip({ taste, testId, inline = false, title }: { taste: string; testId: string; inline?: boolean; title?: string }): ReactElement {
+  return <kbd aria-hidden="true" data-testid={testId} title={title} style={inline ? { ...chipStil, position: 'static', top: undefined, right: undefined } : chipStil}>{taste}</kbd>;
 }

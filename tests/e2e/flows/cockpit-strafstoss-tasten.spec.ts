@@ -100,7 +100,6 @@ test.describe('Cockpit am Laptop: Tasten im Strafstoß-Dialog (@SL-281 bis @SL-2
     // @SL-282: T, 7, Enter → Treffer FC Nord mit Nr. 7, SC Ost ist am Schuss (erst wenn die Engine den Schuss angenommen hat)
     await page.keyboard.press('t');
     await expect(dialog.getByTestId('penalty-nummer-hinweis')).toBeVisible();
-    expect((await dialog.getByTestId('penalty-nummer-hinweis').boundingBox())?.height ?? 99, 'Hinweis einzeilig bei 1280').toBeLessThan(32);
     await bild(page, 'laptop-1280-nummer-wartet');
     await page.keyboard.type('7');
     await page.keyboard.press('Enter');
@@ -120,15 +119,29 @@ test.describe('Cockpit am Laptop: Tasten im Strafstoß-Dialog (@SL-281 bis @SL-2
     await expect(page.getByTestId('strafstoss-flaeche')).toContainText('0 : 0');
   });
 
-  test('@SL-282 Hinweis nach „T“ bleibt auch bei 1024 px einzeilig', async ({ page }) => {
-    await page.setViewportSize({ width: 1024, height: 720 });
-    await bisStrafstoss(page);
-    const dialog = page.getByTestId('penalty-shootout-dialog');
-    await expect(dialog).toBeVisible({ timeout: 10_000 });
-    await page.keyboard.press('t');
-    await expect(dialog.getByTestId('penalty-nummer-hinweis')).toHaveText('Nummer + Enter · Esc = ohne Nummer');
-    expect((await dialog.getByTestId('penalty-nummer-hinweis').boundingBox())?.height ?? 99).toBeLessThan(32);
-  });
+  for (const breite of [1280, 1024]) {
+    test(`@SL-282 nach „T“ springt nichts (${breite} px): Knöpfe bleiben stehen, „Enter“ und „Esc“ stehen im Nummernfeld ohne die Eingabe zu überdecken`, async ({ page }) => {
+      await page.setViewportSize({ width: breite, height: 720 });
+      await bisStrafstoss(page);
+      const dialog = page.getByTestId('penalty-shootout-dialog');
+      await expect(dialog).toBeVisible({ timeout: 10_000 });
+      const vorher = await dialog.getByTestId('penalty-shot-scored').boundingBox();
+      await page.keyboard.press('t');
+      const enter = dialog.getByTestId('penalty-taste-enter');
+      await expect(enter).toBeVisible();
+      const nachher = await dialog.getByTestId('penalty-shot-scored').boundingBox();
+      expect(nachher?.y).toBe(vorher?.y);
+      expect(nachher?.height).toBe(vorher?.height);
+      const feld = (await dialog.getByTestId('penalty-shooter-number').boundingBox())!;
+      const e = (await enter.boundingBox())!;
+      const esc = (await dialog.getByTestId('penalty-taste-esc').boundingBox())!;
+      expect(e.x).toBeGreaterThan(feld.x + feld.width / 2 - 1); // Chips rechts im Feld
+      expect(esc.x + esc.width).toBeLessThanOrEqual(feld.x + feld.width);
+      expect(e.x + e.width).toBeLessThanOrEqual(esc.x);
+      await page.keyboard.type('7');
+      await expect(dialog.getByTestId('penalty-shooter-number')).toHaveValue('7');
+    });
+  }
 
   test('@SL-287 T, 7, Esc → Treffer ohne Nummer, der Dialog bleibt offen', async ({ page }) => {
     await bisStrafstoss(page);

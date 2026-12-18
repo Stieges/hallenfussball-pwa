@@ -48,7 +48,7 @@ const siegerStil: CSSProperties = {
   borderRadius: cssVars.borderRadius.md, background: cssVars.colors.surfaceLight, fontSize: cssVars.fontSizes.xl, fontWeight: cssVars.fontWeights.extrabold, lineHeight: 1.25, color: cssVars.colors.textPrimary,
 };
 
-const wartetStil: CSSProperties = { margin: 0, fontSize: cssVars.fontSizes.md, color: cssVars.colors.textSecondary };
+const wartetStil: CSSProperties = { position: 'absolute', width: cssVars.sizing.hairline, height: cssVars.sizing.hairline, overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap', margin: 0, padding: 0, border: 0 };
 
 export function PenaltyShotPanel({ entschieden, siegerText, runde, team, suddenDeath, nummer, onNummer, busy, onShot, hauptRef, nummerRef, tasten = false, hinweise = false, wartet = null }: PenaltyShotPanelProps): ReactElement {
   const { t } = useTranslation('cockpit');
@@ -68,8 +68,8 @@ export function PenaltyShotPanel({ entschieden, siegerText, runde, team, suddenD
         <Trans ns="cockpit" i18nKey="strafstoss.schiesst" values={{ runde, team }} components={{ strong: <strong /> }} />
         {suddenDeath && <span style={sdStil} data-testid="penalty-sudden-death">{t('strafstoss.suddenDeath')}</span>}
       </h2>
-      <PenaltyShooterNumber value={nummer} onChange={onNummer} inputRef={nummerRef} />
-      {/* Live-Region von Anfang an im DOM, nur der Text wechselt (Bildschirmleser lesen eingefügte Regionen nicht immer vor) */}
+      <PenaltyShooterNumber value={nummer} onChange={onNummer} inputRef={nummerRef} chips={hinweise && wartet !== null} />
+      {/* Live-Region von Anfang an im DOM, nur der Text wechselt (Bildschirmleser lesen eingefügte Regionen nicht immer vor); nur für Vorleser, kein sichtbarer Hinweis */}
       <p style={wartetStil} role="status" data-testid="penalty-nummer-hinweis">{wartet === null ? '' : t(wartet ? 'strafstoss.tasten.wartetTor' : 'strafstoss.tasten.wartetDaneben')}</p>
       <div style={tastenStil} data-schusstaste>
         <Button ref={hauptRef} variant="primary" size="lg" style={tasteStil} icon={<MatchIcons.Ball size={cssVars.iconSizes.md} />} disabled={busy}

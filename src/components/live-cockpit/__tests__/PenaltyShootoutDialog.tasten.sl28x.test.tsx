@@ -55,7 +55,7 @@ describe('@SL-282 [App] Im Strafstoß-Dialog erfasst Olli einen Schuss per Taste
     expect(onRecordShot).not.toHaveBeenCalled();
     expect(zustand('penalty-shot-1-home')).toBe('current');
     expect(screen.getByTestId('penalty-shooter-number')).toHaveValue('7');
-    expect(screen.getByTestId('penalty-nummer-hinweis')).toHaveTextContent('Nummer + Enter');
+    expect(screen.getByTestId('penalty-nummer-hinweis')).toHaveTextContent('Treffer – Nummer eingeben'); // nur für Vorleser, kein sichtbarer Hinweistext
   });
 });
 
@@ -106,6 +106,35 @@ describe('@SL-281 [App] Esc schließt den Dialog ohne Rückfrage', () => {
     const { user, onCancel } = zeige();
     await user.keyboard('{Escape}');
     expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('@SL-282 [App] Tasten-Chips „Enter“ und „Esc“ im Nummernfeld', () => {
+  it('@SL-282 mit Maus und Tasten an: erst nach T/D stehen „Enter“ und „Esc“ im Nummernfeld, mit Hover-Erklärung; nach dem Schuss sind sie weg', async () => {
+    const { user } = zeige({ maus: true });
+    expect(screen.queryByTestId('penalty-taste-enter')).toBeNull();
+    await user.keyboard('t');
+    expect(screen.getByTestId('penalty-taste-enter')).toHaveTextContent('Enter');
+    expect(screen.getByTestId('penalty-taste-esc')).toHaveTextContent('Esc');
+    expect(screen.getByTestId('penalty-taste-enter').closest('[title]')).toHaveAttribute('title', 'Enter: Nummer übernehmen · Esc: ohne Nummer');
+    await user.keyboard('{Enter}');
+    expect(screen.queryByTestId('penalty-taste-enter')).toBeNull();
+  });
+  it('@SL-282 Gegenbeispiel: ohne feinen Zeiger (Handy/Tablet) keine Chips, die Vorleser-Zeile bleibt', async () => {
+    const { user } = zeige({ maus: false });
+    await user.keyboard('d');
+    expect(screen.queryByTestId('penalty-taste-enter')).toBeNull();
+    expect(screen.getByTestId('penalty-nummer-hinweis')).toHaveTextContent('Fehlschuss – Nummer eingeben');
+  });
+  it('@SL-282 Gegenbeispiel: Schalter aus (keine Tasten): nie Chips', async () => {
+    const { user } = zeige({ maus: true, tasten: false });
+    await user.keyboard('t');
+    expect(screen.queryByTestId('penalty-taste-enter')).toBeNull();
+  });
+  it('@SL-282 kein sichtbarer Hinweistext nach T/D: die Statuszeile ist nur für Vorleser (außerhalb des Bilds geklippt)', async () => {
+    const { user } = zeige({ maus: true });
+    await user.keyboard('t');
+    expect(screen.getByTestId('penalty-nummer-hinweis')).toHaveStyle({ position: 'absolute', overflow: 'hidden' });
   });
 });
 

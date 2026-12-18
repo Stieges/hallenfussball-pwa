@@ -681,8 +681,9 @@
       "amSchuss": "{{team}}, Runde {{runde}}: am Schuss"
     },
     "tasten": {
-      "wartetTor": "Nummer + Enter · Esc = ohne Nummer",
-      "wartetDaneben": "Nummer + Enter · Esc = ohne Nummer"
+      "wartetTor": "Treffer – Nummer eingeben",
+      "wartetDaneben": "Fehlschuss – Nummer eingeben",
+      "chipTitel": "Enter: Nummer übernehmen · Esc: ohne Nummer"
     }
   },
   "tasten": {
