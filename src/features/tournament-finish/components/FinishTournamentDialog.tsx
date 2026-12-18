@@ -22,6 +22,7 @@ import { InlineNotice } from '../../../components/ui/molecules/InlineNotice';
 import { useBelowSheetWidth } from '../hooks/useBelowSheetWidth';
 import { rejectionView } from '../model/finishRejection';
 import { useFinishT } from '../hooks/useFinishT';
+import type { FolgenHinweis } from '../../../core/repositories/bracketNoticesCloud';
 import { FinishBlockedBody } from './FinishBlockedBody';
 import { FinishFooter } from './FinishFooter';
 import { FinishReadyBody, type FinishReadyBodyProps } from './FinishReadyBody';
@@ -38,9 +39,11 @@ export interface FinishTournamentDialogProps {
   onJump: (target: string) => void;
   /** Stand neu laden (Antwort auf „Der Stand hat sich geändert“). */
   onReloadState: () => Promise<void>;
+  /** Folgen-Hinweise für die Teams im Abschluss-Eintrag (B2b, @LZ-029). */
+  hinweise?: readonly FolgenHinweis[];
 }
 
-export function FinishTournamentDialog({ isOpen, tournament, finish, onClose, onJump, onReloadState }: FinishTournamentDialogProps) {
+export function FinishTournamentDialog({ isOpen, tournament, finish, onClose, onJump, onReloadState, hinweise }: FinishTournamentDialogProps) {
   const { t, i18n } = useTranslation('tournament');
   const tt = useFinishT();
   const titleId = useId();
@@ -131,7 +134,7 @@ export function FinishTournamentDialog({ isOpen, tournament, finish, onClose, on
         />
       );
   } else if (state.phase === 'rejected' && state.reason.code === 'OPEN_ITEMS') {
-    body = <FinishBlockedBody items={state.reason.items} tournament={tournament} onJump={onJump} />;
+    body = <FinishBlockedBody items={state.reason.items} tournament={tournament} onJump={onJump} hinweise={hinweise} />;
     footer = <FinishFooter phone={phone} primary={{ label: t('finish.blocked.back'), onClick: onClose, testId: 'finish-back' }} />;
   } else if (state.phase === 'rejected' && state.reason.code === 'OFFLINE') {
     body = notice('warn', <Icons.AlertTriangle size={iconSizeValues.sm} />, t('finish.offline.title'), t('finish.offline.text'), 'finish-offline');

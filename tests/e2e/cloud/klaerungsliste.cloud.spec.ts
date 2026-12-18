@@ -12,7 +12,7 @@
  *  1. Tom steuert Feld 2, Spiel 9 läuft. Toms Gerät geht offline (context.setOffline), Olli „Spielleitung übernehmen“.
  *  2. Tom trägt offline ein Tor FC Nord, ein Tor SV Süd und Gelb SV Süd #5 ein, dann wieder online.
  *  3. Tom: `outbox-notice` zeigt „wird geprüft (3)“ (@FU-038). Spielstand bei Olli unverändert.
- *  4. Olli: `klaerungsliste-knopf` mit Zähler 3 → Dialog (`?klaerung=1`) „3 Einträge von Tom nach Übernahme“.
+ *  4. Olli: `offene-punkte-knopf` mit Zähler 3 → Ansicht „Offene Punkte“ (`?offen=1`) „3 Einträge von Tom nach Übernahme“.
  *     Aufklappen, beide Tore abwählen, „Übernehmen“ → Vorschau „Neuer Stand: FC Nord 0:0 SV Süd“, „Übernommen: Gelbe Karte
  *     SV Süd, #5“ → „Speichern“ → Zähler weg, Verlauf: Gelb zählt, Tore verworfen (@FU-095).
  *  5. 360 px: Dialog ohne waagrechten Überlauf (`document.documentElement.scrollWidth <= innerWidth`), jede Taste ≥ 44 px.

@@ -19,7 +19,7 @@ vi.mock('../../features/tournament-management/standings/StandingTieProvider', ()
 vi.mock('../../features/tournament-management/group-completion/GroupCompletionProvider', () => ({ GroupCompletionProvider: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 vi.mock('../../hooks/useIsMobile', () => ({ useIsMobile: () => false }));
 vi.mock('../../components/layout/AuthSection', () => ({ AuthSection: () => null }));
-vi.mock('../../features/klaerungsliste/KlaerungslisteEinstieg', () => ({ KlaerungslisteEinstieg: () => null }));
+vi.mock('../../features/offene-punkte/OffenePunkteEinstieg', () => ({ OffenePunkteEinstieg: () => null }));
 vi.mock('../../features/tournament-management/components/EngineOutboxHeaderStatus', () => ({ EngineOutboxHeaderStatus: () => null }));
 vi.mock('../../features/tournament-finish/components/FinishTournamentSection', () => ({
   FinishTournamentSection: ({ placement }: { placement?: string }) => <div data-testid="abschluss-vorschlag" data-placement={placement} />,

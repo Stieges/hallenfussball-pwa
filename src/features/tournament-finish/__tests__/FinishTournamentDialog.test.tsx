@@ -90,7 +90,7 @@ describe('@LZ-010 @LZ-012 @LZ-013 Zustand A „noch nicht möglich“', () => {
   it('ein Tipp auf einen Eintrag springt zur Stelle', () => {
     zeige({ phase: 'rejected', reason: { code: 'OPEN_ITEMS', items: [...items] } });
     fireEvent.click(screen.getAllByTestId('finish-open-item')[2]);
-    expect(onJump).toHaveBeenCalledWith(`/tournament/${turnier.id}/schedule?klaerung=1`);
+    expect(onJump).toHaveBeenCalledWith(`/tournament/${turnier.id}/schedule?offen=1&abschnitt=klaeren`);
   });
 
   it('ein einzelner Punkt heißt „1 Ding ist noch offen“ (Einzahl)', () => {

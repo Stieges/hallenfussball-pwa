@@ -8,6 +8,15 @@ export const iconsNavigation = {
     </svg>
   ),
 
+  /** Klemmbrett mit Zeilen („Offene Punkte“, Mockup Variante A); bewusst keine drei Striche, die als Menü gelesen würden. */
+  ClipboardList: ({ size = 20, color = 'currentColor' }: IconProps) => (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" />
+      <rect x="9" y="3" width="6" height="4" rx="1" />
+      <path d="M9 12h6M9 16h4" />
+    </svg>
+  ),
+
   BarChart: ({ size = 20, color = 'currentColor' }: IconProps) => (
     <svg width={size} height={size} viewBox="0 0 20 20" fill="none">
       <path d="M3 17V9M8 17V5M13 17v-4M18 17V3" stroke={color} strokeWidth="2" strokeLinecap="round" />

@@ -28,7 +28,7 @@ const api: ReviewDecisionApi = {
 };
 vi.mock('../useReviewDecision', () => ({ useReviewDecision: () => api }));
 
-const { KlaerungslisteDialog } = await import('../KlaerungslisteDialog');
+const { KlaerungslisteInhalt } = await import('../KlaerungslisteInhalt');
 
 /** Spiel von 2 mal 10 Minuten (Spieldauer 20, 2 Abschnitte): die Regeln der Spielminute kommen aus den Turnier-Einstellungen. */
 const tournament = {
@@ -39,7 +39,7 @@ const tournament = {
 
 function show(reviews: MatchReview[]) {
   const refresh = vi.fn().mockResolvedValue(undefined);
-  render(<KlaerungslisteDialog isOpen onClose={vi.fn()} tournament={tournament} reviews={reviews} refresh={refresh} />);
+  render(<KlaerungslisteInhalt tournament={tournament} reviews={reviews} refresh={refresh} />);
   return { refresh, liste: screen.getByTestId('klaerungsliste') };
 }
 
@@ -211,7 +211,7 @@ describe('@SL-258 / @ZM-180 Z. 3 Fortsetzen nach dem Anpfiff eines anderen Spiel
     ],
   } as unknown as Tournament;
   const zeigen = (reviews: MatchReview[]) => {
-    render(<KlaerungslisteDialog isOpen onClose={vi.fn()} tournament={turnier} reviews={reviews} refresh={vi.fn().mockResolvedValue(undefined)} />);
+    render(<KlaerungslisteInhalt tournament={turnier} reviews={reviews} refresh={vi.fn().mockResolvedValue(undefined)} />);
     return screen.getByTestId('klaerungsliste');
   };
   const folgespiel = (eventId: string, author: string, over: Partial<MatchReview> = {}, detail: Record<string, unknown> = { why: 'FOLLOW_MATCH_STARTED', followMatchId: 'spiel-12' }) => review({
@@ -262,7 +262,7 @@ describe('@SL-265 Z.4 Klärungsliste nennt „Spiel fortsetzen“ beim Namen, mi
     ],
   } as unknown as Tournament;
   const zeigen = (reviews: MatchReview[]) => {
-    render(<KlaerungslisteDialog isOpen onClose={vi.fn()} tournament={feld1} reviews={reviews} refresh={vi.fn().mockResolvedValue(undefined)} />);
+    render(<KlaerungslisteInhalt tournament={feld1} reviews={reviews} refresh={vi.fn().mockResolvedValue(undefined)} />);
     return screen.getByTestId('klaerungsliste');
   };
   const fortsetzen = (eventId: string, over: Partial<MatchReview> = {}, detail: Record<string, unknown> = { why: 'FOLLOW_MATCH_STARTED', followMatchId: 'spiel-12' }) => review({
@@ -317,7 +317,7 @@ describe('@FU-037 Eindeutiger Offline-Eintrag wird automatisch einsortiert – H
 /** Echter Zustand (Review M1): `refresh` ersetzt die Liste wie der Server danach – der Fall fällt heraus. */
 function Live({ initial, after }: { initial: MatchReview[]; after: MatchReview[] }) {
   const [reviews, setReviews] = useState(initial);
-  return <KlaerungslisteDialog isOpen onClose={vi.fn()} tournament={tournament} reviews={reviews} refresh={() => { setReviews(after); return Promise.resolve(); }} />;
+  return <KlaerungslisteInhalt tournament={tournament} reviews={reviews} refresh={() => { setReviews(after); return Promise.resolve(); }} />;
 }
 const decidedAs = (r: MatchReview, type: 'REVIEW_ACCEPT' | 'REVIEW_DISCARD', by: string): MatchReview =>
   ({ ...r, decision: { type, eventId: `d-${r.eventId}`, at: Date.UTC(2026, 10, 28, 11, 10), by } });
@@ -427,13 +427,15 @@ describe('Review m2 / m6', () => {
 });
 
 describe('T2-UI: Bedienbarkeit', () => {
-  it('Häkchen-Zeilen sind mindestens 44 px hoch, die Knopfzeile bricht um (360 px ohne Überlauf)', () => {
+  it('Häkchen-Zeilen sind mindestens 44 px hoch, die Tasten stehen in schmaler Karte untereinander in voller Breite (360 px ohne Überlauf), der Aufklapper in eigener Zeile', () => {
     show([review({ eventId: 'a', entry: { teamId: NORD } }), review({ eventId: 'b', entry: { teamId: SUED } })]);
     fireEvent.click(screen.getByTestId('klaerung-fall-a-aufklappen'));
     const zeile = screen.getAllByRole('checkbox')[0].closest('label');
     expect(zeile).toHaveStyle({ minHeight: cssVars.touchTargets.minimum });
     const knopfZeile = screen.getByTestId('klaerung-fall-a-uebernehmen').parentElement;
-    expect(knopfZeile).toHaveStyle({ flexWrap: 'wrap' });
+    expect(knopfZeile).toHaveStyle({ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)' }); // schmal: eine Spalte; ab Kartenbreite md (Container-Abfrage) nebeneinander
+    expect(knopfZeile).toHaveAttribute('data-testid', 'klaerung-fall-a-tasten');
+    expect(screen.getByTestId('klaerung-fall-a-aufklappen').parentElement).not.toBe(knopfZeile); // Aufklapper in eigener Zeile
     expect(screen.getByTestId('klaerung-fall-a')).toHaveStyle({ minWidth: '0' });
     fireEvent.click(screen.getByTestId('klaerung-fall-a-uebernehmen'));
     const speichern = screen.getByTestId('klaerung-fall-a-speichern');

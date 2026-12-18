@@ -1762,11 +1762,6 @@
     "timesSectionDesc": "Spiele später ansetzen oder vorziehen."
   },
   "klaerung": {
-    "titel": "Klärungsliste",
-    "knopf": "Klärungsliste",
-    "knopfAria": "Klärungsliste öffnen: {{offen}} offen, {{hinweise}} Hinweise",
-    "hinweiseKurz_one": "1 Hinweis",
-    "hinweiseKurz_other": "{{count}} Hinweise",
     "leer": "Nichts zu klären.",
     "spiel": "Spiel {{number}} · Feld {{field}}",
     "spielOhneFeld": "Spiel {{number}}",
@@ -1882,7 +1877,8 @@
       "tieOpen": "Gleichstand auf Platz {{places}}: Entscheidung nötig",
       "tieOpenDetail": "{{names}} sind gleichauf. Die Gruppe ist noch nicht abgeschlossen.",
       "noticeOpen": "Folgen-Hinweis ist offen",
-      "noticeOpenDetail": "Eine Korrektur ändert, wer im Spiel {{number}} antritt. Prüfe den Hinweis.",
+      "noticeOpenDetail": "Eine Korrektur ändert, wer {{im}} antritt. Prüfe den Hinweis.",
+      "noticeOpenTeams": "{{neu}} statt {{aktuell}} {{im}}. Prüfe den Hinweis.",
       "noticeOpenDetailPlain": "Eine Korrektur ändert, wer in einem Folgespiel antritt. Prüfe den Hinweis.",
       "clarificationOpen": "Eine Klärung ist offen",
       "clarificationOpenDetail": "Eine Aktion der Turnierleitung traf auf einen Konflikt. Prüfe sie in der Tabelle.",
@@ -2159,5 +2155,71 @@
     "sortedFewestFirst": "{{label}}, wenigste zuerst sortiert",
     "sortedAtoZ": "{{label}}, A bis Z sortiert",
     "sortedZtoA": "{{label}}, Z bis A sortiert"
+  },
+  "folgenhinweis": {
+    "leer": "Es gibt keine offenen Folgen-Hinweise.",
+    "seite": {
+      "A": "Heimseite",
+      "B": "Gastseite"
+    },
+    "spielUnbekannt": "Folgespiel",
+    "teamUnbekannt": "(Team unbekannt)",
+    "im": "im {{spiel}}",
+    "imOhneArtikel": "im {{spiel}}",
+    "zumSpiel": "Zum {{spiel}}",
+    "zumSpielAria": "Zum {{spiel}}, {{seite}}",
+    "belassen": "So belassen",
+    "verstanden": "Verstanden",
+    "erledigt": "Erledigt ({{count}})",
+    "offline": "Erledigen geht nur mit Verbindung.",
+    "standVom": "Stand vom Gerät {{zeit}}",
+    "fehler": "Das hat nicht geklappt. Bitte noch einmal versuchen.",
+    "satz": {
+      "neutral": "Eine Korrektur ändert, wer in einem Folgespiel antritt.",
+      "startedNeu": {
+        "laeuft": "Nach der Korrektur käme {{neu}}, {{im}} steht {{aktuell}}. Das Spiel läuft bereits und müsste neu angesetzt werden.",
+        "beendet": "Nach der Korrektur käme {{neu}}, {{im}} steht {{aktuell}}. Das Spiel ist schon gespielt und müsste neu angesetzt werden."
+      },
+      "startedKein": {
+        "laeuft": "Für „{{herkunft}}“ steht kein Team mehr fest, {{im}} steht {{aktuell}}. Das Spiel läuft bereits.",
+        "beendet": "Für „{{herkunft}}“ steht kein Team mehr fest, {{im}} steht {{aktuell}}. Das Spiel ist schon gespielt."
+      },
+      "handNeu": "Von Hand mit {{aktuell}} besetzt. Nach der Korrektur käme {{neu}}.",
+      "handKein": "Von Hand mit {{aktuell}} besetzt. Für „{{herkunft}}“ steht kein Team mehr fest.",
+      "offen": "Der Platz ist wieder offen („{{herkunft}}“), vorher {{aktuell}}."
+    }
+  },
+  "offenePunkte": {
+    "titel": "Offene Punkte",
+    "knopf": "Offene Punkte",
+    "schliessen": "Schließen",
+    "knopfAria_one": "Offene Punkte: {{count}}",
+    "knopfAria_other": "Offene Punkte: {{count}}",
+    "knopfAriaKeine": "Offene Punkte: keine",
+    "sperre": {
+      "gesperrt": "Turnier abschließen ist gesperrt,",
+      "solange_one": "solange ein Punkt offen ist.",
+      "solange_other": "solange Punkte offen sind.",
+      "nichtsOffen": "Nichts offen.",
+      "frei": "Von hier aus hält nichts den Abschluss auf."
+    },
+    "sprung": {
+      "aria": "Zu einem Abschnitt springen",
+      "klaeren": "{{count}} klären",
+      "folgen_one": "{{count}} Folge",
+      "folgen_other": "{{count}} Folgen"
+    },
+    "klaeren": {
+      "titel": "Einträge klären",
+      "titelMitZahl": "Einträge klären ({{count}})",
+      "anleitung": "Du übernimmst oder verwirfst. Ein Fall kann mehrere Einträge haben.",
+    "neueHinweise_one": "{{count}} neuer Hinweis steht unten in der Liste.",
+    "neueHinweise_other": "{{count}} neue Hinweise stehen unten in der Liste."
+    },
+    "folgen": {
+      "titel": "Folgen von Korrekturen",
+      "titelMitZahl": "Folgen von Korrekturen ({{count}})",
+      "anleitung": "Eine Korrektur hat spätere Spiele berührt. Du lässt es so oder setzt das Spiel neu an."
+    }
   }
 }

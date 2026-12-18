@@ -1,5 +1,6 @@
 /**
- * B-50: Klärungsliste der Turnierleitung als Dialog (URL `?klaerung=1`, URL-ROUTING Query-Parameter).
+ * B-50: Inhalt der Klärungsliste der Turnierleitung; er steht seit 18.12. als Abschnitt „Einträge klären“ in der Ansicht „Offene Punkte“
+ * (`features/offene-punkte`, URL `?offen=1&abschnitt=klaeren`, @TM-110; vorher eigener Dialog `?klaerung=1`).
  * - Oben die Statuszeile der letzten Entscheidung (Review M1): sie bleibt stehen, auch wenn der Fall danach aus der Liste fällt
  *   („Bereits entschieden“, „Spiel 9 war schon beendet – … bitte neu abschließen“, „Geht nur mit Netz“).
  * - Offene Fälle (ältester zuerst); höchstens EINE Vorschau zugleich (eine Haupttaste im Dialog, Review m6).
@@ -9,9 +10,8 @@
  *   (`discardedProtocol.ts`, `ProtocolRow` „verworfen von …“).
  */
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
-import { Dialog } from '../../components/dialogs';
 import { InlineNotice } from '../../components/ui/molecules/InlineNotice';
-import { cssVars, dialogWidths } from '../../design-tokens';
+import { cssVars } from '../../design-tokens';
 import type { Tournament } from '../../types/tournament';
 import type { MatchReview } from '../../core/match/review/matchReviewTypes';
 import { buildReviewCases, buildReviewNotices, type ReviewCase } from '../../core/match/review/reviewCases';
@@ -23,9 +23,7 @@ import { minutenRegelnOf } from '../../core/view/tournamentView';
 import { useLooseT } from './useLooseT';
 import { useReviewDecision } from './useReviewDecision';
 
-export interface KlaerungslisteDialogProps {
-  isOpen: boolean;
-  onClose: () => void;
+export interface KlaerungslisteInhaltProps {
   tournament: Tournament;
   reviews: MatchReview[];
   refresh: () => Promise<void>;
@@ -37,7 +35,7 @@ const text: CSSProperties = { margin: 0, fontSize: cssVars.fontSizes.md, color: 
 const small: CSSProperties = { ...text, fontSize: cssVars.fontSizes.sm, color: cssVars.colors.textSecondary };
 const list: CSSProperties = { listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: cssVars.spacing.xs };
 
-export function KlaerungslisteDialog({ isOpen, onClose, tournament, reviews, refresh }: KlaerungslisteDialogProps) {
+export function KlaerungslisteInhalt({ tournament, reviews, refresh }: KlaerungslisteInhaltProps) {
   const t = useLooseT();
   const api = useReviewDecision(tournament);
   const [busyCase, setBusyCase] = useState<string | null>(null);
@@ -54,11 +52,11 @@ export function KlaerungslisteDialog({ isOpen, onClose, tournament, reviews, ref
   const matchIds = useMemo(() => [...new Set(cases.map((c) => c.matchId))].join(','), [cases]);
   const { prepare } = api;
   useEffect(() => {
-    if (!isOpen || matchIds === '') { return; }
+    if (matchIds === '') { return; }
     let alive = true;
     void Promise.all(matchIds.split(',').map((id) => prepare(id))).then(() => { if (alive) { setPrepared((n) => n + 1); } });
     return () => { alive = false; };
-  }, [isOpen, matchIds, prepare]);
+  }, [matchIds, prepare]);
 
   const teamName = useCallback((teamId: string | null) => {
     if (teamId === null) { return null; }
@@ -97,50 +95,48 @@ export function KlaerungslisteDialog({ isOpen, onClose, tournament, reviews, ref
   };
 
   return (
-    <Dialog isOpen={isOpen} onClose={onClose} title={t('tournament:klaerung.titel')} maxWidth={dialogWidths.lg}>
-      <div style={column} data-testid="klaerungsliste">
-        {meldung && <InlineNotice tone={meldung.tone} data-testid="klaerungsliste-meldung">{meldung.text}</InlineNotice>}
-        {cases.length === 0 && <p style={text} data-testid="klaerungsliste-leer">{t('tournament:klaerung.leer')}</p>}
-        {cases.map((reviewCase) => (
-          <ReviewCaseCard
-            key={reviewCase.key}
-            reviewCase={reviewCase}
-            teamName={teamName}
-            regelnOf={regelnOf}
-            matchNumberOf={matchNumberOf}
-            basis={basisFor(reviewCase)}
-            now={api.serverNow}
-            busy={busyCase !== null}
-            previewOpen={previewCase === reviewCase.key}
-            onPreview={(open) => setPreviewCase(open ? reviewCase.key : null)}
-            onDecide={(decisions) => { void decide(reviewCase, decisions); }}
-          />
-        ))}
-        {notices.length > 0 && (
-          <section style={column} data-testid="klaerungsliste-hinweise">
-            <h3 style={heading}>{t('tournament:klaerung.hinweis.titel')}</h3>
-            {notices.map((notice) => (
-              <p key={notice.key} style={text} data-testid="klaerungsliste-hinweis">
-                {noticeText(t, notice)}
-                {matchLine(t, notice.matchNumber, null) && <span style={{ color: cssVars.colors.textSecondary }}> · {matchLine(t, notice.matchNumber, null)}</span>}
-              </p>
+    <div style={column} data-testid="klaerungsliste">
+      {meldung && <InlineNotice tone={meldung.tone} data-testid="klaerungsliste-meldung">{meldung.text}</InlineNotice>}
+      {cases.length === 0 && <p style={text} data-testid="klaerungsliste-leer">{t('tournament:klaerung.leer')}</p>}
+      {cases.map((reviewCase) => (
+        <ReviewCaseCard
+          key={reviewCase.key}
+          reviewCase={reviewCase}
+          teamName={teamName}
+          regelnOf={regelnOf}
+          matchNumberOf={matchNumberOf}
+          basis={basisFor(reviewCase)}
+          now={api.serverNow}
+          busy={busyCase !== null}
+          previewOpen={previewCase === reviewCase.key}
+          onPreview={(open) => setPreviewCase(open ? reviewCase.key : null)}
+          onDecide={(decisions) => { void decide(reviewCase, decisions); }}
+        />
+      ))}
+      {notices.length > 0 && (
+        <section style={column} data-testid="klaerungsliste-hinweise">
+          <h4 style={heading}>{t('tournament:klaerung.hinweis.titel')}</h4>
+          {notices.map((notice) => (
+            <p key={notice.key} style={text} data-testid="klaerungsliste-hinweis">
+              {noticeText(t, notice)}
+              {matchLine(t, notice.matchNumber, null) && <span style={{ color: cssVars.colors.textSecondary }}> · {matchLine(t, notice.matchNumber, null)}</span>}
+            </p>
+          ))}
+        </section>
+      )}
+      {decided.length > 0 && (
+        <section style={column} data-testid="klaerungsliste-verlauf">
+          <h4 style={heading}>{t('tournament:klaerung.verlauf.titel')}</h4>
+          <ul style={list}>
+            {decided.map((review) => (
+              <li key={review.eventId} style={small} data-testid={`klaerung-verlauf-${review.eventId}`}>
+                {decisionLine(t, review, teamName, regelnOf, matchNumberOf)}
+                {matchLine(t, review.matchNumber, null) && <span> · {matchLine(t, review.matchNumber, null)}</span>}
+              </li>
             ))}
-          </section>
-        )}
-        {decided.length > 0 && (
-          <section style={column} data-testid="klaerungsliste-verlauf">
-            <h3 style={heading}>{t('tournament:klaerung.verlauf.titel')}</h3>
-            <ul style={list}>
-              {decided.map((review) => (
-                <li key={review.eventId} style={small} data-testid={`klaerung-verlauf-${review.eventId}`}>
-                  {decisionLine(t, review, teamName, regelnOf, matchNumberOf)}
-                  {matchLine(t, review.matchNumber, null) && <span> · {matchLine(t, review.matchNumber, null)}</span>}
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-      </div>
-    </Dialog>
+          </ul>
+        </section>
+      )}
+    </div>
   );
 }
