@@ -643,7 +643,7 @@
                   "knockout": false,
                   "tiebreak": "overtime-then-shootout",
                   "overtimeSeconds": 300,
-                  "shootersPerTeam": 3,
+                  "shootersPerTeam": 5,
                   "suddenDeathAfter": 6,
                   "penaltySeconds": 120
                 }
@@ -744,7 +744,7 @@
                   "knockout": false,
                   "tiebreak": "overtime-then-shootout",
                   "overtimeSeconds": 300,
-                  "shootersPerTeam": 3,
+                  "shootersPerTeam": 5,
                   "suddenDeathAfter": 6,
                   "penaltySeconds": 120
                 }
@@ -845,7 +845,7 @@
                   "knockout": false,
                   "tiebreak": "overtime-then-shootout",
                   "overtimeSeconds": 300,
-                  "shootersPerTeam": 3,
+                  "shootersPerTeam": 5,
                   "suddenDeathAfter": 6,
                   "penaltySeconds": 120
                 }
@@ -946,7 +946,7 @@
                   "knockout": false,
                   "tiebreak": "overtime-then-shootout",
                   "overtimeSeconds": 300,
-                  "shootersPerTeam": 3,
+                  "shootersPerTeam": 5,
                   "suddenDeathAfter": 6,
                   "penaltySeconds": 120
                 }
@@ -1047,7 +1047,7 @@
                   "knockout": false,
                   "tiebreak": "overtime-then-shootout",
                   "overtimeSeconds": 300,
-                  "shootersPerTeam": 3,
+                  "shootersPerTeam": 5,
                   "suddenDeathAfter": 6,
                   "penaltySeconds": 120
                 }
@@ -1125,7 +1125,7 @@
                   "knockout": false,
                   "tiebreak": "overtime-then-shootout",
                   "overtimeSeconds": 300,
-                  "shootersPerTeam": 3,
+                  "shootersPerTeam": 5,
                   "suddenDeathAfter": 6,
                   "penaltySeconds": 120
                 }

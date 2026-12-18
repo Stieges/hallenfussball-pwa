@@ -629,7 +629,7 @@
               "autoFinishEnabled": false,
               "autoAdvanceSeconds": 10,
               "finalDecider": "penalty",
-              "penaltyShootersPerTeam": 3,
+              "penaltyShootersPerTeam": 5,
               "penaltySuddenDeathAfter": 6,
               "timePenaltyDurationSeconds": 120,
               "clockMode": "immer-durchlaufend",
@@ -688,7 +688,7 @@
                   "knockout": false,
                   "tiebreak": "overtime-then-shootout",
                   "overtimeSeconds": 300,
-                  "shootersPerTeam": 3,
+                  "shootersPerTeam": 5,
                   "suddenDeathAfter": 6,
                   "penaltySeconds": 120
                 }
@@ -789,7 +789,7 @@
                   "knockout": false,
                   "tiebreak": "overtime-then-shootout",
                   "overtimeSeconds": 300,
-                  "shootersPerTeam": 3,
+                  "shootersPerTeam": 5,
                   "suddenDeathAfter": 6,
                   "penaltySeconds": 120
                 }
@@ -890,7 +890,7 @@
                   "knockout": false,
                   "tiebreak": "overtime-then-shootout",
                   "overtimeSeconds": 300,
-                  "shootersPerTeam": 3,
+                  "shootersPerTeam": 5,
                   "suddenDeathAfter": 6,
                   "penaltySeconds": 120
                 }
@@ -955,7 +955,7 @@
                   "knockout": false,
                   "tiebreak": "overtime-then-shootout",
                   "overtimeSeconds": 300,
-                  "shootersPerTeam": 3,
+                  "shootersPerTeam": 5,
                   "suddenDeathAfter": 6,
                   "penaltySeconds": 120
                 }
@@ -1056,7 +1056,7 @@
                   "knockout": false,
                   "tiebreak": "overtime-then-shootout",
                   "overtimeSeconds": 300,
-                  "shootersPerTeam": 3,
+                  "shootersPerTeam": 5,
                   "suddenDeathAfter": 6,
                   "penaltySeconds": 120
                 }
@@ -1133,7 +1133,7 @@
                   "knockout": false,
                   "tiebreak": "overtime-then-shootout",
                   "overtimeSeconds": 300,
-                  "shootersPerTeam": 3,
+                  "shootersPerTeam": 5,
                   "suddenDeathAfter": 6,
                   "penaltySeconds": 120
                 }
@@ -1210,7 +1210,7 @@
                   "knockout": false,
                   "tiebreak": "overtime-then-shootout",
                   "overtimeSeconds": 300,
-                  "shootersPerTeam": 3,
+                  "shootersPerTeam": 5,
                   "suddenDeathAfter": 6,
                   "penaltySeconds": 120
                 }
@@ -1311,7 +1311,7 @@
                   "knockout": false,
                   "tiebreak": "overtime-then-shootout",
                   "overtimeSeconds": 300,
-                  "shootersPerTeam": 3,
+                  "shootersPerTeam": 5,
                   "suddenDeathAfter": 6,
                   "penaltySeconds": 120
                 }
@@ -1412,7 +1412,7 @@
                   "knockout": false,
                   "tiebreak": "overtime-then-shootout",
                   "overtimeSeconds": 300,
-                  "shootersPerTeam": 3,
+                  "shootersPerTeam": 5,
                   "suddenDeathAfter": 6,
                   "penaltySeconds": 120
                 }
@@ -1513,7 +1513,7 @@
                   "knockout": false,
                   "tiebreak": "overtime-then-shootout",
                   "overtimeSeconds": 300,
-                  "shootersPerTeam": 3,
+                  "shootersPerTeam": 5,
                   "suddenDeathAfter": 6,
                   "penaltySeconds": 120
                 }
@@ -1579,7 +1579,7 @@
                   "knockout": false,
                   "tiebreak": "overtime-then-shootout",
                   "overtimeSeconds": 300,
-                  "shootersPerTeam": 3,
+                  "shootersPerTeam": 5,
                   "suddenDeathAfter": 6,
                   "penaltySeconds": 120
                 }

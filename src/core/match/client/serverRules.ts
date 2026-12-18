@@ -34,10 +34,10 @@ const TIEBREAK_VALUES = new Set(['shootout', 'overtime-then-shootout', 'goldenGo
 export const TIEBREAK_FALLBACK = 'overtime-then-shootout' as const;
 const ROUND_KEYS = new Set(['roundOf16', 'quarterfinal', 'semifinal', 'final']);
 const PLACEMENT_FINAL_TYPES = new Set(['thirdPlace', 'fifthSixth', 'seventhEighth']);
-/** M1 (@W2A-012): Schützen je Team 1 bis 5, Vorgabe 3. Zwilling: `20261118_002` (`shootersPerTeam`). */
+/** M1 (@W2A-012): Schützen je Team 1 bis 5, Vorgabe 5. Zwilling: `20261218_001` (`shootersPerTeam`). */
 export const SHOOTERS_MIN = 1n;
 export const SHOOTERS_MAX = 5n;
-export const SHOOTERS_DEFAULT = 3n;
+export const SHOOTERS_DEFAULT = 5n;
 /** M1 (@W2A-016, @W2A-029): Zeitstrafe aus der Einstellung, 60 bis 600 s, Vorgabe 120. Zwilling: `20261118_002` (`penaltySeconds`). */
 export const PENALTY_SECONDS_MIN = 60n;
 export const PENALTY_SECONDS_MAX = 600n;

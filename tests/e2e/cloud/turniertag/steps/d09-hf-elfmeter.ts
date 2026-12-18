@@ -25,8 +25,8 @@ async function halbfinaleElfmeter({ anonPage }: StepContext): Promise<void> {
     expect(regular.results.map((r) => r.status)).toEqual(base.map(() => 'accepted'));
   });
   // @SL-053: das Halbfinale geht in die eingestellte Entscheidung (Strafstoßschießen direkt, ohne Wahl der Turnierleitung; eine
-  // TIEBREAK_CHOICE lehnt der Server dort ab). Drei Schützen je Team: nach A✓ B✓ A✓ B✗ A✓ steht 3:1 fest, ein weiterer Schuss wäre abgelehnt.
-  const kicks = [[hf1.team_a_id, true], [hf1.team_b_id, true], [hf1.team_a_id, true], [hf1.team_b_id, false], [hf1.team_a_id, true]] as const;
+  // TIEBREAK_CHOICE lehnt der Server dort ab). Vorgabe fünf Schützen je Team (@W2A-012): nach A✓ B✗ A✓ B✗ A✓ B✗ steht 3:0 fest (B kann höchstens 2), ein weiterer Schuss wäre abgelehnt.
+  const kicks = [[hf1.team_a_id, true], [hf1.team_b_id, false], [hf1.team_a_id, true], [hf1.team_b_id, false], [hf1.team_a_id, true], [hf1.team_b_id, false]] as const;
   const schuesse = kicks.map(([teamId, scored], i) => eventOf('SHOOTOUT_KICK', start + 110_000 + i * 1000, start, { teamId, payload: { scored } }));
   const shootout = await appendOwner(hf1.id, [...schuesse, eventOf('SHOOTOUT_END', start + 130_000, start)]);
   expect(shootout.results.map((r) => `${r.status}${r.code ? `:${r.code}` : ''}`), 'Strafstöße und Ende werden angenommen').toEqual(shootout.results.map(() => 'accepted'));
