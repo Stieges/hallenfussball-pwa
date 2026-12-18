@@ -1762,11 +1762,6 @@
     "timesSectionDesc": "Spiele später ansetzen oder vorziehen."
   },
   "klaerung": {
-    "titel": "Klärungsliste",
-    "knopf": "Klärungsliste",
-    "knopfAria": "Klärungsliste öffnen: {{offen}} offen, {{hinweise}} Hinweise",
-    "hinweiseKurz_one": "1 Hinweis",
-    "hinweiseKurz_other": "{{count}} Hinweise",
     "leer": "Nichts zu klären.",
     "spiel": "Spiel {{number}} · Feld {{field}}",
     "spielOhneFeld": "Spiel {{number}}",
@@ -2162,10 +2157,6 @@
     "sortedZtoA": "{{label}}, Z bis A sortiert"
   },
   "folgenhinweis": {
-    "titel": "Folgen-Hinweise",
-    "knopf": "Folgen-Hinweise",
-    "knopfAria": "Folgen-Hinweise, {{offen}} offen",
-    "lead": "Eine Korrektur hat Folgen für diese Spiele. Das Turnier lässt sich erst abschließen, wenn alle Folgen-Hinweise erledigt sind.",
     "leer": "Es gibt keine offenen Folgen-Hinweise.",
     "seite": {
       "A": "Heimseite",
@@ -2196,6 +2187,37 @@
       "handNeu": "Von Hand mit {{aktuell}} besetzt. Nach der Korrektur käme {{neu}}.",
       "handKein": "Von Hand mit {{aktuell}} besetzt. Für „{{herkunft}}“ steht kein Team mehr fest.",
       "offen": "Der Platz ist wieder offen („{{herkunft}}“), vorher {{aktuell}}."
+    }
+  },
+  "offenePunkte": {
+    "titel": "Offene Punkte",
+    "knopf": "Offene Punkte",
+    "schliessen": "Schließen",
+    "knopfAria_one": "Offene Punkte: {{count}}",
+    "knopfAria_other": "Offene Punkte: {{count}}",
+    "knopfAriaKeine": "Offene Punkte: keine",
+    "sperre": {
+      "gesperrt": "Turnier abschließen ist gesperrt,",
+      "solange_one": "solange ein Punkt offen ist.",
+      "solange_other": "solange Punkte offen sind.",
+      "nichtsOffen": "Nichts offen.",
+      "frei": "Offene Punkte halten den Abschluss nicht auf."
+    },
+    "sprung": {
+      "aria": "Zu einem Abschnitt springen",
+      "klaeren": "{{count}} klären",
+      "folgen_one": "{{count}} Folge",
+      "folgen_other": "{{count}} Folgen"
+    },
+    "klaeren": {
+      "titel": "Einträge klären",
+      "titelMitZahl": "Einträge klären ({{count}})",
+      "anleitung": "Du übernimmst oder verwirfst. Ein Fall kann mehrere Einträge haben."
+    },
+    "folgen": {
+      "titel": "Folgen von Korrekturen",
+      "titelMitZahl": "Folgen von Korrekturen ({{count}})",
+      "anleitung": "Eine Korrektur hat spätere Spiele berührt. Du lässt es so, wie es ist."
     }
   }
 }

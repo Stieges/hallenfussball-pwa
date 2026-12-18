@@ -4,8 +4,8 @@
  * Sprungziel. Rein bis auf das übergebene `t`; die Texte stehen in `tournament:finish.item.*`.
  *
  * Sprungziele (Plan R3-4, Mockup Zustand A): Spiel → Cockpit mit dem Spiel; Gruppe, Gleichstand und
- * Klärung der Gruppe → Tabelle (dort stehen Abschluss, Entscheidung und Hinweise); Klärungsliste → Spielplan mit geöffneter Liste;
- * Folgen-Hinweis (Zeile mit den Teams aus `bracket_notices`, @LZ-029) → Spielplan mit geöffneter Liste der Folgen-Hinweise, zum Hinweis (`?folgen=1&hinweis=<id>`, B2b @TM-077).
+ * Klärung der Gruppe → Tabelle (dort stehen Abschluss, Entscheidung und Hinweise); Klärungsliste → Spielplan mit geöffneter Ansicht „Offene Punkte“ (Abschnitt „Einträge klären“, `?offen=1&abschnitt=klaeren`);
+ * Folgen-Hinweis (Zeile mit den Teams aus `bracket_notices`, @LZ-029) → Spielplan mit geöffneter Ansicht „Offene Punkte“, Abschnitt Folgen, zum Hinweis (`?offen=1&abschnitt=folgen&hinweis=<id>`, @TM-077, @TM-110).
  */
 import type { Tournament } from '../../../types/tournament';
 import type { FolgenHinweis } from '../../../core/repositories/bracketNoticesCloud';
@@ -15,6 +15,7 @@ import { getGroupDisplayName } from '../../../utils/displayNames';
 import { formatClock } from './finishFormat';
 import { OVERALL_GROUP } from '../../../core/models/standingsGroups';
 import { abschlussTeamsSatz, folgenImSpiel } from '../../folgenhinweise/model/hinweisText';
+import { offenePunkteSuche } from '../../offene-punkte/offenePunkteRoute';
 
 export type FinishT = (key: string, options?: Record<string, unknown>) => string;
 
@@ -40,10 +41,10 @@ export function finishItemTarget(item: FinishItem, tournamentId: string): string
     case 'match_undecided':
       return `${base}/live?matchId=${encodeURIComponent(item.matchId)}`;
     case 'review_open':
-      return `${base}/schedule?klaerung=1`;
+      return `${base}/schedule?${offenePunkteSuche({ abschnitt: 'klaeren' })}`;
     case 'notice_open':
-      // B2b (@TM-077): in die Liste der Folgen-Hinweise, zum betroffenen Hinweis (vorher /standings ohne Hinweis)
-      return `${base}/schedule?folgen=1&hinweis=${item.noticeId}`;
+      // B2b (@TM-077): in die Ansicht „Offene Punkte“, Abschnitt Folgen, zum betroffenen Hinweis (vorher /standings ohne Hinweis)
+      return `${base}/schedule?${offenePunkteSuche({ abschnitt: 'folgen', hinweis: item.noticeId })}`;
     case 'group_open':
     case 'group_stale':
     case 'tie_open':

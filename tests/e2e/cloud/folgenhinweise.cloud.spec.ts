@@ -64,15 +64,15 @@ test.describe('@TM-077 @TM-076 B2b: Folgen-Hinweis sperrt den Abschluss, die Lis
       await page.goto(`/#/tournament/${ids.tournamentId}/admin/dashboard`);
       await page.getByTestId('tournament-finish-open').click({ timeout: 20_000 });
       const dialog = page.getByTestId('finish-dialog');
-      const eintrag = dialog.locator('[data-testid="finish-open-item"][data-target*="folgen=1"]');
+      const eintrag = dialog.locator('[data-testid="finish-open-item"][data-target*="abschnitt=folgen"]');
       await expect(eintrag, 'der Abschluss nennt den offenen Folgen-Hinweis und führt in die Liste').toBeVisible({ timeout: 20_000 });
-      await expect(eintrag).toHaveAttribute('data-target', new RegExp(`folgen=1&hinweis=${noticeId}$`));
+      await expect(eintrag).toHaveAttribute('data-target', new RegExp(`offen=1&abschnitt=folgen&hinweis=${noticeId}$`));
 
       await expect(eintrag, '@LZ-029 der Eintrag nennt die Teams („A statt B im …“)').toContainText(' statt ');
       await eintrag.click();
       const liste = page.getByTestId('folgenhinweise-liste');
-      await expect(liste, 'die Liste der Folgen-Hinweise öffnet über ?folgen=1').toBeVisible({ timeout: 20_000 });
-      await expect(page).toHaveURL(new RegExp(`folgen=1&hinweis=${noticeId}`));
+      await expect(liste, 'die Ansicht „Offene Punkte“ öffnet über ?offen=1 am Abschnitt Folgen').toBeVisible({ timeout: 20_000 });
+      await expect(page).toHaveURL(new RegExp(`offen=1&abschnitt=folgen&hinweis=${noticeId}`));
       const karte = page.getByTestId(`folgenhinweis-karte-${noticeId}`);
       await expect(karte).toHaveAttribute('data-hervorgehoben', 'true');
       await expect(karte).toContainText('Von Hand mit');
@@ -96,7 +96,7 @@ test.describe('@TM-077 @TM-076 B2b: Folgen-Hinweis sperrt den Abschluss, die Lis
       await page.goto(`/#/tournament/${ids.tournamentId}/admin/dashboard`);
       await page.getByTestId('tournament-finish-open').click({ timeout: 20_000 });
       await expect(page.getByTestId('finish-dialog').locator('[data-testid="finish-open-item"]').first()).toBeVisible({ timeout: 20_000 });
-      await expect(page.getByTestId('finish-dialog').locator('[data-testid="finish-open-item"][data-target*="folgen=1"]')).toHaveCount(0);
+      await expect(page.getByTestId('finish-dialog').locator('[data-testid="finish-open-item"][data-target*="abschnitt=folgen"]')).toHaveCount(0);
     } finally {
       await safeCleanup('Verlaufszeile des Tests entfernen', () => loescheVerlauf(ids.tournamentId, noticeId));
       await safeCleanup('Folgen-Hinweis des Tests entfernen', () => loescheHinweis(noticeId));

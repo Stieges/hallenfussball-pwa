@@ -7,6 +7,8 @@
  * (Blatt von unten bei placement="sheet"; zentriert, oben ausgerichtet unter
  * tabletDown bei placement="center").
  *
+ * Seitenpanel (placement="side", Offene Punkte, @TM-110): volle Höhe, rechts verankert, Breite bis `maxWidth`; mit Kopf-Slot scrollt nur der Inhalt.
+ *
  * Handy-Blatt (B-43b3, @OB-021/@OB-055): zentrierte Dialoge erscheinen unter
  * breakpoints.sheet (600 px) als Blatt von unten (volle Breite, unten verankert, Safe-Area);
  * size="fullscreen" bleibt Vollbild. `data-layout` zeigt die wirksame Form
@@ -97,8 +99,8 @@ export interface DialogSurfaceProps {
   onBackdropClick?: () => void;
   /** ARIA-Rolle: dialog (Standard) oder alertdialog (Rückfrage, die eine Entscheidung verlangt). */
   role?: 'dialog' | 'alertdialog';
-  /** Form: zentriert (Standard) oder Blatt von unten. */
-  placement?: 'center' | 'sheet';
+  /** Form: zentriert (Standard), Blatt von unten oder Seitenpanel rechts (volle Höhe, Breite bis `maxWidth`; mit `maxWidth="100%"` füllt es am Handy die ganze Fläche). */
+  placement?: 'center' | 'sheet' | 'side';
   /**
    * Größe: normal (Standard) oder Vollbild. Vollbild füllt auf jedem Gerät die ganze Fläche
    * (kein Rand, keine Rundung); Kopf, Inhalt und Fußleiste ordnet der Aufrufer als direkte
@@ -179,8 +181,9 @@ export const DialogSurface = ({
 
   const isFull = size === 'fullscreen';
   // Zentrierte Dialoge werden am Handy zum Blatt; Vollbild bleibt Vollbild.
-  const isSheet = !isFull && (placement === 'sheet' || belowSheetWidth);
-  const layout = isFull ? 'fullscreen' : isSheet ? 'sheet' : 'center';
+  const isSide = !isFull && placement === 'side';
+  const isSheet = !isFull && !isSide && (placement === 'sheet' || belowSheetWidth);
+  const layout = isFull ? 'fullscreen' : isSide ? 'side' : isSheet ? 'sheet' : 'center';
   // Slots wirken nur in der normalen Größe; Vollbild ordnet der Aufrufer selbst (B-43b2-F)
   const hasHeader = Boolean(header);
   const hasFooter = Boolean(footer);
@@ -202,12 +205,12 @@ export const DialogSurface = ({
     backgroundColor: cssVars.colors.overlayStrong,
     display: 'flex',
     flexDirection: 'column',
-    alignItems: isSheet ? 'stretch' : 'center',
+    alignItems: isSheet ? 'stretch' : isSide ? 'flex-end' : 'center',
     // Blatt: Fläche rutscht per margin-top: auto nach unten; ein Überlauf läuft nach unten und scrollt
     // (bei flex-end wäre die Oberkante unerreichbar).
     justifyContent: isSheet ? 'flex-start' : 'center',
     zIndex,
-    padding: isSheet || isFull ? 0 : cssVars.spacing.lg,
+    padding: isSheet || isFull || isSide ? 0 : cssVars.spacing.lg,
     overflowY: isFull ? 'hidden' : 'auto',
   };
 
@@ -215,7 +218,7 @@ export const DialogSurface = ({
     background: cssVars.colors.surfaceElevated,
     color: cssVars.colors.textPrimary,
     border: accent ? `2px solid ${accent}` : `1px solid ${cssVars.colors.border}`,
-    borderRadius: isFull
+    borderRadius: isFull || isSide
       ? 0
       : isSheet
         ? `${cssVars.borderRadius.lg} ${cssVars.borderRadius.lg} 0 0`
@@ -224,8 +227,9 @@ export const DialogSurface = ({
     width: '100%',
     maxWidth: isFull || (isSheet && placement === 'center') ? '100%' : maxWidth,
     ...(isFull ? { height: '100%', display: 'flex', flexDirection: 'column' as const } : {}),
+    ...(isSide ? { height: '100%' } : {}),
     // Blatt: Höhe über CSS (dvh mit vh-Rückfall, siehe Style-Block), sonst 90vh
-    maxHeight: isFull ? '100%' : isSheet ? undefined : '90vh',
+    maxHeight: isFull || isSide ? '100%' : isSheet ? undefined : '90vh',
     marginTop: isSheet ? 'auto' : undefined,
     ...(hasSlots ? { display: 'flex', flexDirection: 'column' as const } : {}),
     // Mit Slots schrumpft der Inhalt vor der Fläche; die Fläche scrollt nur, wenn selbst die Mindesthöhe des Inhalts nicht mehr passt
@@ -235,7 +239,7 @@ export const DialogSurface = ({
     paddingBottom: isSheet && !hasFooter ? `env(safe-area-inset-bottom, ${cssVars.spacing.md})` : undefined,
     animation: isSheet
       ? 'dialogSurfaceSlideUp 0.3s ease-out'
-      : 'dialogSurfaceSlideIn 0.2s ease-out',
+      : isSide ? 'dialogSurfaceSlideSide 0.2s ease-out' : 'dialogSurfaceSlideIn 0.2s ease-out',
   };
 
   const dialog = (
@@ -273,6 +277,10 @@ export const DialogSurface = ({
         @keyframes dialogSurfaceSlideIn {
           from { opacity: 0; transform: translateY(-20px); }
           to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes dialogSurfaceSlideSide {
+          from { transform: translateX(100%); }
+          to { transform: translateX(0); }
         }
         @keyframes dialogSurfaceSlideUp {
           from { transform: translateY(100%); }

@@ -1762,11 +1762,6 @@
     "timesSectionDesc": "Move matches later or earlier."
   },
   "klaerung": {
-    "titel": "Clarification list",
-    "knopf": "Clarification list",
-    "knopfAria": "Open clarification list: {{offen}} open, {{hinweise}} notices",
-    "hinweiseKurz_one": "1 notice",
-    "hinweiseKurz_other": "{{count}} notices",
     "leer": "Nothing to clarify.",
     "spiel": "Match {{number}} · Field {{field}}",
     "spielOhneFeld": "Match {{number}}",
@@ -2162,10 +2157,6 @@
     "sortedZtoA": "{{label}}, sorted Z to A"
   },
   "folgenhinweis": {
-    "titel": "Follow-up notices",
-    "knopf": "Follow-up notices",
-    "knopfAria": "Follow-up notices, {{offen}} open",
-    "lead": "A correction affects these games. The tournament can only be finished once all follow-up notices are done.",
     "leer": "There are no open follow-up notices.",
     "seite": {
       "A": "Home side",
@@ -2196,6 +2187,37 @@
       "handNeu": "Set by hand to {{aktuell}}. After the correction, {{neu}} would play.",
       "handKein": "Set by hand to {{aktuell}}. “{{herkunft}}” no longer has a team.",
       "offen": "The place is open again (“{{herkunft}}”), previously {{aktuell}}."
+    }
+  },
+  "offenePunkte": {
+    "titel": "Open items",
+    "knopf": "Open items",
+    "schliessen": "Close",
+    "knopfAria_one": "Open items: {{count}}",
+    "knopfAria_other": "Open items: {{count}}",
+    "knopfAriaKeine": "Open items: none",
+    "sperre": {
+      "gesperrt": "Finishing the tournament is blocked",
+      "solange_one": "while one item is open.",
+      "solange_other": "while items are open.",
+      "nichtsOffen": "Nothing open.",
+      "frei": "Open items do not hold up finishing."
+    },
+    "sprung": {
+      "aria": "Jump to a section",
+      "klaeren": "{{count}} to clarify",
+      "folgen_one": "{{count}} follow-up",
+      "folgen_other": "{{count}} follow-ups"
+    },
+    "klaeren": {
+      "titel": "Entries to clarify",
+      "titelMitZahl": "Entries to clarify ({{count}})",
+      "anleitung": "You accept or discard. A case can have several entries."
+    },
+    "folgen": {
+      "titel": "Follow-ups of corrections",
+      "titelMitZahl": "Follow-ups of corrections ({{count}})",
+      "anleitung": "A correction has touched later games. You leave it as it is."
     }
   }
 }

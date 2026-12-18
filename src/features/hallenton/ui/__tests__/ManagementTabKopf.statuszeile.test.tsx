@@ -25,7 +25,7 @@ vi.mock('react-i18next', () => ({
 }));
 
 vi.mock('../../../../components/live-cockpit/frame/ConnectionPill', () => ({ ConnectionPill: () => <span data-testid="verbindung" /> }));
-vi.mock('../../../klaerungsliste/KlaerungslisteEinstieg', () => ({ KLAERUNG_IM_COCKPIT_KOPF: false, KlaerungslisteEinstieg: () => null }));
+vi.mock('../../../offene-punkte/OffenePunkteEinstieg', () => ({ OFFENE_PUNKTE_IM_COCKPIT_KOPF: false, OffenePunkteEinstieg: () => null }));
 vi.mock('../../../../hooks/useBreakpoint', () => ({ useBreakpoint: () => ({ isMobile: true, isTablet: false, isDesktop: false, width: 360 }) }));
 
 const doppel = vi.hoisted(() => ({

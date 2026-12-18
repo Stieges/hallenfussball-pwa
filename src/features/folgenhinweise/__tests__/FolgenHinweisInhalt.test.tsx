@@ -1,5 +1,5 @@
 /**
- * Liste „Folgen-Hinweise“ (B2b, hf-xos.14), Erwartungen aus den Szenarien, nicht am Code abgelesen:
+ * Inhalt „Folgen-Hinweise“ (B2b, hf-xos.14; Abschnitt der Ansicht „Offene Punkte“), Erwartungen aus den Szenarien, nicht am Code abgelesen:
  * @TM-156 (Olli sieht einen Folgen-Hinweis zum Finale – je Beispielzeile), @EK-015 letzte Zeile (je Spiel ein Hinweis), @EK-016
  * (so belassen oder neu ansetzen, nie „mit anderem Team neu besetzen“), @TM-075 (Hinweis hält das Turnier nicht auf, bleibt
  * sichtbar), @TM-076 (so belassen), @TM-ERG-2-Vorschlag (ohne Netz, schon erledigt). Echte deutsche Texte.
@@ -18,13 +18,13 @@ const resolve = vi.fn<(...args: unknown[]) => Promise<string>>();
 vi.mock('../../../core/repositories/bracketNoticesRpc', () => ({ resolveBracketNotice: (...args: unknown[]) => resolve(...args) }));
 vi.mock('../../../lib/supabase', () => ({ supabase: {} }));
 await initRealDeI18n();
-const { FolgenHinweisDialog } = await import('../FolgenHinweisDialog');
+const { FolgenHinweisInhalt } = await import('../FolgenHinweisInhalt');
 
 function Wo() { const l = useLocation(); return <span data-testid="adresse">{l.pathname + l.search}</span>; }
 function zeige(turnier: Tournament, state: ReturnType<typeof zustand>, hervorgehoben?: number) {
   return render(
-    <MemoryRouter initialEntries={['/tournament/folgen-cup/schedule?folgen=1']}>
-      <FolgenHinweisDialog isOpen onClose={vi.fn()} tournament={turnier} state={state} {...(hervorgehoben === undefined ? {} : { hervorgehoben })} />
+    <MemoryRouter initialEntries={['/tournament/folgen-cup/schedule?offen=1&abschnitt=folgen']}>
+      <FolgenHinweisInhalt onSchliessen={vi.fn()} tournament={turnier} state={state} {...(hervorgehoben === undefined ? {} : { hervorgehoben })} />
       <Wo />
     </MemoryRouter>,
   );
@@ -84,7 +84,7 @@ describe('@TM-075 Ein Folgen-Hinweis ohne Reaktion hält das Turnier nicht auf',
     const h = hinweis({ kind: 'started_follow_up', matchId: SPIEL.finale, originTeamId: TEAM.mitte, currentTeamId: TEAM.nord });
     zeige(folgenTurnier({ finale: 'running' }), zustand([h]));
     expect(screen.getByTestId(`folgenhinweis-karte-${h.id}`)).toBeInTheDocument();
-    expect(screen.getByTestId('folgenhinweis-lead')).toHaveTextContent('erst abschließen, wenn alle Folgen-Hinweise erledigt sind');
+    // der Satz „Turnier abschließen ist gesperrt, solange Punkte offen sind“ steht seit 18.12. im Kopf der Ansicht „Offene Punkte“ (OffenePunkteAnsicht.test.tsx)
   });
 });
 

@@ -20,8 +20,8 @@ const turnier = folgenTurnier({ finale: 'finished' });
 const offen = (noticeId: number, matchId: string, side = 'A'): FinishItem => ({ kind: 'notice_open', noticeId, matchId, side });
 
 describe('@TM-077 / @LZ-029 Abschluss nennt den Folgen-Hinweis und führt dorthin', () => {
-  it('@TM-077 der Eintrag führt in die Liste der Folgen-Hinweise, zum betroffenen Hinweis (Spielplan, ?folgen=1&hinweis=<id>)', () => {
-    expect(finishItemTarget(offen(4, SPIEL.finale), 'folgen-cup')).toBe('/tournament/folgen-cup/schedule?folgen=1&hinweis=4');
+  it('@TM-077 der Eintrag führt in die Ansicht „Offene Punkte“, Abschnitt Folgen, zum betroffenen Hinweis (Spielplan, ?offen=1&abschnitt=folgen&hinweis=<id>)', () => {
+    expect(finishItemTarget(offen(4, SPIEL.finale), 'folgen-cup')).toBe('/tournament/folgen-cup/schedule?offen=1&abschnitt=folgen&hinweis=4');
   });
 
   it('@LZ-029 der Eintrag nennt die Teams: „DJK Berg statt FC Nord im Finale“', () => {
@@ -51,7 +51,7 @@ describe('@TM-077 / @LZ-029 Abschluss nennt den Folgen-Hinweis und führt dorthi
   it('Gegenbeispiel: Spiel nicht mehr im Turnier – neutraler Text, Sprung trotzdem in die Liste', () => {
     const v = describeFinishItem(offen(6, 'weg'), turnier, t, 0);
     expect(v.detail).toBe('Eine Korrektur ändert, wer in einem Folgespiel antritt. Prüfe den Hinweis.');
-    expect(v.target).toContain('?folgen=1&hinweis=6');
+    expect(v.target).toContain('?offen=1&abschnitt=folgen&hinweis=6');
   });
 });
 

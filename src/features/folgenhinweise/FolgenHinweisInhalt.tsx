@@ -1,17 +1,17 @@
 /**
- * Liste „Folgen-Hinweise“ als Dialog (B2b hf-xos.14; URL `?folgen=1`, URL-ROUTING). Der Server schreibt die Hinweise, die Leitung
+ * Inhalt der Liste „Folgen-Hinweise“ (B2b hf-xos.14); er steht seit 18.12. als Abschnitt „Folgen von Korrekturen“ in der Ansicht „Offene Punkte“
+ * (`features/offene-punkte`, URL `?offen=1&abschnitt=folgen&hinweis=<id>`, @TM-110; vorher eigener Dialog `?folgen=1`). Der Server schreibt die Hinweise, die Leitung
  * liest und erledigt sie hier (@TM-156, @EK-015 letzte Zeile, @EK-016, @TM-075, @TM-076, @TM-077):
  * - Offene Hinweise zuerst, je Karte Spiel, Seite, Satz, „Zum Spiel“ und „So belassen“/„Verstanden“; Erledigte eingeklappt.
  * - „So belassen“ ruft `resolve_bracket_notice`; schon erledigt endet leise (Liste liest neu), nicht mehr zugänglich nimmt die Karte weg,
  *   keine Antwort zeigt eine Meldung, der Hinweis bleibt. Ohne Netz sind die Tasten gesperrt („Stand vom Gerät hh:mm“).
- * - Der Dialog sperrt nie selbst: den Turnierabschluss sperrt allein der Server (`notice_open`).
+ * - Der Inhalt sperrt nie selbst: den Turnierabschluss sperrt allein der Server (`notice_open`).
  */
 import { useCallback, useMemo, useState, type CSSProperties } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Dialog } from '../../components/dialogs';
 import { InlineNotice } from '../../components/ui/molecules/InlineNotice';
 import { Icons } from '../../components/ui/Icons';
-import { cssVars, dialogWidths, iconSizeValues } from '../../design-tokens';
+import { cssVars, iconSizeValues } from '../../design-tokens';
 import type { Tournament } from '../../types/tournament';
 import { supabase } from '../../lib/supabase';
 import { resolveBracketNotice } from '../../core/repositories/bracketNoticesRpc';
@@ -21,9 +21,9 @@ import { FolgenHinweisKarte } from './FolgenHinweisKarte';
 import { describeFolgenHinweis } from './model/hinweisText';
 import type { FolgenHinweiseState } from './useFolgenHinweise';
 
-export interface FolgenHinweisDialogProps {
-  isOpen: boolean;
-  onClose: () => void;
+export interface FolgenHinweisInhaltProps {
+  /** Schließt die Ansicht, bevor „Zum Spiel“ navigiert. */
+  onSchliessen: () => void;
   tournament: Tournament;
   state: FolgenHinweiseState;
   /** Kennung eines Hinweises, der hervorgehoben wird (Sprung aus dem Abschluss, `&hinweis=<id>`). */
@@ -39,7 +39,7 @@ const umschalter: CSSProperties = {
 
 const uhrzeit = (d: Date): string => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 
-export function FolgenHinweisDialog({ isOpen, onClose, tournament, state, hervorgehoben }: FolgenHinweisDialogProps) {
+export function FolgenHinweisInhalt({ onSchliessen, tournament, state, hervorgehoben }: FolgenHinweisInhaltProps) {
   const t = useLooseT();
   const navigate = useNavigate();
   const [busyId, setBusyId] = useState<number | null>(null);
@@ -53,9 +53,9 @@ export function FolgenHinweisDialog({ isOpen, onClose, tournament, state, hervor
   );
 
   const zumSpiel = useCallback((hinweis: FolgenHinweis) => {
-    onClose();
+    onSchliessen();
     void navigate(`/tournament/${tournament.id}/live?matchId=${encodeURIComponent(hinweis.matchId)}`);
-  }, [navigate, onClose, tournament.id]);
+  }, [navigate, onSchliessen, tournament.id]);
 
   const erledigen = useCallback(async (hinweis: FolgenHinweis) => {
     setBusyId(hinweis.id);
@@ -91,27 +91,24 @@ export function FolgenHinweisDialog({ isOpen, onClose, tournament, state, hervor
   };
 
   return (
-    <Dialog isOpen={isOpen} onClose={onClose} title={t('tournament:folgenhinweis.titel')} maxWidth={dialogWidths.lg}>
-      <div style={spalte} data-testid="folgenhinweise-liste">
-        <p style={text} data-testid="folgenhinweis-lead">{t('tournament:folgenhinweis.lead')}</p>
-        {!state.online && (
-          <InlineNotice tone="warn" data-testid="folgenhinweis-offline">
-            {t('tournament:folgenhinweis.offline')}
-            {state.standVom !== null && <> {t('tournament:folgenhinweis.standVom', { zeit: uhrzeit(state.standVom) })}</>}
-          </InlineNotice>
-        )}
-        {meldung !== null && <InlineNotice tone="warn" data-testid="folgenhinweis-meldung">{meldung}</InlineNotice>}
-        {state.offen.length === 0 && <p style={text} data-testid="folgenhinweis-leer">{t('tournament:folgenhinweis.leer')}</p>}
-        {state.offen.map((hinweis) => karte(hinweis, false))}
-        {state.erledigt.length > 0 && (
-          <section style={spalte}>
-            <button type="button" style={umschalter} aria-expanded={erledigtOffen} data-testid="folgenhinweis-erledigt-umschalter" onClick={() => setErledigtOffen((v) => !v)}>
-              <span aria-hidden="true" style={{ display: 'inline-flex', verticalAlign: 'middle' }}>{erledigtOffen ? <Icons.ChevronDown size={iconSizeValues.sm} /> : <Icons.ChevronRight size={iconSizeValues.sm} />}</span> {t('tournament:folgenhinweis.erledigt', { count: state.erledigt.length })}
-            </button>
-            {erledigtOffen && state.erledigt.map((hinweis) => karte(hinweis, true))}
-          </section>
-        )}
-      </div>
-    </Dialog>
+    <div style={spalte} data-testid="folgenhinweise-liste">
+      {!state.online && (
+        <InlineNotice tone="warn" data-testid="folgenhinweis-offline">
+          {t('tournament:folgenhinweis.offline')}
+          {state.standVom !== null && <> {t('tournament:folgenhinweis.standVom', { zeit: uhrzeit(state.standVom) })}</>}
+        </InlineNotice>
+      )}
+      {meldung !== null && <InlineNotice tone="warn" data-testid="folgenhinweis-meldung">{meldung}</InlineNotice>}
+      {state.offen.length === 0 && <p style={text} data-testid="folgenhinweis-leer">{t('tournament:folgenhinweis.leer')}</p>}
+      {state.offen.map((hinweis) => karte(hinweis, false))}
+      {state.erledigt.length > 0 && (
+        <section style={spalte}>
+          <button type="button" style={umschalter} aria-expanded={erledigtOffen} data-testid="folgenhinweis-erledigt-umschalter" onClick={() => setErledigtOffen((v) => !v)}>
+            <span aria-hidden="true" style={{ display: 'inline-flex', verticalAlign: 'middle' }}>{erledigtOffen ? <Icons.ChevronDown size={iconSizeValues.sm} /> : <Icons.ChevronRight size={iconSizeValues.sm} />}</span> {t('tournament:folgenhinweis.erledigt', { count: state.erledigt.length })}
+          </button>
+          {erledigtOffen && state.erledigt.map((hinweis) => karte(hinweis, true))}
+        </section>
+      )}
+    </div>
   );
 }
