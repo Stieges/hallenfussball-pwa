@@ -125,6 +125,13 @@ test.describe('Cockpit am Laptop: Tasten im Strafstoß-Dialog (@SL-281 bis @SL-2
       await bisStrafstoss(page);
       const dialog = page.getByTestId('penalty-shootout-dialog');
       await expect(dialog).toBeVisible({ timeout: 10_000 });
+      // Öffnen-Animation abwarten, sonst misst „vorher“ mitten in der Bewegung
+      await expect(async () => {
+        const a = await dialog.getByTestId('penalty-shot-scored').boundingBox();
+        await page.waitForTimeout(250);
+        const b = await dialog.getByTestId('penalty-shot-scored').boundingBox();
+        expect(b?.y).toBe(a?.y);
+      }).toPass({ timeout: 5_000 });
       const vorher = await dialog.getByTestId('penalty-shot-scored').boundingBox();
       await page.keyboard.press('t');
       const enter = dialog.getByTestId('penalty-taste-enter');
