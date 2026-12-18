@@ -14,6 +14,9 @@ import { Button } from '../../ui/Button';
 import type { PhaseShootout } from '../../../core/match/client/phaseView';
 import type { LiveMatch } from '../types';
 import { PenaltyShootoutDialog } from '../components/Tiebreaker/PenaltyShootoutDialog';
+import { PenaltyKeyChip } from '../components/Tiebreaker/PenaltyKeyChip';
+import { useFeinerZeiger } from '../hooks/useFeinerZeiger';
+import { useStrafstossOeffnenTaste } from '../hooks/useStrafstossOeffnenTaste';
 import { shotsOf } from './strafstossShots';
 
 export interface StrafstossFlaecheProps {
@@ -25,6 +28,8 @@ export interface StrafstossFlaecheProps {
   onFinish: (homeScore: number, awayScore: number) => void;
   /** „Letzten Schuss korrigieren“: nimmt den letzten Schuss in der Engine zurück. */
   onUndoShot?: () => void;
+  /** Tasten sind an (@SL-286: Schalter „Tastenkürzel“, Laptop): `S` öffnet den Dialog, im Dialog gelten seine Tasten (@SL-281 bis @SL-285). */
+  tasten?: boolean;
 }
 
 const flaecheStil: CSSProperties = {
@@ -32,12 +37,14 @@ const flaecheStil: CSSProperties = {
   background: cssVars.colors.surfaceDark, borderRadius: cssVars.borderRadius.lg,
 };
 const standStil: CSSProperties = { fontSize: cssVars.fontSizes.xl, fontWeight: cssVars.fontWeights.bold, color: cssVars.colors.textPrimary, fontVariantNumeric: 'tabular-nums' };
-const knopfStil: CSSProperties = { minHeight: cssVars.touchTargets.primary };
+const knopfStil: CSSProperties = { position: 'relative', minHeight: cssVars.touchTargets.primary };
 
-export function StrafstossFlaeche({ match, shootout, kannSteuern, onShot, onFinish, onUndoShot }: StrafstossFlaecheProps): ReactElement {
+export function StrafstossFlaeche({ match, shootout, kannSteuern, onShot, onFinish, onUndoShot, tasten = false }: StrafstossFlaecheProps): ReactElement {
   const { t } = useTranslation('cockpit');
   const { t: tSport } = useTranslation('sport');
   const [dialogOffen, setDialogOffen] = useState(true);
+  const hinweise = useFeinerZeiger() && tasten && kannSteuern;
+  useStrafstossOeffnenTaste(tasten && kannSteuern && !dialogOffen, () => { setDialogOffen(true); });
   const shots = useMemo(() => shotsOf(shootout, match.homeTeam.id, match.awayTeam.id), [shootout, match.homeTeam.id, match.awayTeam.id]);
   const tore = (id: string): number => shootout?.goals[id] ?? 0;
 
@@ -69,14 +76,15 @@ export function StrafstossFlaeche({ match, shootout, kannSteuern, onShot, onFini
       <strong>{tSport('events.penaltyShootout')}</strong>
       <span style={standStil}>{tore(match.homeTeam.id)} : {tore(match.awayTeam.id)}</span>
       {kannSteuern && (
-        <Button variant="primary" style={knopfStil} data-testid="penalty-open" onClick={() => { setDialogOffen(true); }}>
+        <Button variant="primary" style={knopfStil} data-testid="penalty-open" onClick={() => { setDialogOffen(true); }} aria-keyshortcuts={tasten ? 'S' : undefined}>
           {shootout?.winner ? t('strafstoss.entschieden') : t('strafstoss.erfassen')}
+          {hinweise && <PenaltyKeyChip taste="S" testId="penalty-taste-oeffnen" aufPrimaer />}
         </Button>
       )}
       {kannSteuern && dialogOffen && (
         <PenaltyShootoutDialog
           homeTeamName={match.homeTeam.name} awayTeamName={match.awayTeam.name}
-          shots={shots} entschieden={sieger !== null} busy={busy}
+          shots={shots} entschieden={sieger !== null} busy={busy} tasten={tasten}
           rounds={shootout !== null && shootout.shooters > 0 ? shootout.shooters : undefined}
           onRecordShot={schiesse} onUndoShot={onUndoShot}
           onFinish={(heim, gast) => { onFinish(heim, gast); }} onCancel={() => { setDialogOffen(false); }}

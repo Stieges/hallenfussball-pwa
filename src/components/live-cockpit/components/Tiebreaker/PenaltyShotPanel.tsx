@@ -8,6 +8,7 @@ import { cssVars } from '../../../../design-tokens';
 import { Button } from '../../../ui/Button';
 import { Icons } from '../../../ui/Icons';
 import { MatchIcons } from '../../../ui/IconsMatch';
+import { PenaltyKeyChip } from './PenaltyKeyChip';
 import { PenaltyShooterNumber } from './PenaltyShooterNumber';
 
 interface PenaltyShotPanelProps {
@@ -21,6 +22,14 @@ interface PenaltyShotPanelProps {
   busy: boolean;
   onShot: (scored: boolean) => void;
   hauptRef: Ref<HTMLButtonElement>;
+  /** Feld der Schützennummer (der Dialog setzt den Fokus dorthin, wenn per Taste „Treffer“/„Fehlschuss“ gewählt wurde). */
+  nummerRef?: Ref<HTMLInputElement>;
+  /** Tasten sind an (@SL-286): `T`/`Enter` und `D` gelten; nur dann stehen Hinweise da. */
+  tasten?: boolean;
+  /** Mit Maus oder Trackpad: Tasten-Hinweise in den Knöpfen. */
+  hinweise?: boolean;
+  /** Per Taste gewählt, die Nummer steht aus: `true` = Treffer, `false` = Fehlschuss. */
+  wartet?: boolean | null;
 }
 
 const abschnittStil: CSSProperties = { display: 'flex', flexDirection: 'column', gap: cssVars.spacing.sm };
@@ -33,13 +42,15 @@ const sdStil: CSSProperties = {
   background: cssVars.colors.warningSubtle, borderRadius: cssVars.borderRadius.sm, fontSize: cssVars.fontSizes.sm, fontWeight: cssVars.fontWeights.bold, verticalAlign: 'middle',
 };
 const tastenStil: CSSProperties = { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: cssVars.spacing.sm };
-const tasteStil: CSSProperties = { minHeight: cssVars.touchTargets.primary, width: '100%', fontSize: cssVars.fontSizes.xl, fontWeight: cssVars.fontWeights.bold };
+const tasteStil: CSSProperties = { position: 'relative', minHeight: cssVars.touchTargets.primary, width: '100%', fontSize: cssVars.fontSizes.xl, fontWeight: cssVars.fontWeights.bold };
 const siegerStil: CSSProperties = {
   display: 'flex', alignItems: 'center', gap: cssVars.spacing.md, padding: cssVars.spacing.md, border: `${cssVars.borderWidth.medium} solid ${cssVars.colors.medalGold}`,
   borderRadius: cssVars.borderRadius.md, background: cssVars.colors.surfaceLight, fontSize: cssVars.fontSizes.xl, fontWeight: cssVars.fontWeights.extrabold, lineHeight: 1.25, color: cssVars.colors.textPrimary,
 };
 
-export function PenaltyShotPanel({ entschieden, siegerText, runde, team, suddenDeath, nummer, onNummer, busy, onShot, hauptRef }: PenaltyShotPanelProps): ReactElement {
+const wartetStil: CSSProperties = { margin: 0, fontSize: cssVars.fontSizes.md, color: cssVars.colors.textSecondary };
+
+export function PenaltyShotPanel({ entschieden, siegerText, runde, team, suddenDeath, nummer, onNummer, busy, onShot, hauptRef, nummerRef, tasten = false, hinweise = false, wartet = null }: PenaltyShotPanelProps): ReactElement {
   const { t } = useTranslation('cockpit');
   if (entschieden) {
     return (
@@ -57,15 +68,18 @@ export function PenaltyShotPanel({ entschieden, siegerText, runde, team, suddenD
         <Trans ns="cockpit" i18nKey="strafstoss.schiesst" values={{ runde, team }} components={{ strong: <strong /> }} />
         {suddenDeath && <span style={sdStil} data-testid="penalty-sudden-death">{t('strafstoss.suddenDeath')}</span>}
       </h2>
-      <PenaltyShooterNumber value={nummer} onChange={onNummer} />
-      <div style={tastenStil}>
+      <PenaltyShooterNumber value={nummer} onChange={onNummer} inputRef={nummerRef} />
+      {wartet !== null && (
+        <p style={wartetStil} role="status" data-testid="penalty-nummer-hinweis">{t(wartet ? 'strafstoss.tasten.wartetTor' : 'strafstoss.tasten.wartetDaneben')}</p>
+      )}
+      <div style={tastenStil} data-schusstaste>
         <Button ref={hauptRef} variant="primary" size="lg" style={tasteStil} icon={<MatchIcons.Ball size={cssVars.iconSizes.md} />} disabled={busy}
-          onClick={() => { onShot(true); }} data-testid="penalty-shot-scored" data-primary>
-          {t('strafstoss.tor')}
+          onClick={() => { onShot(true); }} data-testid="penalty-shot-scored" data-primary aria-keyshortcuts={tasten ? 'T Enter' : undefined}>
+          {t('strafstoss.tor')}{hinweise && <PenaltyKeyChip taste="T" testId="penalty-taste-tor" aufPrimaer />}
         </Button>
         <Button variant="secondary" size="lg" style={tasteStil} icon={<span style={{ color: cssVars.colors.error, display: 'inline-flex' }}><Icons.X size={cssVars.iconSizes.md} /></span>} disabled={busy}
-          onClick={() => { onShot(false); }} data-testid="penalty-shot-missed">
-          {t('strafstoss.daneben')}
+          onClick={() => { onShot(false); }} data-testid="penalty-shot-missed" aria-keyshortcuts={tasten ? 'D' : undefined}>
+          {t('strafstoss.daneben')}{hinweise && <PenaltyKeyChip taste="D" testId="penalty-taste-daneben" />}
         </Button>
       </div>
     </section>

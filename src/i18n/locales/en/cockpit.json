@@ -679,6 +679,10 @@
     "marke": {
       "offen": "{{team}}, round {{runde}}: open",
       "amSchuss": "{{team}}, round {{runde}}: to shoot"
+    },
+    "tasten": {
+      "wartetTor": "Goal – type the number, then Enter (no number: just Enter)",
+      "wartetDaneben": "Miss – type the number, then Enter (no number: just Enter)"
     }
   },
   "tasten": {
@@ -700,7 +704,16 @@
     "schalter": {
       "label": "Keyboard shortcuts",
       "hinweis": "Keys such as Space, 1, 2, F, J and Ctrl+Z run the match on a laptop. Applies to this device only."
-    }
+    },
+    "strafstossTitel": "Penalty Shootout",
+    "strafstoss": {
+      "oeffnen": "open the dialog when the penalty shoot-out is due",
+      "tor": "goal; then type the number and press Enter (empty Enter = no number)",
+      "daneben": "miss; then type the number and press Enter",
+      "schliessen": "close the dialog, no confirmation",
+      "rueckgaengig": "correct the last shot"
+    },
+    "torOderEnter": "T / Enter"
   },
   "rahmen": {
     "zurueck": "Back",

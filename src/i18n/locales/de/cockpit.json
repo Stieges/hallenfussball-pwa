@@ -679,6 +679,10 @@
     "marke": {
       "offen": "{{team}}, Runde {{runde}}: offen",
       "amSchuss": "{{team}}, Runde {{runde}}: am Schuss"
+    },
+    "tasten": {
+      "wartetTor": "Treffer – Nummer tippen, dann Enter (ohne Nummer: gleich Enter)",
+      "wartetDaneben": "Fehlschuss – Nummer tippen, dann Enter (ohne Nummer: gleich Enter)"
     }
   },
   "tasten": {
@@ -700,7 +704,16 @@
     "schalter": {
       "label": "Tastenkürzel",
       "hinweis": "Tasten wie Leertaste, 1, 2, F, J und Strg+Z leiten das Spiel am Laptop. Gilt nur für dieses Gerät."
-    }
+    },
+    "strafstossTitel": "Strafstoßschießen",
+    "strafstoss": {
+      "oeffnen": "Dialog öffnen, wenn das Strafstoßschießen ansteht",
+      "tor": "Treffer; danach Nummer tippen und Enter (leeres Enter = ohne Nummer)",
+      "daneben": "Fehlschuss; danach Nummer tippen und Enter",
+      "schliessen": "Dialog schließen, ohne Rückfrage",
+      "rueckgaengig": "letzten Schuss korrigieren"
+    },
+    "torOderEnter": "T / Enter"
   },
   "rahmen": {
     "zurueck": "Zurück",
