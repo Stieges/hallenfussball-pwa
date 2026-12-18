@@ -1,24 +1,19 @@
 /**
  * Vorschau beim Anlegen (Wizard, HÄUFIG VERGESSEN): der PDF-Knopf öffnet den Dialog „Als PDF“; Hinweise zu Zeichen kommen
  * VOR dem Speichern (@DR-012, G45), Knopf und Hinweistext in den Sprachdateien (G63, G64). Echte Texte, echter PDF-Bau,
- * nur `doc.save` am Mitschnitt.
+ * nur das Speichern über `pdfDownload.ts` abgefangen.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import deTournament from '../../../i18n/locales/de/tournament.json';
 import deWizard from '../../../i18n/locales/de/wizard.json';
 import enWizard from '../../../i18n/locales/en/wizard.json';
-import { lastCapture, resetCapture } from '../../../lib/pdf/__tests__/pdfCapture';
+import { installPdfDownloadCapture, uninstallPdfDownloadCapture, wasSaved } from '../../../lib/pdf/__tests__/pdfDownload';
 import { HALLENCUP_TEAMS, hallencupSchedule, hallencupTournament } from '../../../lib/pdf/__tests__/pdfFixture';
 
 vi.mock('../../../components/ScheduleDisplay', () => ({ ScheduleDisplay: () => <div /> }));
 vi.unmock('i18next');
 vi.unmock('react-i18next');
-vi.mock('jspdf', async importOriginal => {
-  const mod = await importOriginal<typeof import('jspdf')>();
-  const { capturingJsPdf } = await import('../../../lib/pdf/__tests__/pdfCapture');
-  return { ...mod, default: capturingJsPdf(mod.default), jsPDF: capturingJsPdf(mod.jsPDF) };
-});
 
 const i18next = (await import('i18next')).default;
 const { initReactI18next } = await import('react-i18next');
@@ -34,8 +29,8 @@ beforeAll(async () => {
     interpolation: { escapeValue: false },
   });
 });
-beforeEach(() => resetCapture());
-afterEach(() => vi.restoreAllMocks());
+beforeEach(() => installPdfDownloadCapture());
+afterEach(() => { uninstallPdfDownloadCapture(); vi.restoreAllMocks(); });
 
 function renderPreview(names: string[] = []) {
   const teams = HALLENCUP_TEAMS.map((team, i) => (names[i] ? { ...team, name: names[i] } : team));
@@ -68,7 +63,7 @@ describe('@DR-012 Vorschau: Hinweis vor dem Speichern', () => {
     fireEvent.click(screen.getByTestId('preview-export-pdf'));
     fireEvent.click(screen.getByTestId('pdf-save'));
 
-    await waitFor(() => expect(lastCapture()).toBeDefined(), { timeout: 20000 });
+    await waitFor(() => expect(wasSaved()).toBe(true), { timeout: 20000 });
     expect(screen.queryByTestId('pdf-hint-step')).toBeNull();
   });
 
@@ -78,8 +73,8 @@ describe('@DR-012 Vorschau: Hinweis vor dem Speichern', () => {
     fireEvent.click(screen.getByTestId('pdf-save'));
     await screen.findByTestId('pdf-hint-step', undefined, { timeout: 20000 });
 
-    expect(lastCapture()).toBeUndefined();
+    expect(wasSaved()).toBe(false);
     fireEvent.click(screen.getByTestId('pdf-save-anyway'));
-    expect(lastCapture()).toBeDefined();
+    expect(wasSaved()).toBe(true);
   });
 });

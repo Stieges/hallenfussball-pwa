@@ -15,12 +15,6 @@ import { HALLENCUP_TEAMS, hallencupTournament } from './pdfFixture';
 import { flatText, renderSchedulePdf } from './pdfText';
 import type { Tournament } from '../../../types/tournament';
 
-vi.mock('jspdf', async (importOriginal) => {
-  const mod = await importOriginal<typeof import('jspdf')>();
-  const { capturingJsPdf } = await import('./pdfCapture');
-  return { ...mod, default: capturingJsPdf(mod.default), jsPDF: capturingJsPdf(mod.jsPDF) };
-});
-
 const ORDER = ['1. Halbfinale', '2. Halbfinale', 'Spiel um Platz 3', 'Finale'];
 
 async function published(): Promise<Tournament> {
