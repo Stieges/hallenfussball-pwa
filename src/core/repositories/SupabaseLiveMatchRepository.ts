@@ -27,6 +27,7 @@ import {
   type AppendOptions,
   type AppendResult,
 } from './appendMatchEventsRpc';
+import { fetchMatchProtocolRows, type ProtocolEventRow } from './matchProtocolRows';
 
 type MatchRow = Tables<'matches'>;
 type MatchEventRow = Tables<'match_events'>;
@@ -118,6 +119,11 @@ export class SupabaseLiveMatchRepository implements ILiveMatchRepository {
       console.error('[SupabaseLiveMatchRepository] get failed:', error);
       return null;
     }
+  }
+
+  /** @SL-288: Ereignis-Zeilen eines Spiels für „Protokoll ansehen“, gezielt und auch für beendete Spiele; wirft bei Fehlern. */
+  getProtocolRows(matchId: string): Promise<ProtocolEventRow[]> {
+    return fetchMatchProtocolRows(matchId);
   }
 
   async getAll(tournamentId: string): Promise<Map<string, LiveMatch>> {

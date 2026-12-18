@@ -1,8 +1,10 @@
 /**
- * Prüfstand für @SL-280 (Weg Spielplan → „Protokoll ansehen“): das echte `MatchProtocolSheet` mit Daten auf dem echten Weg – match_events-Zeilen
- * (Engine-Format) → `mapLiveMatchFromSupabase` → Anzeige-Form wie in `useLiveMatches`. Halbfinale 1, FC Nord – SC Ost 1:1, im Strafstoßschießen
- * „Treffer“ FC Nord #7, „Fehlschuss“ SC Ost. Nur Testumgebung, nicht Teil des Builds.
+ * Prüfstand für @SL-280 und @SL-288 (Weg Spielplan → „Protokoll ansehen“): das echte `MatchProtocolSheet` samt `useMatchProtocol`, Daten auf dem
+ * echten Weg – match_events-Zeilen (Engine-Format) werden beim Öffnen gezielt geholt (`getProtocolRows` einer Fake-Cloud) und wie im Cockpit abgebildet.
+ * Der Live-Speicher des Spielplans ist leer (Zustand „nach dem Neuladen“). `?fall=offline` lässt den Abruf scheitern (kein Netz).
+ * Halbfinale 1, FC Nord – SC Ost 1:1, im Strafstoßschießen „Treffer“ FC Nord #7, „Fehlschuss“ SC Ost. Nur Testumgebung, nicht Teil des Builds.
  */
+import type { ContextType } from 'react';
 import ReactDOM from 'react-dom/client';
 import '../../../src/i18n';
 import '@fontsource-variable/inter';
@@ -10,10 +12,8 @@ import '../../../src/styles/global.css';
 import { HashRouter } from 'react-router-dom';
 import { ThemeProvider } from '../../../src/hooks/useTheme';
 import { cssVars } from '../../../src/design-tokens';
-import { mapLiveMatchFromSupabase } from '../../../src/core/repositories/liveMatchMappers';
-import { toRuntimeMatchEvents } from '../../../src/utils/matchEvents';
+import { RepositoryContext } from '../../../src/core/contexts/RepositoryContext';
 import { MatchProtocolSheet } from '../../../src/components/schedule/actionMenu/MatchProtocolSheet';
-import type { LiveMatch } from '../../../src/components/live-cockpit/types';
 import type { Tables } from '../../../src/types/supabase';
 
 type Zeile = Tables<'match_events'>;
@@ -36,17 +36,13 @@ const zeilen: Zeile[] = [
   zeile('k1', 'SHOOTOUT_KICK', { team_id: 'fc-nord', payload: { scored: true, shooterNumber: 7 } }),
   zeile('k2', 'SHOOTOUT_KICK', { team_id: 'sc-ost', payload: { scored: false } }),
 ];
-const team = (id: string, name: string) => ({ id, name, logo_path: null, logo_background_color: null, color_primary: null, color_secondary: null }) as unknown as Tables<'teams'>;
-const core = mapLiveMatchFromSupabase(
-  { id: 'm1', team_a_id: 'fc-nord', team_b_id: 'sc-ost', match_status: 'finished', score_a: 1, score_b: 1, field: 1, match_number: 21, duration_minutes: 10 } as unknown as Tables<'matches'>,
-  zeilen,
-  new Map([['fc-nord', team('fc-nord', 'FC Nord')], ['sc-ost', team('sc-ost', 'SC Ost')]]),
-);
-const live = { ...core, events: toRuntimeMatchEvents(core.events, core.homeTeam, core.awayTeam) } as unknown as LiveMatch;
+const offline = new URLSearchParams(window.location.search).get('fall') === 'offline';
+const fakeRepo = { getProtocolRows: () => (offline ? Promise.reject(new Error('Failed to fetch')) : Promise.resolve(zeilen)) };
+const repositories = { tournamentRepository: {}, liveMatchRepository: {}, isRealtimeEnabled: true, supabaseLiveMatchRepo: fakeRepo, publicLiveMatchRepo: null } as unknown as ContextType<typeof RepositoryContext>;
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
-  <HashRouter><ThemeProvider>
+  <HashRouter><ThemeProvider><RepositoryContext.Provider value={repositories}>
     <div style={{ minHeight: '100vh', background: cssVars.colors.background }} />
-    <MatchProtocolSheet liveMatches={new Map([['m1', live]])} matchId="m1" home={{ id: 'fc-nord', name: 'FC Nord' }} away={{ id: 'sc-ost', name: 'SC Ost' }} onClose={() => undefined} />
-  </ThemeProvider></HashRouter>,
+    <MatchProtocolSheet liveMatches={new Map()} matchId="m1" home={{ id: 'fc-nord', name: 'FC Nord' }} away={{ id: 'sc-ost', name: 'SC Ost' }} onClose={() => undefined} />
+  </RepositoryContext.Provider></ThemeProvider></HashRouter>,
 );

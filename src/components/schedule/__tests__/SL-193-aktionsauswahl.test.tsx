@@ -27,6 +27,9 @@ vi.mock('../../../hooks/useLiveMatches', async () => {
   };
 });
 
+// @SL-288: „Protokoll ansehen“ fragt die Cloud-Anbindung (`useMatchProtocol`); ohne Cloud-Anmeldung gilt der Stand aus useLiveMatches wie bisher
+vi.mock('../../../core/contexts/RepositoryContext', () => ({ useRepositories: () => ({ supabaseLiveMatchRepo: null, publicLiveMatchRepo: null, isRealtimeEnabled: false }) }));
+
 import { generateFullSchedule, type GeneratedSchedule, type ScheduledMatch } from '../../../core/generators';
 import { teamSlot } from '../../../core/models/matchSlot';
 import type { Match, Team } from '../../../types/tournament';
