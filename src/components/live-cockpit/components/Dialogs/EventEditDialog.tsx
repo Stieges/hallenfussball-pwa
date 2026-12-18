@@ -104,7 +104,7 @@ export function EventEditDialog({
   // F3b2 (Ruling PC30, Fixrunde Aufgabe 9): Gelb-Rot (RED_CARD + payload.cardType) NUR ueber cardKindOf.
   const getEventIcon = (e: EditableMatchEvent): ReactNode => {
     switch (e.type) {
-      case 'GOAL': return <MatchIcons.Ball size={iconSizeValues.xs} />;
+      case 'GOAL': return <MatchIcons.Ball size={iconSizeValues.lg} />;
       case 'YELLOW_CARD': return <KartenSymbol art="YELLOW" />;
       case 'RED_CARD': return <KartenSymbol art={cardKindOf(e) === 'YELLOW_RED' ? 'YELLOW_RED' : 'RED'} />;
       case 'TIME_PENALTY': return '⏱️';

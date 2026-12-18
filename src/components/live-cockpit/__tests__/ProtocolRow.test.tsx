@@ -46,6 +46,7 @@ describe('ProtocolRow (M10)', () => {
       const zeile = container.querySelector('[data-event-type="GOAL"]');
       expect(zeile?.querySelector('svg[aria-hidden="true"] circle[r="9"]')).not.toBeNull();
       expect(zeile?.textContent).not.toMatch(/\u26BD/u);
+      expect(zeile?.textContent).toContain('Tor FC Alpha');
       unmount();
     }
   });

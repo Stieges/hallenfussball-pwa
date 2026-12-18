@@ -15,7 +15,7 @@ const DEFAULT_SIZE = 20;
 function icon(inhalt: ReactNode, strichBreite = 2) {
   const Symbol = ({ size = DEFAULT_SIZE }: IconProps): ReactElement => (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strichBreite}
-      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ verticalAlign: 'middle', flexShrink: 0 }}>
       {inhalt}
     </svg>
   );
