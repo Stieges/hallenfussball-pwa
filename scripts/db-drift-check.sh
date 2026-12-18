@@ -250,6 +250,9 @@ pending_assertions_for() {
       # M1 (R2 PR 4): nur der Rumpf von match_engine.server_rules (Rechte unveraendert) -- keine eigene Rechte-Assertion;
       # den Rumpf prueft der Schema-Vergleich (pg_dump match_engine), die Werte match-engine-parity.sh (Regel-Fixtures 35-41)
       ;;
+    20261218_001_schuetzen_vorgabe_5.sql)
+      # @W2A-012: nur der Rumpf von match_engine.server_rules (Vorgabe 5 Schuetzen, Rechte unveraendert) -- keine eigene Rechte-Assertion
+      ;;
     20261118_006_monitor_aenderungssignal.sql)
       echo "monitor-signal-triggers-statement-active monitor-signal-definer-no-client-execute"
       ;;
