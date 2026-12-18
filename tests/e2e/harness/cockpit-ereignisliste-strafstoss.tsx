@@ -48,7 +48,7 @@ async function baueKontext(jetzt: { wert: number }, beendet: boolean): Promise<M
   await engine.start(konto);
   await engine.ensureMatch(SPIEL, CTX, TID);
   const befehle = new MatchCommands({ engine, store, sender, accountId: konto });
-  const regeln = { ...serverRules({ durationMinutes: null, phase: null, groupPhaseDuration: 12, finalRoundDuration: null, config: { gamePeriods: 1, halftimeBreak: 1 }, finalsConfig: null }), knockout: true, tiebreak: 'shootout' as const };
+  const regeln = { ...serverRules({ durationMinutes: null, phase: null, groupPhaseDuration: 12, finalRoundDuration: null, config: { gamePeriods: 1, halftimeBreak: 1 }, finalsConfig: null }), knockout: true, tiebreak: 'shootout' as const, shootersPerTeam: 3 }; // ausdrücklich 3: seit Vorgabe 5 Schützen (#711) wäre „nachher“ nach je 2 Schüssen nicht entschieden (NO_WINNER)
   jetzt.wert = ANPFIFF;
   await befehle.start(SPIEL, CTX, 'leitung', regeln);
   for (const [minute, team, nummer] of [[3, 'fc-nord', 3], [8, 'sc-ost', 9]] as const) {

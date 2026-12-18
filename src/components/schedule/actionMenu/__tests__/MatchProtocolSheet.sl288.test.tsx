@@ -98,6 +98,25 @@ describe('@SL-288 [App] Spielplan → „Protokoll ansehen“ eines beendeten Sp
     expect(screen.getByTestId('event-row-retracted').textContent).toMatch(/Tor SC Ost/);
   });
 
+  it("@SL-288 Dann-Zeile 1 (zwei Halbzeiten): ein Tor nach dem Ende der 1. Halbzeit steht als „5(+1)'“ – die Spielminute rechnet mit den Regeln des Spiels", async () => {
+    seq = 0;
+    const rules = { ...RULES, sections: 2, sectionSeconds: 300 };
+    repo.getProtocolRows.mockResolvedValue([zeile('s', 'MATCH_START', { payload: { rules } }), tor('g1', 'fc-nord', 320, 3)]);
+    zeigeProtokollNachNeuladen();
+    await waitFor(() => { expect(document.querySelector('[data-event-type="GOAL"]')).not.toBeNull(); });
+    expect((document.querySelector('[data-event-type="GOAL"]')?.textContent ?? '').replace(/\u00a0/g, ' ')).toContain('5(+1)');
+  });
+
+  it('@SL-288 Gegenbeispiel Klärungsliste: ein Eintrag mit review_state „pending“ ist kein Eintrag des Spiels und fehlt im Protokoll', async () => {
+    const rows = halbfinale();
+    // in der Spielzeit (vor dem Abpfiff) erfasst, aber noch in der Klärungsliste
+    repo.getProtocolRows.mockResolvedValue([...rows, { ...tor('gp', 'sc-ost', 500, 5), seq: 3.5, review_state: 'pending' }]);
+    zeigeProtokollNachNeuladen();
+    await screen.findByTestId('event-shootout');
+    expect(document.querySelectorAll('[data-event-type="GOAL"]')).toHaveLength(2);
+    expect(zeilenText()).not.toMatch(/#5\b/);
+  });
+
   it('@SL-288 ohne Netz: ein verständlicher Hinweis statt einer leeren Liste, „Erneut versuchen“ lädt neu', async () => {
     repo.getProtocolRows.mockRejectedValueOnce(new Error('Failed to fetch')).mockResolvedValue(halbfinale());
     zeigeProtokollNachNeuladen();
