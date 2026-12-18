@@ -731,7 +731,7 @@ export const DEFAULT_MATCH_COCKPIT_SETTINGS: MatchCockpitSettings = {
 
   // Final Rules
   finalDecider: 'penalty',
-  penaltyShootersPerTeam: 3,
+  penaltyShootersPerTeam: 5,
   penaltySuddenDeathAfter: 6,
 
   // Spielregel Zeitstrafe (@W2A-029)

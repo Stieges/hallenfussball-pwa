@@ -1,5 +1,5 @@
 {
-  "title": "@W2A-012: ohne eingestellte Schützenzahl gilt die Vorgabe 3",
+  "title": "@W2A-012: ohne eingestellte Schützenzahl gilt die Vorgabe 5",
   "input": {
     "durationMinutes": null,
     "phase": "groupStage",
@@ -15,7 +15,7 @@
     "knockout": false,
     "tiebreak": "overtime-then-shootout",
     "overtimeSeconds": 300,
-    "shootersPerTeam": 3,
+    "shootersPerTeam": 5,
     "suddenDeathAfter": 6,
     "penaltySeconds": 120
   }

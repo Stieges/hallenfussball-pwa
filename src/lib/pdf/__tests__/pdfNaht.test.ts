@@ -48,6 +48,7 @@ export function layoutDigest(pages: LayoutPage[]): string {
  * Neu aufgenommen 24.10. (@DR-020): neue Kopfzeile „Gleichstand auf Platz 1: Strafstoßschießen“ unter der Wertung; sie verschiebt
  * alles darunter um eine Zeile, sonst ändert sich nur dieser Text. Stände davor: 1b9bebb000a0, 8aeb731a31c0, 748bb781943c,
  * 19c0c20f5f26, EN ee7c12a63f2c.
+ * Neu aufgenommen 18.12. (@W2A-012, Vorgabe der Schützen wieder 5): nur die K.-o.-Zeilen „… 3 Schützen je Team“ → „… 5 Schützen je Team“ (EN „shooters“); Ziffern gleich breit, Lage unverändert. Stände davor: 5837c37ff45c, 03e6cb91d61d, EN 6293bc2b3869.
  * Neu aufgenommen 25.10. (R2 PR 4, @W2A-012): die Vorgabe der Schützen ist 3 statt 5; Text-für-Text verglichen (Vorgabe 5 gegen 3):
  * nur die beiden K.-o.-Zeilen „… 5 Schützen je Team“ → „… 3 Schützen je Team“ (EN „shooters“), Lage unverändert. Stände davor:
  * 92e27f9338d0, 026dca7efbd1, 2ad20180580c, 329ef9fb4fa6, EN 1e5c882d540d.
@@ -105,8 +106,8 @@ export function layoutDigest(pages: LayoutPage[]): string {
  * zum Abtippen und der antippbare Link bleiben ohne Zusatz. Stände davor: bb0eb12c2174, ef7548de2ddf, EN a715392c7a0c.
  */
 const VORHER: Record<string, string> = {
-  '12 Spiele, hoch': '5837c37ff45c',
-  '20 Spiele, hoch': '03e6cb91d61d',
+  '12 Spiele, hoch': '1d611a6018d5',
+  '20 Spiele, hoch': '61ea25f8d534',
 };
 
 describe('@DR-001 Naht: Spielplan-Muster vorher = nachher', () => {
@@ -121,7 +122,7 @@ describe('@DR-022 Naht EN: Spielplan englisch (Änderungsmelder, Kopfwörter ung
   it('12 Spiele, hoch, englisch: Prüfsumme des Layouts', async () => {
     const { pages } = await layoutOf({ locale: 'en', translate: translatorFor('en'), now: STAND }, hallencupSchedule());
 
-    expect(layoutDigest(pages)).toBe('6293bc2b3869');
+    expect(layoutDigest(pages)).toBe('d959b7fbf43b');
   });
 });
 

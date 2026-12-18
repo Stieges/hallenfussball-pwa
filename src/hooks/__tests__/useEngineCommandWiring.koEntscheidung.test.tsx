@@ -87,10 +87,10 @@ describe('@SL-103 @SL-104 @TM-051 [Hook] Strafstoßschießen im Cockpit: Schüss
     expect((await typen(engineContext)).filter((t) => t === 'SHOOTOUT_KICK')).toHaveLength(2);
   });
 
-  it('@SL-104 steht der Sieger fest, beendet handleEndShootout das Spiel (Strafstoßschießen entschieden)', async () => {
+  it('@SL-104 steht der Sieger fest (3:0 nach drei Schüssen je Team, Vorgabe 5 Schützen), beendet handleEndShootout das Spiel (Strafstoßschießen entschieden)', async () => {
     const { engineContext, h } = await aufgebaut();
     await bis11Abgepfiffen(h);
-    for (const [team, scored] of [['teama', true], ['teamb', false], ['teama', true], ['teamb', false], ['teama', true]] as const) {
+    for (const [team, scored] of [['teama', true], ['teamb', false], ['teama', true], ['teamb', false], ['teama', true], ['teamb', false]] as const) {
       await h.handleRecordShot(MATCH_ID, team, scored);
     }
     await h.handleEndShootout(MATCH_ID);

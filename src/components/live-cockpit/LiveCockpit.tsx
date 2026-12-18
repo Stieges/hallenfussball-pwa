@@ -245,7 +245,7 @@ export const LiveCockpit: React.FC<LiveCockpitProps> = (props) => {
           isMobile={isMobile}
           isDesktop={layout === 'breit'}
           zustand={phase.zustand}
-          strafstossForm={props.strafstossForm ?? strafstossFlaecheFuer({ props, match, shootout: view?.shootout ?? null, kannSteuern, onUndo: cmd.controls.onUndo })} // @SL-103
+          strafstossForm={props.strafstossForm ?? strafstossFlaecheFuer({ props, match, shootout: view?.shootout ?? null, kannSteuern, onUndo: cmd.controls.onUndo, tasten: tastenAktiv })} // @SL-103
           columns={spalten}
           zusammenfassung={zusammenfassung}
           sidebar={{ strafen, onEventEdit: cmd.onSidebarEventEdit }}
