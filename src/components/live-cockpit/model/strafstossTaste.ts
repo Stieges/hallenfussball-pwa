@@ -2,7 +2,7 @@
  * strafstossTaste – welche Aktion eine Taste im OFFENEN Strafstoß-Dialog auslöst (@SL-282 bis @SL-285; baut auf @SL-153, @SL-142, @SL-144 auf).
  *
  * Rein, ohne React. Belegung: `T` oder `Enter` = Treffer, `D` = Fehlschuss, danach die Nummer tippen und `Enter` (ein leeres `Enter` = ohne Nummer),
- * Strg/Cmd+Z = letzten Schuss korrigieren. Esc schließt der Dialog selbst (Fokusfalle), außer bei wartender Nummer: dann gilt der Schuss ohne Nummer (@SL-287); `S` zum Öffnen des zugeklappten Dialogs: `oeffnenTaste` (unten).
+ * Strg/Cmd+Z = letzten Schuss korrigieren. Esc schließt der Dialog selbst (Fokusfalle), außer bei wartender Nummer: dann gilt der Schuss ohne Nummer (@SL-287); die Öffnen-Taste zum Öffnen des zugeklappten Dialogs: `oeffnenTaste` (unten).
  * Alle anderen Cockpit-Kürzel (1, 2, F, J, Leertaste) bleiben unberührt: bei offenem Dialog sperrt `tasteZuAktion` sie ohnehin (@SL-285).
  * In Eingabefeldern gilt nur `Enter` (übernimmt den wartenden Schuss); Strg+Z bleibt dort das Rückgängig des Browsers (@SL-144).
  * Auf einem anderen Knopf (z. B. „Abbrechen“) gehört `Enter` dem Knopf. Steht der Sieger fest oder ist ein Schuss unterwegs, entsteht kein weiterer Schuss.
@@ -57,7 +57,7 @@ export function strafstossTaste(e: TastenEreignis, lage: StrafstossTastenLage): 
 }
 
 /**
- * `S` öffnet den zugeklappten Strafstoß-Dialog (@SL-281). Nur die Einzeltaste ohne Strg/Cmd/Alt; in Eingabefeldern und bei offenem Dialog
+ * Die Öffnen-Taste (`OEFFNEN_TASTE`) öffnet den zugeklappten Strafstoß-Dialog (@SL-281). Nur die Einzeltaste ohne Strg/Cmd/Alt; in Eingabefeldern und bei offenem Dialog
  * (jede Rolle) wirkt nichts (@SL-142). Bewusst nicht in `tasteZuAktion`: die Taste gilt nur auf der Strafstoß-Fläche, nicht im übrigen Cockpit.
  */
 export function oeffnenTaste(e: TastenEreignis, lage: { istEingabe: boolean; dialogOffen: boolean }): boolean {

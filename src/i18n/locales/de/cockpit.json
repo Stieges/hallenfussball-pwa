@@ -681,8 +681,8 @@
       "amSchuss": "{{team}}, Runde {{runde}}: am Schuss"
     },
     "tasten": {
-      "wartetTor": "Treffer – Nummer tippen, dann Enter (ohne Nummer: gleich Enter oder Esc)",
-      "wartetDaneben": "Fehlschuss – Nummer tippen, dann Enter (ohne Nummer: gleich Enter oder Esc)"
+      "wartetTor": "Nummer + Enter · Esc = ohne Nummer",
+      "wartetDaneben": "Nummer + Enter · Esc = ohne Nummer"
     }
   },
   "tasten": {

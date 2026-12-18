@@ -1,4 +1,4 @@
-/** @SL-286 [App]: Die Übersicht unter „?“ hat einen Abschnitt „Strafstoßschießen“ mit S, T/Enter, D, Esc und Strg/Cmd+Z. */
+/** @SL-286 [App]: Die Übersicht unter „?“ hat einen Abschnitt „Strafstoßschießen“ mit E, T/Enter, D, Esc und Strg/Cmd+Z. */
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import { initRealDeI18n } from '../../../test/realDeI18n';

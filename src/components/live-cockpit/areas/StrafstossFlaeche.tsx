@@ -29,7 +29,7 @@ export interface StrafstossFlaecheProps {
   onFinish: (homeScore: number, awayScore: number) => void;
   /** „Letzten Schuss korrigieren“: nimmt den letzten Schuss in der Engine zurück. */
   onUndoShot?: () => void;
-  /** Tasten sind an (@SL-286: Schalter „Tastenkürzel“, Laptop): `S` öffnet den Dialog, im Dialog gelten seine Tasten (@SL-281 bis @SL-285). */
+  /** Tasten sind an (@SL-286: Schalter „Tastenkürzel“, Laptop): die Öffnen-Taste (`OEFFNEN_TASTE`) öffnet den Dialog, im Dialog gelten seine Tasten (@SL-281 bis @SL-285). */
   tasten?: boolean;
 }
 

@@ -83,7 +83,7 @@ describe('@SL-281 [App] Am Laptop öffnet und schließt Olli den Strafstoß-Dial
     expect(screen.getByTestId('penalty-score-home')).toHaveTextContent('1');
     expect(undoZaehler.aufrufe).not.toHaveBeenCalled();
   });
-  it('@SL-281 der Knopf „Schüsse erfassen“ trägt S als Hinweis (mit Maus)', async () => {
+  it('@SL-281 der Knopf „Schüsse erfassen“ trägt die Öffnen-Taste als Hinweis (mit Maus)', async () => {
     const { user } = zeige();
     await user.keyboard('{Escape}');
     expect(screen.getByTestId('penalty-taste-oeffnen')).toHaveTextContent(OEFFNEN_TASTE);

@@ -1,5 +1,5 @@
 /**
- * useStrafstossOeffnenTaste – `S` öffnet den zugeklappten Strafstoß-Dialog, wenn das Strafstoßschießen ansteht (@SL-281).
+ * useStrafstossOeffnenTaste – die Öffnen-Taste öffnet den zugeklappten Strafstoß-Dialog, wenn das Strafstoßschießen ansteht (@SL-281).
  * Dieselbe Lage wie bei den übrigen Kürzel (`lageVon`): in Eingabefeldern und bei offenem Dialog wirkt nichts.
  */
 import { useEffect, useRef } from 'react';

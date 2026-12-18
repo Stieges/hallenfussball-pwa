@@ -55,7 +55,7 @@ describe('@SL-282 [App] Im Strafstoß-Dialog erfasst Olli einen Schuss per Taste
     expect(onRecordShot).not.toHaveBeenCalled();
     expect(zustand('penalty-shot-1-home')).toBe('current');
     expect(screen.getByTestId('penalty-shooter-number')).toHaveValue('7');
-    expect(screen.getByTestId('penalty-nummer-hinweis')).toHaveTextContent('Nummer tippen');
+    expect(screen.getByTestId('penalty-nummer-hinweis')).toHaveTextContent('Nummer + Enter');
   });
 });
 

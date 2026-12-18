@@ -90,9 +90,9 @@ describe('@SL-285 [Modell] im Dialog wirken nur seine eigenen Tasten', () => {
   });
 });
 
-describe('@SL-281 [Modell] S öffnet den zugeklappten Dialog', () => {
+describe('@SL-281 [Modell] die Öffnen-Taste öffnet den zugeklappten Dialog', () => {
   const frei = { istEingabe: false, dialogOffen: false };
-  it('@SL-281 S und Umschalt+S öffnen', () => { expect(oeffnenTaste(taste(OEFFNEN_TASTE.toLowerCase()), frei)).toBe(true); expect(oeffnenTaste(taste(OEFFNEN_TASTE, { shiftKey: true }), frei)).toBe(true); });
+  it('@SL-281 Öffnen-Taste und Umschalt+Öffnen-Taste öffnen', () => { expect(oeffnenTaste(taste(OEFFNEN_TASTE.toLowerCase()), frei)).toBe(true); expect(oeffnenTaste(taste(OEFFNEN_TASTE, { shiftKey: true }), frei)).toBe(true); });
   it('@SL-281 Gegenbeispiele: im Eingabefeld, bei offenem Dialog, mit Strg/Cmd/Alt, gehalten und andere Tasten öffnen nichts', () => {
     expect(oeffnenTaste(taste(O), { istEingabe: true, dialogOffen: false })).toBe(false);
     expect(oeffnenTaste(taste(O), { istEingabe: false, dialogOffen: true })).toBe(false);

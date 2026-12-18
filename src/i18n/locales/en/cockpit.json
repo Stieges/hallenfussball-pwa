@@ -681,8 +681,8 @@
       "amSchuss": "{{team}}, round {{runde}}: to shoot"
     },
     "tasten": {
-      "wartetTor": "Goal – type the number, then Enter (no number: just Enter or Esc)",
-      "wartetDaneben": "Miss – type the number, then Enter (no number: just Enter or Esc)"
+      "wartetTor": "Number + Enter · Esc = no number",
+      "wartetDaneben": "Number + Enter · Esc = no number"
     }
   },
   "tasten": {
