@@ -54,11 +54,35 @@ test.describe('@SL-280 Ereignisliste mit Strafstoßschießen im Cockpit (Prüfst
           // Der Stand der Spielzeit bleibt 1:1 (die Schüsse sind keine Tore)
           await expect(liste.getByText(/Tor FC Nord/)).toHaveCount(1);
           await expect(liste.getByText(/Tor SC Ost/)).toHaveCount(1);
+          await page.getByTestId('event-shootout').scrollIntoViewIfNeeded(); // Handy-Blatt scrollt: der Block soll im Bild stehen
           await speichereBild(page, testInfo.outputDir, 'SL280_BILDER', `sl280-${fall}-${g.name}-${thema}`, false);
           expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'kein waagerechtes Scrollen').toBe(true);
           expect(await hartBefunde(page, g.art), 'kein HART-Befund der visuellen Messung').toEqual([]);
         });
       }
+    }
+  }
+
+  // Weg Spielplan → „Protokoll ansehen“ (MatchProtocolSheet, Daten aus match_events-Zeilen)
+  for (const g of GROESSEN) {
+    for (const thema of ['light', 'dark'] as const) {
+      test(`@SL-280 Spielplan „Protokoll ansehen“ ${g.name}, ${thema}: Schüsse unter „Strafstoßschießen“ in Worten, kein roher Ereignistyp`, async ({ page }, testInfo) => {
+        await page.setViewportSize({ width: g.width, height: g.height });
+        await page.emulateMedia({ colorScheme: thema });
+        await page.clock.setFixedTime(new Date(2026, 10, 21, 14, 0));
+        await page.goto('/tests/e2e/harness/protokoll-ansehen-strafstoss.html');
+        const liste = page.getByTestId('event-log-sheet');
+        await liste.waitFor({ timeout: 15_000 });
+        await page.evaluate(() => document.fonts.ready.then(() => undefined));
+        await expect(liste.getByTestId('event-shootout-heading')).toHaveText('Strafstoßschießen');
+        const texte = (await liste.getByTestId('event-shootout-kick').allTextContents()).map((t) => t.replace(/\u00a0/g, ' '));
+        expect(texte).toEqual(['Treffer FC Nord, #7', 'Fehlschuss SC Ost']);
+        await expect(liste.getByText('SHOOTOUT_KICK')).toHaveCount(0);
+        await page.getByTestId('event-shootout').scrollIntoViewIfNeeded();
+        await speichereBild(page, testInfo.outputDir, 'SL280_BILDER', `sl280-spielplan-protokoll-${g.name}-${thema}`, false);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'kein waagerechtes Scrollen').toBe(true);
+        expect(await hartBefunde(page, g.art), 'kein HART-Befund der visuellen Messung').toEqual([]);
+      });
     }
   }
 });

@@ -34,7 +34,7 @@ export function ShootoutProtocolRows({ kicks, homeTeamId, homeTeamName, awayTeam
   }
   const zeileStil: CSSProperties = variant === 'sheet'
     ? {
-        display: 'flex', alignItems: 'center', gap: cssVars.spacing.sm, padding: cssVars.spacing.md, minHeight: 56,
+        display: 'flex', alignItems: 'center', gap: cssVars.spacing.sm, padding: cssVars.spacing.md, minHeight: cssVars.touchTargets.primary,
         backgroundColor: cssVars.colors.surfaceElevated, border: `1px solid ${cssVars.colors.border}`, borderRadius: cssVars.borderRadius.md,
       }
     : { display: 'flex', alignItems: 'center', gap: cssVars.spacing.sm, padding: `${cssVars.spacing.sm} 0`, fontSize: cssVars.fontSizes.sm };

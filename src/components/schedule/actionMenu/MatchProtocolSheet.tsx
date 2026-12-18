@@ -21,6 +21,7 @@ export function MatchProtocolSheet({ liveMatches, matchId, home, away, onClose }
       isOpen
       onClose={onClose}
       events={live?.events ?? []}
+      shootoutKicks={live?.shootoutKicks}
       homeTeamName={live?.homeTeam.name ?? home.name}
       awayTeamName={live?.awayTeam.name ?? away.name}
       homeTeamId={live?.homeTeam.id ?? home.id}
