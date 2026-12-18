@@ -2,9 +2,9 @@
  * Paket TB, Task TB-4: Spielplan-PDF, Gruppentabellen und Abschlusstabelle nach BFV privat (@W2A-049 PDF, @BM-009,
  * @W2A-047/@ET-055 Platzziffer, @ET-020, @ET-029, @W2A-063 geteilter Gruppenplatz). Das PDF übernimmt Reihenfolge und
  * Platzziffer der Rechnung (`rankGroup`), es ordnet nicht selbst nach Punkten und Tordifferenz (R5, M12).
- * Daten: Plan v2 Abschnitt 6. Gelesen aus dem Mitschnitt von `exportScheduleToPDF`.
+ * Daten: Plan v2 Abschnitt 6. Gelesen aus dem fertigen PDF (pdfjs).
  */
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { generateFullSchedule } from '../../../core/generators';
 import { calculateStandings, calculateStandingsPerGroup, getMergedFinalRanking } from '../../../utils/calculations';
 import type { Tournament } from '../../../types/tournament';
@@ -12,12 +12,6 @@ import { DATA, GD_FIRST_ORDER, NAME } from '../../../core/standings/__tests__/fi
 import { DATEN_029, mitAnnahme, zweiGruppenWaging } from '../../../core/standings/__tests__/tb4Kit';
 import { jgj, nikolaus } from '../../../core/standings/__tests__/decisionTestKit';
 import { flatText, renderSchedulePdf } from './pdfText';
-
-vi.mock('jspdf', async (importOriginal) => {
-  const mod = await importOriginal<typeof import('jspdf')>();
-  const { capturingJsPdf } = await import('./pdfCapture');
-  return { ...mod, default: capturingJsPdf(mod.default), jsPDF: capturingJsPdf(mod.jsPDF) };
-});
 
 /** Textstücke der Tabelle der Gruppe A (ab dem Kopf „Gruppe A“ bis zur Tabelle der Gruppe B). */
 function tabelleGruppeA(text: string[]): string[] {

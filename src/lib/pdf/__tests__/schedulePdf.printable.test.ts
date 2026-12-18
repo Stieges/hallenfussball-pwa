@@ -1,28 +1,22 @@
 /**
  * B-28 C3 – „?“-Ersatz und Hinweis vor dem Speichern (B2, @DR-012), Dateiname mit Stand, Rückfall auf die Standardschrift
- * (B6, @DR-013: eine Datei ist immer besser als keine). Nachweise am echten PDF (pdfjs) und am Mitschnitt von `doc.save`.
+ * (B6, @DR-013: eine Datei ist immer besser als keine). Nachweise am echten PDF (pdfjs) und an den Dateinamen des Aufbaus.
  *
  * Dokumentiert: `printable` ersetzt JEDES nicht druckbare Zeichen (je Codepunkt) durch ein „?“. Der arabische Name
  * „الأهلي“ besteht aus 6 Codepunkten und wird zu „??????“; „A الأهلي B“ ergibt „A ?????? B“.
  */
+import { existsSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { generateFullSchedule } from '../../../core/generators';
 import { jsPDF } from 'jspdf';
 import { printType } from '../../../design-tokens/print';
 import { fontOf, PDF_FONT, registerPdfFonts } from '../fonts';
 import { guardDocText, printable } from '../printable';
-import { buildSchedulePdf, exportScheduleToPDF } from '../schedulePdf';
+import { buildSchedulePdf } from '../schedulePdf';
 import { HALLENCUP_TEAMS, hallencupSchedule, hallencupTournament } from './pdfFixture';
 import { layoutOf, pageText } from './pdfFixtureLayout';
-import { lastCapture, resetCapture } from './pdfCapture';
 import { extractPdfText } from './pdfjsText';
 import { translatorFor } from './pdfText';
-
-vi.mock('jspdf', async importOriginal => {
-  const mod = await importOriginal<typeof import('jspdf')>();
-  const { capturingJsPdf } = await import('./pdfCapture');
-  return { ...mod, default: capturingJsPdf(mod.default), jsPDF: capturingJsPdf(mod.jsPDF) };
-});
 
 const NOW = new Date(2026, 10, 14, 15, 7);
 const ARABISCH = 'الأهلي';
@@ -109,11 +103,9 @@ describe('@DR-012 „?“ steht an der Stelle des Zeichens, in allen gedruckten 
 });
 
 describe('@DR-012 der Hinweis liegt vor dem Speichern vor (Bauen und Speichern getrennt)', () => {
-  it('buildSchedulePdf liefert die Hinweise, ohne gespeichert zu haben; erst doc.save schreibt', async () => {
+  it('buildSchedulePdf liefert die Hinweise und den Dateinamen, ohne eine Datei geschrieben zu haben', async () => {
     const teams = HALLENCUP_TEAMS.map((team, i) => (i === 0 ? { ...team, name: `A ${ARABISCH} B` } : team));
     const tournament = hallencupTournament({ teams });
-    resetCapture();
-
     const build = await buildSchedulePdf({
       schedule: hallencupSchedule(tournament),
       standings: undefined,
@@ -121,9 +113,9 @@ describe('@DR-012 der Hinweis liegt vor dem Speichern vor (Bauen und Speichern g
     });
 
     expect(build.notes).toEqual([`Teamname „A ${ARABISCH} B“ enthält Zeichen, die im PDF als „?“ gedruckt werden`]);
-    expect(lastCapture()).toBeUndefined();
-    build.doc.save(build.filename);
-    expect(lastCapture()?.filename).toBe(build.filename);
+    expect(build.filename).toBe('Hallencup_Nord_Spielplan_2026-11-14_1507.pdf');
+    expect(existsSync(build.filename), 'nichts gespeichert').toBe(false);
+    expect(new TextDecoder().decode(new Uint8Array(build.doc.output('arraybuffer')).slice(0, 5))).toBe('%PDF-');
   });
 
   it('Regelwerk und Kontakt werden ebenfalls gemeldet, je mit Feldname', async () => {
@@ -171,11 +163,10 @@ describe('Dateiname mit Stand (G59, @BM-027): <Titel>_Spielplan_<JJJJ-MM-TT>_<HH
     expect(await nameFor('Hallencup Nord', new Date(2026, 10, 14, 15, 8))).toBe('Hallencup_Nord_Spielplan_2026-11-14_1508.pdf');
   });
 
-  it('exportScheduleToPDF speichert unter diesem Namen', async () => {
-    resetCapture();
-    await exportScheduleToPDF(hallencupSchedule(), undefined, { translate: translatorFor('de'), tournament: hallencupTournament(), now: NOW });
+  it('der Aufbau nennt den Namen, unter dem gespeichert wird (das Speichern selbst prüfen die Dialog-Tests am DOM)', async () => {
+    const build = await buildSchedulePdf({ schedule: hallencupSchedule(), standings: undefined, options: { translate: translatorFor('de'), tournament: hallencupTournament(), now: NOW } });
 
-    expect(lastCapture()?.filename).toBe('Hallencup_Nord_Spielplan_2026-11-14_1507.pdf');
+    expect(build.filename).toBe('Hallencup_Nord_Spielplan_2026-11-14_1507.pdf');
   });
 });
 

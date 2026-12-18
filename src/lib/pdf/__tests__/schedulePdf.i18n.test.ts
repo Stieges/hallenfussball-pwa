@@ -14,7 +14,7 @@ import { extractPdfText, pdfLanguage } from './pdfjsText';
 
 vi.unmock('i18next');
 
-// Mitschnitt aus pdfCapture ist hier nicht nötig: das PDF wird über pdfjs gelesen.
+// Das PDF wird über pdfjs gelesen.
 
 beforeAll(async () => {
   await i18next.init({

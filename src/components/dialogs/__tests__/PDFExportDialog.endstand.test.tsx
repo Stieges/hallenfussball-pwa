@@ -1,6 +1,6 @@
 /**
  * Paket „Endstand-PDF“ (Befund C-ENDSTAND-PDF-GESPERRT) – Tests aus dem Gherkin, mit echtem PDF-Bau; nur `doc.save` ist am
- * Mitschnitt ersetzt und das Lesen des gespeicherten Endstands (`readStoredFinalStandings`, Server) durch eine Vorgabe.
+ * durch das Abfangen in `pdfDownload.ts` ersetzt und das Lesen des gespeicherten Endstands (`readStoredFinalStandings`, Server) durch eine Vorgabe.
  * Szenarien: @DR-011, @DR-009, @DR-048 (Z. 2 Rechte und Vorwahl), @DR-049, @BM-041 und das Gegenbeispiel „Kindermodus-Lecks“
  * (Record Endstand) für das PDF der Zuschauer-Seite.
  *
@@ -12,7 +12,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import deTournament from '../../../i18n/locales/de/tournament.json';
 import enTournament from '../../../i18n/locales/en/tournament.json';
-import { lastCapture, resetCapture } from '../../../lib/pdf/__tests__/pdfCapture';
+import { installPdfDownloadCapture, lastCapture, pdfDownloadSettled, uninstallPdfDownloadCapture, wasSaved } from '../../../lib/pdf/__tests__/pdfDownload';
 import { HALLENCUP_TEAMS, hallencupSchedule, hallencupTournament, withMatchResult } from '../../../lib/pdf/__tests__/pdfFixture';
 import type { FinalStandingsSnapshot } from '../../../core/standings/finalStandings/types';
 import type { TeamId } from '../../../core/models/schemas/MatchSlotSchema';
@@ -21,11 +21,6 @@ import type { Tournament } from '../../../types/tournament';
 
 vi.unmock('i18next');
 vi.unmock('react-i18next');
-vi.mock('jspdf', async importOriginal => {
-  const mod = await importOriginal<typeof import('jspdf')>();
-  const { capturingJsPdf } = await import('../../../lib/pdf/__tests__/pdfCapture');
-  return { ...mod, default: capturingJsPdf(mod.default), jsPDF: capturingJsPdf(mod.jsPDF) };
-});
 const readStored = vi.fn<(client: unknown, id: string) => Promise<StoredFinalStandingsResult>>();
 vi.mock('../../../core/repositories/storedFinalStandingsRead', () => ({ readStoredFinalStandings: (client: unknown, id: string) => readStored(client, id) }));
 
@@ -61,12 +56,13 @@ beforeAll(async () => {
   });
 });
 beforeEach(() => {
-  resetCapture();
+  installPdfDownloadCapture();
   readStored.mockReset();
   readStored.mockResolvedValue(STORED_OK);
   vi.useFakeTimers({ toFake: ['Date'], now: NOW });
 });
 afterEach(() => {
+  uninstallPdfDownloadCapture();
   vi.useRealTimers();
 });
 
@@ -83,6 +79,7 @@ function renderDialog(tournament: Tournament, props: { canCreateFinal?: boolean;
 const save = async (): Promise<void> => {
   fireEvent.click(screen.getByTestId('pdf-save'));
   await waitFor(() => expect(screen.queryByTestId('pdf-done')).toBeInTheDocument(), { timeout: 20000 });
+  await pdfDownloadSettled();
 };
 const pages = (): string[][] => lastCapture()?.pages ?? [];
 const all = (): string[] => pages().flat();
@@ -160,7 +157,7 @@ describe('@DR-048 Z. 2 Gegenbeispiel: ein schneller Tipp, solange der gespeicher
     expect(screen.getByTestId('pdf-choice-blank')).toHaveAttribute('aria-checked', 'false');
     expect(screen.getByTestId('pdf-choice-schedule')).toHaveAttribute('aria-checked', 'false');
     fireEvent.click(screen.getByTestId('pdf-save'));
-    expect(lastCapture()).toBeUndefined();
+    expect(wasSaved()).toBe(false);
   });
 
   it('ohne Endstand-Karte: solange gelesen wird, ist Speichern gesperrt, „Spielplan ohne Ergebnisse“ ist nicht vorgewählt', async () => {
