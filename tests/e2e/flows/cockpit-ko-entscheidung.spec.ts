@@ -49,9 +49,10 @@ async function bild(page: import('@playwright/test').Page, name: string): Promis
 }
 
 /** Halbfinale 1 anpfeifen, je ein Tor, von Hand abpfeifen: 1:1 → das Strafstoßschießen beginnt. */
-async function bisStrafstoss(page: import('@playwright/test').Page): Promise<void> {
+async function bisStrafstoss(page: import('@playwright/test').Page, groesse?: { width: number; height: number }): Promise<void> {
   const breite = Number(process.env.KO_ENTSCHEIDUNG_BREITE ?? 0); // nur für die Bildseite: 390 (Handy) bzw. 1440 (Laptop)
-  if (breite > 0) { await page.setViewportSize({ width: breite, height: breite < 768 ? 844 : 900 }); }
+  if (groesse) { await page.setViewportSize(groesse); }
+  else if (breite > 0) { await page.setViewportSize({ width: breite, height: breite < 768 ? 844 : 900 }); }
   await page.goto(`/#/tournament/${ID}/live`);
   await page.getByTestId('match-start-button').click({ timeout: 15000 });
   await expect(page.getByTestId('match-pause-button')).toBeVisible();
@@ -124,4 +125,39 @@ test.describe('Cockpit: K.-o.-Entscheidung im Strafstoßschießen (C-KO-ENTSCHEI
     await bild(page, 'nachher-4-spielplan');
     await testInfo.attach('spielplan-nach-strafstoss', { body: await page.screenshot(), contentType: 'image/png' });
   });
+
+  // VISUAL-DESIGN § 6 (hart) und @SL-061: die Haupttaste „Treffer“ liegt ohne Scrollen im Bild und nicht unter der Fußleiste
+  for (const groesse of [{ width: 1280, height: 720 }, { width: 390, height: 844 }, { width: 360, height: 640 }]) {
+    test(`@SL-103 @SL-061 Strafstoßschießen ${groesse.width}×${groesse.height}: „Treffer“ ist nach 2 Schüssen und in der Sudden-Death-Runde ohne Scrollen erreichbar`, async ({ page }) => {
+      await bisStrafstoss(page, groesse);
+      const dialog = page.getByTestId('penalty-shootout-dialog');
+      await expect(dialog).toBeVisible({ timeout: 10_000 });
+      const pruefe = async (): Promise<void> => {
+        const taste = await dialog.getByTestId('penalty-shot-scored').boundingBox();
+        const fuss = await dialog.locator('footer').boundingBox();
+        expect(taste, 'Taste „Treffer“ da').not.toBeNull();
+        expect(fuss, 'Fußleiste da').not.toBeNull();
+        expect(taste!.y + taste!.height, 'Unterkante im Fenster').toBeLessThanOrEqual(groesse.height);
+        expect(taste!.y + taste!.height, 'endet an der Oberkante der Fußleiste').toBeLessThanOrEqual(fuss!.y + 1);
+        expect(taste!.y, 'Oberkante im Fenster').toBeGreaterThanOrEqual(0);
+      };
+      await pruefe(); // 0:0
+      // alle treffen: 3 Schützen je Team → nach 6 Schüssen 3:3, dann Sudden Death
+      const schiesse = async (runde: number): Promise<void> => {
+        await dialog.getByTestId('penalty-shot-scored').click();
+        await expect(dialog.getByTestId(`penalty-shot-${runde}-home`)).toHaveText('⚽');
+        await dialog.getByTestId('penalty-shot-scored').click();
+        await expect(dialog.getByTestId(`penalty-shot-${runde}-away`)).toHaveText('⚽');
+      };
+      await schiesse(1);
+      await pruefe(); // nach 2 Schüssen
+      await bild(page, 'nachher-5-ohne-scrollen');
+      await schiesse(2);
+      await schiesse(3);
+      await pruefe(); // 3:3, Sudden Death Runde 4 beginnt
+      await schiesse(4);
+      await pruefe(); // nach einer Sudden-Death-Runde (Runde 5)
+      await bild(page, 'nachher-6-sudden-death');
+    });
+  }
 });

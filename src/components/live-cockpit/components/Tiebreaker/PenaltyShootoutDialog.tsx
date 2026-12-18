@@ -12,7 +12,7 @@
  */
 
 import { useState, useMemo, useCallback } from 'react';
-import { Trans, useTranslation } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
 import { cssVars } from '../../../../design-tokens';
 import { DialogSurface } from '../../../ui/molecules/DialogSurface';
 import { useIsMobile } from '../../../../hooks/useIsMobile';
@@ -20,7 +20,7 @@ import moduleStyles from '../../LiveCockpit.module.css';
 import { calculateScore, isShootoutDecided, getNextTeam, getCurrentRound, type PenaltyShot } from './penaltyShootoutLogic';
 import { dialogStile } from './penaltyShootoutDialogStyles';
 import { PenaltyShotLog } from './PenaltyShotLog';
-import { PenaltyShooterNumber } from './PenaltyShooterNumber';
+import { PenaltyShotPanel } from './PenaltyShotPanel';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -121,7 +121,7 @@ export const PenaltyShootoutDialog: React.FC<PenaltyShootoutDialogProps> = ({
   // Styles
   // ---------------------------------------------------------------------------
 
-  const { headerStyle, titleStyle, contentStyle, teamsRowStyle, teamNameStyle, scoreDisplayStyle, scoreStyle, separatorStyle, roundsContainerStyle, roundRowStyle, roundLabelStyle, shotResultStyle, promptStyle, actionsStyle, actionButtonStyle, footerStyle, footerButtonStyle } = dialogStile(isMobile);
+  const { headerStyle, titleStyle, contentStyle, teamsRowStyle, teamNameStyle, scoreDisplayStyle, scoreStyle, separatorStyle, roundsContainerStyle, roundRowStyle, roundLabelStyle, shotResultStyle, footerStyle, footerButtonStyle } = dialogStile(isMobile);
 
   // ---------------------------------------------------------------------------
   // Render helpers
@@ -200,46 +200,13 @@ export const PenaltyShootoutDialog: React.FC<PenaltyShootoutDialogProps> = ({
         </div>
 
         {eintraege && eintraege.length > 0 && <PenaltyShotLog eintraege={eintraege} testId="penalty-log" />}
-
-        {/* Current Turn Prompt or Decision */}
-        {isDecided ? (
-          <div style={{ ...promptStyle, background: cssVars.colors.primaryLight, color: cssVars.colors.primary }}>
-            ✓ {tCockpit('strafstoss.gewinnt', { team: homeScore > awayScore ? homeTeamName : awayTeamName, term: penaltyShootoutTerm })}
-          </div>
-        ) : (
-          <>
-            <div style={promptStyle}>
-              <Trans ns="cockpit" i18nKey="strafstoss.schiesst" values={{ runde: currentRound, team: nextTeamName }} components={{ strong: <strong /> }} />
-            </div>
-
-            <PenaltyShooterNumber value={nummer} onChange={setNummer} />
-
-            {/* Shot Buttons */}
-            <div style={actionsStyle}>
-              <button
-                style={actionButtonStyle('goal')}
-                onClick={() => handleShot(true)}
-                disabled={busy}
-                type="button"
-                data-testid="penalty-shot-scored"
-              >
-                <span>⚽</span>
-                <span>{tCockpit('strafstoss.tor')}</span>
-              </button>
-              <button
-                style={actionButtonStyle('miss')}
-                onClick={() => handleShot(false)}
-                disabled={busy}
-                type="button"
-                data-testid="penalty-shot-missed"
-              >
-                <span>✖</span>
-                <span>{tCockpit('strafstoss.daneben')}</span>
-              </button>
-            </div>
-          </>
-        )}
       </main>
+
+      {/* Ansage, Schützennummer und TOR/DANEBEN: nicht scrollend über der Fußleiste (Haupttaste ohne Scrollen, VISUAL-DESIGN § 6) */}
+      <PenaltyShotPanel
+        entschieden={isDecided} siegerText={tCockpit('strafstoss.gewinnt', { team: homeScore > awayScore ? homeTeamName : awayTeamName, term: penaltyShootoutTerm })}
+        runde={currentRound} team={nextTeamName} nummer={nummer} onNummer={setNummer} busy={busy} onShot={handleShot}
+      />
 
       {/* Footer */}
       <footer style={footerStyle}>
