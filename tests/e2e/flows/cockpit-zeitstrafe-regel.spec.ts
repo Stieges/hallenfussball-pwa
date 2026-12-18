@@ -74,6 +74,6 @@ test.describe('Spielregeln aus den Einstellungen (@W2A-016, @W2A-029, @W2A-012)'
     const schuetzen = page.getByTestId('settings-penalty-shooters');
     await expect(schuetzen).toHaveValue('5', { timeout: 15000 });
     await schuetzen.scrollIntoViewIfNeeded();
-    await bild(page, `einstellungen-schuetzen-3-${testInfo.project.name}`);
+    await bild(page, `einstellungen-schuetzen-5-${testInfo.project.name}`);
   });
 });

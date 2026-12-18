@@ -116,7 +116,7 @@ SB_FILE=""
 A21AS_MIGRATION="20261113_003_tournament_lifecycle.sql"
 A21AS_FILE=""
 R8_FILE=""  # R8 (20261118_001): fasst matches_bump_change_revision neu -- nach jedem erneuten 20261028_005 wieder einspielen
-# M1 (20261118_002): juengste Fassung von server_rules (Schuetzen 1-5/Vorgabe 3, Zeitstrafe aus der Einstellung, Regel-Fixtures
+# M1 (20261118_002): Fassung von server_rules (Schuetzen 1-5/Vorgabe 3, seit 20261218_001 Vorgabe 5, Zeitstrafe aus der Einstellung, Regel-Fixtures
 # 35-41) -- jedes erneute Einspielen von ZA3_FILE (20261028_001) stellte 120 s/5 Schuetzen wieder her, deshalb ans Ende jeder
 # Kette. Pflicht wie A-34.
 M1_MIGRATION="20261118_002_spielregeln_zeitstrafe_schuetzen.sql"

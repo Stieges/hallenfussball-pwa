@@ -202,7 +202,7 @@ describe('@W2A-012 Schützen vorbelegt 5 – Client und SQL gleich', () => {
   it('@W2A-012 SQL: die jüngste Migration, die match_engine.server_rules fasst, nimmt ohne Angabe 5 Schützen', () => {
     const ordner = join(process.cwd(), 'supabase', 'migrations');
     const juengste = readdirSync(ordner).filter((n) => n.endsWith('.sql')).sort()
-      .filter((n) => readFileSync(join(ordner, n), 'utf8').includes('CREATE OR REPLACE FUNCTION match_engine.server_rules')).pop();
+      .filter((n) => /^CREATE OR REPLACE FUNCTION match_engine\.server_rules/m.test(readFileSync(join(ordner, n), 'utf8'))).pop();
     expect(juengste).toBeDefined();
     const sql = readFileSync(join(ordner, juengste ?? ''), 'utf8');
     expect(sql).toMatch(/'shootersPerTeam', least\(5, greatest\(1, floor\(coalesce\(match_engine\.cfg_num\(v_settings -> 'penaltyShootersPerTeam'\), 5\)\)\)\)::bigint/);
