@@ -227,6 +227,7 @@ describe('@SL-104 [App] Steht der Sieger fest, endet das Strafstoßschießen von
   it('@SL-104 Gegenbeispiel: der eigene Schuss wurde abgelehnt – ein Sieger durch ein anderes Gerät löst kein Ende aus', async () => {
     const { props, zeigeNachher } = zeigeWechsel(async () => null);
     await userEvent.click(screen.getByTestId('penalty-shot-scored'));
+    await waitFor(() => { expect(screen.getByTestId('penalty-shot-scored')).toBeEnabled(); });
     zeigeNachher();
     expect(props.onRecordPenaltyResult).not.toHaveBeenCalled();
   });
@@ -237,10 +238,11 @@ describe('@SL-104 [App] Steht der Sieger fest, endet das Strafstoßschießen von
     expect(screen.getByTestId('penalty-finish')).toBeInTheDocument();
   });
 
-  it('@SL-104 Gegenbeispiel: dieses Gerät hat nie geschossen, ein anderes entscheidet – kein Ende von diesem Gerät', () => {
+  it('@SL-104 Gegenbeispiel: dieses Gerät hat nie geschossen, ein anderes entscheidet – kein Ende von diesem Gerät', async () => {
     aktuelleView = vorher;
     const props = makeProps(makeLiveMatch({ status: 'PAUSED', homeScore: 1, awayScore: 1 }), { onRecordPenaltyShot: vi.fn(), onRecordPenaltyResult: vi.fn() });
     const { rerender } = render(<LiveCockpit {...props} />);
+    await waitFor(() => { expect(screen.getByTestId('penalty-shot-scored')).toBeEnabled(); });
     aktuelleView = nachher;
     rerender(<LiveCockpit {...props} />);
     expect(props.onRecordPenaltyResult).not.toHaveBeenCalled();

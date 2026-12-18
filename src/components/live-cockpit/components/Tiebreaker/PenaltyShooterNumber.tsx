@@ -4,9 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { cssVars } from '../../../../design-tokens';
 
 const zeileStil: CSSProperties = { display: 'flex', alignItems: 'center', gap: cssVars.spacing.md, width: '100%', justifyContent: 'center' };
-const feldStil: CSSProperties = {
+const inputStil: CSSProperties = {
   width: `calc(${cssVars.touchTargets.primary} * 2)`, minHeight: cssVars.touchTargets.minimum, fontSize: cssVars.fontSizes.lg, textAlign: 'center',
-  color: cssVars.colors.textPrimary, background: cssVars.colors.surfaceLight, border: `1px solid ${cssVars.colors.border}`, borderRadius: cssVars.borderRadius.md,
+  color: cssVars.colors.textPrimary, background: cssVars.colors.surfaceLight, border: `${cssVars.borderWidth.thin} solid ${cssVars.colors.borderControl}`, borderRadius: cssVars.borderRadius.md,
 };
 
 export function PenaltyShooterNumber({ value, onChange }: { value: string; onChange: (wert: string) => void }): ReactElement {
@@ -15,7 +15,7 @@ export function PenaltyShooterNumber({ value, onChange }: { value: string; onCha
     <label style={zeileStil}>
       <span>{t('strafstoss.nummer')}</span>
       <input
-        type="text" inputMode="numeric" maxLength={3} value={value} style={feldStil}
+        type="text" inputMode="numeric" maxLength={3} value={value} style={inputStil}
         placeholder={t('strafstoss.nummerOptional')} data-testid="penalty-shooter-number"
         onChange={(e) => { onChange(e.target.value.replace(/\D/g, '')); }}
       />

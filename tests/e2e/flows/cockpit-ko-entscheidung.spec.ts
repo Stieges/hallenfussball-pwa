@@ -45,7 +45,7 @@ function turnier(): Record<string, unknown> {
 /** Bilder für die Bildseite nur, wenn KO_ENTSCHEIDUNG_BILDER gesetzt ist (Muster wie B10A_BILDER). */
 async function bild(page: import('@playwright/test').Page, name: string): Promise<void> {
   const ordner = process.env.KO_ENTSCHEIDUNG_BILDER;
-  if (ordner) { await page.screenshot({ path: `${ordner}/${name}-${page.viewportSize()?.width ?? 0}.png` }); }
+  if (ordner) { await page.screenshot({ path: `${ordner}/${name}-${page.viewportSize()?.width ?? 0}.png`, animations: 'disabled' }); } // ohne Einblend-Animation des Dialogs
 }
 
 /** Halbfinale 1 anpfeifen, je ein Tor, von Hand abpfeifen: 1:1 → das Strafstoßschießen beginnt. */
