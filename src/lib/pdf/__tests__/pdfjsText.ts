@@ -3,6 +3,7 @@
  * Gleiche Form wie der Mitschnitt (`CapturedDoc`, Seiten als Textstücke), damit beide gegeneinander
  * abgeglichen werden können. Der Mitschnitt bleibt die Grundlage der Struktur-Tests (a0).
  */
+import { fileURLToPath } from 'node:url';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { CapturedDoc } from './pdfCapture';
 
@@ -32,4 +33,22 @@ export function pdfLanguage(bytes: Uint8Array): string | undefined {
 /** Leerraum weg: Zeilenumbrüche in Zellen zählen nicht als Textbruch. */
 export function squash(text: string): string {
   return text.replace(/\s+/g, '');
+}
+
+/** Standardschriften von pdfjs (nur für PDFs ohne eingebettete Schrift nötig, z. B. das Mini-PDF der Prüfer-Selbsttests). */
+const STANDARD_FONTS = fileURLToPath(new URL('../../../../node_modules/pdfjs-dist/standard_fonts/', import.meta.url));
+
+/**
+ * Lesetext je Seite, wie ein Programm ihn aus der Datei zieht (pdfjs `getTextContent`): Stücke in Seitenstrom-Reihenfolge,
+ * Zeilenende als Leerraum, alles Leere zu einem Leerzeichen zusammengezogen. Klebt eine Bibliothek zwei einzeln gesetzte Wörter
+ * ohne Zwischenraum zusammen, steht dort „FCNord“ statt „FC Nord“.
+ */
+export async function leseTexte(bytes: Uint8Array): Promise<string[]> {
+  const doc = await pdfjs.getDocument({ data: bytes.slice(), useSystemFonts: false, standardFontDataUrl: STANDARD_FONTS }).promise;
+  const seiten: string[] = [];
+  for (let n = 1; n <= doc.numPages; n++) {
+    const items = (await (await doc.getPage(n)).getTextContent()).items;
+    seiten.push(items.map(i => ('str' in i ? i.str + (i.hasEOL ? ' ' : '') : '')).join('').replace(/\s+/g, ' ').trim());
+  }
+  return seiten;
 }

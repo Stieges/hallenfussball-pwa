@@ -2,77 +2,101 @@
  * Verhaltenstests vor dem Wechsel der PDF-Bibliothek (Plan PDFKit-Umstieg, Task 1, @DR-064: Gleichstand aller Szenarien).
  * Jede Erwartung stammt aus dem Szenario, nicht aus dem Verhalten von jsPDF; gelesen wird das fertige PDF über pdfjs.
  * Sie halten Eigenheiten fest, die heute nur zufällig stimmen und mit einer anderen Bibliothek kippen könnten:
- *  - @DR-033: kein Teamname wird gekürzt, der Zeilenabstand mehrzeiliger Namen bleibt ≥ 1,15 der Schriftgröße;
- *  - @DR-039: Wörter stehen im Text-Auszug mit Zwischenraum (ein Vorlese-Programm liest „FC Nord“, nicht „FCNord“);
- *  - @DR-058 / @DR-039: je Seite Kopf zuerst, Inhalt, Fußzeile zuletzt (Reihenfolge im Seitenstrom).
+ *  - @DR-033: kein Teamname wird gekürzt (auch nicht stumm, wie PDFKit überlaufende Zeilen weglässt) und der Zeilenabstand
+ *    mehrzeiliger Namen bleibt ≥ 1,15 der Schriftgröße;
+ *  - @DR-039: Wörter stehen im Lesetext mit Zwischenraum; Spiel für Spiel Nummer, Uhrzeit, Heim, Gast, Schiedsrichter;
+ *  - @DR-058 / @DR-039: je Seite Kopf zuerst, Fußzeile zuletzt.
+ * Grenze: Die Lesereihenfolge (@DR-058) ist hier nur über den Seitenstrom und den Lesetext geprüft; den Strukturbaum prüft Task 13.
  * „Keine Uhrzeit bricht um“ (@DR-001) steht schon in `schedulePdf.uhrzeitEineZeile.test.ts`.
  */
-import { fileURLToPath } from 'node:url';
-import { jsPDF } from 'jspdf';
-import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, it } from 'vitest';
-import { fallBLang, FALL_A, FALL_B } from './fixtures/handzettelFaelle';
+import { pageGeometry } from '../layout';
+import { fallBLang, FALL_A, FALL_B, FALL_B_SR, type HandzettelFall } from './fixtures/handzettelFaelle';
 import { handzettelPdf } from './handzettelPdf';
 import { dreissigSchedule, layoutOf } from './pdfFixtureLayout';
-import { squash } from './pdfjsText';
-import type { LayoutPage } from './pdfjsLayout';
+import type { LayoutPage, LayoutText } from './pdfjsLayout';
+import { leseTexte, squash } from './pdfjsText';
 
 const MM_PER_PT = 25.4 / 72;
-/** Standardschriften von pdfjs (nur für das Mini-PDF des Gegenbeispiels nötig). */
-const STANDARD_FONTS = fileURLToPath(new URL('../../../../node_modules/pdfjs-dist/standard_fonts/', import.meta.url));
+const TOL = 0.05;
 /** @DR-033: Zeilenabstand mehrzeiliger Namen nie unter dem 1,15-Fachen der Schriftgröße (Wert aus dem Szenario). */
 const MIN_ZEILENABSTAND = 1.15;
-const TOL = 0.05;
+
+/** Die Lesetexte der Spielzeilen: je Spiel der Abschnitt ab „ Nr Uhrzeit “ bis zum Beginn des nächsten Spiels. */
+function spielzeilen(lesetext: string, fall: HandzettelFall): Array<{ spiel: HandzettelFall['spiele'][number]; zeile: string }> {
+  const anker = (nr: number, zeit: string): string => ` ${nr} ${zeit} `;
+  let cursor = 0;
+  const starts = fall.spiele.map(spiel => {
+    const index = lesetext.indexOf(anker(spiel.nr, spiel.zeit), cursor);
+    expect(index, `Spiel ${spiel.nr} ${spiel.zeit} steht im Lesetext (in Spielreihenfolge)`).toBeGreaterThanOrEqual(0);
+    cursor = index + 1;
+    return index;
+  });
+  return fall.spiele.map((spiel, i) => ({ spiel, zeile: lesetext.slice(starts[i], starts[i + 1] ?? starts[i] + 200) }));
+}
 
 describe('@DR-033 Teamnamen werden nie gekürzt und stehen mit Zeilenabstand ≥ 1,15', () => {
-  it.each([1, 2] as const)('%i lange(r) Name(n): jeder Name steht vollständig im PDF, nirgends „…“', async (anzahl) => {
-    const fall = fallBLang(anzahl);
-    const { pages } = await handzettelPdf(fall);
-    const alles = pages.flatMap(p => p.texts.map(t => t.str));
-    const text = squash(alles.join(''));
+  it.each([
+    ['ein langer Name', fallBLang(1)],
+    ['zwei lange Namen', fallBLang(2)],
+    ['Mockup b', FALL_B],
+  ] as const)('%s: in jeder Spielzeile stehen Heim und Gast vollständig, nirgends „…“', async (_name, fall) => {
+    const { bytes, pages } = await handzettelPdf(fall);
+    const lesetext = ` ${(await leseTexte(bytes)).join(' ')}`;
 
-    expect(alles.some(s => s.includes('…'))).toBe(false);
-    for (const team of fall.teams) {
-      const vorkommen = fall.spiele.filter(s => s.heim === team.name || s.gast === team.name).length;
-      expect(vorkommen, `${team.name} spielt mindestens einmal`).toBeGreaterThan(0);
-      expect(text.split(squash(team.name)).length - 1, `${team.name} steht in jedem seiner Gruppenspiele vollständig`).toBeGreaterThanOrEqual(vorkommen);
+    expect(pages.flatMap(p => p.texts.map(t => t.str)).some(s => s.includes('…'))).toBe(false);
+    const zeilen = spielzeilen(lesetext, fall);
+    expect(zeilen.length).toBeGreaterThan(0);
+    for (const { spiel, zeile } of zeilen) {
+      const flach = squash(zeile);
+      const heim = flach.indexOf(squash(spiel.heim));
+      expect(heim, `Spiel ${spiel.nr}: Heim „${spiel.heim}“ vollständig`).toBeGreaterThanOrEqual(0);
+      expect(flach.indexOf(squash(spiel.gast), heim + squash(spiel.heim).length), `Spiel ${spiel.nr}: Gast „${spiel.gast}“ vollständig, nach dem Heimteam`).toBeGreaterThanOrEqual(0);
     }
   });
 
-  it('zwei Zeilen eines langen Namens: Grundlinienabstand mindestens das 1,15-Fache der Schriftgröße (nie 1,05 wie im Mockup)', async () => {
+  it('umgebrochene Namen: der Grundlinienabstand ist mindestens das 1,15-Fache der Schriftgröße, gleich wo der Umbruch fällt', async () => {
     let paare = 0;
     for (const fall of [fallBLang(1), fallBLang(2)]) {
+      const namen = fall.teams.map(t => squash(t.name)).filter(n => n.length > 20);
       const { pages } = await handzettelPdf(fall);
       for (const page of pages) {
-        page.texts.forEach((zweite, i) => {
-          if (!/^(Übersee|Truchtlaching)$/.test(zweite.str.trim())) { return; }
-          const erste = page.texts[i - 1];
-          expect(erste.str.trim(), 'die erste Zeile desselben Namens steht davor').toMatch(/^SG (Grabenstätt\/Chieming|Alztal-Trauntal)\/$/);
-          const abstand = zweite.y - erste.y;
-          const mindest = MIN_ZEILENABSTAND * zweite.size * MM_PER_PT;
-          expect(abstand, `${erste.str} / ${zweite.str}`).toBeGreaterThanOrEqual(mindest - TOL);
-          expect(zweite.size, 'die Schrift wird für den Umbruch nicht kleiner').toBeGreaterThanOrEqual(12);
-          paare++;
-        });
+        const texte = page.texts.filter(t => t.str.trim() !== '');
+        for (let i = 0; i < texte.length; i++) {
+          for (const stuecke of [2, 3]) {
+            const gruppe = texte.slice(i, i + stuecke);
+            if (gruppe.length < stuecke || !namen.includes(squash(gruppe.map(t => t.str).join('')))) { continue; }
+            gruppe.slice(1).forEach((t, k) => {
+              const abstand = t.y - gruppe[k].y;
+              expect(abstand, `${gruppe.map(g => g.str).join(' | ')}`).toBeGreaterThanOrEqual(MIN_ZEILENABSTAND * t.size * MM_PER_PT - TOL);
+              expect(t.size, 'die Schrift wird für den Umbruch nicht kleiner').toBeGreaterThanOrEqual(12);
+              paare++;
+            });
+          }
+        }
       }
     }
     expect(paare).toBeGreaterThan(4);
   });
 });
 
-/**
- * Lesetext einer Seite, wie ein Programm ihn aus der Datei zieht (pdfjs `getTextContent`): Stücke in Seitenstrom-Reihenfolge,
- * Zeilenende als Leerraum, alles Leere zu einem Leerzeichen zusammengezogen. Klebt eine Bibliothek zwei einzeln gesetzte Wörter
- * ohne Zwischenraum zusammen, steht dort „FCNord“ statt „FC Nord“.
- */
-async function leseTexte(bytes: Uint8Array): Promise<string[]> {
-  const doc = await pdfjs.getDocument({ data: bytes.slice(), useSystemFonts: false, standardFontDataUrl: STANDARD_FONTS }).promise;
-  const seiten: string[] = [];
-  for (let n = 1; n <= doc.numPages; n++) {
-    const items = (await (await doc.getPage(n)).getTextContent()).items;
-    seiten.push(items.map(i => ('str' in i ? i.str + (i.hasEOL ? ' ' : '') : '')).join('').replace(/\s+/g, ' ').trim());
-  }
-  return seiten;
+/** Mini-PDF ohne Bibliothek: „FC“ und „Nord“ als zwei einzeln gesetzte Stücke (Helvetica 12 pt, „FC“ = 1333/1000 em) mit der Lücke `luecke` in pt. */
+function miniPdf(luecke: number): Uint8Array {
+  const x2 = 56.7 + (1333 / 1000) * 12 + luecke;
+  const inhalt = `BT /F1 12 Tf 56.7 760 Td (FC) Tj ET\nBT /F1 12 Tf ${x2.toFixed(3)} 760 Td (Nord) Tj ET`;
+  const objekte = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+    `<< /Length ${inhalt.length} >>\nstream\n${inhalt}\nendstream`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+  ];
+  let pdf = '%PDF-1.4\n';
+  const offsets = objekte.map((objekt, i) => { const o = pdf.length; pdf += `${i + 1} 0 obj\n${objekt}\nendobj\n`; return o; });
+  const xref = pdf.length;
+  pdf += `xref\n0 ${objekte.length + 1}\n0000000000 65535 f \n${offsets.map(o => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}`;
+  pdf += `trailer\n<< /Size ${objekte.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  return new TextEncoder().encode(pdf);
 }
 
 describe('@DR-039 Wörter stehen im Lesetext mit Zwischenraum (einzeln gesetzte Stücke kleben nicht)', () => {
@@ -97,62 +121,76 @@ describe('@DR-039 Wörter stehen im Lesetext mit Zwischenraum (einzeln gesetzte 
     expect(seiten.join(' ')).toContain('As of');
   });
 
-  it('Spielzeile: Nummer, Uhrzeit und beide Teams stehen in dieser Reihenfolge als getrennte Wörter (@DR-039 „Spiel für Spiel“)', async () => {
-    const { bytes } = await handzettelPdf(FALL_A);
-    const alle = (await leseTexte(bytes)).join(' ');
-    const spiel = FALL_A.spiele[0];
-    const muster = new RegExp(`(^| )${spiel.nr} ${spiel.zeit} .*${spiel.heim} .*${spiel.gast}`);
+  it.each([
+    ['ohne Schiedsrichter', FALL_A],
+    ['mit langen Namen', fallBLang(2)],
+    ['mit Schiedsrichter', FALL_B_SR],
+  ] as const)('Spiel für Spiel (%s): in jeder Zeile stehen Nummer, Uhrzeit, Heim, Gast und, wenn vorhanden, Schiedsrichter in dieser Reihenfolge', async (_name, fall) => {
+    const { bytes } = await handzettelPdf(fall);
+    const lesetext = ` ${(await leseTexte(bytes)).join(' ')}`;
 
-    expect(alle).toMatch(muster);
+    for (const { spiel, zeile } of spielzeilen(lesetext, fall)) {
+      const flach = squash(zeile);
+      const heim = flach.indexOf(squash(spiel.heim));
+      const gast = flach.indexOf(squash(spiel.gast), heim + squash(spiel.heim).length);
+      expect(heim, `Spiel ${spiel.nr}: Heim`).toBeGreaterThanOrEqual(0);
+      expect(gast, `Spiel ${spiel.nr}: Gast nach Heim`).toBeGreaterThanOrEqual(0);
+      if (spiel.sr !== undefined) {
+        const rest = zeile.slice(zeile.indexOf(spiel.gast) + spiel.gast.length);
+        expect(rest, `Spiel ${spiel.nr}: Schiedsrichter ${spiel.sr} nach dem Gast`).toMatch(new RegExp(`(^| )${spiel.sr}( |$)`));
+      }
+    }
   });
 
-  it('Gegenbeispiel (Prüfer greift): lückenlos gesetzte Stücke „FC“ und „Nord“ lesen sich „FCNord“, mit Lücke „FC Nord“', async () => {
-    const mini = (lueckeMm: number): Uint8Array => {
-      const doc = new jsPDF({ unit: 'mm', format: 'a4' });
-      doc.setFontSize(12);
-      doc.text('FC', 20, 30);
-      doc.text('Nord', 20 + doc.getTextWidth('FC') + lueckeMm, 30);
-      return new Uint8Array(doc.output('arraybuffer'));
-    };
-
-    expect((await leseTexte(mini(0)))[0]).toBe('FCNord');
-    expect((await leseTexte(mini(2)))[0]).toBe('FC Nord');
+  it('Gegenbeispiel (Prüfer greift, ohne Bibliothek): lückenlos gesetzte Stücke „FC“ und „Nord“ lesen sich „FCNord“, mit Lücke „FC Nord“', async () => {
+    expect((await leseTexte(miniPdf(0)))[0]).toBe('FCNord');
+    expect((await leseTexte(miniPdf((2 / 25.4) * 72)))[0]).toBe('FC Nord');
   });
 });
 
-/** Fußbereich einer Seite: alles unterhalb der untersten langen waagerechten Linie (Fußlinie). */
-function fussStart(page: LayoutPage): number {
-  const lange = page.lines.filter(l => Math.abs(l.y1 - l.y2) < TOL && Math.abs(l.x2 - l.x1) > 150);
-  return Math.max(...lange.map(l => l.y1));
+/**
+ * Fußbereich einer Seite aus den Maßen der Druck-Tokens (`pageGeometry`), nicht aus der Zeichnung: die oberste Fußzeile ist die
+ * Adresse der Zuschauer-Seite; ihre Grundlinie muss zwischen der Fußlinie der höchsten (4 Zeilen) und der niedrigsten Fußzeile liegen.
+ */
+function fussbereich(page: LayoutPage, hoch: boolean): { start: number; inhalt: LayoutText[]; fuss: LayoutText[] } {
+  const geo1 = pageGeometry('a4', hoch ? 'portrait' : 'landscape', 1, 1);
+  const geo4 = pageGeometry('a4', hoch ? 'portrait' : 'landscape', 1, 4);
+  const adresse = page.texts.find(t => t.str.startsWith('Live-Ergebnisse und aktuelle Zeiten:') && t.y > geo4.footRuleY);
+  expect(adresse, 'Fußzeile (Adresse) liegt im Fußbereich laut Druck-Tokens').toBeDefined();
+  expect(adresse!.y).toBeLessThanOrEqual(geo1.footerY + TOL);
+  const start = adresse!.y - 1;
+  // Die Fußlinie steht über dem Fuß: als Linie oder als dünne Fläche, je nach Bibliothek
+  const linie = page.lines.some(l => Math.abs(l.y1 - l.y2) < TOL && Math.abs(l.x2 - l.x1) > 150 && l.y1 > geo4.footRuleY - TOL && l.y1 < start)
+    || page.rects.some(r => r.h < 1 && r.w > 150 && r.y > geo4.footRuleY - TOL && r.y < start);
+  expect(linie, 'Fußlinie gezeichnet').toBe(true);
+  return { start, inhalt: page.texts.filter(t => t.y <= start), fuss: page.texts.filter(t => t.y > start) };
 }
 
-describe('@DR-058 @DR-039 je Seite: Kopf zuerst, Inhalt, Fußzeile zuletzt', () => {
+function pruefeReihenfolge(pages: LayoutPage[]): void {
+  pages.forEach((page, n) => {
+    const { start, inhalt, fuss } = fussbereich(page, true);
+    const ersteFuss = page.texts.findIndex(t => t.y > start);
+
+    expect(inhalt.length, `Seite ${n + 1}: Inhalt vorhanden`).toBeGreaterThan(0);
+    expect(fuss.length, `Seite ${n + 1}: Fußzeile vorhanden`).toBeGreaterThan(0);
+    expect(ersteFuss, `Seite ${n + 1}: Fußzeile beginnt nach dem letzten Inhalt`).toBe(inhalt.length);
+    expect(page.texts[page.texts.length - 1].str, `Seite ${n + 1}: „Seite x von y“ ist das Letzte`).toMatch(/^Seite \d+ von \d+$/);
+    expect(page.texts[0].y, `Seite ${n + 1}: das Erste im Strom ist das Oberste (Kopf)`).toBeLessThanOrEqual(Math.min(...inhalt.map(t => t.y)) + 1);
+  });
+}
+
+describe('@DR-058 @DR-039 je Seite: Kopf zuerst, Inhalt, Fußzeile zuletzt (im Seitenstrom; Strukturbaum: Task 13)', () => {
   it('Spielplan über mehrere Seiten: auf jeder Seite stehen die Fußzeilen-Stücke am Ende des Seitenstroms, der Kopf am Anfang', async () => {
     const { pages } = await layoutOf({}, dreissigSchedule());
 
     expect(pages.length).toBeGreaterThanOrEqual(3);
-    pages.forEach((page, n) => {
-      const grenze = fussStart(page);
-      const index = page.texts.map((t, i) => (t.y > grenze ? i : -1)).filter(i => i >= 0);
-      const inhalt = page.texts.filter(t => t.y <= grenze);
-
-      expect(index.length, `Seite ${n + 1}: Fußzeile vorhanden`).toBeGreaterThan(0);
-      expect(Math.min(...index), `Seite ${n + 1}: Fußzeile beginnt nach dem letzten Inhalt`).toBe(page.texts.length - index.length);
-      expect(page.texts[page.texts.length - 1].str, `Seite ${n + 1}: „Seite x von y“ ist das Letzte`).toMatch(/^Seite \d+ von \d+$/);
-      expect(page.texts[0].y, `Seite ${n + 1}: das Erste im Strom ist das Oberste (Kopf)`).toBeLessThanOrEqual(Math.min(...inhalt.map(t => t.y)) + 1);
-    });
+    pruefeReihenfolge(pages);
   });
 
   it('Handzettel mit Finalrunde: dieselbe Ordnung je Seite, auch auf den Folgeseiten', async () => {
     const { pages } = await handzettelPdf(FALL_B);
 
     expect(pages.length).toBeGreaterThanOrEqual(2);
-    pages.forEach((page, n) => {
-      const grenze = fussStart(page);
-      const ersteFuss = page.texts.findIndex(t => t.y > grenze);
-      expect(ersteFuss, `Seite ${n + 1}: Fußzeile vorhanden`).toBeGreaterThan(0);
-      expect(page.texts.slice(ersteFuss).every(t => t.y > grenze), `Seite ${n + 1}: nach der Fußzeile kommt kein Inhalt mehr`).toBe(true);
-      expect(page.texts[0].y, `Seite ${n + 1}: Kopf zuerst`).toBeLessThanOrEqual(Math.min(...page.texts.slice(0, ersteFuss).map(t => t.y)) + 1);
-    });
+    pruefeReihenfolge(pages);
   });
 });
