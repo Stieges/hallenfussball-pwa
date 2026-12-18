@@ -25,6 +25,8 @@ function turnier(): Record<string, unknown> {
     numberOfFields: 1, numberOfTeams: 3, numberOfGroups: 1, groupSystem: 'groupsAndFinals',
     groupPhaseGameDuration: 10, groupPhaseBreakDuration: 2, gameDuration: 10, breakDuration: 2, gamePeriods: 2, halftimeBreak: 1,
     placementLogic: ['points', 'goalDifference', 'goalsFor'], finals: { enabled: true }, finalsConfig: { preset: 'top-4', tiebreaker: 'shootout' },
+    // @W2A-012: Vorgabe ist seit 18.12. 5; dieser Ablauf (Sieger nach 2:2 Schüssen, Sudden Death nach 3:3) ist mit ausdrücklich 3 Schützen aufgebaut
+    matchCockpitSettings: { penaltyShootersPerTeam: 3 },
     isKidsTournament: false, hideScoresForPublic: false, hideRankingsForPublic: false, resultMode: 'goals', pointSystem: { win: 3, draw: 1, loss: 0 },
     title: 'KO-Entscheidung-Cup', ageClass: 'U12', date, timeSlot: '10:00 - 14:00', startDate: date, startTime: '10:00', location: { name: 'Halle Nord' },
     teams: [{ id: NORD, name: 'FC Nord' }, { id: SUED, name: 'SC Ost' }, { id: WEST, name: 'TSV West' }],
@@ -102,7 +104,7 @@ test.describe('Cockpit: K.-o.-Entscheidung im Strafstoßschießen (C-KO-ENTSCHEI
     // Reload hält den Stand (die Schüsse stehen in der Engine, nicht nur im Dialog)
     await neuLaden(page);
     await expect(page.getByTestId('penalty-shootout-dialog').getByTestId('penalty-score-home')).toHaveText('1', { timeout: 10_000 });
-    // @SL-104: drei Schützen je Team (Vorgabe): Nord trifft, Ost daneben → nach 2:2 Schüssen steht es 2:0, Ost kann mit dem letzten Schuss nicht mehr aufholen
+    // @SL-104: drei Schützen je Team (eingestellt): Nord trifft, Ost daneben → nach 2:2 Schüssen steht es 2:0, Ost kann mit dem letzten Schuss nicht mehr aufholen
     const d2 = page.getByTestId('penalty-shootout-dialog');
     await expect(d2.getByTestId('penalty-shot-1-away')).toHaveAttribute('data-state', 'missed');
     await d2.getByTestId('penalty-shot-scored').click(); // Nord
