@@ -15,6 +15,7 @@ const SZENEN = [
   { id: 'offen', sichtbar: 'offene-punkte-ansicht', text: /Turnier abschließen ist gesperrt, solange Punkte offen sind/ },
   { id: 'offen-folgen', sichtbar: 'offene-punkte-ansicht', text: /Folgen von Korrekturen/ },
   { id: 'zwei-eintraege', sichtbar: 'offene-punkte-ansicht', text: /Einträge klären/ },
+  { id: 'zwei-eintraege-aufgeklappt', sichtbar: 'offene-punkte-ansicht', text: /Einträge klären/ },
   { id: 'kopf-zwei-eintraege', sichtbar: 'offene-punkte-knopf', text: /Offene Punkte\s*4/ },
   { id: 'leer-cockpit', sichtbar: 'cockpit-slim-header', text: /Hallencup Nord/ },
   { id: 'leer-kopf', sichtbar: 'offene-punkte-knopf', text: /Offene Punkte/ },
@@ -65,6 +66,24 @@ test.describe('@TM-110 @FU-131 @FU-132 Offene Punkte (Prüfstand)', () => {
             }
             await page.waitForTimeout(300); // die Adresse ändert sich nach dem Sprung, die Ansicht rollt danach noch einmal
             await rolle.evaluate((el) => { el.scrollTop = 0; });
+          }
+          if (szene.id === 'zwei-eintraege-aufgeklappt') {
+            await page.locator('[data-testid$="-aufklappen"]').click();
+            await expect(page.locator('[data-testid$="-uebernehmen"]').first()).toBeVisible();
+          }
+          if (szene.id.startsWith('zwei-eintraege')) {
+            // H5: der Aufklapper hat eine eigene Zeile; die Entscheidungstasten stehen gleich breit und bündig (nebeneinander oder in voller Breite untereinander), nichts bricht einzeln um
+            for (const tasten of await page.locator('[data-testid$="-tasten"]:not([data-testid$="-vorschau-tasten"])').all()) {
+              const boxen = await tasten.locator('button').evaluateAll((bs) => bs.map((b) => { const r = b.getBoundingClientRect(); return { l: Math.round(r.left), t: Math.round(r.top), w: Math.round(r.width) }; }));
+              expect(boxen.length).toBeGreaterThanOrEqual(2);
+              expect(new Set(boxen.map((b) => b.w)).size, `gleich breit ${JSON.stringify(boxen)}`).toBe(1);
+              const nebeneinander = new Set(boxen.map((b) => b.t)).size === 1;
+              const untereinander = new Set(boxen.map((b) => b.l)).size === 1;
+              expect(nebeneinander || untereinander, `Reihe oder Spalte, kein Umbruch einzelner Tasten ${JSON.stringify(boxen)}`).toBe(true);
+            }
+            const aufklapper = await page.locator('[data-testid$="-aufklappen"]').first().boundingBox();
+            const ersteTaste = await page.locator('[data-testid$="-tasten"] button').first().boundingBox();
+            expect((aufklapper?.y ?? 0) + (aufklapper?.height ?? 0), 'Aufklapper steht in eigener Zeile über den Tasten').toBeLessThanOrEqual(ersteTaste?.y ?? 0);
           }
           if (szene.id === 'zwei-eintraege') {
             // H3: gezählt wird nach EINTRÄGEN, nicht nach Fällen: ein Fall mit zwei Einträgen + ein Fall + 1 Folge = Knopf 4, Abschnitt 3, zwei Karten

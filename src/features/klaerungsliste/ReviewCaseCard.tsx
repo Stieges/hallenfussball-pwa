@@ -13,7 +13,7 @@ import { useMemo, useState, type CSSProperties } from 'react';
 import { Button } from '../../components/ui/Button';
 import { DialogActions } from '../../components/ui/molecules/DialogActions';
 import { InlineNotice } from '../../components/ui/molecules/InlineNotice';
-import { cssVars } from '../../design-tokens';
+import { cssVars, dialogWidths } from '../../design-tokens';
 import type { ReviewCase } from '../../core/match/review/reviewCases';
 import type { MatchReview } from '../../core/match/review/matchReviewTypes';
 import { acceptedReviews, decisionsFor, previewDecision, type ReviewDecision, type ReviewPreview } from '../../core/match/review/reviewDecision';
@@ -49,10 +49,14 @@ const card: CSSProperties = {
   flexDirection: 'column',
   gap: cssVars.spacing.sm,
   minWidth: 0,
+  containerType: 'inline-size',
 };
 const title: CSSProperties = { margin: 0, fontSize: cssVars.fontSizes.md, fontWeight: cssVars.fontWeights.semibold, color: cssVars.colors.textPrimary, overflowWrap: 'break-word' };
 const sub: CSSProperties = { margin: 0, fontSize: cssVars.fontSizes.sm, color: cssVars.colors.textSecondary, overflowWrap: 'break-word' };
-const row: CSSProperties = { display: 'flex', flexWrap: 'wrap', gap: cssVars.spacing.sm };
+// Entscheidungstasten: ein Eintrag = zwei gleich breite Tasten nebeneinander; Fall mit mehreren Einträgen (3 Tasten, lange Texte): schmale Karte (Seitenpanel, Handy) = untereinander in voller Breite, breite Karte = nebeneinander, gleich breit (H5, Mockup A)
+const row: CSSProperties = { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: cssVars.spacing.sm };
+const aufklapperZeile: CSSProperties = { display: 'flex' };
+const ZEILEN_CSS = `@container (min-width: ${dialogWidths.md}) { .klaerung-tasten { grid-template-columns: repeat(var(--tasten-anzahl), minmax(0, 1fr)) !important; } }`;
 const list: CSSProperties = { listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: cssVars.spacing.xs };
 const checkRow: CSSProperties = { display: 'flex', alignItems: 'center', gap: cssVars.spacing.sm, minHeight: cssVars.touchTargets.minimum, cursor: 'pointer', minWidth: 0 };
 const checkbox: CSSProperties = { width: cssVars.spacing.lg, height: cssVars.spacing.lg, accentColor: cssVars.colors.primary, flex: 'none', margin: 0 };
@@ -119,6 +123,7 @@ export function ReviewCaseCard({ reviewCase, teamName, regelnOf, matchNumberOf, 
     </ul>
   );
 
+  const tastenAnzahl = 1 + (canAccept && (!multi || open) ? 1 : 0) + (multi && canAccept ? 1 : 0);
   const matchText = matchLine(t, reviewCase.matchNumber, reviewCase.field);
   return (
     <article style={card} data-testid={testBase} aria-label={caseTitle(t, reviewCase)}>
@@ -135,22 +140,27 @@ export function ReviewCaseCard({ reviewCase, teamName, regelnOf, matchNumberOf, 
           />
         </>
       ) : (
-        <div style={row}>
+        <>
           {multi && (
-            <Button variant="ghost" onClick={() => setOpen((v) => !v)} aria-expanded={open} data-testid={`${testBase}-aufklappen`}>
-              {t(open ? 'tournament:klaerung.zuklappen' : 'tournament:klaerung.aufklappen')}
+            <div style={aufklapperZeile}>
+              <Button variant="ghost" onClick={() => setOpen((v) => !v)} aria-expanded={open} data-testid={`${testBase}-aufklappen`}>
+                {t(open ? 'tournament:klaerung.zuklappen' : 'tournament:klaerung.aufklappen')}
+              </Button>
+            </div>
+          )}
+          <div style={{ ...row, ['--tasten-anzahl' as string]: tastenAnzahl, ...(multi ? {} : { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }) }} className={multi ? 'klaerung-tasten' : undefined} data-testid={`${testBase}-tasten`}>
+            {canAccept && (!multi || open) && (
+              <Button variant="secondary" fullWidth disabled={busy} onClick={showPreview} data-testid={`${testBase}-uebernehmen`}>{t('tournament:klaerung.uebernehmen')}</Button>
+            )}
+            {multi && canAccept && (
+              <Button variant="secondary" fullWidth disabled={busy} onClick={() => onDecide(decisionsFor(units, all))} data-testid={`${testBase}-alle-uebernehmen`}>{t('tournament:klaerung.alleUebernehmen')}</Button>
+            )}
+            <Button variant="secondary" fullWidth disabled={busy} onClick={() => onDecide(decisionsFor(units, new Set()))} data-testid={`${testBase}-${multi ? 'alle-verwerfen' : 'verwerfen'}`}>
+              {t(multi ? 'tournament:klaerung.alleVerwerfen' : 'tournament:klaerung.verwerfen')}
             </Button>
-          )}
-          {canAccept && (!multi || open) && (
-            <Button variant="secondary" disabled={busy} onClick={showPreview} data-testid={`${testBase}-uebernehmen`}>{t('tournament:klaerung.uebernehmen')}</Button>
-          )}
-          {multi && canAccept && (
-            <Button variant="secondary" disabled={busy} onClick={() => onDecide(decisionsFor(units, all))} data-testid={`${testBase}-alle-uebernehmen`}>{t('tournament:klaerung.alleUebernehmen')}</Button>
-          )}
-          <Button variant="secondary" disabled={busy} onClick={() => onDecide(decisionsFor(units, new Set()))} data-testid={`${testBase}-${multi ? 'alle-verwerfen' : 'verwerfen'}`}>
-            {t(multi ? 'tournament:klaerung.alleVerwerfen' : 'tournament:klaerung.verwerfen')}
-          </Button>
-        </div>
+          </div>
+          <style>{ZEILEN_CSS}</style>
+        </>
       )}
     </article>
   );

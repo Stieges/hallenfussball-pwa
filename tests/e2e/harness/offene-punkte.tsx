@@ -42,7 +42,7 @@ const alle = [
 ];
 // Szene `zwei-eintraege` (H3): Fall 1 hat zwei Einträge (Tor und Gelbe Karte im selben Spiel) → Knopf 4, Abschnitt „Einträge klären (3)“, zwei Karten
 const zweiterEintrag = review({ eventId: 'fall-12-karte', matchId: 'm12', matchNumber: 12, field: 2, entry: { type: 'YELLOW_CARD', teamId: TEAM.berg, section: 1, clockMs: 170_000, deviceAt: geraetUm(12, 5), payload: { playerNumber: 3 } } });
-const klaeren = { enabled: true, reviews: szene.endsWith('zwei-eintraege') ? [reviews[0], zweiterEintrag, reviews[1]] : reviews, refresh: () => Promise.resolve() };
+const klaeren = { enabled: true, reviews: szene.includes('zwei-eintraege') ? [reviews[0], zweiterEintrag, reviews[1]] : reviews, refresh: () => Promise.resolve() };
 const folgen = {
   enabled: true, online: true, alle, offen: alle.filter((h) => h.resolvedAt === undefined), erledigt: alle.filter((h) => h.resolvedAt !== undefined),
   standVom: null, refresh: () => Promise.resolve(), verwerfe: () => undefined,
@@ -102,7 +102,7 @@ function Cockpit(): ReactNode {
 }
 
 const imCockpit = szene === 'kopf-cockpit' || szene === 'leer-cockpit';
-const offenParam = szene === 'offen' || szene === 'zwei-eintraege' || szene === 'leer-offen' ? '?offen=1' : szene === 'offen-folgen' ? '?offen=1&abschnitt=folgen' : '';
+const offenParam = szene === 'offen' || szene.startsWith('zwei-eintraege') || szene === 'leer-offen' ? '?offen=1' : szene === 'offen-folgen' ? '?offen=1&abschnitt=folgen' : '';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <ThemeProvider>

@@ -427,13 +427,15 @@ describe('Review m2 / m6', () => {
 });
 
 describe('T2-UI: Bedienbarkeit', () => {
-  it('Häkchen-Zeilen sind mindestens 44 px hoch, die Knopfzeile bricht um (360 px ohne Überlauf)', () => {
+  it('Häkchen-Zeilen sind mindestens 44 px hoch, die Tasten stehen in schmaler Karte untereinander in voller Breite (360 px ohne Überlauf), der Aufklapper in eigener Zeile', () => {
     show([review({ eventId: 'a', entry: { teamId: NORD } }), review({ eventId: 'b', entry: { teamId: SUED } })]);
     fireEvent.click(screen.getByTestId('klaerung-fall-a-aufklappen'));
     const zeile = screen.getAllByRole('checkbox')[0].closest('label');
     expect(zeile).toHaveStyle({ minHeight: cssVars.touchTargets.minimum });
     const knopfZeile = screen.getByTestId('klaerung-fall-a-uebernehmen').parentElement;
-    expect(knopfZeile).toHaveStyle({ flexWrap: 'wrap' });
+    expect(knopfZeile).toHaveStyle({ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)' }); // schmal: eine Spalte; ab Kartenbreite md (Container-Abfrage) nebeneinander
+    expect(knopfZeile).toHaveAttribute('data-testid', 'klaerung-fall-a-tasten');
+    expect(screen.getByTestId('klaerung-fall-a-aufklappen').parentElement).not.toBe(knopfZeile); // Aufklapper in eigener Zeile
     expect(screen.getByTestId('klaerung-fall-a')).toHaveStyle({ minWidth: '0' });
     fireEvent.click(screen.getByTestId('klaerung-fall-a-uebernehmen'));
     const speichern = screen.getByTestId('klaerung-fall-a-speichern');
