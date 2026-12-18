@@ -2,6 +2,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import { initRealDeI18n } from '../../../test/realDeI18n';
+import { OEFFNEN_TASTE } from '../model/strafstossTaste';
 import { ShortcutHelp } from '../areas/ShortcutHelp';
 
 vi.unmock('i18next');
@@ -14,6 +15,6 @@ describe('@SL-286 [App] Übersicht der Tastenkürzel', () => {
     const abschnitt = screen.getByTestId('shortcut-help-strafstoss');
     expect(within(abschnitt).getByRole('heading', { name: 'Strafstoßschießen' })).toBeInTheDocument();
     const tasten = within(abschnitt).getAllByRole('term').map((n) => n.textContent);
-    expect(tasten).toEqual(['S', 'T / Enter', 'D', 'Esc', expect.stringMatching(/^(Strg|Cmd)\+Z$/)]);
+    expect(tasten).toEqual([OEFFNEN_TASTE, 'T / Enter', 'D', 'Esc', expect.stringMatching(/^(Strg|Cmd)\+Z$/)]);
   });
 });

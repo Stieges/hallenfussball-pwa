@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { cssVars } from '../../../design-tokens';
 import { Button } from '../../ui/Button';
 import { DialogSurface } from '../../ui/molecules/DialogSurface';
+import { OEFFNEN_TASTE } from '../model/strafstossTaste';
 import { istApple } from '../model/plattform';
 
 export interface ShortcutHelpProps { isOpen: boolean; onClose: () => void }
@@ -58,7 +59,7 @@ export function ShortcutHelp({ isOpen, onClose }: ShortcutHelpProps): ReactEleme
   ];
   const apple = istApple(plattform());
   const strafstoss: Array<[string, string]> = [
-    ['S', t('tasten.strafstoss.oeffnen')],
+    [OEFFNEN_TASTE, t('tasten.strafstoss.oeffnen')],
     [t('tasten.torOderEnter'), t('tasten.strafstoss.tor')],
     ['D', t('tasten.strafstoss.daneben')],
     ['Esc', t('tasten.strafstoss.schliessen')],

@@ -80,8 +80,8 @@ export const PenaltyShootoutDialog: React.FC<PenaltyShootoutDialogProps> = ({
   const currentRound = getCurrentRound(shots);
   const columns = isDecided ? Math.max(rounds, ...(['home', 'away'] as const).map((tm) => shots.filter((s) => s.team === tm).length)) : Math.max(rounds, currentRound);
 
-  const handleShot = (scored: boolean) => {
-    const schuetze = /^\d+$/.test(nummer.trim()) ? Number(nummer.trim()) : undefined;
+  const handleShot = (scored: boolean, ohneNummer = false) => {
+    const schuetze = !ohneNummer && /^\d+$/.test(nummer.trim()) ? Number(nummer.trim()) : undefined;
     if (gesteuerteShots === undefined) { setShots((prev) => [...prev, { round: currentRound, team: nextTeam, scored, ...(schuetze !== undefined ? { shooterNumber: schuetze } : {}) }]); }
     setNummer('');
     onRecordShot(nextTeam, scored, schuetze);
@@ -95,8 +95,8 @@ export const PenaltyShootoutDialog: React.FC<PenaltyShootoutDialogProps> = ({
   const kannKorrigieren = shots.length > 0 && (gesteuerteShots === undefined ? !isDecided : onUndoShot !== undefined);
   const beiTaste = (aktion: StrafstossAktion): void => {
     if (aktion === 'rueckgaengig') { handleUndo(); return; }
-    if (aktion === 'uebernehmen') {
-      if (wartet !== null) { handleShot(wartet); }
+    if (aktion === 'uebernehmen' || aktion === 'ohneNummer') {
+      if (wartet !== null) { handleShot(wartet, aktion === 'ohneNummer'); }
       setWartet(null);
       hauptRef.current?.focus();
       return;

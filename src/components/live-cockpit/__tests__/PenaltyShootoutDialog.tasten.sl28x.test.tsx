@@ -55,7 +55,19 @@ describe('@SL-282 [App] Im Strafstoß-Dialog erfasst Olli einen Schuss per Taste
     expect(onRecordShot).not.toHaveBeenCalled();
     expect(zustand('penalty-shot-1-home')).toBe('current');
     expect(screen.getByTestId('penalty-shooter-number')).toHaveValue('7');
-    expect(screen.getByTestId('penalty-nummer-hinweis')).toBeInTheDocument();
+    expect(screen.getByTestId('penalty-nummer-hinweis')).toHaveTextContent('Nummer tippen');
+  });
+});
+
+describe('@SL-282 [App] Enter auf dem fokussierten „Tor“ löst nur einmal aus (N1)', () => {
+  it('@SL-282 Enter auf „Tor“ ist verhindert: kein nativer Klick, es entsteht kein Schuss vor der Nummer', async () => {
+    const { onRecordShot } = zeige();
+    const tor = screen.getByTestId('penalty-shot-scored');
+    tor.focus();
+    const ereignis = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    tor.dispatchEvent(ereignis);
+    expect(ereignis.defaultPrevented).toBe(true);
+    expect(onRecordShot).not.toHaveBeenCalled();
   });
 });
 
@@ -97,6 +109,31 @@ describe('@SL-281 [App] Esc schließt den Dialog ohne Rückfrage', () => {
   });
 });
 
+describe('@SL-287 [App] Esc bei wartender Nummer verwirft nur die Nummer', () => {
+  it('@SL-287 T, 7, Esc → Treffer für FC Nord ohne Nummer; der Dialog bleibt offen (kein Schließen), SC Ost ist am Schuss', async () => {
+    const { user, onRecordShot, onCancel } = zeige();
+    await user.keyboard('t7{Escape}');
+    expect(onRecordShot).toHaveBeenCalledExactlyOnceWith('home', true, undefined);
+    expect(onCancel).not.toHaveBeenCalled();
+    expect(zustand('penalty-shot-1-home')).toBe('scored');
+    expect(screen.queryByTestId('penalty-shot-1-home-nr')).toBeNull();
+    expect(zustand('penalty-shot-1-away')).toBe('current');
+    expect(screen.getByTestId('penalty-shooter-number')).toHaveValue('');
+  });
+  it('@SL-287 Gegenbeispiel (@SL-281): Esc ohne wartende Nummer schließt den Dialog, es entsteht kein Schuss', async () => {
+    const { user, onRecordShot, onCancel } = zeige();
+    await user.keyboard('{Escape}');
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(onRecordShot).not.toHaveBeenCalled();
+  });
+  it('@SL-287 Gegenbeispiel (Schalter aus): Esc schließt, weil keine Taste eine Nummer erwartet', async () => {
+    const { user, onCancel, onRecordShot } = zeige({ tasten: false });
+    await user.keyboard('t7{Escape}');
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(onRecordShot).not.toHaveBeenCalled();
+  });
+});
+
 describe('@SL-286 [App] Hinweise und Schalter', () => {
   it('@SL-286 mit Maus: „Tor“ trägt T und Enter, „Daneben“ trägt D als Hinweis (aria-keyshortcuts)', () => {
     zeige({ maus: true });
@@ -115,10 +152,23 @@ describe('@SL-286 [App] Hinweise und Schalter', () => {
     expect(screen.queryByTestId('penalty-taste-tor')).toBeNull();
     expect(screen.getByTestId('penalty-shot-scored')).not.toHaveAttribute('aria-keyshortcuts');
     await user.keyboard('d7'); // Enter bliebe auf dem fokussierten Knopf ein gewöhnlicher Knopfdruck (Tastatur-Bedienbarkeit), darum ohne Enter
-    expect(screen.queryByTestId('penalty-nummer-hinweis')).toBeNull();
+    expect(screen.getByTestId('penalty-nummer-hinweis')).toBeEmptyDOMElement();
     expect(screen.getByTestId('penalty-shooter-number')).toHaveValue('');
     expect(onRecordShot).not.toHaveBeenCalled();
     await user.keyboard('{Escape}');
     expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+  it.each([['Enter', '{Enter}'], ['Leertaste', ' ']])('@SL-286 Schalter aus: %s auf der markierten Taste „Tor“ wirkt weiter wie ein Klick (Treffer ohne Nummer)', async (_n, taste) => {
+    const { user, onRecordShot } = zeige({ tasten: false });
+    expect(screen.getByTestId('penalty-shot-scored')).toHaveFocus();
+    await user.keyboard(taste);
+    expect(onRecordShot).toHaveBeenCalledExactlyOnceWith('home', true, undefined);
+  });
+  it('@SL-286 Schalter aus: Enter auf der markierten Taste „Daneben“ wirkt wie ein Klick (Fehlschuss)', async () => {
+    const { user, onRecordShot } = zeige({ tasten: false });
+    await user.tab();
+    expect(screen.getByTestId('penalty-shot-missed')).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(onRecordShot).toHaveBeenCalledExactlyOnceWith('home', false, undefined);
   });
 });

@@ -17,6 +17,7 @@ import { PenaltyShootoutDialog } from '../components/Tiebreaker/PenaltyShootoutD
 import { PenaltyKeyChip } from '../components/Tiebreaker/PenaltyKeyChip';
 import { useFeinerZeiger } from '../hooks/useFeinerZeiger';
 import { useStrafstossOeffnenTaste } from '../hooks/useStrafstossOeffnenTaste';
+import { OEFFNEN_TASTE } from '../model/strafstossTaste';
 import { shotsOf } from './strafstossShots';
 
 export interface StrafstossFlaecheProps {
@@ -76,9 +77,9 @@ export function StrafstossFlaeche({ match, shootout, kannSteuern, onShot, onFini
       <strong>{tSport('events.penaltyShootout')}</strong>
       <span style={standStil}>{tore(match.homeTeam.id)} : {tore(match.awayTeam.id)}</span>
       {kannSteuern && (
-        <Button variant="primary" style={knopfStil} data-testid="penalty-open" onClick={() => { setDialogOffen(true); }} aria-keyshortcuts={tasten ? 'S' : undefined}>
+        <Button variant="primary" style={knopfStil} data-testid="penalty-open" onClick={() => { setDialogOffen(true); }} aria-keyshortcuts={tasten ? OEFFNEN_TASTE : undefined}>
           {shootout?.winner ? t('strafstoss.entschieden') : t('strafstoss.erfassen')}
-          {hinweise && <PenaltyKeyChip taste="S" testId="penalty-taste-oeffnen" aufPrimaer />}
+          {hinweise && <PenaltyKeyChip taste={OEFFNEN_TASTE} testId="penalty-taste-oeffnen" />}
         </Button>
       )}
       {kannSteuern && dialogOffen && (

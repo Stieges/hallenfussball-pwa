@@ -2,14 +2,17 @@
  * strafstossTaste – welche Aktion eine Taste im OFFENEN Strafstoß-Dialog auslöst (@SL-282 bis @SL-285; baut auf @SL-153, @SL-142, @SL-144 auf).
  *
  * Rein, ohne React. Belegung: `T` oder `Enter` = Treffer, `D` = Fehlschuss, danach die Nummer tippen und `Enter` (ein leeres `Enter` = ohne Nummer),
- * Strg/Cmd+Z = letzten Schuss korrigieren. Esc schließt der Dialog selbst (Fokusfalle); `S` zum Öffnen des zugeklappten Dialogs: `oeffnenTaste` (unten).
+ * Strg/Cmd+Z = letzten Schuss korrigieren. Esc schließt der Dialog selbst (Fokusfalle), außer bei wartender Nummer: dann gilt der Schuss ohne Nummer (@SL-287); `S` zum Öffnen des zugeklappten Dialogs: `oeffnenTaste` (unten).
  * Alle anderen Cockpit-Kürzel (1, 2, F, J, Leertaste) bleiben unberührt: bei offenem Dialog sperrt `tasteZuAktion` sie ohnehin (@SL-285).
  * In Eingabefeldern gilt nur `Enter` (übernimmt den wartenden Schuss); Strg+Z bleibt dort das Rückgängig des Browsers (@SL-144).
  * Auf einem anderen Knopf (z. B. „Abbrechen“) gehört `Enter` dem Knopf. Steht der Sieger fest oder ist ein Schuss unterwegs, entsteht kein weiterer Schuss.
  */
 import type { TastenEreignis, TastenErgebnis } from './shortcutKey';
 
-export type StrafstossAktion = 'tor' | 'daneben' | 'uebernehmen' | 'rueckgaengig';
+/** Die Taste, die den zugeklappten Strafstoß-Dialog öffnet (@SL-281): eine Stelle für Code, Übersicht, Hinweis-Chip und Tests. */
+export const OEFFNEN_TASTE = 'E';
+
+export type StrafstossAktion = 'tor' | 'daneben' | 'uebernehmen' | 'ohneNummer' | 'rueckgaengig';
 
 export interface StrafstossTastenLage {
   /** Ziel ist `input`, `textarea`, `select` oder `contenteditable`. */
@@ -39,6 +42,8 @@ export function strafstossTaste(e: TastenEreignis, lage: StrafstossTastenLage): 
     return e.repeat || lage.busy ? NUR_VERHINDERN : { aktion: 'rueckgaengig', verhindern: true };
   }
   if (e.altKey) { return NICHTS; }
+  // @SL-287: Esc bei wartender Nummer verwirft nur die Nummer, der Schuss gilt ohne Nummer, der Dialog bleibt offen; ohne wartende Nummer schließt Esc den Dialog (Fokusfalle)
+  if (taste === 'Escape' && lage.wartetNummer) { return e.repeat || lage.busy ? NUR_VERHINDERN : { aktion: 'ohneNummer', verhindern: true }; }
   if (lage.istEingabe) {
     return taste === 'Enter' && lage.wartetNummer && !e.repeat && !lage.busy ? { aktion: 'uebernehmen', verhindern: true } : NICHTS;
   }
@@ -57,5 +62,5 @@ export function strafstossTaste(e: TastenEreignis, lage: StrafstossTastenLage): 
  */
 export function oeffnenTaste(e: TastenEreignis, lage: { istEingabe: boolean; dialogOffen: boolean }): boolean {
   if (e.isComposing || e.type !== 'keydown' || e.repeat || lage.istEingabe || lage.dialogOffen) { return false; }
-  return e.key.toLowerCase() === 's' && !e.ctrlKey && !e.metaKey && !e.altKey;
+  return e.key.toLowerCase() === OEFFNEN_TASTE.toLowerCase() && !e.ctrlKey && !e.metaKey && !e.altKey;
 }

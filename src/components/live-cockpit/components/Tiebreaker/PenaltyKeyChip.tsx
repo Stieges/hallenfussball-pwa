@@ -2,13 +2,13 @@
 import type { CSSProperties, ReactElement } from 'react';
 import { cssVars } from '../../../../design-tokens';
 
-const chipStil = (aufPrimaer: boolean): CSSProperties => ({
+const chipStil: CSSProperties = {
   position: 'absolute', top: cssVars.spacing.xs, right: cssVars.spacing.xs, minWidth: cssVars.spacing.lg, boxSizing: 'border-box', textAlign: 'center',
-  padding: `0 ${cssVars.spacing.xs}`, border: `${cssVars.borderWidth.thin} solid ${aufPrimaer ? 'currentColor' : cssVars.colors.borderControl}`,
+  padding: `0 ${cssVars.spacing.xs}`, border: `${cssVars.borderWidth.thin} solid currentColor`,
   borderRadius: cssVars.borderRadius.sm, fontFamily: 'inherit', fontSize: cssVars.fontSizes.labelMd, fontWeight: cssVars.fontWeights.bold, lineHeight: 'normal',
-  color: aufPrimaer ? cssVars.colors.onPrimary : cssVars.colors.textSecondary,
-});
+  color: 'inherit', // Schriftfarbe aus dem Knopf: auf hellem wie dunklem Sekundärknopf lesbar (Kontrast wie die Knopfbeschriftung)
+};
 
-export function PenaltyKeyChip({ taste, testId, aufPrimaer = false }: { taste: string; testId: string; aufPrimaer?: boolean }): ReactElement {
-  return <kbd aria-hidden="true" data-testid={testId} style={chipStil(aufPrimaer)}>{taste}</kbd>;
+export function PenaltyKeyChip({ taste, testId }: { taste: string; testId: string }): ReactElement {
+  return <kbd aria-hidden="true" data-testid={testId} style={chipStil}>{taste}</kbd>;
 }

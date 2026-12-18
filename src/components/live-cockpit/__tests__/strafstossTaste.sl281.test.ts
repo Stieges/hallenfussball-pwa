@@ -3,7 +3,7 @@
  * Gherkin: docs/anforderungen/2026-10-02_spiel-leiten.md. Rein, ohne React.
  */
 import { describe, it, expect } from 'vitest';
-import { oeffnenTaste, strafstossTaste, type StrafstossTastenLage } from '../model/strafstossTaste';
+import { OEFFNEN_TASTE, oeffnenTaste, strafstossTaste, type StrafstossTastenLage } from '../model/strafstossTaste';
 import type { TastenEreignis } from '../model/shortcutKey';
 
 const taste = (key: string, extra: Partial<TastenEreignis> = {}): TastenEreignis => ({
@@ -12,6 +12,7 @@ const taste = (key: string, extra: Partial<TastenEreignis> = {}): TastenEreignis
 const lage = (extra: Partial<StrafstossTastenLage> = {}): StrafstossTastenLage => ({
   istEingabe: false, fremderKnopf: false, wartetNummer: false, entschieden: false, busy: false, kannKorrigieren: true, ...extra,
 });
+const O = OEFFNEN_TASTE.toLowerCase();
 const aktion = (e: TastenEreignis, l: StrafstossTastenLage = lage()) => strafstossTaste(e, l).aktion;
 
 describe('@SL-282 [Modell] Taste → Schuss', () => {
@@ -47,8 +48,26 @@ describe('@SL-284 [Modell] Strg/Cmd+Z', () => {
   });
 });
 
+describe('@SL-282 [Modell] Eingabe per IME (N2)', () => {
+  it('@SL-282 während einer Eingabe-Komposition (isComposing) löst keine Taste etwas aus', () => {
+    expect(strafstossTaste(taste('t', { isComposing: true }), lage())).toEqual({ aktion: null, verhindern: false });
+    expect(strafstossTaste(taste('Enter', { isComposing: true }), lage({ wartetNummer: true, istEingabe: true }))).toEqual({ aktion: null, verhindern: false });
+    expect(oeffnenTaste(taste(O, { isComposing: true }), { istEingabe: false, dialogOffen: false })).toBe(false);
+  });
+});
+
+describe('@SL-287 [Modell] Esc bei wartender Nummer', () => {
+  it('@SL-287 Esc mit wartender Nummer (auch im Nummernfeld): Schuss ohne Nummer, die Taste bleibt dem Dialog verwehrt', () => {
+    expect(strafstossTaste(taste('Escape'), lage({ wartetNummer: true, istEingabe: true }))).toEqual({ aktion: 'ohneNummer', verhindern: true });
+    expect(strafstossTaste(taste('Escape'), lage({ wartetNummer: true }))).toEqual({ aktion: 'ohneNummer', verhindern: true });
+  });
+  it('@SL-287 Gegenbeispiel (@SL-281): ohne wartende Nummer gehört Esc dem Dialog (schließt)', () => {
+    expect(strafstossTaste(taste('Escape'), lage())).toEqual({ aktion: null, verhindern: false });
+  });
+});
+
 describe('@SL-285 [Modell] im Dialog wirken nur seine eigenen Tasten', () => {
-  it.each(['1', '2', 'f', 'j', 'F', ' ', 'v', 's', '?'])('@SL-285 Taste „%s“ löst nichts aus und bleibt unberührt', (k) => {
+  it.each(['1', '2', 'f', 'j', 'F', ' ', 'v', O, '?'])('@SL-285 Taste „%s“ löst nichts aus und bleibt unberührt', (k) => {
     expect(strafstossTaste(taste(k), lage())).toEqual({ aktion: null, verhindern: false });
   });
   it('@SL-285 in Eingabefeldern löst nur Enter (mit wartender Nummer) etwas aus', () => {
@@ -73,14 +92,14 @@ describe('@SL-285 [Modell] im Dialog wirken nur seine eigenen Tasten', () => {
 
 describe('@SL-281 [Modell] S öffnet den zugeklappten Dialog', () => {
   const frei = { istEingabe: false, dialogOffen: false };
-  it('@SL-281 S und Umschalt+S öffnen', () => { expect(oeffnenTaste(taste('s'), frei)).toBe(true); expect(oeffnenTaste(taste('S', { shiftKey: true }), frei)).toBe(true); });
+  it('@SL-281 S und Umschalt+S öffnen', () => { expect(oeffnenTaste(taste(OEFFNEN_TASTE.toLowerCase()), frei)).toBe(true); expect(oeffnenTaste(taste(OEFFNEN_TASTE, { shiftKey: true }), frei)).toBe(true); });
   it('@SL-281 Gegenbeispiele: im Eingabefeld, bei offenem Dialog, mit Strg/Cmd/Alt, gehalten und andere Tasten öffnen nichts', () => {
-    expect(oeffnenTaste(taste('s'), { istEingabe: true, dialogOffen: false })).toBe(false);
-    expect(oeffnenTaste(taste('s'), { istEingabe: false, dialogOffen: true })).toBe(false);
-    expect(oeffnenTaste(taste('s', { ctrlKey: true }), frei)).toBe(false);
-    expect(oeffnenTaste(taste('s', { metaKey: true }), frei)).toBe(false);
-    expect(oeffnenTaste(taste('s', { altKey: true }), frei)).toBe(false);
-    expect(oeffnenTaste(taste('s', { repeat: true }), frei)).toBe(false);
+    expect(oeffnenTaste(taste(O), { istEingabe: true, dialogOffen: false })).toBe(false);
+    expect(oeffnenTaste(taste(O), { istEingabe: false, dialogOffen: true })).toBe(false);
+    expect(oeffnenTaste(taste(O, { ctrlKey: true }), frei)).toBe(false);
+    expect(oeffnenTaste(taste(O, { metaKey: true }), frei)).toBe(false);
+    expect(oeffnenTaste(taste(O, { altKey: true }), frei)).toBe(false);
+    expect(oeffnenTaste(taste(O, { repeat: true }), frei)).toBe(false);
     expect(oeffnenTaste(taste('t'), frei)).toBe(false);
   });
 });

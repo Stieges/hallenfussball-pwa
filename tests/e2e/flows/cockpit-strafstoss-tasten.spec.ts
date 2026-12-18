@@ -1,7 +1,7 @@
 /**
- * E2E (offline, lokale Engine, Laptop 1280): Tasten im Strafstoß-Dialog des Cockpits. Szenarien: @SL-281 (S öffnet, Esc schließt ohne Rückfrage),
+ * E2E (offline, lokale Engine, Laptop 1280): Tasten im Strafstoß-Dialog des Cockpits. Szenarien: @SL-281 (E öffnet, Esc schließt ohne Rückfrage),
  * @SL-282 (T, Nummer, Enter), @SL-284 (Strg/Cmd+Z nimmt den letzten Schuss zurück), @SL-285 (1, F, Leertaste wirken im Dialog nicht),
- * @SL-286 (Hinweise an „Tor“ und „Daneben“ mit Maus). Baut auf @SL-153, @SL-189 auf. Ablauf: S → T → 7 → Enter → Strg+Z → Esc.
+ * @SL-286 (Hinweise an „Tor“ und „Daneben“ mit Maus). Baut auf @SL-153, @SL-189 auf. Ablauf: E → T → 7 → Enter → Strg+Z → Esc.
  * Bilder für die Bildseite nur, wenn STRAFSTOSS_TASTEN_BILDER gesetzt ist.
  */
 import type { Page } from '@playwright/test';
@@ -70,7 +70,7 @@ test.describe('Cockpit am Laptop: Tasten im Strafstoß-Dialog (@SL-281 bis @SL-2
     await seedIndexedDB({ tournaments: [turnier()] });
   });
 
-  test('@SL-281 @SL-282 @SL-284 @SL-285 @SL-286 S → T → 7 → Enter → Strg+Z → Esc', async ({ page }) => {
+  test('@SL-281 @SL-282 @SL-284 @SL-285 @SL-286 E → T → 7 → Enter → Strg+Z → Esc', async ({ page }) => {
     await bisStrafstoss(page);
     const dialog = page.getByTestId('penalty-shootout-dialog');
     await expect(dialog).toBeVisible({ timeout: 10_000 });
@@ -89,12 +89,12 @@ test.describe('Cockpit am Laptop: Tasten im Strafstoß-Dialog (@SL-281 bis @SL-2
     await expect(dialog.getByTestId('penalty-shooter-number')).toHaveValue('');
     await expect(page.getByTestId('scoreboard-state')).toHaveText(zustand ?? '');
 
-    // @SL-281: Esc schließt ohne Rückfrage, S öffnet wieder
+    // @SL-281: Esc schließt ohne Rückfrage, E öffnet wieder
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
     await expect(page.getByRole('alertdialog')).toHaveCount(0);
-    await expect(page.getByTestId('penalty-taste-oeffnen')).toHaveText('S');
-    await page.keyboard.press('s');
+    await expect(page.getByTestId('penalty-taste-oeffnen')).toHaveText('E');
+    await page.keyboard.press('e');
     await expect(dialog).toBeVisible();
 
     // @SL-282: T, 7, Enter → Treffer FC Nord mit Nr. 7, SC Ost ist am Schuss (erst wenn die Engine den Schuss angenommen hat)
@@ -117,6 +117,19 @@ test.describe('Cockpit am Laptop: Tasten im Strafstoß-Dialog (@SL-281 bis @SL-2
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
     await expect(page.getByTestId('strafstoss-flaeche')).toContainText('0 : 0');
+  });
+
+  test('@SL-287 T, 7, Esc → Treffer ohne Nummer, der Dialog bleibt offen', async ({ page }) => {
+    await bisStrafstoss(page);
+    const dialog = page.getByTestId('penalty-shootout-dialog');
+    await expect(dialog).toBeVisible({ timeout: 10_000 });
+    await page.keyboard.press('t');
+    await page.keyboard.type('7');
+    await page.keyboard.press('Escape');
+    await expect(dialog.getByTestId('penalty-shot-1-home')).toHaveAttribute('data-state', 'scored');
+    await expect(dialog.getByTestId('penalty-shot-1-home-nr')).toHaveCount(0);
+    await expect(dialog.getByTestId('penalty-shot-1-away')).toHaveAttribute('data-state', 'current');
+    await expect(dialog).toBeVisible();
   });
 
   test('@SL-283 D, danach leeres Enter → Fehlschuss ohne Nummer', async ({ page }) => {

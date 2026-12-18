@@ -69,13 +69,12 @@ export function PenaltyShotPanel({ entschieden, siegerText, runde, team, suddenD
         {suddenDeath && <span style={sdStil} data-testid="penalty-sudden-death">{t('strafstoss.suddenDeath')}</span>}
       </h2>
       <PenaltyShooterNumber value={nummer} onChange={onNummer} inputRef={nummerRef} />
-      {wartet !== null && (
-        <p style={wartetStil} role="status" data-testid="penalty-nummer-hinweis">{t(wartet ? 'strafstoss.tasten.wartetTor' : 'strafstoss.tasten.wartetDaneben')}</p>
-      )}
+      {/* Live-Region von Anfang an im DOM, nur der Text wechselt (Bildschirmleser lesen eingefügte Regionen nicht immer vor) */}
+      <p style={wartetStil} role="status" data-testid="penalty-nummer-hinweis">{wartet === null ? '' : t(wartet ? 'strafstoss.tasten.wartetTor' : 'strafstoss.tasten.wartetDaneben')}</p>
       <div style={tastenStil} data-schusstaste>
         <Button ref={hauptRef} variant="primary" size="lg" style={tasteStil} icon={<MatchIcons.Ball size={cssVars.iconSizes.md} />} disabled={busy}
           onClick={() => { onShot(true); }} data-testid="penalty-shot-scored" data-primary aria-keyshortcuts={tasten ? 'T Enter' : undefined}>
-          {t('strafstoss.tor')}{hinweise && <PenaltyKeyChip taste="T" testId="penalty-taste-tor" aufPrimaer />}
+          {t('strafstoss.tor')}{hinweise && <PenaltyKeyChip taste="T" testId="penalty-taste-tor" />}
         </Button>
         <Button variant="secondary" size="lg" style={tasteStil} icon={<span style={{ color: cssVars.colors.error, display: 'inline-flex' }}><Icons.X size={cssVars.iconSizes.md} /></span>} disabled={busy}
           onClick={() => { onShot(false); }} data-testid="penalty-shot-missed" aria-keyshortcuts={tasten ? 'D' : undefined}>
