@@ -28,7 +28,9 @@ async function wartePlatziert(page: Page): Promise<void> {
 for (const g of GROESSEN) {
   for (const thema of ['light', 'dark'] as const) {
     test.describe(`@SL-288 Protokoll ansehen nach dem Neuladen, ${g.name}, ${thema}`, () => {
-      test.beforeEach(async ({ page }) => {
+      test.beforeEach(async ({ page, browserName }, testInfo) => {
+        test.skip(testInfo.project.name !== 'desktop' || browserName !== 'chromium', 'setzt Fenstergröße selbst');
+        test.skip(!!process.env.CI_E2E_USE_PREVIEW, 'Prüfstand nur am Dev-Server (im gebauten Stand nicht vorhanden)');
         await page.setViewportSize({ width: g.width, height: g.height });
         await page.emulateMedia({ colorScheme: thema });
         await page.clock.setFixedTime(new Date(2026, 10, 21, 14, 0));
