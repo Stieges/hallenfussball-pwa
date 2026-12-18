@@ -92,8 +92,11 @@ test.describe('Cockpit: K.-o.-Entscheidung im Strafstoßschießen (C-KO-ENTSCHEI
     await expect(dialog.getByTestId('penalty-score-home')).toHaveText('1');
     await dialog.getByTestId('penalty-shot-missed').click();
     await expect(dialog.getByTestId('penalty-score-away')).toHaveText('0');
-    await expect(dialog.getByTestId('penalty-shot-1-away')).toHaveText('✖'); // erst wenn die Engine den Schuss angenommen hat, nicht nur geklickt
-    await expect(dialog.getByTestId('penalty-log-eintrag')).toHaveText(['Treffer FC Nord, #7', 'Fehlschuss SC Ost']);
+    await expect(dialog.getByTestId('penalty-shot-1-away')).toHaveAttribute('data-state', 'missed'); // erst wenn die Engine den Schuss angenommen hat, nicht nur geklickt
+    await expect(dialog.getByTestId('penalty-shot-1-home')).toHaveAccessibleName('Treffer FC Nord, #7');
+    await expect(dialog.getByTestId('penalty-shot-1-home-nr')).toHaveText('7'); // Schützennummer klein unter dem Punkt
+    await expect(dialog.getByTestId('penalty-shot-1-away')).toHaveAccessibleName('Fehlschuss SC Ost');
+    await expect(dialog.getByTestId('penalty-log')).toHaveCount(0); // kein Verlaufskasten
     await expect(dialog.locator('strong', { hasText: 'FC Nord' })).toBeVisible();
     await bild(page, 'nachher-2-schuesse');
     // Reload hält den Stand (die Schüsse stehen in der Engine, nicht nur im Dialog)
@@ -101,9 +104,17 @@ test.describe('Cockpit: K.-o.-Entscheidung im Strafstoßschießen (C-KO-ENTSCHEI
     await expect(page.getByTestId('penalty-shootout-dialog').getByTestId('penalty-score-home')).toHaveText('1', { timeout: 10_000 });
     // @SL-104: drei Schützen je Team (Vorgabe): Nord trifft, Ost daneben → nach 2:2 Schüssen steht es 2:0, Ost kann mit dem letzten Schuss nicht mehr aufholen
     const d2 = page.getByTestId('penalty-shootout-dialog');
-    await expect(d2.getByTestId('penalty-shot-1-away')).toHaveText('✖');
+    await expect(d2.getByTestId('penalty-shot-1-away')).toHaveAttribute('data-state', 'missed');
     await d2.getByTestId('penalty-shot-scored').click(); // Nord
-    await expect(d2.getByTestId('penalty-shot-2-home')).toHaveText('⚽');
+    await expect(d2.getByTestId('penalty-shot-2-home')).toHaveAttribute('data-state', 'scored');
+    // Schließen-X: Dialog zu, Stand und „Schüsse erfassen“ bleiben; „Schüsse erfassen“ öffnet den Dialog mit allen Schüssen wieder
+    await d2.getByTestId('penalty-close').click();
+    await expect(page.getByTestId('penalty-shootout-dialog')).toHaveCount(0);
+    await expect(page.getByTestId('strafstoss-flaeche')).toContainText('2 : 0');
+    await page.getByTestId('penalty-open').click();
+    await expect(d2.getByTestId('penalty-shot-1-home')).toHaveAttribute('data-state', 'scored');
+    await expect(d2.getByTestId('penalty-shot-1-away')).toHaveAttribute('data-state', 'missed');
+    await expect(d2.getByTestId('penalty-shot-2-home')).toHaveAttribute('data-state', 'scored');
     await d2.getByTestId('penalty-shot-missed').click(); // Ost
     // Kein Warten auf „penalty-shot-2-away“: nach diesem Schuss steht der Sieger fest und der Dialog verschwindet sofort von selbst.
     // @SL-104 (Präzisierung 18.10.): Der Sieger steht fest, das Spiel endet sofort von selbst – kein Tipp auf „beenden“.
@@ -134,7 +145,7 @@ test.describe('Cockpit: K.-o.-Entscheidung im Strafstoßschießen (C-KO-ENTSCHEI
       await expect(dialog).toBeVisible({ timeout: 10_000 });
       const pruefe = async (): Promise<void> => {
         const taste = await dialog.getByTestId('penalty-shot-scored').boundingBox();
-        const fuss = await dialog.locator('footer').boundingBox();
+        const fuss = await dialog.getByTestId('dialog-surface-footer').boundingBox();
         expect(taste, 'Taste „Treffer“ da').not.toBeNull();
         expect(fuss, 'Fußleiste da').not.toBeNull();
         expect(taste!.y + taste!.height, 'Unterkante im Fenster').toBeLessThanOrEqual(groesse.height);
@@ -145,9 +156,9 @@ test.describe('Cockpit: K.-o.-Entscheidung im Strafstoßschießen (C-KO-ENTSCHEI
       // alle treffen: 3 Schützen je Team → nach 6 Schüssen 3:3, dann Sudden Death
       const schiesse = async (runde: number): Promise<void> => {
         await dialog.getByTestId('penalty-shot-scored').click();
-        await expect(dialog.getByTestId(`penalty-shot-${runde}-home`)).toHaveText('⚽');
+        await expect(dialog.getByTestId(`penalty-shot-${runde}-home`)).toHaveAttribute('data-state', 'scored');
         await dialog.getByTestId('penalty-shot-scored').click();
-        await expect(dialog.getByTestId(`penalty-shot-${runde}-away`)).toHaveText('⚽');
+        await expect(dialog.getByTestId(`penalty-shot-${runde}-away`)).toHaveAttribute('data-state', 'scored');
       };
       await schiesse(1);
       await pruefe(); // nach 2 Schüssen

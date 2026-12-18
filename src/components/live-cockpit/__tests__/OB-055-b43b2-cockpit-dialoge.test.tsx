@@ -111,17 +111,14 @@ describe('@OB-055 B-43b2 – Cockpit-Dialoge: deckende Fläche und Kontrast', ()
   });
 });
 
-describe('@SL-104 @OB-055 B-43b2-F – Strafstoßschießen im Live-Cockpit füllt die ganze Fläche', () => {
-  it('Vollbild-Form, Fußleiste klebt unten, Knöpfe mindestens 44 px, Beenden und TOR/DANEBEN mindestens 56 px', async () => {
+describe('@SL-104 @OB-055 Strafstoßschießen im Live-Cockpit: Blatt bzw. Karte, Fuß klebt unten, Tasten groß genug', () => {
+  it('Blatt/Karte (kein Vollbild), Fuß im Fuß-Slot, Knöpfe mindestens 44 px, Beenden und TOR/DANEBEN mindestens 56 px', async () => {
     const user = userEvent.setup();
     render(<LivePenaltyShootoutDialog homeTeamName="VfB Ufer" awayTeamName="SC Nord" onRecordShot={noop} onFinish={noop} onCancel={noop} />);
     const panel = screen.getByTestId('penalty-shootout-dialog');
-    expect(panel.getAttribute('data-size')).toBe('fullscreen');
-    expect(panel.style.height).toBe('100%');
-    expect(panel.style.borderRadius).toMatch(/^0/);
-    expect(panel.parentElement!.style.padding).toMatch(/^0/);
-    const footer = panel.querySelector('footer')!;
-    expect(footer.style.position).toBe('sticky');
+    expect(panel.getAttribute('data-size')).toBe('default');
+    const footer = screen.getByTestId('dialog-surface-footer');
+    expect(panel.contains(footer)).toBe(true);
     for (const b of footer.querySelectorAll('button')) {
       expect(b.style.minHeight).toBe('var(--touch-target-minimum)');
     }

@@ -140,18 +140,32 @@ describe('@SL-103 [App] Schützennummer, Eintragsliste und nächstes Team', () =
     expect(props.onRecordPenaltyShot).toHaveBeenLastCalledWith('match-11', 'home', false, undefined);
   });
 
-  it('@SL-103 nach „Treffer FC Nord #7“ und „Fehlschuss SC Ost“: Stand 1:0, die Liste zeigt „Treffer FC Nord, #7“ und „Fehlschuss SC Ost“, FC Nord ist wieder am Schuss', () => {
+  it('@SL-103 nach „Treffer FC Nord #7“ und „Fehlschuss SC Ost“: Stand 1:0, die Punktreihe zeigt „Treffer FC Nord, #7“ und „Fehlschuss SC Ost“, FC Nord ist wieder am Schuss', () => {
     zeige(strafstoss({ [NORD]: [true], [OST]: [false] }, null, { [NORD]: [7] }));
     expect(screen.getByTestId('penalty-score-home')).toHaveTextContent('1');
     expect(screen.getByTestId('penalty-score-away')).toHaveTextContent('0');
-    const eintraege = screen.getAllByTestId('penalty-log-eintrag').map((e) => e.textContent);
-    expect(eintraege).toEqual(['Treffer FC Nord, #7', 'Fehlschuss SC Ost']);
+    expect(screen.getByTestId('penalty-shot-1-home')).toHaveAccessibleName('Treffer FC Nord, #7');
+    expect(screen.getByTestId('penalty-shot-1-home-nr')).toHaveTextContent('7');
+    expect(screen.getByTestId('penalty-shot-1-away')).toHaveAccessibleName('Fehlschuss SC Ost');
     expect(screen.getByText('FC Nord', { selector: 'strong' })).toBeInTheDocument();
   });
 
-  it('@SL-103 Gegenbeispiel: ohne Schüsse gibt es keine Eintragsliste', () => {
-    zeige(strafstoss({ [NORD]: [], [OST]: [] }));
+  it('@SL-103 Gegenbeispiel: es gibt keinen Verlaufskasten mehr, auch nicht in der Fläche hinter dem Dialog', async () => {
+    zeige(strafstoss({ [NORD]: [true], [OST]: [false] }, null, { [NORD]: [7] }));
     expect(screen.queryByTestId('penalty-log')).toBeNull();
+    await userEvent.click(screen.getByTestId('penalty-close'));
+    expect(screen.queryByTestId('strafstoss-eintraege')).toBeNull();
+  });
+
+  it('@SL-103 Das Schließen-X lässt Stand und „Schüsse erfassen“ stehen; das Wieder-Öffnen zeigt alle Schüsse', async () => {
+    zeige(strafstoss({ [NORD]: [true, false], [OST]: [false, true] }, null, { [NORD]: [7] }));
+    await userEvent.click(screen.getByTestId('penalty-close'));
+    expect(screen.queryByTestId('penalty-shootout-dialog')).toBeNull();
+    expect(screen.getByTestId('strafstoss-flaeche')).toHaveTextContent('1 : 1');
+    expect(screen.getByTestId('penalty-open')).toBeInTheDocument();
+    await userEvent.click(screen.getByTestId('penalty-open'));
+    expect(['1-home', '1-away', '2-home', '2-away'].map((k) => screen.getByTestId(`penalty-shot-${k}`).getAttribute('data-state'))).toEqual(['scored', 'missed', 'missed', 'scored']);
+    expect(screen.getByTestId('penalty-shot-1-home-nr')).toHaveTextContent('7');
   });
 
   it('@SL-103 Die Tabelle hat so viele Runden wie die Spielregel Schützen nennt (3), nicht fest 5', () => {

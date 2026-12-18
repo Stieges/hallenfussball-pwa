@@ -14,8 +14,7 @@ import { Button } from '../../ui/Button';
 import type { PhaseShootout } from '../../../core/match/client/phaseView';
 import type { LiveMatch } from '../types';
 import { PenaltyShootoutDialog } from '../components/Tiebreaker/PenaltyShootoutDialog';
-import { PenaltyShotLog } from '../components/Tiebreaker/PenaltyShotLog';
-import { shotsOf, eintraegeOf } from './strafstossShots';
+import { shotsOf } from './strafstossShots';
 
 export interface StrafstossFlaecheProps {
   match: Pick<LiveMatch, 'homeTeam' | 'awayTeam'>;
@@ -41,10 +40,6 @@ export function StrafstossFlaeche({ match, shootout, kannSteuern, onShot, onFini
   const [dialogOffen, setDialogOffen] = useState(true);
   const shots = useMemo(() => shotsOf(shootout, match.homeTeam.id, match.awayTeam.id), [shootout, match.homeTeam.id, match.awayTeam.id]);
   const tore = (id: string): number => shootout?.goals[id] ?? 0;
-  const eintraege = useMemo(() => eintraegeOf(shootout, match).map(({ scored, team, nummer }) => {
-    if (nummer === undefined) { return scored ? t('strafstoss.eintrag.treffer', { team }) : t('strafstoss.eintrag.fehlschuss', { team }); }
-    return scored ? t('strafstoss.eintrag.trefferNr', { team, nummer }) : t('strafstoss.eintrag.fehlschussNr', { team, nummer });
-  }), [shootout, match, t]);
 
   // Schuss unterwegs: synchron per Ref (zweiter Tipp im selben Takt), für die Anzeige per State.
   const unterwegs = useRef(false);
@@ -78,11 +73,10 @@ export function StrafstossFlaeche({ match, shootout, kannSteuern, onShot, onFini
           {shootout?.winner ? t('strafstoss.entschieden') : t('strafstoss.erfassen')}
         </Button>
       )}
-      {eintraege.length > 0 && <PenaltyShotLog eintraege={eintraege} testId="strafstoss-eintraege" />}
       {kannSteuern && dialogOffen && (
         <PenaltyShootoutDialog
           homeTeamName={match.homeTeam.name} awayTeamName={match.awayTeam.name}
-          shots={shots} entschieden={sieger !== null} busy={busy} eintraege={eintraege}
+          shots={shots} entschieden={sieger !== null} busy={busy}
           rounds={shootout !== null && shootout.shooters > 0 ? shootout.shooters : undefined}
           onRecordShot={schiesse} onUndoShot={onUndoShot}
           onFinish={(heim, gast) => { onFinish(heim, gast); }} onCancel={() => { setDialogOffen(false); }}

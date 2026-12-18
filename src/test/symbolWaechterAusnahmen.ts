@@ -22,8 +22,6 @@ export const SYMBOL_AUSNAHMEN: Readonly<Record<string, number>> = {
   'components/live-cockpit/components/ProtocolRow.tsx': 7,
   'components/live-cockpit/components/ResultEntryProtocolRow.tsx': 1,
   'components/live-cockpit/components/Sidebar/index.tsx': 1,
-  'components/live-cockpit/components/Tiebreaker/PenaltyShootoutDialog.tsx': 6,
-  'components/live-cockpit/components/Tiebreaker/PenaltyShotPanel.tsx': 3,
   'components/live-cockpit/components/Tiebreaker/TiebreakerBanner.tsx': 5,
   'components/schedule/CorrectionBanner.tsx': 3,
   'components/schedule/FinalDragPreview.tsx': 1, // aus FinalStageSchedule herausgeteilt (Altstelle, gleiche Zeichen)

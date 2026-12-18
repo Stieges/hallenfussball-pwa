@@ -166,7 +166,7 @@ describe('@OB-009 [App] K.-o.-Entscheidung im Cockpit mit echter Engine', () => 
     expect(zustand()?.shootoutKicks).toHaveLength(1);
   });
 
-  it('@SL-103 Schützennummer: „Treffer“ mit der Nummer 7 für Heim, „Fehlschuss“ ohne Nummer für Gast → die Liste zeigt „Treffer Heim, #7“ und „Fehlschuss Gast“, Heim ist wieder am Schuss', async () => {
+  it('@SL-103 Schützennummer: „Treffer“ mit der Nummer 7 für Heim, „Fehlschuss“ ohne Nummer für Gast → die Punktreihe zeigt „Treffer Heim, #7“ (Nummer unter dem Punkt) und „Fehlschuss Gast“, Heim ist wieder am Schuss', async () => {
     const user = userEvent.setup();
     await waehle('tiebreak-shootout');
     const dialog = await screen.findByTestId('penalty-shootout-dialog');
@@ -177,7 +177,10 @@ describe('@OB-009 [App] K.-o.-Entscheidung im Cockpit mit echter Engine', () => 
     await user.click(within(dialog).getByTestId('penalty-shot-missed'));
     await waitFor(() => { expect(zustand()?.shootoutKicks).toHaveLength(2); });
     expect(zustand()?.shootoutKicks.map((k) => k.shooterNumber)).toEqual([7, undefined]);
-    await waitFor(() => { expect(within(dialog).getAllByTestId('penalty-log-eintrag').map((e) => e.textContent)).toEqual(['Treffer Heim, #7', 'Fehlschuss Gast']); });
+    await waitFor(() => { expect(within(dialog).getByTestId('penalty-shot-1-home')).toHaveAccessibleName('Treffer Heim, #7'); });
+    expect(within(dialog).getByTestId('penalty-shot-1-home-nr')).toHaveTextContent('7');
+    expect(within(dialog).getByTestId('penalty-shot-1-away')).toHaveAccessibleName('Fehlschuss Gast');
+    expect(within(dialog).queryByTestId('penalty-log')).toBeNull();
     expect(within(dialog).getByText('Heim', { selector: 'strong' })).toBeInTheDocument();
   });
 
