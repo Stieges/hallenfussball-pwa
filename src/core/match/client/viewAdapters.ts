@@ -14,7 +14,7 @@ import {
   type MatchContext,
   type MatchState,
 } from '../';
-import type { LiveMatch, MatchStatus, TournamentPhase } from '../../models/LiveMatch';
+import type { LiveMatch, MatchStatus, ShootoutKickEntry, TournamentPhase } from '../../models/LiveMatch';
 import type { RuntimeMatchEvent } from '../../../types/tournament';
 import type { MatchEventTeamRef } from '../../../utils/matchEvents';
 import { viewDurationSeconds } from './viewDuration';
@@ -80,6 +80,8 @@ export function toLiveMatchView(
     events: toRuntimeEvents(state, log, ctx, elapsedAt(state.clock, clock.serverNow)),
     // C3b-1 (G6): Zurueckgenommenes getrennt -- `events` bleibt ohne (Fouls/Offen-Zaehlung/Export).
     retractedEvents: toRetractedEvents(state, log, ctx),
+    // @SL-280: Schüsse des Strafstoßschießens für die Ereignisliste -- getrennt von `events` (zählt dort nirgends als Tor).
+    ...(state.shootoutKicks.length === 0 ? {} : { shootoutKicks: toShootoutKicks(state) }),
     ...(regeln === null ? {} : { minutenRegeln: regeln }),
     tournamentPhase: meta.tournamentPhase,
     playPhase: columns.live_state?.playPhase ?? 'regular',
@@ -91,6 +93,16 @@ export function toLiveMatchView(
     penaltyScoreA: columns.penalty_score_a ?? undefined,
     penaltyScoreB: columns.penalty_score_b ?? undefined,
   };
+}
+
+/** @SL-280: wirksame Schüsse (zurückgenommene stehen nicht mehr in `state.shootoutKicks`) in Erfassungsreihenfolge. */
+function toShootoutKicks(state: MatchState): ShootoutKickEntry[] {
+  return state.shootoutKicks.map((kick) => ({
+    id: kick.id,
+    teamId: kick.teamId,
+    scored: kick.scored,
+    ...(kick.shooterNumber !== undefined ? { shooterNumber: kick.shooterNumber } : {}),
+  }));
 }
 
 function mapStatus(state: MatchState): MatchStatus {

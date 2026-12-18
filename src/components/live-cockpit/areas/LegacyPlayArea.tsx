@@ -76,6 +76,7 @@ export function LegacyPlayArea(props: LegacyPlayAreaProps): ReactElement {
             strafen={sidebar.strafen}
             events={match.events}
             retractedEvents={match.retractedEvents}
+            shootoutKicks={match.shootoutKicks}
             discardedEntries={match.discardedEntries}
             homeTeamName={match.homeTeam.name}
             awayTeamName={match.awayTeam.name}
