@@ -2201,7 +2201,7 @@
       "solange_one": "while one item is open.",
       "solange_other": "while items are open.",
       "nichtsOffen": "Nothing open.",
-      "frei": "Open items do not hold up finishing."
+      "frei": "Nothing here holds up finishing."
     },
     "sprung": {
       "aria": "Jump to a section",
@@ -2212,12 +2212,14 @@
     "klaeren": {
       "titel": "Entries to clarify",
       "titelMitZahl": "Entries to clarify ({{count}})",
-      "anleitung": "You accept or discard. A case can have several entries."
+      "anleitung": "You accept or discard. A case can have several entries.",
+    "neueHinweise_one": "{{count}} new notice is in the list below.",
+    "neueHinweise_other": "{{count}} new notices are in the list below."
     },
     "folgen": {
       "titel": "Follow-ups of corrections",
       "titelMitZahl": "Follow-ups of corrections ({{count}})",
-      "anleitung": "A correction has touched later games. You leave it as it is."
+      "anleitung": "A correction has touched later games. You leave it as it is, or reschedule the game."
     }
   }
 }

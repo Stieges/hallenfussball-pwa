@@ -14,6 +14,8 @@ const SZENEN = [
   { id: 'kopf-cockpit', sichtbar: 'offene-punkte-knopf-cockpit', text: /3/ },
   { id: 'offen', sichtbar: 'offene-punkte-ansicht', text: /Turnier abschließen ist gesperrt, solange Punkte offen sind/ },
   { id: 'offen-folgen', sichtbar: 'offene-punkte-ansicht', text: /Folgen von Korrekturen/ },
+  { id: 'zwei-eintraege', sichtbar: 'offene-punkte-ansicht', text: /Einträge klären/ },
+  { id: 'kopf-zwei-eintraege', sichtbar: 'offene-punkte-knopf', text: /Offene Punkte\s*4/ },
   { id: 'leer-cockpit', sichtbar: 'cockpit-slim-header', text: /Hallencup Nord/ },
   { id: 'leer-kopf', sichtbar: 'offene-punkte-knopf', text: /Offene Punkte/ },
   { id: 'leer-offen', sichtbar: 'offene-punkte-ansicht', text: /Nichts offen/ },
@@ -52,6 +54,26 @@ test.describe('@TM-110 @FU-131 @FU-132 Offene Punkte (Prüfstand)', () => {
             await expect(page.getByTestId('offene-punkte-kopf')).not.toContainText(/\b3\b/); // @TM-110: keine Gesamtzahl im Kopf der Ansicht
             await expect(page.getByTestId('offene-punkte-sprungzeile')).toHaveCount(g.schmal ? 1 : 0);
             if (g.schmal) { await expect(page.getByTestId('offene-punkte-sprungzeile')).toHaveText('2 klären · 1 Folge'); }
+          }
+          if (szene.id === 'offen' && g.schmal) {
+            // H1: zweimal zur Folge springen heißt zweimal rollen (die Adresse ändert sich beim zweiten Mal nicht)
+            const rolle = page.getByTestId('dialog-surface-body');
+            for (let mal = 1; mal <= 2; mal += 1) {
+              await rolle.evaluate((el) => { el.scrollTop = 0; });
+              await page.getByTestId('offene-punkte-sprung-folgen').click();
+              await expect.poll(() => rolle.evaluate((el) => el.scrollTop), `Sprung ${mal} rollt`).toBeGreaterThan(0);
+            }
+            await page.waitForTimeout(300); // die Adresse ändert sich nach dem Sprung, die Ansicht rollt danach noch einmal
+            await rolle.evaluate((el) => { el.scrollTop = 0; });
+          }
+          if (szene.id === 'zwei-eintraege') {
+            // H3: gezählt wird nach EINTRÄGEN, nicht nach Fällen: ein Fall mit zwei Einträgen + ein Fall + 1 Folge = Knopf 4, Abschnitt 3, zwei Karten
+            await expect(page.getByTestId('offene-punkte-knopf')).toContainText(/Offene Punkte\s*4/);
+            await expect(page.getByTestId('offene-punkte-kopf')).not.toContainText(/\b4\b/);
+            await expect(page.getByRole('heading', { name: 'Einträge klären (3)' })).toBeVisible();
+            await expect(page.getByRole('heading', { name: 'Folgen von Korrekturen (1)' })).toBeVisible();
+            await expect(page.getByTestId('offene-punkte-abschnitt-klaeren').locator('article')).toHaveCount(2);
+            if (g.schmal) { await expect(page.getByTestId('offene-punkte-sprungzeile')).toHaveText('3 klären · 1 Folge'); }
           }
           if (szene.id === 'offen-folgen') {
             // der Sprung rollt den Rollbereich: der Abschnitt „Folgen“ steht oben, oder – ist der Inhalt dafür zu kurz – der Rollbereich steht ganz unten

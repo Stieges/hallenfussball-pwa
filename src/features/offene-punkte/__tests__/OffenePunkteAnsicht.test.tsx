@@ -9,7 +9,7 @@ vi.unmock('i18next');
 vi.unmock('react-i18next');
 import { initRealDeI18n } from '../../../test/realDeI18n';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useNavigate } from 'react-router-dom';
 import { review } from '../../../core/match/review/__tests__/reviewFixtures';
 import { folgenTurnier, hinweis, SPIEL } from '../../folgenhinweise/__tests__/folgenKit';
 import { zustand } from '../../folgenhinweise/__tests__/bracketNoticeFake';
@@ -28,13 +28,13 @@ const { OffenePunkteAnsicht } = await import('../OffenePunkteAnsicht');
 const turnier = folgenTurnier();
 const offenerHinweis = () => hinweis({ kind: 'started_follow_up', matchId: SPIEL.finale });
 
-function zustandMit(opts: { eintraege?: number; folgen?: number; klaerenAus?: boolean; folgenAus?: boolean }): OffenePunkteState {
+function zustandMit(opts: { neueHinweise?: number; eintraege?: number; folgen?: number; klaerenAus?: boolean; folgenAus?: boolean }): OffenePunkteState {
   const klaeren: MatchReviewsState = {
     enabled: !opts.klaerenAus, refresh: vi.fn(() => Promise.resolve()),
     reviews: Array.from({ length: opts.eintraege ?? 0 }, () => review()),
   };
   const folgen = zustand(Array.from({ length: opts.folgen ?? 0 }, offenerHinweis), { enabled: !opts.folgenAus });
-  return { enabled: !opts.klaerenAus || !opts.folgenAus, klaeren, folgen, zahlen: berechneZahlen(klaeren, folgen, 0) };
+  return { enabled: !opts.klaerenAus || !opts.folgenAus, klaeren, folgen, zahlen: berechneZahlen(klaeren, folgen, 0), neueHinweise: opts.neueHinweise ?? 0 };
 }
 function zeige(state: OffenePunkteState, extra: { abschnitt?: 'klaeren' | 'folgen'; hervorgehoben?: number; onSpringe?: (a: 'klaeren' | 'folgen') => void; onClose?: () => void } = {}) {
   return render(
@@ -77,6 +77,41 @@ describe('@TM-110 Folgen-Hinweise und Klärungsliste stehen getrennt und teilen 
     expect(rollen.mock.contexts[0]).toBe(screen.getByTestId('offene-punkte-abschnitt-folgen'));
   });
 
+  it('@TM-110 Olli springt zu den Folgen, rollt wieder hoch und springt noch einmal: es rollt zweimal (auch wenn die Adresse schon „folgen“ nennt)', () => {
+    const rollen = vi.fn();
+    Element.prototype.scrollIntoView = rollen;
+    // die Adresse nennt den Abschnitt schon: ein zweiter Tipp ändert sie nicht, die Ansicht muss trotzdem selbst rollen
+    zeige(zustandMit({ eintraege: 2, folgen: 1 }), { abschnitt: 'folgen' });
+    rollen.mockClear();
+    const zeile = screen.getByTestId('offene-punkte-sprungzeile');
+    fireEvent.click(within(zeile).getByRole('button', { name: '1 Folge' }));
+    fireEvent.click(within(zeile).getByRole('button', { name: '2 klären' }));
+    fireEvent.click(within(zeile).getByRole('button', { name: '1 Folge' }));
+    fireEvent.click(within(zeile).getByRole('button', { name: '1 Folge' }));
+    expect(rollen).toHaveBeenCalledTimes(4);
+    expect(rollen.mock.contexts.map((c) => (c as HTMLElement).dataset['testid'])).toEqual([
+      'offene-punkte-abschnitt-folgen', 'offene-punkte-abschnitt-klaeren', 'offene-punkte-abschnitt-folgen', 'offene-punkte-abschnitt-folgen',
+    ]);
+  });
+
+  it('@TM-077 ein erneuter Sprung aus dem Abschluss auf dieselbe Adresse rollt ebenfalls (neuer Verlaufseintrag, gleiche Parameter)', () => {
+    const rollen = vi.fn();
+    Element.prototype.scrollIntoView = rollen;
+    function Nochmal() {
+      const navigate = useNavigate();
+      return <button type="button" data-testid="nochmal" onClick={() => { void navigate('.'); }} />;
+    }
+    render(
+      <MemoryRouter>
+        <Nochmal />
+        <OffenePunkteAnsicht tournament={turnier} state={zustandMit({ eintraege: 2, folgen: 1 })} onClose={vi.fn()} onSpringe={vi.fn()} abschnitt="folgen" />
+      </MemoryRouter>,
+    );
+    expect(rollen).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByTestId('nochmal'));
+    expect(rollen).toHaveBeenCalledTimes(2);
+  });
+
   it('am Laptop steht keine Sprungzeile (beide Abschnitte sind sichtbar)', () => {
     breite = 1280;
     zeige(zustandMit({ eintraege: 2, folgen: 1 }));
@@ -114,6 +149,34 @@ describe('Sperr-Hinweis, Anleitung und Rechte', () => {
     expect(screen.queryByTestId('offene-punkte-sprungzeile')).toBeNull(); // „0 klären · 0 Folgen“ führt nirgends hin
     expect(screen.getByRole('heading', { name: 'Einträge klären (0)' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Folgen von Korrekturen (0)' })).toBeInTheDocument();
+  });
+
+  it('@FU-131 N1 ein neuer Hinweis der Klärungsliste steht in der Ansicht: „1 neuer Hinweis steht unten in der Liste.“ (Knopf und Ansicht stimmen überein)', () => {
+    zeige(zustandMit({ neueHinweise: 1 }));
+    expect(within(screen.getByTestId('offene-punkte-abschnitt-klaeren')).getByTestId('offene-punkte-neue-hinweise')).toHaveTextContent('1 neuer Hinweis steht unten in der Liste.');
+  });
+
+  it('ohne neue Hinweise steht die Zeile nicht', () => {
+    zeige(zustandMit({ eintraege: 1 }));
+    expect(screen.queryByTestId('offene-punkte-neue-hinweise')).toBeNull();
+  });
+
+  it('N7 offene Folgen ohne Einträge: „0 klären“ ist keine Taste, „1 Folge“ schon', () => {
+    zeige(zustandMit({ folgen: 1 }));
+    const zeile = screen.getByTestId('offene-punkte-sprungzeile');
+    expect(zeile).toHaveTextContent('0 klären · 1 Folge');
+    expect(within(zeile).queryByRole('button', { name: '0 klären' })).toBeNull();
+    expect(within(zeile).getByRole('button', { name: '1 Folge' })).toBeInTheDocument();
+  });
+
+  it('N2 nichts offen: der Satz widerspricht sich nicht („Von hier aus hält nichts den Abschluss auf.“)', () => {
+    zeige(zustandMit({}));
+    expect(screen.getByTestId('offene-punkte-sperre')).toHaveTextContent('Nichts offen. Von hier aus hält nichts den Abschluss auf.');
+  });
+
+  it('N3 die Anleitung der Folgen nennt beide Wege (so lassen oder neu ansetzen), ohne dem Satz der Karte zu widersprechen', () => {
+    zeige(zustandMit({ folgen: 1 }));
+    expect(screen.getByTestId('offene-punkte-anleitung-folgen')).toHaveTextContent('Du lässt es so oder setzt das Spiel neu an.');
   });
 
   it('mit offenen Punkten steht die Anleitung je Abschnitt', () => {

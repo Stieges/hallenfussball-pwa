@@ -9,6 +9,7 @@ vi.unmock('react-i18next');
 import { initRealDeI18n } from '../../../test/realDeI18n';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
+import { cssVars } from '../../../design-tokens';
 import type { Tournament } from '../../../types/tournament';
 import type { MatchReview } from '../../../core/match/review/matchReviewTypes';
 import { review } from '../../../core/match/review/__tests__/reviewFixtures';
@@ -58,6 +59,7 @@ describe('@TM-110 ein einziger Knopf „Offene Punkte“ mit Gesamtzähler', () 
     expect(screen.getByTestId('offene-punkte-knopf')).toHaveTextContent('Offene Punkte3');
     expect(screen.getByTestId('offene-punkte-zaehler')).toHaveTextContent('3');
     expect(screen.getAllByRole('button')).toHaveLength(1);
+    expect(screen.getByTestId('offene-punkte-knopf').querySelector('svg rect')).not.toBeNull(); // Klemmbrett (H2), keine drei Striche wie ein Menü
     expect(screen.queryByTestId('klaerungsliste-knopf')).toBeNull();
     expect(screen.queryByTestId('folgenhinweise-knopf')).toBeNull();
   });
@@ -154,7 +156,8 @@ describe('@FU-132 Im Cockpit-Vollbild erreicht die Turnierleitung die offenen Pu
     const knopf = screen.getByTestId('offene-punkte-knopf-cockpit');
     expect(knopf).toHaveTextContent('Offene Punkte2');
     expect(knopf).toHaveAttribute('data-ton', 'neutral');
-    expect(knopf.style.animation).toBe('');
+    expect(['', 'none']).toContain(getComputedStyle(knopf).animationName); // keine Animation (ruhig)
+    expect(knopf.style.minHeight).toBe(cssVars.touchTargets.minimum); // Touch-Ziel ≥ 44 px auch im Cockpit
     fireEvent.click(knopf);
     expect(screen.getByTestId('adresse')).toHaveTextContent('/tournament/folgen-cup/live?offen=1');
   });

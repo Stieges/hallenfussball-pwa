@@ -29,6 +29,8 @@ export interface OffenePunkteState {
   klaeren: MatchReviewsState;
   folgen: FolgenHinweiseState;
   zahlen: OffenePunkteZahlen;
+  /** Hinweise der Klärungsliste, die beim Öffnen der Ansicht noch ungesehen waren (stehen in der Ansicht, solange sie offen ist). */
+  neueHinweise: number;
 }
 
 export function berechneZahlen(klaeren: MatchReviewsState, folgen: FolgenHinweiseState, hinweise: number): OffenePunkteZahlen {
@@ -42,6 +44,7 @@ export function useOffenePunkte(tournamentId: string, istOffen: boolean): Offene
   const klaeren = useMatchReviews(tournamentId);
   const folgen = useFolgenHinweise(tournamentId);
   const noticeIds = useMemo(() => klaeren.reviews.filter((r) => r.kind === 'notice').map((r) => r.eventId), [klaeren.reviews]);
+  const [neueHinweise, setNeueHinweise] = useState(0);
   const [seen, setSeen] = useState(() => readSeenNotices(tournamentId));
   const ungesehen = noticeIds.filter((id) => !seen.has(id)).length;
   const sichtbar = istOffen && klaeren.enabled;
@@ -49,9 +52,16 @@ export function useOffenePunkte(tournamentId: string, istOffen: boolean): Offene
   useEffect(() => {
     if (sichtbar && noticeIds.some((id) => !seen.has(id))) {
       markNoticesSeen(tournamentId, noticeIds);
+      setNeueHinweise((n) => n + noticeIds.filter((id) => !seen.has(id)).length);
       setSeen((prev) => new Set([...prev, ...noticeIds])); // auch ohne Speicher: in dieser Sitzung gesehen
     }
   }, [sichtbar, noticeIds, seen, tournamentId]);
 
-  return { enabled: klaeren.enabled || folgen.enabled, klaeren, folgen, zahlen: berechneZahlen(klaeren, folgen, ungesehen) };
+  useEffect(() => {
+    if (!istOffen) {
+      setNeueHinweise(0);
+    }
+  }, [istOffen]);
+
+  return { enabled: klaeren.enabled || folgen.enabled, klaeren, folgen, zahlen: berechneZahlen(klaeren, folgen, ungesehen), neueHinweise: klaeren.enabled ? neueHinweise : 0 };
 }

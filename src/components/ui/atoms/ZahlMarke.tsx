@@ -1,9 +1,9 @@
 /**
- * Runde Zahl der „Offenen Punkte“ (Knopf und Abschnittsköpfe): im Warnton, bei 0 im Ton „erledigt“ (Haken-Grün). Reine Anzeige;
+ * Runde Zahl (zuerst für die „Offenen Punkte“: Knopf und Abschnittsköpfe): im Warnton, bei 0 im Ton „erledigt“ (Haken-Grün). Reine Anzeige;
  * die Zahl trägt allein das Wort daneben bzw. der Lesetext des Aufrufers, die Farbe ist nur Beigabe (VISUAL-DESIGN § 7).
  */
 import type { CSSProperties, ReactElement } from 'react';
-import { cssVars } from '../../design-tokens';
+import { cssVars } from '../../../design-tokens';
 
 export interface ZahlMarkeProps {
   zahl: number;

@@ -21,19 +21,24 @@ const taste: CSSProperties = {
   textDecoration: 'underline', textUnderlineOffset: cssVars.spacing.xs, cursor: 'pointer',
 };
 
+const ohneZiel: CSSProperties = { ...taste, display: 'inline-flex', alignItems: 'center', textDecoration: 'none', color: cssVars.colors.textSecondary };
+
+/** Ein Teil der Zeile: Taste, solange etwas offen ist; mit 0 nur Text (die Taste führte in einen leeren Abschnitt, N7). */
+function Teil({ anzahl, text, onSpringe, testId }: { anzahl: number; text: string; onSpringe: () => void; testId: string }): ReactElement {
+  return anzahl > 0
+    ? <button type="button" style={taste} onClick={onSpringe} data-testid={testId}>{text}</button>
+    : <span style={ohneZiel} data-testid={`${testId}-leer`}>{text}</span>;
+}
+
 export function OffenePunkteSprungzeile({ klaeren, folgen, onSpringe }: OffenePunkteSprungzeileProps): ReactElement {
   const t = useLooseT();
   return (
     <nav style={zeile} aria-label={t('tournament:offenePunkte.sprung.aria')} data-testid="offene-punkte-sprungzeile">
-      <button type="button" style={taste} onClick={() => onSpringe('klaeren')} data-testid="offene-punkte-sprung-klaeren">
-        {t('tournament:offenePunkte.sprung.klaeren', { count: klaeren })}
-      </button>
+      <Teil anzahl={klaeren} text={t('tournament:offenePunkte.sprung.klaeren', { count: klaeren })} onSpringe={() => onSpringe('klaeren')} testId="offene-punkte-sprung-klaeren" />
       {' '}
       <span aria-hidden="true">·</span>
       {' '}
-      <button type="button" style={taste} onClick={() => onSpringe('folgen')} data-testid="offene-punkte-sprung-folgen">
-        {t('tournament:offenePunkte.sprung.folgen', { count: folgen })}
-      </button>
+      <Teil anzahl={folgen} text={t('tournament:offenePunkte.sprung.folgen', { count: folgen })} onSpringe={() => onSpringe('folgen')} testId="offene-punkte-sprung-folgen" />
     </nav>
   );
 }

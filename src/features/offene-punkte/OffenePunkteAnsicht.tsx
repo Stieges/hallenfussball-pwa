@@ -8,6 +8,7 @@
  * - Sprungziel aus der Adresse (`abschnitt`, `hinweis`): scrollt zum Abschnitt bzw. hebt einen Folgen-Hinweis hervor.
  */
 import { useEffect, useId, useRef, type CSSProperties, type ReactElement, type RefObject } from 'react';
+import { useLocation } from 'react-router-dom';
 import { InlineNotice } from '../../components/ui/molecules/InlineNotice';
 import { DialogSurface } from '../../components/ui/molecules/DialogSurface';
 import { Icons } from '../../components/ui/Icons';
@@ -18,7 +19,7 @@ import { KlaerungslisteInhalt } from '../klaerungsliste/KlaerungslisteInhalt';
 import { useLooseT } from '../klaerungsliste/useLooseT';
 import { FolgenHinweisInhalt } from '../folgenhinweise/FolgenHinweisInhalt';
 import { OffenePunkteSprungzeile } from './OffenePunkteSprungzeile';
-import { ZahlMarke } from './ZahlMarke';
+import { ZahlMarke } from '../../components/ui/atoms/ZahlMarke';
 import type { Abschnitt } from './offenePunkteRoute';
 import type { OffenePunkteState } from './useOffenePunkte';
 
@@ -60,14 +61,23 @@ export function OffenePunkteAnsicht({ tournament, state, onClose, onSpringe, abs
   const zeigeKlaeren = state.klaeren.enabled;
   const zeigeFolgen = state.folgen.enabled;
 
-  // Sprungziel aus der Adresse: zum Abschnitt rollen; bei einem Hinweis rollt dessen Karte selbst (sonst überrollte der Abschnitt sie)
+  const { key: verlaufsschluessel } = useLocation();
+  const abschnittsZiel = (a: Abschnitt): RefObject<HTMLElement | null> => (a === 'folgen' ? folgenRef : klaerenRef);
+
+  // Sprungziel aus der Adresse (Aufbau der Ansicht und jeder neue Verlaufseintrag, auch mit gleichen Parametern, z. B. erneuter Sprung aus dem
+  // Abschluss): zum Abschnitt rollen; bei einem Hinweis rollt dessen Karte selbst (sonst überrollte der Abschnitt sie)
   useEffect(() => {
     if (hervorgehoben !== undefined || abschnitt === undefined) {
       return;
     }
-    const ziel: RefObject<HTMLElement | null> = abschnitt === 'folgen' ? folgenRef : klaerenRef;
-    ziel.current?.scrollIntoView?.({ block: 'start' });
-  }, [abschnitt, hervorgehoben]);
+    abschnittsZiel(abschnitt).current?.scrollIntoView?.({ block: 'start' });
+  }, [abschnitt, hervorgehoben, verlaufsschluessel]);
+
+  // Tipp auf die Sprungzeile: die Ansicht rollt selbst, denn bei gleicher Adresse (zweiter Tipp auf dasselbe Ziel) liefe kein Effekt
+  const springe = (a: Abschnitt) => {
+    abschnittsZiel(a).current?.scrollIntoView?.({ block: 'start' });
+    onSpringe(a);
+  };
 
   const sperrt = zahlen.sperrend > 0;
   const kopf = (
@@ -91,7 +101,7 @@ export function OffenePunkteAnsicht({ tournament, state, onClose, onSpringe, abs
           </span>
         </InlineNotice>
       </div>
-      {isMobile && zeigeKlaeren && zeigeFolgen && sperrt && <OffenePunkteSprungzeile klaeren={zahlen.klaeren} folgen={zahlen.folgen} onSpringe={onSpringe} />}
+      {isMobile && zeigeKlaeren && zeigeFolgen && sperrt && <OffenePunkteSprungzeile klaeren={zahlen.klaeren} folgen={zahlen.folgen} onSpringe={springe} />}
     </div>
   );
 
@@ -115,6 +125,7 @@ export function OffenePunkteAnsicht({ tournament, state, onClose, onSpringe, abs
               <ZahlMarke zahl={zahlen.klaeren} versteckt data-testid="offene-punkte-zahl-klaeren" />
             </div>
             {zahlen.klaeren > 0 && <p style={anleitung} data-testid="offene-punkte-anleitung-klaeren">{t('tournament:offenePunkte.klaeren.anleitung')}</p>}
+            {state.neueHinweise > 0 && <p style={anleitung} data-testid="offene-punkte-neue-hinweise">{t('tournament:offenePunkte.klaeren.neueHinweise', { count: state.neueHinweise })}</p>}
             <KlaerungslisteInhalt tournament={tournament} reviews={state.klaeren.reviews} refresh={state.klaeren.refresh} />
           </section>
         )}

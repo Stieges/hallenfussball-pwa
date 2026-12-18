@@ -2201,7 +2201,7 @@
       "solange_one": "solange ein Punkt offen ist.",
       "solange_other": "solange Punkte offen sind.",
       "nichtsOffen": "Nichts offen.",
-      "frei": "Offene Punkte halten den Abschluss nicht auf."
+      "frei": "Von hier aus hält nichts den Abschluss auf."
     },
     "sprung": {
       "aria": "Zu einem Abschnitt springen",
@@ -2212,12 +2212,14 @@
     "klaeren": {
       "titel": "Einträge klären",
       "titelMitZahl": "Einträge klären ({{count}})",
-      "anleitung": "Du übernimmst oder verwirfst. Ein Fall kann mehrere Einträge haben."
+      "anleitung": "Du übernimmst oder verwirfst. Ein Fall kann mehrere Einträge haben.",
+    "neueHinweise_one": "{{count}} neuer Hinweis steht unten in der Liste.",
+    "neueHinweise_other": "{{count}} neue Hinweise stehen unten in der Liste."
     },
     "folgen": {
       "titel": "Folgen von Korrekturen",
       "titelMitZahl": "Folgen von Korrekturen ({{count}})",
-      "anleitung": "Eine Korrektur hat spätere Spiele berührt. Du lässt es so, wie es ist."
+      "anleitung": "Eine Korrektur hat spätere Spiele berührt. Du lässt es so oder setzt das Spiel neu an."
     }
   }
 }

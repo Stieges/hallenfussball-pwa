@@ -34,6 +34,7 @@ describe('Kopf der Turnierverwaltung: Einstieg „Offene Punkte“', () => {
     kopf();
     expect(await screen.findByTestId('offene-punkte-zaehler')).toHaveTextContent('1');
     expect(screen.getByTestId('offene-punkte-knopf')).toContainElement(screen.getByTestId('offene-punkte-zaehler'));
+    expect(screen.getAllByRole('button', { name: /Offene Punkte|offenePunkte/ })).toHaveLength(1); // im echten Kopf genau ein Knopf, nicht zwei (der Test-Übersetzer gibt hier Schlüssel aus)
   });
 
   it('@TM-110 am Handy ist es derselbe Knopf, mit Beschriftung und Zähler', async () => {
@@ -41,6 +42,7 @@ describe('Kopf der Turnierverwaltung: Einstieg „Offene Punkte“', () => {
     kopf(true);
     expect(await screen.findByTestId('offene-punkte-zaehler')).toHaveTextContent('1');
     expect(screen.getByTestId('offene-punkte-knopf')).toContainElement(screen.getByTestId('offene-punkte-zaehler'));
+    expect(screen.getAllByRole('button', { name: /Offene Punkte|offenePunkte/ })).toHaveLength(1); // im echten Kopf genau ein Knopf, nicht zwei (der Test-Übersetzer gibt hier Schlüssel aus)
   });
 
   it('Gegenbeispiel: Helfer Tom sieht keinen Knopf', async () => {

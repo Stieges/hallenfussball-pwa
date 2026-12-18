@@ -10,7 +10,7 @@ import { cssVars, iconSizeValues } from '../../design-tokens';
 import { Icons } from '../../components/ui/Icons';
 import { StatusPille } from '../../components/ui/atoms/StatusPille';
 import { useLooseT } from '../klaerungsliste/useLooseT';
-import { ZahlMarke } from './ZahlMarke';
+import { ZahlMarke } from '../../components/ui/atoms/ZahlMarke';
 
 export interface OffenePunkteKnopfProps {
   variant: 'kopf' | 'cockpit';
@@ -25,7 +25,7 @@ export function OffenePunkteKnopf({ variant, zahl, schmal = false, onOeffnen }: 
   const t = useLooseT();
   const cockpit = variant === 'cockpit';
   const leer = zahl === 0;
-  const symbol = leer ? <Icons.CheckCircle size={iconSizeValues.sm} /> : <Icons.List size={iconSizeValues.sm} />;
+  const symbol = leer ? <Icons.CheckCircle size={iconSizeValues.sm} /> : <Icons.ClipboardList size={iconSizeValues.sm} />;
   return (
     <StatusPille
       ton={cockpit ? 'neutral' : leer ? 'ok' : 'warn'}
