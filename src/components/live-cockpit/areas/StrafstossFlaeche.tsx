@@ -4,7 +4,7 @@
  * Statt der Torspalten steht hier der Stand im Strafstoßschießen und der Dialog `PenaltyShootoutDialog`, in dem Tom jeden Schuss erfasst.
  * Die Schüsse kommen aus der Engine-Ansicht (`PhaseView.shootout`): ein Schuss steht erst in der Tabelle, wenn die Engine ihn angenommen hat;
  * ob der Sieger feststeht, sagt die Engine (Schützenzahl der Spielregel). Schließt Tom den Dialog, bleibt Stand und „Schüsse erfassen“ stehen.
- * Steht der Sieger fest, sendet das Gerät, das den entscheidenden Schuss gesendet hat, das Ende selbst, einmal (@SL-104, Präzisierung 18.10.).
+ * Steht der Sieger fest, sendet das Gerät, dessen eigener Schuss der letzte der Ansicht ist (Ereignis-ID), das Ende selbst, einmal (@SL-104, Präzisierung 18.10.).
  * Solange ein Schuss unterwegs ist, sind die Schusstasten gesperrt (kein Doppeltipp).
  */
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement } from 'react';
@@ -49,23 +49,26 @@ export function StrafstossFlaeche({ match, shootout, kannSteuern, onShot, onFini
   // Schuss unterwegs: synchron per Ref (zweiter Tipp im selben Takt), für die Anzeige per State.
   const unterwegs = useRef(false);
   const [busy, setBusy] = useState(false);
-  const eigenerSchuss = useRef(false);
+  /** Ereignis-ID des letzten eigenen, von der Engine angenommenen Schusses (abgelehnt/ohne Antwort: `null`). */
+  const [eigenerSchuss, setEigenerSchuss] = useState<string | null>(null);
+  const endeFuer = useRef<string | null>(null);
   const schiesse = (team: 'home' | 'away', scored: boolean, schuetze?: number): void => {
     if (unterwegs.current) { return; }
     unterwegs.current = true;
-    eigenerSchuss.current = true;
     setBusy(true);
-    void Promise.resolve(onShot(team, scored, schuetze)).finally(() => { unterwegs.current = false; setBusy(false); });
+    void Promise.resolve(onShot(team, scored, schuetze))
+      .then((id) => { setEigenerSchuss(typeof id === 'string' ? id : null); })
+      .finally(() => { unterwegs.current = false; setBusy(false); });
   };
   const sieger = shootout?.winner ?? null;
-  const siegerVorher = useRef(sieger);
+  const letzterSchuss = shootout?.entries.at(-1)?.id ?? null;
   useEffect(() => {
-    if (siegerVorher.current === null && sieger !== null && eigenerSchuss.current && kannSteuern) {
-      eigenerSchuss.current = false;
+    // Das Ende sendet nur das Gerät, dessen eigener Schuss der entscheidende (= letzte) ist, genau einmal je Schuss.
+    if (sieger !== null && kannSteuern && eigenerSchuss !== null && letzterSchuss === eigenerSchuss && endeFuer.current !== eigenerSchuss) {
+      endeFuer.current = eigenerSchuss;
       onFinish(0, 0);
     }
-    siegerVorher.current = sieger;
-  }, [sieger, kannSteuern, onFinish]);
+  }, [sieger, kannSteuern, eigenerSchuss, letzterSchuss, onFinish]);
   return (
     <div style={flaecheStil} data-testid="strafstoss-flaeche">
       <strong>{tSport('events.penaltyShootout')}</strong>

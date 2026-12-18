@@ -277,10 +277,11 @@ describe('phaseViewOf (B-08a)', () => {
     await spiel.a.commands.start(spiel.matchId, spiel.ctx, 'leitung', ko);
     zu(720_000);
     await spiel.a.commands.finish(spiel.matchId, spiel.ctx, 'leitung');
-    await spiel.a.commands.recordShot(spiel.matchId, spiel.ctx, 'leitung', 'teama', true, 7);
-    await spiel.a.commands.recordShot(spiel.matchId, spiel.ctx, 'leitung', 'teamb', false);
+    const id1 = await spiel.a.commands.recordShot(spiel.matchId, spiel.ctx, 'leitung', 'teama', true, 7);
+    const id2 = await spiel.a.commands.recordShot(spiel.matchId, spiel.ctx, 'leitung', 'teamb', false);
     const shootout = sichtAuf(spiel.a, spiel).shootout;
-    expect(shootout?.entries).toEqual([{ teamId: 'teama', scored: true, shooterNumber: 7 }, { teamId: 'teamb', scored: false }]);
+    expect(id1).toEqual(expect.any(String)); // die Ereignis-ID, die der Befehl zurückgibt, steht in der Ansicht (Mehrgerät: wer hat den letzten Schuss gesendet)
+    expect(shootout?.entries).toEqual([{ id: id1, teamId: 'teama', scored: true, shooterNumber: 7 }, { id: id2, teamId: 'teamb', scored: false }]);
     expect(shootout?.shooters).toBe(3);
   });
 

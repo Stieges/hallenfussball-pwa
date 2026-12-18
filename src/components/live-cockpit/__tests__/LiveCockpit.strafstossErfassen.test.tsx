@@ -36,7 +36,7 @@ function strafstoss(results: Record<string, boolean[]>, winner: string | null = 
   const goals = { [NORD]: results[NORD].filter(Boolean).length, [OST]: results[OST].filter(Boolean).length };
   const nextTeam = winner !== null ? null : kicks[NORD] <= kicks[OST] ? NORD : OST;
   const entries = Array.from({ length: Math.max(results[NORD].length, results[OST].length) }, (_, i) => [NORD, OST].flatMap((team) => (i < results[team].length
-    ? [{ teamId: team, scored: results[team][i], ...(nummern[team]?.[i] !== undefined ? { shooterNumber: nummern[team][i] } : {}) }] : [])))
+    ? [{ id: `${team}-${i}`, teamId: team, scored: results[team][i], ...(nummern[team]?.[i] !== undefined ? { shooterNumber: nummern[team][i] } : {}) }] : [])))
     .flat(); // Reihenfolge der Abgabe: abwechselnd Nord, Ost
   return makePhaseView({ status: 'shootout', phase: 'shootout', shootout: { kicks, goals, results, entries, shooters: 3, winner, nextTeam } });
 }
@@ -184,38 +184,63 @@ describe('@SL-103 [App] Ein Doppeltipp ergibt genau einen Schuss', () => {
 });
 
 describe('@SL-104 [App] Steht der Sieger fest, endet das Strafstoßschießen von selbst (Präzisierung 18.10.)', () => {
-  const vorher = strafstoss({ [NORD]: [true, true, true], [OST]: [false, false] });
+  // Ereignis-IDs der Ansicht: `${team}-${Runde-1}`; der entscheidende Schuss ist `fc-nord-2` (Nord trifft zum dritten Mal, Ost verschoss zweimal)
+  const vorher = strafstoss({ [NORD]: [true, true], [OST]: [false, false] });
   const nachher = strafstoss({ [NORD]: [true, true, true], [OST]: [false, false] }, NORD);
+  const ENTSCHEIDEND = `${NORD}-2`;
 
-  function zeigeWechsel(schliesseDialog: boolean) {
+  function zeigeWechsel(onRecordPenaltyShot: () => Promise<string | null>) {
     aktuelleView = vorher;
-    const props = makeProps(makeLiveMatch({ status: 'PAUSED', homeScore: 1, awayScore: 1, awayTeam: { id: OST, name: 'SC Ost' } }), { onRecordPenaltyShot: vi.fn(), onRecordPenaltyResult: vi.fn() });
+    const props = makeProps(makeLiveMatch({ status: 'PAUSED', homeScore: 1, awayScore: 1, awayTeam: { id: OST, name: 'SC Ost' } }), { onRecordPenaltyShot: vi.fn(onRecordPenaltyShot), onRecordPenaltyResult: vi.fn() });
     const { rerender } = render(<LiveCockpit {...props} />);
-    return { props, rerender, schliesseDialog };
+    const zeigeNachher = (): void => { aktuelleView = nachher; rerender(<LiveCockpit {...props} />); rerender(<LiveCockpit {...props} />); };
+    return { props, zeigeNachher };
   }
 
-  it('@SL-104 der angenommene Schuss entscheidet: das Gerät sendet das Ende selbst, einmal – auch bei geschlossenem Dialog', async () => {
-    const { props, rerender } = zeigeWechsel(true);
+  it('@SL-104 der eigene, angenommene Schuss entscheidet: das Gerät sendet das Ende selbst, einmal – auch bei geschlossenem Dialog', async () => {
+    const { props, zeigeNachher } = zeigeWechsel(async () => ENTSCHEIDEND);
+    await userEvent.click(screen.getByTestId('penalty-shot-scored'));
     await userEvent.click(screen.getByTestId('penalty-cancel'));
-    await userEvent.click(screen.getByTestId('penalty-open'));
-    await userEvent.click(screen.getByTestId('penalty-shot-missed'));
-    await userEvent.click(screen.getByTestId('penalty-cancel'));
-    aktuelleView = nachher;
-    rerender(<LiveCockpit {...props} />);
-    rerender(<LiveCockpit {...props} />);
-    expect(props.onRecordPenaltyResult).toHaveBeenCalledTimes(1);
+    zeigeNachher();
+    await waitFor(() => { expect(props.onRecordPenaltyResult).toHaveBeenCalledTimes(1); });
     expect(props.onRecordPenaltyResult).toHaveBeenCalledWith('match-11', 0, 0);
   });
 
+  it('@SL-104 die Ansicht mit Sieger kommt vor der Antwort der Engine: das Ende geht trotzdem genau einmal raus', async () => {
+    let antwort: (id: string) => void = () => undefined;
+    const { props, zeigeNachher } = zeigeWechsel(() => new Promise<string | null>((resolve) => { antwort = resolve; }));
+    await userEvent.click(screen.getByTestId('penalty-shot-scored'));
+    zeigeNachher();
+    expect(props.onRecordPenaltyResult).not.toHaveBeenCalled();
+    antwort(ENTSCHEIDEND);
+    await waitFor(() => { expect(props.onRecordPenaltyResult).toHaveBeenCalledTimes(1); });
+  });
+
+  it('@SL-104 Gegenbeispiel Mehrgerät: dieses Gerät hat früher geschossen, den entscheidenden Schuss hat ein anderes Gerät abgegeben – kein zweites Ende', async () => {
+    const { props, zeigeNachher } = zeigeWechsel(async () => `${NORD}-0`);
+    await userEvent.click(screen.getByTestId('penalty-shot-scored'));
+    zeigeNachher();
+    await waitFor(() => { expect(screen.getByTestId('penalty-shootout-dialog')).toBeInTheDocument(); });
+    expect(props.onRecordPenaltyResult).not.toHaveBeenCalled();
+  });
+
+  it('@SL-104 Gegenbeispiel: der eigene Schuss wurde abgelehnt – ein Sieger durch ein anderes Gerät löst kein Ende aus', async () => {
+    const { props, zeigeNachher } = zeigeWechsel(async () => null);
+    await userEvent.click(screen.getByTestId('penalty-shot-scored'));
+    zeigeNachher();
+    expect(props.onRecordPenaltyResult).not.toHaveBeenCalled();
+  });
+
   it('@SL-104 Gegenbeispiel: Sieger steht schon beim Öffnen (Neuladen) – das Cockpit sendet nichts von selbst, der Knopf „beenden“ bleibt', () => {
-    aktuelleView = nachher;
     const props = zeige(nachher);
     expect(props.onRecordPenaltyResult).not.toHaveBeenCalled();
     expect(screen.getByTestId('penalty-finish')).toBeInTheDocument();
   });
 
-  it('@SL-104 Gegenbeispiel: den entscheidenden Schuss hat ein anderes Gerät gesendet – dieses Gerät sendet kein zweites Ende', () => {
-    const { props, rerender } = zeigeWechsel(false);
+  it('@SL-104 Gegenbeispiel: dieses Gerät hat nie geschossen, ein anderes entscheidet – kein Ende von diesem Gerät', () => {
+    aktuelleView = vorher;
+    const props = makeProps(makeLiveMatch({ status: 'PAUSED', homeScore: 1, awayScore: 1 }), { onRecordPenaltyShot: vi.fn(), onRecordPenaltyResult: vi.fn() });
+    const { rerender } = render(<LiveCockpit {...props} />);
     aktuelleView = nachher;
     rerender(<LiveCockpit {...props} />);
     expect(props.onRecordPenaltyResult).not.toHaveBeenCalled();

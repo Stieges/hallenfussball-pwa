@@ -5,7 +5,7 @@ import { cssVars } from '../../../../design-tokens';
 
 const zeileStil: CSSProperties = { display: 'flex', alignItems: 'center', gap: cssVars.spacing.md, width: '100%', justifyContent: 'center' };
 const feldStil: CSSProperties = {
-  width: '6em', minHeight: cssVars.touchTargets.minimum, fontSize: cssVars.fontSizes.lg, textAlign: 'center',
+  width: `calc(${cssVars.touchTargets.primary} * 2)`, minHeight: cssVars.touchTargets.minimum, fontSize: cssVars.fontSizes.lg, textAlign: 'center',
   color: cssVars.colors.textPrimary, background: cssVars.colors.surfaceLight, border: `1px solid ${cssVars.colors.border}`, borderRadius: cssVars.borderRadius.md,
 };
 

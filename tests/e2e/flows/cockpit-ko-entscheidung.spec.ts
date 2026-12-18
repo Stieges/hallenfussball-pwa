@@ -104,17 +104,14 @@ test.describe('Cockpit: K.-o.-Entscheidung im Strafstoßschießen (C-KO-ENTSCHEI
     await d2.getByTestId('penalty-shot-scored').click(); // Nord
     await expect(d2.getByTestId('penalty-shot-2-home')).toHaveText('⚽');
     await d2.getByTestId('penalty-shot-missed').click(); // Ost
-    await expect(d2.getByTestId('penalty-shot-2-away')).toHaveText('✖');
-    await expect(d2.getByTestId('penalty-shot-scored')).toHaveCount(0);
-    await expect(d2.getByTestId('penalty-shot-missed')).toHaveCount(0);
-    await bild(page, 'nachher-3-sieger');
-    await testInfo.attach('strafstoss-sieger', { body: await page.screenshot(), contentType: 'image/png' });
-    // @SL-104 (Präzisierung 18.10.): kein Tipp auf „beenden“ – das Gerät sendet das Ende selbst
-
+    // Kein Warten auf „penalty-shot-2-away“: nach diesem Schuss steht der Sieger fest und der Dialog verschwindet sofort von selbst.
+    // @SL-104 (Präzisierung 18.10.): Der Sieger steht fest, das Spiel endet sofort von selbst – kein Tipp auf „beenden“.
+    // Der Dialog mit feststehendem Sieger ist nur einen Augenblick zu sehen (Test dazu: LiveCockpit.strafstossErfassen.test.tsx);
+    // die 30 Sekunden Endstand nach dem Ende belegt cockpit-endstand.spec.ts (@SL-152).
     // Halbfinale 1 ist beendet (kein Strafstoß-Dialog mehr, Endstand 1:1 mit Strafstoßschießen) und bleibt nicht in der Entscheidung hängen
     await expect(page.getByTestId('penalty-shootout-dialog')).toHaveCount(0);
     await expect(page.getByTestId('scoreboard-state')).toContainText('Ende', { timeout: 10_000 });
-    await bild(page, 'nachher-4-ende');
+    await bild(page, 'nachher-3-ende');
 
     // Ergebnis wie über den Spielplan: Halbfinale 1 steht dort als beendet mit 1:1 und dem Strafstoßschießen
     await page.goto(`/#/tournament/${ID}/schedule`);
@@ -122,9 +119,9 @@ test.describe('Cockpit: K.-o.-Entscheidung im Strafstoßschießen (C-KO-ENTSCHEI
     await expect(spiel).toHaveCount(1, { timeout: 10_000 });
     await spiel.scrollIntoViewIfNeeded();
     await expect(spiel).toContainText('Halbfinale 1');
-    await expect(spiel).toContainText(/1:1|1\s*\(2\)/); // Endstand 1:1 (Karte: „1 (2)“ neben „1 (0)“ = Strafstoßschießen 2:0)
-    await expect(spiel).toContainText(/2:0|\(2\)/);
-    await bild(page, 'nachher-5-spielplan');
+    // Endstand 1:1 mit Strafstoßschießen 2:0: Zeile (Laptop) „1:1 (2:0 i. E.)“, Karte (Handy) „FC Nord 1 (2) · SC Ost 1 (0)“
+    await expect(spiel).toContainText(/1:1 \(2:0 i\. E\.\)|FC Nord\s*1\s*\(2\)\s*SC Ost\s*1\s*\(0\)/);
+    await bild(page, 'nachher-4-spielplan');
     await testInfo.attach('spielplan-nach-strafstoss', { body: await page.screenshot(), contentType: 'image/png' });
   });
 });

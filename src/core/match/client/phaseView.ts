@@ -37,7 +37,7 @@ export interface PhaseShootout {
   /** Die Schüsse je Team in der Reihenfolge der Abgabe (`true` = Treffer); Grundlage der Schusstabelle im Cockpit (@SL-103). */
   results: Record<string, boolean[]>;
   /** Alle Schüsse in der Reihenfolge der Abgabe mit der optionalen Schützennummer (Eintragsliste, @SL-103). */
-  entries: { teamId: string; scored: boolean; shooterNumber?: number }[];
+  entries: { id: string; teamId: string; scored: boolean; shooterNumber?: number }[];
   /** Schützen je Team laut Spielregel (Runden der Tabelle); 0, wenn die Regel fehlt. */
   shooters: number;
   winner: string | null;
@@ -308,7 +308,7 @@ function shootoutOf(state: MatchState, ctx: MatchContext): PhaseShootout | null 
   // Die Reihenfolge wird nicht erzwungen (Engine); der Schütze wechselt, Gleichstand beginnt Team A.
   const nextTeam = winner !== null ? null : kicks[ctx.teamAId] <= kicks[ctx.teamBId] ? ctx.teamAId : ctx.teamBId;
   const entries = state.shootoutKicks.map((kick) => ({
-    teamId: kick.teamId, scored: kick.scored, ...(kick.shooterNumber !== undefined ? { shooterNumber: kick.shooterNumber } : {}),
+    id: kick.id, teamId: kick.teamId, scored: kick.scored, ...(kick.shooterNumber !== undefined ? { shooterNumber: kick.shooterNumber } : {}),
   }));
   return { kicks, goals, results, entries, shooters: state.rules?.shootersPerTeam ?? 0, winner, nextTeam };
 }
