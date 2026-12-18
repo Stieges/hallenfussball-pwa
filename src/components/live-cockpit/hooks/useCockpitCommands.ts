@@ -235,6 +235,7 @@ export function useCockpitCommands({ props, settings, tonAn, vibrationAn, sound,
       showTimeAdjust, showEventLog, showSettings, showMore, zeit: zeitGrenzen, finishFrage,
       fortsetzen: fortsetzen.offen ? fortsetzen.grenzen : null,
       // Task R2 Fixrunde 2 (H1): unter readOnly gar nicht, und nur mit beiden Strafstoß-Handlern.
+      showTiebreakerBanner: !props.onChooseTiebreak,
       showPenaltyShootout: tiebreak.showPenaltyDialog && !readOnly && !!props.onRecordPenaltyResult && !!props.onAbortPenaltyShootout,
     },
     overlayHandlers,

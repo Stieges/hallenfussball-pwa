@@ -210,6 +210,11 @@ export interface LiveCockpitProps extends LiveCockpitLeisteProps {
   onStartPenaltyShootout?(matchId: string): void;
   onRecordPenaltyResult?(matchId: string, homeScore: number, awayScore: number): void;
   onForceFinish?(matchId: string): void;
+  /**
+   * @SL-103 (Engine-Weg): ein Schuss im Strafstoßschießen (`scored` = Treffer). Mit diesem Handler zeigt das Cockpit im Zustand „Strafstoßschießen“
+   * die Fläche `StrafstossFlaeche` mit dem Dialog; das Ende geht über `onRecordPenaltyResult`.
+   */
+  onRecordPenaltyShot?(matchId: string, team: 'home' | 'away', scored: boolean, shooterNumber?: number): unknown;
   /** Fixwave-Fix (Critical): bricht ein begonnenes Strafstoßschießen ab und zeigt wieder das
    *  Tiebreaker-Banner — anders als das entfernte onCancelTiebreaker (siehe service.cancelTiebreaker)
    *  beendet das NICHT das Spiel als Unentschieden. Dafür ist onForceFinish da. */

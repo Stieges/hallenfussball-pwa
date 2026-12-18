@@ -647,6 +647,40 @@
     "goldenGoal": "$t(sport:phases.goldenGoal)",
     "strafstoss": "$t(sport:events.penaltyShootout)"
   },
+  "strafstoss": {
+    "erfassen": "Schüsse erfassen",
+    "entschieden": "Der Sieger steht fest – das Strafstoßschießen beenden",
+    "runde": "Runde",
+    "tor": "TOR",
+    "daneben": "DANEBEN",
+    "gewinnt": "{{team}} gewinnt das {{term}}!",
+    "schiesst": "Runde {{runde}} · <strong>{{team}}</strong> schießt",
+    "korrigieren": "Letzten Schuss korrigieren",
+    "abbrechen": "Abbrechen",
+    "beenden": "{{term}} beenden",
+    "nummer": "Schützennummer",
+    "nummerOptional": "optional",
+    "eintrag": {
+      "treffer": "Treffer {{team}}",
+      "trefferNr": "Treffer {{team}}, #{{nummer}}",
+      "fehlschuss": "Fehlschuss {{team}}",
+      "fehlschussNr": "Fehlschuss {{team}}, #{{nummer}}"
+    },
+    "schliessen": "Schließen",
+    "suddenDeath": "Sudden Death",
+    "stand": "Stand",
+    "legende": {
+      "treffer": "Treffer",
+      "daneben": "Daneben",
+      "offen": "offen",
+      "amSchuss": "am Schuss",
+      "suddenDeath": "ab <u>{{runde}}</u>: Sudden Death"
+    },
+    "marke": {
+      "offen": "{{team}}, Runde {{runde}}: offen",
+      "amSchuss": "{{team}}, Runde {{runde}}: am Schuss"
+    }
+  },
   "tasten": {
     "titel": "Tastenkürzel",
     "leertaste": "Leertaste",

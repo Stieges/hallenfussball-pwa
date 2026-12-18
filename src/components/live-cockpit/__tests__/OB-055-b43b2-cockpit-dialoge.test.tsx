@@ -111,31 +111,28 @@ describe('@OB-055 B-43b2 – Cockpit-Dialoge: deckende Fläche und Kontrast', ()
   });
 });
 
-describe('@SL-104 @OB-055 B-43b2-F – Strafstoßschießen im Live-Cockpit füllt die ganze Fläche', () => {
-  it('Vollbild-Form, Fußleiste klebt unten, Knöpfe mindestens 44 px, Beenden und TOR/DANEBEN mindestens 56 px', async () => {
+describe('@SL-104 @OB-055 Strafstoßschießen im Live-Cockpit: Blatt bzw. Karte, Fuß klebt unten, Tasten groß genug', () => {
+  it('Blatt/Karte (kein Vollbild), Fuß im Fuß-Slot, Knöpfe mindestens 44 px, Beenden und TOR/DANEBEN mindestens 56 px', async () => {
     const user = userEvent.setup();
     render(<LivePenaltyShootoutDialog homeTeamName="VfB Ufer" awayTeamName="SC Nord" onRecordShot={noop} onFinish={noop} onCancel={noop} />);
     const panel = screen.getByTestId('penalty-shootout-dialog');
-    expect(panel.getAttribute('data-size')).toBe('fullscreen');
-    expect(panel.style.height).toBe('100%');
-    expect(panel.style.borderRadius).toMatch(/^0/);
-    expect(panel.parentElement!.style.padding).toMatch(/^0/);
-    const footer = panel.querySelector('footer')!;
-    expect(footer.style.position).toBe('sticky');
+    expect(panel.getAttribute('data-size')).toBe('default');
+    const footer = screen.getByTestId('dialog-surface-footer');
+    expect(panel.contains(footer)).toBe(true);
     for (const b of footer.querySelectorAll('button')) {
       expect(b.style.minHeight).toBe('var(--touch-target-minimum)');
     }
-    for (const name of ['TOR', 'DANEBEN']) {
-      expect(screen.getByRole('button', { name: new RegExp(name) }).style.minHeight).toBe('var(--touch-target-primary)');
+    for (const id of ['penalty-shot-scored', 'penalty-shot-missed']) { // TOR / DANEBEN (Texte kommen aus i18n)
+      expect(screen.getByTestId(id).style.minHeight).toBe('var(--touch-target-primary)');
     }
     // Entscheidung herbeiführen: Heim trifft immer, Gast verschießt immer -> nach wenigen Runden entschieden.
-    for (let i = 0; i < 10 && screen.queryByRole('button', { name: /TOR/ }); i += 1) {
-      await user.click(screen.getByRole('button', { name: /TOR/ }));
-      if (!screen.queryByRole('button', { name: /DANEBEN/ })) {break;}
-      await user.click(screen.getByRole('button', { name: /DANEBEN/ }));
+    for (let i = 0; i < 10 && screen.queryByTestId('penalty-shot-scored'); i += 1) {
+      await user.click(screen.getByTestId('penalty-shot-scored'));
+      if (!screen.queryByTestId('penalty-shot-missed')) {break;}
+      await user.click(screen.getByTestId('penalty-shot-missed'));
     }
-    const finish = Array.from(footer.querySelectorAll('button')).find((b) => /beenden/i.test(b.textContent ?? ''));
-    expect(finish, '„beenden“ nach entschiedenem Schießen').toBeDefined();
+    const finish = footer.querySelector<HTMLElement>('[data-testid="penalty-finish"]');
+    expect(finish, '„beenden“ nach entschiedenem Schießen').not.toBeNull();
     expect(finish!.style.minHeight).toBe('var(--touch-target-primary)');
   });
 });

@@ -207,7 +207,7 @@ describe('toScoreboardModel: Zustand, Abschnitt und Stand', () => {
 
   it('@SL-053 Strafstoßschießen beginnt: die Tafel zeigt „Strafstoßschießen“, die Schüsse als Stand und wer am Schuss ist', () => {
     const view = { status: 'shootout' as const, phase: 'shootout' as const,
-      shootout: { kicks: { 'fc-nord': 3, 'sv-sued': 2 }, goals: { 'fc-nord': 2, 'sv-sued': 1 }, winner: null, nextTeam: 'sv-sued' } };
+      shootout: { kicks: { 'fc-nord': 3, 'sv-sued': 2 }, goals: { 'fc-nord': 2, 'sv-sued': 1 }, results: { 'fc-nord': [true, false, true], 'sv-sued': [true, false] }, entries: [], shooters: 3, winner: null, nextTeam: 'sv-sued' } };
     const m = toScoreboardModel(input(view, { match: makeLiveMatch({ homeScore: 1, awayScore: 1 }) }), t);
     expect(m.badge).toEqual({ kind: 'badge', state: 'shootout' });
     expect(m.uhr).toMatchObject({ rest: '2:1', unterzeile: 'tafel.unterzeile.amSchuss:{"team":"SV Süd"}' });

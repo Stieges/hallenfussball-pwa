@@ -610,8 +610,8 @@
     "mehr": "More",
     "ereignisse": "Events",
     "beendet": "Match has ended – corrections via the organisers",
-    "beendetFolgespiel": "Match has ended – corrections via the organisers. Match {{nummer}} has already kicked off: a correction may also change match\u00a0{{nummer}}.",
-    "folgespielHinweis": "Match {{nummer}} has already kicked off – a correction may also change match\u00a0{{nummer}}",
+    "beendetFolgespiel": "Match has ended – corrections via the organisers. Match {{nummer}} has already kicked off: a correction may also change match {{nummer}}.",
+    "folgespielHinweis": "Match {{nummer}} has already kicked off – a correction may also change match {{nummer}}",
     "leitet": "{{feld}} is controlled by {{name}}",
     "leitetOhneName": "{{feld}} is controlled by another device",
     "uebergegangen": "{{name}} now runs the match",
@@ -646,6 +646,40 @@
     "verlaengerung": "$t(sport:phases.overtime)",
     "goldenGoal": "$t(sport:phases.goldenGoal)",
     "strafstoss": "$t(sport:events.penaltyShootout)"
+  },
+  "strafstoss": {
+    "erfassen": "Record shots",
+    "entschieden": "The winner is decided – finish the shootout",
+    "runde": "Round",
+    "tor": "GOAL",
+    "daneben": "MISS",
+    "gewinnt": "{{team}} wins the {{term}}!",
+    "schiesst": "Round {{runde}} · <strong>{{team}}</strong> to shoot",
+    "korrigieren": "Correct last shot",
+    "abbrechen": "Cancel",
+    "beenden": "Finish {{term}}",
+    "nummer": "Shooter number",
+    "nummerOptional": "optional",
+    "eintrag": {
+      "treffer": "Goal {{team}}",
+      "trefferNr": "Goal {{team}}, #{{nummer}}",
+      "fehlschuss": "Miss {{team}}",
+      "fehlschussNr": "Miss {{team}}, #{{nummer}}"
+    },
+    "schliessen": "Close",
+    "suddenDeath": "Sudden death",
+    "stand": "Score",
+    "legende": {
+      "treffer": "Scored",
+      "daneben": "Missed",
+      "offen": "open",
+      "amSchuss": "to shoot",
+      "suddenDeath": "from <u>{{runde}}</u>: sudden death"
+    },
+    "marke": {
+      "offen": "{{team}}, round {{runde}}: open",
+      "amSchuss": "{{team}}, round {{runde}}: to shoot"
+    }
   },
   "tasten": {
     "titel": "Keyboard shortcuts",

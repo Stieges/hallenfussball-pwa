@@ -5,7 +5,7 @@
  */
 import 'fake-indexeddb/auto';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Tournament } from '../../../types/tournament';
 import type { GeneratedSchedule } from '../../../core/generators';
@@ -129,7 +129,7 @@ describe('ManagementTab — Knöpfe ohne Engine-Weg ausblenden (A-08c, @FU-071)'
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('@FU-071 Pflicht: K.-o.-Entscheidung (1:1 nach Ende) -> Banner sichtbar, darin keine Knöpfe, kein Strafstoß-Dialog', async () => {
+  it('@FU-071 @OB-009 Pflicht: K.-o.-Entscheidung (1:1 nach Ende) -> kein sperrendes Banner ohne Knöpfe; „Entscheidung wählen“ ist bedienbar (Engine-Weg), kein Strafstoß-Dialog vor der Wahl', async () => {
     const ctx = engineCtx.current;
     if (!ctx) { throw new Error('Engine-Kontext fehlt'); }
     const commands = commandsOf(ctx);
@@ -140,8 +140,9 @@ describe('ManagementTab — Knöpfe ohne Engine-Weg ausblenden (A-08c, @FU-071)'
 
     render(<ManagementTab tournament={tournament} schedule={schedule} onTournamentUpdate={vi.fn()} onLocalTournamentUpdate={vi.fn()} />, { wrapper: RouterWrapper });
 
-    const banner = await screen.findByTestId('tiebreaker-banner');
-    expect(within(banner).queryAllByRole('button')).toHaveLength(0);
+    // Vorher (C-KO-ENTSCHEIDUNG-HAENGT): ein nicht schließbares Banner ohne Knöpfe über dem Cockpit, das Spiel hing in der Entscheidung
+    expect(await screen.findByTestId('match-tiebreak-button')).toBeEnabled();
+    expect(screen.queryByTestId('tiebreaker-banner')).toBeNull();
     expect(screen.queryByTestId('penalty-shootout-dialog')).toBeNull();
   });
 });
