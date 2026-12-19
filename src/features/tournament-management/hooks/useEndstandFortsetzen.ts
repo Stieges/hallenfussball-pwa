@@ -112,7 +112,7 @@ export function useEndstandFortsetzen({ fieldMatches, liveMatches, turnierSpiele
   const onFortgesetzt = useCallback((matchId: string) => { waehleSpiel(matchId); }, [waehleSpiel]);
   return {
     fortsetzbar,
-    endstandSteht: fortsetzbar !== null && fortsetzbar.weg === null && fortsetzbar.matchId === gezeigteId,
+    endstandSteht: fortsetzbar?.weg === null && fortsetzbar.matchId === gezeigteId,
     folgespielAmFeld: folgespielAmFeldOf(gezeigteId, fieldMatches, liveMatches, engine, turnierSpiele) || koFolgespiel !== null,
     koFolgespielNummer: koFolgespiel?.nummer ?? null,
     onFortgesetzt,

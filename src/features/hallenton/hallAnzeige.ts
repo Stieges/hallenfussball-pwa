@@ -85,7 +85,7 @@ export function tontAufDiesemGeraet(lokal: LokaleLage | null, feld: number): boo
 
 /** Dieses Gerät steht auf „Ton nicht aktiv“ (die einzige Lage, in der ein anderes Fenster gefragt werden muss). */
 export function tonNichtAktivLokal(lokal: LokaleLage | null): boolean {
-  return lokal !== null && lokal.rolle === 'wartet' && lokal.felder.some((feld) => lokal.zustandJeFeld[`field-${feld}`] === 'not_activated');
+  return lokal?.rolle === 'wartet' && lokal.felder.some((feld) => lokal.zustandJeFeld[`field-${feld}`] === 'not_activated');
 }
 
 function lokaleAnzeige(zustand: FeldZustand | undefined, rolle: LaufzeitRolle, pruefen: boolean, anderesFenster: boolean): FeldAnzeigeArt {

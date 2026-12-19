@@ -218,7 +218,7 @@ export class OfflineRepository implements ITournamentRepository, ServerRevisionS
         const queue = this._mutationQueue;
         if (!queue.hasPending(tournamentId) && !queue.hasFailed(tournamentId, ['SAVE_TOURNAMENT'])) { return false; }
         const local = await this.localRepo.get(tournamentId);
-        return local !== null && local.ownerId === this.accountId && local.changeRevision === undefined;
+        return local?.ownerId === this.accountId && local.changeRevision === undefined;
     }
 
     /** Review A-11 A4: meldet jede Änderung der Warteschlange (für die erneute Rechte-Prüfung nach dem Sync). */

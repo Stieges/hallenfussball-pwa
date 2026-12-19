@@ -47,7 +47,7 @@ const view = buildMonitorView(turnier);
 // Namensbreite der schmalen Aufteilung nach dem Modell (em der Namensschrift); ohne Angabe steht die Folie in der bisherigen Aufteilung (@ZM-211)
 const rahmen = { overscan: rand, notice: false, aspect: window.innerWidth / window.innerHeight };
 const layout = szene === 'plan' ? scheduleFieldLayout(view, 1, rahmen) : szene === 'naechste' ? nextMatchesLayout(view, anzahl, rahmen, (feld) => getFieldDisplayName(feld, turnier)) : null;
-const modellBreite = layout !== null && layout.frame.compact === true ? namenBreiteEm(layout.frame, layout.columns, layout.frame.scale ?? 1) : null;
+const modellBreite = layout?.frame.compact === true ? namenBreiteEm(layout.frame, layout.columns, layout.frame.scale ?? 1) : null;
 const folie = (szene === 'finale'
   ? { id: 'finale', type: 'all-standings', config: {}, duration: null, order: 0 }
   : szene === 'plan'
