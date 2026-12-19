@@ -52,7 +52,7 @@ function rundreise(spectatorDisplay?: SpectatorDisplaySettings): Tournament {
   const base = mapTournamentFromSupabase(createTournamentRow({ id: testUuid(900) }), [], []);
   const t: Tournament = { ...base, bibColor: '#FF6600', ...(spectatorDisplay === undefined ? {} : { spectatorDisplay }) };
   const { tournamentRow } = mapTournamentToSupabase(t, 'owner-1');
-  return mapTournamentFromSupabase({ ...createTournamentRow({ id: t.id }), config: tournamentRow.config ?? null }, [], []);
+  return mapTournamentFromSupabase({ ...createTournamentRow({ id: t.id }), config: tournamentRow.config ?? {} }, [], []);
 }
 
 /** K1: alle config-Felder zusammen über die JSON-Grenze (Teams als Zeilen, damit die Markierung nicht als verwaist fällt). */

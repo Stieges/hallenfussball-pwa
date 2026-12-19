@@ -51,6 +51,11 @@ export interface ScoreboardInput {
   uhrInQuittung?: boolean;
   /** Vor dem Anpfiff steht die Spielzeit klein in der Kopfzeile statt groß in der Mitte (@SL-241). */
   spielzeitKlein?: boolean;
+  /**
+   * Angehaltene Uhr (@AP-018, @AP-023): `seitText` „angehalten seit 0:23“ (fehlt, solange der Zeitpunkt des Anhaltens unbekannt ist), `ansage` für
+   * Bildschirmleser. Beides gilt nur bei Pause im laufenden Abschnitt; die Texte kommen aus dem Namensraum `arbeitsplatz`.
+   */
+  angehalten?: { seitText: string | null; ansage: string };
 }
 
 /** Sekunden als `m:ss` (Minuten ohne führende Null, nie negativ). */
@@ -135,7 +140,7 @@ function uhrOf(input: ScoreboardInput, t: Uebersetzer): UhrErgebnis {
       uhr: {
         rest: formatUhr(anzeige.restSekunden), gespielt, schlussphase, steht, hervorgehoben: anzeige.hervorhebung || steht,
         balken: zeitBalkenLaufend(anzeige.restSekunden * 1000, view.sectionLimitMs, steht, schlussphase),
-        label: t(abgelaufen ? 'tafel.uhr.zeitAbgelaufen' : steht ? 'tafel.uhr.steht' : 'tafel.uhr.restzeit'),
+        label: abgelaufen ? t('tafel.uhr.zeitAbgelaufen') : steht ? (input.angehalten?.seitText ?? t('tafel.uhr.steht')) : t('tafel.uhr.restzeit'),
         unterzeile: abgelaufen ? '' : t('tafel.unterzeile.spielzeit', { zeit: gespielt }), // '' statt null: sonst setzt die Handy-Tafel die gespielte Zeit darunter
       },
     };
@@ -256,6 +261,7 @@ export function toScoreboardModel(input: ScoreboardInput, t: Uebersetzer): Score
     laeuft && uhr?.gespielt ? t('tafel.kopf.gespielt', { zeit: uhr.gespielt }) : null,
   ].filter((teil): teil is string => Boolean(teil)).join(' · ');
   return {
+    uhrAnsage: uhrRoh?.steht === true ? input.angehalten?.ansage ?? null : null,
     kopfText: kopfText || null,
     badge: badgeOf(input), links, rechts,
     uhr: uhr ?? vor.uhr, abschnittText: abschnittTextOf(phase, input.view, input.eingetragenVon, t) ?? vor.kopfText, hinweise: [...hinweise, ...vor.hinweise], leerAnzeige: vor.leerAnzeige, farbHinweis: vor.farbHinweis,

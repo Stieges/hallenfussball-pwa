@@ -16,8 +16,8 @@ import { neuLaden } from '../helpers/neuLaden';
 const NAMEN = ['TSV Petting', 'DJK Otting', 'TSV Waging 1', 'DJK Kammer'];
 const FARBEN = ['#6B21A8', '#2E7D32', '#C0392B', '#1E56D9'];
 const NAME_45 = 'Eintracht Oberweiler-Niederstetten 1919 e. V.';
-/** Fensterhöhen der Stufen und ihre Breiten: knapp (620, 719), normal (720, 799), gross (800, 1080 auf dem großen Bildschirm) */
-const FENSTER = [[1280, 620], [1280, 719], [1280, 720], [1280, 799], [1280, 800], [1920, 1080]] as const;
+/** Fensterhöhen der Stufen und ihre Breiten (dazu 1440 × 900 und 1440 × 620 für @SL-246): knapp (620, 719), normal (720, 799), gross (800, 1080 auf dem großen Bildschirm) */
+const FENSTER = [[1440, 900], [1440, 620], [1280, 620], [1280, 719], [1280, 720], [1280, 799], [1280, 800], [1920, 1080]] as const;
 const ZIFFERN_ANTEIL = 0.727; // Höhe der Ziffern in Inter (wie `cockpit.ziffern` in visual:metrics)
 
 const bildDavon = async (page: Page, name: string): Promise<void> => { if (BILDER !== '') { writeFileSync(`${BILDER}/${name}.png`, await page.screenshot()); } };
@@ -57,6 +57,20 @@ for (const [breite, fh] of FENSTER) {
       await bildDavon(page, `haupt-${String(fh)}`);
     });
 
+    test(`@SL-246 Zeile „Nächstes“: ab 720 px in der Schrift der Teamnamen, in „knapp“ nie kleiner als 12 px; Haupttaste ≥ 56 px, Zeile ganz im Fenster (${String(fh)} px)`, async ({ page, seedIndexedDB }) => {
+      await vorbereiten(page, seedIndexedDB);
+      const zeile = page.getByTestId('cockpit-naechstes');
+      await expect(zeile).toBeVisible();
+      const z = await schrift(page, 'cockpit-naechstes');
+      if (fh >= 720) { expect(z, 'Zeile mindestens so groß wie der Teamname').toBeGreaterThanOrEqual(await schrift(page, 'team-name-home')); }
+      else { expect(z, 'Zeile nie kleiner als bisher (12 px)').toBeGreaterThanOrEqual(12); }
+      expect(await hoeheVon(page, 'goal-button-home')).toBeGreaterThanOrEqual(56);
+      const b = await zeile.boundingBox();
+      expect((b?.y ?? 0) + (b?.height ?? 0)).toBeLessThanOrEqual(fh);
+      expect(await zeile.evaluate((el) => el.scrollWidth - el.clientWidth), 'Zeile bricht um, nichts abgeschnitten').toBeLessThanOrEqual(1);
+      await bildDavon(page, `naechstes-${String(fh)}`);
+    });
+
     test(`@SL-178 Ziffern von Stand und Uhr sind mindestens 55 px hoch (11 mm), in jeder Stufe (${String(fh)} px)`, async ({ page, seedIndexedDB }) => {
       await vorbereiten(page, seedIndexedDB);
       expect((await schrift(page, 'scoreboard-clock-rest')) * ZIFFERN_ANTEIL).toBeGreaterThanOrEqual(55);
@@ -79,7 +93,7 @@ for (const [breite, fh] of FENSTER) {
       const etikett = await page.getByTestId('scoreboard-clock').getByText('Restzeit', { exact: true }).boundingBox();
       expect(etikett && uhr && etikett.y + etikett.height).toBeLessThanOrEqual((uhr?.y ?? 0) + 1);
       expect((balken?.y ?? 0)).toBeGreaterThanOrEqual((uhr?.y ?? 0) + (uhr?.height ?? 0) - 1);
-      await expect(page.getByTestId('scoreboard-kopf-text')).toContainText(/Spiel 1 · Feld 1 · 1\. Halbzeit · Gespielt \d+:\d{2}/i); // die Kopfzeile steht in Großbuchstaben (CSS)
+      await expect(page.getByTestId('scoreboard-kopf-text')).toContainText(/Spiel 1 · 1\. Halbzeit · Gespielt \d+:\d{2}/i); // @SL-243: ein Feld, die Kopfzeile nennt kein Feld; sie steht in Großbuchstaben (CSS)
       await expect(page.getByTestId('scoreboard-clock-sub')).toHaveCount(0);
       const achse = Math.abs((await mitte(page, 'scoreboard-colon')) - (await mitte(page, 'scoreboard-clock-rest-colon')));
       expect(achse, 'Doppelpunkt der Uhr unter dem der Kästen').toBeLessThanOrEqual(1);
@@ -123,10 +137,15 @@ test.describe('Laptop 1280×720: Zeitbalken (@ZM-166)', () => {
   const vorruecken = async (page: Page, anpfiff: number, ms: number): Promise<void> => { await page.clock.setFixedTime(new Date(anpfiff + ms)); };
 
   test('@ZM-166 @ZM-145 @TA-021 normal grün, in der Schlussphase violett, bei abgelaufener Spielzeit leer mit „Zeit abgelaufen“ und ohne Zeile darunter', async ({ page, seedIndexedDB }) => {
-    await page.clock.install();
     // der Abpfiff von selbst (`useAutoSectionEnd`) läuft über die Web-Sperre: ohne sie bleibt der Zustand „abgelaufen, noch nicht abgepfiffen“ stehen
     await page.addInitScript(() => { Object.defineProperty(navigator, 'locks', { value: { request: () => new Promise<void>(() => undefined) }, configurable: true }); });
-    await vorbereiten(page, seedIndexedDB, { namen: NAMEN, farben: FARBEN, perioden: 1, einstellungen: { clockMode: 'durchlaufend-letzte-minute-angehalten' } }); // ein Abschnitt zu 12 Minuten: er ist zugleich der letzte; die Schlussphase gibt es nur bei dieser Uhr-Art (Vorgabe: immer durchlaufend, @SL-002)
+    // @TA-021: die Test-Uhr erst NACH Saat und Neuladen stellen. Vor dem Laden installiert, scheiterte in WebKit ab und zu das Nachladen eines
+    // Seitenteils (Fehlerkarte „neue App-Version“ statt Cockpit, Container-Messung 24.11.: mit Uhr 5/103, ohne 0/75). Die Sperre bleibt davor (sie muss beim Laden stehen).
+    // ein Abschnitt zu 12 Minuten: er ist zugleich der letzte; die Schlussphase gibt es nur bei dieser Uhr-Art (Vorgabe: immer durchlaufend, @SL-002)
+    await seedIndexedDB({ tournaments: [cup({ namen: NAMEN, farben: FARBEN, perioden: 1, einstellungen: { clockMode: 'durchlaufend-letzte-minute-angehalten' } })] });
+    await page.clock.install();
+    await anpfeifen(page);
+    await expect(page.getByTestId('scoreboard-kopf-text')).toBeVisible();
     const anpfiff = await page.evaluate(() => Date.now()); // Uhr der Seite direkt nach dem Anpfiff (höchstens um die Wartezeit von `vorbereiten` später)
     await bildDavon(page, 'runde3-normal-720');
     await expect(page.getByTestId('scoreboard-zeitbalken')).toHaveAttribute('data-ton', 'gruen');

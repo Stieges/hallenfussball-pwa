@@ -213,6 +213,8 @@ export function toPublicRuntimeEvents(
       timestampSeconds: Math.floor((event.clock_ms ?? 0) / 1000),
       // Spieluhr in ms für die Restzeit einer Zeitstrafe (@ZM-182, @ZM-184); Sekunden allein weichen bis 1 s vom Cockpit ab
       ...(typeof event.clock_ms === 'number' ? { clockMs: event.clock_ms } : {}),
+      // @AE-023: Abschnitt des Ereignisses; die Spielminute rechnet aus clockMs und Abschnitt wie im Cockpit
+      ...(typeof event.section === 'number' ? { section: event.section } : {}),
       type,
       payload,
       scoreAfter: { home, away },

@@ -1,0 +1,16 @@
+[
+  {
+    "id": "alt-eintrag-1",
+    "type": "SAVE_TOURNAMENT",
+    "payload": {
+      "id": "hallencup-ost",
+      "title": "Hallen-Cup Ost",
+      "date": "2026-11-28",
+      "serverVersion": 1,
+      "teams": [],
+      "matches": []
+    },
+    "timestamp": 1764000000000,
+    "retryCount": 0
+  }
+]

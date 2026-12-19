@@ -12,6 +12,8 @@ import type deShort from './locales/de/short.json';
 import type dePublicView from './locales/de/publicView.json';
 import type deHelpers from './locales/de/helpers.json';
 import type deHallenton from './locales/de/hallenton.json';
+import type deArbeitsplatz from './locales/de/arbeitsplatz.json';
+import type deVorbereiten from './locales/de/vorbereiten.json';
 
 /**
  * Module augmentation for type-safe i18next.
@@ -37,6 +39,8 @@ declare module 'i18next' {
       publicView: typeof dePublicView;
       helpers: typeof deHelpers;
       hallenton: typeof deHallenton;
+      arbeitsplatz: typeof deArbeitsplatz;
+      vorbereiten: typeof deVorbereiten;
     };
   }
 }

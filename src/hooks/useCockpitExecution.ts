@@ -32,6 +32,8 @@ export type UseCockpitExecutionReturn = EngineCommandHandlers & {
   /** Engine-Ansicht eines Spiels; wirft, wenn das Spiel nicht über die Engine leitbar ist. */
   getLiveMatchData: (matchData: ScheduledMatch) => Promise<LiveMatch>;
   hasRunningMatch: () => LiveMatch | undefined;
+  /** Der Engine-Stand dieses Geräts ist nach dem ersten Lauf da (Arbeitsplatz: erst dann das Feld beim Öffnen wählen, @AB-036). */
+  engineBereit: boolean;
 };
 
 /** Konstante leere Map: das Cockpit hat keinen lokalen Altzustand mehr (A-08a). */
@@ -65,7 +67,7 @@ export function useCockpitExecution(tournament: Tournament): UseCockpitExecution
   tournamentRef.current = tournament;
 
   const {
-    mergedLiveMatches, matchEngineContext, engineLiveMatches, isEngineMatchId,
+    engineBereit, mergedLiveMatches, matchEngineContext, engineLiveMatches, isEngineMatchId,
     isEngineDestinedMatchId, ensureEngineMatchReady, resolveEngineLiveMatchData,
   } = useEngineExecutionBridge(tournament, isRealtimeEnabled, LEERE_MAP);
 
@@ -121,6 +123,7 @@ export function useCockpitExecution(tournament: Tournament): UseCockpitExecution
     liveMatches: mergedLiveMatches,
     getLiveMatchData,
     hasRunningMatch,
+    engineBereit,
     ...handlers,
   };
 }

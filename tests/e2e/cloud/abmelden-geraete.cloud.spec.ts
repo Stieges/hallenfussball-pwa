@@ -245,7 +245,7 @@ test.describe('Abmelden und andere Geräte', () => {
         await enterGoal(page, 'home');
       }
       await expect(page.locator('[data-testid="sync-status"]')).toHaveAttribute('data-pending', '3', { timeout: 5000 });
-      await logoutViaUiConfirmingWarning(page, 3);
+      await logoutViaUiConfirmingWarning(page, 3, { ohneNetz: true });
       await context.setOffline(false);
 
       // Konto B meldet sich auf demselben Gerät an: der Eintrag von A geht nicht raus.

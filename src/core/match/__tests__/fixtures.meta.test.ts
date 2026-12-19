@@ -50,7 +50,12 @@ const fixtures = fixtureFileNames.map((fileName) => ({ fileName, fixture: loadFi
  * Fachlichkeit der Fixture, kein Autorenfehler. Ebenso `56-dedupe-match-start-ohne-regeln.json`
  * (C0a, V3): derselbe MATCH_START erneut, einmal mit Geräte-Regeln statt Server-Regeln -> `duplicate`.
  */
-const DUPLICATE_ID_ALLOWLIST = new Set(['07-idempotency.json', '56-dedupe-match-start-ohne-regeln.json']);
+const DUPLICATE_ID_ALLOWLIST = new Set([
+  '07-idempotency.json',
+  '56-dedupe-match-start-ohne-regeln.json',
+  // PR-09 (Auflage Review 3, R3-11): 72b sendet dieselbe feste Wiederherstellen-ID von zwei Geräten – das zweite Ereignis muss `duplicate` ergeben.
+  '72b-wiederherstellen-feste-id-zweimal.json',
+]);
 
 /** Erlaubte `actorUser`-Rollen (Brief Abschnitt 3): B3b mappt darauf echte Testnutzer. */
 const ALLOWED_ACTOR_USERS = new Set(['owner', 'coadmin', 'helper', 'trainer', 'stranger']);

@@ -27,6 +27,8 @@ const GenericMutationItemSchema = z.object({
     payload: z.unknown(),
     timestamp: z.number(),
     retryCount: z.number(),
+    // Weg 3 PR 3 (@FU-140): fehlt bei Einträgen im alten Format – sie gelten als unversucht
+    attempted: z.boolean().optional(),
 });
 
 const GenericFailedMutationItemSchema = GenericMutationItemSchema.extend({
@@ -84,6 +86,8 @@ export interface GenericMutationItem<TType extends string> {
     payload: unknown;
     timestamp: number;
     retryCount: number;
+    /** Weg 3 PR 3 (@FU-140): vor dem ersten Senden gesetzt, bleibt bis zum Ende des Eintrags (auch über den Neustart). */
+    attempted?: boolean;
 }
 
 export const MAX_RETRIES = 5;
@@ -178,6 +182,12 @@ export interface MutationQueueConfig<TType extends string> {
      */
     cloudCopyOnConflict?: readonly TType[];
     /**
+     * Weg 3 PR 3 (@FU-140, Auflage A1): Typen, deren Eintrag vor dem ersten Senden die dauerhafte Marke „versucht“ bekommt.
+     * Ein versuchter Eintrag wird nie mehr mit einer neuen Änderung zusammengefasst – der Server hat ihn womöglich schon
+     * übernommen, eine geänderte Nutzlast träfe dort auf Version n+1 und gälte fälschlich als fremde Änderung.
+     */
+    attemptMarkTypes?: readonly TType[];
+    /**
      * @FU-122 (Befund C-DOPPELTE-SENDUNG-NACH-NEULADEN): Standard `true` – der Konstruktor startet die Queue (`online`-Zuhörer,
      * erster Durchgang). `false`: erst `start()` startet sie. Für Besitzer, die die Queue in der Render-Phase bauen
      * (`RepositoryProvider`, `useMemo`): React ruft die Fabrik dort mehrfach auf und verwirft Ergebnisse (StrictMode); eine
@@ -267,6 +277,7 @@ export class GenericMutationQueue<TType extends string> {
             let existingIndex = -1;
             for (let i = this.queue.length - 1; i >= 0; i--) {
                 if (i === 0 && headLocked) { continue; }
+                if (this.queue[i].attempted) { continue; } // @FU-140 (A1): in einen versuchten Eintrag wandert nichts mehr hinein
                 if (this.config.coalesceKey(this.queue[i].type, this.queue[i].payload) === coalesceKey) { existingIndex = i; break; }
             }
 
@@ -391,6 +402,9 @@ export class GenericMutationQueue<TType extends string> {
         const [failedItem] = this.failedQueue.splice(index, 1);
         this.saveFailed();
 
+        // @FU-140: „Erneut senden“ nimmt die Marke bewusst nicht mit. Der Eintrag lag erst nach einer eindeutigen Antwort des
+        // Servers (Ablehnung, Konflikt, erschöpfte Versuche) in der Fehlerliste; dies ist ein neuer Wunsch der Leitung und gilt
+        // wieder als unversucht (er bekommt die Marke vor dem Senden erneut).
         // Reset retry count and re-enqueue
         const retriedItem: GenericMutationItem<TType> = {
             id: failedItem.id,
@@ -424,7 +438,7 @@ export class GenericMutationQueue<TType extends string> {
             return 0;
         }
 
-        // Move all failed items back to main queue
+        // Move all failed items back to main queue (ohne Marke „versucht“, Begründung bei retryFailedMutation)
         for (const failedItem of this.failedQueue) {
             const retriedItem: GenericMutationItem<TType> = {
                 id: failedItem.id,
@@ -668,6 +682,15 @@ export class GenericMutationQueue<TType extends string> {
                     this.lastFailure = 'permanent';
                     this.notifyListeners();
                     continue;
+                }
+
+                // @FU-140 (A1): Marke „versucht“ dauerhaft VOR dem Senden speichern (der Server kann übernehmen, bevor die Antwort kommt).
+                // Bewusste Grenze (voller Speicher): Nimmt der Speicher die Marke nicht, wird trotzdem gesendet – `persist` meldet
+                // „Gerätespeicher voll“ (A-07i), und @FU-122 verlangt, dass Ungesendetes auch dann rausgeht. Im Arbeitsspeicher gilt
+                // die Marke weiter; nur nach einem Neustart wäre der Eintrag wieder zusammenfassbar (Zustand wie vor PR 3).
+                if (!item.attempted && this.config.attemptMarkTypes?.includes(item.type)) {
+                    item.attempted = true;
+                    this.save();
                 }
 
                 try {

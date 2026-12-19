@@ -17,7 +17,7 @@ import { useMatchProtectionNotices } from './hooks/useMatchProtectionNotices';
 import { useGuestTournamentNotices } from './hooks/useGuestTournamentNotices';
 import { useRouteMatch } from './hooks/useRouteMatch';
 import { useBackOrHome } from './hooks/useBackOrHome';
-import { matchRoute } from './core/routing';
+import { istVorbereitenAdresse, matchRoute } from './core/routing';
 import { AuthProvider } from './features/auth/context/AuthContext';
 import { useAuth } from './features/auth/hooks/useAuth';
 import { ThemeProvider } from './hooks/useTheme';
@@ -43,6 +43,14 @@ import { WizardOpeningNotice, WizardOfflineHint } from './screens/WizardOpeningN
 import { useWizardTournament } from './hooks/useWizardTournament';
 import { HelperStartGate } from './features/helpers/components/HelperStartGate'; // A-17c: Wiedereinstieg @HE-096
 
+// Prüfseite „Gestaltung“ (Tailwind-Paket Schritt 3): gibt es nur im Entwicklungs-Build; im Produktions-Bau entfällt der Import samt Block
+const GestaltungPruefseite = import.meta.env.DEV
+  ? lazyWithRetry(
+    () => import('./dev/gestaltung/GestaltungPruefseite').then(m => ({ default: m.GestaltungPruefseite })),
+    'GestaltungPruefseite'
+  )
+  : null;
+
 // Lazy load screens for better initial load performance
 const DashboardScreen = lazyWithRetry(
   () => import('./screens/DashboardScreen').then(m => ({ default: m.DashboardScreen })),
@@ -56,6 +64,10 @@ const TournamentManagementScreen = lazyWithRetry(
   () => import('./screens/GuardedTournamentManagementScreen').then(m => ({ default: m.GuardedTournamentManagementScreen })),
   'TournamentManagementScreen'
 );
+// Arbeitsplatz (erste sichtbare Scheibe, nur ansehen): Seite „Turniertag“ (Route in `routeRegistry.ts`), Plan 2026-12-05
+const ArbeitsplatzScreen = lazyWithRetry(() => import('./screens/ArbeitsplatzScreen').then(m => ({ default: m.ArbeitsplatzScreen })), 'ArbeitsplatzScreen');
+// Vorbereiten V1: Seite „Was fehlt noch“ (Route hinter dem Schalter `VORBEREITEN_ROUTE_AN` in `routeRegistry.ts`)
+const WasFehltNochScreen = lazyWithRetry(() => import('./screens/WasFehltNochScreen').then(m => ({ default: m.WasFehltNochScreen })), 'WasFehltNochScreen');
 const LiveViewScreen = lazyWithRetry(
   () => import('./screens/LiveViewScreen').then(m => ({ default: m.LiveViewScreen })),
   'LiveViewScreen'
@@ -136,13 +148,13 @@ const ScreenLoader = () => {
   );
 };
 
-type ScreenType = 'dashboard' | 'create' | 'view' | 'live' | 'login' | 'register' | 'profile' | 'settings' | 'invite' | 'join' | 'helper-chooser' | 'impressum' | 'datenschutz' | 'monitor-display' | 'auth-callback' | 'auth-confirm' | 'set-password' | 'not-found';
+type ScreenType = 'dashboard' | 'create' | 'view' | 'live' | 'login' | 'register' | 'profile' | 'settings' | 'invite' | 'join' | 'helper-chooser' | 'impressum' | 'datenschutz' | 'monitor-display' | 'auth-callback' | 'auth-confirm' | 'set-password' | 'gestaltung' | 'not-found';
 
 function AppContent() {
   const { t } = useTranslation('common');
   const { t: tTournament } = useTranslation('tournament');
   const { showError } = useToast();
-  const { isGuest } = useAuth();
+  const { isGuest, isAnonymous } = useAuth();
   const navigate = useNavigate();
   const backOrHome = useBackOrHome(); // Zurück bleibt in der App (@RE-005, @OB-090): Impressum, Datenschutz, Registrieren, Profil, Einstellungen
   const location = useLocation();
@@ -191,6 +203,8 @@ function AppContent() {
   // src/core/routing/routeRegistry.ts for the full guard and its rationale.
   const isTournamentPath = route?.name === 'tournament';
   const tournamentIdFromUrl = route?.name === 'tournament' ? route.params.tournamentId ?? null : null;
+  // Arbeitsplatz: eigene Route, Zweig, Ladesperre und Fußzeile hängen allein an diesem Namen (4.7 des Plans)
+  const arbeitsplatzTournamentId = route?.name === 'arbeitsplatz' ? route.params.tournamentId ?? null : null;
 
   // Check if current path is a public live view path (/live/:shareCode)
   const isPublicLivePath = route?.name === 'publicLive';
@@ -212,6 +226,11 @@ function AppContent() {
   const isNewWizardPath = route?.name === 'wizardNew';
   const isEditWizardPath = route?.name === 'wizardEdit';
   const isWizardPath = isNewWizardPath || isEditWizardPath;
+  // @HE-113: eine Gerätesitzung ohne Konto (anonym) legt kein Turnier an -- die Adresse zum Anlegen führt auf die Startseite
+  const blockNewWizard = isNewWizardPath && isAnonymous;
+  useEffect(() => {
+    if (blockNewWizard) { void navigate('/', { replace: true }); }
+  }, [blockNewWizard, navigate]);
   const editingTournamentId = route?.name === 'wizardEdit' ? route.params.tournamentId ?? null : null;
   const {
     tournaments,
@@ -369,13 +388,15 @@ function AppContent() {
       setScreen('login');
     } else if (matchedRoute?.name === 'setPassword') {
       setScreen('set-password');
+    } else if (matchedRoute?.name === 'gestaltungPruefseite') {
+      setScreen('gestaltung'); // nur im Entwicklungs-Build registriert (DEV_ONLY_ROUTES)
     } else if (matchedRoute?.name === 'impressum') {
       setScreen('impressum');
     } else if (matchedRoute?.name === 'datenschutz') {
       setScreen('datenschutz');
     } else if (matchedRoute?.name === 'dashboard' || matchedRoute?.name === 'archive' || matchedRoute?.name === 'trash') {
       setScreen('dashboard');
-    } else if (path.startsWith('/tournament/')) {
+    } else if (path.startsWith('/tournament/') && !(matchedRoute === null && istVorbereitenAdresse(path))) {
       // Tournament sub-routes handled by TournamentManagementScreen/Wizard.
       // Don't override screen here. INTENTIONALLY NOT registry-derived: unlike
       // the exact-pattern branches above, this is a broad prefix check that also
@@ -392,12 +413,13 @@ function AppContent() {
   // Don't block public/display screens with global loading state
   // These screens have their own data loading logic
   // IMPORTANT: Use URL-based detection (defined above) to avoid timing issues with state
-  const isPublicScreenByPath = isMonitorDisplayPath || isPublicLivePath || route?.name === 'join' || route?.name === 'helperChooser' || route?.name === 'invite' || location.pathname === '/test-live';
+  const isPublicScreenByPath = isMonitorDisplayPath || isPublicLivePath || route?.name === 'join' || route?.name === 'helperChooser' || route?.name === 'invite' || route?.name === 'gestaltungPruefseite' || location.pathname === '/test-live';
 
   // Auth screens should not be blocked by tournament loading
   const isAuthScreen = ['login', 'register', 'auth-callback', 'auth-confirm', 'set-password'].includes(screen);
 
-  if (loading && !isPublicScreenByPath && !isAuthScreen) {
+  // Der Arbeitsplatz hat seinen eigenen Ladezustand (@AB-046): kein „Turniere werden geladen“ davor
+  if (loading && !isPublicScreenByPath && !isAuthScreen && arbeitsplatzTournamentId === null) {
     return (
       <div
         style={{
@@ -501,6 +523,8 @@ function AppContent() {
 
         {screen === 'set-password' && <SetPasswordScreen />}
 
+        {screen === 'gestaltung' && GestaltungPruefseite && <GestaltungPruefseite />}
+
         {screen === 'profile' && (
           <AuthGuard
             allowGuest={false}
@@ -555,7 +579,7 @@ function AppContent() {
         {isEditWizardPath && wizardLoad.status !== 'ready' && (
           <WizardOpeningNotice status={wizardLoad.status} onBack={() => void navigate('/')} />
         )}
-        {(isWizardPath || screen === 'create') && wizardLoad.status === 'ready' && !(isEditWizardPath && wizardTournament !== undefined && isTournamentClosed(wizardTournament)) && (
+        {(isWizardPath || screen === 'create') && !blockNewWizard && wizardLoad.status === 'ready' && !(isEditWizardPath && wizardTournament !== undefined && isTournamentClosed(wizardTournament)) && (
           <TournamentCreationScreen
             onBack={() => {
               // Abbrechen im Wizard-Bearbeiten stellt den Stand von vorher wieder her – mit dem Zustand von vorher
@@ -616,6 +640,10 @@ function AppContent() {
             onNavigateToSettings={() => void navigate('/settings')}
           />
         )}
+
+        {/* Arbeitsplatz: nur ansehen (Plan „erste sichtbare Scheibe“) */}
+        {arbeitsplatzTournamentId && <ArbeitsplatzScreen key={arbeitsplatzTournamentId} tournamentId={arbeitsplatzTournamentId} />}
+        {route?.name === 'vorbereitenWasFehltNoch' && route.params.tournamentId && <WasFehltNochScreen key={route.params.tournamentId} tournamentId={route.params.tournamentId} />}
 
         {/* Live View via Share Code (e.g., /live/ABC123) */}
         {screen === 'live' && liveShareCode && (

@@ -41,13 +41,13 @@ describe('@ZM-207 Teamnamen: Umbruchstelle nach dem Schrägstrich', () => {
     expect(texte).toEqual(['SG Taching/', 'Tengling']);
   });
 
-  it('Bindestrich-Wörter bleiben mit TeamName beisammen (nowrap), auch neben einem Schrägstrich; der Text bleibt', () => {
+  it('Bindestrich-Wörter rücken mit TeamName als Ganzes in die nächste Zeile (inline-block, höchstens Zeilenbreite), auch neben einem Schrägstrich; der Text bleibt', () => {
     const { container } = render(<HyphenSafe text="SG Rot-Weiß/Grün-Gelb" />);
     expect(container.textContent).toBe('SG Rot-Weiß/Grün-Gelb');
     expect(container.querySelectorAll('wbr')).toHaveLength(1);
     const spans = Array.from(container.querySelectorAll('span'));
     expect(spans.map((s) => s.textContent)).toEqual(['Rot-Weiß/', 'Grün-Gelb']);
-    expect(spans.every((s) => s.style.whiteSpace === 'nowrap')).toBe(true);
+    expect(spans.every((s) => s.style.display === 'inline-block' && s.style.maxWidth === '100%' && s.style.whiteSpace === '')).toBe(true);
   });
 
   it('SlashBreaks allein lässt Bindestriche unangetastet (der Browser darf dort umbrechen, Tabellen und Monitor)', () => {

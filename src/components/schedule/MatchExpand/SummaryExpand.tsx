@@ -4,6 +4,7 @@ import { cssVars } from '../../../design-tokens';
 import { ScoreHeader } from '../MatchSummary/ScoreHeader';
 import { EventList } from '../MatchSummary/EventList';
 import type { RuntimeMatchEvent } from '../../../types/tournament';
+import type { MinutenRegeln } from '../../../core/match/spielminute';
 
 export interface SummaryExpandProps {
     homeTeamName: string;
@@ -13,6 +14,8 @@ export interface SummaryExpandProps {
     homeTeamId: string;
     awayTeamId: string;
     events: RuntimeMatchEvent[];
+    /** Abschnitte und reguläre Spielzeit (@AE-023); ohne Angabe zählt nur die angefangene Minute. */
+    minutenRegeln?: MinutenRegeln | null;
     onEditEvent?: (event: RuntimeMatchEvent) => void;
     onClose?: () => void;
     /** B-12: weitere Aktion der Turnierleitung (z. B. „Wertung zurücknehmen“) */
@@ -27,6 +30,7 @@ export function SummaryExpand({
     homeTeamId,
     awayTeamId,
     events,
+    minutenRegeln,
     onEditEvent,
     extraAction,
 }: SummaryExpandProps) {
@@ -79,6 +83,7 @@ export function SummaryExpand({
                             homeTeamName={homeTeamName}
                             awayTeamName={awayTeamName}
                             onEventEdit={onEditEvent}
+                            minutenRegeln={minutenRegeln}
                             compact
                         />
                     </div>

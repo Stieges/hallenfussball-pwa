@@ -262,12 +262,14 @@ test.describe('Leibchen-Anzeige Zuschauer-Seite 390', () => {
     await bild(page, 'z-vor');
   });
 
-  // @ZM-160: „Jede Spielanzeige zeigt den Stand in Kästen“ – auch die Karte eines beendeten Gruppenspiels im Spielplan der Zuschauer-Seite. Heute zeigt sie die nackte Zahl
-  // (Entscheidung Mockup 08.11.: Spielliste bleibt wie heute). Rot, bis der Befund C-ZUSCHAUER-KARTEN-OHNE-KASTEN entschieden ist.
-  test.fail('C-ZUSCHAUER-KARTEN-OHNE-KASTEN @ZM-160 die Karte eines beendeten Gruppenspiels zeigt die Torzahlen in Kästen in Teamfarbe', async ({ page }) => {
+  // @ZM-160: „Jede Spielanzeige zeigt den Stand in Kästen“ – auch die Karte eines beendeten Gruppenspiels im Spielplan der Zuschauer-Seite (Befund C-ZUSCHAUER-KARTEN-OHNE-KASTEN)
+  test('@ZM-160 Zeile „Karte von Spiel 7 im Spielplan der Zuschauer-Seite“ [Ende-zu-Ende]: die Karte eines beendeten Gruppenspiels zeigt die Torzahlen in Kästen in Teamfarbe', async ({ page }) => {
     await oeffneZuschauer(page, 'beendet');
-    const karteSpiel2 = page.locator('.mobile-view [data-match-card]').first();
-    await expect(karteSpiel2.getByTestId(/^match-box-.*-home$/)).toBeVisible({ timeout: 3000 });
+    // Die Saat führt das beendete Spiel als Spiel 2 (Team 2 in Rot gegen Team 3 mit Leibchen in Gelb); gemeint ist die Karte des beendeten Spiels der Spielliste.
+    const karteBeendet = page.locator('.mobile-view [data-match-card]').first();
+    await expect(karteBeendet.getByTestId(/^match-box-.*-home$/)).toBeVisible({ timeout: 3000 });
+    await expect(karteBeendet.getByTestId(/^match-box-.*-home$/)).toHaveAttribute('data-color', ROT);
+    await expect(karteBeendet.getByTestId(/^match-box-.*-away$/)).toHaveAttribute('data-color', GELB);
   });
 
   // Das beendete Finale (Ring, Pokal, Weste am Handy) prüft `ZM-158-karte-kasten.test.tsx` bis in die Finalrunde der Zuschauer-Seite: die Saat der App regeneriert

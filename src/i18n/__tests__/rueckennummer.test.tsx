@@ -45,7 +45,7 @@ describe('@OB-075 Rückennummer „#7“ in der Eintragsliste des Cockpits (@SL-
 describe('@OB-075 Rückennummer „#9“ in den Ereignissen der Zuschauer-Seite (@ZM-002, @ZM-021, @ZM-186)', () => {
   it.each(SPRACHEN)('%s: Tor, Zeitstrafe, Gelbe Karte und Eigentor tragen „#<Nummer>“, nie „Nr.“ oder „No.“', async (lng) => {
     const i18n = await createRealI18n(lng);
-    const t: Parameters<typeof getEventLabel>[3] = (key, opts) => (i18n.t as (k: string, o: Record<string, unknown>) => string)(key as string, { ns: 'tournament', ...opts });
+    const t: Parameters<typeof getEventLabel>[3] = (key, opts) => (i18n.t as (k: string, o: Record<string, unknown>) => string)(key, { ns: 'tournament', ...opts });
     const e = (type: 'GOAL' | 'TIME_PENALTY' | 'YELLOW_CARD', extra = {}) => ({ id: 'x', type, teamId: 'nord', teamName: 'FC Nord', timestampSeconds: 125, playerNumber: 9, ...extra });
 
     const zeilen = [

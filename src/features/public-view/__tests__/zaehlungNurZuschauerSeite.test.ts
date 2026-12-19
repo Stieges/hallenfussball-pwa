@@ -7,6 +7,9 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
 const SRC = join(__dirname, '..', '..', '..');
+/** Zeitgrenze für Tests, die den ganzen Quellbaum lesen: unter Rechnerlast (Commit-Hook neben anderen Läufen) dauert das länger als die üblichen 5 s; geprüft wird ein Zustand, keine Zeit. */
+const ZEITGRENZE_UNTER_LAST_MS = 30_000;
+
 const ERLAUBT = new Set([
   'screens/LiveViewScreen.tsx',
   'features/public-view/usePublicViewCount.ts',
@@ -31,5 +34,5 @@ describe('@RZ-028 nur die Zuschauer-Seite zählt', () => {
       .filter((rel) => rel !== 'types/supabase.ts');
     expect(treffer.filter((rel) => !ERLAUBT.has(rel))).toEqual([]);
     expect(treffer).toContain('screens/LiveViewScreen.tsx');
-  });
+  }, ZEITGRENZE_UNTER_LAST_MS);
 });

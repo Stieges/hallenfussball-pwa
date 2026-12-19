@@ -32,6 +32,8 @@ export interface MatchCardHeaderProps {
   viewStatus?: ViewMatchStatus;
   /** B-26: Spiel-ID für „ursprünglich hh:mm“ und ⋮ (nur im Spielplan der Leitung, über den Kontext) */
   matchId?: string;
+  /** Mit Kasten steht „nach Verlängerung“ / das Strafstoßergebnis beim Stand, nicht in der Kopfzeile (@ZM-158, Befund C-ENDE-DOPPELT) */
+  decisionAtScore?: boolean;
 }
 
 const headerStyle: CSSProperties = {
@@ -57,13 +59,13 @@ const metaStyle: CSSProperties = {
 const FROM_CARD_STATUS: Record<MatchCardStatus, ViewMatchStatus> = { scheduled: 'scheduled', waiting: 'scheduled', running: 'running', finished: 'finished', skipped: 'cancelled' };
 
 export const MatchCardHeader: React.FC<MatchCardHeaderProps> = ({
-  scheduledTime, field, group, showGroupLabel, referee, status, result, badge, viewStatus, matchId,
+  scheduledTime, field, group, showGroupLabel, referee, status, result, badge, viewStatus, matchId, decisionAtScore = false,
 }) => {
   const { t } = useTranslation('tournament');
   const isLive = status === 'running';
   // Ohne Abzeichen der Ansicht (Aufrufer ohne `MatchView`): grobes Abzeichen aus dem Status, ohne Feinstatus
   const model = badge ?? matchBadgeModel({ status: viewStatus ?? FROM_CARD_STATUS[status] });
-  const finishedNote = status === 'finished'
+  const finishedNote = status === 'finished' && !decisionAtScore
     ? result?.decision === 'penalty' ? t('matchResult.finishedPenalty') : result?.decision === 'overtime' ? t('matchResult.finishedOvertime') : undefined
     : undefined;
 

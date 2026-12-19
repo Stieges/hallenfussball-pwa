@@ -120,7 +120,7 @@ test.describe('Authentication Flows', () => {
         page.getByText(/magic link|passwort/i)
       );
 
-      if (await modeToggle.isVisible({ timeout: 2000 }).catch(() => false)) {
+      if (await modeToggle.isVisible().catch(() => false)) {
         // Click toggle
         await modeToggle.click();
 
@@ -145,7 +145,7 @@ test.describe('Authentication Flows', () => {
       // 2. HTML5 validation shows browser native error (input becomes invalid)
       // 3. Button gets disabled
       const errorMessage = page.locator('[data-testid="login-error-message"]');
-      const hasError = await errorMessage.isVisible({ timeout: 2000 }).catch(() => false);
+      const hasError = await errorMessage.isVisible().catch(() => false);
 
       // Check if HTML5 validation marked the input as invalid
       const isInputInvalid = await emailInput.evaluate((el: HTMLInputElement) => !el.validity.valid);
@@ -175,12 +175,12 @@ test.describe('Authentication Flows', () => {
       const passwordField = page.locator('[data-testid="login-password-input"]');
 
       // Only test if password field exists
-      if (await passwordField.isVisible({ timeout: 2000 }).catch(() => false)) {
+      if (await passwordField.isVisible().catch(() => false)) {
         const toggleButton = page.locator('[data-testid="login-password-toggle"]').or(
           page.locator('button').filter({ hasText: /zeigen|verbergen|👁️/ })
         );
 
-        if (await toggleButton.isVisible({ timeout: 1000 }).catch(() => false)) {
+        if (await toggleButton.isVisible().catch(() => false)) {
           // Initially password should be hidden
           const initialType = await passwordField.getAttribute('type');
           expect(initialType).toBe('password');
@@ -202,7 +202,7 @@ test.describe('Authentication Flows', () => {
         page.locator('input[type="checkbox"]').filter({ hasText: /angemeldet bleiben/i })
       );
 
-      if (await rememberMeCheckbox.isVisible({ timeout: 2000 }).catch(() => false)) {
+      if (await rememberMeCheckbox.isVisible().catch(() => false)) {
         // Should be unchecked initially
         await expect(rememberMeCheckbox).not.toBeChecked();
 
@@ -246,8 +246,7 @@ test.describe('Authentication Flows', () => {
         page.getByText(/name.*(zu kurz|mindestens)/i)
       );
 
-      const hasError = await errorMessage.isVisible({ timeout: 2000 }).catch(() => false);
-      expect(hasError).toBe(true);
+      await expect(errorMessage.first()).toBeVisible({ timeout: 5000 });
     });
 
     test('Validierung: E-Mail ungültig', async ({ page }) => {
@@ -272,7 +271,7 @@ test.describe('Authentication Flows', () => {
         .or(page.locator('[data-testid="register-email-error"]'))
         .or(page.getByText(/gültige e-mail|ungültige e-mail|invalid email/i));
 
-      const hasCustomError = await errorMessage.isVisible({ timeout: 2000 }).catch(() => false);
+      const hasCustomError = await errorMessage.isVisible().catch(() => false);
 
       // Check HTML5 validity (browser may block submit with type="email")
       const isInputInvalid = await emailInput.evaluate((el: HTMLInputElement) => !el.validity.valid);
@@ -314,7 +313,7 @@ test.describe('Authentication Flows', () => {
           page.getByText(/magic link|bestätigung|erfolgreich/i)
         );
 
-      const hasSuccessModal = await successModal.isVisible({ timeout: 5000 }).catch(() => false);
+      const hasSuccessModal = await successModal.isVisible().catch(() => false);
 
       if (!hasSuccessModal) {
         // Might redirect immediately
@@ -354,7 +353,7 @@ test.describe('Authentication Flows', () => {
         page.getByText(/bereits registriert|email.*(bereits|exists)/i)
       );
 
-      const hasError = await errorMessage.isVisible({ timeout: 3000 }).catch(() => false);
+      const hasError = await errorMessage.isVisible().catch(() => false);
 
       if (hasError) {
         // Link to login should be present
@@ -401,7 +400,7 @@ test.describe('Authentication Flows', () => {
       // Guest banner with register CTA
       const guestBanner = page.locator('[data-testid="guest-banner"]');
 
-      if (await guestBanner.isVisible({ timeout: 3000 }).catch(() => false)) {
+      if (await guestBanner.isVisible().catch(() => false)) {
         const registerCTA = guestBanner.locator('button').or(
           page.locator('[data-testid="guest-banner-register"]')
         );
@@ -430,7 +429,7 @@ test.describe('Authentication Flows', () => {
       // Navigate to tournament creation
       const newTournamentButton = page.getByRole('button', { name: /neues turnier|turnier erstellen/i });
 
-      if (await newTournamentButton.isVisible({ timeout: 3000 }).catch(() => false)) {
+      if (await newTournamentButton.isVisible().catch(() => false)) {
         await newTournamentButton.click();
 
         // Wizard should open
@@ -453,14 +452,10 @@ test.describe('Authentication Flows', () => {
       await page.waitForTimeout(500); // Wait for redirect to process
 
       // Should either redirect to login, show login heading, or show "registriere dich" message from AuthGuard
-      const isOnLogin = await page.locator('h1', { hasText: /anmelden/i })
-        .isVisible({ timeout: 2000 })
-        .catch(() => false);
-      const hasAccessDenied = await page.getByText(/registriere dich|nicht verfügbar|zugriff verweigert|anmelden/i)
-        .isVisible({ timeout: 2000 })
-        .catch(() => false);
+      const isOnLogin = page.locator('h1', { hasText: /anmelden/i });
+      const hasAccessDenied = page.getByText(/registriere dich|nicht verfügbar|zugriff verweigert|anmelden/i);
 
-      expect(isOnLogin || hasAccessDenied).toBe(true);
+      await expect(isOnLogin.or(hasAccessDenied).first()).toBeVisible({ timeout: 5000 });
     });
   });
 
@@ -478,7 +473,7 @@ test.describe('Authentication Flows', () => {
         page.getByRole('heading', { name: /max|user|profil/i })
       );
 
-      if (await profileName.isVisible({ timeout: 3000 }).catch(() => false)) {
+      if (await profileName.isVisible().catch(() => false)) {
         // Profile loaded
         await expect(profileName).toBeVisible();
 
@@ -617,7 +612,7 @@ test.describe('Authentication Flows', () => {
       // Click tournament
       const tournamentCard = page.getByText('Navigation Test Tournament');
 
-      if (await tournamentCard.isVisible({ timeout: 3000 }).catch(() => false)) {
+      if (await tournamentCard.isVisible().catch(() => false)) {
         await tournamentCard.click();
 
         // Should navigate to tournament
@@ -647,20 +642,18 @@ test.describe('Authentication Flows', () => {
         page.getByRole('button', { name: /abmelden|logout|ausloggen/i })
       );
 
-      if (await logoutButton.isVisible({ timeout: 3000 }).catch(() => false)) {
+      if (await logoutButton.isVisible().catch(() => false)) {
         await logoutButton.click();
 
         // Should redirect to login or dashboard
         await page.waitForURL(/\/(login|auth|dashboard|$)/, { timeout: 5000 });
 
         // User should no longer be logged in (guest banner or login prompt)
-        const isGuestOrLogin =
-          (await page.locator('[data-testid="guest-banner"]').isVisible({ timeout: 2000 })
-            .catch(() => false)) ||
-          (await page.locator('[data-testid="login-email-input"]').isVisible({ timeout: 2000 })
-            .catch(() => false));
-
-        expect(isGuestOrLogin).toBe(true);
+        await expect(
+          page.locator('[data-testid="guest-banner"]')
+            .or(page.locator('[data-testid="login-email-input"]'))
+            .first(),
+        ).toBeVisible({ timeout: 5000 });
       }
     });
   });
@@ -682,7 +675,7 @@ test.describe('Authentication Flows', () => {
         page.getByText(/eingeladen|invitation|turnier/i)
       );
 
-      if (await inviteScreen.isVisible({ timeout: 3000 }).catch(() => false)) {
+      if (await inviteScreen.isVisible().catch(() => false)) {
         await expect(inviteScreen).toBeVisible();
       } else {
         // Might show "invalid token" message if mock token doesn't exist

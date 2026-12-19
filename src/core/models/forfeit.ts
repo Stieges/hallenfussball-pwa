@@ -22,7 +22,7 @@ export const DEFAULT_FORFEIT_SCORE: Readonly<ForfeitScore> = Object.freeze({ win
 /** Schema der Einstellung: ganze Tore ab 0, die angetretene Seite gewinnt; sonst ungültig (dann gilt 2:0). */
 export const ForfeitScoreSchema = z
   .strictObject({ winner: z.number().int().min(1), loser: z.number().int().min(0) })
-  .refine((s) => s.winner > s.loser, { message: 'Die Wertung braucht einen Sieger' });
+  .refine((s) => s.winner > s.loser, { error: 'Die Wertung braucht einen Sieger' });
 
 /** Gespeicherte Einstellung lesen (Cloud-`config`, lokale Kopie): unbrauchbar oder fehlend → `undefined`. */
 export function parseForfeitScore(raw: unknown): ForfeitScore | undefined {

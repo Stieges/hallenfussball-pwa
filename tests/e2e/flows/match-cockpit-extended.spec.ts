@@ -83,7 +83,7 @@ async function navigateToLiveCockpit(page: any) {
   await expect(mobileTab.or(desktopTab).first()).toBeVisible({ timeout: 10000 });
 
   // Click the visible tab (force: true to bypass potential overlays on mobile)
-  if (await mobileTab.isVisible({ timeout: 1000 }).catch(() => false)) {
+  if (await mobileTab.isVisible().catch(() => false)) {
     await mobileTab.click({ force: true });
   } else {
     await desktopTab.click();
@@ -176,7 +176,7 @@ test.describe('Match Cockpit Extended', () => {
 
     // Wait for dialog
     const dialog = page.getByRole('dialog');
-    if (await dialog.isVisible({ timeout: 2000 }).catch(() => false)) {
+    if (await dialog.isVisible().catch(() => false)) {
       // WHEN - Press Escape
       await page.keyboard.press('Escape');
 
@@ -352,7 +352,7 @@ test.describe('Match Cockpit Extended', () => {
 
       // Confirm if dialog appears
       const confirmButton = page.getByRole('button', { name: /Bestätigen|Ja/i });
-      if (await confirmButton.isVisible({ timeout: 1000 }).catch(() => false)) {
+      if (await confirmButton.isVisible().catch(() => false)) {
         await confirmButton.click();
       }
 
@@ -375,7 +375,7 @@ test.describe('Match Cockpit Extended', () => {
     const mobileTab = page.locator('[data-testid="bottom-nav-management"]');
     const desktopTab = page.locator('[data-testid="desktop-tab-live"]');
     await expect(mobileTab.or(desktopTab).first()).toBeVisible({ timeout: 10000 });
-    if (await mobileTab.isVisible({ timeout: 1000 }).catch(() => false)) {
+    if (await mobileTab.isVisible().catch(() => false)) {
       await mobileTab.click({ force: true });
     } else {
       await desktopTab.click();
@@ -478,7 +478,7 @@ test.describe('Match Cockpit Extended', () => {
     const mobileTab = page.locator('[data-testid="bottom-nav-management"]');
     const desktopTab = page.locator('[data-testid="desktop-tab-live"]');
     await expect(mobileTab.or(desktopTab).first()).toBeVisible({ timeout: 10000 });
-    if (await mobileTab.isVisible({ timeout: 1000 }).catch(() => false)) {
+    if (await mobileTab.isVisible().catch(() => false)) {
       await mobileTab.click({ force: true });
     } else {
       await desktopTab.click();

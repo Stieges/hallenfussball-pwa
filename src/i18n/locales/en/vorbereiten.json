@@ -1,0 +1,129 @@
+{
+  "seite": {
+    "titel": "What is still missing",
+    "unter": "{{turnier}} · {{lage}}",
+    "zurueck": "Management",
+    "zurueckName": "Back to management",
+    "ladenTitel": "Loading tournament",
+    "ladenText": "The status will appear in a moment.",
+    "keinRechtTitel": "No access",
+    "keinRechtText": "Only the tournament organiser and co-admins can see this list.",
+    "keinRechtTaste": "To the start page",
+    "andererGeraetTitel": "Tournament not on this device",
+    "andererGeraetText": "This tournament is on another device. It opens here once there is a connection.",
+    "andererGeraetTaste": "To the start page"
+  },
+  "lage": {
+    "entwurf": "Draft",
+    "fertig": "Finalised",
+    "beendet": "Ended",
+    "vortag": "tournament is tomorrow",
+    "turniertag": "tournament is today",
+    "gast": "Guest, only on this device"
+  },
+  "summe": {
+    "titel": "For everyone with access",
+    "nichtsOffen": "Nothing open",
+    "offen": "{{count}} open",
+    "davon": "of which {{teile}}",
+    "warnung_one": "one warning",
+    "warnung_other": "{{count}} warnings",
+    "nichtPruefbar": "{{count}} cannot be checked, no connection",
+    "nichtGemessen": "{{count}} not measured yet",
+    "und": "and",
+    "wirdGeprueft": "Checking",
+    "zuletzt": "Last checked {{zeit}}",
+    "jetztPruefen": "Check now",
+    "pruefenLaeuft": "Checking …"
+  },
+  "keinNetz": {
+    "titel": "No connection.",
+    "text": "Anything that needs the network cannot be checked, counts as open and never shows as done. Team names and shirt colours are checked on the device."
+  },
+  "stand": {
+    "erledigt": "done",
+    "offen": "open",
+    "warnung": "warning",
+    "hinweis": "note",
+    "nichtPruefbar": "cannot be checked"
+  },
+  "block": {
+    "erledigt": "Done ({{count}})",
+    "nurGeraet": "This device only",
+    "nurGeraetText": "Does not count in the number for everyone.",
+    "nichtsFehltTitel": "Nothing missing",
+    "nichtsFehltText": "All lines are done."
+  },
+  "ziel": {
+    "grunddaten": "Basic details",
+    "teams": "Teams",
+    "spielplan": "Schedule",
+    "regelnUndZeiten": "Rules and times",
+    "sichtbarkeit": "Visibility",
+    "erscheinungUndSponsoren": "Appearance and sponsors",
+    "personen": "People",
+    "gefahrenbereich": "Danger zone",
+    "turniertagBildschirme": "Tournament day, screens",
+    "turniertagTon": "Tournament day, sound",
+    "turniertagHelfer": "Tournament day, helpers",
+    "geraet": "This device"
+  },
+  "pflichtangabe": {
+    "titel": "Required detail missing: {{angabe}}",
+    "angabe": {
+      "name": "name",
+      "datum": "date",
+      "startzeit": "start time",
+      "zahlDerTeams": "number of teams",
+      "teams": "teams",
+      "spielplan": "schedule"
+    }
+  },
+  "zeile": {
+    "teamname": {
+      "erledigt": "All teams have a name",
+      "offen_one": "Team name missing",
+      "offen_other": "{{count}} team names missing",
+      "offenText": "A team has no name of its own yet."
+    },
+    "trikotfarben": {
+      "erledigt": "No matches with the same or unknown shirt colour",
+      "offen": "{{spiele}} of {{von}} matches with the same or unknown shirt colour"
+    },
+    "onlineGeteilt": {
+      "gast": "Only on this device",
+      "gastText": "Accounts for tournament organisers are currently set up by the operator – please contact them",
+      "erledigt": "Shared online",
+      "nichtPruefbar": "Not shared online",
+      "offen": "Not shared online",
+      "offenText": "Coaches cannot see the schedule yet"
+    },
+    "feldOhneHelfer": {
+      "erledigt": "Every pitch has a helper",
+      "jeFeld": "Helper per pitch",
+      "nichtPruefbar": "Helper at pitch {{feld}}",
+      "offen": "Pitch {{feld}} has no helper"
+    },
+    "anfrageWartet": {
+      "erledigt": "No request is waiting",
+      "nichtPruefbar": "Helper join requests",
+      "offen_one": "{{count}} request is waiting",
+      "offen_other": "{{count}} requests are waiting"
+    },
+    "unversendet": {
+      "offen_one": "{{count}} unsent change",
+      "offen_other": "{{count}} unsent changes",
+      "offenText": "Goes out once there is a connection"
+    }
+  },
+  "messung": {
+    "gemessen": "Measured {{zeit}}",
+    "keinNetz": "No connection, not measured.",
+    "keineMessung": "Not measured yet.",
+    "zuletzt": "Last measured {{zeit}}."
+  },
+  "zurueckZurListe": {
+    "taste": "Back to the list",
+    "name": "Back to “What is still missing”"
+  }
+}

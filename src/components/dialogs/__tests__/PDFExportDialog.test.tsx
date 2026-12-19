@@ -1,6 +1,6 @@
 /**
  * B-28 C8 – PDF-Dialog „Als PDF“ gegen das freigegebene Mockup (G44 bis G47, G63 bis G69, G77 bis G80), mit echten Texten
- * und echtem PDF-Bau; nur `doc.save` ist am Mitschnitt ersetzt. Szenarien: @BM-051/-028 (Olli über die Toolbar), @BM-032,
+ * und echtem PDF-Bau; das Speichern wird in `pdfDownload.ts` abgefangen. Szenarien: @BM-051/-028 (Olli über die Toolbar), @BM-032,
  * @ZM-064, @DR-011, @DR-012 (Hinweis vor dem Speichern, „Динамо Север“ ohne Hinweis), @DR-013, @DR-021, @DR-026, @DR-027,
  * @BM-057.
  */
@@ -10,16 +10,11 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import deTournament from '../../../i18n/locales/de/tournament.json';
 import enTournament from '../../../i18n/locales/en/tournament.json';
 import { PDF_FONT } from '../../../lib/pdf/fonts';
-import { lastCapture, resetCapture } from '../../../lib/pdf/__tests__/pdfCapture';
+import { installPdfDownloadCapture, lastCapture, pdfDownloadSettled, uninstallPdfDownloadCapture, wasSaved } from '../../../lib/pdf/__tests__/pdfDownload';
 import { HALLENCUP_TEAMS, hallencupSchedule, hallencupTournament } from '../../../lib/pdf/__tests__/pdfFixture';
 
 vi.unmock('i18next');
 vi.unmock('react-i18next');
-vi.mock('jspdf', async importOriginal => {
-  const mod = await importOriginal<typeof import('jspdf')>();
-  const { capturingJsPdf } = await import('../../../lib/pdf/__tests__/pdfCapture');
-  return { ...mod, default: capturingJsPdf(mod.default), jsPDF: capturingJsPdf(mod.jsPDF) };
-});
 vi.mock('../../../lib/pdf/schedulePdf', async importOriginal => {
   const real = await importOriginal<typeof import('../../../lib/pdf/schedulePdf')>();
   return { ...real, buildSchedulePdf: vi.fn(real.buildSchedulePdf) };
@@ -51,10 +46,11 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
-  resetCapture();
+  installPdfDownloadCapture();
   vi.useFakeTimers({ toFake: ['Date'], now: NOW });
 });
 afterEach(() => {
+  uninstallPdfDownloadCapture();
   vi.useRealTimers();
   vi.restoreAllMocks();
   Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
@@ -87,6 +83,7 @@ const openDialog = (): void => {
 const save = async (): Promise<void> => {
   fireEvent.click(screen.getByTestId('pdf-save'));
   await waitFor(() => expect(screen.queryByTestId('pdf-save')).not.toBeInTheDocument(), { timeout: 20000 });
+  await pdfDownloadSettled();
 };
 const text = (): string => (lastCapture()?.pages ?? []).flat().join(' ');
 
@@ -231,7 +228,7 @@ describe('@DR-012 G45 G78 G80 Hinweis vor dem Speichern, nicht danach', () => {
     await screen.findByTestId('pdf-hint-step', undefined, { timeout: 20000 });
 
     expect(screen.getByRole('heading', { name: 'Vor dem Speichern' })).toBeInTheDocument();
-    expect(lastCapture()).toBeUndefined();
+    expect(wasSaved()).toBe(false);
     expect(screen.getByText('Ein Teamname enthält Zeichen, die als „?“ gedruckt werden:')).toBeInTheDocument();
     const item = screen.getByTestId('pdf-hint-item');
     expect(item).toHaveTextContent(ARABISCH);
@@ -248,11 +245,12 @@ describe('@DR-012 G45 G78 G80 Hinweis vor dem Speichern, nicht danach', () => {
 
     fireEvent.click(screen.getByTestId('pdf-back'));
     expect(screen.getByTestId('pdf-choice-schedule')).toBeInTheDocument();
-    expect(lastCapture()).toBeUndefined();
+    expect(wasSaved()).toBe(false);
 
     fireEvent.click(screen.getByTestId('pdf-save'));
     await screen.findByTestId('pdf-hint-step', undefined, { timeout: 20000 });
     fireEvent.click(screen.getByTestId('pdf-save-anyway'));
+    await pdfDownloadSettled();
     expect(lastCapture()?.filename).toBe('Hallencup_Nord_Spielplan_2026-11-14_1507.pdf');
     expect(screen.getByTestId('pdf-done')).toBeInTheDocument();
   });
@@ -263,6 +261,7 @@ describe('@DR-012 G45 G78 G80 Hinweis vor dem Speichern, nicht danach', () => {
     fireEvent.click(screen.getByTestId('pdf-save'));
     await screen.findByTestId('pdf-hint-step', undefined, { timeout: 20000 });
     fireEvent.click(screen.getByTestId('pdf-save-anyway'));
+    await pdfDownloadSettled();
 
     expect((lastCapture()?.pages ?? []).flat()).toContain('??????');
   });
@@ -276,11 +275,11 @@ describe('@DR-027 G79 Ersatzschrift: Hinweis vor dem Speichern', () => {
     fireEvent.click(screen.getByTestId('pdf-save'));
     await screen.findByTestId('pdf-hint-font', undefined, { timeout: 20000 });
 
-    expect(lastCapture()).toBeUndefined();
+    expect(wasSaved()).toBe(false);
     expect(screen.getByTestId('pdf-hint-font')).toHaveTextContent('Sonderzeichen können als ? erscheinen');
     expect(screen.getByTestId('pdf-hint-font')).toHaveTextContent('Das PDF wird mit einer Ersatzschrift erstellt, alle Inhalte sind enthalten.');
     fireEvent.click(screen.getByTestId('pdf-save-anyway'));
-    expect(lastCapture()).toBeDefined();
+    expect(wasSaved()).toBe(true);
   });
 });
 
@@ -293,7 +292,7 @@ describe('@DR-013 G77 Scheitert das Erzeugen, entsteht keine Datei', () => {
     fireEvent.click(screen.getByTestId('pdf-save'));
     await screen.findByTestId('pdf-error', undefined, { timeout: 20000 });
 
-    expect(lastCapture()).toBeUndefined();
+    expect(wasSaved()).toBe(false);
     expect(screen.getByTestId('pdf-error')).toHaveTextContent('PDF konnte nicht erstellt werden');
     expect(screen.getByTestId('pdf-error')).toHaveTextContent('Es wurde keine Datei gespeichert. Bitte versuche es erneut.');
     expect(screen.getByTestId('pdf-save')).toHaveTextContent('Erneut versuchen');
@@ -454,7 +453,7 @@ describe('Befund 1: Schließen während „Wird erstellt …“ speichert nichts
       await running;
       await new Promise(resolve => setTimeout(resolve, 50));
     });
-    expect(lastCapture()).toBeUndefined();
+    expect(wasSaved()).toBe(false);
     openDialog();
     expect(screen.getByTestId('pdf-choice-schedule')).toBeInTheDocument();
     expect(screen.queryByTestId('pdf-done')).toBeNull();
@@ -527,7 +526,7 @@ describe('Befund 5: Ränder des Dialogs', () => {
     fireEvent.click(screen.getByTestId('pdf-save'));
     await screen.findByTestId('pdf-hint-step', undefined, { timeout: 20000 });
 
-    expect(lastCapture()).toBeUndefined();
+    expect(wasSaved()).toBe(false);
     expect(screen.getByTestId('pdf-hint-logo')).toHaveTextContent('Die linke Grafik im Kopf konnte nicht verwendet werden und fehlt im PDF.');
   });
 });

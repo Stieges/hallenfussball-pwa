@@ -33,6 +33,9 @@ const AUSNAHMEN: Record<string, { erlaubt: number; grund: string }> = {
   },
 };
 
+/** Zeitgrenze für Tests, die den ganzen Quellbaum lesen: unter Rechnerlast (Commit-Hook neben anderen Läufen) dauert das länger als die üblichen 5 s; geprüft wird ein Zustand, keine Zeit. */
+const ZEITGRENZE_UNTER_LAST_MS = 30_000;
+
 const SRC = resolve(process.cwd(), 'src');
 
 function quelldateien(dir: string): string[] {
@@ -65,7 +68,7 @@ describe('@OB-089 Wächter: kein Farbwert mit angehängter Deckkraft', () => {
     const dateien: Record<string, string> = {};
     for (const file of quelldateien(SRC)) { dateien[file.slice(SRC.length + 1)] = readFileSync(file, 'utf8'); }
     expect(verstoesse(dateien, AUSNAHMEN), 'Deckkraft nie an einen Farbwert hängen – getönte Tokens (errorLight, warningLight …) verwenden').toEqual([]);
-  });
+  }, ZEITGRENZE_UNTER_LAST_MS);
 
   it('@OB-089 Ausnahmen dürfen nur sinken: weniger Treffer → grün, fehlende Datei → grün, mehr Treffer → rot', () => {
     const ausnahmen: Ausnahmen = { 'a.tsx': { erlaubt: 2, grund: 'Test' }, 'b.tsx': { erlaubt: 1, grund: 'Test' } };

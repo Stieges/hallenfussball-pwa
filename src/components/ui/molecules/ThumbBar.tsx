@@ -9,7 +9,7 @@
  * Safe-Area unten, links und rechts (@OB-049). Werkzeugleisten-Muster (S5): Pfeil links/rechts, Pos1 und Ende wechseln den
  * Fokus; nur ein Knopf ist per Tab erreichbar (Roving Tabindex), gesperrte Knöpfe werden übersprungen.
  */
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { CSSProperties, FocusEvent, KeyboardEvent, ReactNode } from 'react';
 import { cssVars } from '../../../design-tokens';
 import { HoldButton } from '../atoms/HoldButton';
@@ -24,6 +24,10 @@ export type ThumbBarSlot =
       ariaLabel?: string;
       /** sichtbarer Hinweis (nur Layout breit) + aria-keyshortcuts (immer), z. B. { text: 'Leertaste', aria: 'Space' } */
       taste?: { text: string; aria: string };
+      /** kleiner Zusatz neben dem Text, z. B. eine Restfrist („noch 25 s“); zählt nicht zum zugänglichen Namen, damit der Bildschirmleser nicht jede Sekunde ansagt (Plan 3.3) */
+      zusatz?: string;
+      /** Beschriftung bricht an jedem Leerzeichen um (zwei Wörter = zwei Zeilen), wie die Nachbartasten mit langem Namen: fest statt von der Spaltenbreite abhängig (Daniel 09.12.) */
+      zweizeilig?: boolean;
     }
   | { art: 'halten'; halten: HoldButtonProps };
 export interface ThumbBarProps {
@@ -55,6 +59,12 @@ function leisteStil(layout: ThumbBarProps['layout']): CSSProperties {
     borderTop: `${cssVars.borderWidth.thin} solid ${cssVars.colors.border}`,
   };
 }
+
+/** Restfrist neben der Beschriftung (K4, Review #641): Ziffern gleich breit, damit die Taste beim Herunterzählen nicht springt; kleine Schrift, normales Gewicht */
+const zusatzStil: CSSProperties = { fontSize: cssVars.fontSizes.xs, fontWeight: cssVars.fontWeights.normal, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' };
+
+/** Beschriftung so schmal wie ihr längstes Wort: umbrechen an jedem Leerzeichen, mittig */
+const zweizeiligStil: CSSProperties = { maxWidth: 'min-content', textAlign: 'center' };
 
 const hinweisStil: CSSProperties = { fontSize: cssVars.fontSizes.sm, color: cssVars.colors.textSecondary, textAlign: 'center' };
 
@@ -108,6 +118,8 @@ function knopfStil(slot: Extract<ThumbBarSlot, { art: 'aktion' }>, layout: Thumb
 }
 
 function Aktion({ slot, layout, tabIndex, chip }: { slot: Extract<ThumbBarSlot, { art: 'aktion' }>; layout: ThumbBarProps['layout']; tabIndex: number; chip: boolean }) {
+  // Der Zusatz steht nicht im Namen (kein Ticker), wird aber beim Fokussieren einmal als Beschreibung vorgelesen (WCAG 2.2.1)
+  const zusatzId = useId();
   return (
     <button
       type="button"
@@ -116,13 +128,15 @@ function Aktion({ slot, layout, tabIndex, chip }: { slot: Extract<ThumbBarSlot, 
       disabled={slot.disabled}
       tabIndex={tabIndex}
       aria-label={slot.ariaLabel}
+      aria-describedby={slot.zusatz ? zusatzId : undefined}
       aria-keyshortcuts={slot.taste?.aria}
       onClick={slot.disabled ? undefined : slot.onPress}
       style={knopfStil(slot, layout)}
     >
       {slot.icon}
-      <span>{slot.label}</span>
+      <span style={slot.zweizeilig ? zweizeiligStil : undefined}>{slot.label}</span>
       {slot.sublabel && <small>{slot.sublabel}</small>}
+      {slot.zusatz && <small id={zusatzId} data-testid={`${slot.testId}-zusatz`} aria-hidden="true" style={zusatzStil}>{slot.zusatz}</small>}
       {chip && slot.taste && <kbd aria-hidden="true" style={kbdStil(slot.rolle === 'haupt')}>{slot.taste.text}</kbd>}
     </button>
   );
@@ -152,7 +166,7 @@ export function ThumbBar({ ariaLabel, slots, layout, hinweis, tastenChips = true
 
   return (
     <div role="toolbar" aria-label={ariaLabel} data-layout={layout} style={leisteStil(layout)} onFocus={onFocus} onKeyDown={onKeyDown}>
-      {hinweis && <div data-testid={hinweis.testId} style={hinweisStil}>{hinweis.text}</div>}
+      {hinweis && <div data-testid={hinweis.testId} role="status" style={hinweisStil}>{hinweis.text}</div>}
       <div style={reiheStil(layout, slots.length)}>
         {slots.map((slot) =>
           slot.art === 'aktion' ? (

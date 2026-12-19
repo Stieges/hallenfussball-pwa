@@ -6,6 +6,8 @@
  * nicht aus dem Code. Jede Kennung hat mindestens ein Gegenbeispiel.
  */
 import { describe, it, expect } from 'vitest';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { TournamentCreationService } from '../../../services/TournamentCreationService';
 import { TournamentSchema } from '../TournamentSchema';
 import { ITournamentRepository } from '../../../repositories/ITournamentRepository';
@@ -158,8 +160,7 @@ describe('@W2A-017 Unterzahl nach Gelb-Rot oder Rot', () => {
 
 describe('@W2A-038 Abpfiff-Ton und Vibration als Vorbelegung', () => {
   it('@W2A-038 neue Turniere haben Abpfiff-Ton und Vibration eingeschaltet', () => {
-    // eslint-disable-next-line @typescript-eslint/no-deprecated -- Vorbelegung des Altfelds bleibt geprüft
-    expect(neuesTurnier().matchCockpitSettings?.soundEnabled).toBe(true);
+    expect(neuesTurnier().matchCockpitSettings?.soundId).not.toBeNull(); // Ton im Turnier aus = soundId null; soundEnabled wird nicht gelesen
     expect(neuesTurnier().matchCockpitSettings?.hapticEnabled).toBe(true);
   });
 });
@@ -182,13 +183,29 @@ describe('Fixrunde A4a: Client-Vorgabe = SQL-Rückfall für Schützen und Sudden
     finalsConfig: null,
   });
 
-  it('ergänzte Vorgaben ergeben dieselben Regeln wie ein Turnier ohne Cockpit-Konfiguration (3 / 6, @W2A-012; Zeitstrafe 120)', () => {
+  it('ergänzte Vorgaben ergeben dieselben Regeln wie ein Turnier ohne Cockpit-Konfiguration (5 / 6, @W2A-012; Zeitstrafe 120)', () => {
     const ohneKonfig = serverRules(eingabe({}));
     const mitVorgaben = serverRules(eingabe({ matchCockpitSettings: completeMatchCockpitSettings({}) }));
     expect(mitVorgaben).toEqual(ohneKonfig);
-    expect(ohneKonfig.shootersPerTeam).toBe(3);
+    expect(ohneKonfig.shootersPerTeam).toBe(5);
     expect(ohneKonfig.suddenDeathAfter).toBe(6);
     expect(ohneKonfig.penaltySeconds).toBe(120);
+  });
+});
+
+describe('@W2A-012 Schützen vorbelegt 5 – Client und SQL gleich', () => {
+  it('@W2A-012 Client: ohne Angabe gelten 5 Schützen (Regel und Einstellungs-Vorgabe)', () => {
+    expect(serverRules({ durationMinutes: null, phase: 'final', groupPhaseDuration: 10, finalRoundDuration: 10, config: {}, finalsConfig: null }).shootersPerTeam).toBe(5);
+    expect(DEFAULT_MATCH_COCKPIT_SETTINGS.penaltyShootersPerTeam).toBe(5);
+  });
+
+  it('@W2A-012 SQL: die jüngste Migration, die match_engine.server_rules fasst, nimmt ohne Angabe 5 Schützen', () => {
+    const ordner = join(process.cwd(), 'supabase', 'migrations');
+    const juengste = readdirSync(ordner).filter((n) => n.endsWith('.sql')).sort()
+      .filter((n) => /^CREATE OR REPLACE FUNCTION match_engine\.server_rules/m.test(readFileSync(join(ordner, n), 'utf8'))).pop();
+    expect(juengste).toBeDefined();
+    const sql = readFileSync(join(ordner, juengste ?? ''), 'utf8');
+    expect(sql).toMatch(/'shootersPerTeam', least\(5, greatest\(1, floor\(coalesce\(match_engine\.cfg_num\(v_settings -> 'penaltyShootersPerTeam'\), 5\)\)\)\)::bigint/);
   });
 });
 

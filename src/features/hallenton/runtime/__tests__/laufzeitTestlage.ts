@@ -65,6 +65,8 @@ export class FalscherFeldStand implements FeldStandQuelle {
   gescheitert = false;
   haengt = false;
   aufrufe = 0;
+  /** Wie oft das Änderungssignal eine sofortige Abfrage vorgemerkt hat. */
+  sofort = 0;
   staendeAufrufe = 0;
   private offen: Array<() => void> = [];
 
@@ -73,6 +75,9 @@ export class FalscherFeldStand implements FeldStandQuelle {
   aktualisieren(): Promise<void> {
     this.aufrufe += 1;
     return this.haengt ? new Promise((resolve) => { this.offen.push(resolve); }) : Promise.resolve();
+  }
+  sofortAbfragen(): void {
+    this.sofort += 1;
   }
   /** Hängende Runden beenden. */
   loesen(): void {
@@ -92,7 +97,28 @@ export class FalscherFeldStand implements FeldStandQuelle {
   unlesbareSpiele = (): string[] => [];
 }
 
+/** Änderungssignal des Monitors (`display:<turnier-id>`) als Doppel: ohne Inhalt, nur „es hat sich etwas geändert“. */
+export class FalschesSignal {
+  private readonly hoerer = new Set<() => void>();
+  anmeldungen = 0;
+  anmelden(_turnierId: string, beiSignal: () => void): () => void {
+    this.anmeldungen += 1;
+    this.hoerer.add(beiSignal);
+    return () => { this.hoerer.delete(beiSignal); };
+  }
+  get angemeldet(): number {
+    return this.hoerer.size;
+  }
+  sende(): void {
+    for (const fn of [...this.hoerer]) {
+      fn();
+    }
+  }
+}
+
 export interface TabOptionen {
+  /** Änderungssignal des Turniers (Rückfall: nur der Takt). */
+  signal?: FalschesSignal;
   start: number;
   felder?: number[];
   geraet?: FalschesGeraet;
@@ -168,6 +194,7 @@ export class Tab {
     const felder = o.felder ?? [1];
     this.lage = o.feldStand === 'echt' ? new Lage({ felder, uhr: this.uhr }) : null;
     const versatz = o.serverVersatz ?? (() => 0);
+    const signal = o.signal;
     this.laufzeit = erzeugeHallLautsprecherLaufzeit({
       turnierId: 'hallencup-nord',
       felder,
@@ -186,6 +213,7 @@ export class Tab {
       gedaechtnisSpeicher: this.geraet.speicher,
       leseTonWahl: o.leseTonWahl,
       torWahl: o.torWahl,
+      hoereAufAenderung: signal ? (id, fn) => signal.anmelden(id, fn) : undefined,
     });
   }
 

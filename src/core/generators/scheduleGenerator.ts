@@ -237,10 +237,10 @@ export function generateFullSchedule(
   }
 
   // Erstelle Phasen
-  const phases = createPhases(allMatches, groupStageMatches.length)
+  const phases = createPhases(allMatches)
 
   // End-Zeit des Turniers
-  const endTime = allMatches.length > 0 ? allMatches[allMatches.length - 1].endTime : startTime
+  const endTime = allMatches.length > 0 ? new Date(Math.max(...allMatches.map((m) => m.endTime.getTime()))) : startTime
   const totalDuration = Math.round((endTime.getTime() - startTime.getTime()) / 60000)
 
   return {
@@ -449,20 +449,24 @@ function scheduleFinalMatches(
 // PHASE CREATION
 // ============================================================================
 
-function createPhases(allMatches: ScheduledMatch[], groupStageCount: number): SchedulePhase[] {
+function createPhases(allMatches: ScheduledMatch[]): SchedulePhase[] {
   const phases: SchedulePhase[] = []
-  const groupStageMatches = allMatches.slice(0, groupStageCount)
-  // A-12a: die Finalrunde ist EIN Abschnitt in Spielplan-Reihenfolge, auch wenn Halbfinale/Viertelfinale ihre eigene
+  // @TM-164: nach der Phase des Spiels trennen, nicht nach der Stelle in der Liste – gespeicherte Spiele kommen in beliebiger
+  // Reihenfolge (Cloud), ein Schnitt per Anzahl legte Finalspiele unter „Gruppenphase“ ab und ließ Gruppenspiele aus (C-FINALRUNDE-TABELLE-NUR-LETZTES).
+  const groupStageMatches = allMatches.filter((m) => m.phase === 'groupStage')
+  // A-12a: die Finalrunde ist EIN Abschnitt in der Reihenfolge ihres Anstoßes (dann Spielnummer), auch wenn Halbfinale/Viertelfinale ihre eigene
   // Phase tragen (Spielplan, PDF und Public View reißen sie sonst auseinander; Auflage 15 Review GA4 v2).
-  const finalMatches = allMatches.slice(groupStageCount).filter((m) => m.phase !== 'groupStage')
+  const finalMatches = allMatches
+    .filter((m) => m.phase !== 'groupStage')
+    .sort((a, b) => a.startTime.getTime() - b.startTime.getTime() || a.matchNumber - b.matchNumber)
 
   if (groupStageMatches.length > 0) {
     phases.push({
       name: 'groupStage',
       label: sportGlossary.terms.groupStage.de,
       matches: groupStageMatches,
-      startTime: groupStageMatches[0].startTime,
-      endTime: groupStageMatches[groupStageMatches.length - 1].endTime,
+      startTime: new Date(Math.min(...groupStageMatches.map((m) => m.startTime.getTime()))),
+      endTime: new Date(Math.max(...groupStageMatches.map((m) => m.endTime.getTime()))),
     })
   }
 

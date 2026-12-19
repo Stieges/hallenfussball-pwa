@@ -1,0 +1,129 @@
+{
+  "seite": {
+    "titel": "Was fehlt noch",
+    "unter": "{{turnier}} · {{lage}}",
+    "zurueck": "Verwaltung",
+    "zurueckName": "Zurück zur Verwaltung",
+    "ladenTitel": "Turnier wird geladen",
+    "ladenText": "Der Stand erscheint gleich.",
+    "keinRechtTitel": "Kein Zugriff",
+    "keinRechtText": "Diese Liste sehen nur die Turnierleitung und Co-Admins.",
+    "keinRechtTaste": "Zur Startseite",
+    "andererGeraetTitel": "Turnier nicht auf diesem Gerät",
+    "andererGeraetText": "Dieses Turnier liegt auf einem anderen Gerät. Mit Netz öffnet es sich hier.",
+    "andererGeraetTaste": "Zur Startseite"
+  },
+  "lage": {
+    "entwurf": "Entwurf",
+    "fertig": "Fertiggestellt",
+    "beendet": "Beendet",
+    "vortag": "morgen ist Turniertag",
+    "turniertag": "heute ist Turniertag",
+    "gast": "Gast, nur auf diesem Gerät"
+  },
+  "summe": {
+    "titel": "Für alle Berechtigten",
+    "nichtsOffen": "Nichts offen",
+    "offen": "{{count}} offen",
+    "davon": "davon {{teile}}",
+    "warnung_one": "eine Warnung",
+    "warnung_other": "{{count}} Warnungen",
+    "nichtPruefbar": "{{count}} nicht prüfbar, kein Netz",
+    "nichtGemessen": "{{count}} noch nicht gemessen",
+    "und": "und",
+    "wirdGeprueft": "Wird geprüft",
+    "zuletzt": "Zuletzt geprüft {{zeit}}",
+    "jetztPruefen": "Jetzt prüfen",
+    "pruefenLaeuft": "Prüft …"
+  },
+  "keinNetz": {
+    "titel": "Kein Netz.",
+    "text": "Was das Netz braucht, ist nicht prüfbar, zählt als offen und steht nie als erledigt da. Teamnamen und Trikotfarben sind auf dem Gerät geprüft."
+  },
+  "stand": {
+    "erledigt": "erledigt",
+    "offen": "offen",
+    "warnung": "Warnung",
+    "hinweis": "Hinweis",
+    "nichtPruefbar": "nicht prüfbar"
+  },
+  "block": {
+    "erledigt": "Erledigt ({{count}})",
+    "nurGeraet": "Nur dieses Gerät",
+    "nurGeraetText": "Zählt nicht in der Zahl für alle.",
+    "nichtsFehltTitel": "Nichts fehlt",
+    "nichtsFehltText": "Alle Zeilen sind erledigt."
+  },
+  "ziel": {
+    "grunddaten": "Grunddaten",
+    "teams": "Teams",
+    "spielplan": "Spielplan",
+    "regelnUndZeiten": "Regeln und Zeiten",
+    "sichtbarkeit": "Sichtbarkeit",
+    "erscheinungUndSponsoren": "Erscheinungsbild und Sponsoren",
+    "personen": "Personen",
+    "gefahrenbereich": "Gefahrenbereich",
+    "turniertagBildschirme": "Turniertag, Bildschirme",
+    "turniertagTon": "Turniertag, Ton",
+    "turniertagHelfer": "Turniertag, Helfer",
+    "geraet": "Dieses Gerät"
+  },
+  "pflichtangabe": {
+    "titel": "Pflichtangabe fehlt: {{angabe}}",
+    "angabe": {
+      "name": "Name",
+      "datum": "Datum",
+      "startzeit": "Startzeit",
+      "zahlDerTeams": "Zahl der Teams",
+      "teams": "Teams",
+      "spielplan": "Spielplan"
+    }
+  },
+  "zeile": {
+    "teamname": {
+      "erledigt": "Alle Teams haben einen Namen",
+      "offen_one": "Teamname fehlt",
+      "offen_other": "{{count}} Teamnamen fehlen",
+      "offenText": "Ein Team hat noch keinen eigenen Namen."
+    },
+    "trikotfarben": {
+      "erledigt": "Keine Spiele mit gleicher oder unbekannter Trikotfarbe",
+      "offen": "{{spiele}} von {{von}} Spielen mit gleicher oder unbekannter Trikotfarbe"
+    },
+    "onlineGeteilt": {
+      "gast": "Nur auf diesem Gerät",
+      "gastText": "Konten für Turnierleitungen legt im Moment der Betreiber an – wende dich an ihn",
+      "erledigt": "Online geteilt",
+      "nichtPruefbar": "Nicht online geteilt",
+      "offen": "Nicht online geteilt",
+      "offenText": "Trainer sehen den Plan noch nicht"
+    },
+    "feldOhneHelfer": {
+      "erledigt": "Jedes Feld hat einen Helfer",
+      "jeFeld": "Helfer je Feld",
+      "nichtPruefbar": "Helfer an Feld {{feld}}",
+      "offen": "Feld {{feld}} ohne Helfer"
+    },
+    "anfrageWartet": {
+      "erledigt": "Keine Anfrage wartet",
+      "nichtPruefbar": "Beitrittsanfragen von Helfern",
+      "offen_one": "{{count}} Anfrage wartet",
+      "offen_other": "{{count}} Anfragen warten"
+    },
+    "unversendet": {
+      "offen_one": "{{count}} unversendete Änderung",
+      "offen_other": "{{count}} unversendete Änderungen",
+      "offenText": "Werden gesendet, sobald Netz da ist"
+    }
+  },
+  "messung": {
+    "gemessen": "Gemessen {{zeit}}",
+    "keinNetz": "Kein Netz, nicht gemessen.",
+    "keineMessung": "Noch nicht gemessen.",
+    "zuletzt": "Zuletzt gemessen {{zeit}}."
+  },
+  "zurueckZurListe": {
+    "taste": "Zurück zur Liste",
+    "name": "Zurück zu „Was fehlt noch“"
+  }
+}

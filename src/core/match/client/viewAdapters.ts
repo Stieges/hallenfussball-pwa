@@ -14,10 +14,11 @@ import {
   type MatchContext,
   type MatchState,
 } from '../';
-import type { LiveMatch, MatchStatus, TournamentPhase } from '../../models/LiveMatch';
+import type { LiveMatch, MatchStatus, ShootoutKickEntry, TournamentPhase } from '../../models/LiveMatch';
 import type { RuntimeMatchEvent } from '../../../types/tournament';
 import type { MatchEventTeamRef } from '../../../utils/matchEvents';
 import { viewDurationSeconds } from './viewDuration';
+import { minutenRegeln } from '../spielminute';
 import { penaltyEndSeconds } from './penaltyEndedByGoal';
 
 export interface LiveMatchMeta {
@@ -49,6 +50,7 @@ export function toLiveMatchView(
 ): LiveMatch {
   const ctx: MatchContext = { matchId: meta.id, teamAId: meta.homeTeam.id, teamBId: meta.awayTeam.id };
   const columns = cacheColumns(state, ctx);
+  const regeln = minutenRegeln(state.rules?.sections ?? 0, state.rules?.sectionSeconds ?? 0);
 
   return {
     id: meta.id,
@@ -78,6 +80,9 @@ export function toLiveMatchView(
     events: toRuntimeEvents(state, log, ctx, elapsedAt(state.clock, clock.serverNow)),
     // C3b-1 (G6): Zurueckgenommenes getrennt -- `events` bleibt ohne (Fouls/Offen-Zaehlung/Export).
     retractedEvents: toRetractedEvents(state, log, ctx),
+    // @SL-280: Schüsse des Strafstoßschießens für die Ereignisliste -- getrennt von `events` (zählt dort nirgends als Tor).
+    ...(state.shootoutKicks.length === 0 ? {} : { shootoutKicks: toShootoutKicks(state) }),
+    ...(regeln === null ? {} : { minutenRegeln: regeln }),
     tournamentPhase: meta.tournamentPhase,
     playPhase: columns.live_state?.playPhase ?? 'regular',
     tiebreakerMode: columns.live_state?.tiebreakerMode ?? undefined,
@@ -88,6 +93,16 @@ export function toLiveMatchView(
     penaltyScoreA: columns.penalty_score_a ?? undefined,
     penaltyScoreB: columns.penalty_score_b ?? undefined,
   };
+}
+
+/** @SL-280: wirksame Schüsse (zurückgenommene stehen nicht mehr in `state.shootoutKicks`) in Erfassungsreihenfolge. */
+function toShootoutKicks(state: MatchState): ShootoutKickEntry[] {
+  return state.shootoutKicks.map((kick) => ({
+    id: kick.id,
+    teamId: kick.teamId,
+    scored: kick.scored,
+    ...(kick.shooterNumber !== undefined ? { shooterNumber: kick.shooterNumber } : {}),
+  }));
 }
 
 function mapStatus(state: MatchState): MatchStatus {
@@ -267,6 +282,8 @@ export function toRuntimeEvents(
       id: entry.id,
       matchId: ctx.matchId,
       timestampSeconds: Math.floor((entry.source.clockMs ?? 0) / 1000),
+      // @AE-021: die Spielminute rechnet aus der genauen Zeit (ms), nicht aus den ganzen Sekunden (Zt2)
+      ...(entry.source.clockMs !== null ? { clockMs: entry.source.clockMs } : {}),
       type: entry.type,
       payload: buildPayload(state, entry.source, ctx),
       scoreAfter: { home, away },
@@ -321,6 +338,7 @@ export function toRetractedEvents(
     id: entry.id,
     matchId: ctx.matchId,
     timestampSeconds: Math.floor((entry.source.clockMs ?? 0) / 1000),
+    ...(entry.source.clockMs !== null ? { clockMs: entry.source.clockMs } : {}),
     type: entry.type,
     payload: buildPayload(state, entry.source, ctx),
     scoreAfter,
@@ -342,6 +360,8 @@ export function toProtocolEvent(source: EngineEvent, ctx: MatchContext, scoreAft
     id: source.id,
     matchId: ctx.matchId,
     timestampSeconds: Math.floor((source.clockMs ?? 0) / 1000),
+    ...(source.clockMs !== null ? { clockMs: source.clockMs } : {}),
+    ...(source.section !== null ? { section: source.section } : {}),
     type,
     payload: buildPayload({ details: {} }, source, ctx),
     scoreAfter,

@@ -393,6 +393,22 @@ describe('mapMatchToScheduleUpdate (A2: task-A2-brief.md)', () => {
     expect(update.updated_at).toEqual(expect.any(String));
   });
 
+  it('[App] @SL-263 Regel D: der Anpfiff laut Server (actual_start) kommt als actualStart ins Spiel, ohne Anpfiff bleibt er leer', () => {
+    expect(mapMatchFromSupabase(matchRow({ actual_start: '2026-01-15T14:30:00Z' }), '2026-01-15').actualStart).toBe('2026-01-15T14:30:00Z');
+    expect(mapMatchFromSupabase(matchRow({ actual_start: null }), '2026-01-15').actualStart).toBeUndefined();
+  });
+
+  it('[App] @SL-263 N8: kein Weg zur Datenbank sendet actualStart (Insert, Zeitplan-Änderung, Update eines Spiels)', () => {
+    const spiel = { id: 'match-1', round: 1, field: 1, slotA: teamSlot(TEAM_1), slotB: teamSlot(TEAM_2), actualStart: '2026-01-15T14:30:00Z' };
+    const insert = mapMatchToSupabase(spiel, 'tournament-1') as unknown as Record<string, unknown>;
+    expect(insert.actual_start ?? null).toBeNull(); // Neutralwert, nie der Wert des Spiels (Z3 des Wächters serverOnlyMatchColumns)
+    expect(JSON.stringify(insert)).not.toContain('2026-01-15T14:30:00Z');
+    expect(mapMatchToScheduleUpdate(insert as never)).not.toHaveProperty('actual_start');
+    const update = mapMatchUpdateToSupabase({ id: 'match-1', actualStart: '2026-01-15T14:30:00Z' }) as unknown as Record<string, unknown>;
+    expect(update).not.toHaveProperty('actual_start');
+    expect(JSON.stringify(update)).not.toContain('2026-01-15T14:30:00Z');
+  });
+
   it('NEVER includes any live/result column, even though the source row has them', () => {
     const row = mapMatchToSupabase(
       {
@@ -873,5 +889,28 @@ describe('Tournament-Mapper Round-Trip: Monitore und Sponsoren (L3)', () => {
     const tournament = mapTournamentFromSupabase(createTournamentRow(), [], []);
     expect(tournament.monitors).toBeUndefined();
     expect(tournament.sponsors).toBeUndefined();
+  });
+});
+
+// @W3-042: „Unbekannt“ stellt „keine Trikotfarbe“ wieder her – in der Cloud darf keine alte Farbe stehen bleiben
+describe('@W3-042 Team ohne Trikotfarbe im Mapper', () => {
+  it('colors: undefined wird als color_primary/color_secondary = null geschrieben (Schlüssel vorhanden, nie weggelassen)', () => {
+    const row = mapTeamToSupabase({ id: 'team-1', name: 'SV Süd', colors: undefined }, 'tournament-1');
+    expect('color_primary' in row).toBe(true);
+    expect(row.color_primary).toBeNull();
+    expect(row.color_secondary).toBeNull();
+  });
+
+  it('über mapTournamentToSupabase: vorher Schwarz, nach „Unbekannt“ geht null in die Zeile', () => {
+    const mitSchwarz = mapTournamentFromSupabase(createTournamentRow(), [createTeamRow({ id: TEAM_1, name: 'SV Süd', color_primary: '#000000' })], []);
+    expect(mapTournamentToSupabase(mitSchwarz, 'user-1').teamRows[0].color_primary).toBe('#000000');
+    const unbekannt = { ...mitSchwarz, teams: mitSchwarz.teams.map((t) => ({ ...t, colors: undefined })) };
+    const zeile = mapTournamentToSupabase(unbekannt, 'user-1').teamRows[0];
+    expect('color_primary' in zeile).toBe(true);
+    expect(zeile.color_primary).toBeNull();
+  });
+
+  it('color_primary null beim Lesen ergibt colors: undefined', () => {
+    expect(mapTeamFromSupabase(createTeamRow({ id: TEAM_1, name: 'SV Süd', color_primary: null })).colors).toBeUndefined();
   });
 });

@@ -12,7 +12,7 @@
  * je Gruppe (BFV privat, direkter Vergleich). Die Tests mit `HALLENCUP_STANDINGS` (bereits in Rangfolge) blieben
  * unverändert grün; neu ist der Test „übernimmt die gelieferte Reihenfolge“.
  */
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import {
   finalsMatches,
   hallencupSchedule,
@@ -21,14 +21,8 @@ import {
 } from './pdfFixture';
 import { containsSequence, flatText, renderSchedulePdf, rowFrom } from './pdfText';
 
-vi.mock('jspdf', async (importOriginal) => {
-  const mod = await importOriginal<typeof import('jspdf')>();
-  const { capturingJsPdf } = await import('./pdfCapture');
-  return { ...mod, default: capturingJsPdf(mod.default), jsPDF: capturingJsPdf(mod.jsPDF) };
-});
-
 const OPTIONS = { locale: 'de' as const, includeStandings: true };
-/** Finalzeile im Mitschnitt (T7b): Nr, Zeit, Feld, Herkunft Heim, Doppelpunkt der Ergebnislinien, kleine Linien (Doppelpunkt, Beschriftung), Herkunft Gast. */
+/** Finalzeile im Text des PDFs (T7b): Nr, Zeit, Feld, Herkunft Heim, Doppelpunkt der Ergebnislinien, kleine Linien (Doppelpunkt, Beschriftung), Herkunft Gast. */
 const FINAL_ZEILE = 12;
 
 /** Gruppentabelle A: Berg und Nord mit 6 Pkt., Berg vor Nord durch Tordifferenz +3 gegen +1. */

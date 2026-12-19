@@ -49,6 +49,8 @@ interface GroupStageScheduleProps {
   hasGroups: boolean;
   refereeConfig?: RefereeConfig;
   numberOfFields?: number;
+  /** Feld in den Karten nennen (@ZP-116): false bei einem Feld; ohne Angabe wie bisher */
+  showFieldLabel?: boolean;
   onRefereeChange?: (matchId: string, refereeNumber: number | null) => void;
   onFieldChange?: (matchId: string, fieldNumber: number) => void;
   /** Speichert den Endstand; `false` (bzw. abgelehnte Zusage) = nicht gespeichert, das Blatt bleibt offen (@SL-195) */
@@ -94,6 +96,7 @@ export const GroupStageSchedule: React.FC<GroupStageScheduleProps> = ({
   hasGroups,
   refereeConfig,
   numberOfFields = 1,
+  showFieldLabel = true,
   onRefereeChange,
   onFieldChange,
   onScoreChange,
@@ -186,7 +189,7 @@ export const GroupStageSchedule: React.FC<GroupStageScheduleProps> = ({
     [view],
   );
 
-  // Kästen in Teamfarbe (Weste bei Leibchen) nur beim laufenden und beim nächsten Spiel des Felds (@ZM-158; Zuschauer vor dem Anpfiff nur mit bestätigtem Leibchen, @ZM-209); nie im Kindermodus ohne Stand
+  // Kästen in Teamfarbe (Weste bei Leibchen) beim laufenden, beim nächsten Spiel des Felds und bei beendeten Spielen (@ZM-158, @ZM-160; Zuschauer vor dem Anpfiff nur mit bestätigtem Leibchen, @ZM-209); nie im Kindermodus ohne Stand
   const nextIds = useMemo(() => {
     const ids = new Set<string>();
     for (const field of new Set(matches.map((m) => m.field))) {
@@ -198,7 +201,8 @@ export const GroupStageSchedule: React.FC<GroupStageScheduleProps> = ({
   const kastenOf = (matchId: string): MatchView['boxes'] | undefined => {
     const shown = view?.byId.get(matchId);
     // Laufendes Spiel nur mit eingeschaltetem Live-Stand: sonst „laufendes Spiel ohne Stand“ (@ZM-116, Zone 1 „Beim Öffnen“)
-    return view?.rules.results === true && shown !== undefined && (shown.isLive ? view.rules.liveScore : nextIds.has(matchId) && shown.showBoxes) ? shown.boxes : undefined;
+    // Beendete Spiele tragen den Kasten ebenfalls (@ZM-160: „die Karte von Spiel 7 im Spielplan“)
+    return view?.rules.results === true && shown !== undefined && (shown.isLive ? view.rules.liveScore : shown.status === 'finished' || (nextIds.has(matchId) && shown.showBoxes)) ? shown.boxes : undefined;
   };
 
   // Spielseiten: Namen immer aus der Ansicht (Slots, aktuelle Teams; @TM-015), nie aus gespeichertem Anzeigetext
@@ -210,6 +214,17 @@ export const GroupStageSchedule: React.FC<GroupStageScheduleProps> = ({
     rights: actionRights, liveMatches, matches, sides, numberOfFields, refereeChoices: refereeChoiceList,
     onEnterResult: onScoreChange ? openQuickEntry : undefined, onNavigateToCockpit, onCorrect, onRefereeChange, onFieldChange, forfeit,
   });
+
+  /** Zuschauer-Seite (@ZM-219): ein Tipp auf dieselbe Zeile öffnet und schließt die Ereignisse wieder, auch wenn das Spiel inzwischen endete (Art wechselt von live auf Zusammenfassung) */
+  const toggleExpand = (matchId: string, type: 'live' | 'summary') => {
+    if (expandedMatchId === matchId) {
+      setExpandedMatchId(null);
+      setExpandType(null);
+    } else {
+      setExpandedMatchId(matchId);
+      setExpandType(type);
+    }
+  };
 
   /*
    * Handle card body click - öffnet das Blatt „Endergebnis“ (ohne Aktionsauswahl)
@@ -230,6 +245,7 @@ export const GroupStageSchedule: React.FC<GroupStageScheduleProps> = ({
     if (status === 'running') {
       // Live matches: Show hint that score is managed in cockpit
       // For now, show LiveInfoExpand
+      if (!_editable) { toggleExpand(matchId, 'live'); return; }
       setExpandedMatchId(matchId);
       setExpandType('live');
       return;
@@ -237,13 +253,7 @@ export const GroupStageSchedule: React.FC<GroupStageScheduleProps> = ({
 
     // UX-FIX: Public View - Finished matches show Summary
     if (!_editable && status === 'finished') {
-      if (expandedMatchId === matchId && expandType === 'summary') {
-        setExpandedMatchId(null);
-        setExpandType(null);
-      } else {
-        setExpandedMatchId(matchId);
-        setExpandType('summary');
-      }
+      toggleExpand(matchId, 'summary');
       return;
     }
 
@@ -275,11 +285,13 @@ export const GroupStageSchedule: React.FC<GroupStageScheduleProps> = ({
         break;
       case 'running':
         // Live: Show live info with link to cockpit
+        if (!_editable) { toggleExpand(matchId, 'live'); break; }
         setExpandedMatchId(matchId);
         setExpandType('live');
         break;
       case 'finished':
         // Finished: Show match summary with events (inline)
+        if (!_editable) { toggleExpand(matchId, 'summary'); break; }
         setExpandedMatchId(matchId);
         setExpandType('summary');
         break;
@@ -342,6 +354,7 @@ export const GroupStageSchedule: React.FC<GroupStageScheduleProps> = ({
             clock={clockOf?.(match.id) ?? null}
             badge={matchViewOf(sides, match.id)?.badge}
             events={events}
+            minutenRegeln={matchViewOf(sides, match.id)?.minutenRegeln ?? null}
             onNavigateToCockpit={_editable ? () => handleNavigateToCockpit(match.id) : undefined}
             onEndAndEnter={_editable && canEndRunning && onScoreChange ? () => openQuickEntry(match.id) : undefined}
             onClose={handleExpandClose}
@@ -355,7 +368,7 @@ export const GroupStageSchedule: React.FC<GroupStageScheduleProps> = ({
             awayTeam={awayTeam}
             matchNumber={match.matchNumber}
             scheduledTime={match.time}
-            field={match.field}
+            field={showFieldLabel ? match.field : undefined}
             onConfirm={() => handleNavigateToCockpit(match.id)}
             onCancel={handleExpandClose}
             extraAction={forfeitAction}
@@ -383,6 +396,7 @@ export const GroupStageSchedule: React.FC<GroupStageScheduleProps> = ({
             homeTeamId={homeTeam.id}
             awayTeamId={awayTeam.id}
             events={events} // Pass events
+            minutenRegeln={matchViewOf(sides, match.id)?.minutenRegeln ?? null}
             onClose={handleExpandClose}
             extraAction={forfeitAction}
           />
@@ -391,7 +405,7 @@ export const GroupStageSchedule: React.FC<GroupStageScheduleProps> = ({
       default:
         return null;
     }
-  }, [expandedMatchId, expandType, handleExpandClose, openQuickEntry, handleNavigateToCockpit, sides, liveMatches, clockOf, _editable, canEndRunning, onScoreChange, forfeit, menu.enabled]);
+  }, [expandedMatchId, expandType, handleExpandClose, openQuickEntry, handleNavigateToCockpit, sides, liveMatches, clockOf, _editable, canEndRunning, onScoreChange, forfeit, menu.enabled, showFieldLabel]);
 
   const sheetMatch = resultSheetId === null ? undefined : matches.find((m) => m.id === resultSheetId);
   const sheetView = sheetMatch === undefined ? undefined : matchViewOf(sides, sheetMatch.id);
@@ -479,10 +493,12 @@ export const GroupStageSchedule: React.FC<GroupStageScheduleProps> = ({
             tournament={tournament}
             sideContext={sides}
             showGroupLabel={showGroupLabel}
+            showFieldLabel={showFieldLabel}
             onCardClick={handleCardClick}
             onCircleClick={handleCircleClick}
             renderExpandContent={renderExpandContent}
             hasEvents={hasEvents}
+            symmetric={!_editable}
             clock={clockOf?.(match.id) ?? null}
           />
         );
@@ -658,6 +674,7 @@ export const GroupStageSchedule: React.FC<GroupStageScheduleProps> = ({
                     tournament={tournament}
                     sideContext={sides}
                     showGroupLabel={showGroupLabel}
+                    showFieldLabel={showFieldLabel}
                     showReferees={showReferees}
                     refereeOptions={editableRefereeOptions}
                     showFields={showFields}
@@ -721,7 +738,7 @@ export const GroupStageSchedule: React.FC<GroupStageScheduleProps> = ({
               matchId: match.id,
               matchNumber: match.matchNumber,
               scheduledTime: match.time,
-              field: match.field,
+              field: showFieldLabel ? match.field : undefined,
               group: matchHeading(match, sides) ?? (match.group ? getGroupShortCode(match.group, tournament) : undefined),
               showGroupLabel,
               homeTeam: sideDisplay(match, 'A', sides),

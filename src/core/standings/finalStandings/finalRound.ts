@@ -1,0 +1,101 @@
+/**
+ * Endstand für Turniere mit Finalrunde (Bündel B5b, Record Endstand „Wie ein Platz entsteht“, @ET-008 bis @ET-015, @EK-051;
+ * Befunde C-KO-VERLIERER-NACH-GRUPPENPLATZ, C-FINALRUNDE-NICHT-ABSCHLIESSBAR):
+ * - Plätze aus Finale und Platzierungsspielen sowie die in der Gruppenphase Ausgeschiedenen kommen unverändert aus dem
+ *   heutigen Weg (`legacyStandings`);
+ * - Verlierer derselben K.-o.-Runde ohne Platzierungsspiel stehen vor allen in der Gruppenphase Ausgeschiedenen, spätere
+ *   Runde zuerst, und werden nach der Wertung je Spiel geordnet (`koLosers.ts`); Herkunft `koRound`, Werte je Spiel `perGame`.
+ *   Trennt die Wertung zwei Teams nicht, teilen sie sich den Platz;
+ * - fest (`complete`) ist der Endstand, wenn das Finale und alle anderen Spiele entschieden sind, kein Platzierungsspiel offen
+ *   ist und unter den in der Gruppenphase Ausgeschiedenen kein Gleichstand offen ist. Sonst vorläufig.
+ * Die in der Gruppenphase Ausgeschiedenen ordnet zuerst der Gruppenplatz, dann die Wertung je Spiel; gleichauf über Gruppen = geteilter Platz.
+ * Rein, ohne React.
+ */
+import { getMatchWinner } from '../../../utils/calculations';
+import { FINAL_TYPE_RANKS } from '../../../utils/openPlacements';
+import { groupIds } from '../../services/GroupCompletionService';
+import { isGroupMatchDecided } from '../countsForStandings';
+import { rankTournamentGroup } from '../tournamentTable';
+import { compareByCriteria, KO_ROUNDS, koLossRounds, koRoundOf, perGameCriteria, perGameOf, tallyTeams, type KoRound, type Tally } from './koLosers';
+import { legacyStandings } from './legacy';
+import type { ComputedFinalStandings, FinalStandingRow } from './types';
+import type { FinalStandingsTournament } from './index';
+
+/** Plätze, die Platzierungsspiele (auch offene, als Bereich) schon belegen. */
+function takenPlaces(placed: readonly FinalStandingRow[]): Set<number> {
+  const taken = new Set<number>();
+  for (const row of placed) {
+    taken.add(row.place);
+    if (row.origin.kind === 'open' && row.origin.finalType !== undefined) {
+      (FINAL_TYPE_RANKS[row.origin.finalType] ?? []).forEach((place) => taken.add(place));
+    }
+  }
+  return taken;
+}
+
+/** Ist alles entschieden, was den Endstand bestimmt? (Zustand `complete`) */
+function isFinished(t: FinalStandingsTournament, ranking: readonly FinalStandingRow[]): boolean {
+  const finals = t.matches.filter((match) => match.isFinal === true);
+  // Ohne ein Finale ist die Finalrunde noch nicht erzeugt (Vorlage gewählt, Spiele fehlen) – nie „fest“.
+  if (!finals.some((match) => match.finalType === 'final') || finals.some((match) => getMatchWinner(match) === null)) {
+    return false;
+  }
+  // Ein K.-o.-Spiel ohne Platzierungsart und ohne bekannte Runde (Altdaten) lässt sich nicht einordnen – nie „fest“.
+  if (finals.some((match) => match.finalType === undefined && koRoundOf(match) === undefined)) {
+    return false;
+  }
+  if (!t.matches.filter((match) => match.isFinal !== true).every(isGroupMatchDecided) || ranking.some((row) => row.origin.kind === 'open')) {
+    return false;
+  }
+  // Ein offener Gleichstand unter den in der Gruppenphase Ausgeschiedenen wird nie still zu einem Platz.
+  const fromGroup = new Set<string>(ranking.filter((row) => row.origin.kind === 'groupPlace').map((row) => row.teamId));
+  return groupIds(t).every((groupId) => rankTournamentGroup(t, groupId).openTies.every((block) => !block.some((id) => fromGroup.has(id))));
+}
+
+export function finalRoundStandings(t: FinalStandingsTournament): ComputedFinalStandings {
+  const base = legacyStandings(t).ranking;
+  const placed = base.filter((row) => row.origin.kind === 'placementGame' || row.origin.kind === 'open');
+  const rest = base.filter((row) => !placed.includes(row));
+
+  const rounds = koLossRounds(t.matches);
+  const tallies = tallyTeams(t.teams, t);
+  const tallyOf = (row: FinalStandingRow): Tally => tallies.get(row.teamId) ?? { games: 0, points: 0, goalsFor: 0, goalsAgainst: 0, wins: 0 };
+  const criteria = perGameCriteria(t.placementLogic);
+  const sameWertung = (a: FinalStandingRow, b: FinalStandingRow): boolean => compareByCriteria(tallyOf(a), tallyOf(b), criteria) === 0;
+
+  const koLosers = KO_ROUNDS.flatMap((round: KoRound) => rest
+    .filter((row) => rounds.get(row.teamId) === round && tallyOf(row).games > 0)
+    .sort((a, b) => compareByCriteria(tallyOf(a), tallyOf(b), criteria)) // stabil: bei Gleichheit bleibt die Reihenfolge des heutigen Wegs
+    .map((row): FinalStandingRow => ({
+      place: 0, teamId: row.teamId, teamName: row.teamName, origin: { kind: 'koRound', round }, perGame: perGameOf(tallyOf(row)),
+    })));
+  const koIds = new Set(koLosers.map((row) => row.teamId));
+  // In der Gruppenphase Ausgeschiedene (@ET-010, @ET-017, @ET-018, @ET-019): zuerst der Gruppenplatz, dann die Wertung je Spiel
+  // (gleiche Bausteine wie bei den K.-o.-Verlierern); gleichauf über Gruppen hinweg = geteilter Platz.
+  const groupPlaceOf = (row: FinalStandingRow): number => (row.origin.kind === 'groupPlace' ? row.origin.place : 0);
+  const groupOf = (row: FinalStandingRow): string => (row.origin.kind === 'groupPlace' ? row.origin.group : '');
+  const fromGroup = rest.filter((row) => !koIds.has(row.teamId))
+    .sort((a, b) => groupPlaceOf(a) - groupPlaceOf(b) || compareByCriteria(tallyOf(a), tallyOf(b), criteria)); // stabil
+
+  // Platzziffern: die freien Plätze der Reihe nach; geteilt = Ziffer des Vorgängers, danach geht es so viele Plätze später weiter.
+  const taken = takenPlaces(placed);
+  const free: number[] = [];
+  for (let place = 1; free.length < koLosers.length + fromGroup.length; place++) {
+    if (!taken.has(place)) {
+      free.push(place);
+    }
+  }
+  const sequence = [...koLosers, ...fromGroup];
+  const numbered: FinalStandingRow[] = [];
+  sequence.forEach((row, i) => {
+    const previous = sequence[i - 1];
+    const shares = i > 0 && (row.origin.kind === 'koRound'
+      ? previous.origin.kind === 'koRound' && previous.origin.round === row.origin.round && sameWertung(previous, row)
+      : previous.origin.kind !== 'koRound' && (previous.place === row.place // vorher geteilt (Entscheidung der Turnierleitung)
+        || (groupOf(previous) !== groupOf(row) && groupPlaceOf(previous) === groupPlaceOf(row) && sameWertung(previous, row))));
+    numbered.push({ ...row, place: shares ? numbered[i - 1].place : free[i] });
+  });
+
+  const ranking = [...placed, ...numbered].sort((a, b) => a.place - b.place);
+  return { state: isFinished(t, ranking) ? 'complete' : 'provisional', ranking };
+}

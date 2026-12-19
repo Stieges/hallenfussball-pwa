@@ -13,8 +13,9 @@
 import { useTournamentClosed } from '../../hooks/useTournamentClosed';
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { DEFAULT_MATCH_COCKPIT_SETTINGS, Tournament } from '../../types/tournament';
+import type { Tournament } from '../../types/tournament';
 import { GeneratedSchedule, ScheduledMatch } from '../../core/generators';
+import { effectiveFieldCount } from '../../core/view';
 import { LiveCockpit } from '../../components/live-cockpit';
 import { ShortcutHelp } from '../../components/live-cockpit/areas/ShortcutHelp';
 import type { MatchSummary } from '../../components/live-cockpit/types';
@@ -30,6 +31,8 @@ import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import { buildSideContext } from '../../components/schedule/matchSides';
 import { useFieldMatchSelection } from './hooks/useFieldMatchSelection';
 import { useEngineMatchInit } from './hooks/useEngineMatchInit';
+import { useEndstandFortsetzen } from './hooks/useEndstandFortsetzen';
+import { useCockpitSettingsSpeichern } from './hooks/useCockpitSettingsSpeichern';
 import { useCockpitKorrektur } from './hooks/useCockpitKorrektur';
 import { laeuftAufFeld, useCockpitFieldControl } from './hooks/useCockpitFieldControl';
 import { toMatchSummary } from './model/toMatchSummary';
@@ -81,6 +84,9 @@ export const ManagementTab: React.FC<ManagementTabProps> = ({
     handleCard,
     handleSubstitution,
     handleFoul,
+    handleChooseTiebreak,
+    handleRecordShot,
+    handleEndShootout,
   } = useCockpitExecution(tournament);
 
   // A-11 (useCan): Spielregeln (@W2A-030) = tournamentSettings; Spielbetrieb im Cockpit = writeMatchData. Ohne bekannte
@@ -91,7 +97,7 @@ export const ManagementTab: React.FC<ManagementTabProps> = ({
   // Turnierleitung (@SL-159): nur sie bekommt „Korrigieren“, der Helfer den Hinweis „Korrektur über die Turnierleitung“ (@SL-045)
   const istLeitung = useCan('leadMatches', tournament.id);
   const closed = useTournamentClosed(tournament.id); // R3-3: Cockpit nennt den Abschluss statt des Helfer-Satzes
-  const { feld, setFeld, fieldMatches, currentMatchData, folgende, waehleSpiel, ladeNaechstes, endstandPause, gehaltenId } = useFieldMatchSelection({
+  const { feld, setFeld, fieldMatches, currentMatchData, haengende: haengendeSpiele, rueckweg, folgende, waehleSpiel, ladeNaechstes, endstandPause } = useFieldMatchSelection({
     numberOfFields: tournament.numberOfFields, schedule, liveMatches, initialMatchId, onInitialMatchConsumed, tournamentMatches: tournament.matches,
   });
   // „Korrigieren“ nach dem Abpfiff (@SL-159): nur die Turnierleitung bekommt den Weg, derselbe wie die Korrektur im Spielplan;
@@ -134,6 +140,10 @@ export const ManagementTab: React.FC<ManagementTabProps> = ({
   const steuer = useCockpitFieldControl({
     tournamentId: tournament.id, feld, feldName: t('management.field', { number: feld }), canPlay, istLeitung, feldLaeuft, currentMatch,
   });
+  // „Spiel fortsetzen“ (@AP-015, Entscheidung B): das Fenster gehört dem beendeten Spiel des Felds, auch nach „Nächstes Spiel“; Regel D (@SL-263) und Korrektur beenden es
+  const fortsetzen = useEndstandFortsetzen({
+    fieldMatches, liveMatches, turnierSpiele: tournament.matches, gezeigteId: currentMatchData?.id ?? null, kannSteuern: steuer.kannSteuern, istLeitung, waehleSpiel,
+  });
   // Leibchen-Karte (@SL-206, @SL-215): das Turnier mit der lokalen Wahl darüber und die Epoche der Feldsteuerung (@SL-202)
   const leibchenTurnier = useMemo(() => ({ tournament, epoche: steuer.epoche }), [tournament, steuer.epoche]);
 
@@ -155,7 +165,7 @@ export const ManagementTab: React.FC<ManagementTabProps> = ({
     [lastFinishedMatchData, toSummary]
   );
 
-  // Folgende Spiele: die noch offenen des Felds in der einen Spielfolge (`useFieldMatchSelection.folgende`); das erste ist dasselbe wie bei „Weiter“ und bei der Karte
+  // Folgende Spiele: die noch offenen des Felds in der einen Spielfolge (`useFieldMatchSelection.folgende`); ohne angepfiffene Spiele (@SL-259): läuft Spiel 12 schon anderswo, zeigt „Nächstes“ Spiel 13, „Weiter“ lädt dagegen Spiel 12
   const upcomingMatches = useMemo(() => folgende.map(toSummary), [folgende, toSummary]);
 
   const handleFinishAndReset = useCallback((matchId: string): Promise<string | null> => handleFinish(matchId).then((eventId) => {
@@ -163,26 +173,7 @@ export const ManagementTab: React.FC<ManagementTabProps> = ({
     return eventId;
   }), [handleFinish, waehleSpiel]);
 
-  const handleUpdateSettings = useCallback(async (settings: import('../../types/tournament').MatchCockpitSettings) => {
-    // @W2A-030: Regelfelder speichert nur die Turnierleitung. Alle anderen behalten den
-    // gespeicherten Stand, auch wenn die Eingabe im Dialog etwas anderes sagt.
-    const gespeichert = tournament.matchCockpitSettings ?? DEFAULT_MATCH_COCKPIT_SETTINGS;
-    const erlaubt = canChangeRules
-      ? settings
-      : {
-          ...settings,
-          timePenaltyDurationSeconds: gespeichert.timePenaltyDurationSeconds,
-          penaltyShootersPerTeam: gespeichert.penaltyShootersPerTeam,
-          penaltyEndsOnGoal: gespeichert.penaltyEndsOnGoal,
-        };
-    // Merge with existing tournament settings
-    const updatedTournament = {
-      ...tournament,
-      matchCockpitSettings: erlaubt,
-    };
-    // Persist
-    onTournamentUpdate(updatedTournament);
-  }, [tournament, onTournamentUpdate, canChangeRules]);
+  const handleUpdateSettings = useCockpitSettingsSpeichern(tournament, canChangeRules, onTournamentUpdate);
 
   // A-08d2b (B1): Ereignisse kommen vom Engine-Weg bereits im Laufzeitformat (teamId) -- keine
   // Umrechnung mehr an der Prop-Grenze. Das Cockpit bekommt das Match unveraendert.
@@ -212,6 +203,7 @@ export const ManagementTab: React.FC<ManagementTabProps> = ({
         <RulesLockProvider value={!canChangeRules}>
           <LiveCockpit
             fieldName={t('management.field', { number: feld })}
+            showField={effectiveFieldCount(tournament) > 1}
             tournamentName={tournament.title}
             tournamentId={tournament.id}
             cockpitSettings={tournament.matchCockpitSettings}
@@ -221,7 +213,12 @@ export const ManagementTab: React.FC<ManagementTabProps> = ({
             istLeitung={istLeitung}
             abgeschlossen={closed}
             onKorrigieren={korrektur.onKorrigieren}
-            endstandSteht={currentMatch.id === gehaltenId} // LT-6: „Spiel fortsetzen“ nur, solange der Endstand steht (nicht nach „Weiter“)
+            endstandSteht={fortsetzen.endstandSteht} // LT-6: „Spiel fortsetzen“ nur, solange die 30 Sekunden ab dem Abpfiff laufen – auch nach „Nächstes Spiel“ (@SL-162)
+            fortsetzbar={fortsetzen.fortsetzbar} onFortgesetzt={fortsetzen.onFortgesetzt}
+            haengendeSpiele={haengendeSpiele}
+            onPruefeHaengendes={waehleSpiel} rueckwegZumLaufenden={rueckweg}
+            koFolgespielNummer={fortsetzen.koFolgespielNummer}
+            folgespielAmFeld={fortsetzen.folgespielAmFeld} // Regel D (@SL-263): kein „Spiel fortsetzen“, sobald auf dem Feld ein später angepfiffenes Spiel steht
             onNichtAngetreten={istLeitung ? (matchId) => { void forfeit.markForfeit(matchId); } : undefined}
             currentMatch={currentMatch}
             kasten={kasten}
@@ -236,9 +233,12 @@ export const ManagementTab: React.FC<ManagementTabProps> = ({
             onResume={(matchId) => { void handleResume(matchId); }}
             onFinish={handleFinishAndReset}
             onGoal={(matchId, teamId, delta, options) => handleGoal(matchId, teamId, delta, options)}
-            // A-08c (@FU-071): Undo, Direkteintrag, Zeit, Wiedereröffnen, K.-o.-/Strafstoß-Handler und
-            // Ereignis-Bearbeiten/-Löschen haben keinen Engine-Weg und werden NICHT übergeben
-            // -- das Cockpit blendet die zugehörigen Knöpfe aus.
+            // A-08c (@FU-071): Undo, Direkteintrag, Zeit, Wiedereröffnen und Ereignis-Bearbeiten/-Löschen haben keinen Engine-Weg (nicht übergeben)
+            // @OB-009 (C-KO-ENTSCHEIDUNG-HAENGT): Wahl der Entscheidung, Schüsse und Ende des Strafstoßschießens laufen über die Engine
+            onChooseTiebreak={(matchId, wahl) => { void handleChooseTiebreak(matchId, wahl); }}
+            onRecordPenaltyShot={(matchId, team, scored, schuetze) => handleRecordShot(matchId, team === 'home' ? currentMatch.homeTeam.id : currentMatch.awayTeam.id, scored, schuetze)}
+            // Die Zahlen des Dialogs gelten nicht: die Engine rechnet das Ergebnis selbst aus den Schüssen (nie die Zahlen des Dialogs als Ergebnis schreiben)
+            onRecordPenaltyResult={(matchId) => { void handleEndShootout(matchId); }}
             onLoadNextMatch={ladeNaechstes}
             // Event tracking callbacks
             onTimePenalty={(matchId, teamId, options) => { void handleTimePenalty(matchId, teamId, options); }}

@@ -14,6 +14,7 @@ import { ScoreBox } from './ScoreBox';
 import { ClockDigits } from '../atoms/ClockDigits';
 import { pairFrameStrength } from './scoreBoxStyle';
 import styles from './Scoreboard.module.css';
+import { rahmenAngehaltenKlassen } from './scoreboardRahmen';
 import { Icons } from '../Icons';
 import { TafelIcons } from '../IconsTafel';
 import { MatchIcons } from '../IconsMatch';
@@ -92,7 +93,8 @@ function ScoreboardKompakt({ model, size, stufe, meldezeile, onHelferAnfragen, t
     fontVariantNumeric: 'tabular-nums', lineHeight: 1, background: 'transparent', color: cssVars.colors.scoreboardText,
   };
   // Markierung ohne Layoutwirkung (B1: „die Tafel springt nicht“): Outline statt Rand und Innenabstand
-  const markierung = uhr?.steht ? cssVars.colors.scoreboardHighlight : uhr?.ton === 'ok' ? cssVars.colors.scoreboardOk : null;
+  // Die angehaltene Uhr trägt den Rahmen um Stand und Uhr (@AP-018, Klassen `rahmenAngehaltenKlassen`), keine Warnfarbe an der Uhr selbst
+  const markierung = uhr?.ton === 'ok' && !uhr.steht ? cssVars.colors.scoreboardOk : null;
   const uhrFlaeche: CSSProperties = {
     ...(gestapelt ? { gridColumn: '1 / -1', gridRow: 2, width: '100%' } : { gridColumn: 2, gridRow: 1 }), position: 'relative', textAlign: 'center', minWidth: 0, margin: '0 auto', borderRadius: cssVars.borderRadius.md,
     outline: markierung ? `calc(${cssVars.borderWidth.thin} * 2) dashed ${markierung}` : undefined,
@@ -127,7 +129,7 @@ function ScoreboardKompakt({ model, size, stufe, meldezeile, onHelferAnfragen, t
   );
 
   return (
-    <section data-testid={testId} data-size={size} data-stufe={stufe} className={styles.tafel} style={tafel}>
+    <section data-testid={testId} data-size={size} data-stufe={stufe} data-zustand={uhr?.steht ? 'angehalten' : 'normal'} className={styles.tafel} style={tafel}>
       <div style={kopf}>
         <span aria-live="polite" data-testid={id('state')} style={{ display: 'inline-flex', minWidth: 0 }}>
           {model.ueberfaelligText
@@ -153,13 +155,13 @@ function ScoreboardKompakt({ model, size, stufe, meldezeile, onHelferAnfragen, t
           {model.leerAnzeige.untertitel && <div style={klein}>{model.leerAnzeige.untertitel}</div>}
         </div>
       ) : (
-        <div style={mitte}>
+        <div style={mitte} className={uhr?.steht ? rahmenAngehaltenKlassen : undefined} data-zustand={uhr?.steht ? 'angehalten' : 'normal'} data-testid={id('rahmen')}>
           {seite(model.links, 'links')}
           {gestapelt && <span style={doppelpunkt} aria-hidden="true" data-testid={id('colon')}>:</span>}
           <div style={uhrFlaeche} data-testid={id('clock')} data-schlussphase={String(uhr?.schlussphase ?? false)} data-steht={String(uhr?.steht ?? false)}>
             {uhr && (
               <>
-                {uhr.label && uhr.nurZeile !== true && <div style={{ ...klein, fontWeight: cssVars.fontWeights.bold, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: cssVars.spacing.xs }}>{uhr.steht && <TafelIcons.Pause size={iconSizeValues.xs} />}{uhr.label}</div>}
+                {uhr.label && uhr.nurZeile !== true && <div style={{ ...klein, fontWeight: cssVars.fontWeights.bold, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: cssVars.spacing.xs }}>{uhr.steht && <TafelIcons.Pause size={iconSizeValues.xs} />}<span data-testid={id('clock-label')}>{uhr.label}</span></div>}
                 {uhr.nurZeile === true ? null : uhr.vorsatz
                   ? <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: cssVars.spacing.xs }}><span style={{ ...uhrZahl, fontSize: `calc(${uhrZahl.fontSize as string} * 0.5)` }} data-testid={id('clock-vorsatz')}>{uhr.vorsatz}</span><ClockDigits text={uhr.rest} style={uhrZahl} testId={id('clock-rest')} /></div>
                   : <ClockDigits text={uhr.rest} style={uhrZahl} testId={id('clock-rest')} />}
@@ -174,6 +176,7 @@ function ScoreboardKompakt({ model, size, stufe, meldezeile, onHelferAnfragen, t
       {!model.leerAnzeige && (
         <div style={nurVorlesen} role="group" aria-live="polite" aria-label={model.ariaStand} data-testid={id('score')}>{model.links.tore}:{model.rechts.tore}</div>
       )}
+      <div style={nurVorlesen} role="status" aria-live="polite" data-testid={id('ansage')}>{model.uhrAnsage ?? ''}</div>
       {model.quittungText && (
         <div style={zeile} role="status" data-testid={id('quittung')}>
           <span style={{ color: cssVars.colors.scoreboardOk, display: 'flex' }} aria-hidden="true"><Icons.Check size={icon} /></span>{model.quittungText}

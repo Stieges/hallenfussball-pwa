@@ -204,6 +204,59 @@ describe('LiveCockpit: Abpfiff mit Ton und Vibration, genau einmal (B-08c)', () 
     expect(vibrate).toHaveBeenCalledTimes(1);
   });
 
+  it('@SL-063 Turnier ohne Ton („Kein Ton“, soundId null): beim Abpfiff bleibt es still, die Vibration kommt trotzdem', async () => {
+    const user = userEvent.setup();
+    render(<Harness turnier={{ groupPhaseGameDuration: 10, gamePeriods: 1 }} einstellungen={{ soundId: null }} />);
+    await anpfiff(user);
+    await waitFor(() => expect(zustand()).toHaveTextContent('Live'));
+    zu(600_000);
+    await waitFor(() => expect(zustand()).toHaveTextContent('Ende'));
+    expect(ton.play).not.toHaveBeenCalled();
+    expect(vibrate).toHaveBeenCalledTimes(1);
+  });
+
+  it('@W2A-038 ein Gerät schaltet die Vibration für sich aus, ohne die Vorbelegung des Turniers zu ändern: beim Abpfiff vibriert es nicht, der Ton kommt', async () => {
+    const user = userEvent.setup();
+    render(<Harness turnier={{ groupPhaseGameDuration: 10, gamePeriods: 1 }} />);
+    await user.click(await screen.findByTestId('cockpit-more-button'));
+    await user.click(screen.getByTestId('mehr-einstellungen'));
+    await user.click(screen.getByTestId('cockpit-vibration-schalter'));
+    await user.click(screen.getByTestId('cockpit-settings-fertig'));
+    await anpfiff(user);
+    await waitFor(() => expect(zustand()).toHaveTextContent('Live'));
+    zu(600_000);
+    await waitFor(() => expect(zustand()).toHaveTextContent('Ende'));
+    expect(ton.play).toHaveBeenCalledTimes(1);
+    expect(vibrate).not.toHaveBeenCalled();
+  });
+
+  it('@W2A-038 Gegenbeispiel: ein anderes Gerät (eigener Speicher) vibriert weiter, obwohl dieses Gerät die Vibration ausgeschaltet hat', async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem(COCKPIT_TON_SCHLUESSEL, JSON.stringify({ an: true, lautstaerke: 100, vibration: false }));
+    __setzeCockpitTonFuerTests();
+    const dieses = render(<Harness turnier={{ groupPhaseGameDuration: 10, gamePeriods: 1 }} />);
+    dieses.unmount();
+    installiereGeraet(); // anderes Gerät: eigener, leerer Speicher
+    __setzeCockpitTonFuerTests();
+    render(<Harness turnier={{ groupPhaseGameDuration: 10, gamePeriods: 1 }} />);
+    await anpfiff(user);
+    await waitFor(() => expect(zustand()).toHaveTextContent('Live'));
+    zu(600_000);
+    await waitFor(() => expect(zustand()).toHaveTextContent('Ende'));
+    expect(vibrate).toHaveBeenCalledTimes(1);
+  });
+
+  it('@W2A-038 Gegenbeispiel: ist die Vibration im Turnier aus (hapticEnabled false), vibriert kein Gerät – auch eines mit Vibration an', async () => {
+    const user = userEvent.setup();
+    render(<Harness turnier={{ groupPhaseGameDuration: 10, gamePeriods: 1 }} einstellungen={{ hapticEnabled: false }} />);
+    await anpfiff(user);
+    await waitFor(() => expect(zustand()).toHaveTextContent('Live'));
+    zu(600_000);
+    await waitFor(() => expect(zustand()).toHaveTextContent('Ende'));
+    expect(ton.play).toHaveBeenCalledTimes(1);
+    expect(vibrate).not.toHaveBeenCalled();
+  });
+
   it('@FU-070 Abpfiff von Hand, zweimal schnell ausgelöst: genau ein Ton und eine Vibration', async () => {
     const user = userEvent.setup();
     render(<Harness turnier={{ groupPhaseGameDuration: 10, gamePeriods: 1 }} />);

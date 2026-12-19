@@ -57,16 +57,16 @@ describe('@LZ-010 Abschluss wird verweigert, solange etwas offen ist – Eintrag
     expect(v.detail).toContain('Feld 1');
   });
 
-  it('ein Eintrag der Klärungsliste führt zur Klärungsliste (Spielplan mit geöffneter Liste)', () => {
+  it('ein Eintrag der Klärungsliste führt zur Klärungsliste (Spielplan mit geöffneter Ansicht „Offene Punkte“, Abschnitt „Einträge klären“)', () => {
     const v = view({ kind: 'review_open', eventId: 'e1', matchId: 'm9', matchNumber: 9, field: 2 });
     expect(v.title).toBe('Klärungsliste: Eintrag zu Spiel 9');
-    expect(v.target).toBe(`/tournament/${turnier.id}/schedule?klaerung=1`);
+    expect(v.target).toBe(`/tournament/${turnier.id}/schedule?offen=1&abschnitt=klaeren`);
   });
 
-  it('ein offener Folgen-Hinweis führt zum Folgen-Hinweis (Tabelle der Gruppe, dort steht der Hinweis)', () => {
+  it('ein offener Folgen-Hinweis führt zum Folgen-Hinweis (Liste der Folgen-Hinweise im Spielplan, B2b @TM-077; vorher Sackgasse /standings)', () => {
     const v = view({ kind: 'notice_open', noticeId: 4, matchId: turnier.matches[0].id, side: 'A' });
     expect(v.title).toBe('Folgen-Hinweis ist offen');
-    expect(v.target).toBe(`/tournament/${turnier.id}/standings`);
+    expect(v.target).toBe(`/tournament/${turnier.id}/schedule?offen=1&abschnitt=folgen&hinweis=4`);
   });
 
   it('Nikolaus: Gleichstand Petting/Otting auf Platz 3 und 4 → „Entscheidung nötig“ mit beiden Namen, führt zur Tabelle der Gruppe', () => {
@@ -110,7 +110,7 @@ describe('@LZ-012 Mehrere offene Punkte stehen gemeinsam in der Liste', () => {
     expect(views).toHaveLength(3);
     expect(new Set(views.map((v) => v.id)).size).toBe(3);
     expect(views[0].title).toBe('Spiel um Platz 3 läuft noch');
-    expect(views.slice(1).every((v) => v.target.endsWith('/schedule?klaerung=1'))).toBe(true);
+    expect(views.slice(1).every((v) => v.target.endsWith('/schedule?offen=1&abschnitt=klaeren'))).toBe(true);
   });
 });
 
@@ -120,6 +120,6 @@ describe('Sprungziele sind App-intern und führen nie ins Leere', () => {
     ['group_stale', { kind: 'group_stale', groupId: 'A' }, '/standings'],
     ['clarification_open', { kind: 'clarification_open', clarificationId: 3 }, '/standings'],
   ] as const)('%s', (_name, item, suffix) => {
-    expect(finishItemTarget(item as FinishItem, 'x1')).toBe(`/tournament/x1${suffix}`);
+    expect(finishItemTarget(item, 'x1')).toBe(`/tournament/x1${suffix}`);
   });
 });

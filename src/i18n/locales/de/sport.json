@@ -178,6 +178,10 @@
     "hallenton": "Hallenton",
     "hallenLautsprecher": "Hallen-Lautsprecher"
   },
+  "matches": {
+    "continueMatch": "Spiel fortsetzen",
+    "nextMatch": "Nächstes Spiel"
+  },
   "equipment": {
     "bib": "Leibchen"
   }

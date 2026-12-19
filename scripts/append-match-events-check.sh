@@ -28,7 +28,7 @@
 #               B1c-Allowlist 07-idempotency.json#2500). Fixtures, deren Regeln nicht ueber die
 #               Konfiguration herstellbar sind, werden mit Grund gelistet (Ziel: keine).
 #   Rechte      Helfer: Spielbetrieb ja, CORRECTION/SKIP/UNSKIP/RESULT_ENTRY nein, REOPEN nur als
-#               "Spiel fortsetzen" (ZA-3: <= 120 s, einmal) -- spaeter FORBIDDEN_ACTOR
+#               "Spiel fortsetzen" (ZA-3: <= 120 s, einmal; seit 20261210_001: <= 30 s Tippzeit, auch nach Abpfiff von Hand, ohne "einmal") -- spaeter FORBIDDEN_ACTOR
 #               (FORBIDDEN_ACTOR), mitgesendetes actor wird ignoriert; Co-Admin/Owner duerfen;
 #               Trainer/Fremder und widerrufene/offene/viewer-Mitgliedschaften: alles FORBIDDEN_ACTOR,
 #               nichts gespeichert, kein Zustand; nicht existierendes Spiel und soft-geloeschtes
@@ -167,10 +167,13 @@ A21AS_FILE=""
 A35_FILE=""
 R8_FILE=""
 K2A_FILE=""
-# M1 (20261118_002): juengste Fassung von server_rules (Schuetzen 1-5/Vorgabe 3, Zeitstrafe aus der Einstellung). Jedes erneute
+# M1 (20261118_002): Fassung von server_rules (Schuetzen 1-5, Zeitstrafe aus der Einstellung; Vorgabe 3, seit 20261218_001 Vorgabe 5). Jedes erneute
 # Einspielen von 20261028_001 (ZA-3) stellte die Fassung mit 120 s/5 Schuetzen wieder her -- danach wieder einspielen. Pflicht wie A-34.
 M1_MIGRATION="20261118_002_spielregeln_zeitstrafe_schuetzen.sql"
 M1_FILE=""
+# 20261218_001 (@W2A-012): Vorgabe 5 Schuetzen, fasst server_rules ueber M1 hinweg neu -- immer direkt nach M1 einspielen.
+S5_MIGRATION="20261218_001_schuetzen_vorgabe_5.sql"
+S5_FILE=""
 # W-M (20261118_004): fasst finish_open_items und final_standings_payload neu (Basis 20261113_003). Das erneute Einspielen von
 # 20261113_003 in der Idempotenz-Kette stellte beide in der alten Fassung wieder her -- danach wieder einspielen. Pflicht wie M1.
 WM_MIGRATION="20261118_004_abschluss_nachzug.sql"
@@ -183,10 +186,17 @@ MEND_FILE=""
 # 20261118_009 (C-REOPEN-NACH-ABPFIFF-SPAET): fasst append_match_events neu (Basis 20261117_005, spaetes Fortsetzen -> Klaerung).
 # Das erneute Einspielen von 20261117_005 in der Idempotenz-Kette stellte die alte Fassung wieder her -- danach wieder einspielen.
 FS_FILE=""
+FOLGE_FILE=""
+FRIST_FILE=""
+GG_FILE=""
+WEICHEN_FILE=""
 # 20261119_001 (A1 Veranstaltung): fasst tournaments_guard_lifecycle (c_free + gathering_id) und public_view.public_payload
 # neu -- das erneute 20261113_003 in der Idempotenz-Kette stellte den Waechter ohne gathering_id wieder her (Assertion
 # gatherings-guards), deshalb danach wieder einspielen. Setzt 20261113_003 und 20261117_104 voraus.
 GA_FILE=""
+# Weg 3 PR 2 (20261207_001): fasst tournaments_guard_lifecycle (c_free + save_fingerprint) neu; setzt die Fassung aus 20261119_001 voraus
+# (Fail-fast), faellt also mit ihr weg (without-sw) und wird nach dem erneuten 20261119_001 wieder eingespielt.
+SV_FILE=""
 while IFS= read -r line; do
   [[ -z "$line" ]] && continue
   if [[ "$(basename "$line")" == "$TARGET_MIGRATION" ]]; then
@@ -237,6 +247,7 @@ while IFS= read -r line; do
   [[ "$(basename "$line")" == "20261118_001_verschieben_server.sql" ]] && R8_FILE="$line"
   [[ "$(basename "$line")" == "20261124_002_leibchen_schritt2.sql" ]] && K2A_FILE="$line"
   [[ "$(basename "$line")" == "$M1_MIGRATION" ]] && M1_FILE="$line"
+  [[ "$(basename "$line")" == "$S5_MIGRATION" ]] && S5_FILE="$line"
   # W-M setzt 20261113_003 voraus (Fail-fast) -- ohne SW faellt sie ebenfalls weg.
   if [[ "$(basename "$line")" == "$WM_MIGRATION" ]]; then
     [[ "$MODE" == "without-sw" ]] && continue
@@ -251,9 +262,33 @@ while IFS= read -r line; do
     [[ "$MODE" == "without-sw" ]] && continue
     FS_FILE="$line"
   fi
+  # 20261204_001 (C-REOPEN-NACH-FOLGESPIEL) setzt 20261118_009 voraus (Fail-fast) -- ohne SW faellt sie ebenfalls weg.
+  if [[ "$(basename "$line")" == "20261204_001_fortsetzen_nach_folgespiel.sql" ]]; then
+    [[ "$MODE" == "without-sw" ]] && continue
+    FOLGE_FILE="$line"
+  fi
+  # 20261210_001 (Fortsetzen PR-5: apply_effect mit 30 s, Abpfiff von Hand, mehrfach) setzt _009 voraus (Fail-fast) -- ohne SW faellt sie weg.
+  if [[ "$(basename "$line")" == "20261210_001_fortsetzen_frist_handabpfiff.sql" ]]; then
+    [[ "$MODE" == "without-sw" ]] && continue
+    FRIST_FILE="$line"
+  fi
+  # 20261212_001 (Golden Goal fortsetzen, @SL-279: apply_effect + append_match_events) setzt 20261204_001 und 20261210_001 voraus (Fail-fast) -- ohne SW faellt sie weg.
+  if [[ "$(basename "$line")" == "20261212_001_golden_goal_fortsetzen.sql" ]]; then
+    [[ "$MODE" == "without-sw" ]] && continue
+    GG_FILE="$line"
+  fi
+  # 20261213_001 (Fortsetzen PR-9 Teil A, Weichen: append_match_events) setzt 20261212_001 voraus (Fail-fast) -- ohne SW faellt sie weg.
+  if [[ "$(basename "$line")" == "20261213_001_fortsetzen_weichen.sql" ]]; then
+    [[ "$MODE" == "without-sw" ]] && continue
+    WEICHEN_FILE="$line"
+  fi
   if [[ "$(basename "$line")" == "20261119_001_gatherings.sql" ]]; then
     [[ "$MODE" == "without-sw" ]] && continue
     GA_FILE="$line"
+  fi
+  if [[ "$(basename "$line")" == "20261207_001_speichern_in_einem_schritt.sql" ]]; then
+    [[ "$MODE" == "without-sw" ]] && continue
+    SV_FILE="$line"
   fi
   # A-13b-S: 20261110_006 bringt den Trigger matches_guard_ga4_columns (Erwartung der Trigger-Listen in 9d).
   [[ "$(basename "$line")" == "20261110_006_group_completion.sql" ]] && A13BS_APPLIED=1
@@ -274,6 +309,10 @@ if [[ -z "$SB_FILE" && "${MODE:-normal}" != "without-migration" ]]; then
 fi
 if [[ -z "$M1_FILE" && "${MODE:-normal}" != "without-migration" ]]; then
   echo "::error::$M1_MIGRATION nicht in der Liste 'neuer als Baseline' gefunden (umbenannt?) -- ohne sie pruefte das Skript still server_rules mit fester Zeitstrafe 120 s und Vorgabe 5 Schuetzen." >&2
+  exit 1
+fi
+if [[ -z "$S5_FILE" && "${MODE:-normal}" != "without-migration" ]]; then
+  echo "::error::$S5_MIGRATION nicht in der Liste 'neuer als Baseline' gefunden (umbenannt?) -- ohne sie pruefte das Skript server_rules mit Vorgabe 3 Schuetzen." >&2
   exit 1
 fi
 if [[ -z "$WM_FILE" && "${MODE:-normal}" != "without-migration" && "${MODE:-normal}" != "without-sw" ]]; then
@@ -340,15 +379,26 @@ if [[ "$MODE" != "without-migration" ]]; then
   if [[ -n "$A35_FILE" && "$MODE" != "without-sw" ]]; then psql_stdin < "$A35_FILE"; fi
   # 20261118_009: seit dort steht die juengste Fassung von append_match_events (Basis _005 + spaetes Fortsetzen).
   if [[ -n "$FS_FILE" && "$MODE" != "without-sw" ]]; then psql_stdin < "$FS_FILE"; fi
+  # 20261204_001: seit dort steht die juengste Fassung von append_match_events (Basis _009 + Folgespiel-Weiche).
+  if [[ -n "$FOLGE_FILE" && "$MODE" != "without-sw" ]]; then psql_stdin < "$FOLGE_FILE"; fi
+  # 20261210_001: seit dort steht die juengste Fassung von apply_effect (das erneute _009 oben stellt die mit 120 s/einmal wieder her).
+  if [[ -n "$FRIST_FILE" && "$MODE" != "without-sw" ]]; then psql_stdin < "$FRIST_FILE"; fi
+  # 20261212_001: juengste Fassung von apply_effect und append_match_events (Golden Goal fortsetzen); ersetzt die Fassungen aus 20261204_001/20261210_001.
+  if [[ -n "$GG_FILE" && "$MODE" != "without-sw" ]]; then psql_stdin < "$GG_FILE"; fi
+  # 20261213_001: juengste Fassung von append_match_events (Weichen beim Fortsetzen); ersetzt die Fassung aus 20261212_001.
+  if [[ -n "$WEICHEN_FILE" && "$MODE" != "without-sw" ]]; then psql_stdin < "$WEICHEN_FILE"; fi
   # R8: 20261028_005 oben setzt matches_bump_change_revision auf die Fassung ohne original_start zurueck.
   if [[ -n "$R8_FILE" ]]; then psql_stdin < "$R8_FILE"; fi
   # M1: 20261028_001 oben setzt server_rules auf die Fassung mit 120 s/5 Schuetzen zurueck.
   psql_stdin < "$M1_FILE"
+  psql_stdin < "$S5_FILE"
   # W-M: das erneute 20261113_003 oben setzt finish_open_items/final_standings_payload auf die Fassung ohne W-M zurueck,
   # 008: ebenso public_final_standings auf die Fassung ohne Zweig B.
   if [[ "$MODE" != "without-sw" ]]; then psql_stdin < "$WM_FILE"; psql_stdin < "$MEND_FILE"; fi
   # A1: das erneute 20261113_003 oben setzt tournaments_guard_lifecycle auf c_free ohne gathering_id zurueck.
   if [[ -n "$GA_FILE" ]]; then psql_stdin < "$GA_FILE"; fi
+  # Weg 3: save_fingerprint in der Abschluss-Sperre (das erneute 20261119_001 stellt die Fassung ohne ihn her)
+  if [[ -n "$SV_FILE" ]]; then psql_stdin < "$SV_FILE"; fi
 fi
 if [[ "$MODE" == "gegenprobe" ]]; then
   # Genau die Akteursermittlung verfaelschen: wer writeMatchData hat, gilt als Turnierleitung.
@@ -369,6 +419,12 @@ if [[ "$MODE" == "gegenprobe" ]]; then
   [[ -n "$A35_FILE" ]] && NEWEST_APPEND_FILE="$A35_FILE"
   # 20261118_009: seit dort steht die juengste Fassung -- diese Datei wird mutiert (falls vorhanden).
   [[ -n "$FS_FILE" ]] && NEWEST_APPEND_FILE="$FS_FILE"
+  # 20261204_001: seit dort steht die juengste Fassung -- diese Datei wird mutiert (falls vorhanden).
+  [[ -n "$FOLGE_FILE" ]] && NEWEST_APPEND_FILE="$FOLGE_FILE"
+  # 20261212_001: seit dort steht die juengste Fassung (Golden Goal fortsetzen) -- diese Datei wird mutiert (falls vorhanden).
+  [[ -n "$GG_FILE" ]] && NEWEST_APPEND_FILE="$GG_FILE"
+  # 20261213_001: seit dort steht die juengste Fassung (Weichen beim Fortsetzen) -- diese Datei wird mutiert (falls vorhanden).
+  [[ -n "$WEICHEN_FILE" ]] && NEWEST_APPEND_FILE="$WEICHEN_FILE"
   HITS="$(grep -c "has_tournament_permission(v_tournament_id, 'leadMatches')" "$NEWEST_APPEND_FILE" || true)"
   if [[ "$HITS" -ne 1 ]]; then
     echo "::error::Gegenprobe: Akteurszeile nicht genau einmal gefunden ($HITS)." >&2
@@ -817,11 +873,18 @@ TB="$(uuid_for team:b)"
 {
   tournament_sql "$T_P" '{}' 'null' 10
   echo "INSERT INTO public.teams (id, tournament_id, name) VALUES ('$TA', '$T_P', 'A'), ('$TB', '$T_P', 'B');"
-  for name in r1 r2 r3 r4 i1 i2 c1 c2 k1 k2 s10 s11 g1 perf o1 e1 m4 m1 a1 sk1 sk2 z1 w1a w1b w1c w1d w1e w1f w1g; do
+  for name in r1 r2 r3 r4 i1 i2 c1 c2 k1 k2 s10 s11 g1 perf o1 e1 m4 m1 a1 sk1 sk2 z1; do
     echo "INSERT INTO public.matches (id, tournament_id, round, field, team_a_id, team_b_id, score_a, score_b) VALUES ('$(uuid_for "match:$name")', '$T_P', 1, 1, '$TA', '$TB', NULL, NULL);"
   done
   # A-34: Autorenzeile mit Geraete-ID auf eigenem Feld 2 -- ein Aufruf mit Geraete-ID beansprucht das Feld (Steuer je
   # Feld); die uebrigen Proben (Feld 1, ohne Geraete-ID) pruefen Rechte und Uebergaenge, nicht die Steuer.
+  # @SL-147 (Fristen) und @SL-258 (Folgespiel) sind getrennte Regeln: jedes w1-Spiel hat ein eigenes Feld (11-17), damit kein
+  # anderes Spiel "im Weg" steht und die Frist-Faelle nur die Frist pruefen (Feld 1 haette w1g, laufend, als Folgespiel gezaehlt).
+  w1i=0
+  for name in w1a w1b w1c w1d w1e w1f w1g; do
+    w1i=$((w1i + 1))
+    echo "INSERT INTO public.matches (id, tournament_id, round, field, team_a_id, team_b_id, score_a, score_b) VALUES ('$(uuid_for "match:$name")', '$T_P', 1, $((10 + w1i)), '$TA', '$TB', NULL, NULL);"
+  done
   echo "INSERT INTO public.matches (id, tournament_id, round, field, team_a_id, team_b_id, score_a, score_b) VALUES ('$(uuid_for "match:rdev")', '$T_P', 1, 2, '$TA', '$TB', NULL, NULL);"
 } | psql_stdin
 M() { uuid_for "match:$1"; }
@@ -852,7 +915,7 @@ out="$(call authenticated "$U_HELPER" "$(M r1)" "$(arr "$(ev GOAL "$(E r1-goal)"
 check Rechte "Helfer: GOAL + MATCH_END angenommen" '[.results[].status] == ["accepted","accepted"] and .state.status == "finished"' "$out"
 out="$(call authenticated "$U_HELPER" "$(M r1)" "$(arr "$(ev CORRECTION "$(E r1-corr-h)" '{"at":4000,"actor":"leitung","payload":{"scores":{"@V:TA@":3,"@V:TB@":0},"reason":"x","basedOn":"@E:r1-goal@"}}')")")"
 check Rechte "Helfer: CORRECTION (mit mitgesendetem actor=leitung) -> FORBIDDEN_ACTOR" '.results[0].code == "FORBIDDEN_ACTOR"' "$out"
-# ZA-3 (@SL-075): Abpfiff bei at 3000, Helfer will 121 s spaeter fortsetzen -> nur die Turnierleitung.
+# ZA-3 (@SL-075): Abpfiff bei at 3000, Helfer will 121 s spaeter fortsetzen -> nur die Turnierleitung (gilt erst recht bei 30 s seit 20261210_001).
 out="$(call authenticated "$U_HELPER" "$(M r1)" "$(arr "$(ev REOPEN "$(E r1-reopen-h)" '{"at":124000}')")")"
 check Rechte "Helfer: REOPEN 121 s nach dem Abpfiff -> FORBIDDEN_ACTOR (CONTINUE_WINDOW_EXPIRED)" '.results[0].code == "FORBIDDEN_ACTOR" and .results[0].detail.reason == "CONTINUE_WINDOW_EXPIRED"' "$out"
 out="$(call authenticated "$U_COADMIN" "$(M r1)" "$(arr "$(ev CORRECTION "$(E r1-corr-c)" '{"at":4000,"payload":{"scores":{"@V:TA@":3,"@V:TB@":0},"reason":"x","basedOn":"@E:r1-goal@"}}')")")"
@@ -1095,16 +1158,16 @@ done
 
 # 5d: servergesetzte Regeln (Client-Regeln verworfen) + Ableitung inkl. Standardwerten.
 out="$(q "SELECT payload FROM public.match_events WHERE id = '$(E i1-start)';")"
-check Sonstiges "5d: MATCH_START speichert Server-Regeln (Standard: 1 Abschnitt, Turnierdauer, Pause 60, Rueckfall overtime-then-shootout (ZA-3 E1), 300, 3 (M1 @W2A-012), 6, 120)" \
-  '.rules == {"sections":1,"sectionSeconds":600,"breakSeconds":60,"knockout":false,"tiebreak":"overtime-then-shootout","overtimeSeconds":300,"shootersPerTeam":3,"suddenDeathAfter":6,"penaltySeconds":120}' "$out"
+check Sonstiges "5d: MATCH_START speichert Server-Regeln (Standard: 1 Abschnitt, Turnierdauer, Pause 60, Rueckfall overtime-then-shootout (ZA-3 E1), 300, 5 (@W2A-012, Vorgabe 5 seit 20261218_001), 6, 120)" \
+  '.rules == {"sections":1,"sectionSeconds":600,"breakSeconds":60,"knockout":false,"tiebreak":"overtime-then-shootout","overtimeSeconds":300,"shootersPerTeam":5,"suddenDeathAfter":6,"penaltySeconds":120}' "$out"
 out="$(q "SELECT jsonb_build_array(
   match_engine.server_rules(NULL, 'groupStage', 12, 20, '{}'::jsonb, NULL),
   match_engine.server_rules(NULL, 'final', 12, 20, '{\"gamePeriods\":9,\"halftimeBreak\":\"2\"}'::jsonb, '{\"tiebreaker\":\"goldenGoal\",\"tiebreakerDuration\":3}'::jsonb),
   match_engine.server_rules(7, 'semifinal', 12, NULL, '{\"gamePeriods\":\"2\",\"matchCockpitSettings\":{\"penaltyShootersPerTeam\":3,\"penaltySuddenDeathAfter\":4}}'::jsonb, '{\"tiebreaker\":\"bogus\"}'::jsonb),
   match_engine.server_rules(NULL, NULL, 12, 20, '{\"gamePeriods\":0}'::jsonb, NULL));" 2>&1 || true)"
 check Sonstiges "5d: Regelableitung (Standard, Begrenzung 1-4, Zahl als Text, duration_minutes vor Turnierdauer, K.o., fehlender/ungueltiger tiebreaker -> overtime-then-shootout (ZA-3 E1, @SL-145))" \
-  '.[0] == {"sections":1,"sectionSeconds":720,"breakSeconds":60,"knockout":false,"tiebreak":"overtime-then-shootout","overtimeSeconds":300,"shootersPerTeam":3,"suddenDeathAfter":6,"penaltySeconds":120}
-   and .[1] == {"sections":4,"sectionSeconds":300,"breakSeconds":120,"knockout":true,"tiebreak":"goldenGoal","overtimeSeconds":180,"shootersPerTeam":3,"suddenDeathAfter":6,"penaltySeconds":120}
+  '.[0] == {"sections":1,"sectionSeconds":720,"breakSeconds":60,"knockout":false,"tiebreak":"overtime-then-shootout","overtimeSeconds":300,"shootersPerTeam":5,"suddenDeathAfter":6,"penaltySeconds":120}
+   and .[1] == {"sections":4,"sectionSeconds":300,"breakSeconds":120,"knockout":true,"tiebreak":"goldenGoal","overtimeSeconds":180,"shootersPerTeam":5,"suddenDeathAfter":6,"penaltySeconds":120}
    and .[2] == {"sections":2,"sectionSeconds":210,"breakSeconds":60,"knockout":true,"tiebreak":"overtime-then-shootout","overtimeSeconds":300,"shootersPerTeam":3,"suddenDeathAfter":4,"penaltySeconds":120}
    and .[3].sections == 1 and .[3].knockout == false and .[3].sectionSeconds == 720' "$out"
 
@@ -1427,26 +1490,32 @@ w1_end() { # $1 Spiel, $2 Minuten seit dem Eintreffen des Abpfiffs (Dezimal)
   # Der B2-Guard haelt Engine-Zeilen unveraenderlich -- nur hier im Wegwerf-Container kurz aus (eine Transaktion).
   psql_stdin <<<"BEGIN; ALTER TABLE public.match_events DISABLE TRIGGER match_events_guard_engine_rows; UPDATE public.match_events SET recorded_at = now() - interval '$2 minutes' WHERE id = '$(E "$1-end")'; ALTER TABLE public.match_events ENABLE TRIGGER match_events_guard_engine_rows; COMMIT;"
 }
+# Der Grund steht nur in der Tabelle (die Antwort von review_store enthaelt kein why): 009-Weg CONTINUE_LATE, nicht FOLLOW_MATCH_STARTED.
+review_why() { # $1 Ereignis-Name; gibt den Grund als JSON-String aus
+  jq -Rn --arg w "$(q "SELECT coalesce(detail ->> 'why', '') FROM public.match_reviews WHERE event_id = '$(E "$1")'::uuid;")" '$w'
+}
 w1_end w1a 5
-out="$(call authenticated "$U_HELPER" "$(M w1a)" "$(arr "$(ev REOPEN "$(E w1a-reopen)" '{"at":661000,"clockMs":590000}')")")"
+out="$(call authenticated "$U_HELPER" "$(M w1a)" "$(arr "$(ev REOPEN "$(E w1a-reopen)" '{"at":621000,"clockMs":590000}')")")"
 # 20261118_009 (C-REOPEN-NACH-ABPFIFF-SPAET, @SL-147 geaendert 30.10.): spaeter als 2 Minuten -> Klaerungsliste, bleibt beendet.
 check Sonstiges "@SL-147 Z. 2: ohne Netz gewaehlt, nach 5 Minuten angekommen -> Spiel 11 bleibt beendet, Fortsetzen in der Klaerungsliste" \
   '.results[0].status == "review" and .results[0].code == "AFTER_END" and .state.status == "finished"' "$out"
+check Sonstiges "@SL-147 Z. 2: Klaerungseintrag hat den Grund CONTINUE_LATE (009), nicht FOLLOW_MATCH_STARTED" '. == "CONTINUE_LATE"' "$(review_why w1a-reopen)"
 w1_end w1g 1
 out="$(call authenticated "$U_HELPER" "$(M w1g)" "$(arr "$(ev REOPEN "$(E w1g-reopen)" '{"at":621000,"clockMs":590000}')")")"
 check Sonstiges "@SL-147 Z. 1: 20 s nach dem Abpfiff gewaehlt, nach 1 Minute angekommen -> Spiel 11 laeuft weiter" \
   '.results[0].status == "accepted" and .state.status == "running"' "$out"
 w1_end w1b 15
-out="$(call authenticated "$U_HELPER" "$(M w1b)" "$(arr "$(ev REOPEN "$(E w1b-reopen)" '{"at":661000,"clockMs":590000}')")")"
+out="$(call authenticated "$U_HELPER" "$(M w1b)" "$(arr "$(ev REOPEN "$(E w1b-reopen)" '{"at":621000,"clockMs":590000}')")")"
 check Sonstiges "@SL-147: Geraetezeit zurueckgestellt, nach 15 Minuten angekommen -> Datenbank lehnt ab, Spiel bleibt beendet" \
   '.results[0].code == "FORBIDDEN_ACTOR" and .results[0].detail.reason == "CONTINUE_WINDOW_EXPIRED" and .state.status == "finished"' "$out"
 out="$(call authenticated "$U_OWNER" "$(M w1b)" "$(arr "$(ev REOPEN "$(E w1b-reopen-o)" '{"at":662000,"clockMs":590000}')")")"
 check Sonstiges "@SL-147 Gegenstueck: die Turnierleitung oeffnet auch nach 15 Minuten wieder" '.results[0].status == "accepted"' "$out"
 w1_end w1c 11.6
-out="$(call authenticated "$U_HELPER" "$(M w1c)" "$(arr "$(ev REOPEN "$(E w1c-reopen)" '{"at":661000,"clockMs":590000}')")")"
+out="$(call authenticated "$U_HELPER" "$(M w1c)" "$(arr "$(ev REOPEN "$(E w1c-reopen)" '{"at":621000,"clockMs":590000}')")")"
 check Sonstiges "@SL-147 Grenze: 2 min + 10 min Spielraum, nach 11:36 angekommen -> zur Klaerung (20261118_009), nicht abgelehnt" '.results[0].status == "review" and .results[0].code == "AFTER_END"' "$out"
+check Sonstiges "@SL-147 Grenze: Klaerungseintrag hat den Grund CONTINUE_LATE (009), nicht FOLLOW_MATCH_STARTED" '. == "CONTINUE_LATE"' "$(review_why w1c-reopen)"
 w1_end w1d 12.4
-out="$(call authenticated "$U_HELPER" "$(M w1d)" "$(arr "$(ev REOPEN "$(E w1d-reopen)" '{"at":661000,"clockMs":590000}')")")"
+out="$(call authenticated "$U_HELPER" "$(M w1d)" "$(arr "$(ev REOPEN "$(E w1d-reopen)" '{"at":621000,"clockMs":590000}')")")"
 check Sonstiges "@SL-147 Grenze: nach 12:24 angekommen -> abgelehnt" '.results[0].code == "FORBIDDEN_ACTOR"' "$out"
 # Anpfiff zuruecknehmen (@SL-067 an der Serveruhr): 30 s + 10 min Spielraum.
 w1_start() { # $1 Spiel, $2 Minuten seit dem Eintreffen des Anpfiffs

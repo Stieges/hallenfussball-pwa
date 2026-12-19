@@ -212,6 +212,28 @@ pending_assertions_for() {
       echo "zuschauer-zaehlung-ci-schema-reader-select"
       # Werkzeugkette: Leserecht der Drift-Check-Rolle auf public_view_counts (ohne es scheitert pg_dump live); Beweis in scripts/zuschauer-zaehlung-check.sh
       ;;
+    20261130_001_ko_weiterrueck_server.sql)
+      echo "ko-weiterrueck-functions-no-client-execute"
+      # B2 (hf-xos.2): drei neue Funktionen und ein Ausloeser auf matches; Verhalten in scripts/ko-weiterrueck-check.sh. Die Zaehlungen der
+      # match_engine-Assertionen (52/51/52) und die Liste der B3b-Hilfen nehmen die zwei neuen Hilfen aus (gleiche Zahl vor und nach dem Einspielen).
+      ;;
+    # Weg 3 (@FU-140): save_tournament (INVOKER, nur authenticated), Ausloeser-Funktion und Ausloeser auf tournaments, neue Spalte save_fingerprint
+    20261207_001_speichern_in_einem_schritt.sql)
+      echo "speichern-eins-save-tournament-invoker-authenticated-only"
+      ;;
+    # Fortsetzen PR-5 (@SL-147, @AP-015): nur CREATE OR REPLACE match_engine.apply_effect (30 s, Abpfiff von Hand, mehrfach)
+    20261210_001_fortsetzen_frist_handabpfiff.sql)
+      echo "fortsetzen-frist-handabpfiff-engine"
+      ;;
+    # Golden Goal fortsetzen (@SL-279): CREATE OR REPLACE match_engine.apply_effect (Rücknahme des beendenden Tors), public.append_match_events (Ankunft ab dem Tor)
+    # und public_view.match_events (zurückgenommenes Tor nicht mehr öffentlich; deshalb zieht public-read-core-unchanged mit)
+    20261212_001_golden_goal_fortsetzen.sql)
+      echo "golden-goal-fortsetzen-engine public-read-core-unchanged"
+      ;;
+    # Fortsetzen PR-9 Teil A (@SL-266, @SL-267): CREATE OR REPLACE public.append_match_events (Weichen: K.-o.-Folgespiel angepfiffen, zwei Geräte, Fortsetzen nach Korrektur)
+    20261213_001_fortsetzen_weichen.sql)
+      echo "fortsetzen-weichen-append"
+      ;;
     20261118_005_endstand_tabellenwerte.sql)
       # R3-5b: nur CREATE OR REPLACE match_engine.final_standing_row_valid (tableValues) -- keine eigene Rechte-Assertion
       ;;
@@ -227,6 +249,9 @@ pending_assertions_for() {
     20261118_002_spielregeln_zeitstrafe_schuetzen.sql)
       # M1 (R2 PR 4): nur der Rumpf von match_engine.server_rules (Rechte unveraendert) -- keine eigene Rechte-Assertion;
       # den Rumpf prueft der Schema-Vergleich (pg_dump match_engine), die Werte match-engine-parity.sh (Regel-Fixtures 35-41)
+      ;;
+    20261218_001_schuetzen_vorgabe_5.sql)
+      # @W2A-012: nur der Rumpf von match_engine.server_rules (Vorgabe 5 Schuetzen, Rechte unveraendert) -- keine eigene Rechte-Assertion
       ;;
     20261118_006_monitor_aenderungssignal.sql)
       echo "monitor-signal-triggers-statement-active monitor-signal-definer-no-client-execute"
@@ -244,6 +269,10 @@ pending_assertions_for() {
     # C-REOPEN-NACH-ABPFIFF-SPAET (@SL-147 Z. 2): nur CREATE OR REPLACE append_match_events (spaetes Fortsetzen -> Klaerung)
     20261118_009_fortsetzen_spaet.sql)
       echo "fortsetzen-spaet-append-reopen-review"
+      ;;
+    # C-REOPEN-NACH-FOLGESPIEL (@ZM-180 Z. 3, @SL-146 Z. 2): nur CREATE OR REPLACE append_match_events (Fortsetzen nach dem Folgespiel -> Klaerung)
+    20261204_001_fortsetzen_nach_folgespiel.sql)
+      echo "folgespiel-append-reopen-review"
       ;;
     # A1 Veranstaltung (@VA-011, @VA-021): gatherings, gathering_members, Server-Funktionen, gathering_code in public_payload
     20261119_001_gatherings.sql)
@@ -285,7 +314,7 @@ pending_assertions_for() {
       echo "zuschauer-zaehlung-netzstoerung-columns"
       ;;
     # Konto loeschen auf Anfrage (@RE-009, @RE-010, @RE-011): fuenf Fremdschluessel-Regeln, Vorpruefung nur service_role (scripts/konto-loeschen-check.sh)
-    20261128_001_konto_loeschen.sql)
+    20261219_001_konto_loeschen.sql)
       echo "konto-loeschen-fk-rules konto-loeschen-check-function-service-role-only"
       ;;
     *)
@@ -849,6 +878,8 @@ PRIVILEGE_ASSERTION_NAMES=(
   "monitor-endstand-public-reopen"
   # C-REOPEN-NACH-ABPFIFF-SPAET (20261118_009, @SL-147 Z. 2, @ZM-180): spaetes Fortsetzen des Helfers -> Klaerungsliste.
   "fortsetzen-spaet-append-reopen-review"
+  # C-REOPEN-NACH-FOLGESPIEL (20261204_001, @ZM-180 Z. 3, @SL-258): Fortsetzen nach dem Anpfiff des Folgespiels -> Klaerungsliste.
+  "folgespiel-append-reopen-review"
   # A1 Veranstaltung (20261119_001_gatherings.sql, @VA-011, @VA-021): Schreiben nur ueber Server-Funktionen.
   "gatherings-tables-rls-no-client-writes"
   "gatherings-select-policy"
@@ -889,7 +920,17 @@ PRIVILEGE_ASSERTION_NAMES=(
   "zuschauer-zaehlung-os-browser-derive-function"
   # Zuschauer-Zaehlung Stufe 1c (20261127_001_zuschauer_zaehlung_netzstoerung.sql, @RZ-033 bis @RZ-036): gleicher Block am Ende von db_privilege_assertions.sql
   "zuschauer-zaehlung-netzstoerung-columns"
-  # Konto loeschen (20261128_001_konto_loeschen.sql, @RE-009, @RE-010, @RE-011): gleicher Block am Ende von db_privilege_assertions.sql
+  # K.-o.-Weiterrueck am Server (20261130_001_ko_weiterrueck_server.sql, @TM-017, @TM-052, @TM-061, @TM-070, @TM-155): gleicher Block am Ende von db_privilege_assertions.sql
+  "ko-weiterrueck-functions-no-client-execute"
+  # Speichern in einem Schritt (20261207_001_speichern_in_einem_schritt.sql, @FU-140): gleicher Block am Ende von db_privilege_assertions.sql
+  "speichern-eins-save-tournament-invoker-authenticated-only"
+  # Fortsetzen PR-5 (20261210_001_fortsetzen_frist_handabpfiff.sql, @SL-147, @AP-015): gleicher Block am Ende von db_privilege_assertions.sql
+  "fortsetzen-frist-handabpfiff-engine"
+  # Golden Goal fortsetzen (20261212_001_golden_goal_fortsetzen.sql, @SL-279): gleicher Block am Ende von db_privilege_assertions.sql
+  "golden-goal-fortsetzen-engine"
+  # Fortsetzen PR-9 Teil A (20261213_001_fortsetzen_weichen.sql, @SL-266, @SL-267): gleicher Block am Ende von db_privilege_assertions.sql
+  "fortsetzen-weichen-append"
+  # Konto loeschen (20261219_001_konto_loeschen.sql, @RE-009, @RE-010, @RE-011): gleicher Block am Ende von db_privilege_assertions.sql
   "konto-loeschen-fk-rules"
   "konto-loeschen-check-function-service-role-only"
 )

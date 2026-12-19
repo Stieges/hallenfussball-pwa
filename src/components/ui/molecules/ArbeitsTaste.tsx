@@ -18,7 +18,13 @@ export interface ArbeitsTasteProps {
    * 2-px-Rand im Ton des Hinweises (`--hinweis-bedien`), Schrift in der normalen Textfarbe. Läuft der Versuch, ist der Rand gestrichelt (nicht Farbe allein).
    */
   imHinweis?: boolean;
+  /** Zugänglicher Name, wenn die Beschriftung allein nicht reicht (mehrere gleiche Tasten). */
+  'aria-label'?: string;
+  /** Id eines Textes, der zur Taste gehört (z. B. die Restfrist: wird beim Fokus einmal vorgelesen, nicht jede Sekunde). */
+  'aria-describedby'?: string;
   'data-testid': string;
+  /** Haupttaste der Ansicht (genau eine je Ansicht): trägt `data-primary` für die Bildmessung (Skill visuelle-pruefung). */
+  'data-primary'?: boolean;
 }
 
 const kreisel: CSSProperties = {
@@ -33,7 +39,7 @@ const imHinweisStil: CSSProperties = {
   color: cssVars.colors.textPrimary, border: `${cssVars.borderWidth.medium} solid var(--hinweis-bedien, ${cssVars.colors.borderControl})`,
 };
 
-export function ArbeitsTaste({ children, onClick, laeuft = false, variant = 'secondary', icon, imHinweis = false, 'data-testid': testId }: ArbeitsTasteProps): ReactElement {
+export function ArbeitsTaste({ children, onClick, laeuft = false, variant = 'secondary', icon, imHinweis = false, 'aria-label': ariaLabel, 'aria-describedby': ariaDescribedby, 'data-testid': testId, 'data-primary': hauptTaste = false }: ArbeitsTasteProps): ReactElement {
   const stil: CSSProperties = {
     ...(imHinweis ? imHinweisStil : {}),
     ...(imHinweis && laeuft ? { borderStyle: 'dashed' } : {}),
@@ -42,7 +48,7 @@ export function ArbeitsTaste({ children, onClick, laeuft = false, variant = 'sec
   return (
     <Button
       variant={variant} busy={laeuft} onClick={onClick} icon={laeuft ? <span style={kreisel} /> : icon}
-      style={Object.keys(stil).length === 0 ? undefined : stil} data-testid={testId}
+      style={Object.keys(stil).length === 0 ? undefined : stil} data-testid={testId} {...(hauptTaste ? { 'data-primary': true } : {})} aria-label={ariaLabel} aria-describedby={ariaDescribedby}
     >
       {children}
     </Button>

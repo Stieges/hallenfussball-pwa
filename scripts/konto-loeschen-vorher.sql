@@ -1,4 +1,4 @@
--- konto-loeschen-vorher.sql -- NUR LESEND. Prueft VOR dem Einspielen von 20261128_001_konto_loeschen.sql, ob die Datenbank den erwarteten
+-- konto-loeschen-vorher.sql -- NUR LESEND. Prueft VOR dem Einspielen von 20261219_001_konto_loeschen.sql, ob die Datenbank den erwarteten
 -- Ausgangszustand hat, und zaehlt, was die Migration beruehrt. Eine Zeile Ausgabe; "urteil" muss OK sein.
 -- Aufruf (Betreiber): im SQL-Editor als Ganzes ausfuehren. Das Ergebnis ("pruefsummen", "zeilen_je_spalte") mit konto-loeschen-nachher.sql
 -- vergleichen: die Pruefsummen muessen gleich sein (die Migration aendert und loescht keine Zeile).

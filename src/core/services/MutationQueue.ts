@@ -315,6 +315,7 @@ export class MutationQueue extends GenericMutationQueue<MutationType> {
             // @FU-106 (Auflage A1), @FU-109: bis zum Laden des Server-Stands warten nur Voll-Speicherungen (Einstellungen, Teams,
             // Spielplan); Spielergebnisse und -ereignisse gehen weiter zum Server (eigene Wege, Record präzisiert 21.10.)
             wholeCopyTypes: ['SAVE_TOURNAMENT'],
+            attemptMarkTypes: ['SAVE_TOURNAMENT'], // Weg 3 PR 3 (@FU-140, A1): versuchte Speicherungen nicht mehr zusammenfassen
             cloudCopyOnConflict: ['COMPLETE_GROUP'], // A-15c (@TM-117): nach einem Konflikt den Stand des Servers zeigen
             /**
              * Befund C-ZWEITES-SPEICHERN-EIGENE-VORVERSION (@FU-110): nach einem bestätigten Upload `base → reached` beruhen

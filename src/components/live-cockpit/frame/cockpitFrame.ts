@@ -6,7 +6,7 @@
  * (Offline, Speicher). Die Daumenleiste ist die einzige feste Leiste. Das `ManagementTab` entscheidet und meldet es an
  * (`useAnnounceCockpitFrame`); Bildschirm, Fußzeile und Hülle der App lesen es. Außerhalb des Providers gilt „kein Vollbild“.
  */
-import { createContext, useContext, useEffect, type CSSProperties } from 'react';
+import { createContext, useContext, useLayoutEffect, type CSSProperties } from 'react';
 import type { CockpitZustand } from '../model/cockpitPhase';
 
 /** A1: in jedem Zustand außer „kein Spiel mehr auf dem Feld“, auch vor dem Anpfiff und während des Endstands. */
@@ -29,7 +29,8 @@ export function useCockpitFrame(): CockpitFrameValue {
 /** Meldet den Rahmen an, solange `aktiv` gilt; beim Verlassen des Live-Bereichs fällt er weg. */
 export function useAnnounceCockpitFrame(aktiv: boolean): void {
   const { setVollbild } = useCockpitFrame();
-  useEffect(() => {
+  // vor dem ersten Bild: sonst blitzen Fußzeile und feste Leisten der App einen Frame lang auf (@AB-074)
+  useLayoutEffect(() => {
     setVollbild(aktiv);
     return () => { setVollbild(false); };
   }, [aktiv, setVollbild]);

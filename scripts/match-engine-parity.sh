@@ -116,11 +116,14 @@ SB_FILE=""
 A21AS_MIGRATION="20261113_003_tournament_lifecycle.sql"
 A21AS_FILE=""
 R8_FILE=""  # R8 (20261118_001): fasst matches_bump_change_revision neu -- nach jedem erneuten 20261028_005 wieder einspielen
-# M1 (20261118_002): juengste Fassung von server_rules (Schuetzen 1-5/Vorgabe 3, Zeitstrafe aus der Einstellung, Regel-Fixtures
+# M1 (20261118_002): Fassung von server_rules (Schuetzen 1-5/Vorgabe 3, seit 20261218_001 Vorgabe 5, Zeitstrafe aus der Einstellung, Regel-Fixtures
 # 35-41) -- jedes erneute Einspielen von ZA3_FILE (20261028_001) stellte 120 s/5 Schuetzen wieder her, deshalb ans Ende jeder
 # Kette. Pflicht wie A-34.
 M1_MIGRATION="20261118_002_spielregeln_zeitstrafe_schuetzen.sql"
 M1_FILE=""
+# 20261218_001 (@W2A-012): Vorgabe 5 Schuetzen, fasst server_rules ueber M1 hinweg neu -- immer direkt nach M1 einspielen.
+S5_MIGRATION="20261218_001_schuetzen_vorgabe_5.sql"
+S5_FILE=""
 # W-M (20261118_004): fasst finish_open_items und final_standings_payload neu (Basis 20261113_003) -- jedes erneute Einspielen von
 # A21AS_FILE (20261113_003) stellte die alte Fassung wieder her, deshalb ans Ende jeder Kette. Pflicht wie M1.
 WM_MIGRATION="20261118_004_abschluss_nachzug.sql"
@@ -137,9 +140,14 @@ A35_MIGRATION="20261117_005_klaerungsliste.sql"
 A35_FILE=""
 # 20261118_009 (C-REOPEN-NACH-ABPFIFF-SPAET): juengste Fassung von append_match_events -- nach dem erneuten 005 wieder einspielen.
 FS_FILE=""
+FOLGE_FILE=""
+FRIST_FILE=""
+GG_FILE=""
+WEICHEN_FILE=""
 # 20261119_001 (A1 Veranstaltung): fasst tournaments_guard_lifecycle (c_free + gathering_id) neu -- nach dem erneuten
 # 20261113_003 wieder einspielen (Assertion gatherings-guards). Optional: fehlt die Datei, entfaellt sie.
 GA_FILE=""
+SV_FILE=""  # Weg 3 PR 2 (20261207_001): fasst tournaments_guard_lifecycle (c_free + save_fingerprint) -- nach dem erneuten 20261119_001 wieder einspielen
 K2A_FILE=""  # Leibchen 2a (20261124_002): Waechter und Anpfiff-Projektion mit kit_decision -- das erneute Einspielen von 20261028_004 setzt sie zurueck
 FIXTURES_DIR="$REPO_ROOT/src/core/match/__fixtures__"
 RULES_DIR="$FIXTURES_DIR/rules"
@@ -191,11 +199,17 @@ while IFS= read -r line; do
     "$A21AS_MIGRATION") A21AS_FILE="$line" ;;
     20261118_001_verschieben_server.sql) R8_FILE="$line" ;;
     "$M1_MIGRATION") M1_FILE="$line" ;;
+    "$S5_MIGRATION") S5_FILE="$line" ;;
     "$WM_MIGRATION") WM_FILE="$line" ;;
     "$MEND_MIGRATION") MEND_FILE="$line" ;;
     "$A35_MIGRATION") A35_FILE="$line" ;;
     20261118_009_fortsetzen_spaet.sql) FS_FILE="$line" ;;
+    20261204_001_fortsetzen_nach_folgespiel.sql) FOLGE_FILE="$line" ;;
+    20261210_001_fortsetzen_frist_handabpfiff.sql) FRIST_FILE="$line" ;;
+    20261212_001_golden_goal_fortsetzen.sql) GG_FILE="$line" ;;
+    20261213_001_fortsetzen_weichen.sql) WEICHEN_FILE="$line" ;;
     20261119_001_gatherings.sql) GA_FILE="$line" ;;
+    20261207_001_speichern_in_einem_schritt.sql) SV_FILE="$line" ;;
     20261124_002_leibchen_schritt2.sql) K2A_FILE="$line" ;;
   esac
 done <<< "$NEWER_MIGRATIONS_RAW"
@@ -213,6 +227,10 @@ if [[ -z "$A21AS_FILE" ]]; then
 fi
 if [[ -z "$M1_FILE" ]]; then
   echo "::error::$M1_MIGRATION nicht in der Liste 'neuer als Baseline' gefunden (umbenannt?) -- ohne sie liefen die Regel-Fixtures 35-41 still gegen server_rules mit 120 s/5 Schuetzen." >&2
+  exit 1
+fi
+if [[ -z "$S5_FILE" ]]; then
+  echo "::error::$S5_MIGRATION nicht in der Liste 'neuer als Baseline' gefunden (umbenannt?) -- ohne sie liefe server_rules mit Vorgabe 3 Schuetzen." >&2
   exit 1
 fi
 if [[ -z "$WM_FILE" ]]; then
@@ -282,6 +300,13 @@ reapply_after_sb() {
   if [[ -n "$A21AS_FILE" ]]; then psql_stdin < "$A21AS_FILE"; fi
   if [[ -n "$A35_FILE" ]]; then psql_stdin < "$A35_FILE"; fi
   if [[ -n "$FS_FILE" ]]; then psql_stdin < "$FS_FILE"; fi
+  if [[ -n "$FOLGE_FILE" ]]; then psql_stdin < "$FOLGE_FILE"; fi
+  # Fortsetzen PR-5: apply_effect mit 30 s und Abpfiff von Hand (ersetzt die Fassung aus _009, die oben gerade wieder eingespielt wurde)
+  if [[ -n "$FRIST_FILE" ]]; then psql_stdin < "$FRIST_FILE"; fi
+  # Golden Goal fortsetzen (@SL-279): apply_effect (Rücknahme des beendenden Tors) und append_match_events (Ankunft ab dem Tor), nach 20261204_001 und 20261210_001
+  if [[ -n "$GG_FILE" ]]; then psql_stdin < "$GG_FILE"; fi
+  # Fortsetzen PR-9 Teil A (Weichen): append_match_events (nur Serverschicht, kein Engine-Zwilling), nach 20261212_001
+  if [[ -n "$WEICHEN_FILE" ]]; then psql_stdin < "$WEICHEN_FILE"; fi
 }
 
 echo "Baseline + ${#NEWER_MIGRATIONS[@]} neuere Migration(en) einspielen..." >&2
@@ -307,9 +332,11 @@ psql_stdin < "$SB_FILE"
 reapply_after_sb
 if [[ -n "$R8_FILE" ]]; then psql_stdin < "$R8_FILE"; fi  # R8: Zaehlung um original_start nach 20261028_005 zurueck
 psql_stdin < "$M1_FILE"  # M1: server_rules nach dem erneuten 20261028_001 zurueck
+psql_stdin < "$S5_FILE"  # 20261218_001: Vorgabe 5 Schuetzen nach M1
 psql_stdin < "$WM_FILE"  # W-M: finish_open_items/final_standings_payload nach dem erneuten 20261113_003 zurueck
 psql_stdin < "$MEND_FILE"  # 008: public_final_standings (Zweig B) nach dem erneuten 20261113_003 zurueck
 if [[ -n "$GA_FILE" ]]; then psql_stdin < "$GA_FILE"; fi  # A1: Abschluss-Sperre mit gathering_id nach dem erneuten 20261113_003 zurueck
+if [[ -n "$SV_FILE" ]]; then psql_stdin < "$SV_FILE"; fi  # Weg 3: save_fingerprint in der Abschluss-Sperre nach dem erneuten 20261119_001 zurueck
 if [[ -n "$K2A_FILE" ]]; then psql_stdin < "$K2A_FILE"; fi  # Leibchen 2a: Waechter/Projektion mit kit_decision nach dem erneuten 20261028_004 zurueck
 
 # C0b-Gegenprobe Phase A: je Kategorie genau eine gezielte Mutation in 20261001 (grep belegt je
@@ -399,9 +426,11 @@ sys.stdout.write(s)' < "$A25B_FILE" | psql_stdin
   reapply_after_sb
   if [[ -n "$R8_FILE" ]]; then psql_stdin < "$R8_FILE"; fi  # R8: Zaehlung um original_start nach 20261028_005 zurueck
   psql_stdin < "$M1_FILE"  # M1: server_rules nach dem erneuten 20261028_001 zurueck
+  psql_stdin < "$S5_FILE"  # 20261218_001: Vorgabe 5 Schuetzen nach M1
   psql_stdin < "$WM_FILE"  # W-M: finish_open_items/final_standings_payload nach dem erneuten 20261113_003 zurueck
   psql_stdin < "$MEND_FILE"  # 008: public_final_standings (Zweig B) nach dem erneuten 20261113_003 zurueck
   if [[ -n "$GA_FILE" ]]; then psql_stdin < "$GA_FILE"; fi  # A1: Abschluss-Sperre mit gathering_id nach dem erneuten 20261113_003 zurueck
+  if [[ -n "$SV_FILE" ]]; then psql_stdin < "$SV_FILE"; fi  # Weg 3: save_fingerprint in der Abschluss-Sperre nach dem erneuten 20261119_001 zurueck
   if [[ -n "$K2A_FILE" ]]; then psql_stdin < "$K2A_FILE"; fi  # Leibchen 2a: Waechter/Projektion mit kit_decision nach dem erneuten 20261028_004 zurueck
 }
 
@@ -669,9 +698,11 @@ if [[ "$MODE" == "gegenprobe" ]]; then
   reapply_after_sb
   if [[ -n "$R8_FILE" ]]; then psql_stdin < "$R8_FILE"; fi  # R8: Zaehlung um original_start nach 20261028_005 zurueck
   psql_stdin < "$M1_FILE"  # M1: server_rules nach dem erneuten 20261028_001 zurueck
+  psql_stdin < "$S5_FILE"  # 20261218_001: Vorgabe 5 Schuetzen nach M1
   psql_stdin < "$WM_FILE"  # W-M: finish_open_items/final_standings_payload nach dem erneuten 20261113_003 zurueck
   psql_stdin < "$MEND_FILE"  # 008: public_final_standings (Zweig B) nach dem erneuten 20261113_003 zurueck
   if [[ -n "$GA_FILE" ]]; then psql_stdin < "$GA_FILE"; fi  # A1: Abschluss-Sperre mit gathering_id nach dem erneuten 20261113_003 zurueck
+  if [[ -n "$SV_FILE" ]]; then psql_stdin < "$SV_FILE"; fi  # Weg 3: save_fingerprint in der Abschluss-Sperre nach dem erneuten 20261119_001 zurueck
   if [[ -n "$K2A_FILE" ]]; then psql_stdin < "$K2A_FILE"; fi  # Leibchen 2a: Waechter/Projektion mit kit_decision nach dem erneuten 20261028_004 zurueck
   psql_stdin <<'SQL'
 UPDATE public.match_transitions SET actor = 'leitung' WHERE from_status = 'running' AND event_type = 'GOAL';

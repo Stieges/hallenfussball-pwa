@@ -29,6 +29,7 @@
     "pausiert": "Spiel pausiert",
     "wiederangepfiffen": "Wiederanpfiff – der nächste Abschnitt läuft",
     "fortgesetzt": "Spiel fortgesetzt",
+    "fortgesetztNachAbpfiff": "Spiel fortgesetzt",
     "abgepfiffen": "Spiel abgepfiffen",
     "seitenGetauscht": "Seiten getauscht",
     "zeitGesetzt": "Zeit auf {{zeit}} gesetzt",
@@ -105,6 +106,7 @@
       "gesperrt": "{{team}}: #{{nummer}} ist für dieses Turnier gesperrt",
       "reihenfolgeNurLeitung": "Nur die Turnierleitung ändert die Reihenfolge",
       "keinSpielMehr": "Auf {{feld}} folgt kein Spiel mehr",
+      "keinSpielMehrHeute": "Heute folgt kein Spiel mehr",
       "wartetOffline": "Dein Gerät hat kein Netz – dein Stand kann veraltet sein. Die Besetzung steht am Server vielleicht schon fest.",
       "wartetAuf": "Wartet auf: {{grund}}",
       "abschnitteMal": "{{anzahl}} ×",
@@ -411,6 +413,9 @@
     "deviceTitle": "Ton dieses Geräts",
     "deviceSwitch": "Ton für das Spielende",
     "deviceSwitchDesc": "Gilt nur für dieses Gerät, nicht für das ganze Turnier.",
+    "deviceVibration": "Vibration beim Abpfiff",
+    "deviceVibrationDesc": "Gilt nur für dieses Gerät, nicht für das ganze Turnier.",
+    "deviceVibrationAria": "Vibration auf diesem Gerät",
     "deviceSwitchAria": "Ton auf diesem Gerät",
     "deviceVolumeDesc": "Lautstärke dieses Geräts: {{percent}} %"
   },
@@ -445,24 +450,6 @@
     "confirm": "Ergebnis bestätigen",
     "back": "Zurück"
   },
-  "footer": {
-    "startMatch": "Spiel starten",
-    "startMatchAria": "Spiel starten",
-    "pause": "Pause",
-    "pauseMatchAria": "Spiel pausieren",
-    "resume": "Fortsetzen",
-    "resumeMatchAria": "Spiel fortsetzen",
-    "finish": "Beenden",
-    "finishMatchAria": "Spiel beenden",
-    "slideToFinish": "→ Zum Beenden schieben",
-    "matchFinished": "Spiel beendet!",
-    "cancel": "Abbrechen",
-    "cancelAria": "Abbrechen",
-    "loadNextMatch": "Nächstes Spiel laden",
-    "loadNextMatchAria": "Nächstes Spiel laden",
-    "reopen": "Wiedereröffnen",
-    "reopenMatchAria": "Letztes Spiel wiedereröffnen"
-  },
   "menu": {
     "moreActionsAria": "Weitere Aktionen",
     "eventsSection": "Ereignisse",
@@ -477,6 +464,13 @@
   },
   "leer": {
     "keinSpielGewaehlt": "Kein Spiel ausgewählt"
+  },
+  "haengend": {
+    "text": "Spiel {{nummer}} ist noch offen – beenden oder prüfen",
+    "pruefen": "Prüfen",
+    "pruefenAria": "Spiel {{nummer}} prüfen",
+    "rueckweg": "Spiel {{nummer}} läuft – zurück",
+    "zurueck": "Zu Spiel {{nummer}}"
   },
   "extended": {
     "editScoreAria": "Ergebnis korrigieren",
@@ -525,6 +519,10 @@
       "targetNumbered": "{{kind}} #{{number}}",
       "undoLabel": "{{target}} zurücknehmen",
       "minusAria": "{{target}} für {{teamName}} zurücknehmen",
+      "doneGeneric": "Zurückgenommen",
+      "pendingFailed": "Der Eintrag wurde nicht gespeichert – es wurde nichts zurückgenommen.",
+      "nothingToRetract": "Es gab nichts zurückzunehmen.",
+      "alreadyRetracted": "Dieser Eintrag ist schon zurückgenommen.",
       "done": "{{target}} zurückgenommen"
     },
     "amend": {
@@ -596,6 +594,7 @@
   "leiste": {
     "aria": "Spielsteuerung",
     "rueckgaengig": "Rückgängig",
+    "rueckgaengigWartet": "wird zurückgenommen …",
     "rueckgaengigAria": "Rückgängig: {{ziel}}",
     "anpfiff": "Anpfiff",
     "pause": "Pause",
@@ -603,13 +602,16 @@
     "wiederanpfiff": "Wiederanpfiff",
     "anpfiffVerlaengerung": "Anpfiff Verlängerung",
     "entscheidung": "Entscheidung wählen",
-    "weiterNaechstes": "Weiter",
+    "weiterNaechstes": "Nächstes Spiel",
     "fortsetzen": "Spiel fortsetzen",
+    "fortsetzenRest": "noch {{sekunden}} s",
     "abgeschlossen": "Das Turnier ist abgeschlossen",
     "korrigieren": "Korrigieren",
     "mehr": "Mehr",
     "ereignisse": "Ereignisse",
     "beendet": "Spiel ist beendet – Korrektur über die Turnierleitung",
+    "beendetFolgespiel": "Spiel ist beendet – Korrektur über die Turnierleitung. Spiel {{nummer}} ist schon angepfiffen: Die Korrektur kann auch Spiel {{nummer}} ändern.",
+    "folgespielHinweis": "Spiel {{nummer}} ist schon angepfiffen – eine Korrektur kann auch Spiel {{nummer}} ändern",
     "leitet": "{{feld}} wird von {{name}} gesteuert",
     "leitetOhneName": "{{feld}} wird von einem anderen Gerät gesteuert",
     "uebergegangen": "Die Spielleitung hat jetzt {{name}}",
@@ -645,6 +647,45 @@
     "goldenGoal": "$t(sport:phases.goldenGoal)",
     "strafstoss": "$t(sport:events.penaltyShootout)"
   },
+  "strafstoss": {
+    "erfassen": "Schüsse erfassen",
+    "entschieden": "Der Sieger steht fest – das Strafstoßschießen beenden",
+    "runde": "Runde",
+    "tor": "TOR",
+    "daneben": "DANEBEN",
+    "gewinnt": "{{team}} gewinnt das {{term}}!",
+    "schiesst": "Runde {{runde}} · <strong>{{team}}</strong> schießt",
+    "korrigieren": "Letzten Schuss korrigieren",
+    "abbrechen": "Abbrechen",
+    "beenden": "{{term}} beenden",
+    "nummer": "Schützennummer",
+    "nummerOptional": "optional",
+    "eintrag": {
+      "treffer": "Treffer {{team}}",
+      "trefferNr": "Treffer {{team}}, #{{nummer}}",
+      "fehlschuss": "Fehlschuss {{team}}",
+      "fehlschussNr": "Fehlschuss {{team}}, #{{nummer}}"
+    },
+    "schliessen": "Schließen",
+    "suddenDeath": "Sudden Death",
+    "stand": "Stand",
+    "legende": {
+      "treffer": "Treffer",
+      "daneben": "Daneben",
+      "offen": "offen",
+      "amSchuss": "am Schuss",
+      "suddenDeath": "ab <u>{{runde}}</u>: Sudden Death"
+    },
+    "marke": {
+      "offen": "{{team}}, Runde {{runde}}: offen",
+      "amSchuss": "{{team}}, Runde {{runde}}: am Schuss"
+    },
+    "tasten": {
+      "wartetTor": "Treffer – Nummer eingeben",
+      "wartetDaneben": "Fehlschuss – Nummer eingeben",
+      "chipTitel": "Enter: Nummer übernehmen · Esc: ohne Nummer"
+    }
+  },
   "tasten": {
     "titel": "Tastenkürzel",
     "leertaste": "Leertaste",
@@ -664,7 +705,16 @@
     "schalter": {
       "label": "Tastenkürzel",
       "hinweis": "Tasten wie Leertaste, 1, 2, F, J und Strg+Z leiten das Spiel am Laptop. Gilt nur für dieses Gerät."
-    }
+    },
+    "strafstossTitel": "$t(sport:events.penaltyShootout)",
+    "strafstoss": {
+      "oeffnen": "Dialog öffnen, wenn das Strafstoßschießen ansteht",
+      "tor": "Treffer; danach Nummer tippen und Enter (leeres Enter = ohne Nummer)",
+      "daneben": "Fehlschuss; danach Nummer tippen und Enter",
+      "schliessen": "Dialog schließen, ohne Rückfrage; bei wartender Nummer: Schuss ohne Nummer, Dialog bleibt offen",
+      "rueckgaengig": "letzten Schuss korrigieren"
+    },
+    "torOderEnter": "T / Enter"
   },
   "rahmen": {
     "zurueck": "Zurück",
@@ -686,6 +736,7 @@
     "leibchen": "Leibchen nötig, die Farben sind zu ähnlich"
   },
   "steuer": {
+    "schonFortgesetzt": "Spiel {{number}} ist schon fortgesetzt und läuft wieder. Die Spielleitung wird nicht übernommen.",
     "titel": "Spielleitung übernehmen?",
     "gesteuert": "{{feld}} wird gerade von {{name}} gesteuert",
     "gesteuertOhneName": "{{feld}} wird gerade von einem anderen Gerät gesteuert",
@@ -700,6 +751,10 @@
     "turnierAbgeschlossen": "Das Turnier ist abgeschlossen – Übernehmen ist nicht mehr möglich",
     "anderesGeraet": "anderes Gerät"
   },
+  "fortsetzenZeile": {
+    "ende": "Spiel {{nummer}} · Ende {{stand}}",
+    "taste": "Spiel {{nummer}} fortsetzen"
+  },
   "fortsetzen": {
     "titel": "Spiel {{spiel}} fortsetzen",
     "restzeit": "Restzeit einstellen",
@@ -707,11 +762,17 @@
     "mehr": "10 Sekunden mehr",
     "hoechstens": "höchstens {{zeit}}",
     "abbrechen": "Abbrechen",
-    "fortsetzen": "Fortsetzen"
+    "fortsetzen": "Fortsetzen",
+    "ohneRegler": "Das Spiel läuft mit der Restzeit von vorher weiter: {{zeit}}",
+    "torZurueck": "Das Tor für {{team}} ({{zeit}}) wird zurückgenommen.",
+    "wiederOffen": "Spiel wieder offen – Halle informieren"
   },
   "eventLog": {
     "title": "Ereignisprotokoll",
-    "empty": "Noch keine Ereignisse aufgezeichnet"
+    "empty": "Noch keine Ereignisse aufgezeichnet",
+    "loading": "Protokoll wird geladen …",
+    "loadFailed": "Das Protokoll konnte nicht geladen werden. Bitte die Verbindung prüfen.",
+    "retry": "Erneut versuchen"
   },
   "anpfiff": {
     "hinweisGleich": "Gleiche Trikotfarbe",

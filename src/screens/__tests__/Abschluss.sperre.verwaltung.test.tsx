@@ -48,7 +48,7 @@ vi.mock('../../features/tournament-management/ScheduleTab', () => ({ ScheduleTab
 vi.mock('../../features/auth/hooks/useCan', () => ({ useCan: () => true })); // der Hinweis „Spielplan fehlt“ fragt das Recht; hier nicht Gegenstand
 vi.mock('../../components/layout/AuthSection', () => ({ AuthSection: () => <div data-testid="auth-stub" /> }));
 vi.mock('../../features/tournament-management/components/EngineOutboxHeaderStatus', () => ({ EngineOutboxHeaderStatus: () => null }));
-vi.mock('../../features/klaerungsliste/KlaerungslisteEinstieg', () => ({ KlaerungslisteEinstieg: () => null })); // B-50: braucht AuthProvider, hier nicht Gegenstand
+vi.mock('../../features/offene-punkte/OffenePunkteEinstieg', () => ({ OffenePunkteEinstieg: () => null }));
 vi.mock('../../components/ui/Toast', () => ({ useToast: () => ({ showError: vi.fn() }), useOptionalToast: () => null }));
 
 function zeige(pfad: string) {

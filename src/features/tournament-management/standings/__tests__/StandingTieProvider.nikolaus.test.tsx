@@ -85,7 +85,7 @@ function Seite() {
     return null;
   }
   return (
-    <StandingTieProvider tournamentId={ID} onChanged={load}>
+    <StandingTieProvider tournamentId={ID} onChanged={() => { load(); return Promise.resolve(); }}>
       <Probe />
       <TieGroupHint tournament={tournament} groupId="" />
     </StandingTieProvider>

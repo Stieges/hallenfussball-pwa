@@ -53,7 +53,7 @@ test.describe('Dashboard', () => {
     const desktopTab = page.locator('[data-testid="tab-archiv"]');
 
     // Use the one that's visible, force click to bypass potential footer overlay on mobile
-    if (await mobileNav.isVisible({ timeout: 1000 }).catch(() => false)) {
+    if (await mobileNav.isVisible().catch(() => false)) {
       await mobileNav.click({ force: true });
     } else {
       await desktopTab.click();
@@ -74,7 +74,7 @@ test.describe('Dashboard', () => {
     const desktopTab = page.locator('[data-testid="tab-papierkorb"]');
 
     // Use the one that's visible, force click to bypass potential footer overlay on mobile
-    if (await mobileNav.isVisible({ timeout: 1000 }).catch(() => false)) {
+    if (await mobileNav.isVisible().catch(() => false)) {
       await mobileNav.click({ force: true });
     } else {
       await desktopTab.click();

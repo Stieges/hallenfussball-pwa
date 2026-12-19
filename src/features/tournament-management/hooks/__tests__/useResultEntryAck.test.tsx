@@ -80,8 +80,8 @@ const rejected = (ids: string[]): AppendResult => ({ results: ids.map((id) => ({
 const nurSlots = (onSlots: ReturnType<typeof mountManager>['onSlots']) => {
   const [updates] = onSlots.mock.calls[0];
   expect(updates.map((update) => update.id)).toEqual([FINALE]);
-  expect(updates[0]).toMatchObject({ slotA: { kind: 'team' }, slotB: { kind: 'team' } });
-  expect(Object.keys(updates[0]).sort()).toEqual(['id', 'slotA', 'slotB']);
+  expect(updates[0]).toMatchObject({ slotA: { kind: 'team' } }); // nur die neu aufgelöste Seite (@TM-155); FC Nord auf B bleibt unberührt
+  expect(Object.keys(updates[0]).sort()).toEqual(['id', 'slotA']);
 };
 
 describe('A-08f3e2 H-2: K.-o.-Auflösung erst nach Bestätigung durch den Server', () => {

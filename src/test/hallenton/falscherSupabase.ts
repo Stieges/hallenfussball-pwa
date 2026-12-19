@@ -28,6 +28,8 @@ export class FalscherSupabase {
   /** Funktionen, deren Antwort nie kommt (H3b-3 Fixrunde 1: z. B. `hall_speaker_release` im schwachen WLAN). */
   readonly haengendeRpcs = new Set<string>();
   readonly abfragen: Abfrage[] = [];
+  /** Tabellen, deren Antwort bis zur Freigabe wartet; sie zeigt den Stand zum Zeitpunkt der Abfrage (nicht der Freigabe). */
+  readonly tore = new Map<string, Promise<void>>();
   rpcAufrufe = 0;
   /** Öffentliche Adressen im Speicher (H3c: Torhymnen, eigener Ton), wie `storage.from(bucket).getPublicUrl(pfad)`. */
   readonly storage = {
@@ -146,7 +148,13 @@ export class FalscherSupabase {
           } else if (this.netz === 'haengt' || this.haengendeRpcs.has(abfrage.tabelle.replace(/^rpc:/, ''))) {
             signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
           } else {
-            resolve(antwort());
+            const ergebnis = antwort();
+            const tor = this.tore.get(abfrage.tabelle);
+            if (tor) {
+              void tor.then(() => { resolve(ergebnis); });
+            } else {
+              resolve(ergebnis);
+            }
           }
         });
         return lauf.then(ok, nein);

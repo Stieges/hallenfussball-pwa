@@ -15,6 +15,7 @@ const MATCH_CLEARED = {
   scoreA: undefined,
   scoreB: undefined,
   finishedAt: undefined,
+  actualStart: undefined, // Anpfiff laut Server: eine Kopie hat nie gespielt
   correctionHistory: undefined,
   timerStartTime: undefined,
   timerPausedAt: undefined,

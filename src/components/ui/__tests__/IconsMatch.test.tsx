@@ -20,7 +20,12 @@ describe('Symbole fürs Cockpit (Plan 3.1)', () => {
     expect(container.querySelector('svg')).toHaveAttribute('width', '32');
   });
 
-  it('Ball G: Kreis plus gefüllte Felder ohne Strich, ohne clipPath und ohne Kennung (mehrfach auf einer Seite möglich)', () => {
+  it('hf-328: jedes Symbol sitzt in Textzeilen mittig (verticalAlign middle, wie KartenSymbol) und schrumpft nicht in Flex-Zeilen', () => {
+    const { container } = render(<MatchIcons.Ball />);
+    expect(container.querySelector('svg')).toHaveStyle({ verticalAlign: 'middle', flexShrink: '0' });
+  });
+
+  it('Ball G (hf-328): Ring r 9 mit Strich 2, gefüllte Felder (Fünfeck + fünf Kappen) ohne Strich, Nähte 1,5, ohne clipPath und Kennung', () => {
     const { container } = render(<><MatchIcons.Ball /><MatchIcons.Ball /></>);
     const svgs = container.querySelectorAll('svg');
     expect(svgs).toHaveLength(2);
@@ -30,6 +35,7 @@ describe('Symbole fürs Cockpit (Plan 3.1)', () => {
       expect(felder).not.toBeNull();
       expect(felder).toHaveAttribute('stroke', 'none');
       expect(felder!.getAttribute('d')!.match(/M/g)).toHaveLength(6);
+      expect(svg.querySelector('path[stroke-width="1.5"]')!.getAttribute('d')!.match(/M/g)).toHaveLength(5);
       expect(svg.querySelector('clipPath')).toBeNull();
     }
     expect(container.querySelectorAll('[id]')).toHaveLength(0);

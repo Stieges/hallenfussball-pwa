@@ -314,6 +314,8 @@ export interface Match {
   matchStatus?: MatchStatus;           // Current match status (default: 'scheduled')
   liveState?: unknown;                 // matches.live_state (Feinstatus für Abzeichen, R-SA8); nur lesen, Form: badgeDetailFromLiveState
   finishedAt?: string;                 // ISO timestamp when match was finished
+  /** Anpfiff laut Server (`matches.actual_start`, ISO): wann der Anpfiff bei der Datenbank ankam. Nur lesen; Regel D (@SL-263) vergleicht ihn mit dem Anpfiff anderer Spiele des Felds. Das Gerät sendet ihn nie. */
+  actualStart?: string;
   correctionHistory?: CorrectionEntry[]; // History of result corrections
 
   // Timer persistence for DEF-005 fix
@@ -685,22 +687,23 @@ export interface MatchCockpitSettings {
 
   // Sound Settings
   /**
-   * Enable end-of-match horn sound. Default: true (@W2A-038, Vorbelegung des Turniers)
-   * @deprecated seit H4-12 nicht mehr gelesen; Ein/Aus und Lautstärke je Gerät über `useCockpitTon` (@HT-009)
+   * Wird beim Speichern der Tonwahl mitgeschrieben, aber nicht mehr gelesen. Die Ton-Vorbelegung des Turniers (@W2A-038)
+   * ist `soundId` (null = kein Ton); Ton an/aus je Gerät über `useCockpitTon` (@HT-009). Default: true.
+   * Entfernen: eigener Aufräum-Schritt mit Schema-Prüfung (Bead hf-ls4); bleibt, damit Altdaten weiter laden.
    */
   soundEnabled: boolean;
   /** Sound preset ID or 'custom' for uploaded sound. Default: 'horn-1' */
   soundId: MatchSoundPreset | null;
   /**
-   * Sound volume (0-100). Default: 80
-   * @deprecated seit H4-12 nicht mehr gelesen; Ein/Aus und Lautstärke je Gerät über `useCockpitTon` (@HT-009)
+   * Wird mitgeschrieben, aber nicht mehr gelesen. Die Lautstärke gilt je Gerät über `useCockpitTon` (@HT-009).
+   * Default: 80. Entfernen: eigener Aufräum-Schritt mit Schema-Prüfung (Bead hf-ls4); bleibt, damit Altdaten weiter laden.
    */
   soundVolume: number;
   /** Whether a custom sound has been uploaded. Default: false */
   hasCustomSound: boolean;
 
   // Feedback Settings
-  /** Enable haptic feedback (vibration) on events. Default: true */
+  /** Vorbelegung des Turniers für die Vibration beim Abpfiff (@W2A-038); ein Gerät schaltet sie für sich aus (`useCockpitTon`). Default: true */
   hapticEnabled: boolean;
   /** Keep screen awake during active match. Default: true */
   wakeLockEnabled: boolean;
@@ -728,7 +731,7 @@ export const DEFAULT_MATCH_COCKPIT_SETTINGS: MatchCockpitSettings = {
 
   // Final Rules
   finalDecider: 'penalty',
-  penaltyShootersPerTeam: 3,
+  penaltyShootersPerTeam: 5,
   penaltySuddenDeathAfter: 6,
 
   // Spielregel Zeitstrafe (@W2A-029)

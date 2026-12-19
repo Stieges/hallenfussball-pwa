@@ -12,6 +12,7 @@ import { Harness } from './engineHarness';
 import { anpfiff, detailsVon, eintraegeImLog, toreImLog, wirksameImLog, HARNESS_CTX } from './engineHarnessSupport';
 import { T0 } from './enginePhaseFixture';
 import { setzeTastenkuerzel } from '../hooks/useTastenkuerzelAn';
+import { MausMediaQueryList } from '../../../test/mausMediaQueryList';
 
 vi.unmock('i18next');
 vi.unmock('react-i18next');
@@ -33,7 +34,7 @@ const zustand = (): string => screen.getByTestId('scoreboard-state').textContent
 const retractAnzahl = (): number => eintraegeImLog().filter((e) => e.type === 'RETRACT').length;
 const fouls = (): number => wirksameImLog().filter((e) => e.type === 'FOUL').length;
 const mitMaus = (): void => {
-  window.matchMedia = ((q: string) => ({ matches: q.includes('hover: hover'), media: q, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn(), onchange: null, dispatchEvent: vi.fn() }));
+  window.matchMedia = (q: string) => new MausMediaQueryList(q);
 };
 const matchMediaAlt = window.matchMedia;
 

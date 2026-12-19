@@ -54,7 +54,7 @@ describe('useTournamentManager: K.-o.-Auflösung nach Bestätigung (I-1)', () =>
     vi.unstubAllGlobals();
   });
 
-  it('GA4 A-13c: Herkunft aus einem Spiel – Halbfinale 1 bestätigt → Finale besetzt (lokal und per updateMatches, nur Slots), ohne Spielplan-Tab', async () => {
+  it('GA4 A-13c: Herkunft aus einem Spiel – Halbfinale 1 bestätigt → Finale besetzt (lokal und per updateMatches, nur die neu aufgelöste Seite), ohne Spielplan-Tab', async () => {
     service.load.mockResolvedValue(scheduleTournament({ [HALBFINALE_1]: { id: HF1_ID } }, [finaleAusHalbfinale1()]));
     const wrapper = ({ children }: { children: ReactNode }) => createElement(MatchEngineContext.Provider, { value: h.value }, children);
     const { result } = renderHook(() => useTournamentManager('T'), { wrapper });
@@ -71,7 +71,7 @@ describe('useTournamentManager: K.-o.-Auflösung nach Bestätigung (I-1)', () =>
     expect(service.updateMatches).toHaveBeenCalledTimes(1);
     const [tournamentId, updates] = service.updateMatches.mock.calls[0] as unknown as [string, Array<Record<string, unknown>>];
     expect(tournamentId).toBe('T');
-    expect(updates.map((update) => Object.keys(update).sort())).toEqual([['id', 'slotA', 'slotB']]);
+    expect(updates.map((update) => Object.keys(update).sort())).toEqual([['id', 'slotA']]);
     expect(result.current.tournament?.matches.find((m) => m.id === FINALE)?.slotA).toMatchObject({ kind: 'team' });
   });
 

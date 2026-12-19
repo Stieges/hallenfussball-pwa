@@ -7,6 +7,8 @@
  * (Blatt von unten bei placement="sheet"; zentriert, oben ausgerichtet unter
  * tabletDown bei placement="center").
  *
+ * Seitenpanel (placement="side", Offene Punkte, @TM-110): volle Höhe, rechts verankert, Breite bis `maxWidth`; mit Kopf-Slot scrollt nur der Inhalt.
+ *
  * Handy-Blatt (B-43b3, @OB-021/@OB-055): zentrierte Dialoge erscheinen unter
  * breakpoints.sheet (600 px) als Blatt von unten (volle Breite, unten verankert, Safe-Area);
  * size="fullscreen" bleibt Vollbild. `data-layout` zeigt die wirksame Form
@@ -21,10 +23,11 @@
  *
  * Verbindliche Vorgaben: @OB-055 (deckende Fläche, Kontrast); Schließen-Verhalten über `dismissible`.
  */
-import { CSSProperties, ReactNode, RefObject, useEffect, useId, useState } from 'react';
+import { ReactNode, RefObject, useEffect, useId, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { breakpointValues, cssVars, dialogWidths, mediaQueries } from '../../../design-tokens';
 import { useFocusTrap } from '../../../hooks/useFocusTrap';
+import { berechneForm, bodyStyle, footerStyle, panelStil, scrimStil, slotFixed } from './dialogSurfaceLayout';
 
 // B-43b2: Scroll-Sperre per Referenzzählung (wie inert in useFocusTrap). Verschachtelte
 // Dialoge sperren den Hintergrund gemeinsam; erst der letzte gibt ihn frei und stellt den
@@ -60,21 +63,6 @@ function useBelowSheetWidth(): boolean {
   return below;
 }
 
-// Kopf und Fuß schrumpfen nie; der Inhalt nimmt den Rest und scrollt allein (min-height: 0 lässt ihn unter die Höhe seines Inhalts schrumpfen).
-const slotFixed: CSSProperties = { flex: 'none' };
-// Mindesthöhe des Inhalts: ein Bedienelement der Haupttasten-Größe. Reicht der Platz nicht einmal dafür (z. B. 400 % Zoom, 320×256),
-// scrollt die ganze Fläche (WCAG 1.4.10): dann sind Kopf, Inhalt und Fuß erreichbar, statt dass der Inhalt auf 0 schrumpft.
-const bodyStyle: CSSProperties = { flex: '1 1 auto', minHeight: cssVars.touchTargets.primary, overflowY: 'auto' };
-const footerStyle = (isSheet: boolean): CSSProperties => ({
-  flex: 'none',
-  borderTop: `${cssVars.borderWidth.thin} solid ${cssVars.colors.border}`,
-  paddingTop: cssVars.spacing.md,
-  paddingLeft: cssVars.spacing.xl,
-  paddingRight: cssVars.spacing.xl,
-  // Blatt: Abstand zur Unterkante plus Safe-Area (Notch, Home-Indikator), @OB-021
-  paddingBottom: isSheet ? `calc(${cssVars.spacing.md} + env(safe-area-inset-bottom, 0px))` : cssVars.spacing.md,
-});
-
 /**
  * Steht irgendein modaler Dialog offen (jede Rolle: `dialog` und `alertdialog`, etwa die Abpfiff-Rückfrage)? Die Tastenkürzel des Cockpits
  * schweigen dann (@SL-142, Plan Cockpit v2 A4-1). Die Markierung setzt nur dieser Baustein, deshalb liegt die Abfrage hier.
@@ -97,8 +85,8 @@ export interface DialogSurfaceProps {
   onBackdropClick?: () => void;
   /** ARIA-Rolle: dialog (Standard) oder alertdialog (Rückfrage, die eine Entscheidung verlangt). */
   role?: 'dialog' | 'alertdialog';
-  /** Form: zentriert (Standard) oder Blatt von unten. */
-  placement?: 'center' | 'sheet';
+  /** Form: zentriert (Standard), Blatt von unten oder Seitenpanel rechts (volle Höhe, Breite bis `maxWidth`; mit `maxWidth="100%"` füllt es am Handy die ganze Fläche). */
+  placement?: 'center' | 'sheet' | 'side';
   /**
    * Größe: normal (Standard) oder Vollbild. Vollbild füllt auf jedem Gerät die ganze Fläche
    * (kein Rand, keine Rundung); Kopf, Inhalt und Fußleiste ordnet der Aufrufer als direkte
@@ -177,14 +165,12 @@ export const DialogSurface = ({
 
   if (!isOpen) {return null;}
 
-  const isFull = size === 'fullscreen';
-  // Zentrierte Dialoge werden am Handy zum Blatt; Vollbild bleibt Vollbild.
-  const isSheet = !isFull && (placement === 'sheet' || belowSheetWidth);
-  const layout = isFull ? 'fullscreen' : isSheet ? 'sheet' : 'center';
+  const form = berechneForm(size, placement, belowSheetWidth);
+  const { isSheet, layout } = form;
   // Slots wirken nur in der normalen Größe; Vollbild ordnet der Aufrufer selbst (B-43b2-F)
   const hasHeader = Boolean(header);
   const hasFooter = Boolean(footer);
-  const hasSlots = !isFull && (hasHeader || hasFooter);
+  const hasSlots = !form.isFull && (hasHeader || hasFooter);
   const sheetHeight = placement === 'sheet' ? '80' : '90';
 
   const handleBackdropClick = (e: React.MouseEvent) => {
@@ -193,50 +179,8 @@ export const DialogSurface = ({
     }
   };
 
-  const scrimStyle: CSSProperties = {
-    position: 'fixed',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: cssVars.colors.overlayStrong,
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: isSheet ? 'stretch' : 'center',
-    // Blatt: Fläche rutscht per margin-top: auto nach unten; ein Überlauf läuft nach unten und scrollt
-    // (bei flex-end wäre die Oberkante unerreichbar).
-    justifyContent: isSheet ? 'flex-start' : 'center',
-    zIndex,
-    padding: isSheet || isFull ? 0 : cssVars.spacing.lg,
-    overflowY: isFull ? 'hidden' : 'auto',
-  };
-
-  const panelStyle: CSSProperties = {
-    background: cssVars.colors.surfaceElevated,
-    color: cssVars.colors.textPrimary,
-    border: accent ? `2px solid ${accent}` : `1px solid ${cssVars.colors.border}`,
-    borderRadius: isFull
-      ? 0
-      : isSheet
-        ? `${cssVars.borderRadius.lg} ${cssVars.borderRadius.lg} 0 0`
-        : cssVars.borderRadius.lg,
-    boxShadow: cssVars.shadows.lg,
-    width: '100%',
-    maxWidth: isFull || (isSheet && placement === 'center') ? '100%' : maxWidth,
-    ...(isFull ? { height: '100%', display: 'flex', flexDirection: 'column' as const } : {}),
-    // Blatt: Höhe über CSS (dvh mit vh-Rückfall, siehe Style-Block), sonst 90vh
-    maxHeight: isFull ? '100%' : isSheet ? undefined : '90vh',
-    marginTop: isSheet ? 'auto' : undefined,
-    ...(hasSlots ? { display: 'flex', flexDirection: 'column' as const } : {}),
-    // Mit Slots schrumpft der Inhalt vor der Fläche; die Fläche scrollt nur, wenn selbst die Mindesthöhe des Inhalts nicht mehr passt
-    overflowY: isFull ? 'hidden' : 'auto',
-    position: 'relative',
-    // Safe-Area: trägt der Fuß (hasFooter), sonst die Fläche (ohne Slots und mit Kopf allein)
-    paddingBottom: isSheet && !hasFooter ? `env(safe-area-inset-bottom, ${cssVars.spacing.md})` : undefined,
-    animation: isSheet
-      ? 'dialogSurfaceSlideUp 0.3s ease-out'
-      : 'dialogSurfaceSlideIn 0.2s ease-out',
-  };
+  const scrimStyle = scrimStil(form, zIndex);
+  const panelStyle = panelStil({ form, placement, maxWidth, accent, hasSlots, hasFooter });
 
   const dialog = (
     <div style={scrimStyle} className="dialog-surface-scrim" data-placement={placement} data-layout={layout} data-size={size} data-testid={scrimTestId} onClick={handleBackdropClick}>
@@ -273,6 +217,10 @@ export const DialogSurface = ({
         @keyframes dialogSurfaceSlideIn {
           from { opacity: 0; transform: translateY(-20px); }
           to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes dialogSurfaceSlideSide {
+          from { transform: translateX(100%); }
+          to { transform: translateX(0); }
         }
         @keyframes dialogSurfaceSlideUp {
           from { transform: translateY(100%); }

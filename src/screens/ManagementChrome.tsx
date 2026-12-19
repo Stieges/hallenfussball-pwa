@@ -17,7 +17,8 @@ import { OwnTournamentsMoreItem } from '../features/helpers/components/OwnTourna
 import { EngineOutboxHeaderStatus } from '../features/tournament-management/components/EngineOutboxHeaderStatus';
 import { joinMeta } from '../core/view';
 import { HallStatusZeile } from '../features/hallenton/ui/HallStatusZeile';
-import { KlaerungslisteEinstieg } from '../features/klaerungsliste/KlaerungslisteEinstieg';
+import { OffenePunkteEinstieg } from '../features/offene-punkte/OffenePunkteEinstieg';
+import { ZurueckZurListe } from '../features/vorbereiten/ui/ZurueckZurListe';
 
 export interface ManagementHeaderProps {
   tournament: Tournament;
@@ -149,8 +150,8 @@ export function ManagementHeader(p: ManagementHeaderProps): ReactElement {
         </button>
         {/* A-08f3e3 (M-1): wartende/nicht übernommene Einträge; im Live-Tab zeigt sie das Cockpit selbst */}
         {activeTab !== 'management' && <EngineOutboxHeaderStatus tournament={tournament} />}
-        {/* B-50: Klärungsliste der Turnierleitung (Zähler offener Einträge, Liste über ?klaerung=1) */}
-        <KlaerungslisteEinstieg tournament={tournament} compact={isMobile} />
+        {/* @TM-110: der eine Knopf „Offene Punkte“ (Klärungsliste + Folgen-Hinweise, Ansicht über ?offen=1); am Handy in eigener Zeile, siehe unten */}
+        {!isMobile && <OffenePunkteEinstieg tournament={tournament} />}
         <AuthSection
           onNavigateToLogin={p.onNavigateToLogin}
           onNavigateToRegister={p.onNavigateToRegister}
@@ -158,8 +159,10 @@ export function ManagementHeader(p: ManagementHeaderProps): ReactElement {
           onNavigateToSettings={p.onNavigateToSettings}
         />
         </div>
+        {isMobile && <OffenePunkteEinstieg tournament={tournament} compact />}
       </header>
       {p.statuszeile === undefined ? <HallStatusZeile tournamentId={tournament.id} /> : p.statuszeile}
+      <ZurueckZurListe />
 
       {!isMobile && (
         <nav style={tabBarStyle}>

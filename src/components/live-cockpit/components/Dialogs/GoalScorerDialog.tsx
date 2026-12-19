@@ -16,6 +16,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cssVars, dialogWidths, iconSizeValues } from '../../../../design-tokens';
 import { Icons } from '../../../../components/ui/Icons';
+import { MatchIcons } from '../../../ui/IconsMatch';
 import { DialogSurface } from '../../../ui/molecules/DialogSurface';
 import { useDialogTimer } from '../../../../hooks';
 import moduleStyles from '../../LiveCockpit.module.css';
@@ -197,7 +198,7 @@ export function GoalScorerDialog({
 
         {/* Header with team color */}
         <div style={{ ...styles.header, borderColor: teamColor }}>
-          <span style={styles.goalIcon}>⚽</span>
+          <span style={styles.goalIcon}><MatchIcons.Ball size={iconSizeValues.lg} /></span>
           <div style={{ flex: 1 }}>
             <div id="goal-scorer-dialog-title" style={styles.headerTitle}>{t('goalScorer.title')}</div>
             <div style={{ ...styles.teamName, color: teamColor }}>{teamName}</div>
@@ -332,7 +333,7 @@ const styles: Record<string, React.CSSProperties> = {
     borderBottom: '3px solid',
   },
   goalIcon: {
-    fontSize: '32px',
+    display: 'inline-flex',
   },
   headerTitle: {
     fontSize: cssVars.fontSizes.sm,

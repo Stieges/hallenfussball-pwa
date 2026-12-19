@@ -53,8 +53,8 @@ export interface SaatDatei {
 
 const uuid = (kind: number, n: number): string => `0000${String(kind).padStart(4, '0')}-0000-4000-8000-${String(n).padStart(12, '0')}`
 
-const LANG_A = 'Sportgemeinschaft Fußballfreunde Nordheim-Süd 1921'
-const LANG_B = 'Eintracht Oberweiler-Niederstetten 1919'
+export const LANG_A = 'Sportgemeinschaft Fußballfreunde Nordheim-Süd 1921'
+export const LANG_B = 'Eintracht Oberweiler-Niederstetten 1919'
 
 const TEAMS: Team[] = [
   { id: uuid(1, 1), name: LANG_A, group: 'A' },

@@ -111,19 +111,16 @@ describe('Zuschauer-Seite (LiveViewScreen) – Charakterisierung', () => {
     expect(container.querySelector('.standings-table')).not.toBeNull();
   });
 
-  it.fails('@ZM-004 Gruppentabellen – Befund C-ZUSCHAUER-LIVE-ALS-BEENDET (F-B13-4): Spielplan-Tab mit ausgeschalteten Tabellen zeigt keine Tabelle (heute: leere Tabellen-Hülle)', async () => {
+  it('@ZM-004 Zeile „Gruppentabellen“ [Oberfläche]: Spielplan-Tab mit ausgeschalteten Tabellen zeigt keine Tabelle von Gruppe A oder B', async () => {
     const t = buildLiveViewTournament({ hideRankingsForPublic: true });
     const { container } = await renderWith(t);
     // Soll: keine Tabelle im Spielplan-Tab
     expect(container.querySelector('.standings-table')).toBeNull();
-  });
-
-  it('Bestand (F-B13-4): Spielplan-Tab mit ausgeschalteten Tabellen zeigt zwei Tabellen-Hüllen ohne Zeilen', async () => {
-    const t = buildLiveViewTournament({ hideRankingsForPublic: true });
-    const { container } = await renderWith(t);
-    expect(container.querySelectorAll('.standings-table')).toHaveLength(2);
-    expect(container.querySelectorAll('.standings-table tbody tr')).toHaveLength(0);
-    expect(screen.queryByText('groupTables.empty.noGames')).toBeNull();
+    // „Und sie sieht weiterhin den Spielplan und den Stand von Spiel 7“
+    expect(container.querySelector('.group-stage-schedule')).not.toBeNull();
+    const karte = screen.getByTestId(`match-circle-${matchOf(t, 7).id}`).closest<HTMLElement>('[role="article"]');
+    expect(karte).not.toBeNull();
+    expect(within(karte!).getByText('1:0')).toBeInTheDocument();
   });
 
   it('Bestand: Tabellen-Tab zeigt bei ausgeschalteten Tabellen Hinweis statt Tabelle', async () => {
@@ -142,7 +139,7 @@ describe('Zuschauer-Seite (LiveViewScreen) – Charakterisierung', () => {
     }
   });
 
-  it.fails('@ZM-005 Zuschauer-Seite – Befund C-ZUSCHAUER-LIVE-ALS-BEENDET (F-B13-4): Spielplan-Tab zeigt keine Tabelle von Gruppe A oder Gruppe B (heute: leere Hüllen)', async () => {
+  it('@ZM-005 Zeile „Mama Petras Zuschauer-Seite“ [Oberfläche]: Spielplan-Tab zeigt keine Tabelle von Gruppe A oder Gruppe B', async () => {
     const t = buildLiveViewTournament({ hideRankingsForPublic: true });
     const { container } = await renderWith(t);
     // Soll: keine Tabelle im Spielplan-Tab

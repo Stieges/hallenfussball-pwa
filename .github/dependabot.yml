@@ -11,9 +11,21 @@ updates:
     # einzeln, damit ein einziges Problem nicht alle anderen Updates blockiert
     # (so geschehen in #188: TypeScript 7 hielt 19 weitere Updates auf).
     groups:
+      # Eigene Gruppe, weil Minor-Versionen von typescript-eslint neue Lint-Regeln
+      # bringen (8.75 -> 4 Lint-Fehler, #688) und sonst die Sammelgruppe blockieren.
+      # Steht vor dev-dependencies (Dependabot nimmt die erste passende Gruppe) und
+      # ist dort zusätzlich per exclude-patterns ausgenommen.
+      typescript-eslint:
+        patterns:
+          - "typescript-eslint"
+          - "@typescript-eslint/*"
+        update-types: ["minor", "patch"]
       dev-dependencies:
         dependency-type: "development"
         update-types: ["minor", "patch"]
+        exclude-patterns:
+          - "typescript-eslint"
+          - "@typescript-eslint/*"
       production:
         dependency-type: "production"
         update-types: ["minor", "patch"]
@@ -32,7 +44,7 @@ updates:
       - "Stieges"
 
   # GitHub Actions aktuell halten (die CI warnt vor auslaufendem Node 20 in
-  # actions/checkout@v4 und supabase/setup-cli@v1).
+  # actions/checkout@v4 und supabase/setup-cli@v1; beide inzwischen auf v7 bzw. v3).
   - package-ecosystem: "github-actions"
     directories:
       - "/"

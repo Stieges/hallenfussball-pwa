@@ -6,8 +6,9 @@
  * Ohne Engine-Kontext (Altspiel) tut er nichts.
  */
 import { useCallback, useMemo } from 'react';
-import { LocalStoreFullError, MatchCommands } from '../../../core/match/client';
+import { LocalStoreFullError, type MatchCommands } from '../../../core/match/client';
 import type { MatchContext } from '../../../core/match';
+import { sharedMatchCommands } from '../../../features/match-engine/sharedMatchCommands';
 import { useMatchEngineContextOptional } from '../../../features/match-engine/useMatchEngineContext';
 import { useActorRole } from '../../../hooks/useActorRole';
 import type { Uebersetzer } from '../model/cockpitTypes';
@@ -30,10 +31,7 @@ export interface FreshEntryParams {
 export function useFreshEntryCommands({ tournamentId, matchId, teamAId, teamBId, melde, t }: FreshEntryParams): FreshEntryCommands {
   const context = useMatchEngineContextOptional();
   const actor = useActorRole(tournamentId);
-  const commands = useMemo(
-    () => (context ? new MatchCommands({ engine: context.engine, store: context.store, sender: context.sender, accountId: context.accountId }) : null),
-    [context],
-  );
+  const commands = useMemo(() => (context ? sharedMatchCommands(context) : null), [context]);
 
   const sende = useCallback(async (job: (c: MatchCommands, ctx: MatchContext) => Promise<unknown>): Promise<void> => {
     if (!commands || !matchId) { return; }

@@ -12,8 +12,9 @@ import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DEFAULT_MATCH_COCKPIT_SETTINGS, type Tournament } from '../types/tournament';
 import type { LiveMatch } from '../core/models/LiveMatch';
-import { MatchCommands, MatchCommandRejectedError, type CommandResult } from '../core/match/client';
+import { MatchCommandRejectedError, type CommandResult, type MatchCommands, type TiebreakChoice } from '../core/match/client';
 import type { MatchContext } from '../core/match';
+import { sharedMatchCommands } from '../features/match-engine/sharedMatchCommands';
 import type { MatchEngineContextValue } from '../features/match-engine/matchEngineContextInstance';
 import { useToast } from '../components/ui/Toast/ToastContext';
 import { captureFeatureError } from '../lib/sentry';
@@ -52,12 +53,7 @@ export function useEngineCommandWiring(
     if (!matchEngineContext) {
       return null;
     }
-    return new MatchCommands({
-      engine: matchEngineContext.engine,
-      store: matchEngineContext.store,
-      sender: matchEngineContext.sender,
-      accountId: matchEngineContext.accountId,
-    });
+    return sharedMatchCommands(matchEngineContext);
   }, [matchEngineContext]);
 
   /** W6: faengt die typisierten Fehler, zeigt einen Toast, wirft NICHT in die UI. */
@@ -220,7 +216,27 @@ export function useEngineCommandWiring(
     [runSimpleCommand, actor],
   );
 
+  // @OB-009 (C-KO-ENTSCHEIDUNG-HAENGT): K.-o.-Entscheidung über die Engine; ohne Engine-Weg lehnt `runSimpleCommand` mit Hinweis ab
+  const handleChooseTiebreak = useCallback(
+    (matchId: string, choice: TiebreakChoice) => runSimpleCommand(matchId, (cmd, ctx) => cmd.chooseTiebreak(matchId, ctx, actor, choice)),
+    [runSimpleCommand, actor],
+  );
+
+  const handleRecordShot = useCallback(
+    (matchId: string, teamId: string, scored: boolean, shooterNumber?: number) =>
+      runSimpleCommand(matchId, (cmd, ctx) => cmd.recordShot(matchId, ctx, actor, teamId.toLowerCase(), scored, shooterNumber)),
+    [runSimpleCommand, actor],
+  );
+
+  const handleEndShootout = useCallback(
+    (matchId: string) => runSimpleCommand(matchId, (cmd, ctx) => cmd.endShootout(matchId, ctx, actor)),
+    [runSimpleCommand, actor],
+  );
+
   return {
+    handleChooseTiebreak,
+    handleRecordShot,
+    handleEndShootout,
     handleStart,
     handlePause,
     handleResume,

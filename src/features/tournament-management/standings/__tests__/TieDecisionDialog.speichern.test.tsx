@@ -79,4 +79,17 @@ describe('Kein stiller Fehler beim Eintragen des Strafstoßschießens (@ET-055, 
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     expect(tie.onChanged).toHaveBeenCalledTimes(1);
   });
+
+  it('[App] @ET-060 Tabellen-Weg: der Dialog schließt erst, wenn das Nachladen die Tabelle neu gerechnet hat (Entscheidung nie kurz weg)', async () => {
+    const { tie, onClose, antworten } = await speichernOffen();
+    let nachgeladen: () => void = () => undefined;
+    tie.onChanged.mockImplementation(() => new Promise<void>((resolve) => { nachgeladen = resolve; }));
+    await antworten({ ok: true, decision: { id: 'e-1', groupId: '', teamIds: [], order: [], kind: 'shootout', basis: '' } });
+    await waitFor(() => expect(tie.onChanged).toHaveBeenCalledTimes(1));
+    await act(async () => { await new Promise((r) => setTimeout(r, 100)); });
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByTestId('tie-decision-dialog')).toBeInTheDocument();
+    await act(async () => { nachgeladen(); await Promise.resolve(); });
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  });
 });

@@ -59,6 +59,14 @@ export const breakpointValues = {
 export const cockpitHeightSteps = { knapp: 720, gross: 800 } as const;
 export const cockpitMinHoehe = 620;
 
+/**
+ * Höhen-Umbrüche (Fensterhöhe in Pixeln, für JS-Berechnungen). `sidebarsOpen`: ab dieser Höhe starten beide Seitenleisten des
+ * Arbeitsplatzes offen, darunter eingeklappt (@AB-013 Zeile 4, Mockup 3f). Aufgenommen auf Daniels Entscheidung 08.12.
+ */
+export const heightBreakpointValues = {
+  sidebarsOpen: 600,
+} as const;
+
 // =============================================================================
 // Media Query Helpers
 // =============================================================================

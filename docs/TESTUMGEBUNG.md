@@ -227,7 +227,7 @@ beobachtet, bevor Daniel entscheidet, ob sie zur Pflicht werden (Ruling im Progr
 
 - **Wann:** bei jedem Pull Request gegen `main` und bei jedem Push auf `main` — dieselben
   Trigger wie `ci.yml`.
-- **Was:** startet einen echten lokalen Supabase-Stack im Runner (Action `.github/actions/setup-supabase-cli`: Cache, `supabase/setup-cli@v1`, sonst npm;
+- **Was:** startet einen echten lokalen Supabase-Stack im Runner (Action `.github/actions/setup-supabase-cli`: Cache, `supabase/setup-cli@v3`, sonst npm;
   Version 2.117.0 — dieselbe wie lokal, siehe „Voraussetzungen" oben), spielt Schema + Seed über
   denselben Befehl wie lokal ein (`npm run test:env:reset`) und lässt dann `npm run
   test:e2e:cloud` laufen (Playwright nur für `cloud-setup`/`cloud-desktop`/`cloud-mobile`, nur
@@ -342,7 +342,7 @@ beobachtet, bevor Daniel entscheidet, ob sie zur Pflicht werden (Ruling im Progr
   PR sofort einen Lauf auslöst, statt einen Leer-Commit zu erfordern, damit ein
   `synchronize`-Event das Label sieht.
 - **Was:** siehe Abschnitt „Visual Regression (Bildvergleiche)" unten für das Gesamtbild. Der
-  Job läuft im offiziellen Playwright-Container (`mcr.microsoft.com/playwright:v1.63.0-noble`,
+  Job läuft im offiziellen Playwright-Container (`mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe`,
   exakt passend zur gepinnten `@playwright/test`-Version — ein eigener Pin-Check-Schritt
   (Abschluss-Fixrunde, final-review.md M9) vergleicht `npx playwright --version` gegen die
   Image-Version und bricht mit klarer Meldung ab, falls ein Dependabot-Bump von
@@ -414,9 +414,15 @@ allen anderen Projekten per `testIgnore` aus.
 ### Immer im offiziellen Container
 
 Lokale Docker-Läufe UND die CI (`.github/workflows/visual.yml`) verwenden exakt
-`mcr.microsoft.com/playwright:v1.63.0-noble` — dieselbe Version wie das installierte
+`mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe` — dieselbe Version wie das installierte
 `@playwright/test` (`npx playwright --version`). Nur so ist ein lokal (im Container) erzeugter
 Snapshot mit dem in der CI (im selben Container) erzeugten identisch.
+
+Das Bild ist zusätzlich per Digest des Multiarch-Index festgenagelt (`@sha256:…`, ermittelt mit
+`docker buildx imagetools inspect mcr.microsoft.com/playwright:<Tag>`, Zeile „Digest:“ der Liste). Ob alle festen
+Versionsangaben (ci.yml, visual.yml, `scripts/visual-in-container.sh`, diese Datei, Kommentar in
+`playwright.config.ts`) zur installierten `@playwright/test`-Version passen, prüft
+`npx tsx scripts/check-playwright-pins.ts` (CI: Job „Unit Tests"); Meldung mit Datei:Zeile, erwartet/gefunden.
 
 **`npm run test:visual`** (Vergleichsmodus) und **`npm run test:visual:update`**
 (`--update-snapshots=all`) rufen dafür `scripts/visual-in-container.sh compare`/`update` auf.

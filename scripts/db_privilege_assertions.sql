@@ -238,7 +238,9 @@ SELECT 'match-engine-function-count-52',
                                   -- A-21a-S (20261113_003): Abschluss-Hilfen, nur aus Server-Funktionen (lifecycle-helpers-no-client-execute)
                                   AND p.proname NOT IN ('tournament_state', 'match_winner', 'finish_open_items', 'finish_warnings', 'json_int_between', 'json_text_length_between', 'final_standing_row_valid', 'scorer_row_valid', 'final_standings_shape_valid', 'place_numbers_valid', 'final_standings_consistent', 'closed_intake', 'actor_name', 'final_standings_payload')
                                   -- A-35 (20261117_005): Klaerungs-Hilfen, nur aus append_match_events (klaerungsliste-helpers-no-client-execute)
-                                  AND p.proname NOT IN ('rights_change', 'review_store', 'review_repeat', 'review_route', 'review_target_check', 'review_copy', 'revoked_intake'))
+                                  AND p.proname NOT IN ('rights_change', 'review_store', 'review_repeat', 'review_route', 'review_target_check', 'review_copy', 'revoked_intake')
+                                  -- B2 (20261130_001): K.-o.-Weiterrueck-Hilfen, nur aus dem Ausloeser matches_advance_knockout (ko-weiterrueck-functions-no-client-execute)
+                                  AND p.proname NOT IN ('knockout_winner_side', 'advance_knockout'))
               OR (n.nspname = 'public' AND p.proname IN ('match_initial_state', 'match_apply_event',
                   'match_continue', 'match_reduce', 'match_server_state', 'compute_match_state'))))
 UNION ALL
@@ -248,7 +250,9 @@ SELECT 'match-engine-immutable-count-51',
                                   -- A-21a-S (20261113_003): Abschluss-Hilfen, nur aus Server-Funktionen (lifecycle-helpers-no-client-execute)
                                   AND p.proname NOT IN ('tournament_state', 'match_winner', 'finish_open_items', 'finish_warnings', 'json_int_between', 'json_text_length_between', 'final_standing_row_valid', 'scorer_row_valid', 'final_standings_shape_valid', 'place_numbers_valid', 'final_standings_consistent', 'closed_intake', 'actor_name', 'final_standings_payload')
                                   -- A-35 (20261117_005): Klaerungs-Hilfen, nur aus append_match_events (klaerungsliste-helpers-no-client-execute)
-                                  AND p.proname NOT IN ('rights_change', 'review_store', 'review_repeat', 'review_route', 'review_target_check', 'review_copy', 'revoked_intake'))
+                                  AND p.proname NOT IN ('rights_change', 'review_store', 'review_repeat', 'review_route', 'review_target_check', 'review_copy', 'revoked_intake')
+                                  -- B2 (20261130_001): K.-o.-Weiterrueck-Hilfen, nur aus dem Ausloeser matches_advance_knockout (ko-weiterrueck-functions-no-client-execute)
+                                  AND p.proname NOT IN ('knockout_winner_side', 'advance_knockout'))
               OR (n.nspname = 'public' AND p.proname IN ('match_initial_state', 'match_apply_event',
                   'match_continue', 'match_reduce', 'match_server_state', 'compute_match_state'))) AND p.provolatile = 'i')
 UNION ALL
@@ -264,7 +268,9 @@ SELECT 'match-engine-search-path-all-52',
                                   -- A-21a-S (20261113_003): Abschluss-Hilfen, nur aus Server-Funktionen (lifecycle-helpers-no-client-execute)
                                   AND p.proname NOT IN ('tournament_state', 'match_winner', 'finish_open_items', 'finish_warnings', 'json_int_between', 'json_text_length_between', 'final_standing_row_valid', 'scorer_row_valid', 'final_standings_shape_valid', 'place_numbers_valid', 'final_standings_consistent', 'closed_intake', 'actor_name', 'final_standings_payload')
                                   -- A-35 (20261117_005): Klaerungs-Hilfen, nur aus append_match_events (klaerungsliste-helpers-no-client-execute)
-                                  AND p.proname NOT IN ('rights_change', 'review_store', 'review_repeat', 'review_route', 'review_target_check', 'review_copy', 'revoked_intake'))
+                                  AND p.proname NOT IN ('rights_change', 'review_store', 'review_repeat', 'review_route', 'review_target_check', 'review_copy', 'revoked_intake')
+                                  -- B2 (20261130_001): K.-o.-Weiterrueck-Hilfen, nur aus dem Ausloeser matches_advance_knockout (ko-weiterrueck-functions-no-client-execute)
+                                  AND p.proname NOT IN ('knockout_winner_side', 'advance_knockout'))
               OR (n.nspname = 'public' AND p.proname IN ('match_initial_state', 'match_apply_event',
                   'match_continue', 'match_reduce', 'match_server_state', 'compute_match_state'))) AND p.proconfig = ARRAY['search_path=public, pg_temp'])
 UNION ALL
@@ -370,7 +376,9 @@ SELECT 'match-engine-non-b3b-executable-anon-authenticated',
                                   -- A-21a-S (20261113_003): Abschluss-Hilfen, nur aus Server-Funktionen (lifecycle-helpers-no-client-execute)
                                   AND p.proname NOT IN ('tournament_state', 'match_winner', 'finish_open_items', 'finish_warnings', 'json_int_between', 'json_text_length_between', 'final_standing_row_valid', 'scorer_row_valid', 'final_standings_shape_valid', 'place_numbers_valid', 'final_standings_consistent', 'closed_intake', 'actor_name', 'final_standings_payload')
                                   -- A-35 (20261117_005): Klaerungs-Hilfen, nur aus append_match_events (klaerungsliste-helpers-no-client-execute)
-                                  AND p.proname NOT IN ('rights_change', 'review_store', 'review_repeat', 'review_route', 'review_target_check', 'review_copy', 'revoked_intake'))
+                                  AND p.proname NOT IN ('rights_change', 'review_store', 'review_repeat', 'review_route', 'review_target_check', 'review_copy', 'revoked_intake')
+                                  -- B2 (20261130_001): K.-o.-Weiterrueck-Hilfen, nur aus dem Ausloeser matches_advance_knockout (ko-weiterrueck-functions-no-client-execute)
+                                  AND p.proname NOT IN ('knockout_winner_side', 'advance_knockout'))
 UNION ALL
 SELECT 'positive-anon-execute-match-engine-apply-amend',
        coalesce(has_function_privilege('anon', to_regprocedure('match_engine.apply_amend(jsonb,jsonb)'), 'EXECUTE'), false)
@@ -1253,12 +1261,14 @@ SELECT 'public-read-reshare-keeps-code',
 -- Zeile aus (Liste der noch nicht eingespielten Migrationen).
 -- Mitgezogen fuer 20261124_001_zeitstrafe_endet_bei_gegentor.sql (public_view.match_events traegt ends_on_goal der Zeitstrafe;
 -- vorher, Fassung 20261119_001: 7544746eff25aabcb93314c5c159b56a). Vor dem Einspielen live: "f" (Regime: erst einspielen, dann mergen).
+-- Mitgezogen fuer 20261212_001_golden_goal_fortsetzen.sql (public_view.match_events blendet das durch das Fortsetzen nach Golden Goal zurueckgenommene Tor aus;
+-- vorher, Fassung 20261124_001: e1c9a897fac994492caffa7151912c61). Vor dem Einspielen live: "f" (Zuordnung im Drift-Check).
 UNION ALL
 SELECT 'public-read-core-unchanged',
        coalesce((SELECT count(*) = 12
                         AND md5(string_agg(pg_get_functiondef(p.oid), E'\n'
                                            ORDER BY n.nspname, p.proname, pg_get_function_identity_arguments(p.oid)))
-                            = 'e1c9a897fac994492caffa7151912c61'
+                            = 'bd1e07d1a86730dd41125d1378d6ad04'
                    FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
                   WHERE n.nspname = 'public_view'
                      OR p.oid IN (to_regprocedure('public.public_tournament(text,bigint)'),
@@ -1452,6 +1462,21 @@ SELECT 'fortsetzen-spaet-append-reopen-review',
                         AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
                         AND NOT has_function_privilege('anon', p.oid, 'EXECUTE')
                    FROM pg_proc p WHERE p.oid = to_regprocedure('public.append_match_events(uuid,jsonb,integer,uuid)')), false)
+-- C-REOPEN-NACH-FOLGESPIEL (20261204_001, @ZM-180 Z. 3, @SL-146 Z. 2, @SL-258): ein Fortsetzen (REOPEN), das einem anderen Spiel
+-- desselben Felds im Weg steht (nach diesem Spiel angepfiffen, Regel D @SL-263; ein frueher angepfiffenes, noch laufendes Spiel
+-- sperrt nicht), legt append_match_events zur Klaerung (AFTER_END, Zusatz FOLLOW_MATCH_STARTED) statt es anzuwenden. Die Weiche
+-- steht NACH der Rechenfunktion. Vor dem Einspielen: "f". Nach dem Einspielen muss md5(prosrc) live der Pruefsumme in
+-- 20261204_001 (Fail-fast) entsprechen -- die Pruefung steht in der Freigabe-Unterlage.
+UNION ALL
+SELECT 'folgespiel-append-reopen-review',
+       coalesce((SELECT position('20261204_001' IN p.prosrc) > 0
+                        AND position('''FOLLOW_MATCH_STARTED''' IN p.prosrc) > position('public.match_continue(v_state' IN p.prosrc)
+                        AND position('IF v_result ->> ''status'' = ''accepted'' AND v_reopen_follow_id IS NOT NULL THEN' IN p.prosrc) > 0
+                        AND position('20261118_009' IN p.prosrc) > 0
+                        AND p.prosecdef
+                        AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
+                        AND NOT has_function_privilege('anon', p.oid, 'EXECUTE')
+                   FROM pg_proc p WHERE p.oid = to_regprocedure('public.append_match_events(uuid,jsonb,integer,uuid)')), false)
 -- ---------------------------------------------------------------------------------------------------------------
 -- A1 Veranstaltung (20261119_001_gatherings.sql, @VA-011, @VA-021, @VA-019): Schreiben nur ueber Server-Funktionen,
 -- Lesen nur readGathering, oeffentlich nur public_gathering. Vor dem Live-Einspielen: "f" (vom Drift-Check bis dahin ausgelassen).
@@ -1505,7 +1530,7 @@ SELECT 'gatherings-guards',
                                      'tournaments_touch_gathering_delete', 'gathering_members_guard')), false)
        AND coalesce((SELECT NOT p.prosecdef AND position('NEW.gathering_id := NULL;' IN p.prosrc) > 0
                        FROM pg_proc p WHERE p.oid = to_regprocedure('public.tournaments_protect_gathering_id()')), false)
-       AND coalesce((SELECT position('''config'', ''gathering_id''];' IN p.prosrc) > 0
+       AND coalesce((SELECT position('''config'', ''gathering_id''' IN p.prosrc) > 0   -- seit 20261207_001 folgt save_fingerprint in c_free
                        FROM pg_proc p WHERE p.oid = to_regprocedure('public.tournaments_guard_lifecycle()')), false)
 -- ===============================================================================================================
 -- Hallenton (20261121_001_hallenton.sql, Record Hallenton @HT-022/@HT-044): eigener Block, Pruefskript
@@ -1932,9 +1957,123 @@ SELECT 'zuschauer-zaehlung-netzstoerung-columns',
                             AND position('stoerung_kurz' IN p.prosrc) > 0 AND position('stoerung_lang' IN p.prosrc) > 0
                             AND position('RAISE' IN p.prosrc) = 0
                        FROM pg_proc p WHERE p.oid = to_regprocedure('public.count_public_view(text,text,text,text,boolean)')), false)
+-- ---------------------------------------------------------------------------------------------------------------
+-- B2 (20261130_001_ko_weiterrueck_server.sql, hf-xos.2, @TM-017, @TM-052, @TM-061, @TM-070, @TM-155): Sieger und Verlierer eines
+-- beendeten Finalrunden-Spiels besetzen die Folgespiele am Server. Pruefskript scripts/ko-weiterrueck-check.sh. Vor dem
+-- Live-Einspielen "f" (vom Drift-Check bis dahin ausgelassen).
+-- ---------------------------------------------------------------------------------------------------------------
+-- Die drei neuen Funktionen (zwei Hilfen in match_engine, die Trigger-Funktion in public) sind fuer anon und authenticated nicht
+-- ausfuehrbar (auch nicht ueber PUBLIC), alle mit festem search_path; nur die Trigger-Funktion ist SECURITY DEFINER (Verlauf und
+-- Hinweise haben kein Client-Schreibrecht); der AFTER-UPDATE-Ausloeser auf matches ist da und aktiv.
+UNION ALL
+SELECT 'ko-weiterrueck-functions-no-client-execute',
+       coalesce((SELECT count(*) = 3
+                        AND bool_and(NOT has_function_privilege('anon', p.oid, 'EXECUTE')
+                                     AND NOT has_function_privilege('authenticated', p.oid, 'EXECUTE')
+                                     AND NOT EXISTS (SELECT 1 FROM aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a WHERE a.grantee = 0)
+                                     AND p.proconfig @> ARRAY['search_path=public, pg_temp'])
+                        AND bool_and(p.prosecdef = (p.oid = to_regprocedure('public.matches_advance_knockout()')))
+                   FROM pg_proc p
+                  WHERE p.oid IN (to_regprocedure('match_engine.knockout_winner_side(public.matches)'),
+                                  to_regprocedure('match_engine.advance_knockout(uuid,uuid,boolean)'),
+                                  to_regprocedure('public.matches_advance_knockout()'))), false)
+       AND EXISTS (SELECT 1 FROM pg_trigger t
+                    WHERE t.tgrelid = to_regclass('public.matches') AND t.tgname = 'matches_advance_knockout'
+                      AND NOT t.tgisinternal AND t.tgenabled = 'O'
+                      AND t.tgfoid = to_regprocedure('public.matches_advance_knockout()'))
+-- Speichern in einem Schritt (20261207_001_speichern_in_einem_schritt.sql, Weg 3, @FU-140): save_tournament ist SECURITY INVOKER (die
+-- Policies und Schutz-Ausloeser gelten wie fuer die einzelnen Anfragen), search_path und lock_timeout fest, EXECUTE nur authenticated
+-- (nicht anon, service_role, PUBLIC); die Ausloeser-Funktion hat kein Client-Recht; der Ausloeser leert die Kennung bei fremder
+-- Versionsaenderung. Vor dem Einspielen: "f" (vom Drift-Check bis dahin ausgelassen). Verhalten: scripts/speichern-eins-check.sh.
+UNION ALL
+SELECT 'speichern-eins-save-tournament-invoker-authenticated-only',
+       coalesce((SELECT NOT p.prosecdef
+                        AND p.proconfig @> ARRAY['search_path=public, pg_temp', 'lock_timeout=3s']
+                        AND NOT EXISTS (SELECT 1 FROM aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a WHERE a.grantee = 0)
+                        AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
+                        AND NOT has_function_privilege('anon', p.oid, 'EXECUTE')
+                        AND NOT has_function_privilege('service_role', p.oid, 'EXECUTE')
+                   FROM pg_proc p
+                  WHERE p.oid = to_regprocedure('public.save_tournament(uuid,integer,text,boolean,jsonb,jsonb,jsonb,jsonb,uuid[],jsonb,jsonb,uuid[])')), false)
+       AND coalesce((SELECT NOT has_function_privilege('anon', p.oid, 'EXECUTE')
+                            AND NOT has_function_privilege('authenticated', p.oid, 'EXECUTE')
+                            AND NOT has_function_privilege('service_role', p.oid, 'EXECUTE')
+                       FROM pg_proc p WHERE p.oid = to_regprocedure('public.tournaments_clear_save_fingerprint()')), false)
+       AND EXISTS (SELECT 1 FROM pg_trigger t
+                    WHERE t.tgrelid = to_regclass('public.tournaments') AND t.tgname = 'tournaments_clear_save_fingerprint'
+                      AND NOT t.tgisinternal AND t.tgenabled = 'O'
+                      AND t.tgfoid = to_regprocedure('public.tournaments_clear_save_fingerprint()'))
+       AND EXISTS (SELECT 1 FROM pg_attribute a
+                    WHERE a.attrelid = to_regclass('public.tournaments') AND a.attname = 'save_fingerprint'
+                      AND a.attnum > 0 AND NOT a.attisdropped AND a.atttypid = 'text'::regtype)
+       AND coalesce((SELECT position('''gathering_id'', ''save_fingerprint'']' IN p.prosrc) > 0
+                       FROM pg_proc p WHERE p.oid = to_regprocedure('public.tournaments_guard_lifecycle()')), false)
+-- Fortsetzen PR-5 (20261210_001_fortsetzen_frist_handabpfiff.sql, @SL-147, @SL-146, @AP-015): match_engine.apply_effect traegt die
+-- 30-Sekunden-Frist fuer das Fortsetzen (Kennzeichen 20261210_001, kein ALREADY_CONTINUED mehr, kein Vergleich mit dem Ende des
+-- Abschnitts), ist wie bisher eine reine Rechenfunktion (nicht SECURITY DEFINER, IMMUTABLE, search_path fest) und die Rechte
+-- bleiben wie in 20261110_009: EXECUTE fuer authenticated, anon und service_role (anon darf, wie bei allen Rechenfunktionen
+-- der Engine, positive-anon-execute-match-engine-*), nicht fuer PUBLIC. Vor dem Einspielen: "f" (vom Drift-Check bis dahin
+-- ausgelassen). Nach dem Einspielen muss md5(prosrc) live der Pruefsumme in 20261210_001 (Fail-fast) entsprechen.
+UNION ALL
+SELECT 'fortsetzen-frist-handabpfiff-engine',
+       coalesce((SELECT position('20261210_001' IN p.prosrc) > 0
+                        AND position('c_continue_window_ms constant bigint := 30000;' IN p.prosrc) > 0
+                        AND position('"reason": "ALREADY_CONTINUED"' IN p.prosrc) = 0
+                        AND position('overtimeSeconds' IN substr(p.prosrc, position('WHEN ''REOPEN'' THEN' IN p.prosrc),
+                                                                 position('WHEN ''CLOCK_ADJUST'' THEN' IN p.prosrc) - position('WHEN ''REOPEN'' THEN' IN p.prosrc))) = 0
+                        AND NOT p.prosecdef
+                        AND p.provolatile = 'i'
+                        AND p.proconfig @> ARRAY['search_path=public, pg_temp']
+                        AND NOT EXISTS (SELECT 1 FROM aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a WHERE a.grantee = 0)
+                        AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
+                        AND has_function_privilege('anon', p.oid, 'EXECUTE')
+                        AND has_function_privilege('service_role', p.oid, 'EXECUTE')
+                   FROM pg_proc p WHERE p.oid = to_regprocedure('match_engine.apply_effect(jsonb,jsonb,jsonb)')), false)
+-- Golden Goal fortsetzen (20261212_001_golden_goal_fortsetzen.sql, @SL-279): match_engine.apply_effect nimmt beim Fortsetzen nach einem Golden Goal das
+-- beendende Tor zurueck (Kennzeichen 20261212_001, Zweig 'goldenGoal'), bleibt eine reine Rechenfunktion (nicht SECURITY DEFINER, IMMUTABLE, search_path fest,
+-- EXECUTE fuer authenticated, anon, service_role, nicht PUBLIC); public.append_match_events misst die Ankunft nach einem Golden Goal ab dem Tor
+-- (c_continue_window_golden_ms), bleibt SECURITY DEFINER mit festem search_path, EXECUTE fuer authenticated, nicht fuer anon und PUBLIC. Vor dem Einspielen: "f"
+-- (vom Drift-Check bis dahin ausgelassen). Nach dem Einspielen muss md5(prosrc) live der Pruefsumme in 20261212_001 (Fail-fast) entsprechen.
+UNION ALL
+SELECT 'golden-goal-fortsetzen-engine',
+       coalesce((SELECT position('20261212_001' IN p.prosrc) > 0
+                        AND position('goldenGoal' IN substr(p.prosrc, position('WHEN ''REOPEN'' THEN' IN p.prosrc),
+                                                            position('WHEN ''CLOCK_ADJUST'' THEN' IN p.prosrc) - position('WHEN ''REOPEN'' THEN' IN p.prosrc))) > 0
+                        AND position('c_continue_window_ms constant bigint := 30000;' IN p.prosrc) > 0
+                        AND NOT p.prosecdef
+                        AND p.provolatile = 'i'
+                        AND p.proconfig @> ARRAY['search_path=public, pg_temp']
+                        AND NOT EXISTS (SELECT 1 FROM aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a WHERE a.grantee = 0)
+                        AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
+                        AND has_function_privilege('anon', p.oid, 'EXECUTE')
+                        AND has_function_privilege('service_role', p.oid, 'EXECUTE')
+                   FROM pg_proc p WHERE p.oid = to_regprocedure('match_engine.apply_effect(jsonb,jsonb,jsonb)')), false)
+       AND coalesce((SELECT position('v_gg_goal_id' IN p.prosrc) > 0
+                        AND p.prosecdef
+                        AND p.proconfig @> ARRAY['search_path=public, pg_temp']
+                        AND NOT EXISTS (SELECT 1 FROM aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a WHERE a.grantee = 0)
+                        AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
+                        AND NOT has_function_privilege('anon', p.oid, 'EXECUTE')
+                   FROM pg_proc p WHERE p.oid = to_regprocedure('public.append_match_events(uuid,jsonb,integer,uuid)')), false)
+-- Fortsetzen PR-9 Teil A (20261213_001_fortsetzen_weichen.sql, @SL-266, @SL-267): public.append_match_events legt ein Fortsetzen zur Klaerung (AFTER_END), wenn das K.-o.-Folgespiel
+-- schon angepfiffen ist (FOLLOW_UP_STARTED) oder die Turnierleitung das Ergebnis korrigiert hat (CORRECTED_AFTER_END), und lehnt ein zweites Fortsetzen ab (ALREADY_CONTINUED); bleibt
+-- SECURITY DEFINER mit festem search_path, EXECUTE fuer authenticated, nicht fuer anon und PUBLIC. Vor dem Einspielen: "f" (vom Drift-Check bis dahin ausgelassen). Nach dem Einspielen muss
+-- md5(prosrc) live der Pruefsumme in 20261213_001 (Fail-fast) entsprechen.
+UNION ALL
+SELECT 'fortsetzen-weichen-append',
+       coalesce((SELECT position('20261213_001' IN p.prosrc) > 0
+                        AND position('v_reopen_ko_follow_id' IN p.prosrc) > 0
+                        AND position('ALREADY_CONTINUED' IN p.prosrc) > 0
+                        AND position('CORRECTED_AFTER_END' IN p.prosrc) > 0
+                        AND p.prosecdef
+                        AND p.proconfig @> ARRAY['search_path=public, pg_temp']
+                        AND NOT EXISTS (SELECT 1 FROM aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a WHERE a.grantee = 0)
+                        AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
+                        AND NOT has_function_privilege('anon', p.oid, 'EXECUTE')
+                   FROM pg_proc p WHERE p.oid = to_regprocedure('public.append_match_events(uuid,jsonb,integer,uuid)')), false)
 
 -- ---------------------------------------------------------------------------------------------------------------
--- Konto loeschen auf Anfrage (20261128_001_konto_loeschen.sql, Record Recht/Impressum/Datenschutz @RE-009, @RE-010, @RE-011):
+-- Konto loeschen auf Anfrage (20261219_001_konto_loeschen.sql, Record Recht/Impressum/Datenschutz @RE-009, @RE-010, @RE-011):
 -- Pruefskript scripts/konto-loeschen-check.sh. Vor dem Live-Einspielen "f" (vom Drift-Check bis dahin ausgelassen).
 -- ---------------------------------------------------------------------------------------------------------------
 -- (1) Die fuenf Regeln (auth.users ueber pg_class/pg_namespace, nicht to_regclass: ci_schema_reader hat kein USAGE auf Schema auth): drei Verweise auf auth.users sind ON DELETE SET NULL, tournaments.owner_id ist RESTRICT (Turniere schuetzen das Konto),

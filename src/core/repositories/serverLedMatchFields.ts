@@ -18,6 +18,8 @@ export const SERVER_LED_MATCH_FIELDS = [
     'overtimeScoreA', 'overtimeScoreB',
     'penaltyScoreA', 'penaltyScoreB',
     'matchStatus', 'decidedBy', 'finishedAt',
+    // Regel D (@SL-263): Anpfiff laut Server (`matches.actual_start`); ohne die Übernahme bliebe er auf einem Gerät leer, bis die ganze Kopie ersetzt wird
+    'actualStart',
     'skippedReason', 'skippedAt',
     // A-25c (Review M-1): wer bei einer Wertung fehlte (`matches.forfeit_absent`, ab 20261110_005). Ohne das Feld
     // zählte die Tabelle der Turnierleitung eine Wertung beider (0:0) als Remis, und ein altes Merkmal bliebe nach

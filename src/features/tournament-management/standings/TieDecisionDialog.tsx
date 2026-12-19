@@ -104,7 +104,7 @@ export const TieDecisionDialog = ({ tournament, block, onClose, mode = 'table', 
   ) : closing ? stackedFooter : (
     <DialogActions
       secondary={[cancel]}
-      primary={{ label: t('standingsTie.dialog.save'), onClick: () => { void draft.submit(step === 'order' ? 'order' : 'shootout'); }, disabled: draft.busy || draft.needsNet || !draft.canSave, 'data-testid': 'tie-decision-save' }}
+      primary={{ label: t('standingsTie.dialog.save'), onClick: () => { void draft.submit(step === 'order' ? 'order' : 'shootout'); }, disabled: draft.busy || draft.needsNet || !draft.canSave, loading: draft.busy, 'data-testid': 'tie-decision-save' }}
     />
   );
 

@@ -19,72 +19,12 @@
  * öffentlich mit eigenem Code, am Ende gelöscht. Nur lokaler Stack (Service-Rolle sperrt gegen Produktion).
  */
 import { randomUUID } from 'node:crypto';
-import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { appendAsRole, newRoleContext } from './engineHelpers';
-import { deleteCup, svc } from './coadminEinsatz';
-import { E2E_TURNIERTAG_CUP_ID } from './testData';
+import { deleteCup } from './coadminEinsatz';
+import { kopie, plus, zeilen, zuschauerZeile } from './zeitenKopie';
+import { schreibwegArmieren } from './schreibwegSteuern';
 import { neuLaden } from '../helpers/neuLaden';
-
-const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
-const CODE_ZEICHEN = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-
-interface Zeile { id: string; scheduled_start: string | null; original_start: string | null; match_number: number | null; field: number | null }
-
-function morgen(): string {
-  const d = new Date(Date.now() + 24 * 3600 * 1000);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
-function shareCode(): string {
-  return Array.from({ length: 6 }, () => CODE_ZEICHEN[Math.floor(Math.random() * CODE_ZEICHEN.length)]).join('');
-}
-
-/** „hh:mm:ss“ ± Minuten als „hh:mm:ss“ (innerhalb eines Tages). */
-function plus(zeit: string, minuten: number): string {
-  const [h, m] = zeit.split(':').map(Number);
-  const t = h * 60 + m + minuten;
-  return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}:00`;
-}
-
-/** Kopie des Turniertag-Cups: alle Spiele geplant, nie verschoben, öffentlich mit eigenem Code. */
-async function kopie(label: string): Promise<{ id: string; code: string }> {
-  const [source] = await svc('GET', `/rest/v1/tournaments?id=eq.${E2E_TURNIERTAG_CUP_ID}`);
-  if (!source) { throw new Error('Turniertag-Cup fehlt -- npm run test:env:seed.'); }
-  const teams = await svc('GET', `/rest/v1/teams?tournament_id=eq.${E2E_TURNIERTAG_CUP_ID}`);
-  const matches = await svc('GET', `/rest/v1/matches?tournament_id=eq.${E2E_TURNIERTAG_CUP_ID}`);
-  const ids = new Set([String(source.id), ...teams.map((r) => String(r.id)), ...matches.map((r) => String(r.id))].map((i) => i.toLowerCase()));
-  const neu = new Map([...ids].map((id) => [id, randomUUID()]));
-  const remap = <T,>(rows: T): T => JSON.parse(JSON.stringify(rows).replace(UUID, (hit) => neu.get(hit.toLowerCase()) ?? hit)) as T;
-  const { change_revision: _drop, ...row } = remap(source);
-  const id = String(row.id);
-  const code = shareCode();
-  await svc('POST', '/rest/v1/tournaments', [{
-    ...row, title: `Zeiten ${label} ${randomUUID().slice(0, 6)}`, date: morgen(), is_public: true, share_code: code,
-    share_code_created_at: new Date().toISOString(), version: 1, deleted_at: null,
-  }]);
-  try {
-    await svc('POST', '/rest/v1/teams', remap(teams));
-    await svc('POST', '/rest/v1/matches', remap(matches).map((m) => ({
-      ...m, match_status: 'scheduled', score_a: null, score_b: null, live_state: null, original_start: null, actual_start: null,
-    })));
-  } catch (error) {
-    await deleteCup(id);
-    throw error;
-  }
-  return { id, code };
-}
-
-async function zeilen(tournamentId: string): Promise<Zeile[]> {
-  return (await svc('GET', `/rest/v1/matches?tournament_id=eq.${tournamentId}&select=id,scheduled_start,original_start,match_number,field&order=match_number`)) as unknown as Zeile[];
-}
-
-/** Zeitzelle eines Spiels auf der Zuschauer-Seite: groß die Uhrzeit, klein ggf. „(war …)“ (Testkennung je Spiel). */
-async function zuschauerZeile(page: Page, matchNumber: number) {
-  const zeile = page.locator(`[aria-label^="Spiel ${matchNumber}:"]`).filter({ visible: true }).first();
-  await zeile.scrollIntoViewIfNeeded();
-  return zeile;
-}
 
 test.describe('Zeiten verschieben kommt über den Server bei den Zuschauern an (C-ZEITVERSCHIEBUNG-NICHT-IN-CLOUD)', () => {
   test('@ZP-089 @ZP-019 @ZP-091 vor dem ersten Anpfiff 15 Minuten vorziehen: Datenbank und offene Zuschauer-Seite ohne „(war …)“', async ({ browser }) => {
@@ -198,10 +138,20 @@ test.describe('Zeiten verschieben kommt über den Server bei den Zuschauern an (
       const weiter = page.getByTestId('time-shift-proceed');
       await expect(weiter).toHaveText(/Vorschau/, { timeout: 15_000 });
       await weiter.click();
+      // Der Zeitpunkt des Neuladens ist festgelegt, nicht dem Zufall überlassen: Schreibanfragen an den Server werden ab
+      // dem Bestätigen zurückgehalten, bis die Seite neu geladen ist. Am Server kommt vor dem Neustart also nichts an.
+      const schreibweg = await schreibwegArmieren(olli.context, 'alle-halten');
       await page.getByTestId('time-shift-confirm').click();
       await expect(page.getByTestId('time-shift-strip')).toContainText('Zeiten um 10 Minuten verschoben');
+      // Das Senden hat begonnen (die erste Schreibanfrage steht), ohne dass der Server etwas bekommen hat
+      expect(await schreibweg.warteAufGehaltene(15_000), 'das Senden beginnt: eine Schreibanfrage wird zurückgehalten').toBe(true);
+      expect((await zeilen(id)).filter((z) => z.original_start !== null), 'vor dem Neuladen ist am Server nichts angekommen').toHaveLength(0);
       // Neustart, bevor das Speichern beim Server angekommen ist (@FU-007): die Warteschlange sendet aus dem Speicher
-      await neuLaden(page);
+      const neuesDokument = page.waitForRequest((anfrage) => anfrage.isNavigationRequest() && anfrage.frame() === page.mainFrame());
+      const neu = neuLaden(page);
+      await neuesDokument;
+      await schreibweg.freigeben();
+      await neu;
       await expect.poll(async () => (await zeilen(id)).filter((z) => z.original_start !== null).length, {
         message: 'nach dem Neuladen steht die Verschiebung in der Datenbank (matches.original_start)', timeout: 30_000,
       }).toBeGreaterThan(0);

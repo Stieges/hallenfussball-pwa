@@ -293,8 +293,12 @@
   "teams": {
     "title": "Manage Teams",
     "renameError": "Error renaming",
+    "renameSaved": "Name saved",
     "deleteError": "Error deleting",
     "restoreConfirm": "Do you want to restore this team?\n\nThe team will be shown again in the table and schedule.",
+    "bib": {
+      "save": "Save"
+    },
     "editInfo": {
       "title": "Team Editing",
       "renameLabel": "Rename:",
@@ -335,6 +339,7 @@
       "brown": "Brown"
     },
     "jerseyColorLabel": "Jersey color:",
+    "colorUnknown": "Unknown",
     "rename": "Rename",
     "delete": "Delete",
     "removedTeams": "Removed Teams ({{count}})",
@@ -721,11 +726,11 @@
       "gotoCockpit": "Go to Cockpit",
       "endAndEnter": "End match and enter result",
       "eventYellowRedCard": "Yellow-red card {{team}}{{player}}",
-      "eventGoal": "Goal {{team}}{{player}}, {{minute}}.",
-      "eventOwnGoal": "Own goal {{team}}{{player}}, {{minute}}.",
+      "eventGoal": "Goal {{team}}{{player}}, {{minute}}",
+      "eventOwnGoal": "Own goal {{team}}{{player}}, {{minute}}",
       "eventYellowCard": "Yellow card {{team}}{{player}}",
       "eventRedCard": "Red card {{team}}{{player}}",
-      "eventTimePenalty": "Time penalty {{team}}{{player}}, {{minute}}.",
+      "eventTimePenalty": "Time penalty {{team}}{{player}}, {{minute}}",
       "playerNumber": ", #{{number}}",
       "eventSubstitution": "Substitution {{team}}",
       "eventFoul": "Foul {{team}}"
@@ -756,13 +761,13 @@
     "events": {
       "title": "Match Events",
       "goalDecrement": "−1 {{team}}",
-      "goal": "Goal {{team}}{{player}}, {{minute}}.",
-      "ownGoal": "Own goal {{team}}{{player}}, {{minute}}.",
+      "goal": "Goal {{team}}{{player}}, {{minute}}",
+      "ownGoal": "Own goal {{team}}{{player}}, {{minute}}",
       "assist": "Assist",
       "yellowCard": "Yellow card {{team}}{{player}}",
       "yellowRedCard": "Yellow-red card {{team}}{{player}}",
       "redCard": "Red card {{team}}{{player}}",
-      "timePenalty": "Time penalty {{team}}{{player}}, {{minute}}.",
+      "timePenalty": "Time penalty {{team}}{{player}}, {{minute}}",
       "playerNumber": ", #{{number}}",
       "substitutionDetail": "Substitution {{team}}: {{out}} → {{in}}",
       "substitution": "Substitution {{team}}",
@@ -852,6 +857,8 @@
     "changedElsewhere": "Result was changed in the meantime by {{name}} (now {{score}})",
     "changedElsewhereNoName": "Result was changed in the meantime on another device (now {{score}})",
     "save": "Save result",
+    "end": "End",
+    "endFirst": "Enter result first",
     "keepDraft": "Keep my entry",
     "takeOver": "Use {{score}}"
   },
@@ -1755,11 +1762,6 @@
     "timesSectionDesc": "Move matches later or earlier."
   },
   "klaerung": {
-    "titel": "Clarification list",
-    "knopf": "Clarification list",
-    "knopfAria": "Open clarification list: {{offen}} open, {{hinweise}} notices",
-    "hinweiseKurz_one": "1 notice",
-    "hinweiseKurz_other": "{{count}} notices",
     "leer": "Nothing to clarify.",
     "spiel": "Match {{number}} · Field {{field}}",
     "spielOhneFeld": "Match {{number}}",
@@ -1788,8 +1790,18 @@
       "team": "{{what}} {{team}}",
       "ohneTeam": "{{what}}",
       "minute": "{{line}} · period {{section}}, minute {{minute}}",
+      "nachspiel": "{{line}} · period {{section}}, {{minute}}",
       "geraet": "Device {{time}}",
-      "fortsetzenZuSpaet": "Continue arrived too late"
+      "fortsetzenZuSpaet": "‘Continue match’ arrived too late",
+      "fortsetzenFolgespiel": "‘Continue match’ arrived after match {{number}} had already kicked off on Field {{field}}",
+      "fortsetzenFolgespielOhneNummer": "‘Continue match’ arrived after a later match had already kicked off on Field {{field}}",
+      "fortsetzenFolgespielOhneFeld": "‘Continue match’ arrived after match {{number}} had already kicked off on the field",
+      "fortsetzenFolgespielOhneAngaben": "‘Continue match’ arrived after a later match had already kicked off on the field",
+      "fortsetzenFolgespielKo": "‘Continue match’ arrived after the follow-up match {{number}} had already kicked off on Field {{field}}",
+      "fortsetzenFolgespielKoOhneNummer": "‘Continue match’ arrived after the follow-up match had already kicked off on Field {{field}}",
+      "fortsetzenFolgespielKoOhneFeld": "‘Continue match’ arrived after the follow-up match {{number}} had already kicked off",
+      "fortsetzenFolgespielKoOhneAngaben": "‘Continue match’ arrived after the follow-up match had already kicked off",
+      "fortsetzenNachKorrektur": "‘Continue match’ arrived after the tournament director had corrected the result"
     },
     "aufklappen": "Show entries",
     "zuklappen": "Hide entries",
@@ -1865,7 +1877,8 @@
       "tieOpen": "Tie for place {{places}}: decision needed",
       "tieOpenDetail": "{{names}} are level. The group is not closed yet.",
       "noticeOpen": "Follow-up notice is open",
-      "noticeOpenDetail": "A correction changes who plays in game {{number}}. Check the notice.",
+      "noticeOpenDetail": "A correction changes who plays {{im}}. Check the notice.",
+      "noticeOpenTeams": "{{neu}} instead of {{aktuell}} {{im}}. Check the notice.",
       "noticeOpenDetailPlain": "A correction changes who plays in a follow-up game. Check the notice.",
       "clarificationOpen": "A clarification is open",
       "clarificationOpenDetail": "An action by the tournament director ran into a conflict. Check it in the table.",
@@ -2131,6 +2144,82 @@
       "fieldLabel": "Field",
       "save": "Apply",
       "cancel": "Cancel"
+    }
+  },
+  "tableSort": {
+    "reset": "By ranking",
+    "optionReversed": "{{label}} (reversed)",
+    "pickerLabel": "Sort by …",
+    "gegentore": "Goals against",
+    "sortedBestFirst": "{{label}}, sorted most first",
+    "sortedFewestFirst": "{{label}}, sorted fewest first",
+    "sortedAtoZ": "{{label}}, sorted A to Z",
+    "sortedZtoA": "{{label}}, sorted Z to A"
+  },
+  "folgenhinweis": {
+    "leer": "There are no open follow-up notices.",
+    "seite": {
+      "A": "Home side",
+      "B": "Away side"
+    },
+    "spielUnbekannt": "Follow-up game",
+    "teamUnbekannt": "(team unknown)",
+    "im": "in the {{spiel}}",
+    "imOhneArtikel": "in {{spiel}}",
+    "zumSpiel": "Go to {{spiel}}",
+    "zumSpielAria": "Go to {{spiel}}, {{seite}}",
+    "belassen": "Keep as is",
+    "verstanden": "Understood",
+    "erledigt": "Done ({{count}})",
+    "offline": "Marking as done only works with a connection.",
+    "standVom": "Status from this device {{zeit}}",
+    "fehler": "That did not work. Please try again.",
+    "satz": {
+      "neutral": "A correction changes who plays in a follow-up game.",
+      "startedNeu": {
+        "laeuft": "After the correction, {{neu}} would play; {{im}} it is {{aktuell}}. The game is already running and would have to be rescheduled.",
+        "beendet": "After the correction, {{neu}} would play; {{im}} it is {{aktuell}}. The game has already been played and would have to be rescheduled."
+      },
+      "startedKein": {
+        "laeuft": "“{{herkunft}}” no longer has a team; {{im}} it is {{aktuell}}. The game is already running.",
+        "beendet": "“{{herkunft}}” no longer has a team; {{im}} it is {{aktuell}}. The game has already been played."
+      },
+      "handNeu": "Set by hand to {{aktuell}}. After the correction, {{neu}} would play.",
+      "handKein": "Set by hand to {{aktuell}}. “{{herkunft}}” no longer has a team.",
+      "offen": "The place is open again (“{{herkunft}}”), previously {{aktuell}}."
+    }
+  },
+  "offenePunkte": {
+    "titel": "Open items",
+    "knopf": "Open items",
+    "schliessen": "Close",
+    "knopfAria_one": "Open items: {{count}}",
+    "knopfAria_other": "Open items: {{count}}",
+    "knopfAriaKeine": "Open items: none",
+    "sperre": {
+      "gesperrt": "Finishing the tournament is blocked",
+      "solange_one": "while one item is open.",
+      "solange_other": "while items are open.",
+      "nichtsOffen": "Nothing open.",
+      "frei": "Nothing here holds up finishing."
+    },
+    "sprung": {
+      "aria": "Jump to a section",
+      "klaeren": "{{count}} to clarify",
+      "folgen_one": "{{count}} follow-up",
+      "folgen_other": "{{count}} follow-ups"
+    },
+    "klaeren": {
+      "titel": "Entries to clarify",
+      "titelMitZahl": "Entries to clarify ({{count}})",
+      "anleitung": "You accept or discard. A case can have several entries.",
+    "neueHinweise_one": "{{count}} new notice is in the list below.",
+    "neueHinweise_other": "{{count}} new notices are in the list below."
+    },
+    "folgen": {
+      "titel": "Follow-ups of corrections",
+      "titelMitZahl": "Follow-ups of corrections ({{count}})",
+      "anleitung": "A correction has touched later games. You leave it as it is, or reschedule the game."
     }
   }
 }

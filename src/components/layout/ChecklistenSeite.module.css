@@ -1,0 +1,29 @@
+/* Aufbau von „Was fehlt noch“ (@VS-020): am Handy eine Spalte (Hinweis, Zahl, Liste, Gerät), ab Laptop links die Liste und rechts Zahl und Gerät. */
+.seite {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  gap: var(--spacing-md);
+  width: 100%;
+  max-width: var(--sizing-content-max);
+  margin: 0 auto;
+  /* unten Platz, damit das Offline-Band der App die letzte Zeile nicht verdeckt */
+  padding: var(--spacing-md) var(--spacing-md) calc(var(--spacing-xxl) * 2);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "hinweis" "summe" "liste" "geraet";
+}
+
+.hinweis { grid-area: hinweis; }
+.summe { grid-area: summe; }
+.liste { grid-area: liste; min-width: 0; }
+.geraet { grid-area: geraet; }
+
+@media (min-width: 1024px) {
+  .seite {
+    padding: var(--spacing-lg) var(--spacing-lg) calc(var(--spacing-xxl) * 2);
+    gap: var(--spacing-md) var(--spacing-lg);
+    grid-template-columns: minmax(0, 1fr) var(--sizing-sidebar-width);
+    grid-template-rows: auto auto auto 1fr;
+    grid-template-areas: "hinweis hinweis" "liste summe" "liste geraet" "liste .";
+  }
+}

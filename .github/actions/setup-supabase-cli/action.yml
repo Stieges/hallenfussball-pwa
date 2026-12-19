@@ -1,12 +1,16 @@
 name: Supabase CLI bereitstellen
 description: >-
-  Stellt die Supabase CLI in fester Version bereit (Cache, dann supabase/setup-cli,
-  sonst npm) und prüft die Version.
+  Stellt die Supabase CLI in fester Version bereit (Cache, dann supabase/setup-cli
+  (npm, sonst GitHub-Release), sonst eigener npm-Ausweichweg) und prüft die Version.
 
 # Warum: Am 08.11.2026 lieferte der GitHub-Release-Download der CLI (supabase/setup-cli@v1,
 # Datei supabase_linux_amd64.tar.gz) ab ca. 08:56 UTC nur noch HTTP 504, andere GitHub-
 # Releases gingen. Damit waren main und jeder PR rot. Die Binärdateien liegen auch als
 # npm-Paket vor (@supabase/cli-linux-x64) -- anderer Bezugsweg, gleiche Version.
+# Seit setup-cli@v3 kommt die CLI zuerst über npm; der GitHub-Release ist dort nur noch der
+# Ausweichweg. Der eigene npm-Ausweichweg unten fängt Fehler von setup-cli selbst ab (z. B. den
+# Bun-Download von GitHub-Releases oder dessen Abhängigkeiten). Bei einem Ausfall der npm-
+# Registry helfen beide nicht.
 # Die Version steht nur hier; die Workflows rufen die Action ohne Eingabe auf.
 
 inputs:
@@ -22,24 +26,24 @@ runs:
       uses: actions/cache@v6
       with:
         path: ${{ runner.temp }}/supabase-cli-bin
-        key: supabase-cli-${{ runner.os }}-${{ runner.arch }}-${{ inputs.version }}
+        key: supabase-cli-npm-${{ runner.os }}-${{ runner.arch }}-${{ inputs.version }}
 
     - name: Cache-Treffer in den PATH aufnehmen
       if: steps.cache.outputs.cache-hit == 'true'
       shell: bash
       run: echo "${RUNNER_TEMP}/supabase-cli-bin" >> "$GITHUB_PATH"
 
-    - name: Supabase CLI über setup-cli (GitHub-Release)
+    - name: Supabase CLI über setup-cli (npm, sonst Release)
       id: setup
       if: steps.cache.outputs.cache-hit != 'true'
-      uses: supabase/setup-cli@v1
+      uses: supabase/setup-cli@v3
       continue-on-error: true
       with:
         version: ${{ inputs.version }}
 
-    # Nur bei Fehlschlag des Release-Downloads. Die Pakete enthalten wie der Release-
+    # Nur bei Fehlschlag von setup-cli. Die Pakete enthalten wie der Release-
     # Tarball beide Dateien (supabase und supabase-go); sie müssen im selben Ordner bleiben.
-    - name: Supabase CLI über npm (Ausweichweg bei Release-Download-Fehler)
+    - name: Supabase CLI über npm (Ausweichweg bei setup-cli-Fehler)
       id: npm
       if: steps.cache.outputs.cache-hit != 'true' && steps.setup.outcome != 'success'
       shell: bash
@@ -51,15 +55,15 @@ runs:
         case "${RUNNER_OS}-${RUNNER_ARCH}" in
           Linux-X64) pkg="cli-linux-x64" ;;
           Linux-ARM64) pkg="cli-linux-arm64" ;;
-          *) echo "::error::Weder GitHub-Release noch npm liefern die Supabase CLI ${CLI_VERSION}: kein npm-Ausweichweg für ${RUNNER_OS}-${RUNNER_ARCH} vorgesehen."; exit 1 ;;
+          *) echo "::error::Weder setup-cli noch npm liefern die Supabase CLI ${CLI_VERSION}: kein npm-Ausweichweg für ${RUNNER_OS}-${RUNNER_ARCH} vorgesehen."; exit 1 ;;
         esac
-        echo "::warning::supabase/setup-cli ist gescheitert (GitHub-Release-Download). Ausweichweg: npm @supabase/${pkg}@${CLI_VERSION}."
+        echo "::warning::supabase/setup-cli ist gescheitert. Ausweichweg: npm @supabase/${pkg}@${CLI_VERSION}."
         prefix="${RUNNER_TEMP}/supabase-cli-npm"
         mkdir -p "$prefix"
         bin_dir="${prefix}/node_modules/@supabase/${pkg}/bin"
         if ! npm install --no-save --no-audit --no-fund --ignore-scripts --prefix "$prefix" "@supabase/${pkg}@${CLI_VERSION}" \
           || [ ! -x "${bin_dir}/supabase" ]; then
-          echo "::error::Weder GitHub-Release noch npm liefern die Supabase CLI ${CLI_VERSION} (npm-Paket @supabase/${pkg} nicht installierbar oder ${bin_dir}/supabase fehlt)."
+          echo "::error::Weder setup-cli noch npm liefern die Supabase CLI ${CLI_VERSION} (npm-Paket @supabase/${pkg} nicht installierbar oder ${bin_dir}/supabase fehlt)."
           exit 1
         fi
         echo "${bin_dir}" >> "$GITHUB_PATH"
@@ -69,7 +73,8 @@ runs:
       env:
         CLI_VERSION: ${{ inputs.version }}
         CACHE_HIT: ${{ steps.cache.outputs.cache-hit }}
-        CACHE_KEY: supabase-cli-${{ runner.os }}-${{ runner.arch }}-${{ inputs.version }}
+        # Muss zu `key` im Schritt `cache` passen (actions/cache liefert den Schlüssel nicht als Ausgabe).
+        CACHE_KEY: supabase-cli-npm-${{ runner.os }}-${{ runner.arch }}-${{ inputs.version }}
       run: |
         set -euo pipefail
         # Erste Zeile der Standardausgabe vergleichen; Hinweise der CLI (Update-Empfehlung) stehen danach.
@@ -83,6 +88,8 @@ runs:
           exit 1
         fi
 
+    # Nur Beschleunigung: Die CLI ist zu diesem Zeitpunkt schon geprüft, deshalb bricht dieser
+    # Schritt bei unerwarteter Lage nie ab, sondern befüllt den Cache nicht (Warnung).
     # Nach der Prüfung, damit nur eine Datei der richtigen Version im Cache landet
     # (gespeichert wird beim Job-Ende, nur bei Cache-Fehltreffer).
     - name: CLI-Dateien für den Cache ablegen
@@ -91,6 +98,27 @@ runs:
       run: |
         set -euo pipefail
         src="$(dirname "$(command -v supabase)")"
+        # setup-cli@v3 legt über npm nur eine JS-Verknüpfung (node_modules/.bin/supabase ->
+        # supabase/dist/supabase.js) in den PATH. Die echte Binärdatei liegt im Plattformpaket
+        # (node_modules/@supabase/cli-<plattform>/bin); nur sie darf in den Cache.
+        real="$(readlink -f "$(command -v supabase)")"
+        case "$real" in
+          *.js)
+            case "${RUNNER_OS}-${RUNNER_ARCH}" in
+              Linux-X64) pkg="cli-linux-x64" ;;
+              Linux-ARM64) pkg="cli-linux-arm64" ;;
+              *) echo "::warning::Kein Cache der CLI-Binärdatei für ${RUNNER_OS}-${RUNNER_ARCH} vorgesehen. Cache wird nicht befüllt."; exit 0 ;;
+            esac
+            src="$(cd "$(dirname "$real")/../../@supabase/${pkg}/bin" 2>/dev/null && pwd)" || {
+              echo "::warning::Plattformpaket @supabase/${pkg} nicht neben ${real} gefunden. Cache wird nicht befüllt."
+              exit 0
+            }
+            ;;
+        esac
+        if [ ! -x "$src/supabase" ] || [ -d "$src/supabase" ] || head -c 2 "$src/supabase" | grep -q '^#!'; then
+          echo "::warning::Unter ${src} liegt keine echte supabase-Binärdatei (Verknüpfung statt Programm?). Cache wird nicht befüllt."
+          exit 0
+        fi
         mkdir -p "${RUNNER_TEMP}/supabase-cli-bin"
         cp "$src/supabase" "${RUNNER_TEMP}/supabase-cli-bin/"
         if [ -f "$src/supabase-go" ]; then cp "$src/supabase-go" "${RUNNER_TEMP}/supabase-cli-bin/"; fi

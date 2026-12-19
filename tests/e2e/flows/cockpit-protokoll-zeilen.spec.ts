@@ -76,7 +76,7 @@ for (const [fall, namen] of [['normal', NAMEN], ['name50', [NAME_50, ...NAMEN.sl
       const ueberlauf = await zeile.evaluate((el) =>
         [el, ...Array.from(el.querySelectorAll('*'))].filter((k) => k.scrollWidth > k.clientWidth + 1).map((k) => k.tagName + ':' + (k.textContent ?? '').slice(0, 20)));
       expect(ueberlauf, `${art}: nichts läuft waagerecht über`).toEqual([]);
-      zeitLinks.push((await zeile.getByText(/^\d{2}:\d{2}$/).boundingBox())!.x);
+      zeitLinks.push((await zeile.getByText(/^\d+'$/).boundingBox())!.x); // @AE-021: die Zeit der Zeile ist die Spielminute („3'“)
       // Zeilen des Textes (ohne Taste): kein Wort eines Teamnamens auf zwei Zeilen, die Nummer nie allein (VISUAL-DESIGN § 2)
       const zeilenDesTextes = await zeile.evaluate((el) => {
         const jeZeile = new Map<number, string>();

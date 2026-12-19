@@ -110,7 +110,7 @@ export const MatchScoreCell: React.FC<MatchScoreCellProps> = ({
         />
         {draft.invalid && <ScoreDraftHint id={draft.hintId} testId={`match-score-hint-${matchId}`} />}
         {changedHint(true)}
-        <ScoreSaveButton testId={`match-score-save-${matchId}`} disabled={!draft.canSave} ending={isRunning} onSave={draft.save} />
+        <ScoreSaveButton testId={`match-score-save-${matchId}`} disabled={!draft.canSave} ending={isRunning} incomplete={!draft.complete} onSave={draft.save} />
       </div>
     );
   }

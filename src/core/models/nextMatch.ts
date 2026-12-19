@@ -24,7 +24,8 @@ export function nextCandidateOf(m: NextSource): NextCandidate {
 
 const nullsLast = (value: number | undefined): number => value ?? Number.POSITIVE_INFINITY;
 
-function compare(a: NextCandidate, b: NextCandidate): number {
+/** Die EINE Spielreihenfolge (Uhrzeit, Runde, Slot, Spielnummer, Kennung); auch für Frist-Regeln, die das Folgespiel eines Felds brauchen. */
+export function playOrderCompare(a: NextCandidate, b: NextCandidate): number {
   return (
     nullsLast(a.scheduledTime?.getTime()) - nullsLast(b.scheduledTime?.getTime())
     || nullsLast(a.round) - nullsLast(b.round)
@@ -43,7 +44,7 @@ const istOffen = (match: NextCandidate): boolean => match.matchStatus !== 'finis
  * `field` fehlt = alle Felder.
  */
 export function openMatchesInPlayOrder<T extends NextCandidate>(matches: readonly T[], field?: number): T[] {
-  return matches.filter((match) => (field === undefined || match.field === field) && istOffen(match)).sort(compare);
+  return matches.filter((match) => (field === undefined || match.field === field) && istOffen(match)).sort(playOrderCompare);
 }
 
 /** Das nächste offene Spiel des Felds, auch mit noch offener Paarung (`ausser`: das gerade gezeigte Spiel, dessen Stand noch nachzieht). */

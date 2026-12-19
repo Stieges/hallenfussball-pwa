@@ -3,15 +3,19 @@
  * (`finish_preflight`/`finish_tournament`) und der Klärungsliste entsteht je Punkt EIN Eintrag mit Titel, Zusatzzeile und
  * Sprungziel. Rein bis auf das übergebene `t`; die Texte stehen in `tournament:finish.item.*`.
  *
- * Sprungziele (Plan R3-4, Mockup Zustand A): Spiel → Cockpit mit dem Spiel; Gruppe, Gleichstand, Folgen-Hinweis und
- * Klärung der Gruppe → Tabelle (dort stehen Abschluss, Entscheidung und Hinweise); Klärungsliste → Spielplan mit geöffneter Liste.
+ * Sprungziele (Plan R3-4, Mockup Zustand A): Spiel → Cockpit mit dem Spiel; Gruppe, Gleichstand und
+ * Klärung der Gruppe → Tabelle (dort stehen Abschluss, Entscheidung und Hinweise); Klärungsliste → Spielplan mit geöffneter Ansicht „Offene Punkte“ (Abschnitt „Einträge klären“, `?offen=1&abschnitt=klaeren`);
+ * Folgen-Hinweis (Zeile mit den Teams aus `bracket_notices`, @LZ-029) → Spielplan mit geöffneter Ansicht „Offene Punkte“, Abschnitt Folgen, zum Hinweis (`?offen=1&abschnitt=folgen&hinweis=<id>`, @TM-077, @TM-110).
  */
 import type { Tournament } from '../../../types/tournament';
+import type { FolgenHinweis } from '../../../core/repositories/bracketNoticesCloud';
 import type { FinishItem, ReviewOpenItem } from '../../../core/repositories/lifecycleRpc';
 import { slotLabel, teamDisplayName } from '../../../core/view/originText';
 import { getGroupDisplayName } from '../../../utils/displayNames';
 import { formatClock } from './finishFormat';
 import { OVERALL_GROUP } from '../../../core/models/standingsGroups';
+import { abschlussTeamsSatz, folgenImSpiel } from '../../folgenhinweise/model/hinweisText';
+import { offenePunkteSuche } from '../../offene-punkte/offenePunkteRoute';
 
 export type FinishT = (key: string, options?: Record<string, unknown>) => string;
 
@@ -37,11 +41,13 @@ export function finishItemTarget(item: FinishItem, tournamentId: string): string
     case 'match_undecided':
       return `${base}/live?matchId=${encodeURIComponent(item.matchId)}`;
     case 'review_open':
-      return `${base}/schedule?klaerung=1`;
+      return `${base}/schedule?${offenePunkteSuche({ abschnitt: 'klaeren' })}`;
+    case 'notice_open':
+      // B2b (@TM-077): in die Ansicht „Offene Punkte“, Abschnitt Folgen, zum betroffenen Hinweis (vorher /standings ohne Hinweis)
+      return `${base}/schedule?${offenePunkteSuche({ abschnitt: 'folgen', hinweis: item.noticeId })}`;
     case 'group_open':
     case 'group_stale':
     case 'tie_open':
-    case 'notice_open':
     case 'clarification_open':
     case 'unknown':
       return `${base}/standings`;
@@ -81,7 +87,7 @@ function matchName(item: { matchNumber?: number; finalType?: string }, t: Finish
   return item.matchNumber === undefined ? t('tournament:finish.item.matchUnknown') : t('tournament:finish.item.match', { number: item.matchNumber });
 }
 
-function serverItemView(item: Exclude<FinishItem, ReviewOpenItem>, tournament: TournamentForItems, t: FinishT, language: string): Omit<FinishItemView, 'id' | 'target'> {
+function serverItemView(item: Exclude<FinishItem, ReviewOpenItem>, tournament: TournamentForItems, t: FinishT, language: string, hinweise: readonly FolgenHinweis[]): Omit<FinishItemView, 'id' | 'target'> {
   switch (item.kind) {
     case 'match_running':
     case 'match_undecided': {
@@ -111,9 +117,12 @@ function serverItemView(item: Exclude<FinishItem, ReviewOpenItem>, tournament: T
     }
     case 'notice_open': {
       const match = tournament.matches.find((candidate) => candidate.id === item.matchId);
+      const hinweis = hinweise.find((candidate) => candidate.id === item.noticeId);
+      const teams = hinweis === undefined ? null : abschlussTeamsSatz(hinweis, tournament, t);
       return {
         title: t('tournament:finish.item.noticeOpen'),
-        detail: match?.matchNumber === undefined ? t('tournament:finish.item.noticeOpenDetailPlain') : t('tournament:finish.item.noticeOpenDetail', { number: match.matchNumber }),
+        // @LZ-029: mit den Teams („DJK Berg statt FC Nord im Finale“), solange sie bekannt sind; sonst das Spiel, sonst neutral
+        detail: teams ?? (match === undefined ? t('tournament:finish.item.noticeOpenDetailPlain') : t('tournament:finish.item.noticeOpenDetail', { im: folgenImSpiel(match, t) })),
       };
     }
     case 'clarification_open':
@@ -124,7 +133,7 @@ function serverItemView(item: Exclude<FinishItem, ReviewOpenItem>, tournament: T
 }
 
 /** Der Eintrag zu einem offenen Punkt. */
-export function describeFinishItem(item: FinishItem, tournament: TournamentForItems, t: FinishT, index: number, language = 'de'): FinishItemView {
+export function describeFinishItem(item: FinishItem, tournament: TournamentForItems, t: FinishT, index: number, language = 'de', hinweise: readonly FolgenHinweis[] = []): FinishItemView {
   const target = finishItemTarget(item, tournament.id);
   if (item.kind === 'review_open') {
     const number = item.matchNumber;
@@ -135,5 +144,5 @@ export function describeFinishItem(item: FinishItem, tournament: TournamentForIt
       target,
     };
   }
-  return { id: `${item.kind}:${index}`, ...serverItemView(item, tournament, t, language), target };
+  return { id: `${item.kind}:${index}`, ...serverItemView(item, tournament, t, language, hinweise), target };
 }

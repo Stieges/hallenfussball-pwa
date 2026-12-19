@@ -1,10 +1,8 @@
 /**
- * Rendert den Spielplan-Export über die echte Fassade und liefert den Mitschnitt (B-28a0, Spur C).
- *
- * Voraussetzung in der Testdatei: `vi.mock('jspdf', …)` mit `capturingJsPdf` aus `./pdfCapture`.
- * Ohne diese Umhüllung liefert `renderSchedulePdf` einen Fehler statt eines leeren Ergebnisses.
+ * Rendert den Spielplan-Export mit dem echten Aufbau (`buildSchedulePdf`) und liefert Dateiname, Maße und Text aus dem
+ * fertigen PDF (pdfjs). Es braucht keinen Mock einer PDF-Bibliothek und speichert nichts (Plan PDFKit-Umstieg, Task 2, @DR-064).
  */
-import { exportScheduleToPDF, type PDFExportOptions } from '../../pdfExporter';
+import { buildSchedulePdf, type PDFExportOptions } from '../schedulePdf';
 import type { GeneratedSchedule } from '../../../core/generators';
 import type { Standing } from '../../../types/tournament';
 import type { PdfLocale, PdfTranslator } from '../translations';
@@ -16,7 +14,7 @@ import deSport from '../../../i18n/locales/de/sport.json';
 import enSport from '../../../i18n/locales/en/sport.json';
 import type { Tournament } from '../../../types/tournament';
 import { hallencupTournament } from './pdfFixture';
-import { lastCapture, resetCapture, type CapturedDoc } from './pdfCapture';
+import { extractPdfText, type CapturedDoc } from './pdfjsText';
 
 /** Optionen für Testaufrufe: ohne Turnier wird das „Hallencup Nord“ der Fixture genommen (Pflicht im Export). */
 export type TestPdfOptions = Omit<PDFExportOptions, 'tournament'> & { tournament?: Tournament };
@@ -78,7 +76,7 @@ export function translatorFor(locale: PdfLocale): PdfTranslator {
   return resourceTranslator(locale, RESOURCES[locale]);
 }
 
-/** Rendert den Export und gibt Dateiname, Seitenmaße und Text je Seite zurück. Vorgabe: Deutsch. */
+/** Rendert den Export und gibt Dateiname, Seitenmaße und Text je Seite zurück (Leerstücke weg). Vorgabe: Deutsch. */
 export async function renderSchedulePdf(
   schedule: GeneratedSchedule,
   standings: Standing[] | undefined,
@@ -86,13 +84,9 @@ export async function renderSchedulePdf(
 ): Promise<RenderedPdf> {
   const locale = options.locale ?? 'de';
   const withTexts: PDFExportOptions = { locale, translate: translatorFor(locale), tournament: hallencupTournament(), ...options };
-  resetCapture();
-  await exportScheduleToPDF(schedule, standings, withTexts);
-  const rendered = lastCapture();
-  if (!rendered) {
-    throw new Error('exportScheduleToPDF hat kein doc.save aufgerufen – vi.mock(jspdf) fehlt?');
-  }
-  return rendered;
+  const { doc, filename } = await buildSchedulePdf({ schedule, standings, options: withTexts });
+  const pdf = await extractPdfText(new Uint8Array(doc.output('arraybuffer')), filename);
+  return { ...pdf, pages: pdf.pages.map(page => page.filter(t => t.trim() !== '')) };
 }
 
 /** Alle Textstücke über alle Seiten in Zeichenreihenfolge. */

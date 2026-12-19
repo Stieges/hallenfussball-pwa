@@ -32,7 +32,11 @@ export interface ThumbBarAreaProps {
   fieldName: string;
   steuerung?: LiveCockpitLeisteProps['steuerung'];
   controls: CockpitControls;
-  /** „Weiter“ nach dem Abpfiff: das nächste Spiel des Felds (@SL-162). */
+  /** Restfrist von „Spiel fortsetzen“ in ganzen Sekunden (@SL-265: „noch 25 s“ neben der Taste); eine Zeit mit der Zeile über dem nächsten Spiel. */
+  fortsetzenRestS?: number;
+  /** Spielnummer des schon angepfiffenen K.-o.-Folgespiels (@SL-266): nach dem Abpfiff der Hinweis auf die Folgen einer Korrektur, für die Leitung und für Helfer. */
+  koFolgespielNummer?: number;
+  /** „Nächstes Spiel“ nach dem Abpfiff: das nächste Spiel des Felds (@SL-162, @SL-272). */
   onWeiterNaechstes: () => void;
   /** „Korrigieren“ nach dem Abpfiff (@SL-159): öffnet die Korrektur mit Grund; ohne Handler keine Taste. */
   onKorrigieren?: () => void;
@@ -69,7 +73,7 @@ export function ThumbBarArea(p: ThumbBarAreaProps): ReactElement | null {
       <div style={klebtUnten} data-leibchen-leiste="">
         {p.karte}
         <NurLesenLeiste
-          fieldName={p.fieldName} steuerung={p.steuerung} abgeschlossen={p.abgeschlossen} mitEreignissen={modell.aktionen.includes('ereignisse')}
+          fieldName={p.fieldName} steuerung={p.steuerung} abgeschlossen={p.abgeschlossen} mitEreignissen={modell.aktionen.includes('ereignisse')} beendetHinweis={modell.hinweis === 'beendetHelfer'} koFolgespielNummer={p.koFolgespielNummer}
           onEreignisse={controls.onEventLog} onMehr={controls.onMore}
         />
       </div>
@@ -88,7 +92,7 @@ export function ThumbBarArea(p: ThumbBarAreaProps): ReactElement | null {
       case 'wiederanpfiff': return aktion(t('leiste.wiederanpfiff'), 'match-wiederanpfiff-button', 'haupt', controls.onPauseResume, <MatchIcons.Play />);
       case 'anpfiffVerlaengerung': return aktion(t('leiste.anpfiffVerlaengerung'), 'match-anpfiff-verlaengerung-button', 'haupt', controls.onPauseResume, <MatchIcons.Play />);
       case 'entscheidung': return aktion(t('leiste.entscheidung'), 'match-tiebreak-button', 'haupt', () => { setEntscheidungOffen(true); }, <MatchIcons.Flag />, { disabled: !p.onChooseTiebreak });
-      case 'weiterNaechstes': return aktion(t('leiste.weiterNaechstes'), 'match-next-button', 'haupt', p.onWeiterNaechstes, <MatchIcons.Play />);
+      case 'weiterNaechstes': return aktion(t('leiste.weiterNaechstes'), 'match-next-button', 'haupt', p.onWeiterNaechstes, <MatchIcons.Play />, { zweizeilig: layout === 'daumen' });
       case 'rueckgaengig': {
         // Der Platz bleibt immer stehen (die Leiste springt nicht); ohne Ziel oder Engine-Weg ist der Knopf gesperrt (@FU-071)
         const taste = tastenAn ? { text: istApple(plattformName()) ? t('leiste.tasteRueckgaengigCmd') : t('leiste.tasteRueckgaengigStrg'), aria: 'Control+Z Meta+Z' } : undefined;
@@ -113,15 +117,22 @@ export function ThumbBarArea(p: ThumbBarAreaProps): ReactElement | null {
       }
       case 'fortsetzen': {
         const onFortsetzen = controls.onFortsetzen;
-        return onFortsetzen ? aktion(t('leiste.fortsetzen'), 'match-continue-button', 'neben', onFortsetzen, <MatchIcons.Stopwatch />) : null;
+        return onFortsetzen ? aktion(t('leiste.fortsetzen'), 'match-continue-button', 'neben', onFortsetzen, <MatchIcons.Stopwatch />, {
+          zusatz: p.fortsetzenRestS === undefined ? undefined : t('leiste.fortsetzenRest', { sekunden: p.fortsetzenRestS }),
+        }) : null;
       }
     }
   };
   const slots = modell.aktionen.map(slotFuer).filter((s): s is ThumbBarSlot => s !== null);
   // Nach dem Abpfiff steht der Hinweis „Korrektur über die Turnierleitung“ nur für Helfer (@HE-043); der Hinweis „Korrektur folgt“ für die
   // Turnierleitung entfällt, sie hat „Korrigieren“ (@SL-159). Die Leiste hat dort kein Rückgängig, ein Grund dafür wäre ohne Platz.
-  const hinweis = modell.hinweis === 'beendetHelfer'
-    ? { text: t('leiste.beendet'), testId: 'bar-finished' }
+  // PR-7: „wird zurückgenommen …“ steht sofort, solange „Rückgängig“ auf das Speichern wartet (@SL-260)
+  const hinweis = controls.undoPending
+    ? { text: t('leiste.rueckgaengigWartet'), testId: 'match-undo-pending' }
+    : modell.hinweis === 'beendetHelfer'
+    ? { text: p.koFolgespielNummer === undefined ? t('leiste.beendet') : t('leiste.beendetFolgespiel', { nummer: p.koFolgespielNummer }), testId: 'bar-finished' }
+    : istLeitung && phase.zustand === 'abgepfiffen' && p.koFolgespielNummer !== undefined
+    ? { text: t('leiste.folgespielHinweis', { nummer: p.koFolgespielNummer }), testId: 'match-ko-folgespiel-hinweis' }
     : controls.undoHint && phase.zustand !== 'abgepfiffen' ? { text: controls.undoHint, testId: 'match-undo-hint' } : undefined;
 
   return (

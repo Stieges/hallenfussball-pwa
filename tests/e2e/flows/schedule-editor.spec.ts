@@ -184,7 +184,7 @@ async function navigateToSpielplan(page: Page, tournamentTitle: string = 'Editor
     const spielplanTab = page.locator('nav a, nav button, [role="tablist"] button, [role="tab"]')
       .filter({ hasText: /^Spielplan$/ })
       .first();
-    if (await spielplanTab.isVisible({ timeout: 2000 }).catch(() => false)) {
+    if (await spielplanTab.isVisible().catch(() => false)) {
       await spielplanTab.click();
     }
   }

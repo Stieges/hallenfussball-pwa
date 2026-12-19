@@ -58,10 +58,13 @@ import { useLeibchenBereich } from './hooks/useLeibchenBereich';
 import { useCockpitTon } from './hooks/useCockpitTon';
 import { useCockpitUebergabe } from './hooks/useCockpitUebergabe';
 import { CockpitKopfStreifen } from './areas/CockpitKopfStreifen';
+import { HaengendesSpielZeile } from './areas/HaengendesSpielZeile';
+import { strafstossFlaecheFuer } from './areas/strafstossFlaecheFuer';
+import { FortsetzenZeileArea } from './areas/FortsetzenZeileArea';
 const NO_SPERREN: readonly SperrHinweis[] = [];
 const NO_TEAMS = { home: { id: '', name: '' }, away: { id: '', name: '' } };
 export const LiveCockpit: React.FC<LiveCockpitProps> = (props) => {
-  const { fieldName, tournamentName, tournamentId, cockpitSettings: cockpitSettingsProp, kannSteuern, istLeitung = false, currentMatch, upcomingMatches, leer = null } = props;
+  const { fieldName, showField = true, tournamentName, tournamentId, cockpitSettings: cockpitSettingsProp, kannSteuern, istLeitung = false, currentMatch, upcomingMatches, leer = null } = props;
   const { t } = useTranslation('cockpit');
 
   // Ausgang, Übergabe bei entzogenem Recht, verworfene Klärungseinträge (W1, B-50)
@@ -71,6 +74,7 @@ export const LiveCockpit: React.FC<LiveCockpitProps> = (props) => {
   // Ton an/aus und Lautstärke gelten je Gerät (@HT-009); die Tonwahl bleibt Sache des Turniers, ohne Tonwahl kein Ton
   const geraetTon = useCockpitTon();
   const tonAn = geraetTon.an && cockpitSettings.soundId !== null;
+  const vibrationAn = cockpitSettings.hapticEnabled && geraetTon.vibration; // Vorbelegung des Turniers UND Gerät (@W2A-038)
   const sound = useMatchSound(cockpitSettings.soundId, geraetTon.lautstaerke, tonAn, tournamentId);
   const { isMobile, isTablet, width } = useBreakpoint();
   const layout = width >= breakpointValues.desktop ? 'breit' : 'daumen';
@@ -128,7 +132,7 @@ export const LiveCockpit: React.FC<LiveCockpitProps> = (props) => {
     turnier: props.leibchenTurnier, matchId: currentMatch?.id, zustand: phase.zustand, melde: notices.melde, kannSteuern, onUebernehmen: props.steuerung?.onUebernehmen,
   });
   const cmd = useCockpitCommands({
-    props, settings: cockpitSettings, tonAn, sound, flows, sides, melde: notices.melde, engineView, view,
+    props, settings: cockpitSettings, tonAn, vibrationAn, sound, flows, sides, melde: notices.melde, engineView, view,
   });
   // Tastenkürzel (@SL-153): nur am Laptop mit Steuerrecht und eingeschaltetem Schalter; `?` auch ohne Steuerrecht
   const [tastenAn] = useTastenkuerzelAn();
@@ -166,7 +170,7 @@ export const LiveCockpit: React.FC<LiveCockpitProps> = (props) => {
       eintraegeWarten={rejectedOutbox.pendingCount}
       tonHinweis={tonHinweis}
       wachhaltenHinweis={wachhaltenHinweis}
-      fieldName={fieldName}
+      fieldName={showField ? fieldName : undefined}
       tournamentName={tournamentName}
       leer={leer}
       mindestpause={props.mindestpause}
@@ -225,6 +229,10 @@ export const LiveCockpit: React.FC<LiveCockpitProps> = (props) => {
           karte={layout === 'breit' ? leibchen.karte : null}
           kopf={(
             <>
+              {/* @SL-264: das ältere, noch offene Spiel steht als Zeile über der Karte; sie sperrt nichts. @SL-269: nach „Nächstes Spiel“ bleibt „Spiel fortsetzen“ als Zeile */}
+              {!wahlVerdeckt && <HaengendesSpielZeile spiele={props.haengendeSpiele ?? []} onPruefen={(id) => { props.onPruefeHaengendes?.(id); }} rueckweg={props.rueckwegZumLaufenden} />}
+              {/* @SL-278: steht die Leibchen-Karte unter der Tafel (unter 1024 px), weicht die Zeile bei offener Karte; neben der Tafel (breit) bleibt sie stehen. Die Frist läuft weiter (Engine, nicht Anzeige) */}
+              {!wahlVerdeckt && (layout === 'breit' || !leibchen.karteOffen) && <FortsetzenZeileArea fortsetzbar={props.fortsetzbar} gezeigteId={match.id} tournamentId={tournamentId} melde={notices.melde} onFortgesetzt={props.onFortgesetzt} />}
               {tafel}
               <CockpitKopfStreifen
                 tournamentId={tournamentId} matchId={match.id} feldId={match.fieldId} zustand={phase.zustand} verdeckt={wahlVerdeckt} readOnly={readOnly} fremdGesteuert={Boolean(props.steuerung)}
@@ -237,7 +245,7 @@ export const LiveCockpit: React.FC<LiveCockpitProps> = (props) => {
           isMobile={isMobile}
           isDesktop={layout === 'breit'}
           zustand={phase.zustand}
-          strafstossForm={props.strafstossForm}
+          strafstossForm={props.strafstossForm ?? strafstossFlaecheFuer({ props, match, shootout: view?.shootout ?? null, kannSteuern, onUndo: cmd.controls.onUndo, tasten: tastenAktiv })} // @SL-103
           columns={spalten}
           zusammenfassung={zusammenfassung}
           sidebar={{ strafen, onEventEdit: cmd.onSidebarEventEdit }}
@@ -254,6 +262,8 @@ export const LiveCockpit: React.FC<LiveCockpitProps> = (props) => {
         controls={cmd.controls}
         tastenAn={tastenAktiv}
         karte={layout === 'breit' ? null : leibchen.karte}
+        koFolgespielNummer={props.koFolgespielNummer ?? undefined}
+        fortsetzenRestS={Math.ceil((view?.quittungRestMs ?? 0) / 1000)}
         onWeiterNaechstes={() => { props.onLoadNextMatch(match.fieldId); }}
         onKorrigieren={props.onKorrigieren ? () => { props.onKorrigieren?.(match.id); } : undefined}
         onChooseTiebreak={props.onChooseTiebreak ? (wahl) => { props.onChooseTiebreak?.(match.id, wahl); } : undefined}

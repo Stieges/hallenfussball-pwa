@@ -113,7 +113,7 @@ async function navigateToSpielplan(page: Page) {
       .first();
 
     // Try to click Spielplan tab if it exists and isn't already active
-    const tabExists = await spielplanTabActive.isVisible({ timeout: 2000 }).catch(() => false);
+    const tabExists = await spielplanTabActive.isVisible().catch(() => false);
     if (tabExists) {
       await spielplanTabActive.click();
     }
@@ -135,7 +135,7 @@ async function startMatchInCockpit(page: Page) {
 async function clickSpielplanTab(page: Page) {
   // Handy: untere Leiste (aria-label); Tablet/Desktop: Reiter bzw. Link „Spielplan“ in der Kopfzeile.
   const spielplanButton = page.locator('button[aria-label="Spielplan"]');
-  if (await spielplanButton.isVisible({ timeout: 3000 })) {
+  if (await spielplanButton.isVisible()) {
     await spielplanButton.click();
   } else {
     await page
@@ -901,7 +901,7 @@ test.describe('Spielplan 2.0 - Edge Cases', () => {
 
     // Click Spielplan tab using exact button match
     const spielplanButton = page.locator('button').filter({ hasText: /^Spielplan$/ }).first();
-    if (await spielplanButton.isVisible({ timeout: 3000 })) {
+    if (await spielplanButton.isVisible()) {
       await spielplanButton.click({ force: true });
     }
     await page.waitForTimeout(500);
@@ -936,7 +936,7 @@ test.describe('Spielplan 2.0 - Edge Cases', () => {
 
     // Click Spielplan tab using exact button match
     const spielplanButton = page.locator('button').filter({ hasText: /^Spielplan$/ }).first();
-    if (await spielplanButton.isVisible({ timeout: 3000 })) {
+    if (await spielplanButton.isVisible()) {
       await spielplanButton.click({ force: true });
     }
     await page.waitForTimeout(500);

@@ -15,8 +15,11 @@ export interface StandingTieContextValue {
   canDecide: boolean;
   online: boolean;
   service: StandingTieService;
-  /** Nach dem Speichern: Turnier frisch laden. */
-  onChanged: () => void;
+  /**
+   * Nach dem Speichern: Turnier frisch laden. Löst auf, sobald die Tabelle den neuen Stand rechnet (@ET-060): wer es abwartet,
+   * schließt seinen Dialog erst dann, damit dazwischen nie wieder „Gleichstand – Entscheidung nötig“ dasteht.
+   */
+  onChanged: () => Promise<void>;
   /** Sprung in die Turnierregeln (Einstellung „Diese Plätze müssen bei Gleichstand ausgespielt werden“). */
   openRules: () => void;
 }

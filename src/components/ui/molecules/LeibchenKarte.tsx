@@ -8,7 +8,7 @@
  * - `lesen`: ein Gerät ohne Steuerung sieht Karte bzw. Zeile ohne Tasten und das Angebot, das Feld zu übernehmen (@SL-202, @SL-213).
  * Die Wahl ändert nur den Vorschlag; erst „Bestätigen“ stellt die Anzeige um. Rein darstellend, der Aufrufer hält die Daten.
  */
-import { useRef, useState, type CSSProperties, type ReactElement } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cssVars, iconSizeValues } from '../../../design-tokens';
 import type { KitSide } from '../../../core/models/kit';
@@ -36,6 +36,8 @@ export interface LeibchenKarteProps {
   onKeine: () => void;
   /** Die Wahl von Team und Farbe ist auf- oder zugeklappt (am Handy weichen dann Tafel und Einträge). */
   onWahlOffen?: ((offen: boolean) => void) | undefined;
+  /** Die Karte selbst steht da (nicht die bestätigte Zeile, nicht der Knopf „Leibchen festlegen“): solange weicht im Cockpit die Zeile „Spiel fortsetzen“ (@SL-278). */
+  onKarteSteht?: ((steht: boolean) => void) | undefined;
   /** Nummer des Spiels, für das die Karte gilt (im Endstand das NÄCHSTE Spiel, @SL-215); fehlt sie, steht die Überschrift ohne Nummer. */
   spielNummer?: number | undefined;
   /** Die Karte steht im Endstand und gilt dem NÄCHSTEN Spiel („Leibchen für das nächste Spiel“, mit dem Grund, @SL-215). */
@@ -85,6 +87,16 @@ const vorschlagKnopf: CSSProperties = {
   ...klein, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: cssVars.spacing.sm, width: '100%', textAlign: 'left',
   fontWeight: cssVars.fontWeights.semibold, background: cssVars.colors.background,
 };
+
+/** Meldet, solange die Karte eingehängt ist, dass sie dasteht; beim Aushängen (Zeile, Knopf, Anpfiff, Spielwechsel) meldet sie das Gegenteil. */
+function KarteMelder({ onSteht }: { onSteht?: ((steht: boolean) => void) | undefined }): null {
+  // vor dem ersten Bild, sonst stünde die Zeile einen Takt lang da und die Köpfe sprängen
+  useLayoutEffect(() => {
+    onSteht?.(true);
+    return () => { onSteht?.(false); };
+  }, [onSteht]);
+  return null;
+}
 
 export function LeibchenKarte(p: LeibchenKarteProps): ReactElement | null {
   const { t } = useTranslation('cockpit');
@@ -149,6 +161,7 @@ export function LeibchenKarte(p: LeibchenKarteProps): ReactElement | null {
 
   return (
     <div style={karteFlaeche} data-leibchen-flaeche="" role="group" aria-label={t('leibchenKarte.gruppeAria')} data-testid={`${prefix}-karte`}>
+      <KarteMelder onSteht={p.onKarteSteht} />
       <p style={ueberschriftStil} data-testid={`${prefix}-ueberschrift`}>{t(`leibchenKarte.${p.naechstes === true ? 'ueberschriftNaechstes' : 'ueberschrift'}${p.spielNummer === undefined ? 'OhneNummer' : ''}`, { nummer: p.spielNummer })}</p>
       {p.naechstes === true && grund !== null && (
         <p style={{ margin: 0, fontWeight: cssVars.fontWeights.semibold }} data-testid={`${prefix}-grund`}><Icons.AlertTriangle size={iconSizeValues.sm} /> {grund}</p>

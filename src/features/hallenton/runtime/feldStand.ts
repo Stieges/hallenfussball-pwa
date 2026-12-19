@@ -15,6 +15,9 @@
  * - Ohne echtes Konto nicht verfügbar; nach Turnierende (abgeschlossen oder 55000) still aus. Solange die Konto-Prüfung
  *   aussteht (Start ohne Netz), gilt der lokale Spielplan: die Felder kennen dann ihr Spiel, haben aber keine Antwort und
  *   warnen „keine Verbindung“ (@HT-033 Zeilen 4, 11) – so ist der Lautsprecher nicht bereit und das Cockpit tönt (Regel 3).
+ * - Änderungssignal (@HT-003, @HT-007): `sofortAbfragen` merkt vor, dass die nächste Runde ohne Wartezeit abfragt (Signal des
+ *   Monitors, `displaySignal.ts`); gedrosselt auf 250 ms Abstand der Abfragen wie beim Monitor. Es ändert keinen Stand, nur den
+ *   Zeitpunkt der Abfrage; `bekanntSeit` und `letzteAntwortAt` ändert allein eine Antwort (Regel 2, @HT-044).
  * Lesen je Takt einmal in der Reihenfolge `aktualisieren` → `staende` (`staende` merkt `bekanntSeit` und das Halten);
  * `naechsterAbfrageTaktMs` liest nur den zuletzt gewählten Stand. Alle Zeiten sind Serverzeit (@HT-010).
  */
@@ -33,6 +36,8 @@ export const TAKT_RUHE_MS = 5000;
 export { HALTEN_NACH_WECHSEL_MS } from './feldStandSpiele';
 /** Ist der Spielplan sofort fällig, frühestens 1 s nach dem letzten Versuch erneut lesen (kein Nachfragen im 250-ms-Takt). */
 const SPIELPLAN_WIEDERHOLEN_MS = 1000;
+/** Kleinster Abstand zweier Sammelabfragen, wenn ein Signal sie auslöst (wie `MIN_FETCH_GAP_MS` des Monitors). */
+export const SIGNAL_MIN_ABSTAND_MS = 250;
 
 export type FeldStandVerfuegbarkeit = 'pruefe' | 'verfuegbar' | 'nichtVerfuegbar' | 'turnierBeendet';
 
@@ -56,6 +61,11 @@ export interface FeldStandQuelle {
   staende(): FeldStand[];
   /** Abstand der Sammelabfragen in ms (1000 oder 5000, ggf. kürzer nach Planer); liest nur, ändert nichts. */
   naechsterAbfrageTaktMs(planerTaktMs?: number | null): number;
+  /**
+   * Das Änderungssignal des Monitors kam: die nächste Runde fragt die Ereignisse ohne Wartezeit ab (höchstens alle 250 ms).
+   * Merkt nur vor; ändert keinen Stand und fragt selbst nichts ab (@HT-044).
+   */
+  sofortAbfragen(): void;
   letzteAntwortAt(): number | null;
   /** Ist der letzte Versuch am Netz (Konto, Spielplan, Sammelabfrage) gescheitert? (N-2, Warnung im Ruhezustand) */
   letzterVersuchGescheitert(): boolean;
@@ -87,6 +97,7 @@ export function erzeugeFeldStand(deps: FeldStandDeps): FeldStandQuelle {
   let laeuft: Promise<void> | null = null;
   let kontoVersuchAt: number | null = null;
   let gescheitert = false;
+  let sofort = false;
   let letzteWahl = new Map<FeldKennung, PlanSpiel>();
   const serverSpiele = new Map<string, ServerSpiel>();
   const merker = erzeugeBekanntSeitMerker();
@@ -184,7 +195,8 @@ export function erzeugeFeldStand(deps: FeldStandDeps): FeldStandQuelle {
     const aktuelle = [...wahl.values()].flatMap((spiel) => (spiel.ctx ? [spiel.ctx] : []));
     // ein neues aktuelles Spiel sofort abfragen, sonst im Takt
     const neuesSpiel = aktuelle.some((ctx) => !serverSpiele.has(ctx.matchId));
-    if (!neuesSpiel && ereignisVersuchAt !== null && now - ereignisVersuchAt < naechsterAbfrageTaktMs(planerTaktMs, wahl)) {
+    const signalFaellig = sofort && (ereignisVersuchAt === null || now - ereignisVersuchAt >= SIGNAL_MIN_ABSTAND_MS);
+    if (!neuesSpiel && !signalFaellig && ereignisVersuchAt !== null && now - ereignisVersuchAt < naechsterAbfrageTaktMs(planerTaktMs, wahl)) {
       return;
     }
     for (const matchId of serverSpiele.keys()) {
@@ -193,6 +205,7 @@ export function erzeugeFeldStand(deps: FeldStandDeps): FeldStandQuelle {
       }
     }
     if (aktuelle.length === 0) {
+      sofort = false;
       return;
     }
     for (const ctx of aktuelle) {
@@ -203,6 +216,7 @@ export function erzeugeFeldStand(deps: FeldStandDeps): FeldStandQuelle {
       }
     }
     ereignisVersuchAt = now;
+    sofort = false; // ein Signal während dieser Abfrage bleibt vorgemerkt: seine Änderung kann nach der Antwort entstanden sein
     const wasserstaende = new Map(aktuelle.map((ctx) => [ctx.matchId, serverSpiele.get(ctx.matchId)?.wasserstand ?? 0] as const));
     const ergebnis = await ladeEreignisse(client, wasserstaende, zeitgeber);
     if (!ergebnis.ok) {
@@ -269,6 +283,9 @@ export function erzeugeFeldStand(deps: FeldStandDeps): FeldStandQuelle {
       return laeuft;
     },
     staende,
+    sofortAbfragen: () => {
+      sofort = true;
+    },
     naechsterAbfrageTaktMs: (planerTaktMs = null) => naechsterAbfrageTaktMs(planerTaktMs, letzteWahl),
     letzteAntwortAt: () => letzteAntwortAt,
     letzterVersuchGescheitert: () => gescheitert,

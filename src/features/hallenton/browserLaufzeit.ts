@@ -21,6 +21,7 @@ import type { Tournament } from '../../types/tournament';
 import type { MatchEngineContextValue } from '../match-engine/matchEngineContextInstance';
 import { beiErneutVersuchen, geraetSpieler, istGeschlafen, merkeAbloesung, setzeEinschaltung, setzeLebenszeichenFehler, type Einschaltung } from './lautsprecherGeraet';
 import { erzeugeBrowserAusgangsSignale } from './runtime/ausgangsSignale';
+import { subscribeDisplaySignal } from '../../core/realtime/displaySignal';
 import { erzeugeFeldStand } from './runtime/feldStand';
 import type { PlanSpiel } from './runtime/feldStandSpiele';
 import { erzeugeBrowserSperre } from './runtime/geraeteSperre';
@@ -130,6 +131,7 @@ export function erzeugeBrowserLaufzeit({ einschaltung, engine, ladeTurnier }: Br
       lautsprecherFelder: () => felder,
       lokalerSpielplan: () => lokal,
     }),
+    hoereAufAenderung: (id, beiSignal) => subscribeDisplaySignal(id, beiSignal),
     uhr: engine.clock,
     uhrProbe: () => ({ wandMs: Date.now(), monoMs: performance.now() }),
     sperre: erzeugeBrowserSperre(),

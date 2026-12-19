@@ -1,0 +1,100 @@
+{
+  "title": "@SL-147 Helfer tippt 29,9 Sekunden nach dem Abpfiff „Spiel fortsetzen“: angenommen (die Frist prüft die Tippzeit, nicht die Zustelldauer)",
+  "szenario": "@SL-147 Die Datenbank misst die Frist für „Spiel fortsetzen“ an der Tippzeit: bis einschließlich 30 Sekunden",
+  "ctx": {
+    "matchId": "match-0000062g",
+    "teamAId": "teamA",
+    "teamBId": "teamB"
+  },
+  "mode": "log",
+  "events": [
+    {
+      "id": "0000062g-0000-4000-8000-000000000001",
+      "type": "MATCH_START",
+      "actor": "helper",
+      "at": 1000,
+      "section": 1,
+      "clockMs": null,
+      "payload": {
+        "rules": {
+          "sections": 1,
+          "sectionSeconds": 600,
+          "breakSeconds": 60,
+          "knockout": false,
+          "tiebreak": null,
+          "overtimeSeconds": 300,
+          "shootersPerTeam": 5,
+          "suddenDeathAfter": 6,
+          "penaltySeconds": 120
+        }
+      },
+      "actorUser": "helper"
+    },
+    {
+      "id": "0000062g-0000-4000-8000-000000000002",
+      "type": "MATCH_END",
+      "actor": "helper",
+      "at": 601000,
+      "section": 1,
+      "clockMs": 600000,
+      "payload": {},
+      "actorUser": "helper"
+    },
+    {
+      "id": "0000062g-0000-4000-8000-000000000003",
+      "type": "REOPEN",
+      "actor": "helper",
+      "at": 630900,
+      "section": 1,
+      "clockMs": 590000,
+      "payload": {},
+      "actorUser": "helper"
+    }
+  ],
+  "expect": {
+    "results": [
+      {
+        "id": "0000062g-0000-4000-8000-000000000001",
+        "status": "accepted"
+      },
+      {
+        "id": "0000062g-0000-4000-8000-000000000002",
+        "status": "accepted"
+      },
+      {
+        "id": "0000062g-0000-4000-8000-000000000003",
+        "status": "accepted"
+      }
+    ],
+    "serverState": {
+      "status": "running",
+      "phase": "regular",
+      "section": 1,
+      "clock": {
+        "running": true,
+        "elapsedMs": 590000,
+        "anchorAt": 630900
+      },
+      "scores": {
+        "teamA": {
+          "regular": 0,
+          "overtime": 0,
+          "shootout": 0
+        },
+        "teamB": {
+          "regular": 0,
+          "overtime": 0,
+          "shootout": 0
+        }
+      },
+      "effectiveScores": {
+        "teamA": 0,
+        "teamB": 0
+      },
+      "shootoutKicks": [],
+      "lastScoreEventId": null,
+      "decidedBy": null,
+      "finishedAt": null
+    }
+  }
+}

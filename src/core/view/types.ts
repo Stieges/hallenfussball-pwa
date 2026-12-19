@@ -10,6 +10,7 @@ import type { MatchStatus as EngineStatus } from '../match/types';
 import type { SlotDescription } from './originText';
 import type { FinalScore } from './finalScore';
 import type { ClockMode } from '../match/clockDisplay';
+import type { MinutenRegeln } from '../match/spielminute';
 import type { MatchBadgeEngineDetail, MatchBadgeModel } from './badge';
 import type { SideBox } from '../models/scoreBoxColors';
 
@@ -135,6 +136,8 @@ export interface MatchView {
   engine?: MatchBadgeEngineDetail;
   /** Regeln der Spielzeit für die Restzeit ohne Feinstatus (5.1a): aus den Turnier-Einstellungen wie beim Anpfiff. */
   clockRules?: SpectatorClockRules;
+  /** Abschnitte und reguläre Spielzeit für die Spielminute, immer (auch beendet); fehlt nur bei unbrauchbaren Einstellungen (@AE-023). */
+  minutenRegeln?: MinutenRegeln;
   home: SideView;
   away: SideView;
   /**

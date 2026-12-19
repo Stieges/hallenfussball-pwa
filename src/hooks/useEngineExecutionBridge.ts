@@ -14,6 +14,8 @@ import { useMatchEngineContextOptional } from '../features/match-engine/useMatch
 import type { MatchEngineContextValue } from '../features/match-engine/matchEngineContextInstance';
 
 export interface UseEngineExecutionBridgeResult {
+  /** Der Engine-Stand dieses Geräts ist nach dem ersten Lauf da (siehe `useEngineMatches`). */
+  engineBereit: boolean;
   engineLiveMatches: Map<string, LiveMatch>;
   engineLiveMatchesRef: RefObject<Map<string, LiveMatch>>;
   matchEngineContext: MatchEngineContextValue | null;
@@ -42,7 +44,7 @@ export function useEngineExecutionBridge(
   enabled: boolean,
   localLiveMatches: Map<string, LiveMatch>,
 ): UseEngineExecutionBridgeResult {
-  const { liveMatches: engineLiveMatches } = useEngineMatches(tournament, enabled, localLiveMatches);
+  const { liveMatches: engineLiveMatches, engineBereit } = useEngineMatches(tournament, enabled, localLiveMatches);
   const matchEngineContext = useMatchEngineContextOptional();
   const { isEngineDestinedMatch, isForeignCandidateMatch, ensureEngineMatchReady } = useEngineMatchReadiness(
     tournament,
@@ -104,6 +106,7 @@ export function useEngineExecutionBridge(
   );
 
   return {
+    engineBereit,
     engineLiveMatches,
     engineLiveMatchesRef,
     matchEngineContext,

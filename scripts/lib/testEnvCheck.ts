@@ -3,6 +3,7 @@
  * Abhängigkeiten. `scripts/test-env-check.ts` liefert die echten (Docker, Dateisystem), die Tests
  * ein gefälschtes Docker. Gibt Exit-Code und Ausgaben zurück, schreibt selbst nichts.
  */
+import { gepinnterDigest } from './playwrightPins';
 import {
   evaluateCleanup,
   findContainersWithoutImageId,
@@ -57,6 +58,7 @@ interface ImageListEntry {
   Repository?: string;
   Tag?: string;
   Size?: string;
+  Digest?: string;
 }
 
 const TAG = '[test-env-check]';
@@ -78,11 +80,11 @@ function listContainers(deps: CheckDeps): DockerContainer[] {
 
 function listImages(deps: CheckDeps): DockerImage[] {
   return deps
-    .docker(['images', '--no-trunc', '--format', '{{json .}}'])
+    .docker(['images', '--no-trunc', '--digests', '--format', '{{json .}}'])
     .stdout.split('\n')
     .filter((line) => line.trim().length > 0)
     .map((line) => JSON.parse(line) as ImageListEntry)
-    .map((e) => ({ id: e.ID ?? '', repository: e.Repository ?? '', tag: e.Tag ?? '', size: e.Size ?? '' }));
+    .map((e) => ({ id: e.ID ?? '', repository: e.Repository ?? '', tag: e.Tag ?? '', size: e.Size ?? '', digest: e.Digest && e.Digest !== '<none>' ? e.Digest : undefined }));
 }
 
 function lastLogLine(deps: CheckDeps, containerName: string): string {
@@ -106,13 +108,23 @@ function projectId(deps: CheckDeps): string | null {
   return parseProjectId(deps.readFile(`${deps.repoRoot}/supabase/config.toml`));
 }
 
+/** Der gepinnte Playwright-Digest (@LT-007): so gezogene Bilder sind namenlos und dürfen nicht weggeräumt werden. */
+function geschuetzteDigests(deps: CheckDeps): ReadonlySet<string> {
+  try {
+    const digest = gepinnterDigest(deps.readFile(`${deps.repoRoot}/scripts/visual-in-container.sh`));
+    return new Set(digest === undefined ? [] : [digest]);
+  } catch {
+    return new Set();
+  }
+}
+
 function cleanup(deps: CheckDeps, id: string, trocken: boolean): CheckResult {
   const containers = listContainers(deps);
   const ohneId = findContainersWithoutImageId(containers);
   if (ohneId.length > 0) return failure(formatEmptyImageIdMessage(ohneId));
   if (!isProjectDbRunning(containers, id)) return failure(formatStoppedStackMessage());
 
-  const removable = findRemovableImages(listImages(deps), containers, id);
+  const removable = findRemovableImages(listImages(deps), containers, id, geschuetzteDigests(deps));
   const list = `${formatRemovableList(removable)}\n`;
   if (trocken || removable.length === 0) return { exitCode: 0, stdout: list, stderr: '' };
 

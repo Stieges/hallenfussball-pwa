@@ -51,6 +51,11 @@ export const TURNIERTAG_STEPS: readonly TurniertagStep[] = [
   ...d01Monitor, ...d08, ...d08b, ...d09, ...d10, ...d12, ...d11, ...d11b, ...d10b, ...d14, ...d15, ...d18,
 ];
 
+// Ohne Wiederholung greift `on-first-retry` nie: ein roter Schritt der Kette soll trotzdem einen Trace liefern.
+// `test.use({ trace })` ist in einer describe-Gruppe verboten (erzwingt einen neuen Worker) und steht daher auf Dateiebene;
+// diese Datei enthält nur die eine Gruppe des Durchstichs.
+test.use({ trace: 'retain-on-failure' });
+
 test.describe('Turniertag-Durchstich (D0a-D18)', () => {
   // 'default' statt 'parallel' (fullyParallel in der Config): die Schritte laufen nacheinander im selben
   // Worker; ein unerwartet grüner Schritt bricht die Kette nicht ab (nur 'serial' würde den Rest überspringen).

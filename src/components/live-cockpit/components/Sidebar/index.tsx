@@ -14,12 +14,15 @@ import { KEINE_STRAFEN, type StrafenModel } from '../../model/toStrafenModel';
 import { useTranslation } from 'react-i18next';
 import { cssVars } from '../../../../design-tokens'
 import type { ActivePenalty, RuntimeMatchEvent } from '../../../../types/tournament';
+import type { MinutenRegeln } from '../../../../core/match/spielminute';
 import { mergeProtocol, takeRecent, type DiscardedProtocolEntry } from '../protocolEntries';
 import { ProtocolRow } from '../ProtocolRow';
 import { describeGoal } from '../goalDescription';
 import { cardKindOf } from '../../../../utils/cardKind';
 import { useResultEntryEvents } from '../../../../features/match-engine/useResultEntryEvents';
 import { ResultEntryProtocolRows } from '../ResultEntryProtocolRow';
+import { ShootoutProtocolRows } from '../ShootoutProtocolRows';
+import type { ShootoutKickEntry } from '../../../../core/models/LiveMatch';
 
 export interface SidebarProps {
   /** Nicht mehr gelesen: die Karten kommen aus `strafen` (Engine-Ansicht mit Dauer und Beginn, @SL-186). */
@@ -29,6 +32,8 @@ export interface SidebarProps {
   events: RuntimeMatchEvent[];
   /** C3b-1 (G6): zurückgenommene Einträge, nur zur Anzeige (durchgestrichen, ohne Bearbeiten). */
   retractedEvents?: RuntimeMatchEvent[];
+  /** @SL-280: Schüsse des Strafstoßschießens, unter der Zeile „Strafstoßschießen“ nach den Einträgen der Spielzeit. */
+  shootoutKicks?: ShootoutKickEntry[];
   /** B-50 (@FU-095, B6.3): verworfene Klärungseinträge (nur Turnierleitung). */
   discardedEntries?: DiscardedProtocolEntry[];
   homeTeamName: string;
@@ -39,6 +44,8 @@ export interface SidebarProps {
   onEventEdit?: (event: RuntimeMatchEvent) => void;
   /** UR (@FU-080): Spiel-ID für die Protokoll-Zeilen der Direkteinträge. Ohne ID keine solche Zeile. */
   matchId?: string;
+  /** Abschnitte und reguläre Spielzeit: Spielminute am Abschnittsende; Verlängerung zeigt bis PR-25 mm:ss. */
+  minutenRegeln?: MinutenRegeln;
 }
 
 // ---------------------------------------------------------------------------
@@ -53,12 +60,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
   strafen = KEINE_STRAFEN,
   events,
   retractedEvents,
+  shootoutKicks = [],
   discardedEntries,
   homeTeamName,
   awayTeamName,
   homeTeamId,
   onEventEdit,
   matchId,
+  minutenRegeln,
 }) => {
   const { t } = useTranslation('cockpit');
   const resultEntries = useResultEntryEvents(matchId);
@@ -157,7 +166,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <ResultEntryProtocolRows tournamentId={resultEntries.tournamentId} matchId={matchId} ids={resultEntries.ids} variant="sidebar" />
         )}
         {recentEvents.length === 0 ? (
-          resultEntries.ids.length === 0 && (
+          resultEntries.ids.length === 0 && shootoutKicks.length === 0 && (
             <div style={{ color: cssVars.colors.textMuted, fontSize: cssVars.fontSizes.sm }}>
               {t('sidebar.noEvents')}
             </div>
@@ -171,9 +180,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
               variant="sidebar"
               isLast={index === recentEvents.length - 1}
               onEventEdit={onEventEdit}
+              minutenRegeln={minutenRegeln}
             />
           ))
         )}
+        <ShootoutProtocolRows kicks={shootoutKicks} homeTeamId={homeTeamId} homeTeamName={homeTeamName} awayTeamName={awayTeamName} variant="sidebar" />
       </div>
     </div>
   );

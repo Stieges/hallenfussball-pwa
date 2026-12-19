@@ -44,7 +44,7 @@ const dotStyle = (color: string): CSSProperties => ({
   border: `${cssVars.borderWidth.medium} solid ${cssVars.colors.borderControl}`,
 });
 
-const hidden: CSSProperties = { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' };
+const hidden: CSSProperties = { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap' };
 
 export const TeamDetailsToggle = ({ label, expanded, onToggle, color, description, 'data-testid': testId }: TeamDetailsToggleProps) => {
   const descriptionId = useId();

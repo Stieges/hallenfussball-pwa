@@ -437,9 +437,14 @@ export async function fetchAuthUserStatus(accessToken: string): Promise<number> 
 
 /**
  * Abmelden über die Oberfläche, wenn Einträge warten: die Abmelde-Warnung erscheint (mit der
- * erwarteten Anzahl im Titel) und wird bestätigt. Danach ist das Gerät abgemeldet.
+ * erwarteten Anzahl im Titel) und wird bestätigt. Danach ist das Gerät abgemeldet. `ohneNetz`: Gerät ist offline,
+ * es wird nicht auf den Logout-Request gewartet.
  */
-export async function logoutViaUiConfirmingWarning(page: Page, waitingCount: number): Promise<void> {
+export async function logoutViaUiConfirmingWarning(
+  page: Page,
+  waitingCount: number,
+  { ohneNetz = false }: { ohneNetz?: boolean } = {},
+): Promise<void> {
   await verlasseLiveRahmen(page);
   await page.locator('[data-testid="auth-avatar-button"]').click();
   await page.locator('[data-testid="auth-logout-button"]').click();
@@ -464,7 +469,31 @@ export async function logoutViaUiConfirmingWarning(page: Page, waitingCount: num
   }
   // Erst nach der Bestätigung wird abgemeldet: bis dahin besteht die Sitzung noch.
   expect(await readSessionAccessToken(page)).not.toBeNull();
+  // auth-js löscht die lokale Sitzung VOR dem Request `POST /auth/v1/logout?scope=local`. Token weg und
+  // Avatar weg beweisen deshalb nicht, dass der Server die Sitzung beendet hat; ein Neuladen danach kann
+  // den Request abbrechen. Darum online auf das Ende des Requests warten (Antwort 2xx). Ohne Netz
+  // (`ohneNetz`) gibt es keine Serverantwort; ob auth-js dort überhaupt einen Request versucht, ist
+  // Sache der Bibliothek und darf den Test nicht hängen lassen (@FU-006) – dort wird nicht gewartet.
+  const logoutRequest = (url: string, method: string): boolean =>
+    method === 'POST' && new URL(url).pathname === '/auth/v1/logout';
+  const logoutEnded = ohneNetz
+    ? null
+    : Promise.race([
+        page.waitForResponse((res) => logoutRequest(res.url(), res.request().method()), { timeout: 10000 }),
+        page.waitForEvent('requestfailed', { predicate: (req) => logoutRequest(req.url(), req.method()), timeout: 10000 }),
+      ]);
   await page.locator('[data-testid="logout-warning-confirm"]').click();
+  if (logoutEnded) {
+    const ended = await logoutEnded.catch((e: unknown) => {
+      throw new Error('Der Logout-Request (POST /auth/v1/logout) wurde binnen 10 s weder beantwortet noch ist er gescheitert', { cause: e });
+    });
+    if ('status' in ended) {
+      expect(ended.status(), 'POST /auth/v1/logout wird vom Server angenommen').toBeLessThan(300);
+    } else {
+      // Online darf der Request nicht scheitern; nur ein Netzabbruch (offline geschaltet) ist hier erlaubt.
+      expect(ended.failure()?.errorText ?? '', 'POST /auth/v1/logout ist online gescheitert').toMatch(/ERR_INTERNET_DISCONNECTED/);
+    }
+  }
   // Auf der Cockpit-Seite zeigt das Gerät danach „Turnier nicht gefunden“ ohne Kopfzeile (kein
   // Konto-Inhalt mehr), deshalb ist die gelöschte Sitzung das Merkmal, nicht ein Anmelde-Knopf.
   await expect(dialog).toHaveCount(0, { timeout: 10000 });

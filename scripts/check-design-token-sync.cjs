@@ -21,6 +21,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { gleichlaufFehler } = require('./generate-tailwind-names.cjs');
 
 // =============================================================================
 // CONFIGURATION
@@ -344,6 +345,18 @@ function main() {
       });
     }
   }
+
+  // Check 5: Tailwind-Namensliste passt zu global.css (@GS-005); erneuern mit `npm run tokens:generate`
+  const namenPfad = path.join(__dirname, '..', 'src', 'styles', 'tailwind-names.generated.css');
+  const namenFehler = fs.existsSync(namenPfad)
+    ? gleichlaufFehler(fs.readFileSync(PATHS.globalCss, 'utf-8'), fs.readFileSync(namenPfad, 'utf-8'))
+    : ['src/styles/tailwind-names.generated.css fehlt'];
+  results.push({
+    check: 'global.css → tailwind-names.generated.css (npm run tokens:generate)',
+    pass: namenFehler.length === 0,
+    missing: namenFehler,
+    extra: [],
+  });
 
   // =========================================================================
   // REPORT

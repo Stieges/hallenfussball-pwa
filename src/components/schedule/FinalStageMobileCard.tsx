@@ -249,7 +249,7 @@ export const FinalStageMobileCard: React.FC<FinalStageMobileCardProps> = (props)
 
       {editable && (
         <div style={{ display: 'flex', justifyContent: 'center', marginTop: cssVars.spacing.xs }}>
-          <ScoreSaveButton testId={`final-score-save-${match.id}`} disabled={!draft.canSave} ending={isRunning} onSave={draft.save} />
+          <ScoreSaveButton testId={`final-score-save-${match.id}`} disabled={!draft.canSave} ending={isRunning} incomplete={!draft.complete} onSave={draft.save} />
         </div>
       )}
 

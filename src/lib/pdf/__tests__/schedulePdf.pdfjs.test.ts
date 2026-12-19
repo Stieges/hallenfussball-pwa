@@ -1,22 +1,15 @@
 /**
- * Spielplan-PDF am gerenderten Dokument (B-28a2, Spur C): pdfjs liest die Bytes, nicht den Mitschnitt.
- * Nachweis: @BM-048 (Namen Zeichen für Zeichen), Review Focus 5, Sprache (`/Lang`), und der Abgleich
- * Mitschnitt ↔ pdfjs (jedes Textstück des Mitschnitts steht im PDF auf derselben Seite).
+ * Spielplan-PDF am gerenderten Dokument (B-28a2, Spur C): pdfjs liest die Bytes.
+ * Nachweis: @BM-048 (Namen Zeichen für Zeichen), Review Focus 5, Sprache (`/Lang`). Der frühere Abgleich Mitschnitt ↔ pdfjs
+ * entfällt mit dem Mitschnitt (Plan PDFKit-Umstieg, Task 2): er prüfte nur das Werkzeug, nicht das Verhalten.
  */
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { generateFullSchedule } from '../../../core/generators';
 import type { Team } from '../../../types/tournament';
 import { buildSchedulePdf } from '../schedulePdf';
 import { HALLENCUP_TEAMS, hallencupTournament } from './pdfFixture';
 import { extractPdfText, pdfLanguage, squash } from './pdfjsText';
-import { flatText, renderSchedulePdf, translatorFor } from './pdfText';
-
-// Mitschnitt für den Abgleich (siehe pdfCapture.ts).
-vi.mock('jspdf', async (importOriginal) => {
-  const mod = await importOriginal<typeof import('jspdf')>();
-  const { capturingJsPdf } = await import('./pdfCapture');
-  return { ...mod, default: capturingJsPdf(mod.default), jsPDF: capturingJsPdf(mod.jsPDF) };
-});
+import { translatorFor } from './pdfText';
 
 function scheduleWithNames(names: string[]) {
   const teams: Team[] = HALLENCUP_TEAMS.map((team, i) => ({ ...team, name: names[i] ?? team.name }));
@@ -133,23 +126,5 @@ describe('Sprache des Dokuments', () => {
     const text = pdf.pages.flat().join(' ');
     expect(text).toContain('Home');
     expect(text).not.toContain('Heim');
-  });
-});
-
-describe('Abgleich Mitschnitt ↔ pdfjs', () => {
-  it('jedes nicht-leere Textstück des Mitschnitts steht im PDF auf derselben Seite', async () => {
-    const schedule = scheduleWithNames(['Gençlerbirliği Nord', 'KS Łódź Süd', ...HALLENCUP_TEAMS.slice(2).map(t => t.name)]);
-    const captured = await renderSchedulePdf(schedule, undefined, {});
-    const pdf = await extractPdfText(await pdfBytes(schedule));
-    expect(pdf.pages).toHaveLength(captured.pages.length);
-    captured.pages.forEach((page, i) => {
-      const pdfPage = squash(pdf.pages[i].join(''));
-      for (const piece of page) {
-        const clean = squash(piece);
-        if (clean === '') {continue;}
-        expect(pdfPage, `Seite ${i + 1}: „${piece}“`).toContain(clean);
-      }
-    });
-    expect(flatText(captured).length).toBeGreaterThan(0);
   });
 });

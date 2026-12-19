@@ -6,6 +6,7 @@ import { calculateStandings, calculateStandingsPerGroup } from '../utils/calcula
 import { Standing } from '../types/tournament';
 import { useRepositories } from '../core/contexts/RepositoryContext';
 import { OfflineRepository } from '../core/repositories/OfflineRepository';
+import type { ServerAbruf } from '../core/repositories/ITournamentRepository';
 import { useRealtimeTournament } from './useRealtimeTournament';
 import { useRealtimePollFallback } from './realtimePollFallback';
 import { tournamentChannelStatusKey } from './realtimeChannelStatus';
@@ -15,6 +16,7 @@ import { useKoResolutionAfterAck } from './useKoResolutionAfterAck';
 import { applySlotUpdates } from './koSlotResolution';
 import { useEngineCatchUpOnCloudChange } from './useEngineCatchUpOnCloudChange';
 import { createPushCoalescer } from './coalescePushes';
+import { subscribeDisplaySignal } from '../core/realtime/displaySignal';
 import { useLifecycleLock } from './useLifecycleLock';
 import { isPublicViewOnlyChange } from '../core/services/lifecycle';
 import { useOptionalToast } from '../components/ui/Toast';
@@ -92,6 +94,8 @@ export function useTournamentManager(tournamentId: string) {
     const [tournament, setTournament] = useState<Tournament | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    // @AB-062: wie der Abruf beim Server ausging (nur gemeldet, steuert nichts); 'laeuft' bis zur Antwort des ersten Abrufs
+    const [serverAbruf, setServerAbruf] = useState<ServerAbruf | 'laeuft'>('laeuft');
 
     // @HE-086/@HE-085 (Wackler CA-7 Z5): das Fenster bleibt beim Wechsel der Turnier-Adresse stehen. Der Stand des vorigen
     // Turniers gilt ab sofort nicht mehr (Laden-Anzeige statt fremdem Inhalt), und ein noch laufendes Laden des vorigen
@@ -104,6 +108,7 @@ export function useTournamentManager(tournamentId: string) {
         setTournament(null);
         setError(null);
         setIsLoading(true);
+        setServerAbruf('laeuft');
     }
 
     // Load Tournament
@@ -117,8 +122,11 @@ export function useTournamentManager(tournamentId: string) {
 
         try {
             if (!options?.fresh) { setIsLoading(true); } // A-08f3b: Laden-Anzeige nur beim ersten Laden
-            const data = await service.loadTournament(tournamentId, options?.fresh ? { fresh: true } : undefined);
+            if (!options?.fresh) { setServerAbruf('laeuft'); }
+            const meldeAusgang = (ausgang: ServerAbruf): void => { if (stillActive()) { setServerAbruf(ausgang); } };
+            const data = await service.loadTournament(tournamentId, options?.fresh ? { fresh: true, onServerOutcome: meldeAusgang } : { onServerOutcome: meldeAusgang });
             if (!stillActive()) { return undefined; }
+            if (!(tournamentRepository instanceof OfflineRepository)) { setServerAbruf('ok'); } // ohne Cloud-Weg gibt es nichts, was ausbleiben könnte
             hold = !!options?.holdWhenEmpty && data?.matches.length === 0;
             setTournament(data);
             setError(null);
@@ -131,9 +139,11 @@ export function useTournamentManager(tournamentId: string) {
         } finally {
             if (stillActive() && !hold && !options?.cancelled?.()) { setIsLoading(false); }
         }
-    }, [service, tournamentId]);
+    }, [service, tournamentId, tournamentRepository]);
 
     // Außen bleibt `reload` ohne Rückgabewert (Aufrufer erwarten `void | Promise<void>`)
+    // @AB-062 „Nochmal versuchen“: frisches Lesen; jedes Lesen (auch Push, Takt, Wiederverbinden) meldet seinen Ausgang beim Server in `serverAbruf`
+    const nochmalVersuchen = useCallback(async (): Promise<void> => { await loadTournament(FRESH); }, [loadTournament]);
     const reload = useCallback(async (options?: { fresh?: boolean }): Promise<void> => { await loadTournament(options); }, [loadTournament]);
 
     // Initial Load. @W5-042: das erste Laden ist local-first (die lokale Kopie steht sofort); der Cloud-Abruf läuft im Hintergrund und
@@ -165,12 +175,37 @@ export function useTournamentManager(tournamentId: string) {
         ? tournamentRepository.subscribeCloudCopyAdopted(tournamentId, () => { void loadFreshRef.current(); })
         : undefined, [tournamentRepository, tournamentId]);
 
+    // @FU-102: Ein Wiederverbinden des Turnier-Kanals (Netzwechsel, Rückkehr in den Vordergrund) liest genau einmal nach, denn ein
+    // Ergebnis aus der Lücke kommt über den neuen Kanal nicht mehr als Push. Das ERSTE Verbinden nach dem Öffnen liest nicht nach.
+    // Je erneutem „connected“ (auch nach „disconnected“/„paused“) läuft ein Anstoß über den Bündler (höchstens ein Lesen je
+    // PUSH_COALESCE_MAX_WAIT_MS, kein Nachlese-Sturm bei flatterndem Netz). Grenze: Der Abbau des alten Kanals kann bis zu 10 s
+    // dauern (`RealtimeService.startSubscription`, wartet auf `pendingRemovals`); erst danach gibt es das neue „connected“ und das
+    // Nachlesen. In dieser Lücke trägt nur das Abfrage-Ausweichen (alle 5 s), sobald der Kanal als unterbrochen gemeldet wird
+    // (Folgearbeit: „connecting“ melden).
+    const connectedForRef = useRef<string | null>(null);
+    const onRealtimeStatusChange = useCallback((status: string) => {
+        if (status !== 'connected') { return; }
+        if (connectedForRef.current === tournamentId) { pushCoalescer.trigger(); }
+        connectedForRef.current = tournamentId;
+    }, [tournamentId, pushCoalescer]);
+
+    // @AB-062 / @AB-048: Start ohne Netz meldet keinen Serverfehler (der Abruf blieb ohne Antwort); kommt das Netz zurück, liest niemand nach
+    // (ohne Turnier ist der Kanal aus). Darum beim Übergang offline → online ein frisches Lesen über denselben Bündler, solange der Server noch nicht geantwortet hat.
+    const serverAbrufRef = useRef(serverAbruf);
+    serverAbrufRef.current = serverAbruf;
+    useEffect(() => {
+        const beiNetzRueckkehr = (): void => { if (serverAbrufRef.current !== 'ok') { pushCoalescer.trigger(); } };
+        window.addEventListener('online', beiNetzRueckkehr);
+        return () => { window.removeEventListener('online', beiNetzRueckkehr); };
+    }, [pushCoalescer]);
+
     // Realtime Subscription (only when authenticated with Supabase)
     const { isConnected: isRealtimeConnected, status: realtimeStatus } = useRealtimeTournament(
         // Only enable realtime for authenticated users with Supabase
         isRealtimeEnabled ? tournamentId : undefined,
         {
             enabled: isRealtimeEnabled && !!tournament,
+            onStatusChange: onRealtimeStatusChange,
             onUpdate: () => {
                 // Refetch when any tournament data changes
                 if (import.meta.env.DEV) {
@@ -186,6 +221,15 @@ export function useTournamentManager(tournamentId: string) {
             },
         }
     );
+
+    // @FU-105: Eine reine Änderung der Turnierzeile (Ort, Name, Einstellungen) löst keinen Push aus: `tournaments` steht nicht in der Publikation
+    // `supabase_realtime` (RealtimeService, A-08f3b2), und `save_tournament` ändert nur Zeilen, die sich unterscheiden (kein Team-Push mehr wie beim
+    // alten Voll-Speichern). Den Anstoß liefert der Datenbank-Auslöser `tournaments_signal_display_update` (Migration 20261118_006, live): ein
+    // Signal auf `display:<id>`, das auch angemeldete Geräte empfangen. Dasselbe Lesen über denselben Bündler wie beim Push (kein doppeltes Lesen).
+    // Die Meldung des ersten Beitritts entfällt, denn gerade wurde frisch geladen; ein erneuter Beitritt nach einer Trennung meldet.
+    useEffect(() => (isRealtimeEnabled && tournamentId
+        ? subscribeDisplaySignal(tournamentId, () => { pushCoalescer.trigger(); }, undefined, { ohneErsteMeldung: true })
+        : undefined), [isRealtimeEnabled, tournamentId, pushCoalescer]);
 
     // A-08f-F (@FU-087): Turnier-Kanal unterbrochen -> Spielstand-Quelle alle 5 s nachladen, ohne Hinweis
     useRealtimePollFallback(tournamentChannelStatusKey(tournamentId), isRealtimeEnabled, loadFresh);
@@ -311,6 +355,8 @@ export function useTournamentManager(tournamentId: string) {
         overallStandings,
         isLoading,
         loadingError: error,
+        serverAbruf,
+        nochmalVersuchen,
         handleTournamentUpdate,
         saveTournamentOrThrow,
         applyRemote,

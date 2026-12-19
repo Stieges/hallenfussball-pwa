@@ -391,9 +391,10 @@ describe('LiveCockpit — Fixrunde 2 (M1): einzelne GameControls-Sperren unter r
     await user.click(settingsButtonLocked);
     expect(screen.getByText('Cockpit Einstellungen')).toBeInTheDocument();
 
-    const vibrationToggleLocked = screen.getByRole('switch', { name: 'cockpit:settings.enableVibration' });
-    expect(vibrationToggleLocked).toBeDisabled();
-    await user.click(vibrationToggleLocked);
+    // Die Vibration ist keine Einstellung des Turniers mehr (@W2A-038): als Turnier-Eingabe dient die Zählweise der Uhr
+    const timerSelectLocked = screen.getByRole('combobox', { name: 'cockpit:settings.timerDirection' });
+    expect(timerSelectLocked).toBeDisabled();
+    await user.selectOptions(timerSelectLocked, 'elapsed');
     expect(onUpdateSettings).not.toHaveBeenCalled();
     unmount();
 
@@ -404,9 +405,9 @@ describe('LiveCockpit — Fixrunde 2 (M1): einzelne GameControls-Sperren unter r
     await user.click(settingsButtonUnlocked);
     expect(screen.getByText('Cockpit Einstellungen')).toBeInTheDocument();
 
-    const vibrationToggleUnlocked = screen.getByRole('switch', { name: 'cockpit:settings.enableVibration' });
-    expect(vibrationToggleUnlocked).not.toBeDisabled();
-    await user.click(vibrationToggleUnlocked);
+    const timerSelectUnlocked = screen.getByRole('combobox', { name: 'cockpit:settings.timerDirection' });
+    expect(timerSelectUnlocked).not.toBeDisabled();
+    await user.selectOptions(timerSelectUnlocked, 'elapsed');
     expect(onUpdateSettings).toHaveBeenCalled();
   });
 

@@ -13,6 +13,7 @@ import { cssVars } from '../../../../design-tokens';
 import { CategoryPage, CollapsibleSection } from '../shared';
 import { PDFExportDialog } from '../../../../components/dialogs/PDFExportDialog';
 import { useCan } from '../../../auth/hooks/useCan';
+import { RightSlot } from '../../components/RightSlot';
 import { useTournamentClosed } from '../../../../hooks/useTournamentClosed';
 import { TournamentClosedHint } from '../../../../components/ui/molecules/TournamentClosedHint';
 import { generateFullSchedule } from '../../../../core/generators';
@@ -29,6 +30,8 @@ import { useMatchEntryGuard } from '../../../../hooks/useMatchEntryGuard';
 import { keepResultsOnRestore } from './restoreKeepingResults';
 import { exportStatisticsToPDF } from '../../../../lib/pdfStatisticsExporter';
 import i18next from 'i18next';
+import { exportMinute } from './exportMinute';
+import { minutenRegelnOf } from '../../../../core/view/tournamentView';
 
 // =============================================================================
 // PROPS
@@ -552,7 +555,7 @@ export function ExportsCategory({
                   round: number;
                   homeTeam: { id: string | null; name: string };
                   guestTeam: { id: string | null; name: string };
-                  minute: number;
+                  minute: number | string;
                   type: string;
                   team: { id?: string; name: string };
                   playerNumber?: number;
@@ -586,6 +589,7 @@ export function ExportsCategory({
                   // Filter Events Logic
                   const relevantEvents = eventsForMatch(match, engineEventsById).filter(e => selectedEventTypes.includes(e.type));
                   const sortedEvents = [...relevantEvents].sort((a, b) => a.timestampSeconds - b.timestampSeconds);
+                  const minutenRegeln = minutenRegelnOf(match, tournament);
 
                   sortedEvents.forEach(event => {
                     let details = '';
@@ -639,7 +643,7 @@ export function ExportsCategory({
                         round: match.round,
                         homeTeam: { id: matchSideTeamId(match, 'A') ?? null, name: homeTeamName },
                         guestTeam: { id: matchSideTeamId(match, 'B') ?? null, name: guestTeamName },
-                        minute: Math.floor(event.timestampSeconds / 60) + 1,
+                        minute: exportMinute(event, minutenRegeln).json,
                         type: event.type,
                         team: { id: event.payload.teamId, name: teamName },
                         playerNumber: event.payload.playerNumber,
@@ -668,7 +672,7 @@ export function ExportsCategory({
                         match.round,
                         homeTeamName,
                         guestTeamName,
-                        Math.floor(event.timestampSeconds / 60) + 1 + "'",
+                        exportMinute(event, minutenRegeln).csv,
                         eventTypeLabel,
                         csvTeamName,
                         player,
@@ -946,6 +950,7 @@ export function ExportsCategory({
         {closed ? (
           <div style={{ marginTop: cssVars.spacing.xl }}><TournamentClosedHint /></div>
         ) : (
+        <RightSlot permission="tournamentSettings" tournamentId={tournament.id}>
         <div style={{ marginTop: cssVars.spacing.xl }}>
           <h4 style={styles.label}>{t('exports.restoreBackup')}</h4>
           <input
@@ -982,6 +987,7 @@ export function ExportsCategory({
             </span>
           </div>
         </div>
+        </RightSlot>
         )}
       </CollapsibleSection>
 

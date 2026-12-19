@@ -51,6 +51,15 @@ export function transitionalTeamRef(slot: MatchSlot): string {
   return slotTeamId(slot) ?? 'TBD';
 }
 
+/**
+ * Automatisch aufgelöste Seite: Team mit Herkunft (`resolvedFrom`), nicht von Hand besetzt (`assignedBy` fehlt).
+ * Solche Seiten besetzt der Server selbst (K.-o.-Weiterrücken B2, Gruppenabschluss); ein Gerät schreibt sie nur
+ * als Rückfall, solange die Cloud-Seite noch offen ist (@TM-027, @TM-070).
+ */
+export function isAutoResolvedSlot(slot: MatchSlot): boolean {
+  return slot.kind === 'team' && slot.resolvedFrom !== undefined && slot.assignedBy === undefined;
+}
+
 /** Herkunft der Seite: offen → `source`, aufgelöst → `resolvedFrom`, direkt besetzt → `undefined`. */
 export function slotSource(slot: MatchSlot): SlotSource | undefined {
   return slot.kind === 'pending' ? slot.source : slot.resolvedFrom;

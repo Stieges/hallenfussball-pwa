@@ -51,9 +51,10 @@ const INVENTORY: Record<string, Entry> = {
   [`${ADMIN}categories/DangerZone/index.tsx`]: { gate: `${ADMIN}categories/DangerZone/index.tsx`, why: 'Zurücksetzen entfällt (useTournamentClosed), Löschen braucht useCan(deleteTournament)' },
   [`${ADMIN}categories/Exports/index.tsx`]: { gate: `${ADMIN}categories/Exports/index.tsx`, why: 'Wiederherstellen entfällt (useTournamentClosed)' },
   [`${ADMIN}categories/Visibility/index.tsx`]: { gate: `${ADMIN}categories/Visibility/index.tsx`, why: 'Inhalts-Schalter über useCan(tournamentSettings); Teilen/Beenden bleibt (@LZ-037 Z. 5)' },
-  [`${HOME}ManagementTab.tsx`]: { gate: `${HOME}ManagementTab.tsx`, why: 'Cockpit: canPlay/istLeitung aus useCan' },
+  [`${HOME}hooks/useCockpitSettingsSpeichern.ts`]: { gate: `${HOME}ManagementTab.tsx`, why: 'Cockpit-Einstellungen speichern (aus ManagementTab herausgelöst): canChangeRules aus useCan, Einstieg gesperrt' },
   [`${HOME}SettingsTab.tsx`]: { gate: `${HOME}SettingsTab.tsx`, why: 'Formular hinter useCan(tournamentSettings), Wizard-Einstieg hinter useCan(restructure)' },
   [`${HOME}TeamsTab.tsx`]: { gate: `${HOME}TeamsTab.tsx`, why: 'useCan(teams/restructure)' },
+  [`${HOME}components/TeamsBibColors.tsx`]: { gate: `${HOME}TeamsTab.tsx`, why: 'Leibchenfarben: nur eingebunden hinter useCan(teams) im Reiter Teams (@W3-029); abgeschlossen = nicht angeboten' },
   [`${HOME}ManagementTabContent.tsx`]: { gate: 'src/screens/TournamentManagementScreen.tsx', why: 'reicht die Speicherwege nur an die Reiter weiter; die Sperre sitzt im Screen (useTournamentClosed: Hinweis-Kasten, Monitor-Editor) und in den Reitern (SettingsTab, TeamsTab, ...)' },
   // --- gesperrt, Sperre sitzt im Elternteil ---
   [`${ADMIN}categories/MatchCockpit/index.tsx`]: { gate: `${ADMIN}components/CategoryRightGate.tsx`, why: 'CLOSED_LOCKED: nach dem Abschluss nur der Hinweis' },
@@ -104,7 +105,7 @@ describe('Inventar: Sperre nach dem Abschluss (R3-3, V6)', () => {
     expect(noReason).toEqual([]);
   });
 
-  it('nur CategoryRightGate (öffentliche Ansicht, Unterpunkt „Hallenton“ lesen) und das Admin Center (Menüpunkt „Hallenton“ sichtbar), der Aushang, das Endstand-PDF und der Zustand „abgeschlossen“ der Verwaltung lassen per openAfterClose ein Recht nach dem Abschluss offen (nur kürzen, nie erweitern)', () => {
+  it('nur CategoryRightGate (öffentliche Ansicht, Unterpunkt „Hallenton“ lesen) und das Admin Center (Menüpunkt „Hallenton“ sichtbar), der Aushang, das Endstand-PDF, der Zustand „abgeschlossen“ der Verwaltung der Zugang des Arbeitsplatzes (lesen nach Abschluss und Abbruch) und die Seite „Was fehlt noch“ (lesen nach dem Abschluss) lassen per openAfterClose ein Recht nach dem Abschluss offen (nur kürzen; Erweiterung nur mit ausdrücklicher Freigabe im Record)', () => {
     const users = sourceFiles
       .filter((f) => /openAfterClose\s*:/.test(f.text) && f.path !== 'src/features/auth/hooks/useCan.ts')
       .map((f) => f.path);
@@ -114,10 +115,15 @@ describe('Inventar: Sperre nach dem Abschluss (R3-3, V6)', () => {
     // Zustand C der Verwaltung (R3-4, Review #394 H-1): `manageLifecycle` ist nach dem Abschluss gesperrt, der Bereich „abgeschlossen“
     // (Endstand, „Nach dem Ende eingetroffen“) liest nur und muss der Turnierleitung trotzdem erscheinen – er schreibt nichts.
     // Endstand-PDF in der Endstand-Ansicht (@DR-048 Z. 3, @DR-011): gibt es erst nach dem Abschluss, druckt nur den gespeicherten Endstand.
+    // Zugang des Arbeitsplatzes (@AB-051 Z. 1 und 2, @AB-067 Z. 2 und 3, erste Scheibe, nur ansehen): die Leitung öffnet `/tournament/<id>/turniertag` nach dem
+    // Abschluss und dem Abbruch und sieht den Endstand; die Seite schreibt nichts (Lint-Wächter, Netzprobe). Bewusste Erweiterung der Liste mit Freigabe im Record.
+    // Seite „Was fehlt noch“ (@VS-031, Auflage H3 #667): die Leitung sieht die Liste nach dem Abschluss weiter, vor allem „Nur dieses Gerät“; die Seite ist nur lesend.
     expect(users.sort()).toEqual([
+      'src/features/arbeitsplatz/hooks/useArbeitsplatzZugang.ts',
       `${ADMIN}TournamentAdminCenter.tsx`, `${ADMIN}categories/Exports/index.tsx`, `${ADMIN}components/CategoryRightGate.tsx`,
       'src/features/tournament-finish/components/FinalStandingsPdfButton.tsx',
       'src/features/tournament-finish/components/FinishTournamentSection.tsx', `${HOME}ScheduleTab.tsx`,
+      'src/screens/WasFehltNochScreen.tsx',
     ]);
   });
 });

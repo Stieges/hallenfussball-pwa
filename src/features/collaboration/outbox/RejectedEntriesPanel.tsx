@@ -55,7 +55,7 @@ function RejectedEntryRow({
   const { t } = useTranslation('common');
   const handleDismiss = useCallback(() => onDismiss([entry.event.id]), [onDismiss, entry.event.id]);
   const desc = describeEvent(entry, teams, match);
-  const reasonKey = rejectionReasonKey(entry.code);
+  const reasonKey = rejectionReasonKey(entry.code, entry.detail);
   return (
     <li data-testid="outbox-rejected-item" style={styles.item}>
       <span>

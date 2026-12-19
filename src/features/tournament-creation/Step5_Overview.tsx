@@ -125,7 +125,7 @@ export const Step5_Overview: React.FC<Step5Props> = ({ formData, onSave, createD
               {formData.teams.map((team) => (
                 <div key={team.id} className={styles.teamBadge}>
                   {team.name}
-                  {team.group && ` (${getGroupDisplayName(team.group, formData as Tournament)})`}
+                  {team.group && ` (${getGroupDisplayName(team.group, formData)})`}
                 </div>
               ))}
             </div>

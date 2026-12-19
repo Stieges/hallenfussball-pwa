@@ -1,5 +1,5 @@
 {
-  "title": "Wertung zurückgenommen, danach gespielt und von selbst beendet: Helfer setzt einmal fort (20 s nach dem Abpfiff, Restzeit 0:40); ein zweites Mal nicht",
+  "title": "Wertung zurückgenommen, danach gespielt und von selbst beendet: Helfer setzt fort (20 s nach dem Abpfiff, Restzeit 0:40) und auch ein zweites Mal (keine Grenze „nur einmal“)",
   "szenario": "@SL-074 Ein zu früh von selbst beendetes Spiel setzt Tom einmal fort; @SL-075 ein zweites Mal setzt Toms Gerät das Spiel nicht fort; @W2A-026 Nichtantritt zurücknehmen (Review A-25 M1)",
   "ctx": {
     "matchId": "match-000069n",
@@ -127,21 +127,17 @@
       },
       {
         "id": "0000069n-0000-4000-8000-000000000007",
-        "status": "rejected",
-        "code": "FORBIDDEN_ACTOR",
-        "detail": {
-          "reason": "ALREADY_CONTINUED"
-        }
+        "status": "accepted"
       }
     ],
     "serverState": {
-      "status": "finished",
+      "status": "running",
       "phase": "regular",
       "section": 1,
       "clock": {
-        "running": false,
-        "elapsedMs": 600000,
-        "anchorAt": null
+        "running": true,
+        "elapsedMs": 590000,
+        "anchorAt": 680000
       },
       "scores": {
         "teamA": {
@@ -161,14 +157,14 @@
       },
       "shootoutKicks": [],
       "lastScoreEventId": "0000069n-0000-4000-8000-000000000002",
-      "decidedBy": "regular",
-      "finishedAt": 670000
+      "decidedBy": null,
+      "finishedAt": null
     },
     "cacheColumns": {
-      "match_status": "finished",
+      "match_status": "running",
       "score_a": 0,
       "score_b": 0,
-      "decided_by": "regular",
+      "decided_by": null,
       "forfeit_absent": null
     }
   }

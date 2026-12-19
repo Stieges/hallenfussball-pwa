@@ -7,17 +7,16 @@ import {
   activePenalties,
   ergaenzenTeams,
   penaltyStatuses,
-  continueBlockReason,
   elapsedAt,
   penaltyRemainingMs,
   shootoutWinner,
-  type ContinueBlockReason,
   type MatchContext,
   type MatchState,
   type MatchStatus,
   type Phase,
   type TiebreakMode,
 } from '..';
+import { endeDurchAblaufOf, fortsetzenSperreAmGeraet, type FortsetzenSperre } from './fortsetzenSperre';
 
 export interface PhasePenalty {
   id: string;
@@ -35,6 +34,12 @@ export interface PhasePenalty {
 export interface PhaseShootout {
   kicks: Record<string, number>;
   goals: Record<string, number>;
+  /** Die Schüsse je Team in der Reihenfolge der Abgabe (`true` = Treffer); Grundlage der Schusstabelle im Cockpit (@SL-103). */
+  results: Record<string, boolean[]>;
+  /** Alle Schüsse in der Reihenfolge der Abgabe mit der optionalen Schützennummer (Eintragsliste, @SL-103). */
+  entries: { id: string; teamId: string; scored: boolean; shooterNumber?: number }[];
+  /** Schützen je Team laut Spielregel (Runden der Tabelle); 0, wenn die Regel fehlt. */
+  shooters: number;
   winner: string | null;
   nextTeam: string | null;
 }
@@ -98,12 +103,20 @@ export interface PhaseView {
   eingetragenImSpielplan: string | null;
   /**
    * LT-6 (@SL-074, @SL-075, @SL-146, @SL-104): warum der Helfer das Spiel jetzt nicht fortsetzen dürfte -- `continueBlockReason`
-   * der Engine (nur nach Ende durch Ablauf, einmal, nicht nach Strafstoßschießen); `null` = „Spiel fortsetzen“ ginge. Die 30 Sekunden
-   * prüft das Cockpit über `quittungRestMs`. Fehlt in der Ersatz-Ansicht ohne Engine: dann wird nie angeboten.
+   * der Engine (nach einem Abpfiff, von Hand oder durch Ablauf, mehrfach; nicht nach Strafstoßschießen; nach einem Golden Goal wie nach einem Abpfiff, @SL-279); `null` = „Spiel fortsetzen“ ginge. Die 30 Sekunden prüft das Cockpit über `quittungRestMs`. Fehlt in der Ersatz-Ansicht ohne Engine: dann wird nie angeboten.
    */
-  fortsetzenSperre?: ContinueBlockReason | 'SHOOTOUT_FINISHED' | null;
+  fortsetzenSperre?: FortsetzenSperre | null;
+  /** Fortsetzen PR-6 (@AP-015 Z. 1/2): das Spiel endete durch Ablauf der Spielzeit (dann stellt Tom die Restzeit ein) und nicht von Hand (dann ohne Regler). */
+  fortsetzenDurchAblauf?: boolean;
+  /** Fortsetzen PR-6: Uhrstand beim Abpfiff (absolute Spieluhr, ms); ohne Regler läuft das Spiel von hier weiter (Restzeit von vorher). */
+  fortsetzenAbpfiffUhrMs?: number;
   /** LT-6: kleinste Spielzeit im Abschnitt beim Fortsetzen (relativ): spätester Eintrag des Abschnitts ohne den Abpfiff selbst. */
   fortsetzenFruehestMs?: number;
+  /**
+   * @SL-279 (Teil B): nach einem Golden Goal das beendende Tor (Team, Spieluhr in ms), das „Spiel fortsetzen“ zurücknimmt; sonst `null`. Gleiche Wahl wie die
+   * Engine (`takeBackEndingGoal`): das letzte nicht zurückgenommene Tor. Speist die zweite Zeile des Dialogs.
+   */
+  fortsetzenTor?: { teamId: string; atMs: number } | null;
 }
 
 /** Dauer der Quittung nach dem Abpfiff in ms (@SL-152): so lange steht die Zeile „Abgepfiffen · 2:1 gespeichert“. */
@@ -180,9 +193,19 @@ export function phaseViewOf(state: MatchState, ctx: MatchContext, serverNow: num
     tiebreakMode: rules?.knockout ? state.tiebreakMode : null,
     penaltySeconds: rules?.penaltySeconds ?? null,
     eingetragenImSpielplan: eingetragenImSpielplanOf(state),
-    fortsetzenSperre: continueBlockReason(state, serverNow),
+    fortsetzenSperre: fortsetzenSperreAmGeraet(state, serverNow),
+    fortsetzenDurchAblauf: endeDurchAblaufOf(state),
+    fortsetzenAbpfiffUhrMs: state.clock.elapsedMs,
     fortsetzenFruehestMs: earliestAdjustOf(state, ABPFIFF_TYPES).ms,
+    fortsetzenTor: fortsetzenTorOf(state),
   };
+}
+
+/** @SL-279: das Tor, das „Spiel fortsetzen“ nach einem Golden Goal zurücknimmt (das letzte nicht zurückgenommene); sonst `null`. */
+function fortsetzenTorOf(state: MatchState): { teamId: string; atMs: number } | null {
+  if (state.baseDecidedBy !== 'goldenGoal') { return null; }
+  const tor = [...state.goals].reverse().find((g) => !state.retracted.includes(g.id));
+  return tor ? { teamId: tor.scoringTeamId, atMs: tor.atMs } : null;
 }
 
 /**
@@ -274,15 +297,20 @@ function shootoutOf(state: MatchState, ctx: MatchContext): PhaseShootout | null 
   const teams = [ctx.teamAId, ctx.teamBId];
   const kicks: Record<string, number> = {};
   const goals: Record<string, number> = {};
+  const results: Record<string, boolean[]> = {};
   for (const teamId of teams) {
     const own = state.shootoutKicks.filter((kick) => kick.teamId === teamId);
     kicks[teamId] = own.length;
     goals[teamId] = own.filter((kick) => kick.scored).length;
+    results[teamId] = own.map((kick) => kick.scored);
   }
   const winner = shootoutWinner(state, ctx);
   // Die Reihenfolge wird nicht erzwungen (Engine); der Schütze wechselt, Gleichstand beginnt Team A.
   const nextTeam = winner !== null ? null : kicks[ctx.teamAId] <= kicks[ctx.teamBId] ? ctx.teamAId : ctx.teamBId;
-  return { kicks, goals, winner, nextTeam };
+  const entries = state.shootoutKicks.map((kick) => ({
+    id: kick.id, teamId: kick.teamId, scored: kick.scored, ...(kick.shooterNumber !== undefined ? { shooterNumber: kick.shooterNumber } : {}),
+  }));
+  return { kicks, goals, results, entries, shooters: state.rules?.shootersPerTeam ?? 0, winner, nextTeam };
 }
 
 /** Uhr-Stellungen aus dem Log (CLOCK_ADJUST, nicht zurückgenommen), in Log-Reihenfolge. */

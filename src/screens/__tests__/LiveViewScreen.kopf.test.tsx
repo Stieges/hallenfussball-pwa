@@ -184,13 +184,16 @@ describe('@ZM-158 @ZM-161 Ergebniskästen im Kopf', () => {
     expect(within(kopf()).getByTestId(`match-box-kopf-${id7}-away`)).toBeInTheDocument();
   });
 
-  it('@ZM-209 nächstes Spiel vor dem Anpfiff, keine Leibchen bestätigt: weder im Kopf noch im Spielplan ein Kasten oder „0 : 0“ (alle Spiele „–“)', async () => {
+  it('@ZM-209 nächstes Spiel vor dem Anpfiff, keine Leibchen bestätigt: weder im Kopf noch im Spielplan ein Kasten oder „0 : 0“ (kein Kasten bei nicht angepfiffenen Spielen; @ZM-160: beendete tragen ihn)', async () => {
     const cup = await fZEIT();
     const c = await zeige(cup.tournament);
     const id9 = idOf(cup.tournament, GAME[9]);
     expect(kopf().querySelector('[data-testid^="match-box-kopf-"]')).toBeNull();
     expect(c.querySelector(`[data-testid="match-box-${id9}-home"]`)).toBeNull();
-    expect(c.querySelector('[data-testid^="match-box-"]')).toBeNull();
+    // Kästen tragen nur die beendeten ersten acht Spiele (@ZM-160); kein noch nicht angepfiffenes Spiel hat einen
+    const mitKasten = [...c.querySelectorAll('[data-testid^="match-box-"]:not([data-testid^="match-box-kopf-"])')].map((el) => el.getAttribute('data-testid') ?? '');
+    const unerlaubt = mitKasten.filter((id) => ![0, 1, 2, 3, 4, 5, 6, 7].some((n) => id.startsWith(`match-box-${idOf(cup.tournament, n)}-`)));
+    expect(unerlaubt).toEqual([]);
     expect(c.querySelector(`[data-testid="match-goals-${id9}-home"]`)?.textContent).toBe('–');
   });
 

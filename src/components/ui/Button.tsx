@@ -18,6 +18,8 @@ interface ButtonProps {
   'aria-keyshortcuts'?: string;
   /** Umschalt-Taste: gewählt oder nicht (z. B. Leibchen-Seite im Cockpit, @SL-137) */
   'aria-pressed'?: boolean;
+  /** Id eines Hinweises, der zur Taste gehört (z. B. „Erst Ergebnis eintragen“ bei gesperrter Taste, @FU-145) */
+  'aria-describedby'?: string;
   /** Tooltip (z. B. Klartext zu einem reinen Symbol-Knopf, @OB-021) */
   title?: string;
   /** Button type attribute */
@@ -68,6 +70,7 @@ export const Button: React.FC<ButtonProps> = ({
   'aria-label': ariaLabel,
   'aria-keyshortcuts': ariaKeyshortcuts,
   'aria-pressed': ariaPressed,
+  'aria-describedby': ariaDescribedby,
   title,
   type = 'button',
   pressEffect = true,
@@ -194,6 +197,7 @@ export const Button: React.FC<ButtonProps> = ({
       aria-label={ariaLabel}
       aria-keyshortcuts={ariaKeyshortcuts}
       aria-pressed={ariaPressed}
+      aria-describedby={ariaDescribedby}
       title={title}
       aria-disabled={blocked}
       aria-busy={busy ?? loading}

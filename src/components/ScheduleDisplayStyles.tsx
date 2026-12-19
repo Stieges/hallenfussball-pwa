@@ -11,9 +11,9 @@ const LEGACY_X = `calc(${cssVars.spacing.sm} + ${cssVars.spacing.xs})`;
 export function ScheduleDisplayStyles(): ReactElement {
   return (
     <style>{`
-        /* Wie die Utility „hidden ab Tablet“: ab 769 Bildpunkten ausblenden */
+        /* Turnierkopf nur auf dem Handy: ab 769 Bildpunkten ausblenden (Klasse hieß bis 2.0e wie ein Tailwind-Breakpoint, E-5) */
         ${mediaQueries.desktop} {
-          .md\\:hidden {
+          .schedule-kopf-nur-mobil {
             display: none !important;
           }
         }

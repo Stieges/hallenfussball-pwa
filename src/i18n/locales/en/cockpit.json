@@ -29,6 +29,7 @@
     "pausiert": "Match paused",
     "wiederangepfiffen": "Restart – the next section is running",
     "fortgesetzt": "Match resumed",
+    "fortgesetztNachAbpfiff": "Match continued",
     "abgepfiffen": "Match ended",
     "seitenGetauscht": "Sides swapped",
     "zeitGesetzt": "Time set to {{zeit}}",
@@ -105,6 +106,7 @@
       "gesperrt": "{{team}}: #{{nummer}} is suspended for this tournament",
       "reihenfolgeNurLeitung": "Only the organisers can change the order",
       "keinSpielMehr": "No more matches on {{feld}}",
+      "keinSpielMehrHeute": "No more matches today",
       "wartetOffline": "Your device has no network – your data may be out of date. The line-up may already be set on the server.",
       "wartetAuf": "Waiting for: {{grund}}",
       "abschnitteMal": "{{anzahl}} ×",
@@ -411,6 +413,9 @@
     "deviceTitle": "Sound on this device",
     "deviceSwitch": "End-of-match tone",
     "deviceSwitchDesc": "Applies to this device only, not to the whole tournament.",
+    "deviceVibration": "Vibration at the final whistle",
+    "deviceVibrationDesc": "Applies to this device only, not to the whole tournament.",
+    "deviceVibrationAria": "Vibration on this device",
     "deviceSwitchAria": "Sound on this device",
     "deviceVolumeDesc": "Volume of this device: {{percent}}%"
   },
@@ -445,24 +450,6 @@
     "confirm": "Confirm result",
     "back": "Back"
   },
-  "footer": {
-    "startMatch": "Start match",
-    "startMatchAria": "Start match",
-    "pause": "Pause",
-    "pauseMatchAria": "Pause match",
-    "resume": "Resume",
-    "resumeMatchAria": "Resume match",
-    "finish": "Finish",
-    "finishMatchAria": "Finish match",
-    "slideToFinish": "→ Slide to finish",
-    "matchFinished": "Match finished!",
-    "cancel": "Cancel",
-    "cancelAria": "Cancel",
-    "loadNextMatch": "Load next match",
-    "loadNextMatchAria": "Load next match",
-    "reopen": "Reopen",
-    "reopenMatchAria": "Reopen last match"
-  },
   "menu": {
     "moreActionsAria": "More actions",
     "eventsSection": "Events",
@@ -477,6 +464,13 @@
   },
   "leer": {
     "keinSpielGewaehlt": "No match selected"
+  },
+  "haengend": {
+    "text": "Match {{nummer}} is still open – finish or check",
+    "pruefen": "Check",
+    "pruefenAria": "Check match {{nummer}}",
+    "rueckweg": "Match {{nummer}} is running – back",
+    "zurueck": "To match {{nummer}}"
   },
   "extended": {
     "editScoreAria": "Correct score",
@@ -525,6 +519,10 @@
       "targetNumbered": "{{kind}} #{{number}}",
       "undoLabel": "Reverse {{target}}",
       "minusAria": "Reverse {{target}} for {{teamName}}",
+      "doneGeneric": "Reversed",
+      "pendingFailed": "The entry was not saved – nothing was reversed.",
+      "nothingToRetract": "There was nothing to reverse.",
+      "alreadyRetracted": "This entry has already been reversed.",
       "done": "{{target}} reversed"
     },
     "amend": {
@@ -596,6 +594,7 @@
   "leiste": {
     "aria": "Match controls",
     "rueckgaengig": "Undo",
+    "rueckgaengigWartet": "Undoing …",
     "rueckgaengigAria": "Undo: {{ziel}}",
     "anpfiff": "Kick-off",
     "pause": "Pause",
@@ -604,12 +603,15 @@
     "anpfiffVerlaengerung": "Start extra time",
     "entscheidung": "Choose decider",
     "weiterNaechstes": "Next match",
-    "fortsetzen": "Resume match",
+    "fortsetzen": "Continue match",
+    "fortsetzenRest": "{{sekunden}} s left",
     "abgeschlossen": "The tournament is finished",
     "korrigieren": "Correct",
     "mehr": "More",
     "ereignisse": "Events",
     "beendet": "Match has ended – corrections via the organisers",
+    "beendetFolgespiel": "Match has ended – corrections via the organisers. Match {{nummer}} has already kicked off: a correction may also change match {{nummer}}.",
+    "folgespielHinweis": "Match {{nummer}} has already kicked off – a correction may also change match {{nummer}}",
     "leitet": "{{feld}} is controlled by {{name}}",
     "leitetOhneName": "{{feld}} is controlled by another device",
     "uebergegangen": "{{name}} now runs the match",
@@ -645,6 +647,45 @@
     "goldenGoal": "$t(sport:phases.goldenGoal)",
     "strafstoss": "$t(sport:events.penaltyShootout)"
   },
+  "strafstoss": {
+    "erfassen": "Record shots",
+    "entschieden": "The winner is decided – finish the shootout",
+    "runde": "Round",
+    "tor": "GOAL",
+    "daneben": "MISS",
+    "gewinnt": "{{team}} wins the {{term}}!",
+    "schiesst": "Round {{runde}} · <strong>{{team}}</strong> to shoot",
+    "korrigieren": "Correct last shot",
+    "abbrechen": "Cancel",
+    "beenden": "Finish {{term}}",
+    "nummer": "Shooter number",
+    "nummerOptional": "optional",
+    "eintrag": {
+      "treffer": "Goal {{team}}",
+      "trefferNr": "Goal {{team}}, #{{nummer}}",
+      "fehlschuss": "Miss {{team}}",
+      "fehlschussNr": "Miss {{team}}, #{{nummer}}"
+    },
+    "schliessen": "Close",
+    "suddenDeath": "Sudden death",
+    "stand": "Score",
+    "legende": {
+      "treffer": "Scored",
+      "daneben": "Missed",
+      "offen": "open",
+      "amSchuss": "to shoot",
+      "suddenDeath": "from <u>{{runde}}</u>: sudden death"
+    },
+    "marke": {
+      "offen": "{{team}}, round {{runde}}: open",
+      "amSchuss": "{{team}}, round {{runde}}: to shoot"
+    },
+    "tasten": {
+      "wartetTor": "Goal – enter the number",
+      "wartetDaneben": "Miss – enter the number",
+      "chipTitel": "Enter: accept number · Esc: no number"
+    }
+  },
   "tasten": {
     "titel": "Keyboard shortcuts",
     "leertaste": "Space",
@@ -664,7 +705,16 @@
     "schalter": {
       "label": "Keyboard shortcuts",
       "hinweis": "Keys such as Space, 1, 2, F, J and Ctrl+Z run the match on a laptop. Applies to this device only."
-    }
+    },
+    "strafstossTitel": "$t(sport:events.penaltyShootout)",
+    "strafstoss": {
+      "oeffnen": "open the dialog when the $t(sport:events.penaltyShootout) is due",
+      "tor": "goal; then type the number and press Enter (empty Enter = no number)",
+      "daneben": "miss; then type the number and press Enter",
+      "schliessen": "close the dialog, no confirmation; with a number pending: shot without number, dialog stays open",
+      "rueckgaengig": "correct the last shot"
+    },
+    "torOderEnter": "T / Enter"
   },
   "rahmen": {
     "zurueck": "Back",
@@ -686,6 +736,7 @@
     "leibchen": "Bibs needed, the colours are too similar"
   },
   "steuer": {
+    "schonFortgesetzt": "Match {{number}} has already been continued and is running again. Control is not taken over.",
     "titel": "Take over the match?",
     "gesteuert": "{{feld}} is currently controlled by {{name}}",
     "gesteuertOhneName": "{{feld}} is currently controlled by another device",
@@ -700,18 +751,28 @@
     "turnierAbgeschlossen": "The tournament is finished – taking over is no longer possible",
     "anderesGeraet": "another device"
   },
+  "fortsetzenZeile": {
+    "ende": "Match {{nummer}} · Ended {{stand}}",
+    "taste": "Continue match {{nummer}}"
+  },
   "fortsetzen": {
-    "titel": "Resume match {{spiel}}",
+    "titel": "Continue match {{spiel}}",
     "restzeit": "Set remaining time",
     "weniger": "Subtract 10 seconds",
     "mehr": "Add 10 seconds",
     "hoechstens": "at most {{zeit}}",
     "abbrechen": "Cancel",
-    "fortsetzen": "Resume"
+    "fortsetzen": "Continue",
+    "ohneRegler": "The match continues with the time left before the whistle: {{zeit}}",
+    "torZurueck": "The goal for {{team}} ({{zeit}}) will be retracted.",
+    "wiederOffen": "Match open again – inform the hall"
   },
   "eventLog": {
     "title": "Event log",
-    "empty": "No events recorded yet"
+    "empty": "No events recorded yet",
+    "loading": "Loading the log …",
+    "loadFailed": "The log could not be loaded. Please check the connection.",
+    "retry": "Try again"
   },
   "anpfiff": {
     "hinweisGleich": "Same kit colour",

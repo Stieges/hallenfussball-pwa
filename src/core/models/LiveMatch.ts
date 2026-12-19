@@ -6,6 +6,7 @@
  */
 
 import { TeamLogo, TeamColors, CardType } from '../../types/tournament';
+import type { MinutenRegeln } from '../match/spielminute';
 
 // ============================================================================
 // STATUS TYPES
@@ -115,6 +116,17 @@ export interface LiveMatch {
      * (EventLog, Sidebar, EventLogBottomSheet). `events` bleibt ohne Zurueckgenommenes.
      */
     retractedEvents?: MatchEvent[];
+    /**
+     * @SL-280: Schüsse des Strafstoßschießens in Reihenfolge der Erfassung (ohne zurückgenommene) – NUR für die Ereignisliste.
+     * Bewusst getrennt von `events`: ein Schuss ist kein Tor, keine Karte, kein Foul der Spielzeit und zählt dort nirgends.
+     */
+    shootoutKicks?: ShootoutKickEntry[];
+
+    /**
+     * Abschnitte und reguläre Spielzeit laut Spielregeln (erst nach dem Anpfiff bekannt): Der Spielverlauf rechnet damit
+     * die Spielminute am Abschnittsende genau und erkennt Ereignisse der Verlängerung (@AE-021, @AE-022, @AE-023).
+     */
+    minutenRegeln?: MinutenRegeln;
 
     // Tournament Context
     tournamentPhase?: TournamentPhase;
@@ -158,4 +170,12 @@ export interface FinishResult {
     success: boolean;
     needsTiebreaker: boolean;
     decidedBy: 'regular' | 'overtime' | 'goldenGoal' | 'penalty';
+}
+
+/** @SL-280: ein Schuss des Strafstoßschießens für die Ereignisliste. */
+export interface ShootoutKickEntry {
+  id: string;
+  teamId: string;
+  scored: boolean;
+  shooterNumber?: number;
 }

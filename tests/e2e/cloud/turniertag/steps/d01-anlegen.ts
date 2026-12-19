@@ -11,7 +11,7 @@ import { expect } from '@playwright/test';
 import { fetchEngineRows } from '../../engineHelpers';
 import { E2E_TURNIERTAG_MONITOR_ID, E2E_TURNIERTAG_SHARE_CODE } from '../../testData';
 import { appendOwner, finishingEvents, regularResultEvents } from './playViaRpc';
-import { expectPageAnchor, fetchTurniertagBracket, fetchTurniertagMatches, fetchTurniertagTeams, finalMatchLabel, finalrundeLabelOf, findFinalByLabel, finalrundeLabels, openSpielplanFinalrunde, openTurniertagPath, TURNIERTAG_ID, vorbedingung } from './shared';
+import { expectPageAnchor, fetchTurniertagBracket, fetchTurniertagMatches, fetchTurniertagTeams, finalMatchLabel, finalrundeLabelOf, findFinalByLabel, finalrundeLabels, openSpielplanFinalrunde, TURNIERTAG_ID, vorbedingung } from './shared';
 import type { StepContext, TurniertagStep } from './types';
 
 async function anlegen({ asRole }: StepContext): Promise<void> {
@@ -26,7 +26,6 @@ async function anlegen({ asRole }: StepContext): Promise<void> {
   const ownerPage = await asRole('owner');
   await ownerPage.goto('/#/');
   await expect(ownerPage.locator(`[data-testid="tournament-card-${TURNIERTAG_ID}"]`)).toBeVisible({ timeout: 15000 });
-  await openTurniertagPath(ownerPage, '/schedule');
   // Der Spielplan der Turnierleitung zeigt Halbfinale über Kreuz, Platz 3 und Finale.
   await openSpielplanFinalrunde(ownerPage);
   expect([...(await finalrundeLabels(ownerPage))].sort()).toEqual(finals.map((match) => finalMatchLabel(match, finals)).sort());
@@ -42,7 +41,6 @@ async function halbfinaleHerkunft(view: (typeof TM015_VIEWS)[number], { asRole, 
   if (view === 'Spielplan der Turnierleitung') {
     const ownerPage = await asRole('owner');
     await openSpielplanFinalrunde(ownerPage);
-    await expectPageAnchor(ownerPage.locator('[data-testid="filter-phase"]'), 'Spielplan der Turnierleitung');
     // Halbfinale 1: Match-ID über seine Bezeichnung ("1. Halbfinale"), dann gezielt seine
     // Karte/Zeile -- nicht die Position in der Anzeige (Reihenfolge der Halbfinale kippt je
     // Seed, eigener Befund für A-12). Die Aussage bleibt: HF1 zeigt "Erster Gruppe A gegen

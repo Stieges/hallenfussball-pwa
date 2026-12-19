@@ -7,7 +7,8 @@
 
 import type { DiscardedProtocolEntry } from './components/protocolEntries';
 import type { RuntimeMatchEvent } from '../../types/tournament';
-import type { SperrHinweis } from '../../core/match';
+import type { ShootoutKickEntry } from '../../core/models/LiveMatch';
+import type { MinutenRegeln, SperrHinweis } from '../../core/match';
 import type { GoalHandlerOptions } from '../../hooks/engineCommandWiringTypes';
 import type { LeerGrund } from './model/cockpitPhase';
 import type { MindestpauseHinweis } from './model/cockpitTypes';
@@ -57,8 +58,12 @@ export interface LiveMatch {
   events: MatchEvent[];
   /** C3b-1 (G6): zurückgenommene Einträge eines Engine-Spiels, nur für die Protokoll-Anzeige. */
   retractedEvents?: MatchEvent[];
+  /** @SL-280: Schüsse des Strafstoßschießens in Erfassungsreihenfolge, nur für die Ereignisliste (nie in `events`). */
+  shootoutKicks?: ShootoutKickEntry[];
   /** B-50 (@FU-095, B6.3): verworfene Klärungseinträge des Spiels, nur für die Turnierleitung und nur im Protokoll. */
   discardedEntries?: DiscardedProtocolEntry[];
+  /** Abschnitte und reguläre Spielzeit (erst nach dem Anpfiff bekannt): Spielminute am Abschnittsende, Verlängerung bleibt mm:ss (@AE-021, @AE-022). */
+  minutenRegeln?: MinutenRegeln;
 
   // DEF-005: Timer persistence fields
   timerStartTime?: string;
@@ -130,6 +135,8 @@ export interface GoalAction {
 export interface LiveCockpitProps extends LiveCockpitLeisteProps {
   /** Name of the field/court */
   fieldName: string;
+  /** Feld in der Tafel nennen (@SL-243): false bei einem Feld; ohne Angabe wie bisher true */
+  showField?: boolean;
   /** Tournament name for display */
   tournamentName: string;
   /** Tournament ID for custom sound lookup */
@@ -206,6 +213,11 @@ export interface LiveCockpitProps extends LiveCockpitLeisteProps {
   onStartPenaltyShootout?(matchId: string): void;
   onRecordPenaltyResult?(matchId: string, homeScore: number, awayScore: number): void;
   onForceFinish?(matchId: string): void;
+  /**
+   * @SL-103 (Engine-Weg): ein Schuss im Strafstoßschießen (`scored` = Treffer). Mit diesem Handler zeigt das Cockpit im Zustand „Strafstoßschießen“
+   * die Fläche `StrafstossFlaeche` mit dem Dialog; das Ende geht über `onRecordPenaltyResult`.
+   */
+  onRecordPenaltyShot?(matchId: string, team: 'home' | 'away', scored: boolean, shooterNumber?: number): unknown;
   /** Fixwave-Fix (Critical): bricht ein begonnenes Strafstoßschießen ab und zeigt wieder das
    *  Tiebreaker-Banner — anders als das entfernte onCancelTiebreaker (siehe service.cancelTiebreaker)
    *  beendet das NICHT das Spiel als Unentschieden. Dafür ist onForceFinish da. */

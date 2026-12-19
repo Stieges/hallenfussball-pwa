@@ -8,7 +8,7 @@
  * IST-Fälle: „IST @…“ = Bestand heute (grün). Das Ziel der Anforderung steht als `it.fails` daneben: läuft es
  * fehl, ist die Abweichung noch da. a3/a4 drehen die `it.fails` um (Ergebniszellen: B-28 C1).
  */
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import {
   finalsMatches,
   hallencupSchedule,
@@ -16,13 +16,6 @@ import {
   sideName,
 } from './pdfFixture';
 import { flatText, renderSchedulePdf } from './pdfText';
-
-// jsPDF-Instanzen mitschreiben lassen (Rückfall-Mitschnitt, siehe pdfCapture.ts).
-vi.mock('jspdf', async (importOriginal) => {
-  const mod = await importOriginal<typeof import('jspdf')>();
-  const { capturingJsPdf } = await import('./pdfCapture');
-  return { ...mod, default: capturingJsPdf(mod.default), jsPDF: capturingJsPdf(mod.jsPDF) };
-});
 
 /** Regelzeilen im Kopf kommen aus dem Turnier (B-28a3-3b); der Bestand druckt sie mit dem Hallencup. */
 /** Fester Zeitpunkt für Stand und Dateiname: 14.11.2026 15:07 (B-28 C3). */

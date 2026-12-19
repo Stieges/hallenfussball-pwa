@@ -1,5 +1,5 @@
 {
-  "title": "@SL-074 Verlängerung (3 min) endet durch Ablauf bei 2:1: Helfer setzt 1 Minute danach fort",
+  "title": "@SL-074 Verlängerung (3 min) endet durch Ablauf bei 2:1: Helfer setzt 20 Sekunden danach fort",
   "szenario": "@SL-074 Ein zu früh von selbst beendetes Spiel setzt Tom einmal fort",
   "ctx": {
     "matchId": "match-0000065c",
@@ -97,7 +97,7 @@
       "id": "0000065c-0000-4000-8000-000000000008",
       "type": "REOPEN",
       "actor": "helper",
-      "at": 901000,
+      "at": 861000,
       "section": 2,
       "clockMs": 770000,
       "payload": {},
@@ -146,7 +146,7 @@
       "clock": {
         "running": true,
         "elapsedMs": 770000,
-        "anchorAt": 901000
+        "anchorAt": 861000
       },
       "scores": {
         "teamA": {

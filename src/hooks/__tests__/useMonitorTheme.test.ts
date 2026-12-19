@@ -167,7 +167,7 @@ describe('useMonitorTheme', () => {
   // ==========================================================================
   describe('Edge Cases', () => {
     it('behandelt undefined theme', () => {
-      const { result } = renderHook(() => useMonitorTheme(undefined as unknown as 'dark'));
+      const { result } = renderHook(() => useMonitorTheme(undefined));
 
       // Should fall back to dark
       expect(result.current.resolvedTheme).toBe('dark');

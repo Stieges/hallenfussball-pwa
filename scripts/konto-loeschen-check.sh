@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# konto-loeschen-check.sh -- Container-Beweis fuer supabase/migrations/20261128_001_konto_loeschen.sql
+# konto-loeschen-check.sh -- Container-Beweis fuer supabase/migrations/20261219_001_konto_loeschen.sql
 # (Konto auf Anfrage loeschbar, Turniere geschuetzt: @RE-009, @RE-010, @RE-011; Record
 # docs/anforderungen/2026-10-03_recht-impressum-datenschutz.md). Muster: zuschauer-zaehlung-check.sh und event-author-names-check.sh
 # (Wegwerf-Container supabase/postgres, Baseline + Migrationen seit Baseline, trap). Ohne PostgREST: die Rollen werden per SET ROLE gespielt.
@@ -31,9 +31,9 @@ POSTGRES_IMAGE="supabase/postgres:17.6.1.063"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MIGRATIONS_DIR="$REPO_ROOT/supabase/migrations"
 BASELINE_FILE="$MIGRATIONS_DIR/00000000000000_baseline_live_schema.sql"
-TARGET_NAME="20261128_001_konto_loeschen.sql"
+TARGET_NAME="20261219_001_konto_loeschen.sql"
 TARGET_FILE="$MIGRATIONS_DIR/$TARGET_NAME"
-ROLLBACK_FILE="$REPO_ROOT/supabase/rollbacks/20261128_001_konto_loeschen_rollback.sql"
+ROLLBACK_FILE="$REPO_ROOT/supabase/rollbacks/20261219_001_konto_loeschen_rollback.sql"
 C="konto-loeschen-check-$$"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/konto-loeschen-check.XXXXXX")"
 [[ -f "$TARGET_FILE" && -f "$ROLLBACK_FILE" ]] || { echo "::error::$TARGET_NAME oder sein Rueckweg fehlt." >&2; exit 1; }
@@ -452,7 +452,7 @@ COMMIT;
 SQL
   # Fail-fast
   q "ALTER TABLE public.matches DROP CONSTRAINT matches_last_modified_by_fkey;" >/dev/null
-  has H "Fail-fast: fehlender Fremdschluessel -> Abbruch mit Meldung" "20261128_001_konto_loeschen: Fremdschluessel matches_last_modified_by_fkey" "$(qfile "$TARGET_FILE")"
+  has H "Fail-fast: fehlender Fremdschluessel -> Abbruch mit Meldung" "20261219_001_konto_loeschen: Fremdschluessel matches_last_modified_by_fkey" "$(qfile "$TARGET_FILE")"
   q "ALTER TABLE public.matches ADD CONSTRAINT matches_last_modified_by_fkey FOREIGN KEY (last_modified_by) REFERENCES auth.users(id) ON DELETE CASCADE;" >/dev/null
   has H "Fail-fast: unerwartete Regel (CASCADE) -> Abbruch" "unerwartete ON DELETE-Regel" "$(qfile "$TARGET_FILE")"
   q "ALTER TABLE public.matches DROP CONSTRAINT matches_last_modified_by_fkey; ALTER TABLE public.matches ADD CONSTRAINT matches_last_modified_by_fkey FOREIGN KEY (last_modified_by) REFERENCES auth.users(id);" >/dev/null

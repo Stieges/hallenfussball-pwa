@@ -6,7 +6,7 @@
  * - Alle anderen Builds (CI, Vorschau, lokal, Tests): nur Warnung, damit nichts rot wird, bis der Betreiber seine Angaben einträgt.
  */
 import type { Plugin } from 'vite';
-import { LEGAL_CONFIG, getUnfilledPlaceholders, type LegalConfig } from '../../src/config/legal';
+import { LEGAL_CONFIG, getUnfilledPlaceholders, type LegalConfig } from '../../src/config/legal.ts';
 
 export const LEGAL_STRICT_ENV = 'LEGAL_REQUIRE_COMPLETE';
 

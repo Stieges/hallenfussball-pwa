@@ -60,7 +60,7 @@ export const ManagementTabContent = ({
     )}
     {!noMatches && (activeTab === 'schedule' || activeTab === 'tabellen') && (
       // GA4 A-13c: Spielplan und Tabellen teilen sich Rechte, Netz und den Ablauf „Gruppe abschließen“ (Banner, Dialoge)
-      <StandingTieProvider tournamentId={tournamentId} onChanged={reloadFresh}>
+      <StandingTieProvider tournamentId={tournamentId} onChanged={reloadFreshAsync}>
         <GroupCompletionProvider tournament={tournament}>
           {activeTab === 'schedule' && (
             <>

@@ -31,7 +31,7 @@ export const StandingDecisionSchema = z.strictObject({
   shootout: z.strictObject({ winner: z.number().int().min(0), loser: z.number().int().min(0) }).optional(),
   basis: textOfLength(0, 20000),
 }).refine((decision) => decision.kind === 'shootout' || decision.shootout === undefined, {
-  message: "Ein Ergebnis (shootout) gibt es nur bei kind 'shootout'",
+  error: "Ein Ergebnis (shootout) gibt es nur bei kind 'shootout'",
   path: ['shootout'],
 });
 

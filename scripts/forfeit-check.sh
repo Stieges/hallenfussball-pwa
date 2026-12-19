@@ -450,7 +450,7 @@ run_probes() {
   send "$U_TOM" "" "$M_CONT"
   ev REOPEN "$(E cont-fortsetzen-2)" '{"at": 680000, "clockMs": 590000}'
   send "$U_TOM" "" "$M_CONT"
-  check N "@SL-075 Gegenbeispiel: nach dem Fortsetzen wieder von selbst beendet -> ein zweites Mal setzt Tom nicht fort (ALREADY_CONTINUED, bleibt beendet)" \
+  check N "@SL-075 Gegenbeispiel (Stand 20261110_005; seit 20261210_001 angenommen): nach dem Fortsetzen wieder von selbst beendet -> ein zweites Mal setzt Tom nicht fort (ALREADY_CONTINUED, bleibt beendet)" \
     "rejected:FORBIDDEN_ACTOR:ALREADY_CONTINUED|finished|regular" "$(results "$OUT")|$(row "$M_CONT" | cut -d'|' -f2-3)"
 
   # --- R-A25b-1 + A-34 (A): Tom steuert Feld 1; Olli nimmt eine Wertung auf Feld 1 ohne Steuer zurueck ----

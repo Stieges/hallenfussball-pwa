@@ -14,7 +14,7 @@ import { z } from 'zod';
 import { e2eUuid } from '../../e2eUuid';
 import { restAsRole } from '../../restAsRole';
 import { eventOf } from './playViaRpc';
-import { expectPageAnchor, expectSollMarker } from './shared';
+import { ANCHOR_TIMEOUT_MS, expectPageAnchor, expectSollMarker } from './shared';
 import type { StepContext, TurniertagStep } from './types';
 import { neuLaden } from '../../../helpers/neuLaden';
 
@@ -26,9 +26,19 @@ async function tabelleTurnierleitung(seite: Page): Promise<string[]> {
   await openNikolausPath(seite, '/standings');
   await expectPageAnchor(seite.getByText('Gesamtplatzierung', { exact: true }).first(), 'Reiter Tabellen');
   await seite.getByText('Gesamtplatzierung', { exact: true }).first().click();
+  return namenDerZeilen(seite);
+}
+
+/** Teamnamen der Tabellenzeilen auf der schon geöffneten Gesamtplatzierung (ohne Navigation und Klick). */
+async function namenDerZeilen(seite: Page): Promise<string[]> {
   const zeilen = seite.locator('tbody tr');
   await expect(zeilen).toHaveCount(6, { timeout: 10000 });
   return zeilen.evaluateAll((els) => els.map((tr) => (tr.querySelectorAll('td')[1] as HTMLElement).innerText.trim()));
+}
+
+/** Platz 3 und 4 ohne die Markenzeile „Strafstoßschießen …“, ohne Neuladen. */
+async function platzDreiVier(seite: Page): Promise<string[]> {
+  return (await namenDerZeilen(seite)).slice(2, 4).map((n) => n.replace(/\s*Strafstoßschießen.*$/s, '').trim());
 }
 
 /** N6a: bei Punktgleichheit entscheidet zuerst das direkte Spiel: Kammer (gewann 2:1) steht vor Waging 1 (bessere Tordifferenz), ohne Strafstoßschießen (@ET-056). */
@@ -98,12 +108,17 @@ async function strafstossEintragen({ asRole }: StepContext): Promise<void> {
   const seite = await asRole('owner');
   const dialog = await strafstossFuellen(seite, '4', '3');
   await dialog.getByTestId('group-close-confirm').click();
-  // Kein stiller Fehler: erst muss das Speichern sichtbar fertig sein (Dialog zu) – eine Ablehnung steht mit ihrem Text im Fehlschlag.
+  // Kein stiller Fehler: Dialog zu heißt nur „Eingabe angenommen“ (gespeichert ist erst, wenn `group-close-dialog` weg ist) – eine Ablehnung steht mit ihrem Text im Fehlschlag.
   const fehler = seite.locator('[data-testid="tie-error"], [data-testid="group-close-error"]');
   await expect.poll(async () => ((await fehler.count()) > 0 ? `Ablehnung: ${await fehler.innerText()}` : (await dialog.count()) === 0 ? 'gespeichert' : 'speichert'),
     { message: 'Strafstoßschießen 4:3 gespeichert, Dialog geschlossen', timeout: SOLL_TIMEOUT_MS }).toBe('gespeichert');
   await expect(seite.getByTestId('group-close-dialog'), 'kein zweiter Abschluss-Dialog').toHaveCount(0);
-  await expect.poll(async () => (await tabelleTurnierleitung(seite)).slice(2, 4).map((n) => n.replace(/\s*Strafstoßschießen.*$/s, '').trim()), { timeout: SOLL_TIMEOUT_MS }).toEqual(['DJK Otting', 'TSV Petting']);
+  // Nach dem Speichern liest die App den Stand frisch (zweites Cloud-Lesen): erstes Warten nach einem ladenden Klick = Ladegrenze (shared.ts).
+  // Nicht neu navigieren: jede Stichprobe mit goto + Klick kostet auf dem Runner bis zu 2,7 s und läge vor dem neuen Stand.
+  await expect(seite.locator('tbody tr', { hasText: 'DJK Otting' }).getByTestId('tie-marker'), 'Otting: Strafstoßschießen gewonnen (neuer Stand angekommen)')
+    .toHaveAttribute('data-kind', 'shootoutWon', { timeout: ANCHOR_TIMEOUT_MS });
+  // Danach lädt nichts mehr: Reihenfolge mit der Soll-Grenze, ohne Neuladen.
+  await expect.poll(() => platzDreiVier(seite), { timeout: SOLL_TIMEOUT_MS }).toEqual(['DJK Otting', 'TSV Petting']);
 
   // @W2A-060: Maria speichert danach – nicht angenommen, der Hinweis nennt Olli; Ollis Eintrag gilt weiter
   await mariasDialog.getByTestId('group-close-confirm').click();
@@ -111,7 +126,7 @@ async function strafstossEintragen({ asRole }: StepContext): Promise<void> {
   // der Server ab und der Hinweis nennt „… hat schon …“ – beides nennt Olli
   const hinweis = maria.locator('[data-testid="tie-seen"], [data-testid="group-conflict"], [data-testid="group-decided-elsewhere"], [data-testid="group-already"]');
   await expect(hinweis, 'Maria sieht, dass und von wem schon entschieden wurde').toContainText(/Schon entschieden von Olli Owner|Olli Owner hat schon/, { timeout: SOLL_TIMEOUT_MS });
-  await expect.poll(async () => (await tabelleTurnierleitung(seite)).slice(2, 4).map((n) => n.replace(/\s*Strafstoßschießen.*$/s, '').trim()), { message: 'Ollis 4:3 gilt', timeout: SOLL_TIMEOUT_MS }).toEqual(['DJK Otting', 'TSV Petting']);
+  await expect.poll(() => platzDreiVier(seite), { message: 'Ollis 4:3 gilt', timeout: SOLL_TIMEOUT_MS }).toEqual(['DJK Otting', 'TSV Petting']);
 }
 
 /** N6e: ein neues Turnier ist für private Hallenturniere vorbelegt: „Punkte, direkter Vergleich, Tordifferenz, erzielte Tore“, alle aktiv (@W2A-046). */
@@ -122,7 +137,8 @@ async function vorbelegungPrivat({ asRole }: StepContext): Promise<void> {
   await expectPageAnchor(seite.getByRole('button', { name: /Tabellenregeln/ }), 'Assistent, Abschnitt Tabellenregeln');
   await seite.getByRole('button', { name: /Tabellenregeln/ }).click();
   const kriterien = seite.getByRole('list', { name: 'Platzierungskriterien, sortierbar' }).getByRole('listitem');
-  await expect(kriterien, 'vier Kriterien').toHaveCount(4, { timeout: SOLL_TIMEOUT_MS });
+  // Ladegrenze statt Soll-Grenze, Regel bei ANCHOR_TIMEOUT_MS (shared.ts).
+  await expect(kriterien, 'vier Kriterien').toHaveCount(4, { timeout: ANCHOR_TIMEOUT_MS });
   const namen = await kriterien.evaluateAll((els) => els.map((el) => (el.getAttribute('aria-label') ?? '').replace(/, Position.*$/, '')));
   expect(namen, 'Reihenfolge bei Punktgleichheit').toEqual(['Punkte', 'Direkter Vergleich', 'Tordifferenz', 'Erzielte Tore']);
   await expect(seite.getByRole('button', { name: 'Kriterium deaktivieren' }), 'alle vier sind aktiv').toHaveCount(4);
@@ -239,7 +255,8 @@ async function gruppeAbschliessen({ asRole }: StepContext): Promise<void> {
   await expect(seite.getByTestId('group-close-suggestion'), 'abgeschlossen: kein Vorschlag mehr').toHaveCount(0, { timeout: SOLL_TIMEOUT_MS });
   await openNikolausPath(seite, '/standings');
   await seite.getByText('Gesamtplatzierung', { exact: true }).first().click();
-  await expect(seite.getByTestId('group-state-all'), 'Zustand „abgeschlossen“').toHaveText('abgeschlossen', { timeout: SOLL_TIMEOUT_MS });
+  // Ladegrenze statt Soll-Grenze, Regel bei ANCHOR_TIMEOUT_MS (shared.ts).
+  await expect(seite.getByTestId('group-state-all'), 'Zustand „abgeschlossen“').toHaveText('abgeschlossen', { timeout: ANCHOR_TIMEOUT_MS });
   await expect(seite.getByTestId('group-reopen-all')).toBeVisible();
   await expect(seite.getByTestId('tie-accept-withdraw'), 'nach dem Abschluss kein Zurücknehmen mehr (@W2A-070)').toHaveCount(0);
 }

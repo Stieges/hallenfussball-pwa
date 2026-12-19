@@ -51,7 +51,7 @@ const TableValuesSchema = z.strictObject({
   goalDiff: z.number().int(),
   points: count,
 }).refine((values) => values.goalDiff === values.goalsFor - values.goalsAgainst, {
-  message: 'Tordifferenz = Tore minus Gegentore',
+  error: 'Tordifferenz = Tore minus Gegentore',
   path: ['goalDiff'],
 });
 
@@ -78,7 +78,7 @@ export const FinalStandingsSnapshotSchema = z.strictObject({
   appVersion: textOfLength(1, 50),
   computedAt: z.iso.datetime({ offset: true }),
 }).refine((snapshot) => new Set(snapshot.ranking.map((row) => row.teamId)).size === snapshot.ranking.length, {
-  message: 'Jedes Team steht höchstens einmal im Endstand',
+  error: 'Jedes Team steht höchstens einmal im Endstand',
   path: ['ranking'],
 });
 

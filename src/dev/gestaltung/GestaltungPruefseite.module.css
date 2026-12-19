@@ -1,0 +1,4 @@
+/* Modul-Klasse für den Doppelweg-Kasten (Regel R1, @GS-008): bewusst dieselbe Eigenschaft wie die Utility p-md auf demselben Element. */
+.doppelweg {
+  padding: var(--spacing-xs);
+}

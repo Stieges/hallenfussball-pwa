@@ -11,6 +11,9 @@ import { test, expect } from '../helpers/test-fixtures';
 // @ts-expect-error – .mjs ohne Typen; derselbe Lader wie bei `npm run visual:metrics --saat`
 import { installiereSaat, leseSaat } from '../../../scripts/visual-metrics/saat/lader.mjs';
 
+/** Tippziele 44/56 px mit Rundungsspielraum: Der Browser legt Flex-Zeilen in Bruchteilen von Bildpunkten aus (gemessen 43,99997 statt 44), das ist kein zu kleines Ziel. */
+const ZIEL_44 = 44 - 0.01;
+const ZIEL_56 = 56 - 0.01;
 const SPIEL_3 = '0000000b-0000-4000-9000-000000000003';
 const FENSTER = [
   { name: 'mobile-sm 360×640', width: 360, height: 640, handy: true },
@@ -115,13 +118,13 @@ for (const f of FENSTER) {
       expect(karte.y + karte.height).toBeLessThanOrEqual(anpfiff.y + 1); // die Karte liegt über der Leiste, nichts darunter
       const best = await box(page.getByTestId('leibchen-bestaetigen'));
       const keine = await box(page.getByTestId('leibchen-keine'));
-      expect(best.height).toBeGreaterThanOrEqual(56); // K-6: Haupttasten 56
-      expect(best.width).toBeGreaterThanOrEqual(44);
+      expect(best.height).toBeGreaterThanOrEqual(ZIEL_56); // K-6: Haupttasten 56
+      expect(best.width).toBeGreaterThanOrEqual(ZIEL_44);
       expect(Math.abs(best.width - keine.width)).toBeLessThanOrEqual(1);
       expect(Math.abs(best.height - keine.height)).toBeLessThanOrEqual(1);
       const vorschlag = await box(page.getByTestId('leibchen-vorschlag'));
-      expect(vorschlag.height).toBeGreaterThanOrEqual(44);
-      expect(vorschlag.width).toBeGreaterThanOrEqual(44);
+      expect(vorschlag.height).toBeGreaterThanOrEqual(ZIEL_44);
+      expect(vorschlag.width).toBeGreaterThanOrEqual(ZIEL_44);
       // beide Tasten nur umrandet (keine gefüllt)
       for (const id of ['leibchen-bestaetigen', 'leibchen-keine']) {
         expect(await page.getByTestId(id).evaluate((e) => getComputedStyle(e).backgroundColor)).toMatch(/rgba\(0, 0, 0, 0\)|transparent/);
@@ -219,8 +222,8 @@ for (const f of FENSTER) {
         for (const el of felder) { boxen.push(await box(el)); }
         const schliessen = await box(page.getByTestId('leibchen-andere-schliessen'));
         for (const b of [...boxen, schliessen]) {
-          expect(b.height).toBeGreaterThanOrEqual(44);
-          expect(b.width).toBeGreaterThanOrEqual(44);
+          expect(b.height).toBeGreaterThanOrEqual(ZIEL_44);
+          expect(b.width).toBeGreaterThanOrEqual(ZIEL_44);
           expect(b.y).toBeGreaterThanOrEqual(0);
           expect(b.y + b.height).toBeLessThanOrEqual(f.height);
           expect(b.x + b.width).toBeLessThanOrEqual(f.width);
@@ -232,7 +235,7 @@ for (const f of FENSTER) {
           }
         }
         expect(await blatt.evaluate((el) => [el, ...el.querySelectorAll('*')].filter((e) => e.scrollHeight > e.clientHeight + 1 && ['auto', 'scroll'].includes(getComputedStyle(e).overflowY)).length), 'nichts rollt im Blatt').toBe(0);
-        if (h.farben !== null && h.farben[1] === '#FF6600') {
+        if (h.farben?.[1] === '#FF6600') {
           // eine Farbe antippen: das Blatt schließt, die Karte zeigt die Wahl (im Browser geprüft: die Wahl darf beim Schließen nicht verloren gehen)
           await page.getByTestId('leibchen-farbe-pink').click();
           await expect(blatt).toBeHidden();
@@ -255,7 +258,7 @@ for (const f of FENSTER) {
       expect(await nachtragen.evaluate((el) => [el, ...el.querySelectorAll('*')].filter((e) => e.scrollHeight > e.clientHeight + 1 && ['auto', 'scroll'].includes(getComputedStyle(e).overflowY)).length), 'nichts rollt im Nachtragen-Blatt').toBe(0);
       const schliessen = await box(page.getByTestId('nachtrag-schliessen'));
       expect(schliessen.y).toBeGreaterThanOrEqual(0);
-      expect(schliessen.height).toBeGreaterThanOrEqual(44);
+      expect(schliessen.height).toBeGreaterThanOrEqual(ZIEL_44);
       const speichern = await box(page.getByTestId('nachtrag-speichern'));
       expect(speichern.y + speichern.height).toBeLessThanOrEqual(f.height);
       await page.getByTestId('nachtrag-andere').click();
@@ -265,7 +268,7 @@ for (const f of FENSTER) {
       expect(await blatt.evaluate((el) => [el, ...el.querySelectorAll('*')].filter((e) => e.scrollHeight > e.clientHeight + 1 && ['auto', 'scroll'].includes(getComputedStyle(e).overflowY)).length), 'nichts rollt im Blatt „Andere Farbe“').toBe(0);
       for (const el of felder) {
         const b = await box(el);
-        expect(b.height).toBeGreaterThanOrEqual(44);
+        expect(b.height).toBeGreaterThanOrEqual(ZIEL_44);
         expect(b.y).toBeGreaterThanOrEqual(0);
         expect(b.y + b.height).toBeLessThanOrEqual(f.height);
         expect(b.x + b.width).toBeLessThanOrEqual(f.width);
@@ -347,8 +350,18 @@ for (const f of FENSTER) {
         const kopfAway = await page.getByTestId('team-head-away').evaluate((el) => el.getBoundingClientRect().bottom);
         const name = await page.getByTestId('team-name-home').evaluate((el) => el.scrollHeight - el.clientHeight);
         expect(name).toBeLessThanOrEqual(0);
-        expect(kopf, 'der Kopf endet über der Karte').toBeLessThanOrEqual(karte.y + 1);
-        expect(kopfAway, 'der Gast-Kopf endet über der Karte').toBeLessThanOrEqual(karte.y + 1);
+        if (f.width < 1024) {
+          // Karte unter der Tafel (Handy, Tablet hochkant): die Köpfe enden über ihr
+          expect(kopf, 'der Kopf endet über der Karte').toBeLessThanOrEqual(karte.y + 1);
+          expect(kopfAway, 'der Gast-Kopf endet über der Karte').toBeLessThanOrEqual(karte.y + 1);
+        } else {
+          // ab 1024 Pixel steht die Karte neben der Tafel (@SL-278 Aber, @OB-021 „kein Element überlappt ein anderes“): Köpfe und Karte überschneiden sich nicht
+          for (const seite of ['home', 'away'] as const) {
+            const k = await box(page.getByTestId(`team-head-${seite}`));
+            const getrennt = k.x + k.width <= karte.x + 1 || karte.x + karte.width <= k.x + 1 || k.y + k.height <= karte.y + 1 || karte.y + karte.height <= k.y + 1;
+            expect(getrennt, `der ${seite === 'home' ? 'Heim' : 'Gast'}-Kopf überschneidet die Karte nicht`).toBe(true);
+          }
+        }
         expect(await kopfRagtUeber(page), 'keine rollende oder abgeschnittene Fläche kappt den Kopf').toBeLessThanOrEqual(0);
         expect(karte.y + karte.height).toBeLessThanOrEqual(f.height);
       });
@@ -359,7 +372,7 @@ for (const f of FENSTER) {
       await animationenFertig(page);
       if (f.handy) {
         await expect(page.getByTestId('scoreboard-clock-rest')).toHaveCount(0);
-        await expect(page.getByTestId('scoreboard-clock-sub')).toHaveText(/^Anstoß\s\d{2}:\d{2}\s·\sSpiel\s3\s·\sFeld\s\d+\s·\sSpielzeit\s\d+:\d{2}$/);
+        await expect(page.getByTestId('scoreboard-clock-sub')).toHaveText(/^Anstoß\s\d{2}:\d{2}\s·\sSpiel\s3\s·\sSpielzeit\s\d+:\d{2}$/);
         // sauberer Umbruch: nur an „ · “, nie mitten in einer Angabe (jede Angabe steht in einer Zeile)
         const umbrueche = await page.getByTestId('scoreboard-clock-sub').evaluate((el) => {
           const bereich = document.createRange(); const text = el.firstChild as Text; const zeilen = new Set<number>();
@@ -390,15 +403,15 @@ for (const f of FENSTER) {
       await oeffne(page, f);
       await page.getByTestId('leibchen-bestaetigen').click();
       const aendern = await box(page.getByTestId('leibchen-aendern'));
-      expect(aendern.height).toBeGreaterThanOrEqual(44);
-      expect(aendern.width).toBeGreaterThanOrEqual(44);
+      expect(aendern.height).toBeGreaterThanOrEqual(ZIEL_44);
+      expect(aendern.width).toBeGreaterThanOrEqual(ZIEL_44);
       await aendernOeffnen(page);
       await page.getByTestId('leibchen-vorschlag').click();
       await page.getByTestId('leibchen-andere').click();
       for (const el of await page.locator('[data-testid^="leibchen-farbe-"], [data-testid^="leibchen-team-"]').all()) {
         const b = await box(el);
-        expect(b.height).toBeGreaterThanOrEqual(44);
-        expect(b.width).toBeGreaterThanOrEqual(44);
+        expect(b.height).toBeGreaterThanOrEqual(ZIEL_44);
+        expect(b.width).toBeGreaterThanOrEqual(ZIEL_44);
       }
     });
   });
@@ -437,10 +450,35 @@ const SCHRITTE: Record<'vor-gleich' | 'vor-verschieden' | 'end-gleich' | 'end-ve
 const MATRIX_FENSTER = FENSTER.filter((f) => f.handy);
 const NAMEN = [['normal', 'leibchen-7a'], ['50 Zeichen', 'leibchen-lang']] as const;
 
-async function messeTafel(page: Page): Promise<{ tafel: number; kopf: number; haupt: number } | null> {
+interface Messung { tafel: number; tafelY: number; kopf: number; haupt: number; zeileY: number | null; karte: boolean }
+/** `zeileY`: Oberkante der Zeile „Spiel fortsetzen“ (@SL-269), solange sie über der Tafel steht, sonst `null`. `karte`: die volle Leibchen-Karte steht. */
+async function messeTafel(page: Page): Promise<Messung | null> {
   if (!(await page.getByTestId('scoreboard').isVisible())) { return null; }
   const haupt = page.getByTestId('match-start-button').or(page.getByTestId('match-next-button')).first();
-  return { tafel: (await box(page.getByTestId('scoreboard'))).height, kopf: (await box(page.getByTestId('team-head-home'))).y, haupt: (await box(haupt)).y };
+  const zeile = page.getByTestId('match-continue-row');
+  const tafel = await box(page.getByTestId('scoreboard'));
+  return {
+    tafel: tafel.height, tafelY: tafel.y, kopf: (await box(page.getByTestId('team-head-home'))).y, haupt: (await box(haupt)).y,
+    zeileY: (await zeile.isVisible()) ? (await box(zeile)).y : null,
+    karte: await page.getByTestId('leibchen-karte').isVisible(),
+  };
+}
+
+/**
+ * @SL-241 Aber-Schritt: weicht die Zeile „Spiel fortsetzen“ (@SL-278) beim Öffnen über „Leibchen festlegen“, rücken die Köpfe EINMAL um die Höhe der Zeile
+ * (samt Abstand zur Tafel) nach oben. Gilt nur, wenn die Zeile eben noch da war und jetzt fehlt UND die Karte gerade aufgegangen ist (@SL-278: sie weicht
+ * der Karte, nicht aus anderem Grund, etwa einer abgelaufenen Frist); sonst bleibt `null` und es gilt „nichts springt“.
+ */
+function zeileWeicht(davor: Messung, jetzt: Messung): number | null {
+  return davor.zeileY !== null && jetzt.zeileY === null && !davor.karte && jetzt.karte ? davor.tafelY - davor.zeileY : null;
+}
+
+/**
+ * Gegenstück (@SL-278 Schritt 2): schließt Tom die Karte und steht die Zeile wieder da, rücken die Köpfe einmal um dieselbe Höhe nach unten. Nur wenn die Zeile
+ * eben noch fehlte und jetzt steht UND die Karte gerade zugegangen ist; ohne Zeilenwechsel bleibt `null` und es gilt „nichts springt“.
+ */
+function zeileErscheint(davor: Messung, jetzt: Messung): number | null {
+  return davor.zeileY === null && jetzt.zeileY !== null && davor.karte && !jetzt.karte ? jetzt.tafelY - jetzt.zeileY : null;
 }
 
 async function pruefeInvarianten(page: Page, fenster: { width: number; height: number }, schritt: Schritt, phase: 'vor' | 'end', wo: string): Promise<void> {
@@ -478,26 +516,80 @@ for (const f of MATRIX_FENSTER) {
       test(`@SL-241 Zustände vor dem Anpfiff, Trikots ${trikots}, Namen ${namenName}: gleiche Invarianten, nichts springt (${f.name})`, async ({ page }) => {
         await oeffne(page, f, undefined, turnier, true, trikots === 'verschieden');
         await animationenFertig(page);
-        let basis: Awaited<ReturnType<typeof messeTafel>> = null;
+        let basis: Messung | null = null;
+        let davor: Messung | null = null;
         for (const schritt of SCHRITTE[`vor-${trikots}`]) {
           await schritt.aktion(page);
           const wo = `${schritt.zustand} [${f.name}, ${namenName}, ${trikots}]`;
           await pruefeInvarianten(page, f, schritt, 'vor', wo);
+          // @SL-278: bei offener Karte fehlt die Zeile „Spiel fortsetzen“, sonst steht sie (solange die Frist läuft). Fehlt sie ohne offene Karte, ist die Frist
+          // während des Laufs abgelaufen: roter Test statt stilles Weiter, denn dann wäre der Übergang nie geprüft worden.
+          if (schritt.erwartet === 'karte') { await expect(page.getByTestId('match-continue-row'), `${wo}: Karte offen, die Zeile weicht`).toHaveCount(0); }
+          else { await expect(page.getByTestId('match-continue-row'), `${wo}: ohne offene Karte steht die Zeile (Frist darf nicht abgelaufen sein)`).toBeVisible(); }
           const jetzt = await messeTafel(page);
           if (jetzt !== null) {
             basis ??= jetzt;
+            // @SL-241 Aber-Schritt: weicht die Zeile „Spiel fortsetzen“, rücken die Köpfe einmal um ihre Höhe nach oben; der Maßstab beginnt dann neu
+            const weicht = davor === null ? null : zeileWeicht(davor, jetzt);
+            if (weicht !== null) {
+              expect(Math.abs((basis.kopf - weicht) - jetzt.kopf), `${wo}: Köpfe rücken um die Höhe der Zeile nach oben`).toBeLessThanOrEqual(1);
+              basis = { ...basis, kopf: jetzt.kopf, tafelY: jetzt.tafelY, zeileY: null };
+            }
+            const erscheint = davor === null ? null : zeileErscheint(davor, jetzt);
+            if (erscheint !== null) {
+              expect(Math.abs((basis.kopf + erscheint) - jetzt.kopf), `${wo}: Köpfe rücken um die Höhe der Zeile nach unten`).toBeLessThanOrEqual(1);
+              basis = { ...basis, kopf: jetzt.kopf, tafelY: jetzt.tafelY, zeileY: jetzt.zeileY };
+            }
             expect(Math.abs(jetzt.tafel - basis.tafel), `${wo}: Tafelhöhe springt`).toBeLessThanOrEqual(1);
             expect(Math.abs(jetzt.kopf - basis.kopf), `${wo}: Köpfe springen`).toBeLessThanOrEqual(1);
             expect(Math.abs(jetzt.haupt - basis.haupt), `${wo}: „Anpfeifen“ springt`).toBeLessThanOrEqual(1);
+            davor = jetzt;
           }
         }
       });
     }
   }
+  test(`@SL-241 Aber-Schritt [E2E]: öffnet Tom die Karte über „Leibchen festlegen“ und weicht dabei die Zeile „Spiel fortsetzen“ (@SL-278), rücken die Köpfe einmal um die Höhe der Zeile nach oben; kommt sie nach „Bestätigen“ wieder, rücken sie einmal zurück; beide Male bleiben sie vollständig (${f.name})`, async ({ page }) => {
+    await oeffne(page, f, undefined, 'leibchen-7a', true, true);
+    await animationenFertig(page);
+    await expect(page.getByTestId('leibchen-festlegen')).toBeVisible();
+    await expect(page.getByTestId('match-continue-row'), 'die Zeile steht vor dem Öffnen da').toBeVisible();
+    const davor = await messeTafel(page);
+    expect(davor?.zeileY, 'Zeile über der Tafel gemessen').not.toBeNull();
+    await page.getByTestId('leibchen-festlegen').click();
+    await animationenFertig(page);
+    await expect(page.getByTestId('leibchen-karte')).toBeVisible();
+    await expect(page.getByTestId('match-continue-row'), 'beim Öffnen weicht die Zeile').toHaveCount(0);
+    const jetzt = await messeTafel(page);
+    const weicht = zeileWeicht(davor!, jetzt!);
+    expect(weicht, 'die Zeile ist eben gewichen').not.toBeNull();
+    expect(weicht!, 'die Zeile hat eine Höhe').toBeGreaterThan(20);
+    expect(Math.abs((davor!.kopf - weicht!) - jetzt!.kopf), 'die Köpfe rücken genau um die Höhe der Zeile nach oben').toBeLessThanOrEqual(1);
+    expect(Math.abs(jetzt!.tafel - davor!.tafel), 'die Tafel behält ihre Höhe').toBeLessThanOrEqual(1);
+    expect(await kopfRagtUeber(page, 'home'), 'Heim-Kopf vollständig').toBeLessThanOrEqual(0);
+    expect(await kopfRagtUeber(page, 'away'), 'Gast-Kopf vollständig').toBeLessThanOrEqual(0);
+    const karte = await box(page.getByTestId('leibchen-karte'));
+    expect((await box(page.getByTestId('team-head-home'))).y + (await box(page.getByTestId('team-head-home'))).height, 'Köpfe über der Karte').toBeLessThanOrEqual(karte.y + 1);
+    // Gegenstück (@SL-278 Schritt 2): „Bestätigen“ schließt die Karte, die Zeile steht mit Restfrist wieder da, die Köpfe rücken einmal zurück
+    await page.getByTestId('leibchen-bestaetigen').click();
+    await animationenFertig(page);
+    await expect(page.getByTestId('leibchen-karte'), 'die Karte ist zu').toHaveCount(0);
+    await expect(page.getByTestId('match-continue-row'), 'die Zeile steht wieder da (Frist nicht abgelaufen)').toBeVisible();
+    const danach = await messeTafel(page);
+    const kommtWieder = zeileErscheint(jetzt!, danach!);
+    expect(kommtWieder, 'die Zeile ist eben wiedergekommen').not.toBeNull();
+    expect(Math.abs(kommtWieder! - weicht!), 'dieselbe Höhe wie beim Weichen').toBeLessThanOrEqual(1);
+    expect(Math.abs((jetzt!.kopf + kommtWieder!) - danach!.kopf), 'die Köpfe rücken genau um die Höhe der Zeile nach unten').toBeLessThanOrEqual(1);
+    expect(Math.abs(danach!.kopf - davor!.kopf), 'die Köpfe stehen wieder wie vor dem Öffnen').toBeLessThanOrEqual(1);
+    expect(Math.abs(danach!.tafel - davor!.tafel), 'die Tafel behält ihre Höhe').toBeLessThanOrEqual(1);
+    expect(await kopfRagtUeber(page, 'home'), 'Heim-Kopf vollständig (Zeile wieder da)').toBeLessThanOrEqual(0);
+    expect(await kopfRagtUeber(page, 'away'), 'Gast-Kopf vollständig (Zeile wieder da)').toBeLessThanOrEqual(0);
+  });
+
   for (const trikots of ['gleich', 'verschieden'] as const) {
     test(`@SL-240 Zustände im Endstand, Trikots ${trikots}: gleiche Invarianten, nichts springt (${f.name})`, async ({ page }) => {
       await oeffneEndstand(page, f, trikots === 'verschieden');
-      let basis: Awaited<ReturnType<typeof messeTafel>> = null;
+      let basis: Messung | null = null;
       for (const schritt of SCHRITTE[`end-${trikots}`]) {
         await schritt.aktion(page);
         const wo = `${schritt.zustand} [${f.name}, Endstand, ${trikots}]`;
@@ -511,4 +603,33 @@ for (const f of MATRIX_FENSTER) {
       }
     });
   }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------------------
+// @SL-278 Aber (ab 1024 Pixel): am Laptop steht die Karte neben der Tafel. Die Zeile „Spiel fortsetzen“ bleibt bei offener Karte stehen, ist bedienbar,
+// und die Tafel rückt nicht (die Ausnahme `zeileWeicht`/`zeileErscheint` gilt nur in `MATRIX_FENSTER`, also am Handy).
+// ---------------------------------------------------------------------------------------------------------------------------------------------
+const LAPTOP = FENSTER.find((f) => f.width >= 1024);
+if (LAPTOP !== undefined) {
+  test(`@SL-278 Aber (ab 1024 Pixel) [E2E]: am Laptop bleibt die Zeile „Spiel fortsetzen“ bei offener Karte stehen, ein Tipp öffnet den Dialog „Spiel 11 fortsetzen“, die Tafel rückt nicht (${LAPTOP.name})`, async ({ page }) => {
+    await oeffne(page, LAPTOP);
+    await animationenFertig(page);
+    await expect(page.getByTestId('leibchen-karte'), 'die Karte steht offen').toBeVisible();
+    await expect(page.getByTestId('match-continue-row'), 'die Zeile bleibt bei offener Karte stehen (Frist darf nicht abgelaufen sein)').toBeVisible();
+    const offen = await messeTafel(page);
+    await page.getByTestId('match-continue-row-button').click();
+    await expect(page.getByTestId('resume-finished-dialog'), 'Tipp öffnet den Dialog „Spiel 11 fortsetzen“').toBeVisible();
+    // die Saat hat das hängende Spiel 2 (das Gherkin-Beispiel „Spiel 11“ entspricht ihm)
+    await expect(page.getByTestId('resume-finished-dialog')).toContainText('Spiel 2 fortsetzen');
+    await page.getByTestId('resume-cancel').click();
+    await expect(page.getByTestId('resume-finished-dialog')).toHaveCount(0);
+    await page.getByTestId('leibchen-bestaetigen').click();
+    await animationenFertig(page);
+    await expect(page.getByTestId('leibchen-karte')).toHaveCount(0);
+    await expect(page.getByTestId('match-continue-row'), 'die Zeile steht auch nach dem Schließen').toBeVisible();
+    const zu = await messeTafel(page);
+    expect(Math.abs(zu!.tafel - offen!.tafel), 'die Tafel behält ihre Höhe').toBeLessThanOrEqual(1);
+    expect(Math.abs(zu!.tafelY - offen!.tafelY), 'die Tafel rückt nicht').toBeLessThanOrEqual(1);
+    expect(Math.abs(zu!.kopf - offen!.kopf), 'die Köpfe rücken nicht').toBeLessThanOrEqual(1);
+  });
 }

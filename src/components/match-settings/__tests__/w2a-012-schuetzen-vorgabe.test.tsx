@@ -1,7 +1,7 @@
 /**
- * R2 PR 4 – @W2A-012 „… einstellbar sind 1 bis 5 Schützen, vorbelegt 3, im Assistenten und in den Turnier-Einstellungen“.
+ * R2 PR 4 – @W2A-012 „… einstellbar sind 1 bis 5 Schützen, vorbelegt 5, im Assistenten und in den Turnier-Einstellungen“.
  * Beide Orte (CLAUDE.md „Häufig vergessen“: der Wizard hat eine eigene Instanz): Wizard Schritt „Modus“ (Match Cockpit Pro) und
- * Admin-Kategorie „Match-Cockpit“ zeigen für ein Turnier ohne gespeicherte Schützenzahl 3. Die Grenzen 1 bis 5 am Feld prüft
+ * Admin-Kategorie „Match-Cockpit“ zeigen für ein Turnier ohne gespeicherte Schützenzahl 5. Die Grenzen 1 bis 5 am Feld prüft
  * `B-04d-w2a-034-ungueltiger-regelwert.test.tsx`, am Server die Regel-Fixtures 37 bis 39.
  */
 import { describe, it, expect, vi } from 'vitest';
@@ -22,8 +22,8 @@ vi.mock('../../../features/auth/hooks/useTournamentMembers', () => ({
   }),
 }));
 
-describe('@W2A-012 Schützen vorbelegt 3', () => {
-  it('@W2A-012 im Assistenten (Schritt Modus, Match Cockpit Pro): 3', async () => {
+describe('@W2A-012 Schützen vorbelegt 5', () => {
+  it('@W2A-012 im Assistenten (Schritt Modus, Match Cockpit Pro): 5', async () => {
     const { Step2_ModeAndSystem } = await import('../../../features/tournament-creation/Step2_ModeAndSystem');
     const { container } = renderInRouter(
       <ToastProvider>
@@ -31,13 +31,13 @@ describe('@W2A-012 Schützen vorbelegt 3', () => {
       </ToastProvider>
     );
     oeffneAlleAbschnitte(container);
-    expect(await screen.findByTestId('settings-penalty-shooters')).toHaveValue(3);
+    expect(await screen.findByTestId('settings-penalty-shooters')).toHaveValue(5);
   }, 30_000);
 
-  it('@W2A-012 in den Turnier-Einstellungen (Admin, Match-Cockpit) ohne gespeicherte Einstellungen: 3', async () => {
+  it('@W2A-012 in den Turnier-Einstellungen (Admin, Match-Cockpit) ohne gespeicherte Einstellungen: 5', async () => {
     const { MatchCockpitCategory } = await import('../../../features/tournament-admin/categories/MatchCockpit');
     const ohneEinstellungen = { ...makeTournament(), matchCockpitSettings: undefined };
     renderInRouter(<MatchCockpitCategory tournamentId="t1" tournament={ohneEinstellungen} onTournamentUpdate={vi.fn()} />);
-    expect(await screen.findByTestId('settings-penalty-shooters')).toHaveValue(3);
+    expect(await screen.findByTestId('settings-penalty-shooters')).toHaveValue(5);
   }, 30_000);
 });

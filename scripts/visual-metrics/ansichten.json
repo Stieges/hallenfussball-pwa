@@ -225,6 +225,30 @@
       "profil": "app"
     },
     {
+      "id": "wizard-vorschau-offen",
+      "titel": "Assistent neues Turnier mit 4 erzeugten Teams: Spielplan-Vorschau geöffnet, mit Turnierkopf (@GS-002; Startdatum 16.01.2027 setzt die feste Uhr des Stil-Vergleichs voraus)",
+      "gruppen": [
+        "stilvergleich"
+      ],
+      "app": "/#/tournament/new",
+      "erwarte": ".schedule-display",
+      "profil": "app",
+      "klick": [
+        "fill:input[placeholder*=\"Hallencup\"]::Probelauf Cup",
+        "fill:input[placeholder*=\"Sporthalle\"]::Probehalle",
+        "fill:input[type=\"date\"]::2027-01-16",
+        "fill:input[type=\"time\"]::09:00",
+        "[data-testid=\"wizard-footer-bar\"] button:has-text(\"Weiter\")",
+        "[data-testid=\"wizard-type-classic\"]",
+        "[data-testid=\"wizard-footer-bar\"] button:has-text(\"Weiter\")",
+        "[data-testid=\"wizard-footer-bar\"] button:has-text(\"Weiter\")",
+        "[data-testid=\"wizard-footer-bar\"] button:has-text(\"Weiter\")",
+        "[data-testid=\"wizard-generate-teams\"]",
+        "[data-testid=\"wizard-footer-bar\"] button:has-text(\"Weiter\")",
+        "[data-testid=\"wizard-show-preview\"]"
+      ]
+    },
+    {
       "id": "verwaltung-spielplan",
       "titel": "Turnierverwaltung: Spielplan",
       "gruppen": [
@@ -357,6 +381,32 @@
       "app": "/#/tournament/hallencup-messlauf/live?matchId=00000003-0000-4000-8000-000000000015",
       "erwarte": "[data-testid=\"scoreboard\"]",
       "profil": "desktop-1440"
+    },
+    {
+      "id": "cockpit-angehalten",
+      "titel": "Cockpit: Uhr angehalten, Handy (Finale, Rahmen und „angehalten seit …“, @AP-018)",
+      "gruppen": [
+        "pflicht"
+      ],
+      "app": "/#/tournament/hallencup-messlauf/live?matchId=00000003-0000-4000-8000-000000000016",
+      "erwarte": "[data-testid=\"scoreboard\"]",
+      "profil": "app",
+      "klick": [
+        "[data-testid=\"match-pause-button\"]"
+      ]
+    },
+    {
+      "id": "cockpit-laptop-angehalten",
+      "titel": "Cockpit: Uhr angehalten, Laptop (Finale, Rahmen und „angehalten seit …“, @AP-018)",
+      "gruppen": [
+        "pflicht"
+      ],
+      "app": "/#/tournament/hallencup-messlauf/live?matchId=00000003-0000-4000-8000-000000000016",
+      "erwarte": "[data-testid=\"scoreboard\"]",
+      "profil": "desktop-1440",
+      "klick": [
+        "[data-testid=\"match-pause-button\"]"
+      ]
     },
     {
       "id": "cockpit-tasten-uebersicht",
@@ -515,6 +565,39 @@
       "klick": [
         "[data-testid=\"match-continue-button\"]"
       ]
+    },
+    {
+      "id": "cockpit-haengend-laeuft",
+      "titel": "Cockpit: Spiel 11 läuft, Spiel 9 hängt – Zeile „Spiel 9 ist noch offen – beenden oder prüfen“ über der Karte (@SL-264, @SL-276)",
+      "gruppen": [
+        "pflicht"
+      ],
+      "app": "/#/tournament/haengend-laeuft/live",
+      "erwarte": "[data-testid=\"match-hanging-row\"]",
+      "profil": "app",
+      "saat": "haengend-laeuft"
+    },
+    {
+      "id": "cockpit-haengend-beendet",
+      "titel": "Cockpit: Spiel 11 eben beendet mit „Spiel fortsetzen“, Spiel 9 hängt – dieselbe Zeile (@SL-264, @SL-276)",
+      "gruppen": [
+        "pflicht"
+      ],
+      "app": "/#/tournament/haengend-beendet/live",
+      "erwarte": "[data-testid=\"match-hanging-row\"]",
+      "profil": "app",
+      "saat": "haengend-beendet"
+    },
+    {
+      "id": "cockpit-ko-folgespiel",
+      "titel": "Cockpit: Halbfinale eben beendet, das Spiel um Platz 3 mit seinem Verlierer läuft auf Feld 2 – kein „Spiel fortsetzen“, „Korrigieren“ bleibt mit Hinweis auf die Folgen (@SL-266)",
+      "gruppen": [
+        "pflicht"
+      ],
+      "app": "/#/tournament/ko-folgespiel-laeuft/live",
+      "erwarte": "[data-testid=\"match-ko-folgespiel-hinweis\"]",
+      "profil": "app",
+      "saat": "ko-folgespiel-laeuft"
     },
     {
       "id": "cockpit-halbzeitpause",
@@ -1098,6 +1181,97 @@
       "erwarte": "[data-testid=\"leibchen-karte\"]",
       "profil": "app",
       "saat": "leibchen-vor-anpfiff"
+    },
+    {
+      "id": "arbeitsplatz-zwei-felder",
+      "titel": "Arbeitsplatz: Phasenleiste und Tafel von Feld 1, zwei Felder laufen, nur ansehen (@AB-001, @AB-004, @AB-066)",
+      "gruppen": [
+        "arbeitsplatz"
+      ],
+      "app": "/#/tournament/arbeitsplatz-zwei-felder/turniertag?f=1",
+      "erwarte": "[data-testid=\"arbeitsplatz-rahmen\"]",
+      "profil": "laptop-1280,desktop-1440,tablet-quer,laptop-1280x800",
+      "saat": "arbeitsplatz-zwei-felder"
+    },
+    {
+      "id": "arbeitsplatz-ipad-pro-hoch",
+      "titel": "Arbeitsplatz: iPad Pro hoch 1024 × 1366 zeigt den Laptop-Aufbau (@AB-069)",
+      "gruppen": [
+        "arbeitsplatz"
+      ],
+      "app": "/#/tournament/arbeitsplatz-zwei-felder/turniertag?f=1",
+      "erwarte": "[data-testid=\"arbeitsplatz-rahmen\"]",
+      "profil": "tablet-1024x1366",
+      "saat": "arbeitsplatz-zwei-felder"
+    },
+    {
+      "id": "arbeitsplatz-feld2-ohne-spiel",
+      "titel": "Arbeitsplatz: Feld 2 fertig, auf Feld 1 läuft das Finale, Taste „Zu Feld 1“ (@AB-070)",
+      "gruppen": [
+        "arbeitsplatz"
+      ],
+      "app": "/#/tournament/arbeitsplatz-feld2-ohne-spiel/turniertag?f=2",
+      "erwarte": "[data-testid=\"arbeitsplatz-rahmen\"]",
+      "profil": "laptop-1280,desktop-1440,tablet-quer,laptop-1280x800",
+      "saat": "arbeitsplatz-feld2-ohne-spiel"
+    },
+    {
+      "id": "arbeitsplatz-kein-spiel-laeuft",
+      "titel": "Arbeitsplatz: auf keinem Feld läuft ein Spiel (@AB-045, @AB-071)",
+      "gruppen": [
+        "arbeitsplatz"
+      ],
+      "app": "/#/tournament/arbeitsplatz-kein-spiel-laeuft/turniertag?f=2",
+      "erwarte": "[data-testid=\"arbeitsplatz-rahmen\"]",
+      "profil": "laptop-1280,desktop-1440",
+      "saat": "arbeitsplatz-kein-spiel-laeuft"
+    },
+    {
+      "id": "arbeitsplatz-abgeschlossen",
+      "titel": "Arbeitsplatz: Turnier abgeschlossen, Endstand nur ansehen (@AB-051 Zeile 1)",
+      "gruppen": [
+        "arbeitsplatz"
+      ],
+      "app": "/#/tournament/arbeitsplatz-abgeschlossen/turniertag?f=1",
+      "erwarte": "[data-testid=\"arbeitsplatz-rahmen\"]",
+      "profil": "laptop-1280,desktop-1440",
+      "saat": "arbeitsplatz-abgeschlossen"
+    },
+    {
+      "id": "arbeitsplatz-abgebrochen",
+      "titel": "Arbeitsplatz: Turnier abgebrochen, Stand nur ansehen (@AB-051 Zeile 2)",
+      "gruppen": [
+        "arbeitsplatz"
+      ],
+      "app": "/#/tournament/arbeitsplatz-abgebrochen/turniertag?f=1",
+      "erwarte": "[data-testid=\"arbeitsplatz-rahmen\"]",
+      "profil": "laptop-1280,desktop-1440",
+      "saat": "arbeitsplatz-abgebrochen"
+    },
+    {
+      "id": "arbeitsplatz-hinweis-handy",
+      "titel": "Arbeitsplatz: Fenster ohne Aufbau, Hinweis mit Knopf zur heutigen Ansicht (@AB-064)",
+      "gruppen": [
+        "arbeitsplatz"
+      ],
+      "app": "/#/tournament/arbeitsplatz-zwei-felder/turniertag?f=1",
+      "erwarte": "[data-testid=\"arbeitsplatz-hinweis-fenster\"]",
+      "profil": "handy-390,tablet-hoch",
+      "saat": "arbeitsplatz-zwei-felder"
+    },
+    {
+      "id": "cockpit-tastenuebersicht",
+      "titel": "Cockpit: Übersicht der Tastenkürzel mit Abschnitt „Strafstoßschießen“ (Taste ?, nur Laptop)",
+      "gruppen": [
+        "tasten"
+      ],
+      "app": "/#/tournament/hallencup-messlauf/live?matchId=00000003-0000-4000-8000-000000000016",
+      "erwarte": "[data-testid=\"shortcut-help\"]",
+      "profil": "laptop-1280",
+      "klick": [
+        "[data-testid=\"scoreboard\"]",
+        "taste:?"
+      ]
     }
   ]
 }

@@ -53,7 +53,7 @@ export const TieGroupHint = ({ tournament, groupId }: TieGroupHintProps) => {
     try {
       const result = await tie.service.withdraw(tournament.id, decisionId);
       if (result.ok) {
-        tie.onChanged();
+        void tie.onChanged();
       } else {
         const message = result.code === 'OFFLINE' ? t('standingsTie.decided.withdrawOffline') : t('standingsTie.decided.withdrawFailed');
         setFailed((current) => ({ ...current, [decisionId]: message }));

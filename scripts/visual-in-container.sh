@@ -43,10 +43,12 @@ case "$MODE" in
     ;;
 esac
 
-# Exakt dieselbe Version wie @playwright/test in package.json — Pin-Check-Schritt dafür in
-# .github/workflows/visual.yml. Bei einem Dependabot-Bump von @playwright/test IMMER gemeinsam
-# mit visual.yml#container.image UND dieser Zeile anheben (final-review.md, M9).
-PLAYWRIGHT_IMAGE="mcr.microsoft.com/playwright:v1.63.0-noble"
+# Exakt dieselbe Version wie @playwright/test in package-lock.json, per Digest des Multiarch-Index
+# festgenagelt. Prüfung: `npx tsx scripts/check-playwright-pins.ts` (läuft in CI im Job Unit Tests)
+# und der Pin-Check-Schritt in .github/workflows/visual.yml. Bei einem Bump von @playwright/test
+# IMMER gemeinsam mit visual.yml, ci.yml, docs/TESTUMGEBUNG.md und dieser Zeile anheben
+# (Digest: `docker buildx imagetools inspect <Image>:<Tag>`, Zeile „Digest:“ des Index).
+PLAYWRIGHT_IMAGE="mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe"
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SNAPSHOT_DIR="$REPO_ROOT/tests/e2e/visual/__screenshots__"
@@ -74,6 +76,10 @@ if [ "$MODE" = "update" ]; then
   mkdir -p "$SNAPSHOT_DIR"
   DOCKER_ARGS+=(-v "$SNAPSHOT_DIR:/out")
 fi
+
+# Ein per Digest gezogenes Bild hat keinen Namen (<none>); ohne Namen räumt test:env:aufraeumen es weg (@LT-007).
+docker pull "$PLAYWRIGHT_IMAGE" >&2
+docker tag "$PLAYWRIGHT_IMAGE" "${PLAYWRIGHT_IMAGE%@*}"
 
 echo "docker run ${DOCKER_ARGS[*]} $PLAYWRIGHT_IMAGE bash -c '…'" >&2
 docker run "${DOCKER_ARGS[@]}" "$PLAYWRIGHT_IMAGE" bash -c "$CONTAINER_SCRIPT"

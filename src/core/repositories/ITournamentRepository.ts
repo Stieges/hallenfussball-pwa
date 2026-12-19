@@ -9,6 +9,16 @@ export interface MakePublicOptions {
     requireCloud?: boolean;
 }
 
+/** Wie der Abruf beim Server ausging (nur lesend gemeldet, @AB-062): Antwort bekommen, Fehler, oder ohne Antwort abgelaufen. */
+export type ServerAbruf = 'ok' | 'fehler' | 'abgelaufen';
+
+export interface TournamentGetOptions {
+    fresh?: boolean;
+    onLocalFallback?: () => void;
+    /** Nur Meldung, ändert nichts am Laden: wird gerufen, sobald der Abruf beim Server zu Ende ist (nur `OfflineRepository`). */
+    onServerOutcome?: (ausgang: ServerAbruf) => void;
+}
+
 /**
  * Interface for Data Access
  * Follows the Repository Pattern to decouple logic from storage.
@@ -23,7 +33,7 @@ export interface ITournamentRepository {
      * Y3 (@W5-039): `onLocalFallback` wird gerufen, wenn `fresh` den Cloud-Stand nicht bekam (Zeitgrenze, kein Netz, Fehler) und die
      * lokale Kopie geliefert wird -- der Aufrufer weist dann darauf hin, dass es der Stand dieses Geräts ist.
      */
-    get(id: string, options?: { fresh?: boolean; onLocalFallback?: () => void }): Promise<Tournament | null>;
+    get(id: string, options?: TournamentGetOptions): Promise<Tournament | null>;
     getByShareCode(code: string): Promise<Tournament | null>;
 
     /**

@@ -53,7 +53,6 @@ const COCKPIT: Record<string, number> = {
   'components/live-cockpit/components/Dialogs/SubstitutionDialog.tsx': 4,
   'components/live-cockpit/components/Dialogs/TimeAdjustDialog.tsx': 1,
   'components/live-cockpit/components/GameControls/index.tsx': 1,
-  'components/live-cockpit/components/Tiebreaker/PenaltyShootoutDialog.tsx': 2,
 };
 
 /** Begründete Ausnahmen außerhalb des Cockpits: Treffer, die kein Bedien-Rand sind. */

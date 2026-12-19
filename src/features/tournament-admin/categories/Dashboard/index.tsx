@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { cssVars } from '../../../../design-tokens';
 import { CategoryPage, CollapsibleSection } from '../shared';
+import { WasFehltNochEinstieg } from '../../../vorbereiten/ui/WasFehltNochEinstieg';
 import type { Tournament, Match } from '../../../../types/tournament';
 import { slotLabel } from '../../../../core/models/slotLabel';
 import { effectiveFieldCount, effectiveGroupCount } from '../../../../core/view';
@@ -371,6 +372,7 @@ export function DashboardCategory({
       title={t('dashboard.title')}
       description={t('dashboard.description')}
     >
+      <WasFehltNochEinstieg tournamentId={tournament.id} />
       {/* Status Banner */}
       <div data-testid="admin-status-banner" style={{ ...styles.statusBanner, ...getStatusBannerStyle() }}>
         <div style={styles.statusInfo}>

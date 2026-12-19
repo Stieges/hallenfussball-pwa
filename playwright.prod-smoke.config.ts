@@ -7,7 +7,7 @@ import { pruefeAdresse, pruefeFrist } from './scripts/lib/prodSmokeGuards';
  * Kein Dev-Server, kein lokaler Stack: die Adresse kommt aus PROD_SMOKE_BASE_URL (Vorgabe: die Vercel-Produktion, nur
  * hallenfussball-pwa*.vercel.app erlaubt), das Testkonto aus PROD_SMOKE_EMAIL / PROD_SMOKE_PASSWORD (Schlüsselbund bzw.
  * CI-Secrets, nie in Dateien). PROD_SMOKE_MODE: "kurz" (Vorgabe, nur lesen) oder "voll" (Wegwerf-Turnier).
- * Erlaubt bis 15.11.2026; danach bricht schon das Laden dieser Datei ab (@RT-007).
+ * Erlaubt bis 31.01.2027 (Frist: scripts/lib/prodSmokeGuards.ts); danach bricht schon das Laden dieser Datei ab (@RT-007).
  *
  * Keine Spur, kein Video: ein Trace enthielte Passwort und Sitzungs-Schlüssel im Klartext und das Repository ist öffentlich (@RT-006).
  *

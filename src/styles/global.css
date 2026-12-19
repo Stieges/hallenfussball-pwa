@@ -391,6 +391,10 @@
 
   /* Component Sizes (px - FIXED) */
   --sizing-sidebar-width: 300px;
+  /* Arbeitsplatz (PR-B): offene Seitenleisten. Links höchstens ein Fünftel des Fensters, damit die Mitte der Tafel genug Breite behält. */
+  --sizing-arbeitsplatz-links-offen: min(var(--sizing-sidebar-width), 20vw);
+  /* Arbeitsplatz (PR-B): offene rechte Spalte, in Scheibe 1 noch leer (nur ein kurzer Platzhalter); ein Zehntel des Fensters, nie unter 6rem, damit der Platzhaltertext nicht überläuft */
+  --sizing-arbeitsplatz-rechts-offen: clamp(6rem, 10vw, var(--sizing-sidebar-width));
   /* Cockpit Laptop (Mockup laptop.html, Daniel 18.10.): Ereignisspalte, Tor-Höhe, Leiste, Mehr-Knopf, Feldwahl */
   --sizing-cockpit-ereignisspalte: 25rem;
   --sizing-cockpit-ereignisspalte-gross: max(27.5rem, 31.25vw);
@@ -429,10 +433,14 @@
   --sizing-cockpit-fuss-gross-fluid: clamp(var(--sizing-cockpit-fuss-gross), calc(var(--sizing-cockpit-fuss-gross) + (100vh - 800px) * 0.1286), 112px);
   --sizing-cockpit-kopf-gross-fluid: clamp(var(--sizing-cockpit-kopf-gross), calc(var(--sizing-cockpit-kopf-gross) + (100vh - 800px) * 0.0429), 60px);
   --sizing-cockpit-leiste-gross-fluid: clamp(var(--sizing-cockpit-leiste-gross), calc(var(--sizing-cockpit-leiste-gross) + (100vh - 800px) * 0.0714), 80px);
+  /* Bauteil-Standard der Laptop-Tafel (kein allgemeiner Abstand): Zeilenabstand der Tafel; die Stufen (data-stufe) überschreiben ihn an der Tafel, dies gilt ohne Stufe */
+  --cockpit-tafel-abstand: var(--spacing-sm);
   /* Rahmenbreiten: dünn, mittel, kräftig (eine Quelle für `borderWidths` und `cssVars.borderWidth`) */
   --border-width-thin: 1px;
   --border-width-medium: 2px;
   --border-width-strong: 3px;
+  /* Abstand eines Umrisses vom Rand (angehaltene Uhr, @AP-018): folgt der Rahmenbreite (mittel), damit Abstand und Rahmen zusammen wandern */
+  --outline-offset-thin: var(--border-width-medium);
   --sizing-empty-state-min-height: 300px;
   --sizing-hairline: 1px;
   /* Tafel Live-Cockpit (Mockup, fest): Uhr und Stand über Schrift-Tokens, Meldezeile reine Anzeige */
@@ -1125,10 +1133,13 @@ html[data-font-size="x-large"] {
   opacity: 1;
 }
 
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
+/* Rücksetz-Regel in Schicht (@GS-007): ungeschichtet würde sie jede Klasse von Tailwind (p-md, m-sm …) überstimmen; in `base` verliert sie dagegen. */
+@layer base {
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
 }
 
 body {
@@ -1139,16 +1150,6 @@ body {
   -moz-osx-font-smoothing: grayscale;
   background: #0A1628;
   color: #FFFFFF;
-}
-
-/* ===========================================
-   Tabular Figures for Scores, Timers, Tables
-   Inter supports font-variant-numeric for
-   consistent number widths (important for
-   scoreboards and timers)
-   =========================================== */
-.tabular-nums {
-  font-variant-numeric: tabular-nums;
 }
 
 #root {

@@ -9,7 +9,7 @@ import { defineConfig } from '@playwright/test';
  *
  * Lauf: npx playwright test -c playwright.auth-slow.config.ts
  */
-const PORT = '3200';
+const PORT = process.env.AUTH_SLOW_PORT ?? '3200';
 
 export default defineConfig({
   testDir: './tests/e2e/auth-slow',
@@ -27,7 +27,7 @@ export default defineConfig({
     { name: 'laptop-1280x720', use: { viewport: { width: 1280, height: 720 } } },
   ],
   webServer: {
-    command: `npm run dev -- --port ${PORT} --strictPort`,
+    command: `npm run dev -- --port ${PORT} --strictPort --bypass-lock`,
     url: `http://localhost:${PORT}`,
     reuseExistingServer: false,
     timeout: 120_000,

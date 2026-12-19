@@ -6,7 +6,8 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import type { Tournament } from '../../../../../types/tournament';
 
-vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }));
+// `useInRouterContext: false`: ohne Router steht der Rückweg „Zurück zur Liste“ nicht da; diese Tests prüfen ihn nicht (Weiche in ZurueckZurListe).
+vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn(), useInRouterContext: () => false }));
 const section = vi.hoisted<{ props: unknown }>(() => ({ props: undefined }));
 vi.mock('../../../../tournament-finish/components/FinishTournamentSection', () => ({
   FinishTournamentSection: (props: unknown) => { section.props = props; return <div data-testid="finish-section-stub" />; },

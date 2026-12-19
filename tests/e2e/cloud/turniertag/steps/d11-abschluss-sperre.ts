@@ -1,20 +1,21 @@
 /**
  * D11 Abschluss + Sperre (+ Freigabe Bildschirm = B-20, noch nicht gebaut und hier nicht geprüft). Die Turnierleitung schließt das Turnier im
  * Dialog „Turnier abschließen“ ab (R3-4, `tournament-finish-open` im Admin-Center), danach lehnt der Server jede Änderung ab.
- * Der Turniertag-Cup hat eine Finalrunde: deren Endstand ist bis Teil F (Endstand mit Finalrunde, `legacyStandings`) vorläufig, der Dialog
- * meldet „Der Endstand ist noch vorläufig“ – der Schritt bleibt bis dahin erwartet rot. Die Nikolaus-Linie (N7b) belegt den Abschluss heute.
+ * Der Turniertag-Cup hat eine Finalrunde: Seit B5b (`finalRound.ts`) ist deren Endstand fest, sobald alle Spiele entschieden sind, der Dialog
+ * bietet den Abschluss an. Die Nikolaus-Linie (N7b) belegt den Abschluss ohne Finalrunde.
  */
 import { expect } from '@playwright/test';
 import { appendAsRole, fetchEngineRows } from '../../engineHelpers';
 import { eventOf } from './playViaRpc';
-import { expectPageAnchor, fetchTurniertagBracket, getRows, openTurniertagPath, SOLL_TIMEOUT_MS, TURNIERTAG_ID } from './shared';
+import { ANCHOR_TIMEOUT_MS, expectPageAnchor, fetchTurniertagBracket, getRows, openTurniertagPath, SOLL_TIMEOUT_MS, TURNIERTAG_ID } from './shared';
 import type { StepContext, TurniertagStep } from './types';
 
 async function abschluss({ asRole }: StepContext): Promise<void> {
   const ownerPage = await asRole('owner');
   await openTurniertagPath(ownerPage, '/admin/dashboard');
   await expectPageAnchor(ownerPage.getByText('Dashboard', { exact: true }).first(), 'Admin-Kategorie Dashboard');
-  await ownerPage.getByTestId('tournament-finish-open').click({ timeout: SOLL_TIMEOUT_MS });
+  // Ladegrenze statt Soll-Grenze, Regel bei ANCHOR_TIMEOUT_MS (shared.ts).
+  await ownerPage.getByTestId('tournament-finish-open').click({ timeout: ANCHOR_TIMEOUT_MS });
   // Soll-Wirkung: der Endstand ist fest (Finalrunde: Teil F), der Dialog bietet das Abschließen an – danach ist das Turnier abgeschlossen
   const dialog = ownerPage.getByTestId('finish-dialog');
   // Wie N7b: erst wenn die Prüfung durch ist („bereit“ oder eine Ablehnung); die Taste „Abschließen“ gibt es schon im Stand „wird geprüft“ (gesperrt).
@@ -58,5 +59,5 @@ async function abschluss({ asRole }: StepContext): Promise<void> {
 }
 
 export const steps: readonly TurniertagStep[] = [
-  { id: 'D11', title: 'Turnier abschließen: Sperre, Bildschirm frei', scenarios: ['@LZ-030'], befunde: ['C-FINALRUNDE-NICHT-ABSCHLIESSBAR'], owner: 'Teil F (Endstand mit Finalrunde) und B-20 (Bildschirm frei); Abschluss-Dialog gebaut (R3-4)', expectedFail: true, run: abschluss },
+  { id: 'D11', title: 'Turnier abschließen: Sperre, Bildschirm frei', scenarios: ['@LZ-030'], owner: 'Endstand mit Finalrunde (B5b) und Abschluss-Dialog (R3-4); Bildschirm frei (B-20) wird hier nicht geprüft', expectedFail: false, run: abschluss },
 ];

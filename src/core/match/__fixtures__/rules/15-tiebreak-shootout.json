@@ -17,7 +17,7 @@
     "knockout": true,
     "tiebreak": "shootout",
     "overtimeSeconds": 300,
-    "shootersPerTeam": 3,
+    "shootersPerTeam": 5,
     "suddenDeathAfter": 6,
     "penaltySeconds": 120
   }

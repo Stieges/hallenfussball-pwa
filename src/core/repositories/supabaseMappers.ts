@@ -30,7 +30,7 @@ import type { MatchUpdate as DomainMatchUpdate } from '../models/types';
 import { RepositoryError } from '../errors';
 import { parseStoredLifecycle } from '../services/lifecycle';
 import { SlotSourceSchema, TeamIdSchema, type MatchSlot, type SlotSource } from '../models/schemas/MatchSlotSchema';
-import { pendingSlot, slotSource, slotTeamId, teamSlot } from '../models/matchSlot';
+import { isAutoResolvedSlot, pendingSlot, slotSource, slotTeamId, teamSlot } from '../models/matchSlot';
 import { ensureMatchNumbers, sortByMatchNumber } from '../models/matchNumbers';
 import { originFromRow, originToColumns, type MatchOriginColumns } from './matchOriginColumns';
 import { kitDecisionFromRow, kitFromRow } from './matchKitRow';
@@ -237,6 +237,7 @@ export function mapMatchFromSupabase(row: MatchRow, tournamentDate: string): Mat
     matchStatus: (row.match_status as MatchStatus | null) ?? 'scheduled',
     liveState: row.live_state ?? undefined,
     finishedAt: row.actual_end ?? undefined,
+    actualStart: row.actual_start ?? undefined, // Regel D (@SL-263): Anpfiff laut Server; nur lesen, `mapMatchToSupabase` sendet ihn nie
     timerStartTime: row.timer_start_time ?? undefined,
     timerPausedAt: row.timer_paused_at ?? undefined,
     timerElapsedSeconds: row.timer_elapsed_seconds ?? undefined,
@@ -277,6 +278,16 @@ function slotColumns(slot: MatchSlot): { teamId: string | null; source: Json | n
 /** C2 (@TM-027): lokal offene Seite (keine Team-ID) + in der Cloud besetzt → die Cloud-Seite bleibt. */
 function keepsRemoteSide(localTeamId: string | null, remoteTeamId: string | null | undefined): boolean {
   return localTeamId === null && (remoteTeamId ?? null) !== null;
+}
+
+/**
+ * B2 (hf-xos.2, Rückfall nach Daniels Entscheidung A1): Eine auf dem Gerät automatisch aufgelöste Seite
+ * (Team mit `resolvedFrom`, ohne `assignedBy`) schreibt das Gerät nur, solange die Cloud-Seite noch offen ist.
+ * Hat der Server (oder ein anderes Gerät) die Seite schon besetzt, bleibt die Cloud-Seite stehen – auch bei einem
+ * anderen Team (C-DELTA-LOKALE-AUFLOESUNG, nur der Delta-Weg; das Voll-Speichern ist offen). Von Hand besetzte Seiten gehen weiter.
+ */
+function keepsRemoteSideOverAutoResolved(slot: MatchSlot, remoteTeamId: string | null | undefined): boolean {
+  return isAutoResolvedSlot(slot) && (remoteTeamId ?? null) !== null;
 }
 
 /**
@@ -411,8 +422,9 @@ export function mapMatchToScheduleUpdate(
  * skip-if-empty rule).
  *
  * A-03 (M3): `remote` = Team-Spalten der Cloud-Zeile (`SupabaseRepository.updateMatches` liest sie, sobald
- * ein Update eine offene Seite enthält). Offene lokale Seite + besetzte Cloud-Seite → die Spalten dieser
- * Seite werden nicht gesendet (C2, siehe `mapMatchToScheduleUpdate`).
+ * ein Update eine offene oder eine automatisch aufgelöste Seite enthält, B2). Offene lokale Seite + besetzte
+ * Cloud-Seite → die Spalten dieser Seite werden nicht gesendet (C2, siehe `mapMatchToScheduleUpdate`); ebenso eine
+ * automatisch aufgelöste lokale Seite (`keepsRemoteSideOverAutoResolved`).
  */
 export function mapMatchUpdateToSupabase(
   match: DomainMatchUpdate | Partial<Match>,
@@ -427,14 +439,14 @@ export function mapMatchUpdateToSupabase(
     const a = slotColumns(slotA);
     // A-03 (M3, @TM-027): C2-Schutz wie im Voll-Speichern – eine lokal OFFENE Seite setzt eine in der
     // Cloud schon besetzte nie zurück (der Stand dieses Geräts ist veraltet).
-    if (!keepsRemoteSide(a.teamId, remote?.team_a_id)) {
+    if (!keepsRemoteSide(a.teamId, remote?.team_a_id) && !keepsRemoteSideOverAutoResolved(slotA, remote?.team_a_id)) {
       update.team_a_id = a.teamId;
       update.slot_a_source = a.source;
     }
   }
   if (slotB !== undefined && slotB !== null) {
     const b = slotColumns(slotB);
-    if (!keepsRemoteSide(b.teamId, remote?.team_b_id)) {
+    if (!keepsRemoteSide(b.teamId, remote?.team_b_id) && !keepsRemoteSideOverAutoResolved(slotB, remote?.team_b_id)) {
       update.team_b_id = b.teamId;
       update.slot_b_source = b.source;
     }
@@ -812,10 +824,10 @@ export function mapTournamentToSupabase(
     group_phase_break: tournament.groupPhaseBreakDuration ?? null,
     final_round_duration: tournament.finalRoundGameDuration ?? null,
     final_round_break: tournament.finalRoundBreakDuration ?? null,
-    point_system: tournament.pointSystem as unknown as Json,
+    point_system: tournament.pointSystem as unknown as NonNullable<Json>,
     finals_config: (tournament.finalsConfig ?? null) as unknown as Json,
     referee_config: (tournament.refereeConfig ?? null) as unknown as Json,
-    config: config as unknown as Json,
+    config: config as unknown as NonNullable<Json>,
     deleted_at: tournament.deletedAt ?? null,
     version: tournament.version ?? 1, // BP-1 C-TURNIER-VERSION-NULL: nie eine Zeile ohne Version (Backfill + NOT NULL: DB-Fenster)
   };

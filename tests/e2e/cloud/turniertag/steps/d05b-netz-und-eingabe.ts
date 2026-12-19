@@ -3,7 +3,7 @@
  * D5b und D5d sind grün (#281, #278); die übrigen sind expectedFail, jeder mit einer Soll-Wirkung, die der Besitzer baut.
  */
 import { expect, type Page } from '@playwright/test';
-import { expectPageAnchor, expectSollMarker, fetchTurniertagBracket, getRows, openTurniertagPath, TURNIERTAG_ID, type TurniertagMatch } from './shared';
+import { expectPageAnchor, expectSollMarker, fetchTurniertagBracket, getRows, openSpielplanFinalrunde, openTurniertagPath, TURNIERTAG_ID, type TurniertagMatch } from './shared';
 import { newRoleContext, openCockpit, fetchEngineRows } from '../../engineHelpers';
 import { serviceRest } from '../../restAsRole';
 import { appendOwner, regularResultEvents } from './playViaRpc';
@@ -119,9 +119,7 @@ async function schnelleingabe({ browser }: StepContext): Promise<void> {
       const res = await serviceRest('PATCH', `matches?id=eq.${final.id}`, { team_a_id: teams[0].id, team_b_id: teams[1].id });
       expect(res.status, `Finalspiel in der Kopie besetzen: ${res.text}`).toBeLessThan(300);
     }
-    await openTurniertagPath(page, '/schedule', kopie.id);
-    await page.locator('[data-testid="filter-phase"]').selectOption({ label: 'Finalrunde' });
-    await expectPageAnchor(page.locator('[data-testid="filter-phase"]'), 'Spielplan der Turnierleitung');
+    await openSpielplanFinalrunde(page, kopie.id);
     const spiel = await spielDerFinalrundenTabelle(page, finals);
     const heim = page.locator(`[data-testid="match-score-input-${spiel.id}-home"]`);
     const gast = page.locator(`[data-testid="match-score-input-${spiel.id}-away"]`);

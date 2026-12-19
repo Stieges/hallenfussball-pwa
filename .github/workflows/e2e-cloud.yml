@@ -65,29 +65,37 @@ jobs:
           printf 'Acquire::Retries "3";\nAcquire::http::Timeout "20";\nAcquire::https::Timeout "20";\n' | sudo tee /etc/apt/apt.conf.d/99ci-retries >/dev/null
 
       - name: Install Playwright Chromium
-        id: pw-install
-        continue-on-error: true
-        timeout-minutes: 6
+        timeout-minutes: 17
         env:
           CACHE_HIT: ${{ steps.pw-cache.outputs.cache-hit }}
         run: |
-          if [ "$CACHE_HIT" = "true" ]; then npx playwright install-deps chromium; else npx playwright install --with-deps chromium; fi
-
-      - name: Install Playwright Chromium (Wiederholung)
-        if: steps.pw-install.outcome != 'success'
-        timeout-minutes: 8
-        env:
-          CACHE_HIT: ${{ steps.pw-cache.outputs.cache-hit }}
-        run: |
-          sudo pkill -KILL -x apt-get || true
-          sudo pkill -KILL -x dpkg || true
-          sudo rm -f /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock /var/cache/apt/archives/lock
-          sudo dpkg --configure -a || true
-          if [ "$CACHE_HIT" = "true" ]; then npx playwright install-deps chromium; else npx playwright install --with-deps chromium; fi
+          # Ursache der 6-Minuten-Abbrüche (Lauf 44468570083): Auch bei Cache-Treffer holt `install-deps` über apt
+          # die Schriften-Pakete (~22 MB) vom Ubuntu-Spiegel, der dort mit ~64 kB/s lieferte (5 min 40 s). Der
+          # apt-Leerlauf-Timeout (20 s) greift bei zähem, aber stetigem Fluss nie. Daher: jeder Versuch hart
+          # begrenzt (`timeout`), apt setzt angefangene Pakete beim nächsten Versuch fort (partial/), hängende
+          # apt-Prozesse und Locks werden vor jedem neuen Versuch beseitigt.
+          # @TA-041: Die Installation läuft über scripts/ci/playwright-systempakete.sh (ergänzt fehlende Ubuntu-Quellen mit
+          # universe, nennt die gelesenen Quellen, bricht ohne sie ab); `install-deps` allein reichte auf Abbildern ohne
+          # Ubuntu-Quellen nicht (Befund C-CI-HAERTETEST-APT-SCHRIFTPAKETE).
+          # Nebenwirkung: Fremde Paketquellen (nicht Ubuntu) bleiben danach für den Rest des Jobs abgeschaltet.
+          CMD="bash scripts/ci/playwright-systempakete.sh chromium $CACHE_HIT"; if [ "$CACHE_HIT" = "true" ]; then LIMIT=200; else LIMIT=300; fi
+          for versuch in 1 2 3; do
+            echo "Playwright-Install, Versuch $versuch von 3: $CMD"
+            if timeout --kill-after=15 "$LIMIT" bash -c "$CMD"; then exit 0; fi
+            echo "::warning::Playwright-Install, Versuch $versuch gescheitert oder nach ${LIMIT} s abgebrochen"
+            sudo pkill -KILL -x apt-get || true
+            sudo pkill -KILL -x dpkg || true
+            sudo pkill -KILL -f '^/usr/lib/apt/methods/' || true
+            sudo rm -f /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock /var/cache/apt/archives/lock
+            sudo dpkg --configure -a || true
+          done
+          echo "::error::Playwright-Install nach 3 Versuchen gescheitert"
+          exit 1
 
       - name: Setup Supabase CLI
         # Version fest gepinnt in der Action (nicht "latest": dort einmal am GitHub-Rate-Limit
-        # gescheitert). Cache, dann GitHub-Release, sonst npm (Release-Download 504 am 08.11.).
+        # gescheitert). Cache, dann setup-cli (npm, sonst Release), sonst npm-Ausweichweg
+        # (Release-Download 504 am 08.11.).
         uses: ./.github/actions/setup-supabase-cli
 
       - name: Lokalen Supabase-Stack starten
@@ -95,9 +103,20 @@ jobs:
         # Testwert, kein Secret) -- dieselbe Datei, keine zweite Kopie des Werts. Muss VOR
         # `supabase start` gesetzt sein, weil die Edge-Runtime das Secret beim Container-Start
         # aus der Prozess-Variable liest (supabase/config.toml, [edge_runtime.secrets]).
+        # Wiederholung: Lauf 44384102794 scheiterte beim Start (Registry „Rate exceeded“ bei public.ecr.aws, vom CLI
+        # selbst wiederholt, danach „port 54322 already in use“). Ohne Anmeldung und ohne neue Secrets: bis zu 3
+        # Versuche, dazwischen Reste der eigenen Container entfernen und warten (geladene Images bleiben erhalten).
         run: |
           source scripts/lib/e2e-registration-code.sh
-          supabase start
+          for versuch in 1 2 3; do
+            if supabase start; then exit 0; fi
+            echo "::warning::supabase start, Versuch $versuch von 3 gescheitert"
+            supabase stop --no-backup || true
+            docker ps -aq --filter "name=supabase_" | xargs -r docker rm -f || true
+            [ "$versuch" -lt 3 ] && sleep $((versuch * 30))
+          done
+          echo "::error::supabase start nach 3 Versuchen gescheitert"
+          exit 1
 
       - name: Schema zurücksetzen + Testdaten säen
         # Dieselbe Kette wie lokal, ein einziger npm-Befehl -- keine zweite Kopie der Logik aus
@@ -146,10 +165,37 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+      # @TA-040: Auch ein grüner Job mit Wiederholung („flaky“) lässt Belege zurück. Ohne Aufzeichnung (die Trace
+      # verschob Zeiten und machte zeitkritische Tests rot) bleiben das Fehlerbild des gescheiterten Versuchs
+      # (`screenshot: 'only-on-failure'`) und der Anhang `belege-*.txt` (Adresse, sichtbarer Text, Konsole, Netz) in dessen
+      # Ordner unter test-results liegen, weil `preserveOutput` auf „always“ steht. Bei rotem Job wird immer hochgeladen,
+      # bei grünem nur, wenn so ein Beleg vorliegt.
+      - name: Gibt es Belege gescheiterter Versuche?
+        id: belege
+        if: always()
+        run: |
+          if [ -n "$(find test-results -mindepth 2 -type f \( -name 'test-failed-*.png' -o -name 'belege-*.txt' \) 2>/dev/null | head -n 1)" ]; then
+            echo "vorhanden=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "vorhanden=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Playwright-Report hochladen
-        if: failure()
+        if: failure() || (always() && steps.belege.outputs.vorhanden == 'true')
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report-cloud
+          name: playwright-report-cloud-v${{ github.run_attempt }}
           path: playwright-report/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Belege gescheiterter Versuche hochladen (Bild, Anhänge)
+        if: failure() || (always() && steps.belege.outputs.vorhanden == 'true')
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-cloud-v${{ github.run_attempt }}
+          path: |
+            test-results/
+            !test-results/b49-bilder/
+          if-no-files-found: ignore
           retention-days: 7

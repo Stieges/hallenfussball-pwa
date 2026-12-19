@@ -19,6 +19,8 @@ export interface DialogAction {
   label: ReactNode;
   onClick: () => void;
   disabled?: boolean;
+  /** Die Aktion läuft: Kreisel und `aria-busy`, nicht antippbar (nur Haupttaste). */
+  loading?: boolean;
   'data-testid'?: string;
   /** Ref auf das Button-Element (z. B. Fokus nach dem Speichern). */
   buttonRef?: Ref<HTMLButtonElement>;
@@ -56,7 +58,7 @@ export const DialogActions = ({ primary, primaryVariant = 'primary', secondary =
         {a.label}
       </Button>
     ))}
-    <Button ref={primary.buttonRef} variant={primaryVariant} size="lg" style={compact ? { ...primaryStyle, ...compactStyle } : primaryStyle} onClick={primary.onClick} disabled={primary.disabled} data-testid={primary['data-testid']} data-primary>
+    <Button ref={primary.buttonRef} variant={primaryVariant} size="lg" style={compact ? { ...primaryStyle, ...compactStyle } : primaryStyle} onClick={primary.onClick} disabled={primary.disabled} loading={primary.loading} data-testid={primary['data-testid']} data-primary>
       {primary.label}
     </Button>
   </div>

@@ -34,11 +34,13 @@ function vorDemFortsetzen(datei: string) {
 
 describe('R-LT2 continueBlockReason = Grund von applyReopen (Helfer)', () => {
   it.each([
-    ['62a-fortsetzen-helfer-1min.json', null],
-    ['62b-fortsetzen-helfer-120s-grenze.json', null],
-    ['62c-fortsetzen-helfer-121s.json', 'CONTINUE_WINDOW_EXPIRED'],
-    ['62d-fortsetzen-helfer-zweites-mal.json', 'ALREADY_CONTINUED'],
-    ['64a-fortsetzen-nach-abpfiff-von-hand.json', 'NOT_ENDED_BY_CLOCK'],
+    ['62a-fortsetzen-helfer-20s.json', null],
+    ['62b-fortsetzen-helfer-30s-grenze.json', null],
+    ['62c-fortsetzen-helfer-31s.json', 'CONTINUE_WINDOW_EXPIRED'],
+    ['62d-fortsetzen-helfer-zweites-mal-angenommen.json', null],
+    ['62f-fortsetzen-helfer-nach-direkteintrag.json', 'NOT_ENDED_BY_CLOCK'],
+    ['64a-fortsetzen-nach-abpfiff-von-hand.json', 'CONTINUE_WINDOW_EXPIRED'],
+    ['64e-fortsetzen-nach-abpfiff-von-hand-20s.json', null],
     ['34-reopen-after-shootout-rejected.json', 'SHOOTOUT_FINISHED'],
   ])('%s → %s', (datei, erwartet) => {
     const l = vorDemFortsetzen(datei);
@@ -46,10 +48,10 @@ describe('R-LT2 continueBlockReason = Grund von applyReopen (Helfer)', () => {
     expect(continueBlockReason(l.vorher, l.reopen.at)).toBe(erwartet);
   });
 
-  it('@SL-075 Gegenbeispiel: dasselbe Spiel, 20 s nach dem Abpfiff frei, 121 s danach gesperrt (Frist nach Gerätezeit)', () => {
-    const l = vorDemFortsetzen('62a-fortsetzen-helfer-1min.json');
+  it('@SL-075 Gegenbeispiel: dasselbe Spiel, 20 s nach dem Abpfiff frei, 31 s danach gesperrt (Frist nach Gerätezeit)', () => {
+    const l = vorDemFortsetzen('62a-fortsetzen-helfer-20s.json');
     const ende = l.vorher.finishedAt ?? 0;
     expect(continueBlockReason(l.vorher, ende + 20_000)).toBeNull();
-    expect(continueBlockReason(l.vorher, ende + 121_000)).toBe('CONTINUE_WINDOW_EXPIRED');
+    expect(continueBlockReason(l.vorher, ende + 31_000)).toBe('CONTINUE_WINDOW_EXPIRED');
   });
 });

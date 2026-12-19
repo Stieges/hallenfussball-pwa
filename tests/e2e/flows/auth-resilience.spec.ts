@@ -157,7 +157,7 @@ test.describe('Auth Resilience', () => {
       // While loading, other UI elements should still be interactive
       // Test that we can still interact with mode toggle
       const modeToggle = page.locator('text=/Magic Link|Passwort/');
-      if (await modeToggle.isVisible({ timeout: 1000 }).catch(() => false)) {
+      if (await modeToggle.isVisible().catch(() => false)) {
         // Mode toggle should still be clickable during loading
         await expect(modeToggle).toBeEnabled();
       }
@@ -296,7 +296,7 @@ test.describe('Auth Resilience', () => {
 
       // Check if offline banner with retry button is visible
       const retryButton = page.locator('[data-testid="offline-retry-button"]');
-      if (await retryButton.isVisible({ timeout: 2000 }).catch(() => false)) {
+      if (await retryButton.isVisible().catch(() => false)) {
         // Click retry button
         await retryButton.click();
 

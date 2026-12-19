@@ -1,4 +1,4 @@
--- konto-loeschen-nachher.sql -- NUR LESEND. Prueft NACH dem Einspielen von 20261128_001_konto_loeschen.sql, ob die fuenf Regeln und die
+-- konto-loeschen-nachher.sql -- NUR LESEND. Prueft NACH dem Einspielen von 20261219_001_konto_loeschen.sql, ob die fuenf Regeln und die
 -- Vorpruefung da sind, und zaehlt/summiert wie konto-loeschen-vorher.sql. Eine Zeile Ausgabe; "urteil" muss OK sein.
 -- Aufruf (Betreiber): im SQL-Editor als Ganzes ausfuehren. "pruefsummen" muss mit der Ausgabe von konto-loeschen-vorher.sql gleich sein
 -- (die Migration aendert und loescht keine Zeile); "urteil" muss OK sein. Der Fremdschluessel invited_by darf nicht mehr vorkommen.

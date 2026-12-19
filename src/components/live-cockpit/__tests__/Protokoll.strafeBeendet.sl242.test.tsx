@@ -45,10 +45,10 @@ describe('@SL-242 Zusatz „beendet durch Tor“ im Cockpit-Protokoll', () => {
     expect(screen.getByTestId('event-penalty-ended-by-goal').textContent).toBe('beendet durch Tor\u00a002:40');
   });
 
-  it('Handy-Liste: Strafzeile trägt „beendet durch Tor 02:40“, Zeit der Zeile bleibt 02:00', () => {
+  it('Handy-Liste: Strafzeile trägt „beendet durch Tor 02:40“, die Zeit der Zeile ist seit @AE-021 die Spielminute 3\' (2:00 bis 2:59 ist die 3. Minute)', () => {
     render(<EventLogBottomSheet isOpen onClose={() => undefined} events={[strafe({ endedByGoalSeconds: 160 }), tor]} {...teams} />);
     expect(screen.getByTestId('event-penalty-ended-by-goal').textContent).toBe('beendet durch Tor\u00a002:40');
-    expect(screen.getByText('02:00')).toBeTruthy();
+    expect(screen.getAllByText("3'")).toHaveLength(2);
   });
 
   it('die Zeit hängt mit geschütztem Leerzeichen an „Tor“ (bricht nie allein in eine neue Zeile)', () => {

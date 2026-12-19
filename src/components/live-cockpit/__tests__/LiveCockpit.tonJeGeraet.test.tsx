@@ -118,6 +118,21 @@ describe('Cockpit-Dialog: nur Ton an/aus und Lautstärke dieses Geräts', () => 
     expect(screen.queryByTestId('cockpit-ton-regler')).toBeNull(); // ohne Ton keine Lautstärke
   });
 
+  it('@W2A-038 der Vibrations-Schalter schreibt nur auf dieses Gerät: das Turnier wird nicht gespeichert (kein onUpdateSettings), der Ton dieses Geräts bleibt an', async () => {
+    const { user, onUpdateSettings } = await oeffneDialog();
+    const schalter = screen.getByTestId('cockpit-vibration-schalter');
+    expect(schalter).toBeChecked();
+    await user.click(schalter);
+    expect(onUpdateSettings).not.toHaveBeenCalled();
+    expect(JSON.parse(window.localStorage.getItem(COCKPIT_TON_SCHLUESSEL) ?? 'null')).toMatchObject({ an: true, vibration: false });
+  });
+
+  it('@W2A-038 der Dialog hat genau einen Vibrations-Schalter (den des Geräts), keinen, der ins Turnier schreibt', async () => {
+    await oeffneDialog();
+    expect(screen.getAllByRole('switch', { name: /Vibration/ })).toHaveLength(1);
+    expect(within(screen.getByTestId('cockpit-geraet-ton')).getByTestId('cockpit-vibration-schalter')).toBeInTheDocument();
+  });
+
   it('die Lautstärke wird auf dem Gerät gespeichert, das Turnier bleibt unberührt', async () => {
     const { onUpdateSettings } = await oeffneDialog();
     fireEvent.change(screen.getByTestId('cockpit-ton-regler'), { target: { value: '40' } });
@@ -131,6 +146,7 @@ describe('Cockpit-Dialog: nur Ton an/aus und Lautstärke dieses Geräts', () => 
     await user.click(screen.getByTestId('cockpit-more-button'));
     await user.click(screen.getByTestId('mehr-einstellungen'));
     expect(screen.getByTestId('cockpit-ton-schalter')).toBeEnabled();
+    expect(screen.getByTestId('cockpit-vibration-schalter')).toBeEnabled();
   });
 });
 

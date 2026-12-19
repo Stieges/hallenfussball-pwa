@@ -1,7 +1,9 @@
 /**
- * useCockpitTon (H4-12, G5, @HT-009, @SL-125, Befund C-TON-TURNIERWEIT): Ton an/aus und Lautstärke des Cockpit-Tons gelten je GERÄT
- * (`localStorage`, Schlüssel `cockpit:ton`), nicht mehr für das ganze Turnier. Schaltet ein Helfer den Ton aus, bleiben alle anderen
- * Geräte unberührt. Die Felder `soundEnabled`/`soundVolume` der Turnier-Einstellungen sind veraltet und werden nicht mehr gelesen.
+ * useCockpitTon (H4-12, G5, @HT-009, @SL-125, @W2A-038, Befunde C-TON-TURNIERWEIT, C-TON-VORBELEGUNG-UNGELESEN): Ton an/aus, Lautstärke
+ * und Vibration des Abpfiffs gelten je GERÄT (`localStorage`, Schlüssel `cockpit:ton`), nicht für das ganze Turnier. Schaltet ein Helfer
+ * Ton oder Vibration aus, bleiben alle anderen Geräte und die Vorbelegung des Turniers unberührt. Die Vorbelegung des Turniers sind
+ * `soundId` (null = „Kein Ton“) und `hapticEnabled`; wirksam ist Turnier UND Gerät. Die Felder `soundEnabled`/`soundVolume` der
+ * Turnier-Einstellungen sind veraltet und werden nicht gelesen.
  *
  * Erstes Öffnen eines Geräts (nichts gespeichert oder unlesbar): Ton an, 100 %. Alle Tabs und Bausteine desselben Geräts teilen den
  * Stand (`storage`-Ereignis, Zuhörer im Modul). Ohne Speicher (privates Fenster, gesperrt) gilt der Wert bis zum Neuladen.
@@ -14,9 +16,11 @@ export interface CockpitTon {
   an: boolean;
   /** Prozent, 0 bis 100. */
   lautstaerke: number;
+  /** Vibration beim Abpfiff auf diesem Gerät (@W2A-038). */
+  vibration: boolean;
 }
 
-export const COCKPIT_TON_VORGABE: CockpitTon = { an: true, lautstaerke: 100 };
+export const COCKPIT_TON_VORGABE: CockpitTon = { an: true, lautstaerke: 100, vibration: true };
 
 export interface TonSpeicher {
   getItem(schluessel: string): string | null;
@@ -31,11 +35,12 @@ export function liesCockpitTon(roh: string | null): CockpitTon {
   } catch {
     wert = null;
   }
-  const o = wert && typeof wert === 'object' ? (wert as { an?: unknown; lautstaerke?: unknown }) : {};
+  const o = wert && typeof wert === 'object' ? (wert as { an?: unknown; lautstaerke?: unknown; vibration?: unknown }) : {};
   const l = o.lautstaerke;
   return {
     an: typeof o.an === 'boolean' ? o.an : COCKPIT_TON_VORGABE.an,
     lautstaerke: typeof l === 'number' && Number.isFinite(l) && l >= 0 && l <= 100 ? l : COCKPIT_TON_VORGABE.lautstaerke,
+    vibration: typeof o.vibration === 'boolean' ? o.vibration : COCKPIT_TON_VORGABE.vibration,
   };
 }
 
@@ -108,6 +113,7 @@ export function schreibeCockpitTon(neu: CockpitTon): void {
 export interface CockpitTonSteuerung extends CockpitTon {
   setAn: (an: boolean) => void;
   setLautstaerke: (prozent: number) => void;
+  setVibration: (vibration: boolean) => void;
 }
 
 export function useCockpitTon(): CockpitTonSteuerung {
@@ -116,7 +122,8 @@ export function useCockpitTon(): CockpitTonSteuerung {
   const setLautstaerke = useCallback((prozent: number) => {
     schreibeCockpitTon({ ...momentaufnahme(), lautstaerke: Math.min(100, Math.max(0, Math.round(prozent))) });
   }, []);
-  return { ...ton, setAn, setLautstaerke };
+  const setVibration = useCallback((vibration: boolean) => { schreibeCockpitTon({ ...momentaufnahme(), vibration }); }, []);
+  return { ...ton, setAn, setLautstaerke, setVibration };
 }
 
 /** Nur für Tests: den Zwischenspeicher des Moduls vergessen. */

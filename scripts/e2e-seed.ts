@@ -114,6 +114,8 @@ import {
   seedTurniertagCup,
   seedZweitesTurnier,
 } from './lib/e2eCupsSeed';
+import { seedArbeitsplatzFelderCup } from './lib/e2eArbeitsplatzFelderSeed';
+import { E2E_ARBEITSPLATZ_FELDER_CUP_ID } from '../tests/e2e/cloud/arbeitsplatzFelderCup';
 import { seedNikolausCups } from './lib/nikolausSeed';
 
 // =============================================================================
@@ -304,7 +306,7 @@ async function findUserIdByEmail(email: string): Promise<string | null> {
 async function deleteUserIfExists(email: string): Promise<void> {
   const id = await findUserIdByEmail(email);
   if (id) {
-    // Seit 20261128_001 (Konto loeschen) verweigert die Datenbank das Loeschen eines Kontos, dem noch ein Turnier gehoert
+    // Seit 20261219_001 (Konto loeschen) verweigert die Datenbank das Loeschen eines Kontos, dem noch ein Turnier gehoert
     // (tournaments.owner_id RESTRICT). Test-Turniere dieses Kontos vorher bewusst loeschen (Kaskade ueber die Turnier-Fremdschluessel).
     const { error: tournamentsError } = await admin.from('tournaments').delete().eq('owner_id', id);
     if (tournamentsError) {
@@ -368,6 +370,7 @@ async function main(): Promise<void> {
     E2E_TEAM_HELFER_CUP_ID,
     E2E_HELFER_BEITRITT_CUP_ID,
     E2E_TURNIERTAG_CUP_ID,
+    E2E_ARBEITSPLATZ_FELDER_CUP_ID,
     ...Object.values(E2E_NIKOLAUS_CUPS).map((cup) => cup.tournamentId),
     ...E2E_ENGINE_CUPS.map((cup) => engineCupIds(cup.slug).tournamentId),
     ...E2E_ABMELDEN_CUPS.map((cup) => engineCupIds(cup.slug as EngineCupSlug).tournamentId),
@@ -890,6 +893,7 @@ async function main(): Promise<void> {
   }
   await seedAbmeldenCups(abmeldenOwners);
   await seedTurniertagCup(engineDeps, ownerRepo, service);
+  await seedArbeitsplatzFelderCup(engineDeps, ownerRepo, service);
   await seedZweitesTurnier(engineDeps, ownerRepo, service);
   await seedNikolausCups(engineDeps, ownerRepo, service, userIds.helper, userIds.coadmin);
 

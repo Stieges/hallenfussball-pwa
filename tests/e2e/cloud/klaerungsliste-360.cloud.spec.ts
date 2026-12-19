@@ -35,7 +35,7 @@ test('B-50 T2-UI: Klärungsliste bei 360 px – kein Überlauf, Zeilen ≥ 44 px
   await page.route('**/rest/v1/rpc/list_match_reviews', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ANTWORT) }));
   await page.goto(`/#/tournament/${E2E_LIVE_CUP_ID}/schedule`);
 
-  const knopf = page.getByTestId('klaerungsliste-knopf');
+  const knopf = page.getByTestId('offene-punkte-knopf'); // seit 18.12. der eine Knopf „Offene Punkte“ (@TM-110)
   await expect(knopf).toBeVisible({ timeout: 20_000 });
   await expect(knopf).toContainText('3');
   expect((await knopf.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
@@ -81,14 +81,14 @@ test('@FU-132 T2-UI: Zähler im Cockpit-Kopf bei 360 px – kein Umbruch, Uhr un
 
   await page.goto(`/#/tournament/${E2E_LIVE_CUP_ID}/live?f=1`);
   const ohne = await messen();
-  await expect(page.getByTestId('klaerungsliste-knopf-cockpit')).toHaveCount(0);
+  await expect(page.getByTestId('offene-punkte-knopf-cockpit')).toHaveCount(0);
 
   antwort.faelle = ANTWORT;
   await neuLaden(page);
   const mit = await messen();
-  const zaehler = page.getByTestId('klaerungsliste-knopf-cockpit');
+  const zaehler = page.getByTestId('offene-punkte-knopf-cockpit');
   await expect(zaehler).toBeVisible({ timeout: 20_000 });
-  await expect(zaehler).toHaveText('3');
+  await expect(zaehler).toHaveText('3'); // am Handy nur Symbol und Zähler
   const box = await zaehler.boundingBox();
   expect(box?.height ?? 0, 'Zähler ≥ 44 px').toBeGreaterThanOrEqual(44);
   expect(mit.kopf?.height, 'Kopf bricht nicht um (gleiche Höhe wie ohne Zähler)').toBe(ohne.kopf?.height);

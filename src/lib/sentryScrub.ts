@@ -55,3 +55,16 @@ export function scrubEventUser(event: SentryEvent): void {
   }
   event.user = { id };
 }
+
+/** Streamed-Span (Sentry 11): Name und Zeichenketten-Attribute (z. B. `url.full`) kürzen. Ersetzt die Kürzung per `beforeSendTransaction`. */
+export function scrubSpan<T extends { name: string; attributes: Record<string, unknown> }>(span: T): T {
+  span.name = scrubUrl(span.name);
+  for (const [key, value] of Object.entries(span.attributes)) {
+    if (typeof value === 'string') {
+      span.attributes[key] = scrubUrl(value);
+    } else if (typeof value === 'object' && value !== null && 'value' in value && typeof value.value === 'string') {
+      span.attributes[key] = { ...value, value: scrubUrl(value.value) };
+    }
+  }
+  return span;
+}

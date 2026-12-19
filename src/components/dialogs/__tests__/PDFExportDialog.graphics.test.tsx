@@ -3,23 +3,18 @@
  * Akzentfarbe an Spielplan und Aushang (@DR-023, @DR-024, @DR-041, @W3-030). Der Speicher ist hier ein Zwischenspeicher im
  * Arbeitsspeicher; der echte Speicher hat eigene Tests (T3).
  */
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import type { TournamentGraphics } from '../../../core/storage/tournamentGraphicsStore';
 import deTournament from '../../../i18n/locales/de/tournament.json';
-import { lastCapture, resetCapture } from '../../../lib/pdf/__tests__/pdfCapture';
+import { installPdfDownloadCapture, pdfDownloadSettled, uninstallPdfDownloadCapture, wasSaved } from '../../../lib/pdf/__tests__/pdfDownload';
 import { hallencupSchedule, hallencupTournament } from '../../../lib/pdf/__tests__/pdfFixture';
 import { pngBytes } from '../../../lib/pdf/__tests__/pdfLogoFixture';
 
 vi.unmock('i18next');
 vi.unmock('react-i18next');
 const store = vi.hoisted(() => ({ graphics: {}, failure: undefined as Error | undefined, loads: 0 }));
-vi.mock('jspdf', async importOriginal => {
-  const mod = await importOriginal<typeof import('jspdf')>();
-  const { capturingJsPdf } = await import('../../../lib/pdf/__tests__/pdfCapture');
-  return { ...mod, default: capturingJsPdf(mod.default), jsPDF: capturingJsPdf(mod.jsPDF) };
-});
 vi.mock('../../../lib/pdf/schedulePdf', async importOriginal => {
   const real = await importOriginal<typeof import('../../../lib/pdf/schedulePdf')>();
   return { ...real, buildSchedulePdf: vi.fn(real.buildSchedulePdf) };
@@ -60,18 +55,20 @@ beforeAll(async () => {
   });
 });
 beforeEach(() => {
-  resetCapture();
+  installPdfDownloadCapture();
   store.graphics = {};
   store.failure = undefined;
   store.loads = 0;
   vi.mocked(schedulePdf.buildSchedulePdf).mockClear();
   vi.mocked(notice.buildNoticePdf).mockClear();
 });
+afterEach(() => uninstallPdfDownloadCapture());
 
 const renderDialog = () => render(<MemoryRouter><PDFExportDialog isOpen onClose={vi.fn()} tournament={tournament} schedule={schedule} standings={[]} canCreateNotice canCreateFinal /></MemoryRouter>);
 const speichern = async (): Promise<void> => {
   fireEvent.click(screen.getByTestId('pdf-save'));
   await waitFor(() => expect(screen.queryByTestId('pdf-save')).not.toBeInTheDocument(), { timeout: 20000 });
+  await pdfDownloadSettled();
 };
 
 describe('@DR-041 @DR-023 Grafiken und Akzent aus dem Gerätespeicher gehen an den Spielplan', () => {
@@ -86,7 +83,7 @@ describe('@DR-041 @DR-023 Grafiken und Akzent aus dem Gerätespeicher gehen an d
     expect(options.logoRight?.format).toBe('PNG');
     expect(options.accent).toEqual({ line: BLAU, tint: '#DDDCE9' });
     expect(screen.getByTestId('pdf-done')).toBeInTheDocument();
-    expect(lastCapture()).toBeDefined();
+    expect(wasSaved()).toBe(true);
   });
 
   it('Aushang: dieselben Grafiken und derselbe Akzent', async () => {
@@ -140,10 +137,10 @@ describe('@DR-024 kaputte gespeicherte Datei oder unlesbarer Speicher: Hinweis, 
 
     expect(screen.getAllByTestId('pdf-hint-logo')).toHaveLength(1);
     expect(screen.getByTestId('pdf-hint-logo')).toHaveTextContent(deTournament.pdfExport.hints.logoLeft);
-    expect(lastCapture()).toBeUndefined();
+    expect(wasSaved()).toBe(false);
     fireEvent.click(screen.getByTestId('pdf-save-anyway'));
     expect(screen.getByTestId('pdf-done')).toBeInTheDocument();
-    expect(lastCapture()).toBeDefined();
+    expect(wasSaved()).toBe(true);
   });
 
   it('der Speicher ließ sich nicht lesen: Hinweis für beide Seiten, das PDF entsteht ohne Grafik', async () => {

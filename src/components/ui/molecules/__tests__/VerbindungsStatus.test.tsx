@@ -153,4 +153,16 @@ describe('VerbindungsStatus (@SL-168)', () => {
     expect(screen.queryByTestId('vs-verbinden')).toBeNull();
     expect(screen.getByTestId('vs')).not.toHaveTextContent(/Wieder verbunden|Verbinde/);
   });
+
+  it('@AB-048 Zeile 5 Netz da, Einträge unterwegs: mit `uebertraegt` steht das Wort „Wird übertragen …“ im Zustand „online“ (keine Warnfarbe, kein Knopf); ohne den Text oder ohne Netz gilt das Bisherige', () => {
+    const mitText = { ...texte, uebertraegt: 'Wird übertragen …' };
+    const { rerender } = render(<VerbindungsStatus status="online" texte={mitText} uebertraegt onVerbinden={vi.fn()} testId="vs" />);
+    expect(screen.getByTestId('vs')).toHaveAttribute('data-status', 'online');
+    expect(screen.getByTestId('vs')).toHaveTextContent('Wird übertragen …');
+    expect(screen.queryByTestId('vs-verbinden')).toBeNull();
+    rerender(<VerbindungsStatus status="online" texte={texte} uebertraegt testId="vs" />);
+    expect(screen.getByTestId('vs')).toHaveTextContent('Verbunden');
+    rerender(<VerbindungsStatus status="offline" texte={mitText} uebertraegt testId="vs" />);
+    expect(screen.getByTestId('vs')).toHaveTextContent('Offline');
+  });
 });

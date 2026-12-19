@@ -3,7 +3,7 @@
  * @W2A-016: Zeitstrafe auf 1 Minute eingestellt → der Knopf im Cockpit nennt „Zeitstrafe 1 Min“, die Strafe läuft 1:00, eine
  *   Dauer wird nicht abgefragt (Tipp → Rückennummer → fertig).
  * @W2A-029: läuft das Spiel mit 2 Minuten und die Turnierleitung stellt auf 1 Minute um, nennt das laufende Spiel weiter 2 Min.
- * @W2A-012: Turnier-Einstellungen (Admin → Match Cockpit) ohne gespeicherte Schützenzahl zeigen 3.
+ * @W2A-012: Turnier-Einstellungen (Admin → Match Cockpit) ohne gespeicherte Schützenzahl zeigen 5.
  * Bilder nach `R2D_BILDER` (für die Bildprüfung), sonst keine. Läuft in den Offline-Projekten.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -68,12 +68,12 @@ test.describe('Spielregeln aus den Einstellungen (@W2A-016, @W2A-029, @W2A-012)'
     await expect(page.getByTestId('penalty-button-away')).toContainText(/Zeitstrafe 2 Min|^2:00$/, { timeout: 15000 });
   });
 
-  test('@W2A-012 Turnier-Einstellungen ohne gespeicherte Schützenzahl: vorbelegt 3', async ({ page, seedIndexedDB }, testInfo) => {
+  test('@W2A-012 Turnier-Einstellungen ohne gespeicherte Schützenzahl: vorbelegt 5', async ({ page, seedIndexedDB }, testInfo) => {
     await seedIndexedDB({ tournaments: [cupMitZeitstrafe(120)] });
     await page.goto(`/#/tournament/${ID}/admin/match-cockpit`);
     const schuetzen = page.getByTestId('settings-penalty-shooters');
-    await expect(schuetzen).toHaveValue('3', { timeout: 15000 });
+    await expect(schuetzen).toHaveValue('5', { timeout: 15000 });
     await schuetzen.scrollIntoViewIfNeeded();
-    await bild(page, `einstellungen-schuetzen-3-${testInfo.project.name}`);
+    await bild(page, `einstellungen-schuetzen-5-${testInfo.project.name}`);
   });
 });

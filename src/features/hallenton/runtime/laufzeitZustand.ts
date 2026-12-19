@@ -75,6 +75,11 @@ export interface LaufzeitDeps {
   erzeugeTakt: () => TaktQuelle;
   spieler: HallTonSpieler;
   erzeugeFeldStand: () => FeldStandQuelle;
+  /**
+   * Änderungssignal des Turniers (`subscribeDisplaySignal`, wie beim Monitor): ruft `beiSignal` ohne Inhalt, gibt die
+   * Abmeldung zurück. Fehlt es (Gast, Offline-Build), gilt allein der Takt.
+   */
+  hoereAufAenderung?: (turnierId: string, beiSignal: () => void) => () => void;
   uhr: { serverNow(): number; sync(): Promise<unknown> };
   uhrProbe: () => UhrProbe;
   sperre: GeraeteSperre;

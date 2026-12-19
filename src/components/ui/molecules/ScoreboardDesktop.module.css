@@ -7,7 +7,7 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--cockpit-tafel-abstand, var(--spacing-sm));
+  gap: var(--cockpit-tafel-abstand);
   min-width: 0;
   box-sizing: border-box;
   padding: var(--cockpit-tafel-polster, var(--spacing-md));

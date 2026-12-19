@@ -23,6 +23,7 @@ interface FakeImage {
   repository: string;
   tag: string;
   size: string;
+  digest?: string;
 }
 interface Fake {
   dockerDown?: boolean;
@@ -31,6 +32,8 @@ interface Fake {
   rmiFails?: string[];
   pinFiles?: string[];
 }
+
+const GEPINNT = `sha256:${'a'.repeat(64)}`;
 
 function setup(fake: Fake): { deps: CheckDeps; calls: string[][] } {
   const calls: string[][] = [];
@@ -62,7 +65,7 @@ function setup(fake: Fake): { deps: CheckDeps; calls: string[][] } {
         case 'images':
           return {
             stdout: fake.images
-              .map((i) => JSON.stringify({ ID: i.id, Repository: i.repository, Tag: i.tag, Size: i.size }))
+              .map((i) => JSON.stringify({ ID: i.id, Repository: i.repository, Tag: i.tag, Size: i.size, Digest: i.digest ?? '<none>' }))
               .join('\n'),
             stderr: '',
           };
@@ -84,7 +87,7 @@ function setup(fake: Fake): { deps: CheckDeps; calls: string[][] } {
       if (fake.pinFiles === undefined) throw new Error('ENOENT');
       return fake.pinFiles;
     },
-    readFile: () => `project_id = "${PROJECT}"\n`,
+    readFile: (pfad) => pfad.endsWith('visual-in-container.sh') ? `PLAYWRIGHT_IMAGE="mcr.microsoft.com/playwright:v1.66.0-noble@${GEPINNT}"` : `project_id = "${PROJECT}"\n`,
   };
   return { deps, calls };
 }
@@ -221,10 +224,17 @@ describe('--aufraeumen', () => {
   });
 
   it('@LT-007 das benannte Playwright-Image bleibt', () => {
-    const pw: FakeImage = { id: sha('4'), repository: 'mcr.microsoft.com/playwright', tag: 'v1.63.0-noble', size: '2GB' };
+    const pw: FakeImage = { id: sha('4'), repository: 'mcr.microsoft.com/playwright', tag: 'v1.66.0-noble', size: '2GB' };
     const { deps, calls } = setup({ containers: gesunderStack(), images: [pw] });
     runCheck('--aufraeumen', deps);
     expect(rmiCalls(calls)).toEqual([]);
+  });
+
+  it('@LT-007 Aufräumen über die echte Digest-Spalte: das per Digest gezogene (namenlose) Bild des Pins bleibt, ein anderes namenloses geht', () => {
+    const gepinnt: FakeImage = { id: sha('5'), repository: 'mcr.microsoft.com/playwright', tag: '<none>', size: '2.5GB', digest: GEPINNT };
+    const { deps, calls } = setup({ containers: gesunderStack(), images: [gepinnt, namenlos] });
+    expect(runCheck('--aufraeumen', deps).exitCode).toBe(0);
+    expect(rmiCalls(calls)).toEqual([['rmi', namenlos.id]]);
   });
 
   it('@LT-008 scheitert das erste rmi, wird das zweite trotzdem aufgerufen; Exit 1 und erstes genannt', () => {

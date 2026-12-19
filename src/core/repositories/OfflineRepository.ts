@@ -1,5 +1,5 @@
 import { MutationQueue } from '../services/MutationQueue';
-import { ITournamentRepository, type MakePublicOptions } from './ITournamentRepository';
+import { ITournamentRepository, type MakePublicOptions, type ServerAbruf, type TournamentGetOptions } from './ITournamentRepository';
 import { Tournament, MatchUpdate } from '../models/types';
 import { LocalStorageRepository } from './LocalStorageRepository';
 import { SupabaseRepository } from './SupabaseRepository';
@@ -218,7 +218,7 @@ export class OfflineRepository implements ITournamentRepository, ServerRevisionS
         const queue = this._mutationQueue;
         if (!queue.hasPending(tournamentId) && !queue.hasFailed(tournamentId, ['SAVE_TOURNAMENT'])) { return false; }
         const local = await this.localRepo.get(tournamentId);
-        return local !== null && local.ownerId === this.accountId && local.changeRevision === undefined;
+        return local?.ownerId === this.accountId && local.changeRevision === undefined;
     }
 
     /** Review A-11 A4: meldet jede Änderung der Warteschlange (für die erneute Rechte-Prüfung nach dem Sync). */
@@ -252,7 +252,7 @@ export class OfflineRepository implements ITournamentRepository, ServerRevisionS
      * A-08f3b `fresh` (Push/Abfrage-Ausweichen, @FU-087/@FU-001): wartet auf den Cloud-Abruf, führt zusammen und
      * liefert das Ergebnis, bei Fehler die lokale Kopie. Das erste Laden bleibt local-first.
      */
-    async get(id: string, options?: { fresh?: boolean; onLocalFallback?: () => void }): Promise<Tournament | null> {
+    async get(id: string, options?: TournamentGetOptions): Promise<Tournament | null> {
         // 1. LOCAL-FIRST: Try local storage immediately
         const localData = await this.localRepo.get(id);
 
@@ -260,15 +260,21 @@ export class OfflineRepository implements ITournamentRepository, ServerRevisionS
             // A-08f3b-F F3: Sperre a2 auch nach Neuladen ohne Netz – Revisionen aus der lokalen Kopie
             this.serverRevisions.record(id, await this.localRepo.readServerRevisions(id));
             const refreshed = this.refreshFromCloudInBackground(id, options?.fresh);
+            // @AB-062: nur gemeldet, ob der Abruf beim Server gelang; am Laden und am Ergebnis ändert das nichts
+            const gemeldet = refreshed.then((ausgang) => { if (ausgang !== 'abgebrochen') { options?.onServerOutcome?.(ausgang); } return ausgang; });
             if (!options?.fresh) { return localData; }
-            if (!(await refreshed)) { options.onLocalFallback?.(); } // Y3: der Cloud-Stand kam nicht, es gilt die lokale Kopie
+            if ((await gemeldet) !== 'ok') { options.onLocalFallback?.(); } // Y3: der Cloud-Stand kam nicht, es gilt die lokale Kopie
             return (await this.localRepo.get(id)) ?? localData;
         }
 
         // 2. Not found locally - try cloud (A-08f3b: mit Revisionen; N-2: eine fremde lokale Kopie bleibt unangetastet)
         try {
-            return await this.syncFromCloud(id, !localData?.ownerId || localData.ownerId === this.accountId || this.accountId === undefined);
+            const geholt = await this.syncFromCloud(id, !localData?.ownerId || localData.ownerId === this.accountId || this.accountId === undefined);
+            options?.onServerOutcome?.('ok'); // der Server hat geantwortet (auch mit „gibt es nicht“)
+            return geholt;
         } catch (error) {
+            // @AB-062 Zeile 5: auch ein Abbruch des Abrufs bei vorhandenem Netz heißt „ohne Antwort“ (sonst lädt die Seite endlos); ohne Netz gilt @AB-048
+            if (typeof navigator === 'undefined' || navigator.onLine) { options?.onServerOutcome?.(isAbortError(error) || isCloudReadTimeout(error) ? 'abgelaufen' : 'fehler'); }
             if (!isAbortError(error)) {
                 console.warn('OfflineRepository: Cloud fetch failed.', error);
                 // @RE-007: dieser Zweig gilt fuer Geraete ohne Eigentuemer-Kopie (Co-Admin, Helfer) im 5-s-Takt: Netzfehler und
@@ -283,16 +289,17 @@ export class OfflineRepository implements ITournamentRepository, ServerRevisionS
     }
 
     /** Background sync: Cloud lesen und zusammenführen (Versionsweg oder Feldweg). Fehler werden nur gemeldet. */
-    private async refreshFromCloudInBackground(id: string, fresh?: boolean): Promise<boolean> {
+    private async refreshFromCloudInBackground(id: string, fresh?: boolean): Promise<ServerAbruf | 'abgebrochen'> {
         try {
             await this.syncFromCloud(id, undefined, fresh);
-            return true;
+            return 'ok';
         } catch (error) {
             // @RE-007: reiner Netzfehler = nie melden; sonst hoechstens einmal je Turnier und Sitzung (Takt 5 s bei unterbrochenem Kanal)
             if (!isAbortError(error) && !isCloudReadTimeout(error) && !isPureNetworkError(error) && error instanceof Error && markReportedOnce('backgroundSync', id)) {
                 captureFeatureError(error, 'repository', 'backgroundSync', { tournamentId: id });
             }
-            return false;
+            if (typeof navigator !== 'undefined' && !navigator.onLine) { return 'abgebrochen'; } // ohne Netz gilt @AB-048, nicht @AB-062
+            return isAbortError(error) || isCloudReadTimeout(error) ? 'abgelaufen' : 'fehler'; // Abbruch bei Netz = ohne Antwort (@AB-062 Zeile 5)
         }
     }
 
@@ -453,9 +460,22 @@ export class OfflineRepository implements ITournamentRepository, ServerRevisionS
             if (!result.alreadyCompleted && result.tournamentVersion !== undefined && carriesNewDecision(request)) {
                 rememberOwnDecisionVersion(id, result.tournamentVersion);
             }
+            // @ET-060: die Entscheidung gilt auf diesem Gerät sofort, auch wenn Regel Q (wartender Eintrag) die ganze Cloud-Kopie nicht
+            // übernimmt – der Feldweg bringt `standingDecisions` nicht mit (wie `recordStandingDecision` für den Tabellen-Weg)
+            if (!result.alreadyCompleted) { await this.keepOwnTieDecisions(id, request); }
             await this.refreshAfterServerWrite(id);
         }
         return result;
+    }
+
+    /** Die mit dem Abschluss angenommenen Entscheidungen in die lokale Kopie schreiben (ohne den Grund, der steht nur im Verlauf). */
+    private async keepOwnTieDecisions(id: string, request: CompleteGroupRequest): Promise<void> {
+        if (request.tieDecisions.length === 0) { return; }
+        const local = await this.localRepo.get(id);
+        if (!local) { return; }
+        const added = request.tieDecisions.map(({ reason: _reason, ...decision }) => decision);
+        const standingDecisions = [...(local.standingDecisions ?? []).filter((d) => !added.some((a) => a.id === d.id)), ...added];
+        await this.localRepo.cacheCloudCopy({ ...local, standingDecisions });
     }
 
     /** GA4 A-13b-C: Gruppe wieder öffnen, nur mit Netz. */

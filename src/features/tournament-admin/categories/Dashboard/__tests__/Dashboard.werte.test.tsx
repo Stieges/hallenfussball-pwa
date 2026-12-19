@@ -7,7 +7,8 @@ import { initRealDeI18n } from '../../../../../test/realDeI18n';
 vi.unmock('i18next');
 vi.unmock('react-i18next');
 await initRealDeI18n();
-vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }));
+// `useInRouterContext: false`: ohne Router steht der Rückweg „Zurück zur Liste“ nicht da; diese Tests prüfen ihn nicht (Weiche in ZurueckZurListe).
+vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn(), useInRouterContext: () => false }));
 vi.mock('../../../../../components/LocationForm', () => ({ LocationForm: () => null }));
 vi.mock('../../../../auth/hooks/useCan', () => ({ useCan: () => true }));
 vi.mock('../../../../../hooks/useTournamentStartState', () => ({ useTournamentStartState: () => ({ state: 'unknown' }) }));

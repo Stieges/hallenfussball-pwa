@@ -6,6 +6,7 @@
  * Fixrunde 1: unter 400 px nur Symbol mit Zahl (Text als aria-label/Tooltip, Muster Offline-Marke @OB-021, I-4);
  * die Ablehnungsliste nennt Spiel und Teams (M-4).
  */
+import { minutenRegelnOf } from '../../../core/view/tournamentView';
 import { useCallback, useMemo, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useToast } from '../../../components/ui/Toast';
@@ -53,10 +54,16 @@ export function EngineOutboxHeaderStatus({ tournament }: { tournament: Tournamen
   const matches = useMemo(() => new Map(buildValidMatches(tournament).map((entry) => [entry.matchId, entry])), [tournament]);
   const matchFor = useCallback((matchId: string): EventMatch | undefined => {
     const entry = matches.get(matchId);
-    return entry
-      ? { number: entry.meta.number, home: entry.meta.homeTeam.name, away: entry.meta.awayTeam.name, teamAId: entry.ctx.teamAId, teamBId: entry.ctx.teamBId }
-      : undefined;
-  }, [matches]);
+    if (entry === undefined) {
+      return undefined;
+    }
+    // Regeln der Spielminute aus den Turnier-Einstellungen: dieselbe Minute wie im Cockpit (@AE-023)
+    const match = tournament.matches.find((m) => m.id.toLowerCase() === matchId.toLowerCase());
+    return {
+      number: entry.meta.number, home: entry.meta.homeTeam.name, away: entry.meta.awayTeam.name, teamAId: entry.ctx.teamAId, teamBId: entry.ctx.teamBId,
+      ...(match === undefined ? {} : { minutenRegeln: minutenRegelnOf(match, tournament) }),
+    };
+  }, [matches, tournament]);
   const waitingText = t('syncStatus.waiting', { count: outbox.pendingCount });
   const rejectedText = t('outbox.rejected.countLabel', { count: outbox.rejectedCount });
 

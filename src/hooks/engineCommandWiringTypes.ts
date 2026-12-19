@@ -6,8 +6,10 @@
  * dieser Datei statt einer eigenen, weil `useEngineCommandWiring.ts` (299, Grenzdatei) keine
  * einzige Zeile mehr wachsen darf; der Kickoff nennt diese Datei explizit als Zielort.
  */
+import type { TiebreakChoice } from '../core/match/client';
+
 /**
- * A-08d2b: die neun Engine-Handler des Cockpits. B-07 (S4/R4): Befehle liefern die Ereignis-ID
+ * A-08d2b: die Engine-Handler des Cockpits. B-07 (S4/R4): Befehle liefern die Ereignis-ID
  * (`null` bei Ablehnung oder noop). Kein Fallback mehr -- jede Aktion ohne Engine-Weg
  * wird in `useEngineCommandWiring` abgelehnt (mit Hinweis), nicht an einen Altweg weitergereicht.
  */
@@ -46,6 +48,12 @@ export interface EngineCommandHandlers {
     options?: { playersIn?: number[]; playersOut?: number[] },
   ) => Promise<string | null>;
   handleFoul: (matchId: string, teamId: string, options?: { playerNumber?: number }) => Promise<string | null>;
+  /** @OB-009 (@SL-053): Wahl im Blatt „Wie wird entschieden?“ (TIEBREAK_CHOICE). */
+  handleChooseTiebreak: (matchId: string, choice: TiebreakChoice) => Promise<string | null>;
+  /** @SL-103: ein Schuss im Strafstoßschießen (SHOOTOUT_KICK), `scored` = Treffer. */
+  handleRecordShot: (matchId: string, teamId: string, scored: boolean, shooterNumber?: number) => Promise<string | null>;
+  /** @SL-104: Strafstoßschießen beenden, sobald der Sieger feststeht (SHOOTOUT_END). */
+  handleEndShootout: (matchId: string) => Promise<string | null>;
 }
 
 /**

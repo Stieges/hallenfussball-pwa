@@ -5,6 +5,7 @@
  */
 import { useTranslation } from 'react-i18next';
 import type { Tournament } from '../../../types/tournament';
+import type { FolgenHinweis } from '../../../core/repositories/bracketNoticesCloud';
 import type { FinishItem } from '../../../core/repositories/lifecycleRpc';
 import { cssVars, iconSizeValues } from '../../../design-tokens';
 import { Icons } from '../../../components/ui/Icons';
@@ -19,9 +20,11 @@ export interface FinishBlockedBodyProps {
   tournament: Pick<Tournament, 'id' | 'teams' | 'matches' | 'groups'>;
   /** Springt zum Eintrag (der Aufrufer schließt den Dialog und navigiert). */
   onJump: (target: string) => void;
+  /** Folgen-Hinweise (B2b): liefern die Teams für „DJK Berg statt FC Nord im Finale“ (@LZ-029); ohne sie steht der neutrale Satz. */
+  hinweise?: readonly FolgenHinweis[];
 }
 
-export function FinishBlockedBody({ items, tournament, onJump }: FinishBlockedBodyProps) {
+export function FinishBlockedBody({ items, tournament, onJump, hinweise }: FinishBlockedBodyProps) {
   const { t, i18n } = useTranslation('tournament');
   const tt = useFinishT();
   return (
@@ -32,7 +35,7 @@ export function FinishBlockedBody({ items, tournament, onJump }: FinishBlockedBo
       </InlineNotice>
       <ul style={listReset} data-testid="finish-open-list">
         {items.map((item, index) => {
-          const view = describeFinishItem(item, tournament, tt, index, i18n.language);
+          const view = describeFinishItem(item, tournament, tt, index, i18n.language, hinweise);
           return (
             <li key={view.id}>
               <button type="button" style={rowButton} data-testid="finish-open-item" data-target={view.target} onClick={() => { onJump(view.target); }}>

@@ -18,8 +18,9 @@ import type { MindestpauseHinweis, Side } from '../model/cockpitTypes';
 import type { LeerGrund } from '../model/cockpitPhase';
 import type { SperrHinweis } from '../../../core/match';
 import { useNow } from '../hooks/useNow';
+import { useAngehaltenSeit } from '../hooks/useAngehaltenSeit';
 import { alsUebersetzer } from '../model/alsUebersetzer';
-import { toScoreboardModel } from '../model/toScoreboardModel';
+import { formatUhr, toScoreboardModel, type ScoreboardInput } from '../model/toScoreboardModel';
 import type { LiveMatch } from '../types';
 import type { CockpitKasten } from '../typesFarben';
 
@@ -103,6 +104,15 @@ function noticeIcon(stufe: NoticeStufe | undefined): ReactElement | undefined {
 export function ScoreboardArea(props: ScoreboardAreaProps): ReactElement {
   const { match, phase, view, settings, order, size, stufe, kasten, notices, eintraegeWarten, helferAnfragen = 0, onHelferAnfragen, tonHinweis, wachhaltenHinweis = null, sync, fieldName, tournamentName, leer = null, mindestpause = null, sperrHinweise = [], uebernahmeVon = null, eingetragenVon = null, naechstes = null, naechstesNamen, farbKonflikt = 'none', spielzeit = null, uhrInQuittung = false, spielzeitKlein = false } = props;
   const { t, i18n } = useTranslation('cockpit');
+  const { t: tArbeitsplatz } = useTranslation('arbeitsplatz');
+  // Angehaltene Uhr (@AP-018, @AP-020, @AP-023): „seit“ aus dem PAUSE-Ereignis, nicht ab dem Neuladen; nur bei Pause im laufenden Abschnitt
+  const angehaltenSek = useAngehaltenSeit(match?.id, phase.zustand === 'pausiert');
+  const angehalten = useMemo<ScoreboardInput['angehalten']>(
+    () => (phase.zustand === 'pausiert'
+      ? { seitText: angehaltenSek === null ? null : tArbeitsplatz('uhr.angehaltenSeit', { zeit: formatUhr(angehaltenSek) }), ansage: tArbeitsplatz('uhr.angehaltenAnsage') }
+      : undefined),
+    [phase.zustand, angehaltenSek, tArbeitsplatz],
+  );
   // Takt nur vor dem Anpfiff: „überfällig N Min“ (@OB-068) (@SL-118); sonst steht der Wert still
   const jetztMs = useNow(phase.zustand === 'vorAnpfiff' ? 30_000 : null);
   const kickoff = match?.scheduledKickoff;
@@ -110,9 +120,9 @@ export function ScoreboardArea(props: ScoreboardAreaProps): ReactElement {
     () => toScoreboardModel({
       match, phase, view, links: order.links, rechts: order.rechts, uhrArt: settings.clockMode,
       uhrInQuittung, spielzeitKlein, schlussphaseMinuten: settings.finalPhaseMinutes, kasten, eintraegeWarten, helferAnfragen, jetztMs, fieldName, tournamentName,
-      vor: { anstoss: anstossText(kickoff, i18n.language), mindestpause, sperrHinweise, leer, uebernahmeVon, spielzeit, farbHinweis: farbKonflikt === 'none' ? null : t(farbKonflikt === 'same' ? 'anpfiff.hinweisGleich' : 'anpfiff.hinweisAehnlich') }, eingetragenVon,
+      vor: { anstoss: anstossText(kickoff, i18n.language), mindestpause, sperrHinweise, leer, uebernahmeVon, spielzeit, farbHinweis: farbKonflikt === 'none' ? null : t(farbKonflikt === 'same' ? 'anpfiff.hinweisGleich' : 'anpfiff.hinweisAehnlich') }, eingetragenVon, angehalten,
     }, alsUebersetzer(t)),
-    [match, phase, view, kasten, order.links, order.rechts, settings.clockMode, settings.finalPhaseMinutes, eintraegeWarten, helferAnfragen, jetztMs, fieldName, tournamentName, kickoff, mindestpause, sperrHinweise, leer, uebernahmeVon, eingetragenVon, farbKonflikt, spielzeit, uhrInQuittung, spielzeitKlein, t, i18n.language],
+    [match, phase, view, kasten, order.links, order.rechts, settings.clockMode, settings.finalPhaseMinutes, eintraegeWarten, helferAnfragen, jetztMs, fieldName, tournamentName, kickoff, mindestpause, sperrHinweise, leer, uebernahmeVon, eingetragenVon, farbKonflikt, spielzeit, uhrInQuittung, spielzeitKlein, angehalten, t, i18n.language],
   );
   // @SL-152: solange die Quittung steht, sagt sie dasselbe genauer („Abgepfiffen · 2:1 gespeichert“); nur diese Meldung entfällt
   const meldung = notices.aktuell?.kennung === 'abgepfiffen' && model.quittungText ? null : notices.aktuell;

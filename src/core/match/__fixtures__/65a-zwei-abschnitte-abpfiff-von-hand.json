@@ -1,6 +1,6 @@
 {
-  "title": "@SL-146 zwei Abschnitte zu 5 min, im 2. Abschnitt bei Spielzeit 7:00 von Hand abgepfiffen: Helfer setzt nicht fort, bleibt beendet",
-  "szenario": "@SL-146 Ohne Ende durch Ablauf setzt Toms Gerät das Spiel nicht fort – auch nicht über die Datenbank",
+  "title": "@SL-074 zwei Abschnitte zu 5 min, im 2. Abschnitt bei Spielzeit 7:00 von Hand abgepfiffen: Helfer setzt 20 Sekunden danach fort, die Uhr läuft bei 7:00 weiter",
+  "szenario": "@AP-015 Nach einem Abpfiff von Hand läuft das Spiel mit der Restzeit von vorher weiter",
   "ctx": {
     "matchId": "match-0000065a",
     "teamAId": "teamA",
@@ -64,7 +64,7 @@
       "id": "0000065a-0000-4000-8000-000000000005",
       "type": "REOPEN",
       "actor": "helper",
-      "at": 541000,
+      "at": 501000,
       "section": 2,
       "clockMs": 420000,
       "payload": {},
@@ -91,21 +91,17 @@
       },
       {
         "id": "0000065a-0000-4000-8000-000000000005",
-        "status": "rejected",
-        "code": "FORBIDDEN_ACTOR",
-        "detail": {
-          "reason": "NOT_ENDED_BY_CLOCK"
-        }
+        "status": "accepted"
       }
     ],
     "serverState": {
-      "status": "finished",
+      "status": "running",
       "phase": "regular",
       "section": 2,
       "clock": {
-        "running": false,
+        "running": true,
         "elapsedMs": 420000,
-        "anchorAt": null
+        "anchorAt": 501000
       },
       "scores": {
         "teamA": {
@@ -125,8 +121,8 @@
       },
       "shootoutKicks": [],
       "lastScoreEventId": null,
-      "decidedBy": "regular",
-      "finishedAt": 481000
+      "decidedBy": null,
+      "finishedAt": null
     }
   }
 }

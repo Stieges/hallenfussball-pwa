@@ -391,7 +391,16 @@ export function useTournamentWizard(
       ...formData,
       lastVisitedStep: step,
     });
-    setFormData(saved);
+    // @W1-045: Eingaben, die während des Speicherns gemacht wurden, gehen nicht verloren. Übernommen wird nur,
+    // was die Person seit dem Start nicht geändert hat; ihre neueren Werte bleiben und der nächste Lauf sichert sie.
+    setFormData((current) => {
+      if (current === formData) { return saved; }
+      const merged: Partial<Tournament> = { ...current };
+      for (const key of Object.keys(saved) as (keyof Tournament)[]) {
+        if (current[key] === formData[key]) { Object.assign(merged, { [key]: saved[key] }); }
+      }
+      return merged;
+    });
     lastSavedDataRef.current = JSON.stringify(saved);
     return saved;
   }, [creationService, formData, step]);

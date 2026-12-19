@@ -111,10 +111,10 @@ export function useTieDraft({ tournament, block, mode, onDraft, onClose }: UseTi
     try {
       const result = await tie.service.decide(tournament.id, draft);
       if (result.ok) {
-        tie.onChanged();
+        await tie.onChanged(); // @ET-060: der Dialog schließt erst, wenn die Tabelle den neuen Stand zeigt (das Nachladen fängt Fehler selbst)
         onClose();
       } else if (result.code === 'ALREADY_DECIDED') {
-        tie.onChanged();
+        void tie.onChanged();
         setSeenBy(result.by);
         setStep('seen');
       } else {

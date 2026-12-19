@@ -23,7 +23,7 @@ vi.mock('../standings/StandingTieProvider', () => ({ StandingTieProvider: ({ chi
 vi.mock('../group-completion/GroupCompletionProvider', () => ({ GroupCompletionProvider: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 vi.mock('../../../hooks/useIsMobile', () => ({ useIsMobile: () => false }));
 vi.mock('../../../components/layout/AuthSection', () => ({ AuthSection: () => null }));
-vi.mock('../../klaerungsliste/KlaerungslisteEinstieg', () => ({ KlaerungslisteEinstieg: () => null }));
+vi.mock('../../offene-punkte/OffenePunkteEinstieg', () => ({ OffenePunkteEinstieg: () => null }));
 vi.mock('../components/EngineOutboxHeaderStatus', () => ({ EngineOutboxHeaderStatus: () => null }));
 vi.mock('../../tournament-finish/components/FinishTournamentSection', () => ({ FinishTournamentSection: () => null }));
 vi.mock('../ScheduleTab', () => ({ ScheduleTab: () => <p data-testid="spielplan-tab">Spielplan-Tab</p> }));

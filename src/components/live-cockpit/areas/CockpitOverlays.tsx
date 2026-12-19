@@ -40,6 +40,8 @@ export interface CockpitDialogState {
   /** „Spiel fortsetzen“ offen (LT-6): Grenzen der Restzeit, sonst `null`. */
   fortsetzen?: RestGrenzen | null;
   showPenaltyShootout: boolean;
+  /** Das Banner „Unentschieden im Finalspiel“ gehört zum alten Weg; mit dem Blatt „Wie wird entschieden?“ (`onChooseTiebreak`) steht es nicht darüber (@OB-009). */
+  showTiebreakerBanner: boolean;
 }
 
 /** Alle `on…`-Rückrufe der Overlays. Tiebreak-Handler sind `undefined`, wenn der Aufrufer sie nicht liefert. */
@@ -122,7 +124,7 @@ export function CockpitOverlays(props: CockpitOverlaysProps): ReactElement {
       />
 
       <ResumeFinishedDialog
-        offen={(dialogs.fortsetzen ?? null) !== null} spielNummer={match.number} grenzen={dialogs.fortsetzen ?? null}
+        offen={(dialogs.fortsetzen ?? null) !== null} spielNummer={match.number} grenzen={dialogs.fortsetzen ?? null} teams={[match.homeTeam, match.awayTeam]}
         onFortsetzen={(rest) => { handlers.confirmFortsetzen?.(rest); }} onAbbrechen={() => { handlers.closeFortsetzen?.(); }}
       />
 
@@ -151,6 +153,7 @@ export function CockpitOverlays(props: CockpitOverlaysProps): ReactElement {
         onClose={handlers.closeEventLog}
         events={match.events}
         retractedEvents={match.retractedEvents}
+        shootoutKicks={match.shootoutKicks}
         discardedEntries={match.discardedEntries}
         homeTeamName={match.homeTeam.name}
         awayTeamName={match.awayTeam.name}
@@ -158,6 +161,7 @@ export function CockpitOverlays(props: CockpitOverlaysProps): ReactElement {
         awayTeamId={match.awayTeam.id}
         onEventEdit={readOnly ? undefined : handlers.editEventFromLog}
         matchId={match.id}
+        minutenRegeln={match.minutenRegeln}
       />
 
       {/* Task R2 Fixrunde 3: `readOnly` (nicht `isLocked`) – Ansehen bleibt erlaubt, nur die Eingaben sperren. */}
@@ -173,7 +177,7 @@ export function CockpitOverlays(props: CockpitOverlaysProps): ReactElement {
 
       {/* L1: Tiebreaker-Banner. Task R2: bei isLocked (readOnly/finished) ohne die vier Handler,
           damit TiebreakerBanner die zugehörigen Knöpfe gar nicht erst anzeigt. */}
-      {match.awaitingTiebreakerChoice && (
+      {match.awaitingTiebreakerChoice && dialogs.showTiebreakerBanner && (
         <TiebreakerBanner
           homeTeamName={match.homeTeam.name} awayTeamName={match.awayTeam.name}
           score={effectiveScore.home} tiebreakerMode={match.tiebreakerMode}

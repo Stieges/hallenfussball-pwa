@@ -96,7 +96,7 @@ async function frueherAnpfiff({ browser }: StepContext): Promise<void> {
   expect(Math.abs(start - vorher), 'das Spiel läuft ab dem Anpfiff, nicht ab 16:30').toBeLessThan(15000);
   await expect(handy.getByTestId('scoreboard-clock-rest'), 'Spielzeit 9 Minuten in einem Abschnitt').toHaveText(/^8:\d\d$/);
   // @ZP-092: der Monitor, schon vorher offen, zeigt Spiel 1 ohne Neuladen innerhalb von 10 Sekunden als live mit laufender Uhr
-  await expect(monitor.locator('body'), 'Hallenmonitor: Spiel 1 ist live').toContainText(/Live\s*Feld 1\s*—\s*Spiel 1[\s\S]*TSV Waging 1/, { timeout: Math.max(1000, 10000 - (Date.now() - klick)) });
+  await expect(monitor.locator('body'), 'Hallenmonitor: Spiel 1 ist live').toContainText(/Live\s*(Feld 1\s*—\s*)?Spiel 1[\s\S]*TSV Waging 1/, { timeout: Math.max(1000, 10000 - (Date.now() - klick)) });
   test.info().annotations.push({ type: 'Monitor live nach (ms)', description: String(Date.now() - klick) });
   await expect(monitor.locator('body'), 'Hallenmonitor: die Uhr läuft').toContainText(/(?<!\d)[0-8]:\d\d(?!\d)/);
   expect((await fetchNikolausSpiele())[1].scheduled_start, 'Spiel 2 steht weiter um 16:40').toBe('16:40:00');
@@ -212,7 +212,7 @@ async function gelbRot(ctx: StepContext): Promise<void> {
 }
 
 /**
- * N4g: nach dem Abpfiff zeigt das Cockpit 30 Sekunden lang den Endstand mit den Einträgen des Spiels, mit „Weiter“ und ohne Taste zum Bestätigen (@SL-048).
+ * N4g: nach dem Abpfiff zeigt das Cockpit 30 Sekunden lang den Endstand mit den Einträgen des Spiels, mit „Nächstes Spiel“ und ohne Taste zum Bestätigen (@SL-048, seit 06.12. „Nächstes Spiel“).
  * Aufbau (Vorbedingung): Spiel 1 wird über die Turnierleitungs-RPC beendet. Das ist ein Abpfiff von Hand auf dem Server (Spieluhr ca. 1 Minute),
  * nicht der Ablauf der 9 Minuten: @SL-009 belegt `tests/e2e/flows/cockpit-halbzeit.spec.ts` mit echtem Ablauf, dieser Schritt behauptet es nicht.
  */
@@ -228,7 +228,7 @@ async function endstandQuittung({ browser }: StepContext): Promise<void> {
     await expect(seite.getByTestId('scoreboard-box-rechts')).toHaveText('0');
     return seite;
   });
-  await expect(handy.getByRole('button', { name: /Weiter/ }), 'Taste „Weiter“').toBeVisible({ timeout: 3000 });
+  await expect(handy.getByTestId('match-next-button'), 'Taste „Nächstes Spiel“').toBeVisible({ timeout: 3000 });
   await expect(handy.getByRole('button', { name: /bestätigen/i }), 'keine Taste zum Bestätigen').toHaveCount(0);
   // Die Zusammenfassung je Team ersetzt die Tastenblöcke (B-10a2): beide Teams, keine Tor-Taste mehr
   await expect(handy.getByTestId('team-summary-home'), 'Zusammenfassung Heim').toBeVisible({ timeout: 3000 });
@@ -246,5 +246,5 @@ export const steps: readonly TurniertagStep[] = [
   { id: 'N4c', title: 'Spiel 1: Gelbe Karte zählt als Foul', scenarios: ['@SL-023'], owner: 'B-10b (gebaut)', expectedFail: false, run: gelbeKarte },
   { id: 'N4d', title: 'Spiel 1: Zeitstrafe mit Dauer aus den Regeln, Restzeit zählt herunter', scenarios: ['@SL-029'], owner: 'B-10b (gebaut)', expectedFail: false, run: zeitstrafe },
   { id: 'N4e', title: 'Spiel 1: zweite Gelbe Karte bietet Gelb-Rot an', scenarios: ['@SL-088'], owner: 'B-10b (gebaut)', expectedFail: false, run: gelbRot },
-  { id: 'N4g', title: 'Spiel 1: nach dem Abpfiff Endstand 30 Sekunden mit Einträgen und „Weiter“, ohne Bestätigen', scenarios: ['@SL-048'], owner: 'B-10a2 (gebaut, #325)', expectedFail: false, run: endstandQuittung },
+  { id: 'N4g', title: 'Spiel 1: nach dem Abpfiff Endstand 30 Sekunden mit Einträgen und „Nächstes Spiel“, ohne Bestätigen', scenarios: ['@SL-048'], owner: 'B-10a2 (gebaut, #325)', expectedFail: false, run: endstandQuittung },
 ];

@@ -1,5 +1,5 @@
 {
-  "title": "@SL-074 Gegenfall: zwei Abschnitte zu 5 min, Ende durch Ablauf des 2. Abschnitts: Helfer setzt fort",
+  "title": "@SL-074 Gegenfall: zwei Abschnitte zu 5 min, Ende durch Ablauf des 2. Abschnitts: Helfer setzt 20 Sekunden danach fort",
   "szenario": "@SL-074 Ein zu früh von selbst beendetes Spiel setzt Tom einmal fort",
   "ctx": {
     "matchId": "match-0000065b",
@@ -64,7 +64,7 @@
       "id": "0000065b-0000-4000-8000-000000000005",
       "type": "REOPEN",
       "actor": "helper",
-      "at": 721000,
+      "at": 681000,
       "section": 2,
       "clockMs": 590000,
       "payload": {},
@@ -101,7 +101,7 @@
       "clock": {
         "running": true,
         "elapsedMs": 590000,
-        "anchorAt": 721000
+        "anchorAt": 681000
       },
       "scores": {
         "teamA": {

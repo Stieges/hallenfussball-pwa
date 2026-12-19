@@ -84,7 +84,7 @@ function zaehle(zaehler: Zaehler, fn: (source: string) => number): { summe: numb
   let summe = 0;
   const treffer: string[] = [];
   for (const file of produktivDateien(SRC)) {
-    if (file.endsWith('DialogSurface.tsx')) {continue;}
+    if (file.endsWith('DialogSurface.tsx') || file.endsWith('dialogSurfaceLayout.ts')) {continue;}
     const n = abzugAusnahme(file, zaehler, fn(readFileSync(file, 'utf8')));
     if (n > 0) {
       summe += n;

@@ -6,7 +6,7 @@
  */
 import type { CSSProperties, ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
-import { displayLayout } from '../../design-tokens';
+import { displayLayout, mixHex } from '../../design-tokens';
 import type { monitorThemes } from '../../design-tokens';
 import { zeitstrafeRestText, type OeffentlicheZeitstrafen } from '../../core/view';
 import { StrafKreis } from '../ui/atoms/StrafKreis';
@@ -14,6 +14,17 @@ import { StrafKreis } from '../ui/atoms/StrafKreis';
 const layout = displayLayout.scoreArea;
 /** Höchstens so viele Kreise je Kasten (drei passen im freien Band unter der Ziffer, @ZM-192) */
 const MAX_KREISE = 3;
+
+/**
+ * Kennt der Browser `color-mix`? Chromium 109 (alter Hallen-PC) kennt es nicht und verwirft die ganze Verlaufsangabe, der Ring
+ * fehlte (@ZM-222). Ohne `CSS.supports` bleibt es bei der bisherigen Angabe. Bei jedem Aufruf geprüft, damit Tests den Browser nachstellen können.
+ */
+function kenntFarbMischung(): boolean {
+  if (typeof CSS === 'undefined' || typeof CSS.supports !== 'function') {
+    return true;
+  }
+  return CSS.supports('color', 'color-mix(in srgb, red, blue)');
+}
 
 export interface LivePenaltyCirclesProps {
   side: 'home' | 'away';
@@ -37,7 +48,10 @@ export function LivePenaltyCircles({ side, zeitstrafen, themeColors }: LivePenal
   };
   const farben = {
     ring: themeColors.text,
-    spur: `color-mix(in srgb, ${themeColors.text} ${layout.penaltyTrackMix}, ${themeColors.background})`,
+    // Alter Browser (@ZM-222): dieselbe deckende Mischfarbe, die der aktuelle Browser aus `color-mix` macht, in JS gerechnet
+    spur: kenntFarbMischung()
+      ? `color-mix(in srgb, ${themeColors.text} ${layout.penaltyTrackMix}, ${themeColors.background})`
+      : mixHex(themeColors.background, themeColors.text, layout.penaltyTrackShare),
     scheibe: themeColors.background,
     text: themeColors.text,
   };

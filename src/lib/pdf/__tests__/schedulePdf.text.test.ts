@@ -1,22 +1,17 @@
 /**
  * Schrift und Text des Spielplan-PDFs (B-28a2, Spur C): @BM-048 Sonderzeichen, Review Focus 5 (50 Zeichen),
- * Hinweis bei nicht darstellbaren Zeichen, Sprache. Textnachweis hier über den Mitschnitt; der Nachweis
+ * Hinweis bei nicht darstellbaren Zeichen, Sprache. Textnachweis hier aus dem fertigen PDF (pdfjs); der Nachweis
  * am gerenderten PDF (pdfjs) liegt in `schedulePdf.pdfjs.test.ts`.
  */
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { generateFullSchedule } from '../../../core/generators';
 import type { Team } from '../../../types/tournament';
-import { exportScheduleToPDF } from '../../pdfExporter';
+import { buildSchedulePdf, type PDFExportOptions } from '../schedulePdf';
+import type { GeneratedSchedule } from '../../../core/generators';
+import type { Standing } from '../../../types/tournament';
 import { isPdfGlyph, unrenderableChars } from '../fonts';
 import { HALLENCUP_TEAMS, hallencupTournament } from './pdfFixture';
 import { flatText, renderSchedulePdf, translatorFor } from './pdfText';
-
-// jsPDF-Instanzen mitschreiben lassen (Rückfall-Mitschnitt, siehe pdfCapture.ts).
-vi.mock('jspdf', async (importOriginal) => {
-  const mod = await importOriginal<typeof import('jspdf')>();
-  const { capturingJsPdf } = await import('./pdfCapture');
-  return { ...mod, default: capturingJsPdf(mod.default), jsPDF: capturingJsPdf(mod.jsPDF) };
-});
 
 /** Hallencup mit anderen Teamnamen, Reihenfolge und Gruppen bleiben wie im Fixture. */
 function scheduleWithNames(names: string[]) {
@@ -26,6 +21,9 @@ function scheduleWithNames(names: string[]) {
 
 const SPECIAL = ['Gençlerbirliği Nord', 'KS Łódź Süd', 'Fußball Düren 1907', 'Işıklar Ğazi', 'Źródło Ost'];
 const LONG_50 = 'Sportgemeinschaft Fußballfreunde Nordheim-Süd 1921';
+
+/** Baut das PDF wie `exportScheduleToPDF`, ohne es zu speichern (Hinweise = `notes`); Speichern prüfen die Dialog-Tests am DOM. */
+const bauePdf = async (schedule: GeneratedSchedule, standings: Standing[] | undefined, options: PDFExportOptions): Promise<{ notes: string[] }> => buildSchedulePdf({ schedule, standings, options });
 
 describe('@BM-048 Teamnamen mit Sonderzeichen stehen im PDF', () => {
   it.each(SPECIAL)('„%s“ steht vollständig im Text (Teilnehmer, Spiele, Tabelle)', async name => {
@@ -90,7 +88,7 @@ describe('@DR-014 Kyrillisch und Griechisch: darstellbar, kein Hinweis', () => {
       expect(unrenderableChars(name)).toEqual([]);
     }
     const schedule = scheduleWithNames([...CYR_GRK, ...HALLENCUP_TEAMS.slice(2).map(t => t.name)]);
-    const result = await exportScheduleToPDF(schedule, undefined, {
+    const result = await bauePdf(schedule, undefined, {
       translate: translatorFor('de'),
       tournament: hallencupTournament(),
     });
@@ -101,7 +99,7 @@ describe('@DR-014 Kyrillisch und Griechisch: darstellbar, kein Hinweis', () => {
 describe('Nicht darstellbare Zeichen: Hinweis, PDF entsteht trotzdem', () => {
   it('arabischer Name (Gegenbeispiel DR-012): ein Hinweis mit dem Namen, Export liefert trotzdem ein PDF', async () => {
     const schedule = scheduleWithNames(['الأهلي', ...HALLENCUP_TEAMS.slice(1).map(t => t.name)]);
-    const result = await exportScheduleToPDF(schedule, undefined, {
+    const result = await bauePdf(schedule, undefined, {
       translate: translatorFor('de'),
       tournament: hallencupTournament(),
     });
@@ -116,7 +114,7 @@ describe('Nicht darstellbare Zeichen: Hinweis, PDF entsteht trotzdem', () => {
       organizer: 'الأهلي e.V.',
       location: { name: 'Halle Łódź' },
     });
-    const result = await exportScheduleToPDF(generateFullSchedule(tournament, 'de'), undefined, {
+    const result = await bauePdf(generateFullSchedule(tournament, 'de'), undefined, {
       translate: translatorFor('de'),
       tournament: hallencupTournament(),
       hallName: 'Halle Ł\u0301ódź الأهلي',
@@ -129,7 +127,7 @@ describe('Nicht darstellbare Zeichen: Hinweis, PDF entsteht trotzdem', () => {
   });
 
   it('Gegenbeispiel: darstellbare Namen erzeugen keinen Hinweis', async () => {
-    const result = await exportScheduleToPDF(hallencupSchedule(), undefined, {
+    const result = await bauePdf(hallencupSchedule(), undefined, {
       translate: translatorFor('de'),
       tournament: hallencupTournament(),
     });

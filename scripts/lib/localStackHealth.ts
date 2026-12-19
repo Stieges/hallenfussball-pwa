@@ -27,6 +27,8 @@ export interface DockerImage {
   repository: string;
   tag: string;
   size: string;
+  /** Repo-Digest (Spalte Digest von `docker images --digests`), nur bei per Digest gezogenen Bildern. */
+  digest?: string;
 }
 
 export interface UnhealthyContainer {
@@ -113,7 +115,8 @@ function isSupabaseRepo(repository: string): boolean {
 
 /**
  * Löschbar sind nur
- *  - namenlose Playwright-Images (Repository exakt, Tag <none>) ohne Container, und
+ *  - namenlose Playwright-Images (Repository exakt, Tag <none>) ohne Container, deren Digest NICHT der gepinnte ist
+ *    (ein per `tag@sha256:` gezogenes Bild ist namenlos und darf nie gelöscht werden, @LT-007), und
  *  - Supabase-Images ohne Container, die ABGELÖST sind: ein LAUFENDER Container dieses Projekts nutzt ein
  *    anderes Tag desselben Repositorys.
  * Getaggte Images werden per Referenz entfernt (nimmt nur diesen Namen weg), namenlose per ID.
@@ -122,6 +125,7 @@ export function findRemovableImages(
   images: DockerImage[],
   containers: DockerContainer[],
   projectId: string,
+  geschuetzteDigests: ReadonlySet<string> = new Set(),
 ): RemovableImage[] {
   const usedIds = new Set(containers.map((c) => c.imageId));
   const usedRefs = new Set(containers.map((c) => splitRef(c.imageRef)).map((r) => `${r.repository}:${r.tag}`));
@@ -142,7 +146,7 @@ export function findRemovableImages(
 
     let target: string | null = null;
     if (img.repository === PLAYWRIGHT_REPO && img.tag === NONE) {
-      target = img.id;
+      target = img.digest !== undefined && geschuetzteDigests.has(img.digest) ? null : img.id;
     } else if (isSupabaseRepo(img.repository)) {
       if (img.tag === NONE) {
         target = currentTags.has(img.repository) ? img.id : null;

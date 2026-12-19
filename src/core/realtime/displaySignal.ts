@@ -27,17 +27,29 @@ export interface DisplaySignalClient {
   removeChannel(channel: RealtimeChannel): Promise<unknown>;
 }
 
+interface Listener {
+  fn: () => void;
+  /** Noch nicht gemeldet: die erste Meldung nach dem ersten Beitritt entfällt (`ohneErsteMeldung`). */
+  skipNextJoin: boolean;
+}
+
 interface Entry {
-  listeners: Set<() => void>;
+  listeners: Set<Listener>;
   channel: RealtimeChannel | null;
+  /** Der Kanal war mindestens einmal beigetreten. */
+  joined: boolean;
 }
 
 const entries = new Map<string, Entry>();
 const removals = new Map<string, Promise<unknown>>();
 
-function notify(entry: Entry): void {
+function notify(entry: Entry, afterJoin = false): void {
   for (const listener of [...entry.listeners]) {
-    listener();
+    if (afterJoin && listener.skipNextJoin) {
+      listener.skipNextJoin = false;
+      continue;
+    }
+    listener.fn();
   }
 }
 
@@ -51,7 +63,8 @@ function join(client: DisplaySignalClient, topic: string, entry: Entry): void {
     // Nach jedem (Wieder-)Beitritt einmal melden: was während der Trennung geschah, holt der Monitor so sofort nach.
     channel.subscribe((status) => {
       if (status === REALTIME_SUBSCRIBE_STATES.SUBSCRIBED) {
-        notify(entry);
+        notify(entry, true);
+        entry.joined = true;
       }
     });
     entry.channel = channel;
@@ -59,6 +72,14 @@ function join(client: DisplaySignalClient, topic: string, entry: Entry): void {
     // Ohne Kanal bleibt der Rückfall-Takt (2 s); der Monitor zeigt weiter an.
     console.warn('[Monitor] Änderungssignal nicht verfügbar, Rückfall-Takt:', err);
   }
+}
+
+export interface DisplaySignalOptions {
+  /**
+   * Die Meldung des ersten Beitritts unterdrücken (für Zuhörer, die schon frisch gelesen haben, etwa die Turnierverwaltung,
+   * @FU-105); jedes Signal und jeder erneute Beitritt nach einer Trennung meldet weiter.
+   */
+  ohneErsteMeldung?: boolean;
 }
 
 /**
@@ -69,6 +90,7 @@ export function subscribeDisplaySignal(
   tournamentId: string,
   onSignal: () => void,
   client: DisplaySignalClient | null = isSupabaseConfigured ? supabase : null,
+  options: DisplaySignalOptions = {},
 ): () => void {
   if (client === null) {
     return () => undefined;
@@ -76,7 +98,7 @@ export function subscribeDisplaySignal(
   const topic = displaySignalTopic(tournamentId);
   let entry = entries.get(topic);
   if (entry === undefined) {
-    const created: Entry = { listeners: new Set(), channel: null };
+    const created: Entry = { listeners: new Set(), channel: null, joined: false };
     entry = created;
     entries.set(topic, created);
     const pending = removals.get(topic);
@@ -87,7 +109,7 @@ export function subscribeDisplaySignal(
     }
   }
   const own = entry;
-  const listener = (): void => { onSignal(); };
+  const listener: Listener = { fn: () => { onSignal(); }, skipNextJoin: options.ohneErsteMeldung === true && !own.joined };
   own.listeners.add(listener);
   return () => {
     own.listeners.delete(listener);

@@ -21,7 +21,9 @@
  * ```
  */
 
+import { toLooseTranslate } from '../../../i18n/looseTranslate';
 import { useTranslation } from 'react-i18next';
+import type { MinutenRegeln } from '../../../core/match/spielminute';
 import { Button } from '../../ui/Button';
 import { MatchStatusBadge } from '../../ui/molecules/MatchStatusBadge';
 import type { MatchBadgeModel, SpectatorClock } from '../../../core/view';
@@ -47,6 +49,9 @@ export interface MatchEvent {
   teamId?: string;
   teamName?: string;
   timestampSeconds: number;
+  /** @AE-023: genaue Zeit und Abschnitt (aus der öffentlichen Antwort); die Spielminute rechnet daraus. */
+  clockMs?: number;
+  section?: number;
   playerNumber?: number;
   direction?: 'INC' | 'DEC';
   /** @ZM-186: Eigentor -- `teamId` ist das begünstigte, `ownGoalTeamId` das schießende Team. */
@@ -71,6 +76,8 @@ export interface LiveInfoExpandProps {
   badge?: MatchBadgeModel;
   /** Recent match events */
   events?: MatchEvent[];
+  /** Abschnitte und reguläre Spielzeit des Spiels (aus den Turnier-Einstellungen): die Spielminute am Abschnittsende rechnet damit genau (@AE-022). */
+  minutenRegeln?: MinutenRegeln | null;
   /** Maximum events to display */
   maxEvents?: number;
   /** Callback to navigate to cockpit */
@@ -105,6 +112,7 @@ export const LiveInfoExpand: React.FC<LiveInfoExpandProps> = ({
   clock,
   badge,
   events = [],
+  minutenRegeln,
   maxEvents = 5,
   onNavigateToCockpit,
   onEndAndEnter,
@@ -151,7 +159,7 @@ export const LiveInfoExpand: React.FC<LiveInfoExpandProps> = ({
             <div key={event.id} style={eventItemStyle}>
               <span style={eventIconStyle}>{getEventIcon(event)}</span>
               <span style={eventTextStyle}>
-                {getEventLabel(event, homeTeam, awayTeam, t)}
+                {getEventLabel(event, homeTeam, awayTeam, toLooseTranslate(t), minutenRegeln)}
               </span>
               {!showsMinuteInLabel(event) && (
                 <span style={eventTimeStyle}>

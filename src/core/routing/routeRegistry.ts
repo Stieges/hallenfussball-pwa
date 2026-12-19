@@ -11,9 +11,9 @@
  */
 export type RouteName =
   | 'dashboard' | 'archive' | 'trash'
-  | 'wizardNew' | 'wizardEdit' | 'admin' | 'tournament'
+  | 'wizardNew' | 'wizardEdit' | 'admin' | 'arbeitsplatz' | 'vorbereitenWasFehltNoch' | 'tournament'
   | 'publicLive' | 'monitorDisplay' | 'join' | 'helperChooser'
-  | 'authCallback' | 'authConfirm' | 'setPassword' | 'localTest'
+  | 'authCallback' | 'authConfirm' | 'setPassword' | 'localTest' | 'gestaltungPruefseite'
   | 'login' | 'register' | 'invite' | 'settings' | 'profile'
   | 'impressum' | 'datenschutz';
 
@@ -60,7 +60,54 @@ interface RouteDef {
 const DEV_ONLY_ROUTES: readonly RouteDef[] = [
   // App.tsx:305 — path === '/test-live' (DEV-only local test screen)
   { name: 'localTest', pattern: /^\/test-live$/, paramNames: [] },
+  // Prüfseite „Gestaltung“ (Tailwind-Paket Schritt 3, @GS-006, @GS-007): Token-Klassen, Themen, Reihenfolge der Stile
+  { name: 'gestaltungPruefseite', pattern: /^\/entwicklung\/gestaltung$/, paramNames: [] },
 ];
+
+/**
+ * Ein-Zeilen-Schalter des Arbeitsplatzes (Plan „erste sichtbare Scheibe“, 4.6): eine Konstante im Code, kein Laufzeit-Schalter.
+ * Auf `false` entfällt der Eintrag `arbeitsplatz`, und `/tournament/<id>/turniertag` fällt auf das heutige Verhalten
+ * (Muster `tournament`) zurück. Abschalten heißt ein kleiner PR, CI und Deploy.
+ */
+export const ARBEITSPLATZ_ROUTE_AN = true;
+
+/** Der Eintrag des Arbeitsplatzes, wenn der Schalter an ist (als Funktion, damit der Test beide Stände prüft). */
+export function arbeitsplatzRouten(an: boolean): readonly RouteDef[] {
+  return an
+    ? [
+      // Arbeitsplatz (@AB-030): die Phase „Turniertag“ steht im Pfad; VOR `tournament`, sonst nähme dessen Muster (`tab = [a-z]+`) den Reiter `turniertag`
+      { name: 'arbeitsplatz', pattern: /^\/tournament\/([a-zA-Z0-9-]+)\/turniertag$/, paramNames: ['tournamentId'] },
+    ]
+    : [];
+}
+
+/**
+ * Ein-Zeilen-Schalter von „Vorbereiten V1“ (Plan 2026-12-13, H4): Stand AUS. In Prod geht er erst nach Daniels Wort an, als eigener kleiner PR.
+ * Im Entwicklungs-Build ist die Seite immer erreichbar (wie `DEV_ONLY_ROUTES`), damit Entwicklung und E2E sie sehen; ein fertiger Build folgt allein
+ * diesem Schalter; nur die Bildmessung (`npm run visual:metrics`) baut mit `VITE_VORBEREITEN_VORSCHAU=true`. Aus: `/tournament/<id>/vorbereiten/was-fehlt-noch` ist eine unbekannte Adresse („Seite nicht gefunden“, keine leere Seite).
+ */
+export const VORBEREITEN_ROUTE_AN = false;
+
+/** Gilt die Seite „Was fehlt noch“ als erreichbar? Schalter an oder Entwicklungs-Build; Einstiege (Verwaltung) folgen demselben Wert. */
+export const VORBEREITEN_SEITEN_SICHTBAR: boolean = VORBEREITEN_ROUTE_AN || import.meta.env.DEV || import.meta.env.VITE_VORBEREITEN_VORSCHAU === 'true';
+
+/** Die Einträge von „Vorbereiten V1“, wenn der Schalter an ist (als Funktion, damit der Test beide Stände prüft). */
+export function vorbereitenRouten(an: boolean): readonly RouteDef[] {
+  return an
+    ? [
+      // Seite „Was fehlt noch“ (@VS-028); VOR `tournament` gelistet wie der Arbeitsplatz. Die Punkte-Seiten kommen mit PR-6.
+      { name: 'vorbereitenWasFehltNoch', pattern: /^\/tournament\/([a-zA-Z0-9-]+)\/vorbereiten\/was-fehlt-noch$/, paramNames: ['tournamentId'] },
+    ]
+    : [];
+}
+
+/**
+ * Gehört die Adresse zu „Vorbereiten V1“ (`/tournament/<id>/vorbereiten…`)? Ist die Route nicht registriert (Schalter aus, Lesezeichen),
+ * soll die App „Seite nicht gefunden“ zeigen und keine leere Seite (Plan 0.4, N10); andere Randfälle unter `/tournament/` bleiben wie bisher.
+ */
+export function istVorbereitenAdresse(pathname: string): boolean {
+  return /^\/tournament\/[a-zA-Z0-9-]+\/vorbereiten(?:\/|$)/.test(pathname);
+}
 
 const ROUTES: readonly RouteDef[] = [
   // App.tsx:147 — ['/', '/archiv', '/papierkorb'].includes(location.pathname)
@@ -74,6 +121,8 @@ const ROUTES: readonly RouteDef[] = [
   { name: 'wizardEdit', pattern: /^\/tournament\/([a-zA-Z0-9-]+)\/edit$/, paramNames: ['tournamentId'] },
   // App.tsx:153 — /^\/tournament\/([a-zA-Z0-9-]+)\/admin(?:\/([a-z-]+))?$/
   { name: 'admin', pattern: /^\/tournament\/([a-zA-Z0-9-]+)\/admin(?:\/([a-z-]+))?$/, paramNames: ['tournamentId', 'category'] },
+  ...arbeitsplatzRouten(ARBEITSPLATZ_ROUTE_AN),
+  ...vorbereitenRouten(VORBEREITEN_SEITEN_SICHTBAR),
   // App.tsx:159 — /^\/tournament\/([a-zA-Z0-9-]+)(?:\/([a-z]+))?$/
   // App.tsx:160 — isTournamentPath UND-verknüpft zusätzlich eine
   // drei-teilige Exklusions-Kaskade:

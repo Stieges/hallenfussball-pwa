@@ -81,6 +81,8 @@ done <<< "$(migrations_newer_than_baseline "$MIGRATIONS_DIR" "$BASELINE_FILE")"
 # nach dem Rueckweg), laufen in ihrem eigenen Harness und bleiben hier ausser Betracht; ihre Rechte-Assertion zaehlt nicht mit
 # (Namen aus der festen Zuordnung in db-drift-check.sh, wie gatherings-check.sh).
 #   20261124_001_zeitstrafe_endet_bei_gegentor.sql (public_view.match_events) -> scripts/public-payload-check.sh
+#   20261212_001_golden_goal_fortsetzen.sql (public_view.match_events, dazu apply_effect und append_match_events; sein Fail-fast verlangt die Fassung 20261124_001 der Ansicht) -> scripts/fortsetzen-spaet-check.sh
+#   20261213_001_fortsetzen_weichen.sql (append_match_events; sein Fail-fast verlangt die Fassung 20261212_001) -> scripts/fortsetzen-spaet-check.sh (Kategorie V)
 # Ebenso spaetere Migrationen mit eigenem Harness, die das Schema aendern (sonst stuenden sie nach dem Rueckweg als Unterschied
 # zu "vorher" da, Pruefung X):
 #   20261123_001_hallenton_torhymne.sql (hall_sound_settings.goal_anthem_paths, hall_goal_anthems_set) -> scripts/hallenton-check.sh
@@ -91,8 +93,8 @@ done <<< "$(migrations_newer_than_baseline "$MIGRATIONS_DIR" "$BASELINE_FILE")"
 #     Torhymne voraus, die hier nicht eingespielt wird) -> scripts/hallenton-check.sh (Kategorie A)
 #   20261126_001_zuschauer_zaehlung_os_browser.sql (Spalten und Hilfsfunktion der Zaehlung, setzt 003 voraus) -> scripts/zuschauer-zaehlung-check.sh
 #   20261127_001_zuschauer_zaehlung_netzstoerung.sql (Zaehler fuer Netzstoerungen, setzt 20261126_001 voraus) -> scripts/zuschauer-zaehlung-check.sh
-#   20261128_001_konto_loeschen.sql (Regeln an Fremdschluesseln auf auth.users, Vorpruefung) -> scripts/konto-loeschen-check.sh
-OWN_HARNESS_LATER=" 20261123_001_hallenton_torhymne.sql 20261124_001_zeitstrafe_endet_bei_gegentor.sql 20261124_002_leibchen_schritt2.sql 20261124_003_zuschauer_zaehlung.sql 20261124_004_zuschauer_zaehlung_ci_leser.sql 20261125_001_hallenton_ausgang_zustaende.sql 20261126_001_zuschauer_zaehlung_os_browser.sql 20261127_001_zuschauer_zaehlung_netzstoerung.sql 20261128_001_konto_loeschen.sql "
+#   20261219_001_konto_loeschen.sql (Regeln an Fremdschluesseln auf auth.users, Vorpruefung) -> scripts/konto-loeschen-check.sh
+OWN_HARNESS_LATER=" 20261123_001_hallenton_torhymne.sql 20261124_001_zeitstrafe_endet_bei_gegentor.sql 20261212_001_golden_goal_fortsetzen.sql 20261213_001_fortsetzen_weichen.sql 20261124_002_leibchen_schritt2.sql 20261124_003_zuschauer_zaehlung.sql 20261124_004_zuschauer_zaehlung_ci_leser.sql 20261125_001_hallenton_ausgang_zustaende.sql 20261126_001_zuschauer_zaehlung_os_browser.sql 20261127_001_zuschauer_zaehlung_netzstoerung.sql 20261219_001_konto_loeschen.sql "
 KEPT=()
 for f in ${AFTER[@]+"${AFTER[@]}"}; do [[ "$OWN_HARNESS_LATER" == *" $(basename "$f") "* ]] || KEPT+=("$f"); done
 AFTER=(${KEPT[@]+"${KEPT[@]}"})

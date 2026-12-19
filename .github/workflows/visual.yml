@@ -51,7 +51,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     container:
-      image: &playwright_container_image mcr.microsoft.com/playwright:v1.63.0-noble
+      image: &playwright_container_image mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe
     env:
       # Abschluss-Review (final-review.md, M9): EINE Quelle für die Image-Version — der
       # Pin-Check-Schritt unten vergleicht sie gegen die installierte @playwright/test-Version.
@@ -73,14 +73,14 @@ jobs:
         run: npm ci
 
       # Kein "Install Playwright browsers"-Schritt: das Container-Image bringt Chromium/Firefox/
-      # WebKit exakt passend zur gepinnten Version v1.63.0-noble bereits mit (offizielles
+      # WebKit exakt passend zur gepinnten Version v1.66.0-noble bereits mit (offizielles
       # Playwright-Docker-Muster) — eine zusätzliche `playwright install` würde nur denselben
       # Stand redundant neu herunterladen. GENAU DESHALB muss die Image-Version zur installierten
       # @playwright/test-Version passen — der nächste Schritt erzwingt das.
 
       # M9 (final-review.md): Dependabot bumpt `@playwright/test` in package.json wöchentlich,
       # rührt das fest verdrahtete Container-Image (`container.image` oben, auch in
-      # `package.json#test:visual`/`test:visual:update` und `docs/TESTUMGEBUNG.md` dokumentiert)
+      # `scripts/visual-in-container.sh`, `ci.yml` und `docs/TESTUMGEBUNG.md` verwendet)
       # dabei NICHT an. Ohne diesen Schritt würde ein Versions-Bump hier lautlos mit
       # abweichenden Browser-Binaries laufen (falsche/keine Regression, nur weil Chromium
       # zwischen installierter Testbibliothek und Container-Image auseinanderläuft) statt sauber
@@ -88,10 +88,10 @@ jobs:
       - name: Pin-Check — Container-Image passt zur installierten @playwright/test-Version
         run: |
           INSTALLED="$(npx playwright --version | awk '{print $2}')"
-          IMAGE_VERSION="$(echo "$PLAYWRIGHT_CONTAINER_IMAGE" | sed -E 's#.*:v([0-9.]+)-.*#\1#')"
+          IMAGE_VERSION="$(echo "$PLAYWRIGHT_CONTAINER_IMAGE" | sed -E 's#.*:v([0-9.]+)-[a-z]+(@.*)?$#\1#')"
           echo "Installiert (@playwright/test): $INSTALLED — Container-Image: $IMAGE_VERSION ($PLAYWRIGHT_CONTAINER_IMAGE)"
           if [ "$INSTALLED" != "$IMAGE_VERSION" ]; then
-            echo "::error::Container-Image ($PLAYWRIGHT_CONTAINER_IMAGE) passt NICHT zur installierten @playwright/test-Version ($INSTALLED). Nach einem Dependabot-Bump von @playwright/test: container.image in .github/workflows/visual.yml UND die Version in package.json (test:visual/test:visual:update) UND docs/TESTUMGEBUNG.md im selben PR anheben (final-review.md, M9)." >&2
+            echo "::error::Container-Image ($PLAYWRIGHT_CONTAINER_IMAGE) passt NICHT zur installierten @playwright/test-Version ($INSTALLED). Nach einem Dependabot-Bump von @playwright/test im selben PR anheben (Tag UND Digest, Digest per docker buildx imagetools inspect auf Image und Tag): .github/workflows/ci.yml (matrix.container), .github/workflows/visual.yml (container.image), scripts/visual-in-container.sh, docs/TESTUMGEBUNG.md, Kommentar in playwright.config.ts. Alle Stellen listet npx tsx scripts/check-playwright-pins.ts mit Datei:Zeile." >&2
             exit 1
           fi
 

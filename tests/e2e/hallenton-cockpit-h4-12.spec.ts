@@ -127,7 +127,7 @@ test.describe('@HT-009 @HT-034 @HT-036 @HT-039 @HT-040 @HT-050 H4-12 Cockpit-Hin
 
   for (const g of GERAETE) {
     for (const thema of ['light', 'dark'] as const) {
-      test(`@HT-009 Cockpit-Dialog ${g.name}, ${thema}: nur Ton an/aus und Lautstärke dieses Geräts, Tasten ≥ 44 px`, async ({ page }, testInfo) => {
+      test(`@HT-009 Cockpit-Dialog ${g.name}, ${thema}: Ton, Lautstärke und Vibration dieses Geräts, Tasten ≥ 44 px`, async ({ page }, testInfo) => {
         await page.setViewportSize({ width: g.width, height: g.height });
         await page.emulateMedia({ colorScheme: thema });
         await page.goto('/tests/e2e/harness/cockpit-hallenton.html?fall=dialog');
@@ -138,7 +138,8 @@ test.describe('@HT-009 @HT-034 @HT-036 @HT-039 @HT-040 @HT-050 H4-12 Cockpit-Hin
         await expect(abschnitt).toContainText('Ton dieses Geräts');
         await expect(page.getByTestId('settings-end-sound-select'), 'keine Tonwahl des Turniers im Dialog').toHaveCount(0);
         await expect(page.getByTestId('cockpit-ton-regler')).toHaveValue('100');
-        for (const id of ['cockpit-ton-schalter', 'cockpit-ton-anhoeren']) {
+        await animationenFertig(page); // erst messen, wenn das Öffnen des Dialogs fertig ist (sonst Bruchteile von Bildpunkten)
+        for (const id of ['cockpit-ton-schalter', 'cockpit-ton-anhoeren', 'cockpit-vibration-schalter']) {
           expect((await rechteck(page, id)).height, id).toBeGreaterThanOrEqual(44);
         }
         expect((await rechteck(page, 'cockpit-ton-regler')).height).toBeGreaterThanOrEqual(44);
@@ -167,6 +168,11 @@ test.describe('@HT-009 @HT-034 @HT-036 @HT-039 @HT-040 @HT-050 H4-12 Cockpit-Hin
         await expect(page.getByTestId('cockpit-ton-regler')).toHaveCount(0);
         expect(JSON.parse(await page.evaluate(() => window.localStorage.getItem('cockpit:ton') ?? 'null'))).toMatchObject({ an: false });
         await page.getByTestId('cockpit-ton-schalter').click();
+        // @W2A-038: die Vibration gilt auch nur auf diesem Gerät; es gibt nur diesen einen Schalter, keinen, der ins Turnier schreibt
+        await expect(page.getByRole('switch', { name: /Vibration/ })).toHaveCount(1);
+        await page.getByTestId('cockpit-vibration-schalter').click();
+        expect(JSON.parse(await page.evaluate(() => window.localStorage.getItem('cockpit:ton') ?? 'null'))).toMatchObject({ an: true, vibration: false });
+        await page.getByTestId('cockpit-vibration-schalter').click();
       });
 
       test(`@HT-009 Admin „Match Cockpit“ ${g.name}, ${thema}: Tonwahl bleibt, Ein/Aus und Lautstärke sind weg`, async ({ page }, testInfo) => {

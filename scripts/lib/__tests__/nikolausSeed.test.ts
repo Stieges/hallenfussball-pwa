@@ -12,6 +12,7 @@ import {
   nikolausTeamId,
   E2E_NIKOLAUS_CUPS,
 } from '../../../tests/e2e/cloud/testData';
+import { helperJoinCupDate } from '../../../tests/e2e/cloud/helperCupDate';
 import { buildNikolausTournament } from '../nikolausSeed';
 
 const tournament = buildNikolausTournament(new TournamentCreationService({} as unknown as ITournamentRepository));
@@ -22,9 +23,9 @@ const gast = (index: number): string => nameOf(matchSideTeamId(spiele[index], 'B
 const hostIds = E2E_NIKOLAUS_HOST_TEAM_NAMES.map(nikolausTeamId);
 
 describe('Nikolaus-Turnier TEST (Testdaten-Vorlage)', () => {
-  it('Kopf: Sa 28.11.2026, 16:30, Bergader Arena, Veranstalter TSV Waging, eine Gruppe, ein Feld, 9 + 1 Minuten', () => {
+  it('Kopf: Turniertag morgen (Ortszeit), 16:30, Bergader Arena, Veranstalter TSV Waging, eine Gruppe, ein Feld, 9 + 1 Minuten', () => {
     expect(tournament.title).toBe('Nikolaus-Turnier TEST');
-    expect(tournament.date).toBe('2026-11-28');
+    expect(tournament.date).toBe(helperJoinCupDate(Date.now()));
     expect(tournament.startTime).toBe('16:30');
     expect(tournament.location.name).toBe('Bergader Arena');
     expect(tournament.organizer).toBe('TSV Waging');

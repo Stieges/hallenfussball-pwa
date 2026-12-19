@@ -1,6 +1,6 @@
 /**
  * G1b, Finalrunde (offline, Gast): Speichern nur über „Ergebnis speichern“ (@FU-101, Fassung 2026-11-01), laufendes Spiel mit
- * leeren Feldern und „Spiel beenden und Ergebnis eintragen“ (@FU-112). Befund #7: Tippen von „2“ beendete das laufende
+ * leeren Feldern und „Beenden“ (@FU-112, @FU-145). Befund #7: Tippen von „2“ beendete das laufende
  * Halbfinale sofort mit 2:0. Tabelle (Desktop): `match-score-…`, Karte (Handy, bis 768 px): `final-score-…`.
  * Vitest: src/components/schedule/__tests__/FU-101-schnelleingabe-zweistellig.test.tsx, FinalStageSchedule.sk.test.tsx.
  * Die Rückfrage mit „Abbrechen“ und die Rolle Helfer (@FU-113) laufen nur mit Konto und Server (Cloud-Spec, CI).
@@ -75,8 +75,8 @@ test.describe('@FU-101 @FU-112 Finalrunde: Speichern nur über „Ergebnis speic
     await expect(feld(page, HF2, 'away')).toHaveValue('');
   });
 
-  test('@FU-112 Das laufende Halbfinale bietet „Spiel beenden und Ergebnis eintragen“ erst mit beiden Feldern an', async ({ page }) => {
-    await expect(speichern(page, HF2)).toHaveText('Spiel beenden und Ergebnis eintragen');
+  test('@FU-112 Das laufende Halbfinale bietet „Beenden“ erst mit beiden Feldern an', async ({ page }) => {
+    await expect(speichern(page, HF2)).toHaveText('Beenden');
     await expect(speichern(page, HF2)).toBeDisabled();
     await feld(page, HF2, 'home').fill('3');
     await expect(speichern(page, HF2)).toBeDisabled();

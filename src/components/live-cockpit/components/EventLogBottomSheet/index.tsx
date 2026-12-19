@@ -16,12 +16,15 @@ import { useTranslation } from 'react-i18next';
 import { cssVars } from '../../../../design-tokens';
 import { BottomSheet } from '../../../ui/BottomSheet';
 import type { RuntimeMatchEvent } from '../../../../types/tournament';
+import type { MinutenRegeln } from '../../../../core/match/spielminute';
 import { mergeProtocol, type DiscardedProtocolEntry } from '../protocolEntries';
 import { ProtocolRow } from '../ProtocolRow';
 import { describeGoal } from '../goalDescription';
 import { cardKindOf } from '../../../../utils/cardKind';
 import { useResultEntryEvents } from '../../../../features/match-engine/useResultEntryEvents';
 import { ResultEntryProtocolRows } from '../ResultEntryProtocolRow';
+import { ShootoutProtocolRows } from '../ShootoutProtocolRows';
+import type { ShootoutKickEntry } from '../../../../core/models/LiveMatch';
 
 interface EventLogBottomSheetProps {
   isOpen: boolean;
@@ -29,6 +32,8 @@ interface EventLogBottomSheetProps {
   events: RuntimeMatchEvent[];
   /** C3b-1 (G6): zurückgenommene Einträge, nur zur Anzeige (durchgestrichen, ohne Bearbeiten). */
   retractedEvents?: RuntimeMatchEvent[];
+  /** @SL-280: Schüsse des Strafstoßschießens, unter der Zeile „Strafstoßschießen“ nach den Einträgen der Spielzeit. */
+  shootoutKicks?: ShootoutKickEntry[];
   /** B-50 (@FU-095, B6.3): verworfene Klärungseinträge (nur Turnierleitung). */
   discardedEntries?: DiscardedProtocolEntry[];
   homeTeamName: string;
@@ -41,6 +46,8 @@ interface EventLogBottomSheetProps {
   onEventEdit?: (event: RuntimeMatchEvent) => void;
   /** UR (@FU-080): Spiel-ID für die Protokoll-Zeilen der Direkteinträge. Ohne ID keine solche Zeile. */
   matchId?: string;
+  /** Abschnitte und reguläre Spielzeit: Spielminute am Abschnittsende; Verlängerung zeigt bis PR-25 mm:ss. */
+  minutenRegeln?: MinutenRegeln;
 }
 
 // ---------------------------------------------------------------------------
@@ -56,6 +63,7 @@ export function EventLogBottomSheet({
   onClose,
   events,
   retractedEvents,
+  shootoutKicks = [],
   discardedEntries,
   homeTeamName,
   awayTeamName,
@@ -63,6 +71,7 @@ export function EventLogBottomSheet({
   awayTeamId,
   onEventEdit,
   matchId,
+  minutenRegeln,
 }: EventLogBottomSheetProps) {
   const { t } = useTranslation('cockpit');
   const resultEntries = useResultEntryEvents(matchId);
@@ -150,7 +159,7 @@ export function EventLogBottomSheet({
       title={t('eventLog.title')}
       testId="event-log-sheet"
     >
-      {sortedEvents.length === 0 && resultEntries.ids.length === 0 ? (
+      {sortedEvents.length === 0 && resultEntries.ids.length === 0 && shootoutKicks.length === 0 ? (
         <div style={emptyStyle}>
           {t('eventLog.empty')}
         </div>
@@ -167,8 +176,10 @@ export function EventLogBottomSheet({
               variant="sheet"
               editable={isEditable(entry.event)}
               onEventEdit={onEventEdit}
+              minutenRegeln={minutenRegeln}
             />
           ))}
+          <ShootoutProtocolRows kicks={shootoutKicks} homeTeamId={homeTeamId} homeTeamName={homeTeamName} awayTeamName={awayTeamName} variant="sheet" />
         </div>
       )}
     </BottomSheet>

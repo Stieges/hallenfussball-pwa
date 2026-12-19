@@ -198,6 +198,7 @@ export const MatchCard: React.FC<MatchCardProps> = ({
         badge={badge}
         viewStatus={viewStatus}
         matchId={matchId}
+        decisionAtScore={kasten !== undefined}
       />
 
       {/* Body: Teams, Tore je Zeile + Events Indicator */}
@@ -212,6 +213,7 @@ export const MatchCard: React.FC<MatchCardProps> = ({
           disabled={disabled}
           zeitstrafen={clock?.zeitstrafen}
           kasten={kasten}
+          ende={kasten !== undefined && status === 'finished' ? { cup: false } : undefined}
         />
 
         {/* Chevron indicator for matches with events (shows expandability) */}

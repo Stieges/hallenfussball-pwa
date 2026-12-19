@@ -44,7 +44,8 @@ jobs:
 
       - name: Setup Supabase CLI
         # Version fest gepinnt in der Action (nicht "latest": dort einmal am GitHub-Rate-Limit
-        # gescheitert). Cache, dann GitHub-Release, sonst npm (Release-Download 504 am 08.11.).
+        # gescheitert). Cache, dann setup-cli (npm, sonst Release), sonst npm-Ausweichweg
+        # (Release-Download 504 am 08.11.).
         uses: ./.github/actions/setup-supabase-cli
 
       - name: Generate fresh types from live schema
@@ -106,7 +107,8 @@ jobs:
 
       - name: Setup Supabase CLI
         # Version fest gepinnt in der Action (nicht "latest": dort einmal am GitHub-Rate-Limit
-        # gescheitert). Cache, dann GitHub-Release, sonst npm (Release-Download 504 am 08.11.).
+        # gescheitert). Cache, dann setup-cli (npm, sonst Release), sonst npm-Ausweichweg
+        # (Release-Download 504 am 08.11.).
         uses: ./.github/actions/setup-supabase-cli
 
       - name: Link Supabase project

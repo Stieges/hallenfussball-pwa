@@ -1,0 +1,27 @@
+{
+  "hinweis": "Ausnahmen und Baseline der Paketprüfung scripts/check-css-bundle.mjs (@GS-010, Plan E-9). Änderung nur mit Review: die Ausnahmeliste wächst nie ohne Review, die Baseline steigt nie.",
+  "ausnahmen": [
+    {
+      "datei": "src/components/ui/molecules/ScoreboardDesktop.module.css",
+      "merkmal": "text-wrap",
+      "wert": "text-wrap:balance",
+      "anzahl": 1,
+      "grund": "Regel .name: Chrome 109 überspringt die Eigenschaft folgenlos, es gibt nur einen weniger schönen Zeilenumbruch, nichts bricht (Review 3, M1, Record @GS-010)"
+    },
+    {
+      "datei": "Tailwind-Ausgabe (@layer properties)",
+      "merkmal": "relative-farbsyntax",
+      "wert": "not(color:rgb(fromredrgb))",
+      "anzahl": 1,
+      "grund": "Tailwind 4 liefert einmal je Stilpaket den Rückfall @layer properties mit der Merkmalsabfrage @supports (… (not (color:rgb(from red r g b)))). Das ist nur eine Abfrage, ob der Browser die Syntax kann, und setzt Anfangswerte eigener --tw- Variablen; ein Einsatz relativer Farben ist es nicht. Chrome 109 kennt sie nicht, die Abfrage greift dort und der Rückfall gilt."
+    }
+  ],
+  "baseline": {
+    "design-tokens": {
+      "color-mix": 1
+    },
+    "monitor-display": {
+      "color-mix": 10
+    }
+  }
+}

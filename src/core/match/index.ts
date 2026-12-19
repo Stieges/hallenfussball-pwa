@@ -21,6 +21,10 @@ export {
   type PenaltyGoal, type PenaltyStatus,
 } from './penalties';
 export { redCardSuspensions, type SperrHinweis, type SuspensionMatchRef } from './suspensions';
+export {
+  inVerlaengerung, minutenRegeln, regulaereSpielminute, regulaereSpielminuteKurz, spielminute,
+  type MinutenEreignis, type MinutenRegeln, type Spielminute, type SpielminuteEingabe, type SpielminutePhase,
+} from './spielminute';
 export { shootoutWinner } from './handlers/shootout';
 export { continueBlockReason, type ContinueBlockReason } from './handlers/reopen';
 export { transitions, findTransition, isActorAllowed, type TransitionRow } from './transitions';

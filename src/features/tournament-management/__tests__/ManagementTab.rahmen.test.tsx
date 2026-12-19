@@ -326,11 +326,11 @@ describe('@FU-132 Im Cockpit-Vollbild erreicht die Turnierleitung die Klärungsl
     const user = userEvent.setup();
     zeige('/tournament/tournament-1/live?f=2');
     const kopf = await screen.findByTestId('cockpit-slim-header');
-    const zaehler = within(kopf).getByTestId('klaerungsliste-knopf-cockpit');
-    expect(zaehler).toHaveTextContent(/^2$/);
+    const zaehler = within(kopf).getByTestId('offene-punkte-knopf-cockpit');
+    expect(within(zaehler).getByTestId('offene-punkte-zaehler')).toHaveTextContent('2');
     expect(zaehler.style.animation).toBe('');
     await user.click(zaehler);
-    await waitFor(() => expect(sonde()).toHaveAttribute('data-suche', expect.stringContaining('klaerung=1')));
+    await waitFor(() => expect(sonde()).toHaveAttribute('data-suche', expect.stringContaining('offen=1')));
     expect(screen.getByTestId('cockpit-stub')).toHaveAttribute('data-match-id', SPIEL_12);
     expect(sonde()).toHaveAttribute('data-rahmen', 'true');
   });
@@ -340,14 +340,14 @@ describe('@FU-132 Im Cockpit-Vollbild erreicht die Turnierleitung die Klärungsl
     offeneFaelle.current = [];
     zeige('/tournament/tournament-1/live');
     const kopf = await screen.findByTestId('cockpit-slim-header');
-    expect(within(kopf).queryByTestId('klaerungsliste-knopf-cockpit')).toBeNull();
+    expect(within(kopf).queryByTestId('offene-punkte-knopf-cockpit')).toBeNull();
   });
 
   it('Gegenbeispiel: Tom als Helfer sieht im Cockpit keinen Zähler', async () => {
     currentRole = 'collaborator';
     zeige('/tournament/tournament-1/live');
     const kopf = await screen.findByTestId('cockpit-slim-header');
-    expect(within(kopf).queryByTestId('klaerungsliste-knopf-cockpit')).toBeNull();
+    expect(within(kopf).queryByTestId('offene-punkte-knopf-cockpit')).toBeNull();
   });
 });
 

@@ -6,6 +6,8 @@
  * Folgespiele (`resolveBracketAfterPlayoffMatch`) und in die Platzierung (`calculateFinalsPlacement`) -- alle drei
  * müssen dieselbe Seite nennen. Dieselbe Datei prüft in A-14c den SQL-Zwilling; deshalb nur Spalten der Tabelle.
  * Die erwartete Seite steht in der Fixture (aus dem Gherkin), sie wird nicht aus dem Code abgelesen.
+ * B2 (hf-xos.2): scripts/ko-weiterrueck-check.sh (Kategorie G) läuft jede Zeile über match_engine.knockout_winner_side;
+ * SQL, TS und `expect.winner` müssen übereinstimmen. Wo TS abweicht, ist SQL nach @TM-061 maßgeblich (siehe TS_ABWEICHUNG).
  */
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import fixtureJson from '../__fixtures__/knockout-winner.json';
@@ -34,6 +36,7 @@ interface Fixture {
 }
 
 const fx = fixtureJson as unknown as Fixture;
+const fxNames = (prefixes: string[]): string[] => fx.rows.filter((r) => prefixes.some((p) => r.name.startsWith(p))).map((r) => r.name);
 const [NORD, BERG] = [fx.teams.A, fx.teams.B];
 const SUED = '00000000-0000-4000-8000-000000000003';
 const OST = '00000000-0000-4000-8000-000000000004';
@@ -54,6 +57,16 @@ const NULL_COLUMNS: Omit<MatchRow, 'id' | 'round' | 'field' | 'tournament_id'> =
 };
 /** `forfeit_absent` kommt mit `20261110_005` (A-25b); die Fixture führt die Spalte schon, der Mapper ignoriert sie bis A-25c. */
 const KNOWN_COLUMNS = new Set<string>([...Object.keys(NULL_COLUMNS), 'id', 'round', 'field', 'tournament_id', 'forfeit_absent']);
+
+/**
+ * Bekannte Abweichung TS ↔ SQL (Befund C-NICHTANTRITT-OHNE-VORSPRUNG-TS): Tritt ein Team nicht an und steht die Wertung 0:0
+ * (kein Torvorsprung), nennt `getMatchWinner` keinen Sieger; der Server (`match_engine.match_winner`) und @TM-061 („tritt im
+ * K.-o. ein Team nicht an, rückt der Gegner weiter“, Entscheidung 5A: immer) nennen den Gegner. SQL ist maßgeblich, die Zeilen
+ * stehen hier als `it.fails`. Der Server lehnt diese Wertung ohnehin ab (ein einseitiger Nichtantritt verlangt, dass das
+ * anwesende Team führt), die Lage ist also nur als Zeile erreichbar.
+ */
+const TS_ABWEICHUNG = new Set(fxNames(['Nichtantritt Heimseite (A fehlt) ohne Torvorsprung', 'Nichtantritt Gastseite (B fehlt) ohne Torvorsprung']));
+const abweichend = (r: FixtureRow): boolean => TS_ABWEICHUNG.has(r.name);
 
 const toMatch = (columns: Record<string, unknown>): Match =>
   mapMatchFromSupabase({ ...NULL_COLUMNS, tournament_id: 't', ...columns } as unknown as MatchRow, TOURNAMENT_DATE);
@@ -91,18 +104,27 @@ describe('A-14b Fixture knockout-winner.json: Form (keine Felder nur für TS, al
     expect(has((r) => r.match_status === 'running')).toBe(true);
     expect(has((r) => r.match_status === 'paused')).toBe(true);
     expect(has((r) => r.match_status === 'finished' && r.score_a === r.score_b && r.decided_by === null)).toBe(true);
+    // B2: Nichtantritt ohne Torvorsprung (beide Seiten), nicht ausgetragen, beendet mit leerer Seite (A und B)
+    for (const absent of ['A', 'B']) {
+      expect(has((r) => r.decided_by === 'forfeit' && r.forfeit_absent === absent && r.score_a === 0 && r.score_b === 0)).toBe(true);
+    }
+    expect(has((r) => r.match_status === 'skipped')).toBe(true);
+    expect(has((r) => r.match_status === 'finished' && r.team_b_id === null)).toBe(true);
+    expect(has((r) => r.match_status === 'finished' && r.team_a_id === null)).toBe(true);
     expect(new Set(fx.rows.map((r) => r.expect.winner))).toEqual(new Set<Side | null>(['A', 'B', null]));
   });
 });
 
 describe('@ET-002 @TM-017:teil @TM-051:teil @TM-052:teil @TM-061:teil @TM-067:teil getMatchWinner über den Mapper', () => {
-  it.each(fx.rows)('Sieger-Regel: $name', ({ row, expect: expected }) => {
+  const winnerCase = ({ row, expect: expected }: FixtureRow): void => {
     const result = getMatchWinner(toMatch(row));
     expect(result?.winner ?? null).toBe(teamIdOf(expected.winner));
     if (expected.winner !== null) {
       expect(result?.loser).toBe(otherIdOf(expected.winner));
     }
-  });
+  };
+  it.each(fx.rows.filter((r) => !abweichend(r)))('Sieger-Regel: $name', winnerCase);
+  it.fails.each(fx.rows.filter(abweichend))('Sieger-Regel [C-NICHTANTRITT-OHNE-VORSPRUNG-TS, SQL maßgeblich]: $name', winnerCase);
 
   it('@TM-017:teil Gegenbeispiel: laufendes Halbfinale beim Stand 2:1 hat keinen Sieger', () => {
     expect(getMatchWinner(toMatch(rowNamed('läuft beim Stand 2:1').row))).toBeNull();
@@ -132,7 +154,7 @@ describe('@TM-017:teil @TM-052:teil @TM-061:teil Besetzung der Folgespiele folgt
     return { hf, finale, platz3, tournament: createMockTournament({ teams, matches: [hf, finale, platz3], groupSystem: 'groupsAndFinals' }) };
   };
 
-  it.each(fx.rows)('Finale zeigt den Sieger, Platz 3 den Verlierer, sonst bleibt es offen: $name', ({ row, expect: expected }) => {
+  const folgespielCase = ({ row, expect: expected }: FixtureRow): void => {
     const { tournament } = finalrunde(row);
     const resolution = resolveBracketAfterPlayoffMatch(tournament);
     const finale = tournament.matches.find((m) => m.id === FINALE);
@@ -146,11 +168,14 @@ describe('@TM-017:teil @TM-052:teil @TM-061:teil Besetzung der Folgespiele folgt
       expect(slotTeam(finale?.slotA)).toBe(teamIdOf(expected.winner));
       expect(slotTeam(platz3?.slotA)).toBe(otherIdOf(expected.winner));
     }
-  });
+  };
+  it.each(fx.rows.filter((r) => !abweichend(r)))('Finale zeigt den Sieger, Platz 3 den Verlierer, sonst bleibt es offen: $name', folgespielCase);
+  it.fails.each(fx.rows.filter(abweichend))(
+    'Finale zeigt den Sieger, Platz 3 den Verlierer [C-NICHTANTRITT-OHNE-VORSPRUNG-TS, SQL maßgeblich]: $name', folgespielCase);
 });
 
 describe('@ET-002 @TM-052:teil Platzierung nutzt dieselbe Sieger-Regel', () => {
-  it.each(fx.rows)('Finale auf Platz 1 und 2 nur mit Sieger: $name', ({ row, expect: expected }) => {
+  const platzCase = ({ row, expect: expected }: FixtureRow): void => {
     const finale = toMatch({ ...row, final_type: 'final', phase: 'final' });
     const result = calculateFinalsPlacement(teams, [finale], []);
     const top = result.placements.filter((p) => p.rank <= 2).map((p) => [p.rank, p.team.id]);
@@ -159,7 +184,9 @@ describe('@ET-002 @TM-052:teil Platzierung nutzt dieselbe Sieger-Regel', () => {
     } else {
       expect(top).toEqual([[1, teamIdOf(expected.winner)], [2, otherIdOf(expected.winner)]]);
     }
-  });
+  };
+  it.each(fx.rows.filter((r) => !abweichend(r)))('Finale auf Platz 1 und 2 nur mit Sieger: $name', platzCase);
+  it.fails.each(fx.rows.filter(abweichend))('Finale auf Platz 1 und 2 nur mit Sieger [C-NICHTANTRITT-OHNE-VORSPRUNG-TS, SQL maßgeblich]: $name', platzCase);
 });
 
 // Befund C-DECIDEDBY-SHOOTOUT (keine Kennung im Titel, die Befund-Liste kennt ihn noch nicht als Testverweis).

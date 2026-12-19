@@ -108,7 +108,8 @@ export default defineConfig({
           // Haertetest der visuellen Messung braucht Chromium und baut die App: eigener Lauf
           // `npm run test:visual-metrics` im E2E-Job (Review B-17), nicht im Unit-Job. Die Saat-Pruefung
           // (scripts/visual-metrics/saat/__tests__) braucht keinen Browser und laeuft im Unit-Job (SM, @TA-011).
-          exclude: [...DOM_ONLY_TS_TESTS, 'scripts/visual-metrics/*.test.ts'],
+          // Gegenbeispiel-Test des Stil-Vergleichs (@GS-002) braucht ebenfalls Chromium: eigener Lauf `npm run test:stilvergleich`.
+          exclude: [...DOM_ONLY_TS_TESTS, 'scripts/visual-metrics/*.test.ts', 'scripts/tailwind/browser/*.test.ts'],
         },
       },
       {

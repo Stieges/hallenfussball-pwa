@@ -16,7 +16,8 @@ vi.mock('../../../../auth/hooks/useCan', () => ({ useCan: () => true }));
 vi.mock('../../../../../hooks/useTournamentStartState', () => ({ useTournamentStartState: () => ({ state: 'unknown' }) }));
 vi.mock('../../../../../hooks', () => ({ useTournaments: () => ({ saveTournament: vi.fn() }) }));
 vi.mock('../../../../../hooks/useRepository', () => ({ useRepository: () => ({ get: () => Promise.resolve(null) }) }));
-vi.mock('react-router-dom', () => ({ useNavigate: () => navigate }));
+// `useInRouterContext: false`: ohne Router steht der Rückweg „Zurück zur Liste“ nicht da; diese Tests prüfen ihn nicht (Weiche in ZurueckZurListe).
+vi.mock('react-router-dom', () => ({ useNavigate: () => navigate, useInRouterContext: () => false }));
 vi.mock('../../../../tournament-management/FieldManagement', () => ({ FieldManagement: () => null }));
 
 import { SettingsCategory } from '../index';

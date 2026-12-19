@@ -104,10 +104,10 @@ describe('Hülle – abgepfiffen (@SL-045, @HE-043, @SL-162)', () => {
     expect(screen.queryByTestId('bar-finished')).toBeNull();
   });
 
-  it('@SL-162 „Weiter“ ruft das Laden des nächsten Spiels genau einmal, mit dem Feld des Spiels', async () => {
+  it('@SL-162 „Nächstes Spiel“ ruft das Laden des nächsten Spiels genau einmal, mit dem Feld des Spiels', async () => {
     const props = makeProps(abgepfiffen());
     render(<LiveCockpit {...props} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Weiter' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Nächstes Spiel' }));
     expect(props.onLoadNextMatch).toHaveBeenCalledTimes(1);
     expect(props.onLoadNextMatch).toHaveBeenCalledWith('field-1');
   });

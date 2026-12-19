@@ -36,6 +36,8 @@ export interface CockpitCommandsArgs {
   settings: MatchCockpitSettings;
   /** Cockpit-Ton dieses Geräts an (`useCockpitTon`, @HT-009): ersetzt das turnierweite `soundEnabled`. */
   tonAn: boolean;
+  /** Vibration beim Abpfiff: Turnier-Vorbelegung UND Gerät (@W2A-038). */
+  vibrationAn: boolean;
   sound: Pick<ReturnType<typeof useMatchSound>, 'play' | 'activate' | 'isActivated'>;
   flows: UseEntryFlowsReturn;
   sides: UseSideOrderReturn;
@@ -60,7 +62,7 @@ export interface CockpitCommands {
   onSidebarEventEdit?: LegacyPlayAreaProps['sidebar']['onEventEdit'];
 }
 
-export function useCockpitCommands({ props, settings, tonAn, sound, flows, sides, melde, engineView, view }: CockpitCommandsArgs): CockpitCommands {
+export function useCockpitCommands({ props, settings, tonAn, vibrationAn, sound, flows, sides, melde, engineView, view }: CockpitCommandsArgs): CockpitCommands {
   const { t } = useTranslation('cockpit');
   const { currentMatch: match, onStart, onPause, onResume, onFinish, onGoal, onAdjustTime, onUpdateSettings } = props;
   const readOnly = !props.kannSteuern;
@@ -117,11 +119,11 @@ export function useCockpitCommands({ props, settings, tonAn, sound, flows, sides
 
   // Uhr: Abschnittsende und Abpfiff von selbst, Wiederanpfiff sowie Ton und Vibration (einzige Quelle) in `useCockpitClock`.
   const cockpitClock = useCockpitClock({
-    tournamentId: props.tournamentId, match, readOnly, settings: { soundEnabled: tonAn, hapticEnabled: settings.hapticEnabled }, engineView, melde,
+    tournamentId: props.tournamentId, match, readOnly, settings: { soundEnabled: tonAn, hapticEnabled: vibrationAn }, engineView, melde,
     playSound: useCallback(() => { void sound.play(); }, [sound]),
   });
   // LT-6 „Spiel fortsetzen“ (@SL-074, @SL-075): nur während der Endstand steht (nicht nach „Weiter“), mit Steuer, wenn die Engine es zulässt
-  const fortsetzen = useFortsetzen({ engineView, kannSteuern: !readOnly, endstandSteht: props.endstandSteht ?? false, reopen: cockpitClock.fortsetzen, melde, meldung: t('meldung.fortgesetzt') });
+  const fortsetzen = useFortsetzen({ matchId: match?.id ?? '', engineView, kannSteuern: !readOnly, endstandSteht: props.endstandSteht ?? false, folgespielAmFeld: props.folgespielAmFeld ?? false, reopen: cockpitClock.fortsetzen, melde, meldung: t('meldung.fortgesetztNachAbpfiff') });
   const clock = useClockControls({
     match, abschnittspause: cockpitClock.abschnittspause,
     // Der Tipp auf Anpfiff/Pause/Weiter gibt den Ton frei (Browser-Geste); ein schwebender Hinweis entfällt.
@@ -233,6 +235,7 @@ export function useCockpitCommands({ props, settings, tonAn, sound, flows, sides
       showTimeAdjust, showEventLog, showSettings, showMore, zeit: zeitGrenzen, finishFrage,
       fortsetzen: fortsetzen.offen ? fortsetzen.grenzen : null,
       // Task R2 Fixrunde 2 (H1): unter readOnly gar nicht, und nur mit beiden Strafstoß-Handlern.
+      showTiebreakerBanner: !props.onChooseTiebreak,
       showPenaltyShootout: tiebreak.showPenaltyDialog && !readOnly && !!props.onRecordPenaltyResult && !!props.onAbortPenaltyShootout,
     },
     overlayHandlers,
@@ -249,6 +252,7 @@ export function useCockpitCommands({ props, settings, tonAn, sound, flows, sides
       onEventLog: () => setShowEventLog(true),
       onMore: () => setShowMore(true),
       canUndo: editing.canUndo,
+      undoPending: editing.undoPending,
       undoLabel: editing.undoLabel,
       undoHint: editing.undoHint,
     },

@@ -145,6 +145,17 @@ describe('A-08f3a Feldweg: Spielstand aus der Cloud beim Eigentümer (@FU-087, @
     expect(second?.matches.find((m) => m.id === 'm1')).toMatchObject({ scoreA: 1, scoreB: 0, matchStatus: 'running' });
   });
 
+  it('[App] @SL-263 Regel D: der Anpfiff laut Server (actualStart) kommt über den Feldweg in die lokale Kopie (Realtime liest die Spiele neu), ohne Version und updatedAt zu berühren', async () => {
+    const { repo: r } = setup({ tournament: cloudV7({ scoreA: 1, scoreB: 0, matchStatus: 'running', actualStart: '2026-10-15T10:00:00.000Z' }), revisions: revisions(3) });
+
+    await r.get('T');
+    await flush();
+
+    expect(storedMatch('m1').actualStart).toBe('2026-10-15T10:00:00.000Z');
+    expect(stored().version).toBe(7);
+    expect(stored().updatedAt).toBe(UPDATED_AT);
+  });
+
   // A-08f3e4 Regel S Stufe 2 (Plan v4 § 2.2): umgeschrieben nach Baustein Regel 3 -- vorher pinnte (i) Stufe 1
   // („Revision 1 bleibt lokal“). Altbestand ohne Ereignisse zählt nicht (Kurswechsel 01.10.), die Cloud führt auch Revision 1.
   it('@FU-023 Stufe 2: Altpfad-Ergebnis m2 2:1 und übersprungenes m3 ohne Einträge (Revision 1) folgen der Cloud', async () => {

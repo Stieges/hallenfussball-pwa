@@ -3,7 +3,7 @@
  * nie ein Spielstand (die Cloud übernimmt Seiten nur aus den Slots, A-02/A-03). Die Resolver besetzen nur offene
  * Seiten und sind damit wiederholbar (ein zweiter Lauf liefert nichts).
  */
-import type { Tournament } from '../types/tournament';
+import type { Match, Tournament } from '../types/tournament';
 import type { MatchUpdate } from '../core/models/types';
 import { applyEngineOverlay, engineOverlayFields, type MatchEngineView } from '../core/match/client';
 import { resolveBracketAfterPlayoffMatch } from '../core/generators';
@@ -25,6 +25,7 @@ export function withEngineResult(tournament: Tournament, entry: ValidMatchEntry,
  */
 export function slotUpdatesAfterResult(tournament: Tournament): MatchUpdate[] {
   const working: Tournament = { ...tournament };
+  const before = new Map(tournament.matches.map((match) => [match.id, match]));
   const ids = new Set<string>();
   const bracket = resolveBracketAfterPlayoffMatch(working);
   if (bracket?.wasResolved) {
@@ -32,8 +33,26 @@ export function slotUpdatesAfterResult(tournament: Tournament): MatchUpdate[] {
   }
   return [...ids].flatMap((id) => {
     const resolved = working.matches.find((m) => m.id === id);
-    return resolved ? [{ id, slotA: resolved.slotA, slotB: resolved.slotB }] : [];
+    const old = before.get(id);
+    if (!resolved) {
+      return [];
+    }
+    // C-KO-RUECKFALL-SCHREIBT-GELEERTE-SEITE (@TM-155): nur die in diesem Lauf neu aufgelösten Seiten senden. Eine
+    // unveränderte Seite kann der Server inzwischen geleert haben (Korrektur ohne Sieger); sie zurückzuschreiben hieße,
+    // ein veraltetes Team wieder einzusetzen. Fehlt der Schlüssel, bleibt die Seite beim Schreiben unberührt.
+    const update: MatchUpdate = { id };
+    if (!old || !sameSlot(old.slotA, resolved.slotA)) {
+      update.slotA = resolved.slotA;
+    }
+    if (!old || !sameSlot(old.slotB, resolved.slotB)) {
+      update.slotB = resolved.slotB;
+    }
+    return update.slotA || update.slotB ? [update] : [];
   });
+}
+
+function sameSlot(a: Match['slotA'], b: Match['slotA']): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
 }
 
 /** Übernimmt Slot-Updates in ein Turnier (lokaler Stand nach dem Speichern). */
@@ -43,7 +62,10 @@ export function applySlotUpdates(tournament: Tournament, updates: readonly Match
     ...tournament,
     matches: tournament.matches.map((match) => {
       const update = byId.get(match.id);
-      return update?.slotA && update.slotB ? { ...match, slotA: update.slotA, slotB: update.slotB } : match;
+      if (!update || (!update.slotA && !update.slotB)) {
+        return match;
+      }
+      return { ...match, slotA: update.slotA ?? match.slotA, slotB: update.slotB ?? match.slotB };
     }),
   };
 }

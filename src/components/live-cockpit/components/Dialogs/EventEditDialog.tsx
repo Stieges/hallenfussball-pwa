@@ -15,7 +15,8 @@
 
 import { useState, useEffect, useCallback, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { cssVars, dialogWidths } from '../../../../design-tokens';
+import { MatchIcons } from '../../../ui/IconsMatch';
+import { cssVars, dialogWidths, iconSizeValues } from '../../../../design-tokens';
 import { DialogSurface } from '../../../ui/molecules/DialogSurface';
 import { cardKindOf } from '../../../../utils/cardKind';
 import { FOUL_SYMBOL } from '../../../../utils/eventSymbols';
@@ -70,15 +71,17 @@ export function EventEditDialog({
   const [playerNumber, setPlayerNumber] = useState<string>('');
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
-  // Reset state when dialog opens or event changes
+  // @SL-244: Zurücksetzen nur beim Öffnen, bei einem anderen Ereignis oder wenn sich die GESPEICHERTE Nummer ändert
+  // (z. B. von einem anderen Gerät). Ein neues, inhaltsgleiches `event`-Objekt (jede Neuberechnung des Spiels) lässt die
+  // angefangene Eingabe stehen. Beide Formate (direkt und payload) werden unterstützt.
+  const eventId = event?.id;
+  const savedNumber = event ? (event.playerNumber ?? event.payload?.playerNumber)?.toString() ?? '' : null;
   useEffect(() => {
-    if (isOpen && event) {
-      // Support both direct and payload property formats
-      const existingNumber = event.playerNumber ?? event.payload?.playerNumber;
-      setPlayerNumber(existingNumber?.toString() ?? '');
+    if (isOpen && savedNumber !== null) {
+      setPlayerNumber(savedNumber);
       setShowDeleteConfirm(false);
     }
-  }, [isOpen, event]);
+  }, [isOpen, eventId, savedNumber]);
 
   // Helper to get teamId from either format
   const getEventTeamId = (e: EditableMatchEvent): string | undefined => {
@@ -101,7 +104,7 @@ export function EventEditDialog({
   // F3b2 (Ruling PC30, Fixrunde Aufgabe 9): Gelb-Rot (RED_CARD + payload.cardType) NUR ueber cardKindOf.
   const getEventIcon = (e: EditableMatchEvent): ReactNode => {
     switch (e.type) {
-      case 'GOAL': return '⚽';
+      case 'GOAL': return <MatchIcons.Ball size={iconSizeValues.lg} />;
       case 'YELLOW_CARD': return <KartenSymbol art="YELLOW" />;
       case 'RED_CARD': return <KartenSymbol art={cardKindOf(e) === 'YELLOW_RED' ? 'YELLOW_RED' : 'RED'} />;
       case 'TIME_PENALTY': return '⏱️';
