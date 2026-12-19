@@ -70,6 +70,19 @@ let pendingRemoval: PendingRemoval | null = null;
 // Das popstate gehört diesem Dialog; ein Dialog, der inzwischen aufging, darf es nicht für die
 // Zurück-Taste halten.
 let backInFlight: string | null = null;
+let backInFlightTimer: ReturnType<typeof setTimeout> | null = null;
+let backInFlightDetach: (() => void) | null = null;
+// Absicherung, falls das popstate nie kommt. Kürzer als ein langsames Gerät braucht, brächte den Ursprungsfehler zurück.
+const BACK_IN_FLIGHT_TIMEOUT_MS = 1000;
+
+function clearBackInFlight(): void {
+  if (backInFlightTimer !== null) {
+    clearTimeout(backInFlightTimer);
+  }
+  backInFlight = null;
+  backInFlightTimer = null;
+  backInFlightDetach = null;
+}
 
 // B-43b1: inert per Referenzzählung. Mehrere (verschachtelte) Dialoge sperren dasselbe
 // Element; es wird erst freigegeben, wenn der letzte Dialog, der es sperrt, schließt.
@@ -155,13 +168,14 @@ export function useFocusTrap<T extends HTMLElement = HTMLDivElement>(
         if (backInFlight !== dialogId) {
           return; // gehört einem schließenden Dialog, nicht der Zurück-Taste
         }
-        backInFlight = null;
+        clearBackInFlight();
         consumedPopState = event;
         detach();
         // Ein Nachfolger hat vor dem popstate gepusht: das back() hat dessen Eintrag verlassen
         // und steht auf dem Eintrag dieses Dialogs. Ihn für den Nachfolger übernehmen (kein Geister-Eintrag).
         const nachfolger = openDialogs[openDialogs.length - 1];
-        if (nachfolger !== undefined) {
+        const aktuell = window.history.state as { dialogId?: string } | null;
+        if (nachfolger !== undefined && aktuell?.dialogId === dialogId) {
           window.history.replaceState({ dialogId: nachfolger }, '');
         }
         return;
@@ -205,7 +219,17 @@ export function useFocusTrap<T extends HTMLElement = HTMLDivElement>(
             const top: { dialogId?: string } | null =
               window.history.state as { dialogId?: string } | null;
             if (top?.dialogId === dialogId) {
+              // Ein noch ausstehendes back() eines früheren Dialogs ist nicht mehr zuzuordnen: aufräumen.
+              backInFlightDetach?.();
+              clearBackInFlight();
               backInFlight = dialogId;
+              backInFlightDetach = detach;
+              backInFlightTimer = setTimeout(() => {
+                if (backInFlight === dialogId) {
+                  clearBackInFlight();
+                  detach();
+                }
+              }, BACK_IN_FLIGHT_TIMEOUT_MS);
               window.history.back();
               return;
             }

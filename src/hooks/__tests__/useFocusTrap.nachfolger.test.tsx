@@ -114,4 +114,45 @@ describe('useFocusTrap: Nachfolger-Dialog bei verspätetem popstate (@OB-093)', 
     });
     expect(window.history.state).toEqual(BASE);
   });
+
+  it('@OB-093: B öffnet und schließt per Knopf vor dem popstate von A – kein Ersetzen des Seiten-Eintrags, kein verwaister Dialog', async () => {
+    vi.mocked(window.history.back).mockImplementation(() => undefined); // Verlauf von Hand steuern
+    render(<Host />);
+    fireEvent.click(screen.getByTestId('trap-a-close'));
+    await wartenMs(10);
+    fireEvent.click(screen.getByTestId('b-oeffnen'));
+    fireEvent.click(screen.getByTestId('trap-b-close'));
+    await wartenMs(10);
+
+    // Die Zurück-Schritte landen auf dem Seiten-Eintrag
+    window.history.replaceState(BASE, '');
+    await act(async () => {
+      window.dispatchEvent(new PopStateEvent('popstate', { state: BASE }));
+    });
+
+    expect(window.history.state).toEqual(BASE);
+  });
+
+  it('@OB-093: kommt das popstate nie, räumt sich der Wartezustand nach Ablauf selbst auf', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.mocked(window.history.back).mockImplementation(() => undefined);
+      render(<Host />);
+      fireEvent.click(screen.getByTestId('trap-a-close'));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10);
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1500);
+      });
+      // B öffnet erst jetzt; die Zurück-Taste schließt sofort B (kein verlorener Druck)
+      fireEvent.click(screen.getByTestId('b-oeffnen'));
+      await act(async () => {
+        window.dispatchEvent(new PopStateEvent('popstate', { state: BASE }));
+      });
+      expect(screen.queryByTestId('trap-b')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
