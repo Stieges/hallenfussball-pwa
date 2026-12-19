@@ -48,6 +48,6 @@ describe('@OB-022 Admin Center, Gefahrenbereich: Tasten mindestens 44 Bildpunkte
     expect(knoepfe).toHaveLength(2);
     expect(knoepfe[0]).toBe(abbrechen); // Abbrechen zuerst, die Haupttaste zuletzt (@OB-061)
     expect(mindestens44(abbrechen)).toBe(true);
-    expect(mindestens44(knoepfe[1] as HTMLElement)).toBe(true);
+    expect(mindestens44(knoepfe[1])).toBe(true);
   });
 });

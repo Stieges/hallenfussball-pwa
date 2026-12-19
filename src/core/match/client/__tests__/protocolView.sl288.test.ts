@@ -27,7 +27,7 @@ describe('@SL-288 [Kern] protocolViewFromRows', () => {
   });
   it('@SL-288 Dann-Zeile 2: keine Roh-Ereignisse (MATCH_START/MATCH_END/SHOOTOUT_KICK) unter den Einträgen', () => {
     const view = protocolViewFromRows(basis(), META);
-    expect(view?.events.map((e) => e.type as string)).not.toEqual(expect.arrayContaining(['MATCH_START']));
+    expect(view?.events.map((e) => e.type)).not.toEqual(expect.arrayContaining(['MATCH_START']));
     expect(view?.events.every((e) => e.type === 'GOAL')).toBe(true);
   });
   it('@SL-288 Dann-Zeile 3: Schüsse in shootoutKicks, nicht in events', () => {

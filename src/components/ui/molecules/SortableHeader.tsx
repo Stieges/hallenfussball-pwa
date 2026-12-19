@@ -68,7 +68,7 @@ export function SortableHeader({ column, label, visual, state, onTap, testId, as
   const { t } = useTranslation('tournament');
   // Kopf „Tore“ steht nach dem zweiten Tipp auf „Gegentore“.
   const shown = column === 'tore' && state?.column === 'gegentore' ? 'gegentore' : column;
-  const active = state !== null && state.column === shown;
+  const active = state?.column === shown;
   const name = shown === column ? label : t('tableSort.gegentore');
   const direction = active ? currentDirection(shown, state.reversed) : null;
   const ariaSort = direction === null ? 'none' : direction === 'bestFirst' || direction === 'ztoA' ? 'descending' : 'ascending';

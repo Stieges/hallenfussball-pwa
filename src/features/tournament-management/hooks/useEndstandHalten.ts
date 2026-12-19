@@ -65,7 +65,7 @@ export function gehaltenesSpielOf(
     if (zustand === undefined || abpfiff === null || (zustand.baseDecidedBy === null && eingetragenImSpielplanOf(zustand) === null)) { continue; }
     const schluessel = `${match.id}@${abpfiff}`;
     // Während einer Korrektur gilt die Frist der Pause statt der 30 Sekunden ab dem Abpfiff (@SL-163, @SL-164)
-    const pausiert = pause !== null && pause.schluessel === schluessel;
+    const pausiert = pause?.schluessel === schluessel;
     const rest = pausiert ? (pause.endeMs === null ? Number.POSITIVE_INFINITY : pause.endeMs - jetzt) : quittungRestOf(zustand, jetzt) ?? 0;
     if (rest <= 0 || quittiert.includes(schluessel) || abpfiff <= bestesEnde) { continue; }
     bestes = { id: match.id, schluessel, endeMs: Number.isFinite(rest) ? jetzt + rest : null };

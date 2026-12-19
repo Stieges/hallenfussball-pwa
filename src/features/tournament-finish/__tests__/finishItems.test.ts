@@ -120,6 +120,6 @@ describe('Sprungziele sind App-intern und führen nie ins Leere', () => {
     ['group_stale', { kind: 'group_stale', groupId: 'A' }, '/standings'],
     ['clarification_open', { kind: 'clarification_open', clarificationId: 3 }, '/standings'],
   ] as const)('%s', (_name, item, suffix) => {
-    expect(finishItemTarget(item as FinishItem, 'x1')).toBe(`/tournament/x1${suffix}`);
+    expect(finishItemTarget(item, 'x1')).toBe(`/tournament/x1${suffix}`);
   });
 });

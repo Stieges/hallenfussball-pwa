@@ -235,7 +235,7 @@ for (const f of FENSTER) {
           }
         }
         expect(await blatt.evaluate((el) => [el, ...el.querySelectorAll('*')].filter((e) => e.scrollHeight > e.clientHeight + 1 && ['auto', 'scroll'].includes(getComputedStyle(e).overflowY)).length), 'nichts rollt im Blatt').toBe(0);
-        if (h.farben !== null && h.farben[1] === '#FF6600') {
+        if (h.farben?.[1] === '#FF6600') {
           // eine Farbe antippen: das Blatt schließt, die Karte zeigt die Wahl (im Browser geprüft: die Wahl darf beim Schließen nicht verloren gehen)
           await page.getByTestId('leibchen-farbe-pink').click();
           await expect(blatt).toBeHidden();
