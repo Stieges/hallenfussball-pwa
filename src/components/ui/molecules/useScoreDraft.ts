@@ -161,7 +161,7 @@ export function useScoreDraft({ resetKey, savedA, savedB, onCommit, resolveAutho
     const next: Pair = { a: goalsA, b: goalsB };
     const saved = savedRef.current;
     const sent = sentRef.current;
-    if ((!allowUnchanged && saved.a === goalsA && saved.b === goalsB) || (sent !== null && sent.a === goalsA && sent.b === goalsB)) {
+    if ((!allowUnchanged && saved.a === goalsA && saved.b === goalsB) || (sent?.a === goalsA && sent.b === goalsB)) {
       return;
     }
     sentRef.current = next;

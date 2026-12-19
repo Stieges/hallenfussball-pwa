@@ -148,7 +148,7 @@ describe('@TM-015 describeSlot – offene Seite zeigt ihre Herkunft', () => {
   it('@TM-015 Gegenbeispiel: eine Bezeichnung als matchId findet kein Spiel', () => {
     // Source.matchId ist per Schema eine UUID; hier bewusst am Schema vorbei, um den Lookup zu prüfen.
     const slot = { kind: 'pending', source: { kind: 'matchResult', matchId: '1. Halbfinale', role: 'winner' } } as const;
-    expect(describeSlot(slot as never, ctx)).toEqual({ key: 'tournament:slot.unknown', vars: {} });
+    expect(describeSlot(slot, ctx)).toEqual({ key: 'tournament:slot.unknown', vars: {} });
   });
 
   it('@TM-034 aufgelöste Seite zeigt den Teamnamen, nicht die Herkunft', () => {

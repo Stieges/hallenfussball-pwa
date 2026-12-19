@@ -17,5 +17,5 @@ export function isStandaloneDisplay(): boolean {
 
 /** Nur für zugelassene Helfer eines laufenden Turniers, solange der Hinweis nicht weggeklickt wurde. */
 export function shouldShowHomeHint(entry: HelperAccessEntry | null, standalone: boolean): boolean {
-  return entry !== null && entry.relation === 'accepted' && !entry.closed && !entry.homeHintDismissed && !standalone;
+  return entry?.relation === 'accepted' && !entry.closed && !entry.homeHintDismissed && !standalone;
 }

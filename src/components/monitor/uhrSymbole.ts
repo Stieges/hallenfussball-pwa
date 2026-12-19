@@ -22,7 +22,7 @@ export function uhrSymbole(modell: MonitorUhrModell): UhrSymbolDef[] {
 }
 
 /** Die Ziffern sind gedämpft, wenn die Uhr angehalten ist (nicht in der Schlussphase: dort gilt das Violett, @ZM-137). */
-export const ziffernGedaempft = (modell: MonitorUhrModell | null): boolean => modell !== null && modell.text === 'angehalten' && !modell.schlussphase;
+export const ziffernGedaempft = (modell: MonitorUhrModell | null): boolean => modell?.text === 'angehalten' && !modell.schlussphase;
 
 /** Laufender und Zahl der Abschnitte, wenn der Abschnitt angezeigt wird (sonst `null`). */
 export function abschnittVon(modell: MonitorUhrModell | null): { current: number; total: number } | null {
