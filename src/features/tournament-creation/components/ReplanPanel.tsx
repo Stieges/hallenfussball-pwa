@@ -6,6 +6,7 @@
  * Bestätigen ist bei `impossible` und `refused` gesperrt; Abbrechen ändert
  * nichts (@W5-007).
  */
+import { toLooseTranslate } from '../../../i18n/looseTranslate';
 import { CSSProperties, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Match, Team } from '../../../types/tournament';
@@ -165,7 +166,7 @@ export const ReplanPanel: React.FC<ReplanPanelProps> = ({
           <div style={boxStyle} data-testid="replan-blocked">
             <p style={hintStyle} data-testid="replan-reason">
               <strong>{t('replan.reason')}:</strong>{' '}
-              {t(preview.reasonKey, 'reasonCount' in preview && preview.reasonCount !== undefined ? { count: preview.reasonCount } : undefined)}
+              {toLooseTranslate(t)(preview.reasonKey, 'reasonCount' in preview && preview.reasonCount !== undefined ? { count: preview.reasonCount } : undefined)}
               {'detail' in preview && preview.detail ? ` (${preview.detail})` : ''}
             </p>
             {'suggestionKey' in preview && (

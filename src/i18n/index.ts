@@ -158,6 +158,10 @@ void i18n.use(initReactI18next).init({
 
   // Return key as fallback during migration (shows German text from keys)
   returnNull: false,
+
+  // i18next 27 lässt leere Übersetzungen auf Deutsch zurückfallen. Gewollt leere Texte
+  // (en/tournament.json `scheduleCurrent.clockUnit`) müssen leer bleiben.
+  returnEmptyString: true,
 });
 
 // Sync <html lang="..."> with current language

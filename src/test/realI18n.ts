@@ -56,6 +56,7 @@ function options(lng: RealLanguage) {
     resources: RESOURCES,
     interpolation: { escapeValue: false },
     returnNull: false as const,
+    returnEmptyString: true,
   };
 }
 

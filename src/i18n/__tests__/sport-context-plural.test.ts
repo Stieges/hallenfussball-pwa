@@ -1,3 +1,4 @@
+import { toLooseTranslate } from '../looseTranslate';
 import { describe, it, expect, beforeAll, vi } from 'vitest';
 import deSport from '../locales/de/sport.json';
 
@@ -47,7 +48,7 @@ describe('sport.json: i18next context + Plural (i18next ^26.4.2)', () => {
       interpolation: { escapeValue: false },
       returnNull: false,
     });
-    translate = instance.t.bind(instance) as typeof translate;
+    translate = toLooseTranslate(instance.t.bind(instance));
   });
 
   it('nutzt die sportartabhängige Variante, wenn eine existiert (football-outdoor)', () => {

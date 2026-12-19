@@ -3,6 +3,7 @@
  * @ZM-002/@ZM-003 „Tor FC Nord, Nr. 9, 3.“ / „Zeitstrafe SV Süd, Nr. 5, 4.“ (Minute statt Uhrzeit, ohne Nummer „Tor FC Nord, 12.“),
  * @ZM-021 „Gelbe Karte SV Süd, Nr. 5“ (ohne Uhrzeit).
  */
+import { type LooseTranslate } from '../../../i18n/looseTranslate';
 import type { ReactNode } from 'react';
 import { regulaereSpielminuteKurz, type MinutenEreignis, type MinutenRegeln } from '../../../core/match/spielminute';
 import { cardKindOf } from '../../../utils/cardKind';
@@ -48,8 +49,7 @@ export function getEventIcon(event: MatchEvent): ReactNode {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function getEventLabel(event: MatchEvent, homeTeam: Team, awayTeam: Team, t: (key: any, opts?: Record<string, string>) => string, regeln?: MinutenRegeln | null): string {
+export function getEventLabel(event: MatchEvent, homeTeam: Team, awayTeam: Team, t: LooseTranslate, regeln?: MinutenRegeln | null): string {
   // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- Empty teamName should use fallback
   const teamName = event.teamName || (event.teamId === homeTeam.id ? homeTeam.name : awayTeam.name);
   const numberInfo = event.playerNumber ? t('matchExpand.liveInfo.playerNumber', { number: String(event.playerNumber) }) : '';
