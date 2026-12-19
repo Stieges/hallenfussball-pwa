@@ -129,7 +129,7 @@ export default defineConfig(({ mode }) => ({
           project: 'javascript-react',
           authToken: process.env.SENTRY_AUTH_TOKEN,
           sourcemaps: {
-            filesToDeleteAfterUpload: ['./dist/**/*.map'],
+            delete: true,
           },
           telemetry: false,
         })
