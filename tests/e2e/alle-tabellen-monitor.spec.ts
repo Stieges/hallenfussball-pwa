@@ -54,7 +54,7 @@ async function messung(page: Page, rand: number, profil: string): Promise<{ metr
     && parseFloat(String(b.ist)) >= 3.0;
   return m.befunde
     .filter((b) => (TYP[b.metrik] ?? 'HART') === 'HART' && (b.schwere === undefined || b.schwere === 'HART'))
-    .filter((b) => !bekannt(b as { metrik: string; ist: unknown; text?: string }));
+    .filter((b) => !bekannt(b));
 }
 
 

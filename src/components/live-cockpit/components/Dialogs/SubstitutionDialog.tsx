@@ -239,7 +239,7 @@ export function SubstitutionDialog({
                 onFocus={() => setActiveField({ type: 'out', index })}
                 style={{
                   ...styles.numberInputSmall,
-                  borderColor: activeField !== null && activeField.type === 'out' && activeField.index === index
+                  borderColor: activeField?.type === 'out' && activeField.index === index
                     ? cssVars.colors.error
                     : cssVars.colors.borderDefault,
                 }}
@@ -272,7 +272,7 @@ export function SubstitutionDialog({
                 onFocus={() => setActiveField({ type: 'in', index })}
                 style={{
                   ...styles.numberInputSmall,
-                  borderColor: activeField !== null && activeField.type === 'in' && activeField.index === index
+                  borderColor: activeField?.type === 'in' && activeField.index === index
                     ? cssVars.colors.success
                     : cssVars.colors.borderDefault,
                 }}
