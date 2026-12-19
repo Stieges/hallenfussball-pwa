@@ -769,7 +769,10 @@
   },
   "eventLog": {
     "title": "Ereignisprotokoll",
-    "empty": "Noch keine Ereignisse aufgezeichnet"
+    "empty": "Noch keine Ereignisse aufgezeichnet",
+    "loading": "Protokoll wird geladen …",
+    "loadFailed": "Das Protokoll konnte nicht geladen werden. Bitte die Verbindung prüfen.",
+    "retry": "Erneut versuchen"
   },
   "anpfiff": {
     "hinweisGleich": "Gleiche Trikotfarbe",

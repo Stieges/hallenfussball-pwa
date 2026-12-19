@@ -769,7 +769,10 @@
   },
   "eventLog": {
     "title": "Event log",
-    "empty": "No events recorded yet"
+    "empty": "No events recorded yet",
+    "loading": "Loading the log …",
+    "loadFailed": "The log could not be loaded. Please check the connection.",
+    "retry": "Try again"
   },
   "anpfiff": {
     "hinweisGleich": "Same kit colour",

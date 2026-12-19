@@ -47,7 +47,9 @@ interface RepositoryContextValue {
 // CONTEXT
 // ============================================================================
 
-const RepositoryContext = createContext<RepositoryContextValue | null>(null);
+/** Nur für Prüfstände/Tests exportiert (Daten ohne Cloud einspeisen); Anwendungscode nutzt `useRepositories`. */
+// eslint-disable-next-line react-refresh/only-export-components -- Prüfstand-Zugang (Kontext statt Komponente)
+export const RepositoryContext = createContext<RepositoryContextValue | null>(null);
 
 export const RepositoryProvider: React.FC<{ children: React.ReactNode; user: RepositoryUser | null }> = ({ children, user }) => {
     const supabaseLiveMatchRepoRef = useRef<SupabaseLiveMatchRepository | null>(null);

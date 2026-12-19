@@ -14,7 +14,7 @@ vi.unmock('i18next');
 vi.unmock('react-i18next');
 await initRealDeI18n();
 
-const liveRepo = { getAll: vi.fn(), subscribe: vi.fn(), unsubscribe: vi.fn(), unsubscribeAll: vi.fn() };
+const liveRepo = { getAll: vi.fn(), getProtocolRows: vi.fn(), subscribe: vi.fn(), unsubscribe: vi.fn(), unsubscribeAll: vi.fn() };
 vi.mock('../../../../core/contexts/RepositoryContext', () => ({
   useRepositories: () => ({
     tournamentRepository: {}, liveMatchRepository: { getAll: vi.fn() }, isRealtimeEnabled: true, supabaseLiveMatchRepo: liveRepo, publicLiveMatchRepo: null,
@@ -54,9 +54,11 @@ function zeilenHalbfinale(extra: MatchEventRow[] = []): MatchEventRow[] {
 async function zeigeProtokoll(rows: MatchEventRow[]) {
   const match = mapLiveMatchFromSupabase(createMatchRow({ id: 'm1', team_a_id: 'fc-nord', team_b_id: 'sc-ost', match_status: 'finished', score_a: 1, score_b: 1 }), rows, new Map([['fc-nord', NORD], ['sc-ost', OST]]));
   liveRepo.getAll.mockResolvedValue(new Map([['m1', match]]));
+  liveRepo.getProtocolRows.mockResolvedValue(rows); // @SL-288: „Protokoll ansehen“ holt die Zeilen des Spiels gezielt
   const { result } = renderHook(() => useLiveMatches('t1'));
   await waitFor(() => expect(result.current.liveMatches.get('m1')).toBeDefined());
   render(<MatchProtocolSheet liveMatches={result.current.liveMatches} matchId="m1" home={{ id: 'fc-nord', name: 'FC Nord' }} away={{ id: 'sc-ost', name: 'SC Ost' }} onClose={() => undefined} />);
+  await screen.findByTestId('event-shootout');
   return result.current.liveMatches.get('m1');
 }
 
