@@ -10,7 +10,8 @@
 import { type CSSProperties } from 'react';
 import i18next from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { cssVars, dialogWidths } from '../../../../design-tokens';
+import { MatchIcons } from '../../../ui/IconsMatch';
+import { cssVars, dialogWidths, iconSizeValues } from '../../../../design-tokens';
 import { DialogSurface } from '../../../ui/molecules/DialogSurface';
 import { useIsMobile } from '../../../../hooks/useIsMobile';
 import { Versus } from '../../../ui/atoms';
@@ -227,7 +228,7 @@ export const TiebreakerBanner: React.FC<TiebreakerBannerProps> = ({
 
             {tiebreakerMode === 'shootout' && onStartPenaltyShootout && (
               <PrimaryButton onClick={onStartPenaltyShootout}>
-                ⚽ {penaltyShootoutTerm} starten
+                <MatchIcons.Ball size={iconSizeValues.xs} /> {penaltyShootoutTerm} starten
               </PrimaryButton>
             )}
 
