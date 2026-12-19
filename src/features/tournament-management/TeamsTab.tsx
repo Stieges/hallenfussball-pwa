@@ -11,6 +11,7 @@
  * - Teams mit Matches MIT Ergebnissen: Team wird als "entfernt" markiert
  */
 
+import { toLooseTranslate } from '../../i18n/looseTranslate';
 import { useState, CSSProperties, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Card, Input, Button, TeamAvatar, LogoUploadDialog } from '../../components/ui';
@@ -88,7 +89,7 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
 
   // @W5-009: Warnung im Lösch-Dialog (i18n-Schlüssel), gleiche Aufteilung wie deleteTeamSafely.
   const deletionWarning = deleteConfirmTeam
-    ? getTeamDeletionWarning(deleteConfirmTeam.analysis, (key, values) => t(key as never, values))
+    ? getTeamDeletionWarning(deleteConfirmTeam.analysis, toLooseTranslate(t))
     : null;
 
   // Team-Analyse für alle Teams

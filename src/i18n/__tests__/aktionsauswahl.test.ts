@@ -2,6 +2,7 @@
  * @SL-193 @SL-194 @OB-075 Texte der Aktionsauswahl und der Wechsel-Rückfrage, Deutsch und Englisch.
  * Die Beschriftungen stehen im Gherkin wörtlich (Deutsch); Begriffe sind ausgeschrieben (kein „SR“, kein „HF“).
  */
+import { toLooseTranslate } from '../looseTranslate';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import i18next from 'i18next';
 import { initRealGlobalI18n } from '../../test/realI18n';
@@ -10,7 +11,7 @@ vi.unmock('i18next');
 vi.unmock('react-i18next');
 
 /** Übersetzen mit dynamischem Schlüssel (die Schlüssel der App sind typisiert). */
-const t = (key: string, options?: Record<string, unknown>): string => (i18next.t as (k: string, o?: Record<string, unknown>) => string)(key, options);
+const t = (key: string, options?: Record<string, unknown>): string => toLooseTranslate(i18next.t)(key, options);
 
 const DE: Record<string, string> = {
   enterResult: 'Ergebnis eintragen',

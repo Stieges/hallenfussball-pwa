@@ -54,5 +54,6 @@ export async function initRealDeI18n(): Promise<void> {
     },
     interpolation: { escapeValue: false },
     returnNull: false,
+    returnEmptyString: true,
   });
 }

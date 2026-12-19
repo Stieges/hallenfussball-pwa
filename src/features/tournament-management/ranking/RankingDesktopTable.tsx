@@ -1,6 +1,7 @@
 /**
  * Platzierung über alle Gruppen, breite Ansicht (aus `TabellenTab.tsx` herausgelöst, @W2A-047, @W2A-076).
  */
+import { toLooseTranslate } from '../../../i18n/looseTranslate';
 import { useTranslation } from 'react-i18next';
 import { cssVars } from '../../../design-tokens';
 import { GoalsPair } from '../../../components/schedule/GoalsPair';
@@ -71,7 +72,7 @@ export function RankingDesktopTable({ rows, tournament, hasGroups, hasPlayoffs, 
                       color: cssVars.colors.primary,
                       fontWeight: cssVars.fontWeights.semibold,
                     }}>
-                      {placementBadgeText(placement, t)}
+                      {placementBadgeText(placement, toLooseTranslate(t))}
                     </span>
                   ) : (
                     <span style={{ fontSize: cssVars.fontSizes.xs, color: cssVars.colors.textSecondary }}>
