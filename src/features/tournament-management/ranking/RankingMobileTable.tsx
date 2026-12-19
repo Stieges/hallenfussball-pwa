@@ -2,6 +2,7 @@
  * Platzierung über alle Gruppen, Handy-Ansicht (Platz, Team, Pkt., Diff., Aufklappen); aus `TabellenTab.tsx` herausgelöst.
  * Die Köpfe sind am Handy nur Anzeige (Pfeil, `aria-sort`); sortiert wird über „Sortieren nach …“ (@TS-012).
  */
+import { toLooseTranslate } from '../../../i18n/looseTranslate';
 import React, { type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cssVars } from '../../../design-tokens';
@@ -82,7 +83,7 @@ export function RankingMobileTable({ rows, tournament, hasGroups, medalOf, tieMa
                       alignItems: 'center',
                       gap: '2px',
                     }}>
-                      {placementBadgeText(placement, t)}
+                      {placementBadgeText(placement, toLooseTranslate(t))}
                     </div>
                   ) : hasGroups && placement.team.group ? (
                     <div style={{ fontSize: cssVars.fontSizes.xs, color: cssVars.colors.textSecondary, marginTop: '2px' }}>{groupCode}</div>

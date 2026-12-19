@@ -15,6 +15,7 @@
  * ```
  */
 
+import { toLooseTranslate } from '../i18n/looseTranslate';
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SportId } from '../config/sports';
@@ -38,8 +39,7 @@ export function useSportTerms(sportId: SportId | undefined): UseSportTermsReturn
       // eigene Variante (i18next fällt für die dann sauber auf den
       // Basis-Key zurück). Deshalb hier bewusst eine locker typisierte
       // Referenz auf t(), statt den Rückfall wegzutypisieren.
-      const translate = t as (k: string, o?: Record<string, unknown>) => string;
-      return translate(key, { context: sportId, ...options });
+      return toLooseTranslate(t)(key, { context: sportId, ...options });
     },
     [t, sportId]
   );

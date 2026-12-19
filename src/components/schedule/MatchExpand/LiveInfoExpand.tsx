@@ -21,6 +21,7 @@
  * ```
  */
 
+import { toLooseTranslate } from '../../../i18n/looseTranslate';
 import { useTranslation } from 'react-i18next';
 import type { MinutenRegeln } from '../../../core/match/spielminute';
 import { Button } from '../../ui/Button';
@@ -158,7 +159,7 @@ export const LiveInfoExpand: React.FC<LiveInfoExpandProps> = ({
             <div key={event.id} style={eventItemStyle}>
               <span style={eventIconStyle}>{getEventIcon(event)}</span>
               <span style={eventTextStyle}>
-                {getEventLabel(event, homeTeam, awayTeam, t, minutenRegeln)}
+                {getEventLabel(event, homeTeam, awayTeam, toLooseTranslate(t), minutenRegeln)}
               </span>
               {!showsMinuteInLabel(event) && (
                 <span style={eventTimeStyle}>
