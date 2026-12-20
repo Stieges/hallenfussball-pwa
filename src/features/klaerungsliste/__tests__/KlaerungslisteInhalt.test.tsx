@@ -10,6 +10,7 @@ vi.unmock('react-i18next');
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { initRealDeI18n } from '../../../test/realDeI18n';
 import { cssVars } from '../../../design-tokens';
+import { erwarteInlineStil, leseInlineStil } from '../../../test/inlineStyle';
 import type { Tournament } from '../../../types/tournament';
 import type { ReviewDecisionApi } from '../useReviewDecision';
 import { NORD, SUED, ctx, review, runningState } from '../../../core/match/review/__tests__/reviewFixtures';
@@ -431,15 +432,16 @@ describe('T2-UI: Bedienbarkeit', () => {
     show([review({ eventId: 'a', entry: { teamId: NORD } }), review({ eventId: 'b', entry: { teamId: SUED } })]);
     fireEvent.click(screen.getByTestId('klaerung-fall-a-aufklappen'));
     const zeile = screen.getAllByRole('checkbox')[0].closest('label');
-    expect(zeile).toHaveStyle({ minHeight: cssVars.touchTargets.minimum });
+    erwarteInlineStil(zeile!, { minHeight: cssVars.touchTargets.minimum });
     const knopfZeile = screen.getByTestId('klaerung-fall-a-uebernehmen').parentElement;
-    expect(knopfZeile).toHaveStyle({ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)' }); // schmal: eine Spalte; ab Kartenbreite md (Container-Abfrage) nebeneinander
+    expect(knopfZeile).toHaveStyle({ display: 'grid' });
+    expect(leseInlineStil(knopfZeile!, 'grid-template-columns')).toMatch(/^minmax\(0(px)?, 1fr\)$/); // schmal: eine Spalte; ab Kartenbreite md (Container-Abfrage) nebeneinander
     expect(knopfZeile).toHaveAttribute('data-testid', 'klaerung-fall-a-tasten');
     expect(screen.getByTestId('klaerung-fall-a-aufklappen').parentElement).not.toBe(knopfZeile); // Aufklapper in eigener Zeile
     expect(screen.getByTestId('klaerung-fall-a')).toHaveStyle({ minWidth: '0' });
     fireEvent.click(screen.getByTestId('klaerung-fall-a-uebernehmen'));
     const speichern = screen.getByTestId('klaerung-fall-a-speichern');
     expect(speichern).toHaveAttribute('data-primary');
-    expect(speichern).toHaveStyle({ minHeight: cssVars.touchTargets.primary });
+    erwarteInlineStil(speichern, { minHeight: cssVars.touchTargets.primary });
   });
 });

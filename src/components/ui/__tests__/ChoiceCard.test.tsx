@@ -4,6 +4,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { ChoiceCard } from '../molecules';
+import { erwarteInlineStil } from '../../../test/inlineStyle';
 
 const base = { title: 'Spielplan', description: 'Alle Spiele.', icon: <span>i</span>, selected: false, onSelect: vi.fn(), 'data-testid': 'karte' };
 
@@ -36,13 +37,13 @@ describe('ChoiceCard', () => {
   it('Kontrast (Messung nach dem Merge mit B-43, hell 4,08 : 1): gewählt steht die Beschreibung in textPrimary auf primaryLight', () => {
     render(<ChoiceCard {...base} selected />);
 
-    expect(screen.getByText('Alle Spiele.')).toHaveStyle({ color: 'var(--color-text-primary)' });
+    erwarteInlineStil(screen.getByText('Alle Spiele.'), { color: 'var(--color-text-primary)' });
   });
 
   it('Gegenbeispiel nicht gewählt: die Beschreibung bleibt textSecondary auf background', () => {
     render(<ChoiceCard {...base} />);
 
-    expect(screen.getByText('Alle Spiele.')).toHaveStyle({ color: 'var(--color-text-secondary)' });
+    erwarteInlineStil(screen.getByText('Alle Spiele.'), { color: 'var(--color-text-secondary)' });
   });
 
   it('Gegenbeispiel nicht ausgegraut: der Grund erscheint nicht', () => {

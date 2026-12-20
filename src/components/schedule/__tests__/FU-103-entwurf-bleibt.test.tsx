@@ -10,7 +10,7 @@
  * Geprüft in der Finalrunden-Tabelle (Laptop) und auf der Finalrunden-Karte (Handy) und im Blatt „Endergebnis“ der Gruppenphase (@SL-195;
  * dort ist auch das Feld für SV Süd getippt, nicht vorbelegt).
  */
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -23,6 +23,7 @@ import type { ScheduledMatch } from '../../../core/generators';
 import { teamSlot } from '../../../core/models/matchSlot';
 import { spectatorClockOf, type SpectatorClock } from '../../../core/view';
 import { testUuid } from '../../../test/testIds';
+import { zeigeHandyAnsicht, entferneHandyAnsicht } from '../../../test/handyAnsicht';
 import { FinalStageSchedule } from '../FinalStageSchedule';
 import { GroupStageSchedule } from '../GroupStageSchedule';
 import { matchOf, viewOf, type Cache } from './scheduleViewFixture';
@@ -81,6 +82,7 @@ describe.each([
   ['Finalrunden-Karte (Handy)', 'final'],
 ] as const)('@FU-103 %s: ein angefangener Eintrag bleibt stehen', (_ansicht, prefix) => {
   const feldFcNord = () => screen.getByTestId<HTMLInputElement>(`${prefix}-score-input-${SPIEL_9}-home`);
+  if (prefix === 'final') { beforeEach(zeigeHandyAnsicht); afterEach(entferneHandyAnsicht); } // jsdom zeigt die Karte nicht von selbst (Medienabfrage)
 
   it.each(ereignisse)('@FU-103 Wenn %s: „1“ bleibt im Feld für FC Nord, der Cursor bleibt, „0“ + „Ergebnis speichern“ ergibt 10:2', async (_name, ereignis) => {
     const user = userEvent.setup();

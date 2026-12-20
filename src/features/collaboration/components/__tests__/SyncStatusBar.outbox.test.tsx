@@ -5,6 +5,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { cssVars } from '../../../../design-tokens';
+import { erwarteInlineStil, leseInlineStil } from '../../../../test/inlineStyle';
 import { SyncStatusBar } from '../SyncStatusBar';
 import { SyncStatusIndicator } from '../SyncStatusIndicator';
 
@@ -71,14 +72,14 @@ describe('SyncStatusBar — nicht uebernommene Eintraege (C2b, additiv)', () => 
   it('Ablehnungs-Hinweis nutzt eine im hellen UND dunklen Theme lesbare Farbkombination', () => {
     render(<SyncStatusBar status="synced" rejectedCount={1} />);
     const hint = screen.getByTestId('sync-status-rejected');
-    expect(hint).toHaveStyle({ color: cssVars.colors.error });
-    expect(hint).not.toHaveStyle({ color: cssVars.colors.onError });
-    expect(hint).toHaveStyle({ background: cssVars.colors.errorLight });
+    erwarteInlineStil(hint, { color: cssVars.colors.error });
+    expect(leseInlineStil(hint, 'color')).not.toBe(cssVars.colors.onError);
+    erwarteInlineStil(hint, { background: cssVars.colors.errorLight });
   });
 
   it('Hinweis mit Aktion ist ein Touch-Ziel', () => {
     render(<SyncStatusBar status="synced" rejectedCount={1} onShowRejected={vi.fn()} />);
-    expect(screen.getByTestId('sync-status-rejected')).toHaveStyle({
+    erwarteInlineStil(screen.getByTestId('sync-status-rejected'), {
       minHeight: cssVars.touchTargets.minimum,
     });
   });

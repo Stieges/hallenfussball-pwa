@@ -39,7 +39,7 @@ describe('@ZM-140 Raster: Kasten | Trenner | Kasten, Namen unter ihrem Kasten', 
   it('Heim-Name liegt in derselben Spalte wie der Heim-Kasten, Gast ebenso', () => {
     render(<LiveMatchDisplay match={createMatch()} />);
     const grid = screen.getByTestId('live-grid');
-    expect(grid.style.gridTemplateColumns).toMatch(/minmax\(0,\s?1fr\)\s\S+\sminmax\(0,\s?1fr\)/);
+    expect(grid.style.gridTemplateColumns).toMatch(/minmax\(0(px)?,\s?1fr\)\s\S+\sminmax\(0(px)?,\s?1fr\)/);
     expect(screen.getByTestId('live-block-home').style.gridColumn).toBe('1');
     expect(screen.getByTestId('live-name-home').style.gridColumn).toBe('1');
     expect(screen.getByTestId('live-block-away').style.gridColumn).toBe('3');
@@ -102,7 +102,7 @@ describe('@ZM-140 Kasten-Rahmen und Gruppen-Text', () => {
 describe('H3 @ZM-125 Breiten: Kästen etwa 33 % Bildbreite, Namensspalte in Kastenbreite', () => {
   it('Raster: zwei gleiche Spalten ohne Trennbreite, Kasten füllt den Anteil seiner Spalte aus dem Token', () => {
     render(<LiveMatchDisplay match={createMatch()} />);
-    expect(screen.getByTestId('live-grid').style.gridTemplateColumns).toMatch(/minmax\(0,\s?1fr\)\s0%\sminmax\(0,\s?1fr\)/);
+    expect(screen.getByTestId('live-grid').style.gridTemplateColumns).toMatch(/minmax\(0(px)?,\s?1fr\)\s0%\sminmax\(0(px)?,\s?1fr\)/);
     expect(screen.getByTestId('live-block-home').style.width).toBe(displayLayout.scoreArea.blockWidth);
     expect(screen.getByTestId('live-block-away').style.width).toBe(displayLayout.scoreArea.blockWidth);
   });

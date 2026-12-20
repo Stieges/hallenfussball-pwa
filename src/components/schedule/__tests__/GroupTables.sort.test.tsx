@@ -116,7 +116,7 @@ describe('GroupTables sortierbar', () => {
     expect(container.querySelector('[data-goals-focus]')).toBeNull();
     const kopf = () => within(container.querySelector('.desktop-view')!).getByTestId('sort-head-g-tore');
     fireEvent.click(kopf()); fireEvent.click(kopf()); fireEvent.click(kopf()); // Gegentore, wenigste zuerst
-    expect(zelle().style.background).toBe('transparent');
+    expect(zelle().style.backgroundColor).toBe('transparent');
     expect(zelle().style.fontWeight).not.toBe('700');
     const fokus = Array.from(container.querySelectorAll<HTMLElement>('.desktop-view [data-goals-focus]'));
     expect(fokus.every((e) => e.getAttribute('data-goals-focus') === 'against')).toBe(true);
@@ -125,7 +125,7 @@ describe('GroupTables sortierbar', () => {
     const mobil = container.querySelectorAll<HTMLElement>('.mobile-view [data-goals-focus]');
     expect(mobil).toHaveLength(1);
     expect(mobil[0].getAttribute('data-goals-focus')).toBe('against');
-    expect(mobil[0].style.background).toBe('transparent');
+    expect(mobil[0].style.backgroundColor).toBe('transparent');
     // zurück zur Platzierung: Wertungsfläche wieder da
     fireEvent.click(kopf()); fireEvent.click(kopf());
     expect(zelle().style.background).not.toBe('transparent');
