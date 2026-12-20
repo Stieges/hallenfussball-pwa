@@ -20,15 +20,30 @@ updates:
           - "typescript-eslint"
           - "@typescript-eslint/*"
         update-types: ["minor", "patch"]
+      # PDFKit und die Typen dazu stehen genau gepinnt (werkzeugkette.test.ts), weil der Adapter private
+      # Teile von PDFKit nutzt (pdfkitApi.test.ts). Ein Minor-Update schlägt dort an und gehört in ein
+      # eigenes PR, nicht in die Sammelgruppen (Muster #188).
+      pdf-bibliothek:
+        patterns:
+          - "pdfkit"
+          - "@types/pdfkit"
+          - "fontkit"
+        update-types: ["minor", "patch"]
       dev-dependencies:
         dependency-type: "development"
         update-types: ["minor", "patch"]
         exclude-patterns:
           - "typescript-eslint"
           - "@typescript-eslint/*"
+          - "pdfkit"
+          - "@types/pdfkit"
+          - "fontkit"
       production:
         dependency-type: "production"
         update-types: ["minor", "patch"]
+        exclude-patterns:
+          - "pdfkit"
+          - "fontkit"
     ignore:
       # TypeScript 7 (nativer Compiler) vorerst nicht: typescript-eslint unterstützt
       # Stand 2026-09-24 nur TypeScript < 6.1. Umstieg als eigenes Paket, sobald

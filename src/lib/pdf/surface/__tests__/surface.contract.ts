@@ -32,6 +32,21 @@ export function runSurfaceContract(name: string, create: () => Promise<PdfSurfac
       expect(text?.size).toBeCloseTo(12, 2);
     });
 
+    it('charSpace ist mm je Zeichen: der Text wird um n · charSpace breiter (n − 1 Lücken), die Ausrichtung rechnet ohne die Sperrung (wie bisher, @DR-064)', async () => {
+      const surface = await create();
+      surface.setFont('helvetica', 'normal');
+      surface.setFontSize(10);
+      surface.text('Hallencup', 20, 20);
+      surface.text('Hallencup', 20, 30, { charSpace: 0.5 });
+      surface.text('Hallencup', 100, 40, { align: 'right', charSpace: 0.5 });
+      const [page] = await readLayout(await surface.finish());
+      const [plain, spaced, right] = page?.texts ?? [];
+
+      expect((spaced?.w ?? 0) - (plain?.w ?? 0)).toBeCloseTo(8 * 0.5, 1);
+      // Ausrichtung am Punkt: Breite des Textes ohne Sperrung (Verhalten von jsPDF, das Layout der Kopfzeilen hängt daran)
+      expect(Math.abs((right?.x ?? 0) - (100 - surface.textWidth('Hallencup')))).toBeLessThanOrEqual(TOL);
+    });
+
     it('textWidth ist positiv und wächst mit der Schriftgröße', async () => {
       const surface = await create();
       surface.setFont('helvetica', 'normal');

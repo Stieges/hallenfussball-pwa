@@ -2,7 +2,8 @@
  * Adapter PDFKit der Zeichenschicht (@PW-002, @DR-060): derselbe Vertrag wie für jsPDF, dazu die Eigenheiten dieses Adapters
  * (Grundlinie, Messen ohne Spur, Umbruch, Text und Läufe, Link mit `Contents`, Metadaten ohne Personendaten, @BM-059).
  */
-import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { describe, expect, it, vi } from 'vitest';
 import { fixtureLogo } from '../../__tests__/pdfLogoFixture';
 import { readLayout } from '../../__tests__/pdfjsLayout';
 import { extractPdfText } from '../../__tests__/pdfjsText';
@@ -175,5 +176,23 @@ describe('PDFKit-Adapter: Eigenheiten', () => {
     const surface = await createPdfkitSurface(options);
 
     expect(() => surface.setFont('comic', 'normal')).toThrow('comic');
+  });
+});
+
+describe('PDFKit-Adapter im Browser: kein Buffer', () => {
+  it('concatChunks fügt Stücke ohne globales Buffer zusammen (Browserbau hat keins, Review PR #723)', async () => {
+    const { concatChunks } = await import('../pdfkitText');
+    vi.stubGlobal('Buffer', undefined);
+    try {
+      expect(Array.from(concatChunks([new Uint8Array([1, 2]), new Uint8Array([]), new Uint8Array([3])]))).toEqual([1, 2, 3]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('Gegenprobe: der Adapter-Quelltext nennt Buffer nirgends (weder Aufruf noch Cast)', () => {
+    const source = readFileSync(new URL('../pdfkitSurface.ts', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+
+    expect(source).not.toMatch(/\bBuffer\b/);
   });
 });

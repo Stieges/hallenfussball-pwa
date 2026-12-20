@@ -66,3 +66,14 @@ export function splitLine(width: (text: string) => number, line: string, maxWidt
   lines.push(current);
   return lines;
 }
+
+/** Fügt die Stücke des PDFKit-Stroms zu einem Puffer zusammen (ohne `Buffer`, das es im Browser nicht gibt). */
+export function concatChunks(chunks: readonly Uint8Array[]): Uint8Array {
+  const result = new Uint8Array(chunks.reduce((sum, chunk) => sum + chunk.length, 0));
+  let offset = 0;
+  for (const chunk of chunks) {
+    result.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return result;
+}

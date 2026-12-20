@@ -358,10 +358,16 @@ test.describe('Bundle-Beleg (gebauter Stand)', () => {
       if (response.url().endsWith('.js')) { skripte.set(response.url(), await response.text().catch(() => '')); }
     });
 
+    await page.goto('/');
+    await page.waitForLoadState('networkidle');
+    const nachStart = [...skripte.keys()].filter(url => url.includes('/pdf-vendor-'));
     await page.goto('/#/tournament/new');
     await expect(page.getByTestId('turnierlogo-feld')).toBeVisible();
     await page.waitForLoadState('networkidle');
 
+    // Negativprobe (@PW-004, Review PR #723): weder Startseite noch Assistent fordern den PDF-Block an
+    expect(nachStart).toEqual([]);
+    expect([...skripte.keys()].filter(url => url.includes('/pdf-vendor-'))).toEqual([]);
     const wizard = [...skripte.entries()].filter(([url, text]) => /\/TournamentCreationScreen-[^/]*\.js$/.test(url) && text.includes('turnierlogo'));
     expect(wizard).toHaveLength(1);
     expect(wizard[0][1]).not.toContain('jsPDF');

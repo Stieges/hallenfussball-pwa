@@ -18,7 +18,7 @@ import * as pdfkitModule from 'pdfkit';
 import helvetica from 'pdfkit/standard-fonts/Helvetica';
 import helveticaBold from 'pdfkit/standard-fonts/HelveticaBold';
 import { PDF_FONT } from '../fonts';
-import { baselineToTop, decodeBase64, fromPt, LINE_HEIGHT_FACTOR, mm, splitLine, splitParagraphs } from './pdfkitText';
+import { baselineToTop, concatChunks, decodeBase64, fromPt, LINE_HEIGHT_FACTOR, mm, splitLine, splitParagraphs } from './pdfkitText';
 import type { DrawStyle, PdfSurface, Rgb, StructAttrs, StructType, SurfaceOptions } from './types';
 
 type FontWeight = 'normal' | 'bold';
@@ -135,10 +135,11 @@ export function createPdfkitSurface(options: SurfaceOptions): Promise<PdfSurface
       doc.font(fontName(state.family, state.weight)).fontSize(state.size);
       lines.forEach((line, index) => {
         if (line === '') {return;}
-        const width = fromPt(meter.widthOfString(line) + charSpace * [...line].length);
+        // Ausrichtung am Punkt wie bei jsPDF ohne die Sperrung; `charSpace` ist mm je Zeichen
+        const width = fromPt(meter.widthOfString(line));
         const left = textOptions?.align === 'center' ? x - width / 2 : textOptions?.align === 'right' ? x - width : x;
         applyFill(state.text);
-        doc.text(line, mm(left), baselineToTop(mm(y + index * step), ascender, state.size), { lineBreak: false, characterSpacing: charSpace });
+        doc.text(line, mm(left), baselineToTop(mm(y + index * step), ascender, state.size), { lineBreak: false, characterSpacing: mm(charSpace) });
       });
     },
     textWidth: widthMm,
@@ -164,8 +165,9 @@ export function createPdfkitSurface(options: SurfaceOptions): Promise<PdfSurface
       paint(style);
     },
     image(data, _format, x, y, w, h) {
-      const source = typeof data === 'string' && !data.startsWith('data:') ? decodeBase64(data) : data;
-      doc.image(source as unknown as Buffer, mm(x), mm(y), { width: mm(w), height: mm(h) });
+      const source = typeof data === 'string' ? (data.startsWith('data:') ? data : decodeBase64(data)) : data;
+      // PDFKit-Typen nehmen ArrayBuffer, nicht Uint8Array; Kopie in einen eigenen Puffer
+      doc.image(typeof source === 'string' ? source : new Uint8Array(source).buffer, mm(x), mm(y), { width: mm(w), height: mm(h) });
     },
     link(x, y, w, h, url, description) {
       // `Contents` muss ein String-Objekt sein, sonst schreibt PDFKit es nicht (A5)
@@ -190,7 +192,7 @@ export function createPdfkitSurface(options: SurfaceOptions): Promise<PdfSurface
       finished ??= (async (): Promise<Uint8Array> => {
         doc.end();
         await ended;
-        return new Uint8Array(Buffer.concat(chunks));
+        return concatChunks(chunks);
       })();
       return finished;
     },

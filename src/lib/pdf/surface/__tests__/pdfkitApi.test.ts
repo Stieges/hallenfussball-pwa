@@ -173,11 +173,11 @@ describe('A5 Link mit Contents und Strukturelement', () => {
 });
 
 describe('A6 brotli-Alias', () => {
-  it('fontkit lädt im Browserbau `brotli/decompress.js` (nur für WOFF2); `vite.config.ts` ersetzt es durch einen Stub', () => {
-    const chunk = readFileSync(`${ROOT}node_modules/fontkit/dist/browser/chunks/browser-B554wh3u.js`, 'utf8');
+  it('fontkit lädt im Browserbau `brotli/decompress.js` (nur für WOFF2); `vite.config.ts` ersetzt es durch einen Stub. Den Beweis im Bündel liefert `bundle.build.test.ts`', () => {
+    const fontkit = readFileSync(`${ROOT}node_modules/fontkit/package.json`, 'utf8');
     const config = readFileSync(`${ROOT}vite.config.ts`, 'utf8');
 
-    expect(chunk).toContain('from "brotli/decompress.js"');
+    expect(fontkit).toContain('"brotli"');
     expect(config).toMatch(/'brotli\/decompress\.js'/);
     expect(existsSync(`${ROOT}src/lib/pdf/surface/brotliStub.ts`)).toBe(true);
   });

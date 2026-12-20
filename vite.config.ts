@@ -175,6 +175,11 @@ export default defineConfig(({ mode }) => ({
                 if (id.includes('node_modules/react-dom') || id.includes('node_modules/react/')) {
                   return 'react-vendor';
                 }
+                // Vites Preload-Helfer (`import()` mit Vorladen) braucht jeder Chunk: lägen er in `pdf-vendor`, zöge schon der
+                // Einstieg den ganzen PDF-Block (Review PR #723, @PW-004). Eigener kleiner Chunk, vor der PDF-Regel.
+                if (id.includes('vite/preload-helper')) {
+                  return 'preload-helper';
+                }
                 if (PDF_VENDOR_PACKAGES.some((name) => id.includes(`node_modules/${name}`))) {
                   return 'pdf-vendor';
                 }
