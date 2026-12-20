@@ -6,6 +6,8 @@
  * mindestens 20 pt (G54, G55). Die Sprache ist allein `PdfInput.locale` (@DR-022, einsprachig). Nur Schwarz auf Papier,
  * kein Sponsor-Text, kein Stand. Nicht geteilt: kein Aushang, sondern die Fehlerart `notShared`.
  * Titel und Sprache der Datei wie beim Spielplan (@DR-039), der QR ist ein Link zur Zuschauer-Seite (@DR-038; T9, C-PDF-AUSHANG-METADATEN).
+ * Struktur (Task 14, @DR-058, @DR-061): Grafiken und QR sind `Figure` mit Ersatztext, der Turniername `H1`, Aufruf, Schritte und Adresse je ein `P`;
+ * der Link des QR trägt eine Beschreibung. Linien sind Artefakt.
  */
 import { printColors, printUnit } from '../../design-tokens/print';
 import { printNotice } from '../../design-tokens/print-notice';
@@ -17,6 +19,7 @@ import { ascentMm, descentMm, pageGeometry } from './layout';
 import { buildNoticeTexts, noticeShowsResults, type NoticeTexts } from './noticeTexts';
 import { openDocument, renderContext, type PdfInput, type RenderContext } from './pdfInput';
 import { drawLogo, usableLogo } from './render/headerGraphics';
+import type { StructType } from './surface/types';
 import { drawLinks } from './render/links';
 import { drawQrSymbol, qrSide } from './render/qrCode';
 import { documentTitle } from './model/scheduleModel';
@@ -31,12 +34,12 @@ export type NoticeBuild =
 const advanceOf = (pt: number, lineEm: number = printNotice.lineEm): number => pt * lineEm * printUnit.mmPerPt;
 
 /** Schreibt umbrochene Zeilen mittig um `cx`, Oberkante des Blocks bei `top`. Rückgabe: Unterkante der letzten Zeile. */
-function centered(ctx: RenderContext, text: string, cx: number, width: number, top: number, pt: number, style: 'normal' | 'bold'): number {
+function centered(ctx: RenderContext, text: string, cx: number, width: number, top: number, pt: number, style: 'normal' | 'bold', type: StructType = 'P'): number {
   const { surface } = ctx;
   surface.setFont(ctx.font, style);
   surface.setFontSize(pt);
   const lines = surface.splitText(text, width);
-  lines.forEach((line, i) => surface.text(line, cx, top + ascentMm(pt) + i * advanceOf(pt), { align: 'center' }));
+  surface.tagged(type, {}, () => lines.forEach((line, i) => surface.text(line, cx, top + ascentMm(pt) + i * advanceOf(pt), { align: 'center' })));
   return top + ascentMm(pt) + (lines.length - 1) * advanceOf(pt) + descentMm(pt);
 }
 
@@ -89,7 +92,7 @@ export async function buildNoticePdf(input: PdfInput): Promise<NoticeBuild> {
     return { ok: false, reason: 'notShared' };
   }
   const title = input.schedule.tournament.title;
-  const opened = await openDocument({ ...input, orientation: 'portrait' });
+  const opened = await openDocument({ ...input, orientation: 'portrait' }, 'a4', { tagged: true });
   const ctx = renderContext(opened, pageGeometry('a4', 'portrait'));
   const { surface, geo, t } = ctx;
   const center = geo.left + geo.contentWidth / 2;
@@ -111,11 +114,14 @@ export async function buildNoticePdf(input: PdfInput): Promise<NoticeBuild> {
   // Grafiken: eine Zeile oben, nur wenn es eine gibt (keine Lücke); links und rechts bündig
   let y = geo.top;
   if (logoLeft || logoRight) {
+    const logoAlt = t.a11y.logoAlt(title);
     if (logoLeft) {
-      drawLogo(surface, logoLeft, geo.left, y);
+      const at = y;
+      surface.tagged('Figure', { alt: logoAlt }, () => drawLogo(surface, logoLeft, geo.left, at));
     }
     if (logoRight) {
-      drawLogo(surface, logoRight, right - logoRight.w, y);
+      const at = y;
+      surface.tagged('Figure', { alt: logoAlt }, () => drawLogo(surface, logoRight, right - logoRight.w, at));
     }
     y += Math.max(logoLeft?.h ?? 0, logoRight?.h ?? 0) + printNotice.blockGap;
   }
@@ -124,7 +130,8 @@ export async function buildNoticePdf(input: PdfInput): Promise<NoticeBuild> {
   const fit = titleFit(ctx, title, geo.contentWidth);
   surface.setFont(ctx.font, 'bold');
   surface.setFontSize(fit.pt);
-  fit.lines.forEach((line, i) => surface.text(line, center, y + ascentMm(fit.pt) + i * advanceOf(fit.pt, printNotice.titleLineEm), { align: 'center' }));
+  const titleTop = y;
+  surface.tagged('H1', {}, () => fit.lines.forEach((line, i) => surface.text(line, center, titleTop + ascentMm(fit.pt) + i * advanceOf(fit.pt, printNotice.titleLineEm), { align: 'center' })));
   y += ascentMm(fit.pt) + (fit.lines.length - 1) * advanceOf(fit.pt, printNotice.titleLineEm) + descentMm(fit.pt);
 
   // Akzentlinie unter dem Titel (@DR-041, @DR-017): nur die Linie trägt die Farbe, der Text bleibt schwarz
@@ -142,17 +149,23 @@ export async function buildNoticePdf(input: PdfInput): Promise<NoticeBuild> {
   // Der QR trägt den Kanal-Zusatz (@RZ-029); die Adresse zum Abtippen und der antippbare Link bleiben ohne
   const modules = qrModules(withViewChannel(url, 'q'));
   const side = qrSide(modules.length, printNotice.qrEdge);
-  drawQrSymbol(surface, modules, printNotice.qrEdge, center - side / 2, y);
+  const qrTop = y;
+  surface.tagged('Figure', { alt: t.a11y.qrAlt }, () => drawQrSymbol(surface, modules, printNotice.qrEdge, center - side / 2, qrTop));
   // Der QR ist antippbar und führt zur Zuschauer-Seite, wie beim Spielplan (@DR-038)
-  drawLinks(surface, [{ url, x: center - side / 2, y, w: side, h: side }]);
+  drawLinks(surface, [{ url, x: center - side / 2, y, w: side, h: side }], () => t.a11y.linkDescription(shortViewerAddress(url)));
   y += side;
 
   // Schritte zum Scannen, zuletzt „Oder im Browser eintippen:“ mit der Adresse (führt zur selben Adresse wie der QR)
   y = stepsBlock(ctx, notice, center, geo.contentWidth, y) + printNotice.stepsToAddress;
   y = centered(ctx, notice.addressLabel, center, geo.contentWidth, y, printNotice.addressLabelPt, 'normal');
-  for (const line of addressLines(ctx, shortViewerAddress(url), geo.contentWidth)) {
-    y = centered(ctx, line, center, geo.contentWidth, y, printNotice.addressPt, 'bold');
-  }
+  // Die Adresse ist ein Absatz, auch wenn sie in mehreren Zeilen steht
+  y = surface.tagged('P', {}, () => {
+    let bottom = y;
+    for (const line of addressLines(ctx, shortViewerAddress(url), geo.contentWidth)) {
+      bottom = centered(ctx, line, center, geo.contentWidth, bottom, printNotice.addressPt, 'bold', 'Span');
+    }
+    return bottom;
+  });
 
   return { ok: true, bytes: await surface.finish(), notes, hints, filename: noticePdfFilename(title, notice.titleSuffix) };
 }
