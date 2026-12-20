@@ -182,10 +182,20 @@ describe('ScoreBox Ziffern im Kasten haben Luft (Controller-Zusatz zu H3) und bl
 
   it('@ZM-161 zweistelliger Stand auf der Weste: Schrift zusätzlich höchstens digitsFontShare der Kastenbreite (beide Ziffern bleiben auf der Leibchenfarbe)', () => {
     const anteil = displayLayout.scoreArea.vest.digitsFontShare * 100;
-    for (const size of ['display', 'cockpit', 'compact'] as const) {
+    for (const size of ['display', 'cockpit', 'compact', 'row'] as const) {
       const el = draw({ size, score: 10, fill: vest(GELB, ROT), testId: `w-${size}` });
       expect(screen.getByTestId(`w-${size}-digits`).style.fontSize).toContain(`${anteil}cqw`);
       expect(el.querySelectorAll('[data-teil]')).toHaveLength(3);
+    }
+  });
+
+  it('@ZM-161 kleine Kästen (Handy, Zeile): die Deckelung ist gültiges CSS – `inherit` steht nicht in `min()`, die Schrift der Umgebung heißt dort 1em', () => {
+    const anteil = displayLayout.scoreArea.vest.digitsFontShare * 100;
+    for (const size of ['compact', 'row'] as const) {
+      draw({ size, score: 12, fill: vest(GELB, ROT), testId: `k-${size}` });
+      const schrift = screen.getByTestId(`k-${size}-digits`).getAttribute('style') ?? '';
+      expect(schrift).not.toMatch(/min\([^)]*inherit/);
+      expect(schrift).toContain(`font-size: min(1em, ${anteil}cqw)`);
     }
   });
 

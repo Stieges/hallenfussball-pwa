@@ -232,8 +232,10 @@ export function digitAreaStyle(size: ScoreBoxSize, vest = false): CSSProperties 
  * Leibchenfarbe stehen (die Seitenteile in der Trikotfarbe bleiben frei); einstellig und ohne Weste unverändert.
  */
 export function digitsStyle(size: ScoreBoxSize, narrow = false): CSSProperties {
+  // `inherit` ist in `min()` ungültig (der Browser verwirft die ganze Angabe, die Deckelung fehlt); `1em` meint dasselbe: die Schrift des Elternteils.
+  const basis = LAYOUTS[size].digitFontSize === 'inherit' ? '1em' : LAYOUTS[size].digitFontSize;
   return {
-    fontSize: narrow ? `min(${LAYOUTS[size].digitFontSize}, ${L.vest.digitsFontShare * 100}cqw)` : LAYOUTS[size].digitFontSize,
+    fontSize: narrow ? `min(${basis}, ${L.vest.digitsFontShare * 100}cqw)` : LAYOUTS[size].digitFontSize,
     fontWeight: cssVars.fontWeights.extrabold,
     fontVariantNumeric: 'tabular-nums',
     lineHeight: 1,
