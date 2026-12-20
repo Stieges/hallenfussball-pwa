@@ -169,6 +169,11 @@ export function advanceAus(datei: string, codepoint: number): number {
   return view.getUint16(hmtx + 4 * Math.min(glyph, metriken - 1));
 }
 
+/** Vorschubbreiten der Ziffern 0 bis 9 (in dieser Reihenfolge) aus `hmtx`, ohne fontkit: bei gleich breiten Ziffern (tnum, @DR-062) sind alle zehn Werte gleich. */
+export function digitAdvances(datei: string): number[] {
+  return [...'0123456789'].map(ziffer => advanceAus(datei, ziffer.charCodeAt(0)));
+}
+
 /** Ascent der Regular- und Bold-Datei. */
 export const ASCENT_REGULAR_EM = ascentEmAus('regular.ts');
 export const ASCENT_BOLD_EM = ascentEmAus('bold.ts');

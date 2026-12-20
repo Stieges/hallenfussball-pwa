@@ -6,7 +6,7 @@
  * `dist/` des Projekts – übersprungen, wenn nicht gebaut oder älter als die Schriftdateien. Im Betrieb läuft der Prüfer
  * nach jedem `npm run build` (npm-Hook `postbuild`, `scripts/check-pdf-font-precache.cjs`).
  */
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync, existsSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -98,4 +98,19 @@ describe('B6 echter dist des Projekts', () => {
     expect(result.problems).toEqual([]);
     expect(result.chunks).toHaveLength(2);
   }, 15_000);
+});
+
+describe('@PW-004 PDF-Chunk im Precache', () => {
+  const sw = join(ROOT, 'dist', 'sw.js');
+  const gebaut = existsSync(sw) && existsSync(join(ROOT, 'dist', 'assets'));
+  const pdfChunks = (): string[] => readdirSync(join(ROOT, 'dist', 'assets')).filter(name => /^pdf-vendor-.*\.js$/.test(name));
+
+  // Ohne den Chunk im Manifest fehlt die PDF-Bibliothek (PDFKit samt Rückfallschrift) im Offline-Fall (@DR-021, @BM-023).
+  it.skipIf(!gebaut)('der Chunk `pdf-vendor-*` steht in dist/sw.js (übersprungen ohne Build)', () => {
+    const manifest = readFileSync(sw, 'utf8');
+    const chunks = pdfChunks();
+
+    expect(chunks).toHaveLength(1);
+    expect(manifest).toContain(`assets/${chunks[0]}`);
+  });
 });
