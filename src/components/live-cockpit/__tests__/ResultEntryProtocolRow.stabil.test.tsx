@@ -45,5 +45,7 @@ describe('Protokoll-Zeile bleibt beim Nachladen des Turniers stehen (@FU-080, hf
 
     expect(screen.getByTestId('protocol-result-entry')).toBe(before);
     expect(before.isConnected).toBe(true);
+    // Endzustand an derselben Zeile (@FU-080): der Name kommt in den bestehenden Knoten.
+    expect(before.textContent).toContain('Ergebnis eingetragen von Olli');
   });
 });

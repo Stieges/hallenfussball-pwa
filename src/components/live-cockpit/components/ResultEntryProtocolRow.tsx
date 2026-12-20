@@ -4,7 +4,7 @@
  * Gleiches Aussehen wie `ProtocolRow` (Sidebar/BottomSheet), ohne Zeit und ohne Bearbeiten-Knopf.
  * Die Einträge kommen als eigene Liste (`useResultEntryEvents`), nicht über `LiveMatch.events` (R-UR-3).
  */
-import { useCallback, useEffect, useState, type CSSProperties } from 'react';
+import { useCallback, useLayoutEffect, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cssVars } from '../../../design-tokens';
 import { useEventAuthors } from '../../../features/match-engine/useEventAuthors';
@@ -62,7 +62,8 @@ function Row({ name, variant, isLast }: { name: string | null; variant: 'sidebar
 /** Liest die Namen und meldet `nameOf` nach oben; zeigt selbst nichts (die Zeilen bleiben davon unberührt). */
 function NameSource({ tournamentId, matchId, onNameOf }: { tournamentId: string; matchId: string; onNameOf: (nameOf: NameOf | null) => void }) {
   const { nameOf } = useEventAuthors(tournamentId, matchId);
-  useEffect(() => {
+  // Layout-Effekt: der Name steht vor dem Zeichnen da (kein Frame ohne „von …“, auch beim eigenen wartenden Eintrag).
+  useLayoutEffect(() => {
     onNameOf(nameOf);
     return () => { onNameOf(null); };
   }, [nameOf, onNameOf]);
