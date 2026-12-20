@@ -73,7 +73,7 @@ function contactRow(contact: string | undefined, t: PdfTexts): string | undefine
 function drawModelPage(surface: PdfSurface, page: PageModel, pictures: HeaderPictures, qr: boolean[][] | undefined, accent: PdfAccent, a11y: PdfA11yTexts, headerAlt: HeaderAlt, describeLink: (url: string) => string): void {
   for (const block of page.blocks) {
     switch (block.kind) {
-      case 'header': drawPageHeader(surface, block, pictures, qr, accent, headerAlt); break;
+      case 'header': drawPageHeader(surface, block, pictures, qr, accent, headerAlt, page.links, describeLink); break;
       case 'matchRows': drawMatchRows(surface, block, accent, a11y); break;
       case 'standingsTable': drawStandings(surface, block, accent); break;
       case 'shootout': drawShootout(surface, block); break;
@@ -83,7 +83,10 @@ function drawModelPage(surface: PdfSurface, page: PageModel, pictures: HeaderPic
       case 'shortHeader': break;
     }
   }
-  drawLinks(surface, page.links, describeLink);
+  // Die Links des Kopfes hat `drawPageHeader` schon gezeichnet (Lesereihenfolge); andere Seiten haben keine
+  if (!page.blocks.some(block => block.kind === 'header')) {
+    drawLinks(surface, page.links, describeLink);
+  }
 }
 
 /** Baut das Spielplan-PDF, ohne es zu speichern. */

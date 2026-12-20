@@ -1,5 +1,5 @@
 /**
- * Finalrunde zeichnen (T7b, @DR-019, @DR-037; Struktur Task 13, @DR-058, @DR-059): Spaltenkopf, je Runde Rundentrenner und Rundenname,
+ * Finalrunde zeichnen (T7b, @DR-019, @DR-037; Struktur Task 13, @DR-058): Spaltenkopf, je Runde Rundentrenner und Rundenname,
  * dann die Zeilen wie die Gruppenspiele (Zebra, Texte in Lesereihenfolge, Schreib- und Namenslinien). Die K.-o.-Zeilen darüber sind
  * ein Textblock (`P`). Die Finalrunde ist eine `Table`; der Rundenname steht als Kopfzelle (scope Zeile) in einer eigenen `TR`.
  */
@@ -22,7 +22,7 @@ export function drawFinals(surface: PdfSurface, block: FinalsBlock, accent: PdfA
       if (round.rule) {
         drawRule(surface, round.rule, accent);
       }
-      surface.tagged('TR', {}, () => drawCell(surface, 'TH', round.title, { scope: 'Row' }));
+      surface.tagged('TR', {}, () => drawCell(surface, 'TH', round.title, { scope: 'Row', colSpan: block.head.columns.length }));
       for (const row of round.rows) {
         drawRow(surface, row, accent, block.head.columns);
       }

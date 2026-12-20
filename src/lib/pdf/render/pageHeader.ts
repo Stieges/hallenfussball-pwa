@@ -8,10 +8,11 @@ import type { PdfSurface } from '../surface/types';
 import { printHeader } from '../../../design-tokens/print-header';
 import type { HeaderBlock } from '../model/types';
 import type { PdfAccent } from '../pdfOptions';
-import type { TextRun } from '../model/types';
+import type { LinkArea, TextRun } from '../model/types';
 import { drawLogo, type PlacedLogo } from './headerGraphics';
 import { drawQrSymbol } from './qrCode';
-import { drawFill, drawTagged } from './runs';
+import { drawLinks } from './links';
+import { drawFill, drawRuns, drawTagged } from './runs';
 import { drawRule, drawStroke, rgbOf } from './writeLine';
 import { printSheetHead } from '../../../design-tokens/print-sheet';
 
@@ -35,7 +36,7 @@ function drawTitleBand(surface: PdfSurface, runs: readonly TextRun[]): void {
   }
 }
 
-export function drawPageHeader(surface: PdfSurface, block: HeaderBlock, pictures: HeaderPictures, qr: boolean[][] | undefined, accent: PdfAccent, alt: HeaderAlt): void {
+export function drawPageHeader(surface: PdfSurface, block: HeaderBlock, pictures: HeaderPictures, qr: boolean[][] | undefined, accent: PdfAccent, alt: HeaderAlt, links: readonly LinkArea[] = [], describe?: (url: string) => string): void {
   for (const place of block.images) {
     const logo = pictures[place.side];
     if (logo) {
@@ -53,8 +54,20 @@ export function drawPageHeader(surface: PdfSurface, block: HeaderBlock, pictures
     const place = block.qr;
     surface.tagged('Figure', { alt: alt.qr }, () => drawQrSymbol(surface, qr, printHeader.qrEdge, place.box.x, place.box.y));
   }
+  // Die Links des Kopfes (QR, Beschriftung) stehen im Baum hier, wie auf dem Papier, nicht hinter den Tabellen (@DR-058):
+  // das Modell nennt zuerst die Fläche des QR, dann die der Beschriftung
+  const [qrLink, captionLink] = links;
+  if (qrLink) {
+    drawLinks(surface, [qrLink], describe);
+  }
   if (block.qrCaption) {
-    drawTagged(surface, 'P', [block.qrCaption]);
+    const caption = block.qrCaption;
+    surface.tagged('Link', {}, () => {
+      drawRuns(surface, [caption]);
+      if (captionLink) {
+        drawLinks(surface, [captionLink], describe);
+      }
+    });
   }
   drawRule(surface, block.rule, accent);
 }

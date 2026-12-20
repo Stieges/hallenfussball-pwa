@@ -1,6 +1,6 @@
 /**
  * Tabelle mit Raster zeichnen (T7b, @DR-035; im Endstand auch Finalrunde @DR-054 und Siegerehrung @DR-052; Struktur Task 13,
- * @DR-058, @DR-059): helle Flächen für Kopf, Spalten und Zebra, das graue Raster, Akzentlinien zwischen den Runden, die kräftige Linie
+ * @DR-058): helle Flächen für Kopf, Spalten und Zebra, das graue Raster, Akzentlinien zwischen den Runden, die kräftige Linie
  * unter dem Kopf der Torschützenliste, das Gruppenzeichen im Kopf und alle Texte in Lesereihenfolge. Das Modell hat alles gemessen;
  * hier steht keine Rechnung. Die Tabelle ist eine `Table`; die Zellen ergeben sich aus dem Raster (`standingsCells.ts`): die erste
  * Zeile `TH` (scope Spalte), alle weiteren `TD`, leere Zellen eingeschlossen. Der Buchstabe im Gruppenzeichen ist Zierrat
@@ -55,7 +55,7 @@ export function drawStandings(surface: PdfSurface, block: StandingsTableBlock, a
     cellsOf([...block.grid, ...(block.accent ?? []), ...(block.heavy ?? [])], rest).forEach((cells, rowIndex) => {
       surface.tagged('TR', {}, () => {
         if (rowIndex > 0 && isRoundTitleRow(cells)) {
-          drawCell(surface, 'TH', cells[0] ?? [], { scope: 'Row' });
+          drawCell(surface, 'TH', cells[0] ?? [], { scope: 'Row', colSpan: cells.length });
           return;
         }
         for (const runs of cells) {

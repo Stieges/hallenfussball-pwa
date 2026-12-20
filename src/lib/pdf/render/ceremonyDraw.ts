@@ -1,5 +1,5 @@
 /**
- * Seite „Siegerehrung“ auszeichnen (Task 14, @DR-052, @DR-058, @DR-059): die Überschriften („Platzierung“, „Torschützen“) sind `H2`, jeder
+ * Seite „Siegerehrung“ auszeichnen (Task 14, @DR-052, @DR-058): die Überschriften („Platzierung“, „Torschützen“) sind `H2`, jeder
  * Platz ein Absatz (`P`, Nummer und Name zusammen), die Fußnote ein Absatz. Die Torschützenliste ist eine `Table`: der Kopf Rang | Verein |
  * Nr. | Tore eine `TR` mit `TH` (scope Spalte), jede Zeile eine `TR` mit einer `TD` je Spalte (auch wenn der Rang bei Gleichstand fehlt).
  * Die Spalte eines Textstücks ergibt sich aus der Lage seines Ankerpunkts: er stimmt mit dem des Kopfstücks der Spalte überein.

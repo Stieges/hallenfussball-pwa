@@ -97,3 +97,40 @@ export function outline(node: StructNode, depth = 0): string[] {
   const label = `${'  '.repeat(depth)}${node.role}${node.text === undefined ? '' : ` „${node.text}“`}${node.alt === undefined ? '' : ` [alt ${node.alt}]`}${node.scope === undefined ? '' : ` [scope ${node.scope}]`}`;
   return [label, ...node.children.flatMap(child => outline(child, depth + 1))];
 }
+
+/** Zeichen- und Malbefehle, die Inhalt auf die Seite bringen (Text, Flächen, Striche, Bilder). */
+const PAINT_OPS: ReadonlySet<number> = new Set([
+  pdfjs.OPS.showText, pdfjs.OPS.showSpacedText, pdfjs.OPS.nextLineShowText, pdfjs.OPS.nextLineSetSpacingShowText,
+  pdfjs.OPS.fill, pdfjs.OPS.eoFill, pdfjs.OPS.stroke, pdfjs.OPS.closeStroke, pdfjs.OPS.fillStroke, pdfjs.OPS.eoFillStroke,
+  pdfjs.OPS.closeFillStroke, pdfjs.OPS.closeEOFillStroke, pdfjs.OPS.paintImageXObject, pdfjs.OPS.paintInlineImageXObject,
+  pdfjs.OPS.paintImageMaskXObject, pdfjs.OPS.shadingFill,
+]);
+
+/**
+ * Zeichen- und Malbefehle außerhalb jeder Markierung (`BMC`/`BDC` … `EMC`), je Seite gezählt: Text, Fläche, Strich oder Bild ohne
+ * Markierung ist unmarkierter Inhalt (PDF/UA 7.1-3). Er steht nicht im Strukturbaum und fiele dort nicht auf. Leer = alles markiert.
+ */
+export async function unmarkedOps(bytes: Uint8Array): Promise<string[]> {
+  const document = await pdfjs.getDocument({ data: bytes.slice(), useSystemFonts: false, standardFontDataUrl: STANDARD_FONTS }).promise;
+  const names = new Map(Object.entries(pdfjs.OPS).map(([name, code]) => [code, name]));
+  const found: string[] = [];
+  for (let n = 1; n <= document.numPages; n++) {
+    const list = await (await document.getPage(n)).getOperatorList();
+    let depth = 0;
+    list.fnArray.forEach((fn, index) => {
+      if (fn === pdfjs.OPS.beginMarkedContent || fn === pdfjs.OPS.beginMarkedContentProps) {depth += 1;}
+      else if (fn === pdfjs.OPS.endMarkedContent) {depth -= 1;}
+      else if (depth === 0) {
+        // pdfjs fasst Pfad und Malbefehl zu `constructPath` zusammen; der Malbefehl steht dann im ersten Argument
+        const painted = fn === pdfjs.OPS.constructPath ? ((list.argsArray[index] as unknown[] | undefined)?.[0] as number) : fn;
+        if (PAINT_OPS.has(painted)) {found.push(`Seite ${n}: ${names.get(painted) ?? painted}`);}
+      }
+    });
+  }
+  return found;
+}
+
+/** Alle `ColSpan`-Werte der Tabellen-Attribute im PDF (pdfjs liefert sie nicht); sie stehen im Klartext der Attributobjekte. */
+export function colSpansIn(bytes: Uint8Array): number[] {
+  return [...Buffer.from(bytes).toString('latin1').matchAll(/\/ColSpan (\d+)/g)].map(match => Number(match[1]));
+}

@@ -1,5 +1,5 @@
 /**
- * Strukturbaum und Markierungen des PDFKit-Adapters (Plan PDFKit-Umstieg, Task 12; @DR-058, @DR-059, @DR-061).
+ * Strukturbaum und Markierungen des PDFKit-Adapters (Plan PDFKit-Umstieg, Task 12; @DR-058, @DR-061).
  *
  * Modell (Abschnitt „Zeichenschicht“ des Plans; PDFKit kann Markierungen **nicht** verschachteln, A3):
  *  1. `tagged` legt ein Strukturelement an und hängt es an das innerste offene; es markiert selbst keinen Inhalt.
@@ -71,9 +71,9 @@ export function createStructure(doc: StructureDoc, strict: boolean): StructureLa
       ...(attrs.lang === undefined ? {} : { lang: attrs.lang }),
     };
     const element = doc.struct(type, options) as StructElement;
-    if (attrs.scope !== undefined) {
-      // A13: `Scope` hat PDFKit 0.21 nicht in der öffentlichen API; Attributobjekt am Element (Tabellen-Attribute)
-      const attributes = doc.ref({ O: 'Table', Scope: attrs.scope });
+    if (attrs.scope !== undefined || attrs.colSpan !== undefined) {
+      // A13: `Scope` und `ColSpan` hat PDFKit 0.21 nicht in der öffentlichen API; Attributobjekt am Element (Tabellen-Attribute)
+      const attributes = doc.ref({ O: 'Table', ...(attrs.scope === undefined ? {} : { Scope: attrs.scope }), ...(attrs.colSpan === undefined ? {} : { ColSpan: attrs.colSpan }) });
       attributes.end();
       element.dictionary.data['A'] = attributes;
     }

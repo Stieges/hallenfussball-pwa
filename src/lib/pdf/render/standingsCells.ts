@@ -1,5 +1,5 @@
 /**
- * Zellen einer Tabelle mit Raster aus dem Modell lesen (Task 13, @DR-059): `StandingsTableBlock` hält Raster und Textstücke flach;
+ * Zellen einer Tabelle mit Raster aus dem Modell lesen (Task 13, @DR-058): `StandingsTableBlock` hält Raster und Textstücke flach;
  * die Zellen ergeben sich aus den Linien. Waagerechte Linien trennen die Zeilen, senkrechte die Spalten; ein Textstück gehört in die
  * Zelle, in der sein Ankerpunkt (`x`, Grundlinie `y`) liegt. Rein, ohne Zeichnen. Die Folge der Textstücke bleibt wie im Modell, wenn
  * das Modell Zeile für Zeile und in jeder Zeile Spalte für Spalte ausgibt (so baut es `tablesModel`).

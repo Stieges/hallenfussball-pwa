@@ -118,7 +118,7 @@ export const printRule = {
 export const printTableGrid = {
   color: [140, 140, 140],
   stroke: pt(0.75),
-  /** Zuordnung eines Textstücks zu Zelle und Spalte nach seinem Ankerpunkt (Struktur-Tags, @DR-059): Rundungsspielraum in mm. */
+  /** Zuordnung eines Textstücks zu Zelle und Spalte nach seinem Ankerpunkt (Struktur-Tags, @DR-058): Rundungsspielraum in mm. */
   cellMatch: 0.001,
 } as const;
 

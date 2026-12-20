@@ -14,7 +14,7 @@ import { rgbOf } from './writeLine';
 
 /**
  * Zeichnet Textstücke in der Reihenfolge der Liste (Lesereihenfolge, @DR-039); schwarz und aufrecht. `decorative` nennt Stücke, die
- * nur Zierrat sind (Doppelpunkt der Schreiblinien): sie stehen als Artefakt, nicht im Strukturbaum (@DR-058, @DR-059).
+ * nur Zierrat sind (Doppelpunkt der Schreiblinien): sie stehen als Artefakt, nicht im Strukturbaum (@DR-058).
  */
 export function drawRuns(surface: PdfSurface, runs: readonly TextRun[], decorative?: (run: TextRun) => boolean): void {
   const family = fontOf(surface);
@@ -45,7 +45,7 @@ export function drawTagged(surface: PdfSurface, type: StructType, runs: readonly
   surface.tagged(type, attrs, () => drawRuns(surface, runs, decorative));
 }
 
-/** Eine Tabellenzelle: das Element steht auch ohne Textstücke, damit jede Zeile gleich viele Zellen hat (@DR-059). */
+/** Eine Tabellenzelle: das Element steht auch ohne Textstücke, damit jede Zeile gleich viele Zellen hat (@DR-058). */
 export function drawCell(surface: PdfSurface, type: 'TH' | 'TD', runs: readonly TextRun[], attrs: StructAttrs = {}, decorative?: (run: TextRun) => boolean): void {
   surface.tagged(type, attrs, () => drawRuns(surface, runs, decorative));
 }

@@ -13,7 +13,7 @@ import { handzettelPdf } from './handzettelPdf';
 import { endstandHallencup, endstandPdf } from './endstandSupport';
 import { noticePdf } from './pdfNoticeSupport';
 import { fixtureLogo } from './pdfLogoFixture';
-import { findAll, outline, readStruct, type StructNode } from './pdfjsStruct';
+import { colSpansIn, findAll, outline, readStruct, unmarkedOps, type StructNode } from './pdfjsStruct';
 import { translatorFor } from './pdfText';
 import { readMetadata } from './pdfjsLayout';
 
@@ -43,11 +43,20 @@ describe.each(LOCALES)('@DR-058 @DR-054 @DR-052 @DR-051 Endstand: Strukturbaum (
     const finale = tables.find(table => findAll(table, 'TH').some(th => th.scope === 'Row'));
     expect(finale, 'Raster der Finalrunde: Rundennamen als Kopfzellen (scope Zeile)').toBeDefined();
     expect(findAll(finale!, 'TH').some(th => trim(th) === t('pdf.result'))).toBe(true);
-    // jede Zeile hat so viele Zellen wie der Kopf
+    // PDF/UA 7.2-43: jede Zeile der Finalrunde hat gleich viele Spalten wie der Kopf, die Rundenzeile über ColSpan (kein Filter)
     const breite = finale?.children[0]?.children.length;
-    const spielzeilen = (finale?.children ?? []).filter(tr => tr.children.every(cell => cell.role === 'TD'));
-    expect(spielzeilen.length).toBeGreaterThan(0);
-    expect(spielzeilen.every(tr => tr.children.length === breite)).toBe(true);
+    const spannen = colSpansIn(bytes);
+    expect(spannen.length, 'ColSpan der Rundenzeilen').toBeGreaterThan(0);
+    expect(spannen.every(spanne => spanne === breite)).toBe(true);
+    for (const tr of finale?.children ?? []) {
+      const rundenzeile = tr.children.length === 1 && tr.children[0]?.scope === 'Row';
+      expect(rundenzeile ? (spannen[0] ?? 0) : tr.children.length).toBe(breite);
+    }
+  });
+
+  it('alle Zeichen- und Malbefehle stehen in einer Markierung (kein unmarkierter Inhalt, PDF/UA 7.1-3)', async () => {
+    const { bytes } = await endstandPdf(endstandHallencup(), options);
+    expect(await unmarkedOps(bytes)).toEqual([]);
   });
 
   it('Siegerehrung: Überschriften „Platzierung“ und „Torschützen“ als H2, Plätze als Absätze, Torschützen als Table mit Rang | Verein | Nr. | Tore', async () => {

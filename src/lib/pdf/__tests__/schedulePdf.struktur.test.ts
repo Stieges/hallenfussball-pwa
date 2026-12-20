@@ -1,5 +1,5 @@
 /**
- * Strukturbaum des Spielplan-PDFs (Plan PDFKit-Umstieg, Task 13; @DR-058 Lesereihenfolge, @DR-059 Tabellen, @DR-061 Ersatztexte).
+ * Strukturbaum des Spielplan-PDFs (Plan PDFKit-Umstieg, Task 13; @DR-058 Lesereihenfolge und Tabellen, @DR-059 Kürzel „SR“, @DR-061 Ersatztexte).
  * Nur gegen PDFKit: der jsPDF-Adapter schreibt keine Struktur. Gelesen wird der Baum aus dem fertigen PDF (`readStruct`), nie der
  * Aufruf der Bibliothek. Der strenge Modus (`strictTags`, nur in Tests) wirft, sobald irgendein Text ohne Blatt-Element gezeichnet wird.
  * Kurzkopf der Folgeseiten: Weg (b) der Entscheidung zu Q6 (Zierrat, nur der Link des QR bleibt im Baum); Kennung @DR-058.
@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FALL_B, FALL_B_SR, type HandzettelFall } from './fixtures/handzettelFaelle';
 import { handzettelPdf, type HandzettelOptions } from './handzettelPdf';
 import { fixtureLogo } from './pdfLogoFixture';
-import { findAll, outline, readStruct, type StructNode } from './pdfjsStruct';
+import { colSpansIn, findAll, outline, readStruct, unmarkedOps, type StructNode } from './pdfjsStruct';
 import { leseTexte } from './pdfjsText';
 
 beforeEach(() => { vi.stubEnv('PDF_SURFACE', 'pdfkit'); });
@@ -66,11 +66,17 @@ describe.each(FASSUNGEN)('@DR-058 @DR-059 @DR-061 Strukturbaum: %s', (_name, loc
   it('Fußzeile je Seite: Sect mit P und Link; Fuß von Seite 1 steht im Baum vor dem ersten Inhalt von Seite 2; Kopf zuerst, Fuß am Ende der Seite', async () => {
     const { root } = await baum(FALL_B_SR, opts);
     const fuesse = root.children.filter(node => node.role === 'Sect');
-    const seiten = Math.max(...findAll(root, 'Sect').map(node => node.page ?? 0));
+    const seiten = (await handzettelPdf(FALL_B_SR, opts)).pages.length;
+    expect(seiten).toBeGreaterThan(1);
     expect(fuesse.length).toBe(seiten);
     fuesse.forEach(fuss => {
       expect(fuss.children.some(child => child.role === 'P')).toBe(true);
       expect(fuss.children.some(child => child.role === 'Link')).toBe(true);
+    });
+    // jede Fußzeile ist das letzte Wurzelkind ihrer Seite
+    fuesse.forEach(fuss => {
+      const aufSeite = root.children.filter(node => node.page === fuss.page);
+      expect(aufSeite.at(-1)).toBe(fuss);
     });
     const ersterVonSeite2 = root.children.findIndex(node => node.page === 2);
     const fussSeite1 = root.children.findIndex(node => node.role === 'Sect' && node.page === 1);
@@ -128,5 +134,36 @@ describe.each(FASSUNGEN)('@DR-058 @DR-059 @DR-061 Strukturbaum: %s', (_name, loc
     expect(findAll(root, 'H1').filter(node => (node.page ?? 0) > 1)).toHaveLength(0);
     const linksSeite2 = findAll(root, 'Link').filter(node => node.page === 2);
     expect(linksSeite2.length).toBeGreaterThan(0);
+  });
+});
+
+describe.each(FASSUNGEN)('@DR-058 PDF/UA: regelmäßige Tabellen, Lesereihenfolge der Links, kein unmarkierter Inhalt: %s', (_name, _locale, opts) => {
+  it('jede Zeile der Finalrunde hat so viele Spalten wie der Kopf; die Rundenzeile deckt sie über ColSpan (veraPDF 7.2-43)', async () => {
+    const { root, bytes } = await baum(FALL_B_SR, opts);
+    const finale = findAll(root, 'Table').find(table => findAll(table, 'TH').some(th => th.scope === 'Row'));
+    expect(finale, 'Finalrunde mit Rundennamen').toBeDefined();
+    const breite = finale?.children[0]?.children.length;
+    const spannen = colSpansIn(bytes);
+    expect(spannen.length).toBeGreaterThan(0);
+    expect(spannen.every(spanne => spanne === breite)).toBe(true);
+    for (const tr of finale?.children ?? []) {
+      const rundenzeile = tr.children.length === 1 && tr.children[0]?.scope === 'Row';
+      expect(rundenzeile ? (spannen[0] ?? 0) : tr.children.length).toBe(breite);
+    }
+  });
+
+  it('die Links von QR und Beschriftung stehen auf Seite 1 vor der ersten Spieltabelle, wie auf dem Papier', async () => {
+    const { root } = await baum(FALL_B_SR, opts);
+    const seite1 = root.children.filter(node => node.page === 1);
+    const ersterLink = seite1.findIndex(node => node.role === 'Link');
+    const ersteTabelle = seite1.findIndex(node => node.role === 'Table');
+    expect(ersterLink).toBeGreaterThanOrEqual(0);
+    expect(ersterLink).toBeLessThan(ersteTabelle);
+    expect(seite1.filter(node => node.role === 'Link').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('alle Zeichen- und Malbefehle stehen in einer Markierung (kein unmarkierter Inhalt, PDF/UA 7.1-3)', async () => {
+    const { bytes } = await baum(FALL_B_SR, opts);
+    expect(await unmarkedOps(bytes)).toEqual([]);
   });
 });

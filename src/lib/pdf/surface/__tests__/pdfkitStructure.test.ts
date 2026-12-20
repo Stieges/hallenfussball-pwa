@@ -1,11 +1,11 @@
 /**
- * @DR-058 @DR-059 @DR-061 Struktur-Bausteine des PDFKit-Adapters (Task 12): Überschriften, Tabellen, Figure mit Alt, Link mit Beschreibung,
+ * @DR-058 @DR-061 Struktur-Bausteine des PDFKit-Adapters (Task 12): Überschriften, Tabellen, Figure mit Alt, Link mit Beschreibung,
  * Ersatztext, Artefakt, strenger Modus. Gemessen wird am fertigen PDF über pdfjs (`readStruct`), nie am Aufruf der Bibliothek.
  */
 import { describe, expect, it } from 'vitest';
 import { fixtureLogo } from '../../__tests__/pdfLogoFixture';
 import { readLayout, readMetadata } from '../../__tests__/pdfjsLayout';
-import { findAll, outline, readStruct } from '../../__tests__/pdfjsStruct';
+import { colSpansIn, findAll, outline, readStruct, unmarkedOps } from '../../__tests__/pdfjsStruct';
 import { createPdfkitSurface } from '../pdfkitSurface';
 import type { PdfSurface } from '../types';
 
@@ -40,7 +40,7 @@ describe('@DR-058 Überschriften und Absätze', () => {
   });
 });
 
-describe('@DR-059 Tabellen', () => {
+describe('@DR-058 Tabellen', () => {
   it('Table > TR > TH (scope Column) und TD in Zeilenreihenfolge', async () => {
     const surface = await surfaceWith();
     surface.tagged('Table', {}, () => {
@@ -170,5 +170,48 @@ describe('@DR-060 Sprache und Titel im getaggten Dokument', () => {
     expect(text).toContain('/DisplayDocTitle true');
     expect(text).toContain('pdfuaid:part');
     expect(text).not.toContain('/CIDSet');
+  });
+});
+
+describe('@DR-058 @DR-064 kein unmarkierter Inhalt (PDF/UA 7.1-3), nicht nur kein Baumknoten', () => {
+  it('Grafiken außerhalb von Figure und artifact() sind markiert: kein Zeichen- oder Malbefehl liegt außerhalb einer Markierung', async () => {
+    const surface = await surfaceWith();
+    const logo = fixtureLogo(2);
+    surface.tagged('P', {}, () => surface.text('Inhalt', 10, 20));
+    surface.line(10, 25, 50, 25);
+    surface.rect(10, 30, 20, 5, 'F');
+    surface.image(logo.data, logo.format, 40, 30, 20, 10);
+    surface.artifact(() => { surface.text('Seite 1 von 1', 10, 280); surface.line(10, 270, 50, 270); });
+    const bytes = await surface.finish();
+
+    expect(await unmarkedOps(bytes)).toEqual([]);
+  });
+
+  it('Gegenprobe: ein Dokument mit unmarkiertem Strich wird erkannt', async () => {
+    const surface = await createPdfkitSurface({ ...base, tagged: false });
+    surface.setFont('helvetica', 'normal');
+    surface.line(10, 25, 50, 25);
+
+    expect((await unmarkedOps(await surface.finish())).length).toBeGreaterThan(0);
+  });
+});
+
+describe('@DR-058 ColSpan und Ersatztext an der Kopfzelle', () => {
+  it('colSpan an der Kopfzelle steht im Attributobjekt neben dem Scope', async () => {
+    const surface = await surfaceWith();
+    surface.tagged('Table', {}, () => {
+      surface.tagged('TR', {}, () => surface.tagged('TH', { scope: 'Row', colSpan: 3 }, () => surface.text('Halbfinale', 10, 20)));
+    });
+    const bytes = await surface.finish();
+
+    expect(colSpansIn(bytes)).toEqual([3]);
+    expect(outline(await readStruct(bytes))).toContain('      TH „Halbfinale“ [scope Row]');
+  });
+
+  it('TH mit actualText: Knoten mit alt gleich dem Ersatztext (A7)', async () => {
+    const surface = await surfaceWith();
+    surface.tagged('Table', {}, () => surface.tagged('TR', {}, () => surface.tagged('TH', { scope: 'Column', actualText: 'Schiedsrichter' }, () => surface.text('SR', 10, 20))));
+
+    expect(findAll(await readStruct(await surface.finish()), 'TH').map(th => `${th.text}|${th.alt}`)).toEqual(['SR|Schiedsrichter']);
   });
 });
