@@ -6,7 +6,6 @@
  * Die Namen folgen den Aufrufen, die der Code vor dem Umstieg an jsPDF richtete (26 `doc.*`-Methoden, `internal.pageSize`,
  * `triangle`), damit die Umstellung der Zeichenfunktionen fast nur ein Typwechsel ist.
  */
-import type { jsPDF } from 'jspdf';
 import type { PdfFormat, PdfOrientation } from '../layout';
 import type { PdfFontBytes } from '../fonts';
 
@@ -78,16 +77,4 @@ export interface SurfaceOptions {
   strictTags?: boolean;
   /** „?“-Ersatz für nicht druckbare Zeichen (@DR-012): läuft vor jedem Zeichnen und Messen. Vorgabe: unverändert. */
   sanitize?: (text: string) => string;
-}
-
-/**
- * Brücke bis Task 7 (Aufrufer speichern fertige Bytes): Aufrufer und Tests lesen das jsPDF-Dokument noch selbst
- * (`output`, `save`, `internal.pageSize`). Nur der jsPDF-Adapter trägt es.
- */
-export function jspdfDocOf(surface: PdfSurface): jsPDF {
-  const doc = (surface as { doc?: jsPDF }).doc;
-  if (doc === undefined) {
-    throw new Error('Dieses Dokument hat keine Bibliotheks-Brücke (PDF_SURFACE=pdfkit)');
-  }
-  return doc;
 }

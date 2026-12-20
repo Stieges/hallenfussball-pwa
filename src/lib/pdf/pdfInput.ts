@@ -5,7 +5,6 @@
  * Die Vorgaben stehen hier an einer Stelle (`toPdfInput`).
  */
 import i18next from 'i18next';
-import type { jsPDF } from 'jspdf';
 import type { GeneratedSchedule } from '../../core/generators';
 import type { ScorerRow } from '../../core/standings/finalStandings/types';
 import type { Standing, Tournament } from '../../types/tournament';
@@ -18,7 +17,7 @@ import type { PDFExportOptions, PdfAccent } from './pdfOptions';
 import type { RankEntry } from './placement';
 import { appTranslator } from './appTranslator';
 import { openSurfaceWithFonts } from './surface/open';
-import { jspdfDocOf, type PdfSurface } from './surface/types';
+import type { PdfSurface } from './surface/types';
 import { buildPdfTexts, resolvePdfLocale, type PdfLocale, type PdfTexts, type PdfTranslator } from './translations';
 import type { PdfAudience } from './visibility';
 
@@ -82,8 +81,6 @@ export function toPdfInput({ schedule, standings, options }: SchedulePdfInput): 
 /** Das geöffnete Dokument mit Schrift und Texten, vor dem Seitenmaß. */
 export interface OpenedDocument {
   surface: PdfSurface;
-  /** Brücke bis Task 7: das jsPDF-Dokument hinter der Zeichenschicht, damit Aufrufer und Tests noch `output`/`save` lesen. */
-  doc: jsPDF;
   t: PdfTexts;
   font: string;
   mode: PdfFontMode;
@@ -104,7 +101,7 @@ export interface RenderContext {
 export async function openDocument(input: PdfInput, format: PdfFormat = 'a4'): Promise<OpenedDocument> {
   const { surface, mode } = await openSurfaceWithFonts({ orientation: input.orientation, format, tagged: false });
   surface.setFont(fontOf(surface), 'normal');
-  return { surface, doc: jspdfDocOf(surface), t: buildPdfTexts(input.translate, input.locale), font: fontOf(surface), mode };
+  return { surface, t: buildPdfTexts(input.translate, input.locale), font: fontOf(surface), mode };
 }
 
 /** Kontext aus dem geöffneten Dokument und dem Seitenmaß. */

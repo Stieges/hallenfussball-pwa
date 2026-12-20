@@ -75,25 +75,24 @@ function drawLinkRow(surface: PdfSurface, link: NonNullable<FooterContent['link'
   surface.setFont(family, 'normal');
 }
 
-/** Zeichnet Fußlinie und Fußzeile auf jede Seite. Nach dem Satz aufrufen, wenn die Seitenzahl feststeht. */
-export function drawFooters(surface: PdfSurface, geo: PageGeometry, content: FooterContent): void {
-  const total = surface.pageCount();
+/**
+ * Zeichnet Fußlinie und Fußzeile auf die aktuelle Seite (`page` von `total`). Nach dem Inhalt der Seite und vor dem Seitenwechsel
+ * aufrufen: die Reihenfolge der Aufrufe bestimmt die Lesereihenfolge (@DR-039, @DR-058).
+ */
+export function drawFooter(surface: PdfSurface, geo: PageGeometry, content: FooterContent, page: number, total: number): void {
   const rows = leftRows(surface, content, geo.contentWidth - pageColumn(surface, content));
   const text = [...rows.main, ...rows.contact];
   const first = content.link === undefined ? 0 : 1;
-  for (let page = 1; page <= total; page++) {
-    surface.setPage(page);
-    surface.setDrawColor(printColors.ink);
-    surface.setLineWidth(printStroke.foot);
-    surface.line(geo.left, geo.footRuleY, geo.left + geo.contentWidth, geo.footRuleY);
-    if (content.link) {
-      drawLinkRow(surface, content.link, geo.left, geo.footerY);
-    }
-    setFooterFace(surface);
-    text.forEach((row, index) => {
-      surface.text(row, geo.left, geo.footerY + (index + first) * printMetrics.footAdvance);
-    });
-    // „Seite x von y“ auf der letzten Zeile, rechtsbündig, auf jeder Seite an derselben Stelle (@DR-044)
-    surface.text(content.pageLabel(page, total), geo.left + geo.contentWidth, geo.footerY + (text.length + first - 1) * printMetrics.footAdvance, { align: 'right' });
+  surface.setDrawColor(printColors.ink);
+  surface.setLineWidth(printStroke.foot);
+  surface.line(geo.left, geo.footRuleY, geo.left + geo.contentWidth, geo.footRuleY);
+  if (content.link) {
+    drawLinkRow(surface, content.link, geo.left, geo.footerY);
   }
+  setFooterFace(surface);
+  text.forEach((row, index) => {
+    surface.text(row, geo.left, geo.footerY + (index + first) * printMetrics.footAdvance);
+  });
+  // „Seite x von y“ auf der letzten Zeile, rechtsbündig, auf jeder Seite an derselben Stelle (@DR-044)
+  surface.text(content.pageLabel(page, total), geo.left + geo.contentWidth, geo.footerY + (text.length + first - 1) * printMetrics.footAdvance, { align: 'right' });
 }

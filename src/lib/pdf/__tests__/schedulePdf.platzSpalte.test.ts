@@ -19,12 +19,12 @@ const trimmed = (text: LayoutText): string => text.str.trim();
 /** Seiten des fertigen PDFs mit gegebenen Standings (ohne Aufruf über `layoutOf`, der keine Standings annimmt). */
 async function seitenMit(standings: Standing[] | undefined): Promise<LayoutPage[]> {
   const tournament = hallencupTournament();
-  const { doc } = await buildSchedulePdf({
+  const { bytes } = await buildSchedulePdf({
     schedule: hallencupSchedule(tournament),
     standings,
     options: { locale: 'de', translate: translatorFor('de'), tournament },
   });
-  return readLayout(new Uint8Array(doc.output('arraybuffer')));
+  return readLayout(bytes);
 }
 
 /**

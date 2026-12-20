@@ -7,7 +7,6 @@
  * kein Sponsor-Text, kein Stand. Nicht geteilt: kein Aushang, sondern die Fehlerart `notShared`.
  * Titel und Sprache der Datei wie beim Spielplan (@DR-039), der QR ist ein Link zur Zuschauer-Seite (@DR-038; T9, C-PDF-AUSHANG-METADATEN).
  */
-import type jsPDF from 'jspdf';
 import { printColors, printUnit } from '../../design-tokens/print';
 import { printNotice } from '../../design-tokens/print-notice';
 import { qrModules, shortViewerAddress, viewerUrl } from '../qr/publicQr';
@@ -25,7 +24,7 @@ import { drawStroke, rgbOf } from './render/writeLine';
 
 /** Ergebnis: das fertige Dokument oder die Fehlerart. Nicht geteilt: kein Aushang (Hinweis im Dialog, C8). */
 export type NoticeBuild =
-  | { ok: true; doc: jsPDF; notes: string[]; hints: PdfHints; filename: string }
+  | { ok: true; bytes: Uint8Array; notes: string[]; hints: PdfHints; filename: string }
   | { ok: false; reason: 'notShared' };
 
 /** Zeilenabstand einer Schrift in mm, `lineEm` als Vielfaches der Schrift. */
@@ -155,5 +154,5 @@ export async function buildNoticePdf(input: PdfInput): Promise<NoticeBuild> {
     y = centered(ctx, line, center, geo.contentWidth, y, printNotice.addressPt, 'bold');
   }
 
-  return { ok: true, doc: opened.doc, notes, hints, filename: noticePdfFilename(title, notice.titleSuffix) };
+  return { ok: true, bytes: await surface.finish(), notes, hints, filename: noticePdfFilename(title, notice.titleSuffix) };
 }

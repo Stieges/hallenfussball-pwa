@@ -84,8 +84,8 @@ export async function renderSchedulePdf(
 ): Promise<RenderedPdf> {
   const locale = options.locale ?? 'de';
   const withTexts: PDFExportOptions = { locale, translate: translatorFor(locale), tournament: hallencupTournament(), ...options };
-  const { doc, filename } = await buildSchedulePdf({ schedule, standings, options: withTexts });
-  const pdf = await extractPdfText(new Uint8Array(doc.output('arraybuffer')), filename);
+  const { bytes, filename } = await buildSchedulePdf({ schedule, standings, options: withTexts });
+  const pdf = await extractPdfText(bytes, filename);
   return { ...pdf, pages: pdf.pages.map(page => page.filter(t => t.trim() !== '')) };
 }
 

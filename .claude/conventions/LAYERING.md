@@ -23,6 +23,20 @@ ist die Schicht falsch. Eine bewusste Ausnahme (RepositoryContext) ist mit
 `// eslint-disable-next-line no-restricted-imports -- TODO(layering): ...`
 markiert und als Cleanup-Task vermerkt.
 
+### ✅ PDF-Bibliotheken nur in der Zeichenschicht — **error** (@PW-002)
+
+```ts
+// Verboten überall außer in src/lib/pdf/surface/** (Adapter und surface/__tests__):
+import jsPDF from 'jspdf';              // → error (ebenso jspdf-autotable, pdfkit, pdfkit/*, fontkit)
+```
+
+Alles andere (Zeichenfunktionen `render/*`, Aufrufer, Tests) geht über `PdfSurface` (`src/lib/pdf/surface/types.ts`).
+Übergang bis Task 17/19 des PDFKit-Umstiegs: `src/lib/pdfStatisticsExporter.ts` und `src/lib/pdf/jspdfTypes.ts`.
+
+**Flat-Config-Falle:** ein späterer Block für dieselben Dateien ERSETZT die Optionen von `no-restricted-imports`. Darum stehen
+die PDF-Muster (`pdfLibraryPatterns`) in jedem Block, der Muster setzt (global, Arbeitsplatz, `core/`); der Ausnahme-Block für die
+Zeichenschicht steht danach und setzt nur die TanStack-Sperre neu. Test: `src/lib/pdf/surface/__tests__/lintGrenze.test.ts`.
+
 ## Nicht enforced (offen)
 
 ### ❓ `components/` → `features/`

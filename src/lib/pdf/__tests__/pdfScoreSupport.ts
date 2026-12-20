@@ -49,12 +49,12 @@ export async function lesen(
   tournament: Tournament,
   options: Partial<PDFExportOptions> = {},
 ): Promise<LayoutPage[]> {
-  const { doc } = await buildSchedulePdf({
+  const { bytes } = await buildSchedulePdf({
     schedule,
     standings: undefined,
     options: { locale: 'de', translate: translatorFor('de'), tournament, includeScores: true, ...options },
   });
-  return readLayout(new Uint8Array(doc.output('arraybuffer')));
+  return readLayout(bytes);
 }
 
 /** Das „Hallencup Nord“ mit Stand `updates`, gelesen. */

@@ -18,12 +18,12 @@ function scheduleWithNames(names: string[]) {
 
 /** Die Bytes, wie `exportScheduleToPDF` sie speichern würde. */
 async function pdfBytes(schedule: ReturnType<typeof scheduleWithNames>, locale: 'de' | 'en' = 'de'): Promise<Uint8Array> {
-  const { doc } = await buildSchedulePdf({
+  const { bytes } = await buildSchedulePdf({
     schedule,
     standings: undefined,
     options: { locale, translate: translatorFor(locale), tournament: hallencupTournament() },
   });
-  return new Uint8Array(doc.output('arraybuffer'));
+  return bytes;
 }
 
 function allText(pages: string[][]): string {

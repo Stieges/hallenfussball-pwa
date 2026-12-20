@@ -35,13 +35,13 @@ export interface PdfLesung {
 
 /** Seiten des fertigen PDFs, so wie `exportScheduleToPDF` sie speichern würde. */
 export async function layoutOf(options: TestPdfOptions = {}, schedule: GeneratedSchedule = hallencupSchedule()): Promise<PdfLesung> {
-  const { doc } = await buildSchedulePdf({
+  const { bytes } = await buildSchedulePdf({
     schedule,
     standings: undefined,
     options: { locale: 'de', translate: translatorFor('de'), tournament: hallencupTournament(), ...options },
   });
-  const pages = await readLayout(new Uint8Array(doc.output('arraybuffer')));
-  return { pages, width: doc.internal.pageSize.getWidth(), height: doc.internal.pageSize.getHeight() };
+  const pages = await readLayout(bytes);
+  return { pages, width: pages[0].width, height: pages[0].height };
 }
 
 export interface PdfFixture {

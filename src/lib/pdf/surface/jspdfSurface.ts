@@ -13,19 +13,14 @@ import type { DrawStyle, PdfSurface, Rgb, StructAttrs, StructType, SurfaceOption
 /** Sprachcodes, die jsPDF kennt. */
 type LanguageCode = Parameters<jsPDF['setLanguage']>[0];
 
-/** Die Zeichenschicht samt dem darunterliegenden jsPDF-Dokument (Brücke bis Task 7, siehe `jspdfDocOf`). */
-export interface JspdfSurface extends PdfSurface {
-  readonly doc: jsPDF;
-}
-
 function cleaned(text: string | string[], sanitize: (text: string) => string): string | string[] {
   return typeof text === 'string' ? sanitize(text) : text.map(sanitize);
 }
 
-/** Legt ein jsPDF-Dokument an, registriert die Schrift und hüllt es in die Zeichenschicht. */
 const sameRgb = (a: Rgb, b: Rgb): boolean => a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
 
-export function createJspdfSurface(options: SurfaceOptions): Promise<JspdfSurface> {
+/** Legt ein jsPDF-Dokument an, registriert die Schrift und hüllt es in die Zeichenschicht. */
+export function createJspdfSurface(options: SurfaceOptions): Promise<PdfSurface> {
   const doc = new jsPDF({ orientation: options.orientation, unit: 'mm', format: options.format });
   if (options.fonts !== undefined) {
     doc.addFileToVFS(PDF_FONT.files.normal, options.fonts.normal);
@@ -38,8 +33,7 @@ export function createJspdfSurface(options: SurfaceOptions): Promise<JspdfSurfac
   const start = doc.getFont();
   const state = { font: { family: start.fontName, style: start.fontStyle }, size: doc.getFontSize(), text: [0, 0, 0] as Rgb, draw: [0, 0, 0] as Rgb, fill: [0, 0, 0] as Rgb, width: doc.getLineWidth() };
 
-  const surface: JspdfSurface = {
-    doc,
+  const surface: PdfSurface = {
     setFont(family, weight) {
       state.font = { family, style: weight };
       doc.setFont(family, weight);
