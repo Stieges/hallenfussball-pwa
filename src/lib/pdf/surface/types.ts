@@ -87,7 +87,7 @@ export interface SurfaceOptions {
 export function jspdfDocOf(surface: PdfSurface): jsPDF {
   const doc = (surface as { doc?: jsPDF }).doc;
   if (doc === undefined) {
-    throw new Error('Dieses Dokument hat kein jsPDF-Dokument (PDF_SURFACE=pdfkit)');
+    throw new Error('Dieses Dokument hat keine Bibliotheks-Brücke (PDF_SURFACE=pdfkit)');
   }
   return doc;
 }
