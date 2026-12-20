@@ -6,6 +6,7 @@
  * Render-Dateien und Tests lesen nur `PDF_FONT.family` bzw. die Abdeckung, nie einen Schriftnamen.
  */
 import type { jsPDF } from 'jspdf';
+import type { PdfSurface } from './surface/types';
 
 /** Abdeckung als Codepunkt-Bereiche (inklusive). Muss zur eingebetteten Teilmenge passen. */
 type CodepointRange = readonly [from: number, to: number];
@@ -15,6 +16,12 @@ const EMBEDDED_FAMILY = 'pdfSans';
 const FALLBACK_FAMILY = 'helvetica';
 /** Schrift je Dokument (B6, F1): kein Modulzustand, parallele Bauten stören sich nicht. */
 const familyOf = new WeakMap<object, string>();
+
+/** Die beiden Schnitte als base64 (die Daten in `fontData`). */
+export interface PdfFontBytes {
+  normal: string;
+  bold: string;
+}
 
 export const PDF_FONT = {
   /** Registrierter Schriftname der eingebetteten Schrift in jsPDF. Render-Code liest `fontOf(doc)`, im Rückfall `helvetica`. */
@@ -98,14 +105,34 @@ export function unrenderableChars(text: string, covers: GlyphCheck = isPdfGlyph)
 }
 
 /** Schriftname dieses Dokuments: die eingebettete Schrift, im Rückfall `helvetica` (gesetzt von `registerPdfFonts`). */
-export function fontOf(doc: jsPDF): string {
+export function fontOf(doc: jsPDF | PdfSurface): string {
   return familyOf.get(doc) ?? EMBEDDED_FAMILY;
+}
+
+/** Merkt die Schrift des Dokuments (nur `openSurface` ruft das nach dem Anlegen). */
+export function bindFontFamily(surface: PdfSurface, fonts: PdfFontBytes | undefined): void {
+  familyOf.set(surface, fonts === undefined ? FALLBACK_FAMILY : EMBEDDED_FAMILY);
 }
 
 /** Ergebnis der Schriftwahl: ob der Rückfall gilt und welche Zeichen die gewählte Schrift trägt. */
 export interface PdfFontMode {
   fallback: boolean;
   covers: GlyphCheck;
+}
+
+/** Schriftwahl zu den geladenen Daten: ohne Daten gilt die Standardschrift. */
+export function fontModeOf(fonts: PdfFontBytes | undefined): PdfFontMode {
+  return fonts === undefined ? { fallback: true, covers: isStandardGlyph } : { fallback: false, covers: isPdfGlyph };
+}
+
+/** Lädt beide Schnitte (base64); scheitert das Laden, gibt es keine Daten und es gilt die Standardschrift (B6, @DR-027). */
+export async function loadPdfFonts(): Promise<PdfFontBytes | undefined> {
+  try {
+    const [normal, bold] = await Promise.all([PDF_FONT.load.normal(), PDF_FONT.load.bold()]);
+    return { normal: normal.default, bold: bold.default };
+  } catch {
+    return undefined;
+  }
 }
 
 /**
