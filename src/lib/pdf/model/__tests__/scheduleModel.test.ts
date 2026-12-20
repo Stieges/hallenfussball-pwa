@@ -1,16 +1,16 @@
 /**
  * Seitenmodell des Spielplans (T6): @DR-002 (Reihenfolge, Folgeseite, Querformat), @DR-025 (Spalte „SR“), @DR-032/@DR-033
  * (Namen und Reserve-Regel), @DR-019 (Zustände), @DR-039 (Titel und Sprache der Datei). Fake-Messfunktion 2,0 / 2,2 mm je Zeichen;
- * je Modul ein Abgleichtest mit dem echten jsPDF-Adapter und der Schrift aus T1.
+ * je Modul ein Abgleichtest mit dem echten Zeichenschicht und der Schrift aus T1.
  */
-import { jsPDF } from 'jspdf';
 import { describe, expect, it } from 'vitest';
 import { printLimits, printUnit } from '../../../../design-tokens/print';
 import { printMatchRow } from '../../../../design-tokens/print-sheet';
-import { fontOf, registerPdfFonts } from '../../fonts';
+import { fontOf } from '../../fonts';
+import { testSurface } from '../../__tests__/surfaceSupport';
 import { refereeLabelFor } from '../../refereeLabel';
 import { FALL_A, FALL_B, FALL_C, fallBLang, mitStandA } from '../../__tests__/fixtures/handzettelFaelle';
-import { jspdfMeasure } from '../measure';
+import { surfaceMeasure } from '../measure';
 import type { MatchRowModel, MatchRowsBlock, ScheduleModel } from '../types';
 import type { PageGeometry } from '../../layout';
 import { matchPages, modelOf } from './modelSupport';
@@ -208,11 +208,10 @@ describe('@DR-039 Eigenschaften der Datei', () => {
   });
 });
 
-describe('Abgleich mit der echten Schrift (jsPDF-Adapter, T1)', () => {
+describe('Abgleich mit der echten Schrift (Zeichenschicht, T1)', () => {
   it('@DR-033 mit Inter statt der Fake-Messung: Fall b-lang mit einem langen Namen braucht die Stufe „eng“ und bleibt auf Seite 1', async () => {
-    const doc = new jsPDF({ unit: 'mm', format: 'a4' });
-    await registerPdfFonts(doc);
-    const { model } = modelOf(fallBLang(1), { measure: jspdfMeasure(doc, fontOf(doc)), ...laenger(LAGE.engInter) });
+    const { surface } = await testSurface();
+    const { model } = modelOf(fallBLang(1), { measure: surfaceMeasure(surface, fontOf(surface)), ...laenger(LAGE.engInter) });
 
     expect(model.fit).toBe('tight');
     expect(matchPages(model)).toHaveLength(1);
@@ -220,9 +219,8 @@ describe('Abgleich mit der echten Schrift (jsPDF-Adapter, T1)', () => {
   });
 
   it('@DR-033 mit Inter und dem größeren Titel: b-lang auf dem Satzspiegel von heute läuft auf der Folgeseite mit mindestens 3 Spielen weiter', async () => {
-    const doc = new jsPDF({ unit: 'mm', format: 'a4' });
-    await registerPdfFonts(doc);
-    const { model } = modelOf(fallBLang(1), { measure: jspdfMeasure(doc, fontOf(doc)) });
+    const { surface } = await testSurface();
+    const { model } = modelOf(fallBLang(1), { measure: surfaceMeasure(surface, fontOf(surface)) });
     const second = matchPages(model)[1]?.blocks.find(b => b.kind === 'matchRows');
 
     expect(model.fit).toBe('nextPage');
@@ -230,9 +228,8 @@ describe('Abgleich mit der echten Schrift (jsPDF-Adapter, T1)', () => {
   });
 
   it('@DR-032 mit Inter: „SV Kirchanschöring“ passt in eine Zeile, der lange Name bricht nach „/“', async () => {
-    const doc = new jsPDF({ unit: 'mm', format: 'a4' });
-    await registerPdfFonts(doc);
-    const rows = rowsOf(modelOf(fallBLang(1), { measure: jspdfMeasure(doc, fontOf(doc)) }).model);
+    const { surface } = await testSurface();
+    const rows = rowsOf(modelOf(fallBLang(1), { measure: surfaceMeasure(surface, fontOf(surface)) }).model);
 
     const sides = rows.flatMap(r => [r.home.name, r.away.name]);
 
@@ -241,9 +238,8 @@ describe('Abgleich mit der echten Schrift (jsPDF-Adapter, T1)', () => {
   });
 
   it('@DR-031 Fall b mit Inter: Kopf und Spiele auf einer Seite, Ende ca. 15:40', async () => {
-    const doc = new jsPDF({ unit: 'mm', format: 'a4' });
-    await registerPdfFonts(doc);
-    const { model } = modelOf(FALL_B, { measure: jspdfMeasure(doc, fontOf(doc)) });
+    const { surface } = await testSurface();
+    const { model } = modelOf(FALL_B, { measure: surfaceMeasure(surface, fontOf(surface)) });
 
     expect(matchPages(model)).toHaveLength(1);
     expect(rowsOf(model)).toHaveLength(20);

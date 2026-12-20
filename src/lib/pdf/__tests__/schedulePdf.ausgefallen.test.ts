@@ -4,13 +4,13 @@
  * @DR-019 gilt weiter: „ausgefallen“ ohne Schreiblinien, auch bei ausgeblendeten Ergebnissen. Am PDF (pdfjs) und im Seitenmodell
  * (echte Schrift: der Text bleibt in der Spalte „Ergebnis“, die Zeile wird nicht höher).
  */
-import { jsPDF } from 'jspdf';
 import { describe, expect, it } from 'vitest';
 import { printFont, printType, printUnit } from '../../../design-tokens/print';
 import type { Match } from '../../../types/tournament';
 import { calculateStandingsPerGroup } from '../../../utils/calculations';
-import { fontOf, registerPdfFonts } from '../fonts';
-import { jspdfMeasure } from '../model/measure';
+import { fontOf } from '../fonts';
+import { testSurface } from './surfaceSupport';
+import { surfaceMeasure } from '../model/measure';
 import { matchPages, modelOf } from '../model/__tests__/modelSupport';
 import type { MatchRowModel, ScheduleModel } from '../model/types';
 import { FALL_A, FALL_B, FALL_C, mitStandA, type HandzettelFall } from './fixtures/handzettelFaelle';
@@ -133,9 +133,8 @@ describe('@DR-045 der Text bleibt in der Spalte „Ergebnis“, die Zeile wird n
     ['englisch: lange Namen und Spalte „SR“ (Fall c), Spiel 6', FALL_C, 6, 'en'],
     ['englisch: Finalrunde 25,5 mm (Fall b), Viertelfinale 21', FALL_B, 21, 'en'],
   ] as [string, HandzettelFall, number, PdfLocale][])('%s', async (_name, fall, nr, locale) => {
-    const doc = new jsPDF({ unit: 'mm', format: 'a4' });
-    await registerPdfFonts(doc);
-    const measure = jspdfMeasure(doc, fontOf(doc));
+    const { surface } = await testSurface();
+    const measure = surfaceMeasure(surface, fontOf(surface));
     const { model } = modelOf(fall, { measure, locale, tournament: { matches: doppelt(fall, nr) }, options: { includeScores: true } });
     const mitText = modelOf(fall, { measure, locale, options: { includeScores: true } }).model;
     const rows = rowsOf(model);

@@ -2,18 +2,17 @@
  * Spalte „SR“ aus ihrem Inhalt (@DR-025, @DR-032, @DR-033) und Gruppenzeichen nach Buchstabe (@DR-001), mit der echten Schrift
  * (Inter): Fall c (lange Namen, Spalte „SR“ mit Nummern) bleibt in Stufe „normal“, kein Name über zwei Zeilen.
  */
-import { jsPDF } from 'jspdf';
 import { describe, expect, it } from 'vitest';
 import { printMatchTable } from '../../../../design-tokens/print-sheet';
 import { FALL_B, FALL_C } from '../../__tests__/fixtures/handzettelFaelle';
-import { fontOf, registerPdfFonts } from '../../fonts';
-import { jspdfMeasure, type TextMeasure } from '../measure';
+import { fontOf } from '../../fonts';
+import { testSurface } from '../../__tests__/surfaceSupport';
+import { surfaceMeasure, type TextMeasure } from '../measure';
 import { modelOf } from './modelSupport';
 
 async function inter(): Promise<TextMeasure> {
-  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
-  await registerPdfFonts(doc);
-  return jspdfMeasure(doc, fontOf(doc));
+  const { surface } = await testSurface();
+  return surfaceMeasure(surface, fontOf(surface));
 }
 
 const rowsOf = (m: ReturnType<typeof modelOf>['model']) => m.pages.flatMap(p => p.blocks).flatMap(b => (b.kind === 'matchRows' ? b.rows : []));

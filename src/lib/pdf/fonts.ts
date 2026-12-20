@@ -5,7 +5,6 @@
  * EINE Stelle zum Tauschen der Schrift: das Objekt `PDF_FONT` unten (Name, Dateien, Lader, Abdeckung).
  * Render-Dateien und Tests lesen nur `PDF_FONT.family` bzw. die Abdeckung, nie einen Schriftnamen.
  */
-import type { jsPDF } from 'jspdf';
 import type { PdfSurface } from './surface/types';
 
 /** Abdeckung als Codepunkt-Bereiche (inklusive). Muss zur eingebetteten Teilmenge passen. */
@@ -104,9 +103,9 @@ export function unrenderableChars(text: string, covers: GlyphCheck = isPdfGlyph)
   return [...missing];
 }
 
-/** Schriftname dieses Dokuments: die eingebettete Schrift, im Rückfall `helvetica` (gesetzt von `registerPdfFonts`). */
-export function fontOf(doc: jsPDF | PdfSurface): string {
-  return familyOf.get(doc) ?? EMBEDDED_FAMILY;
+/** Schriftname dieses Dokuments: die eingebettete Schrift, im Rückfall `helvetica` (gesetzt von `openSurface`). */
+export function fontOf(surface: PdfSurface): string {
+  return familyOf.get(surface) ?? EMBEDDED_FAMILY;
 }
 
 /** Merkt die Schrift des Dokuments (nur `openSurface` ruft das nach dem Anlegen). */
@@ -132,25 +131,5 @@ export async function loadPdfFonts(): Promise<PdfFontBytes | undefined> {
     return { normal: normal.default, bold: bold.default };
   } catch {
     return undefined;
-  }
-}
-
-/**
- * Lädt beide Schnitte und registriert sie unter `PDF_FONT.family`. Vor dem ersten `setFont` aufrufen.
- * Scheitert das Laden (veralteter Service Worker, Chunk nicht im Cache, B6), gilt die Standardschrift: besser ein PDF
- * mit evtl. „?“ als gar keins (@DR-027). Der Aufrufer meldet `fallback` an den Nutzer.
- */
-export async function registerPdfFonts(doc: jsPDF): Promise<PdfFontMode> {
-  try {
-    const [normal, bold] = await Promise.all([PDF_FONT.load.normal(), PDF_FONT.load.bold()]);
-    doc.addFileToVFS(PDF_FONT.files.normal, normal.default);
-    doc.addFont(PDF_FONT.files.normal, EMBEDDED_FAMILY, 'normal');
-    doc.addFileToVFS(PDF_FONT.files.bold, bold.default);
-    doc.addFont(PDF_FONT.files.bold, EMBEDDED_FAMILY, 'bold');
-    familyOf.set(doc, EMBEDDED_FAMILY);
-    return { fallback: false, covers: isPdfGlyph };
-  } catch {
-    familyOf.set(doc, FALLBACK_FAMILY);
-    return { fallback: true, covers: isStandardGlyph };
   }
 }

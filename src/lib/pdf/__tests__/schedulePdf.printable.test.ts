@@ -8,10 +8,10 @@
 import { existsSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { generateFullSchedule } from '../../../core/generators';
-import { jsPDF } from 'jspdf';
 import { printType } from '../../../design-tokens/print';
-import { fontOf, PDF_FONT, registerPdfFonts } from '../fonts';
-import { guardDocText, printable } from '../printable';
+import { fontOf, PDF_FONT } from '../fonts';
+import { printable } from '../printable';
+import { testSurface } from './surfaceSupport';
 import { buildSchedulePdf } from '../schedulePdf';
 import { HALLENCUP_TEAMS, hallencupSchedule, hallencupTournament } from './pdfFixture';
 import { layoutOf, pageText } from './pdfFixtureLayout';
@@ -42,18 +42,16 @@ describe('printable: eine Stelle für den Ersatz', () => {
   });
 });
 
-describe('F3 guardDocText: Messen und Zeichnen sehen denselben Text', () => {
-  it.each(['getTextWidth', 'getStringUnitWidth', 'splitTextToSize'] as const)('%s misst „⚽⚽⚽“ wie „???“', async name => {
-    const doc = new jsPDF({ unit: 'mm', format: 'a4' });
-    const mode = await registerPdfFonts(doc);
-    guardDocText(doc, mode.covers);
-    doc.setFont(fontOf(doc));
-    doc.setFontSize(printType.body);
+describe('F3 „?“-Ersatz in der Zeichenschicht: Messen und Zeichnen sehen denselben Text', () => {
+  it.each(['textWidth', 'splitText'] as const)('%s misst „⚽⚽⚽“ wie „???“', async name => {
+    const { surface } = await testSurface();
+    surface.setFont(fontOf(surface), 'normal');
+    surface.setFontSize(printType.body);
 
-    // `getTextWidth` ist die Rohbreite, die Auswahl `name` liefert Zahl oder Zeilenliste; beide müssen gleich sein
-    const gemessen = (text: string): unknown => (doc[name] as (t: string, w?: number) => unknown)(text, 1000);
+    // Die Auswahl `name` liefert Zahl oder Zeilenliste; beide müssen für den Ersatz gleich sein
+    const gemessen = (text: string): unknown => (surface[name] as (t: string, w?: number) => unknown)(text, 1000);
     expect(gemessen('⚽⚽⚽')).toEqual(gemessen('???'));
-    expect(doc.getTextWidth('⚽⚽⚽')).toBeGreaterThan(0);
+    expect(surface.textWidth('⚽⚽⚽')).toBeGreaterThan(0);
   });
 });
 
