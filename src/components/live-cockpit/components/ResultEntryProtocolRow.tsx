@@ -4,7 +4,7 @@
  * Gleiches Aussehen wie `ProtocolRow` (Sidebar/BottomSheet), ohne Zeit und ohne Bearbeiten-Knopf.
  * Die Einträge kommen als eigene Liste (`useResultEntryEvents`), nicht über `LiveMatch.events` (R-UR-3).
  */
-import { type CSSProperties } from 'react';
+import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cssVars } from '../../../design-tokens';
 import { useEventAuthors } from '../../../features/match-engine/useEventAuthors';
@@ -19,6 +19,8 @@ export interface ResultEntryProtocolRowsProps {
 }
 
 const ICON = '📝';
+
+type NameOf = (eventId: string) => string | null;
 
 function Row({ name, variant, isLast }: { name: string | null; variant: 'sidebar' | 'sheet'; isLast: boolean }) {
   const { t } = useTranslation('cockpit');
@@ -57,24 +59,33 @@ function Row({ name, variant, isLast }: { name: string | null; variant: 'sidebar
   );
 }
 
-function RowsWithNames({ tournamentId, matchId, ids, variant }: ResultEntryProtocolRowsProps & { tournamentId: string }) {
+/** Liest die Namen und meldet `nameOf` nach oben; zeigt selbst nichts (die Zeilen bleiben davon unberührt). */
+function NameSource({ tournamentId, matchId, onNameOf }: { tournamentId: string; matchId: string; onNameOf: (nameOf: NameOf | null) => void }) {
   const { nameOf } = useEventAuthors(tournamentId, matchId);
-  return (
-    <>
-      {ids.map((id, index) => <Row key={id} name={nameOf(id)} variant={variant} isLast={index === ids.length - 1} />)}
-    </>
-  );
+  useEffect(() => {
+    onNameOf(nameOf);
+    return () => { onNameOf(null); };
+  }, [nameOf, onNameOf]);
+  return null;
 }
 
-export function ResultEntryProtocolRows(props: ResultEntryProtocolRowsProps) {
-  const { tournamentId, ids, variant } = props;
+/**
+ * Immer derselbe Elementbaum (hf-153, C-PROTOKOLL-ZEILE-NEU-EINGEHAENGT): die Zeilen hängen nicht an der Namensquelle,
+ * die erst mit der geladenen `tournamentId` dazukommt -- sonst würden sie beim Nachladen ab- und neu aufgebaut.
+ */
+export function ResultEntryProtocolRows({ tournamentId, matchId, ids, variant }: ResultEntryProtocolRowsProps) {
+  const [nameOf, setNameOf] = useState<NameOf | null>(null);
+  // Funktion als Wert ablegen (nicht als Updater von setState).
+  const onNameOf = useCallback((next: NameOf | null) => { setNameOf(() => next); }, []);
   if (ids.length === 0) {
     return null;
   }
-  if (tournamentId === null) {
-    return <>{ids.map((id, index) => <Row key={id} name={null} variant={variant} isLast={index === ids.length - 1} />)}</>;
-  }
-  return <RowsWithNames {...props} tournamentId={tournamentId} />;
+  return (
+    <>
+      {tournamentId !== null && <NameSource tournamentId={tournamentId} matchId={matchId} onNameOf={onNameOf} />}
+      {ids.map((id, index) => <Row key={id} name={nameOf ? nameOf(id) : null} variant={variant} isLast={index === ids.length - 1} />)}
+    </>
+  );
 }
 
 export default ResultEntryProtocolRows;
