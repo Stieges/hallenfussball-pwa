@@ -25,7 +25,7 @@ export interface StructAttrs {
 /** Zusätze zum Text: Ausrichtung am Punkt (x) und Zeichenabstand. */
 export interface TextOptions {
   align?: 'left' | 'center' | 'right';
-  /** Zusätzlicher Abstand zwischen den Zeichen (Eckdaten-Beschriftung, Einheit wie die Schriftgröße in pt). */
+  /** Zusätzlicher Abstand zwischen den Zeichen (Eckdaten-Beschriftung), in mm je Zeichen; die Ausrichtung rechnet ohne ihn. */
   charSpace?: number;
 }
 
@@ -54,7 +54,6 @@ export interface PdfSurface {
   addPage(): void;
   pageCount(): number;
   currentPage(): number;
-  setPage(page: number): void;
   pageSize(): { width: number; height: number };
   // Struktur (jsPDF-Adapter: reine Durchreichung, kein Tag)
   tagged<T>(type: StructType, attrs: StructAttrs, draw: () => T): T;

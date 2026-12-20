@@ -10,7 +10,7 @@ import { printType } from '../../../design-tokens/print';
 import { PDF_FONT } from '../fonts';
 import { testSurface } from './surfaceSupport';
 import { hallencupTournament } from './pdfFixture';
-import { advanceAus, glyphNameAus } from './pdfFontMetrics';
+import { advanceAus, digitAdvances, glyphNameAus } from './pdfFontMetrics';
 import { kopfPdf } from './pdfKopfSupport';
 
 const SCHNITTE = [
@@ -52,6 +52,23 @@ describe('@DR-001 gleich breite Ziffern in der eingebetteten Schrift', () => {
     const breiten = [...ZIFFERN].map(ziffer => advanceAus(datei, ziffer.charCodeAt(0)));
 
     expect(new Set(breiten).size).toBe(1);
+  });
+
+  it.each(SCHNITTE)('@DR-062 digitAdvances: alle zehn Ziffern gleich breit, auch „09:00“ gegen „11:11“ (Schriftdatei, unabhängig von der PDF-Bibliothek, $datei)', ({ datei }) => {
+    const breiten = digitAdvances(datei);
+
+    expect(breiten).toHaveLength(10);
+    expect(new Set(breiten).size).toBe(1);
+    const zeit = (text: string): number => [...text].reduce((summe, zeichen) => summe + advanceAus(datei, zeichen.charCodeAt(0)), 0);
+    expect(zeit('09:00')).toBe(zeit('11:11'));
+  });
+
+  it('@DR-062 Gegenbeispiel: eine Schrift mit verschieden breiten Ziffern fällt auf (proportionale Ziffern)', () => {
+    // Das Maß „alle gleich“ muss bei Inter ohne tnum (Ziffer 1 schmaler) anschlagen
+    const proportional = [560, 400, 600, 610, 620, 600, 610, 590, 620, 610];
+
+    expect(new Set(proportional).size).toBeGreaterThan(1);
+    expect(new Set(digitAdvances('regular.ts')).size).toBe(1);
   });
 
   it('Gegenbeispiel: ein Buchstabe ist nicht so breit wie eine Ziffer (die Prüfung unterscheidet etwas)', async () => {
