@@ -27,6 +27,16 @@ const localRulesPlugin = {
 };
 
 /**
+ * Gemeinsame Muster für `no-restricted-imports` (Flat-Config: ein späterer Block für dieselben Dateien ERSETZT die Optionen
+ * des früheren, darum bekommt jeder Block, der Muster setzt, diese Listen).
+ */
+const TANSTACK_PATTERN = { group: ['@tanstack/*'], message: 'TanStack Table nur über src/hooks/useTableSort.ts (gekapselter Sortier-Baustein).' };
+/** PDF-Bibliotheken nur in der Zeichenschicht (@PW-002); Ausnahmen im eigenen Block weiter unten. */
+const pdfLibraryPatterns = [
+  { group: ['jspdf', 'jspdf/*', 'jspdf-autotable', 'pdfkit', 'pdfkit/*', 'fontkit', 'fontkit/*'], message: 'PDF-Bibliotheken nur in src/lib/pdf/surface/ (Zeichenschicht, @PW-002).' },
+];
+
+/**
  * Supabase-spezifische Guardrails (no-restricted-syntax): blockt `as any`-Bypässe der typisierten Client-API
  * (eingeführt nach PR #137 — Sanitizer-Bypass via untyped .from()). HP-5d ergänzt um
  * localStorage/sessionStorage.setItem mit credential-artigen Keys. Als Konstante, weil der E2E-Block unten die Regel
@@ -225,9 +235,7 @@ export default tseslint.config(
     files: ['**/*.ts', '**/*.tsx'],
     rules: {
       'no-restricted-imports': ['error', {
-        patterns: [
-          { group: ['@tanstack/*'], message: 'TanStack Table nur über src/hooks/useTableSort.ts (gekapselter Sortier-Baustein).' },
-        ],
+        patterns: [TANSTACK_PATTERN, ...pdfLibraryPatterns],
       }],
     },
   },
@@ -241,7 +249,8 @@ export default tseslint.config(
     rules: {
       'no-restricted-imports': ['error', {
         patterns: [
-          { group: ['@tanstack/*'], message: 'TanStack Table nur über src/hooks/useTableSort.ts (gekapselter Sortier-Baustein).' },
+          TANSTACK_PATTERN,
+          ...pdfLibraryPatterns,
           { group: ['**/useFieldControl', '**/useCockpitFieldControl'], message: 'Arbeitsplatz (nur ansehen): kein Schreibweg `take_field_control` (@AB-066).' },
           { group: ['**/useLiveMatches', '**/components/ScheduleDisplay'], message: 'Arbeitsplatz: kein zweites Abo der Turnier-Leitung; Lese-Quelle ist `useCockpitExecution` (Plan 4.2, Realtime-Falle).' },
           { group: ['**/useEngineCommandWiring', '**/match/client/MatchCommands'], message: 'Arbeitsplatz (nur ansehen): keine Befehle an die Engine (@AB-066).' },
@@ -260,9 +269,20 @@ export default tseslint.config(
           { group: ['**/hooks/**', '@/hooks/**'],         message: 'core/ darf nicht aus hooks/ importieren (core ist React-frei).' },
           { group: ['**/components/**', '@/components/**'], message: 'core/ darf nicht aus components/ importieren.' },
           { group: ['react', 'react-dom', 'react/*'],     message: 'core/ ist framework-free, kein React.' },
-          { group: ['@tanstack/*'],                       message: 'TanStack Table nur über src/hooks/useTableSort.ts (gekapselter Sortier-Baustein).' },
+          TANSTACK_PATTERN,
+          ...pdfLibraryPatterns,
         ],
       }],
+    },
+  },
+
+  // Zeichenschicht (@PW-002): hier und nur hier dürfen die PDF-Bibliotheken importiert werden (Adapter und deren Tests).
+  // Übergang bis Task 17 (Statistik-Report zieht auf die Zeichenschicht, dann Task 19): der alte Statistik-Export und die
+  // Typ-Erweiterung `jspdfTypes.ts`. Der Block steht NACH den Blöcken oben und setzt darum nur die TanStack-Sperre neu.
+  {
+    files: ['src/lib/pdf/surface/**/*.ts', 'src/lib/pdfStatisticsExporter.ts', 'src/lib/pdf/jspdfTypes.ts'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [TANSTACK_PATTERN] }],
     },
   },
 
