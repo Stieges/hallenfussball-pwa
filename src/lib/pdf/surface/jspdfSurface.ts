@@ -22,9 +22,9 @@ function cleaned(text: string | string[], sanitize: (text: string) => string): s
   return typeof text === 'string' ? sanitize(text) : text.map(sanitize);
 }
 
-/** Legt ein jsPDF-Dokument an, registriert die Schrift und hüllt es in die Zeichenschicht. */
 const sameRgb = (a: Rgb, b: Rgb): boolean => a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
 
+/** Legt ein jsPDF-Dokument an, registriert die Schrift und hüllt es in die Zeichenschicht. */
 export function createJspdfSurface(options: SurfaceOptions): Promise<JspdfSurface> {
   const doc = new jsPDF({ orientation: options.orientation, unit: 'mm', format: options.format });
   if (options.fonts !== undefined) {

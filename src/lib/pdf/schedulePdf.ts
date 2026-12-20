@@ -25,7 +25,7 @@ import { schedulePdfFilename } from './filename';
 import { buildHints, hintNotes, type PdfHints } from './notes';
 import { closedLine, pageLabel, standLine } from './standText';
 import { pdfContentRules } from './visibility';
-import { countFooterLines, drawFooters, type FooterContent } from './render/footer';
+import { countFooterLines, drawFooter, type FooterContent } from './render/footer';
 import { drawMatchRows } from './render/matchRowsDraw';
 import { drawPageHeader, type HeaderPictures } from './render/pageHeader';
 import { drawLinks } from './render/links';
@@ -149,6 +149,7 @@ export async function buildSchedulePdf(source: SchedulePdfInput): Promise<Schedu
   surface.setDocumentInfo({ title: model.meta.title, lang: input.locale });
   const sectionNames: Record<PageSection, string> = { matches: groupStageName, tables: t.sectionTables, finals: t.sectionFinals, ranking: t.finalRanking, ceremony: t.sectionCeremony };
   const shortHead: ShortHeadText = { titleLines: shortHeadTitle, qr: qr?.modules, qrUrl: qr?.url };
+  const total = model.pages.length;
   model.pages.forEach((page, index) => {
     if (index > 0) {
       surface.addPage();
@@ -156,9 +157,9 @@ export async function buildSchedulePdf(source: SchedulePdfInput): Promise<Schedu
       drawShortHead(surface, shortHead, geo, [ageClassText(schedule.tournament.ageClass), dayOf(schedule, t), sectionNames[page.section]].filter(part => part !== '').join(t.rules.join));
     }
     drawModelPage(surface, page, { left: logoLeft, right: logoRight }, qr?.modules, input.accent);
+    // Die Fußzeile gleich nach dem Inhalt ihrer Seite: ein Vorlese-Programm liest sie dort, vor der nächsten Seite (@DR-039, @DR-058)
+    drawFooter(surface, geo, footer, index + 1, total);
   });
-  // Die Fußzeile aller Seiten zuletzt: ein Vorlese-Programm liest sie nach dem Inhalt der Seite (@DR-039)
-  drawFooters(surface, geo, footer);
 
   // Das Endstand-PDF trägt im Namen den Abschluss, nicht den Zeitpunkt des Erzeugens: gleicher Endstand, gleicher Name
   const fileTime = edition === 'final' && closedAt ? closedAt : now;
