@@ -5,7 +5,6 @@
  * in jsPDF sähe man die Reihenfolge im Seitenstrom nicht, weil jede Seite ihren eigenen hat).
  */
 import { describe, expect, it, vi } from 'vitest';
-import type { PdfSurface } from '../surface/types';
 import { FALL_A } from './fixtures/handzettelFaelle';
 import { handzettelPdf } from './handzettelPdf';
 
@@ -30,7 +29,7 @@ vi.mock('../surface/jspdfSurface', async importOriginal => {
             return (value as (...a: unknown[]) => unknown).apply(target, callArgs);
           };
         },
-      }) as PdfSurface;
+      });
     },
   };
 });

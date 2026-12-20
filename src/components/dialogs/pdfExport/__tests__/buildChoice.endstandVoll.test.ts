@@ -34,7 +34,7 @@ async function lese(tournament: Tournament, choice: 'final' | 'schedule', rankin
     final: { ranking, closedAt: CLOSED_AT },
   });
   if (!result.ok) { throw new Error('nicht gebaut'); }
-  const { pages } = await extractPdfText(new Uint8Array(result.pdf.doc.output('arraybuffer')));
+  const { pages } = await extractPdfText(result.pdf.bytes);
   return pages.flat().map((s) => s.trim()).filter((s) => s !== '');
 }
 

@@ -37,7 +37,7 @@ async function bauen(choice: PdfChoice, extra: Partial<BuildContext> = {}): Prom
   const tournament = hallencupTournament({ isPublic: true, shareCode: 'ABC123' });
   const result = await buildChoice(choice, { tournament, schedule: hallencupSchedule(tournament), standings: [], audience: 'organizer', online: true, now: NOW, ...extra });
   if (!result.ok) { throw new Error(`nicht gebaut: ${result.reason}`); }
-  return { pages: await readLayout(new Uint8Array(result.pdf.doc.output('arraybuffer'))), hints: hintsOf(result.pdf), filename: result.pdf.filename };
+  return { pages: await readLayout(result.pdf.bytes), hints: hintsOf(result.pdf), filename: result.pdf.filename };
 }
 const hintsOf = (pdf: { hints: { logos: Array<'left' | 'right'> } }) => pdf.hints;
 

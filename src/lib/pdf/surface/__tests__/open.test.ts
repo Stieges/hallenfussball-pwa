@@ -4,7 +4,6 @@
  */
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { jspdfDocOf } from '../types';
 import { openSurface } from '../open';
 
 const base = { orientation: 'portrait', format: 'a4', fonts: undefined, tagged: false } as const;
@@ -17,14 +16,14 @@ describe('openSurface (@PW-002, @PW-004)', () => {
   it('ohne PDF_SURFACE gilt jsPDF, Schrift im Rückfall ohne Schriftdaten', async () => {
     const { surface, mode } = await openSurface(base);
 
-    expect(jspdfDocOf(surface)).toBeDefined();
+    expect(surface.pageCount()).toBe(1);
     expect(mode.fallback).toBe(true);
   });
 
   it('PDF_SURFACE=jspdf gilt wie ohne Angabe', async () => {
     vi.stubEnv('PDF_SURFACE', 'jspdf');
 
-    expect(jspdfDocOf((await openSurface(base)).surface)).toBeDefined();
+    expect((await openSurface(base)).surface.pageCount()).toBe(1);
   });
 
   it('der Schalter wird bei jedem Aufruf gelesen, nicht beim Laden des Moduls', async () => {

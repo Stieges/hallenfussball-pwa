@@ -31,6 +31,8 @@ export interface LayoutPage {
   links: LayoutLink[];
   /** Füllfarbe (hex) zum Zeitpunkt jedes Textzeichnens, in Zeichenreihenfolge: so ist die Textfarbe prüfbar (@DR-001). */
   textColors: string[];
+  /** Seitenmaß in mm (aus dem fertigen PDF gelesen). */
+  width: number; height: number;
 }
 /** Eigenschaften der Datei: Titel und Sprache aus dem Info-Verzeichnis bzw. dem Katalog (`/Lang`). */
 export interface LayoutMeta { title: string | undefined; lang: string | undefined }
@@ -184,7 +186,7 @@ async function readPage(page: pdfjs.PDFPageProxy): Promise<LayoutPage> {
     const name = (page.commonObjs.has(item.fontName) ? page.commonObjs.get(item.fontName)?.name : '') ?? '';
     texts.push({ str: item.str, x: p.x, y: p.y, size: Math.hypot(t[0], t[1]), bold: /bold/i.test(name), w: item.width * MM_PER_PT, font: item.fontName });
   }
-  return { texts, rects, lines, colors: [...colors].sort(), images, links, textColors };
+  return { texts, rects, lines, colors: [...colors].sort(), images, links, textColors, width: viewport.width * MM_PER_PT, height: viewport.height * MM_PER_PT };
 }
 
 /** Alle Seiten eines PDFs (Bytes). Die Bytes werden kopiert, pdfjs übergibt sie an den Worker. */

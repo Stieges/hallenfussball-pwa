@@ -7,6 +7,7 @@
 import { useCallback, useRef, useState } from 'react';
 import type { TournamentGraphics } from '../../../core/storage/tournamentGraphicsStore';
 import { hasHints } from '../../../lib/pdf/notes';
+import { savePdf } from '../../../lib/pdf/savePdf';
 import { buildChoice, type BuildContext, type BuiltPdf, type PdfChoice } from './buildChoice';
 
 export type PdfStep = 'form' | 'hint' | 'done';
@@ -74,7 +75,7 @@ export function usePdfExport(context: PdfExportContext, initial: PdfChoice = 'sc
         setState(s => ({ ...s, busy: false, step: 'hint', pending: pdf }));
         return;
       }
-      pdf.doc.save(pdf.filename);
+      savePdf(pdf.bytes, pdf.filename);
       setState(s => ({ ...s, busy: false, step: 'done', pending: undefined, savedName: pdf.filename }));
     } catch (error) {
       console.error('PDF generation failed:', error);
@@ -90,7 +91,7 @@ export function usePdfExport(context: PdfExportContext, initial: PdfChoice = 'sc
     if (!pending) {
       return;
     }
-    pending.doc.save(pending.filename);
+    savePdf(pending.bytes, pending.filename);
     setState(s => ({ ...s, step: 'done', pending: undefined, savedName: pending.filename }));
   }, [state]);
 

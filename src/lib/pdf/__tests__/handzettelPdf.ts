@@ -36,7 +36,7 @@ export async function handzettelPdf(fall: HandzettelFall, opts: HandzettelOption
   const locale = opts.locale ?? 'de';
   const tournament = fallTournament(fall, opts.tournament ?? {});
   const schedule = withTournamentState(fallSchedule(fall, locale, opts.tournament ?? {}), tournament);
-  const { doc, notes } = await buildSchedulePdf({
+  const { bytes, notes } = await buildSchedulePdf({
     schedule,
     standings: opts.standings,
     options: {
@@ -44,6 +44,5 @@ export async function handzettelPdf(fall: HandzettelFall, opts: HandzettelOption
       hallName: fall.halle, organizerName: fall.veranstalter, ...(fall.kontakt === undefined ? {} : { contact: fall.kontakt }), ...opts.options,
     },
   });
-  const bytes = new Uint8Array(doc.output('arraybuffer'));
   return { bytes, pages: await readLayout(bytes), meta: await readMetadata(bytes), notes };
 }

@@ -6,7 +6,6 @@ import { describe, expect, it } from 'vitest';
 import { fixtureLogo } from '../../__tests__/pdfLogoFixture';
 import { readLayout } from '../../__tests__/pdfjsLayout';
 import { createJspdfSurface } from '../jspdfSurface';
-import { jspdfDocOf } from '../types';
 import { runSurfaceContract } from './surface.contract';
 
 const options = { orientation: 'portrait', format: 'a4', fonts: undefined, tagged: false } as const;
@@ -35,12 +34,5 @@ describe('jsPDF-Adapter: Eigenheiten', () => {
     expect(page?.images).toHaveLength(1);
     expect(page?.images[0]?.w).toBeCloseTo(24, 1);
     expect(page?.images[0]?.h).toBeCloseTo(12, 1);
-  });
-
-  it('die Brücke liefert das jsPDF-Dokument zur Zeichenschicht', async () => {
-    const surface = await createJspdfSurface(options);
-
-    expect(jspdfDocOf(surface)).toBe(surface.doc);
-    expect(() => jspdfDocOf({} as never)).toThrow();
   });
 });

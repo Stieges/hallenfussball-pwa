@@ -10,7 +10,7 @@
  * Bauen und Speichern sind getrennt: `buildSchedulePdf` liefert das Dokument, den Dateinamen und die Hinweise
  * (Zeichen, die als „?“ erscheinen, Ersatzschrift) VOR dem Speichern (@DR-012).
  */
-import type jsPDF from 'jspdf';
+import { savePdf } from './savePdf';
 import type { PdfSurface } from './surface/types';
 import type { GeneratedSchedule } from '../../core/generators';
 import type { Standing } from '../../types/tournament';
@@ -52,7 +52,8 @@ export interface SchedulePdfResult {
 }
 
 export interface SchedulePdfBuild extends SchedulePdfResult {
-  doc: jsPDF;
+  /** Die fertige Datei (@DR-013: der Strom ist beendet, bevor irgendetwas gespeichert wird). */
+  bytes: Uint8Array;
   /** Die Hinweise strukturiert (Original und Gedrucktes), für den Dialog vor dem Speichern (@DR-012, @DR-027). `notes` sind dieselben als Sätze. */
   hints: PdfHints;
   /** Dateiname mit Stand, z. B. `Hallencup_Nord_Spielplan_2026-11-14_1507.pdf`. */
@@ -97,7 +98,7 @@ export async function buildSchedulePdf(source: SchedulePdfInput): Promise<Schedu
   const content = pdfContentRules(tournament, audience, options.viewerBaseUrl);
 
   // Schrift zuerst: lädt sie nicht, gilt die Standardschrift (B6). Danach läuft der Bau ohne Warten.
-  const { surface, doc, t, mode } = await openDocument(input);
+  const { surface, t, mode } = await openDocument(input);
   // Kopfgrafiken: nur was sich lesen und zeichnen lässt; sonst fehlt die Grafik und ein Hinweis entsteht (@DR-023)
   const logoLeft = await usableLogo(options.logoLeft);
   const logoRight = await usableLogo(options.logoRight);
@@ -164,7 +165,9 @@ export async function buildSchedulePdf(source: SchedulePdfInput): Promise<Schedu
   // Das Endstand-PDF trägt im Namen den Abschluss, nicht den Zeitpunkt des Erzeugens: gleicher Endstand, gleicher Name
   const fileTime = edition === 'final' && closedAt ? closedAt : now;
   const kinds = { plan: t.sheet.titleSuffix, withoutResults: t.sheet.fileWithoutResults, final: t.sheet.fileFinal };
-  return { doc, notes, hints, filename: schedulePdfFilename(schedule.tournament.title, fileTime, kinds, edition) };
+  // Ein Dokument lässt sich nur einmal beenden: hier, vor dem Speichern (@DR-013, @DR-012)
+  const bytes = await surface.finish();
+  return { bytes, notes, hints, filename: schedulePdfFilename(schedule.tournament.title, fileTime, kinds, edition) };
 }
 
 /** Baut das Spielplan-PDF und speichert es. Rückgabe: Hinweise für den Nutzer (leer, wenn keine). */
@@ -173,7 +176,7 @@ export async function exportScheduleToPDF(
   standings: Standing[] | undefined,
   options: PDFExportOptions
 ): Promise<SchedulePdfResult> {
-  const { doc, notes, filename } = await buildSchedulePdf({ schedule, standings, options });
-  doc.save(filename);
+  const { bytes, notes, filename } = await buildSchedulePdf({ schedule, standings, options });
+  savePdf(bytes, filename);
   return { notes };
 }

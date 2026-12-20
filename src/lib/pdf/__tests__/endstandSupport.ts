@@ -128,7 +128,7 @@ export function endstandNikolaus(overrides: Partial<Tournament> = {}, scorers: S
 
 /** Das Endstand-PDF eines Falls als Dokument und gelesene Seiten. */
 export async function endstandPdf(fall: EndstandFall, options: Partial<PDFExportOptions> = {}) {
-  const { doc } = await buildSchedulePdf({
+  const { bytes } = await buildSchedulePdf({
     schedule: fall.schedule,
     standings: fall.standings,
     options: {
@@ -136,8 +136,7 @@ export async function endstandPdf(fall: EndstandFall, options: Partial<PDFExport
       edition: 'final', closed: true, closedAt: ABSCHLUSS, ranking: fall.ranking, scorers: fall.scorers, ...options,
     },
   });
-  const bytes = new Uint8Array(doc.output('arraybuffer'));
-  return { doc, bytes, pages: await readLayout(bytes) };
+  return { bytes, pages: await readLayout(bytes) };
 }
 
 /** Seiten des Endstand-PDFs. */

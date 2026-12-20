@@ -3,7 +3,6 @@
  * Bauen, entsteht keine Datei. Der Turnierstand (Ergebnis, Status, Korrektur, Strafstoß) wird eingemischt, die Sichtbarkeit
  * begrenzt `lib/pdf/visibility.ts`.
  */
-import type jsPDF from 'jspdf';
 import type { GeneratedSchedule } from '../../../core/generators';
 import type { ScorerRow } from '../../../core/standings/finalStandings/types';
 import type { TournamentGraphics } from '../../../core/storage/tournamentGraphicsStore';
@@ -57,7 +56,8 @@ export interface BuildContext {
 }
 
 export interface BuiltPdf {
-  doc: jsPDF;
+  /** Die fertige Datei: der Strom ist beendet, bevor gespeichert wird (@DR-013). */
+  bytes: Uint8Array;
   filename: string;
   hints: PdfHints;
 }
@@ -97,8 +97,8 @@ export async function buildChoice(choice: PdfChoice, ctx: BuildContext): Promise
 
   if (choice === 'notice') {
     const built = await buildNoticePdf(toPdfInput({ schedule, standings, options }));
-    return built.ok ? { ok: true, pdf: { doc: built.doc, filename: built.filename, hints: withStoreHint(built.hints) } } : { ok: false, reason: built.reason };
+    return built.ok ? { ok: true, pdf: { bytes: built.bytes, filename: built.filename, hints: withStoreHint(built.hints) } } : { ok: false, reason: built.reason };
   }
   const built = await buildSchedulePdf({ schedule, standings, options });
-  return { ok: true, pdf: { doc: built.doc, filename: built.filename, hints: withStoreHint(built.hints) } };
+  return { ok: true, pdf: { bytes: built.bytes, filename: built.filename, hints: withStoreHint(built.hints) } };
 }

@@ -298,7 +298,7 @@ describe('@DR-022 Sprache: allein PdfInput.locale, einsprachig', () => {
 
       expect(squash(allText(page))).toContain(squash('Spielplan und Ergebnisse aufs Handy'));
       expect(allText(page)).not.toMatch(/phone/);
-      expect(build.ok && pdfLanguage(new Uint8Array(build.doc.output('arraybuffer')))).toBe('de');
+      expect(build.ok && pdfLanguage(build.bytes)).toBe('de');
     } finally {
       i18next.language = app;
     }

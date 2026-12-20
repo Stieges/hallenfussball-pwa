@@ -1,5 +1,5 @@
 /**
- * Paket „Endstand-PDF“ (Befund C-ENDSTAND-PDF-GESPERRT) – Tests aus dem Gherkin, mit echtem PDF-Bau; nur `doc.save` ist am
+ * Paket „Endstand-PDF“ (Befund C-ENDSTAND-PDF-GESPERRT) – Tests aus dem Gherkin, mit echtem PDF-Bau; nur das Speichern (`savePdf`) ist am
  * durch das Abfangen in `pdfDownload.ts` ersetzt und das Lesen des gespeicherten Endstands (`readStoredFinalStandings`, Server) durch eine Vorgabe.
  * Szenarien: @DR-011, @DR-009, @DR-048 (Z. 2 Rechte und Vorwahl), @DR-049, @BM-041 und das Gegenbeispiel „Kindermodus-Lecks“
  * (Record Endstand) für das PDF der Zuschauer-Seite.
