@@ -70,6 +70,8 @@ export default defineConfig(({ mode }) => ({
         lang: 'de',
       },
       workbox: {
+        // Keine Quellkarten für den Service Worker (sie entstehen nach dem Bundle, das Sentry-Plugin erreicht sie nicht). hf-aiq
+        sourcemap: false,
         // Clean up outdated caches from previous builds
         // This prevents "Importing a module script failed" errors when old chunks are requested
         cleanupOutdatedCaches: true,
@@ -122,8 +124,9 @@ export default defineConfig(({ mode }) => ({
       gzipSize: true,
       brotliSize: true,
     }),
-    // Sentry source map upload - only in production with auth token
-    mode === 'production' && process.env.SENTRY_AUTH_TOKEN
+    // Sentry: Quellkarten werden im Production-Build immer aus dist entfernt (delete: true gilt laut Plugin 11 auch
+    // ohne Token und ohne Upload). Mit Token werden sie vorher hochgeladen. hf-aiq
+    mode === 'production'
       ? sentryVitePlugin({
           org: 'stiegler-is',
           project: 'javascript-react',
