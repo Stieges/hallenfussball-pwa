@@ -365,8 +365,12 @@ test.describe('Bundle-Beleg (gebauter Stand)', () => {
     const wizard = [...skripte.entries()].filter(([url, text]) => /\/TournamentCreationScreen-[^/]*\.js$/.test(url) && text.includes('turnierlogo'));
     expect(wizard).toHaveLength(1);
     expect(wizard[0][1]).not.toContain('jsPDF');
+    expect(wizard[0][1]).not.toContain('PDFKit');
     const mitJsPdf = [...skripte.entries()].filter(([, text]) => text.includes('jsPDF')).map(([url]) => url.split('/').pop());
     expect(mitJsPdf.every(name => (name ?? '').startsWith("pdf-vendor-"))).toBe(true); // jsPDF nur im Herstellerblock
+    // PDFKit (@PW-004): nur im Herstellerblock und im Adapter-Chunk, nie im Assistenten oder Haupt-Chunk
+    const mitPdfKit = [...skripte.entries()].filter(([, text]) => text.includes('PDFKit')).map(([url]) => url.split('/').pop());
+    expect(mitPdfKit.every(name => /^(pdf-vendor|pdfkitSurface)-/.test(name ?? ''))).toBe(true);
   });
 });
 
