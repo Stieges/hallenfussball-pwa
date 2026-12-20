@@ -6,22 +6,26 @@
  * pdfjs ihn unverändert zurückliest. Damit setzt T7a den Titel direkt über `setDocumentProperties` (@DR-039).
  */
 import { describe, expect, it } from 'vitest';
-import { jsPDF } from 'jspdf';
+import { createJspdfSurface } from '../surface/jspdfSurface';
+import type { PdfSurface } from '../surface/types';
 import { readLayout, readMetadata } from './pdfjsLayout';
 
 const TOL = 0.1;
 const URL = 'https://hallenfussball-pwa.vercel.app/#/live/K7M2QX';
 
-function miniPdf(setup: (doc: jsPDF) => void): Uint8Array {
-  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
-  doc.text('x', 20, 20);
-  setup(doc);
-  return new Uint8Array(doc.output('arraybuffer'));
+/** Alle Adapter der Zeichenschicht; ab Task 11 kommt PDFKit dazu (das Messwerkzeug gilt für jeden). */
+const ADAPTERS = [{ name: 'jsPDF', create: () => createJspdfSurface({ orientation: 'portrait', format: 'a4', fonts: undefined, tagged: false }) }];
+
+async function miniPdf(create: () => Promise<PdfSurface>, setup: (surface: PdfSurface) => void): Promise<Uint8Array> {
+  const surface = await create();
+  surface.text('x', 20, 20);
+  setup(surface);
+  return surface.finish();
 }
 
-describe('pdfjsLayout: Link-Flächen (getAnnotations)', () => {
+describe.each(ADAPTERS)('pdfjsLayout: Link-Flächen (getAnnotations, $name)', ({ create }) => {
   it('ein Link 37,6 × 37,8 mm bei (150, 30) mit Adresse auf ±0,1 mm', async () => {
-    const [page] = await readLayout(miniPdf(doc => doc.link(150, 30, 37.6, 37.8, { url: URL })));
+    const [page] = await readLayout(await miniPdf(create, surface => surface.link(150, 30, 37.6, 37.8, URL, 'Zuschauer-Seite')));
     const [link] = page?.links ?? [];
 
     expect(page?.links).toHaveLength(1);
@@ -33,37 +37,37 @@ describe('pdfjsLayout: Link-Flächen (getAnnotations)', () => {
   });
 
   it('Links je Seite getrennt: Seite 2 hat ihren eigenen', async () => {
-    const pages = await readLayout(miniPdf(doc => {
-      doc.link(10, 10, 5, 5, { url: URL });
-      doc.addPage();
-      doc.link(20, 20, 25.4, 25.4, { url: `${URL}?s=2` });
+    const pages = await readLayout(await miniPdf(create, surface => {
+      surface.link(10, 10, 5, 5, URL, 'Seite 1');
+      surface.addPage();
+      surface.link(20, 20, 25.4, 25.4, `${URL}?s=2`, 'Seite 2');
     }));
 
     expect(pages.map(p => p.links.map(l => l.url))).toEqual([[URL], [`${URL}?s=2`]]);
   });
 
   it('Gegenbeispiel: ohne Link keine Link-Fläche', async () => {
-    const [page] = await readLayout(miniPdf(() => undefined));
+    const [page] = await readLayout(await miniPdf(create, () => undefined));
 
     expect(page?.links).toEqual([]);
   });
 });
 
-describe('pdfjsLayout: Eigenschaften der Datei (getMetadata)', () => {
+describe.each(ADAPTERS)('pdfjsLayout: Eigenschaften der Datei (getMetadata, $name)', ({ create }) => {
   it('Sprache aus setLanguage', async () => {
-    const meta = await readMetadata(miniPdf(doc => doc.setLanguage('en')));
+    const meta = await readMetadata(await miniPdf(create, surface => surface.setDocumentInfo({ title: '', lang: 'en' })));
 
     expect(meta.lang).toBe('en');
   });
 
   it('Gegenbeispiel: ohne Titel und Sprache bleiben beide leer', async () => {
-    const meta = await readMetadata(miniPdf(() => undefined));
+    const meta = await readMetadata(await miniPdf(create, () => undefined));
 
     expect(meta).toEqual({ title: undefined, lang: undefined });
   });
 });
 
-describe('Spike Metadaten-Unicode (@DR-039, Review G2): Titel kommt unverändert zurück', () => {
+describe.each(ADAPTERS)('Spike Metadaten-Unicode (@DR-039, Review G2): Titel kommt unverändert zurück ($name)', ({ create }) => {
   it.each([
     'Hallencup Nord – Spielplan',
     'Hallencup Süd – Spielplan',
@@ -73,10 +77,7 @@ describe('Spike Metadaten-Unicode (@DR-039, Review G2): Titel kommt unverändert
     'Щука ќ (U13) \\ Cup – Spielplan',
     'U13 Qualiturnier um den „Franz Schützinger Cup“ – Spielplan',
   ])('%s', async title => {
-    const meta = await readMetadata(miniPdf(doc => {
-      doc.setDocumentProperties({ title });
-      doc.setLanguage('de');
-    }));
+    const meta = await readMetadata(await miniPdf(create, surface => surface.setDocumentInfo({ title, lang: 'de' })));
 
     expect(meta.title).toBe(title);
     expect(meta.lang).toBe('de');

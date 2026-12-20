@@ -4,11 +4,11 @@
  * Erwartung aus @DR-001 („Uhrzeiten in mindestens 14 pt“ stehen exakt untereinander) und DIN 1450 (I und l unterscheidbar).
  * `fontData/features.json` nennt die Glyphen, die das Skript `scripts/pdf-font-subset.sh` erzeugt hat.
  */
-import { jsPDF } from 'jspdf';
 import { describe, expect, it } from 'vitest';
 import features from '../fontData/features.json';
 import { printType } from '../../../design-tokens/print';
-import { PDF_FONT, registerPdfFonts } from '../fonts';
+import { PDF_FONT } from '../fonts';
+import { testSurface } from './surfaceSupport';
 import { hallencupTournament } from './pdfFixture';
 import { advanceAus, glyphNameAus } from './pdfFontMetrics';
 import { kopfPdf } from './pdfKopfSupport';
@@ -24,12 +24,11 @@ const SIZE_TOLERANCE_PT = 0.01;
 
 /** Breite eines Textes in mm, gesetzt mit der eingebetteten Schrift in 14 pt (wie die Uhrzeit im Spielplan). */
 async function breite(text: string, weight: 'normal' | 'bold'): Promise<number> {
-  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
-  const mode = await registerPdfFonts(doc);
+  const { surface, mode } = await testSurface();
   expect(mode.fallback).toBe(false);
-  doc.setFont(PDF_FONT.family, weight);
-  doc.setFontSize(FONT_SIZE_PT);
-  return doc.getTextWidth(text);
+  surface.setFont(PDF_FONT.family, weight);
+  surface.setFontSize(FONT_SIZE_PT);
+  return surface.textWidth(text);
 }
 
 describe('@DR-001 gleich breite Ziffern in der eingebetteten Schrift', () => {

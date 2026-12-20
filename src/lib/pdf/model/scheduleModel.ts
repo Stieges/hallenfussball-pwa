@@ -1,7 +1,7 @@
 /**
  * Seitenmodell des Spielplans (T6, T7b): aus dem aufgelösten PDF-Eingang, den Texten und einer Messfunktion entstehen Seite 1
  * (Kopf, Spaltenkopf, Gruppenspiele), die Folgeseiten der Gruppenspiele und danach die Seiten der Tabellen, der Finalrunde und der
- * Platzierung (`sectionFlow.ts`). Rein, ohne jsPDF.
+ * Platzierung (`sectionFlow.ts`). Rein, ohne PDF-Bibliothek.
  *
  * Immer A4 hoch (@DR-026): `PdfInput.orientation` ändert am Modell nichts (Querformat = MVP+, Lücke L3).
  */

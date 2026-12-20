@@ -7,7 +7,7 @@
  * und steht vor dem Satz fest (`countFooterLines`). Alle Zeilen liegen samt Unterlänge oberhalb des unteren Rands (`pageGeometry`).
  * Nur Zeichnen.
  */
-import type { jsPDF } from 'jspdf';
+import type { PdfSurface } from '../surface/types';
 import { printColors, printMetrics, printStroke, printType } from '../../../design-tokens/print';
 import { printSheetHead } from '../../../design-tokens/print-sheet';
 import { ascentMm, descentMm, type PageGeometry } from '../layout';
@@ -32,22 +32,22 @@ export interface FooterContent {
   link?: { prefix: string; address: string; url: string };
 }
 
-function setFooterFace(doc: jsPDF): void {
-  doc.setFont(fontOf(doc), 'normal');
-  doc.setFontSize(printType.foot);
-  doc.setTextColor(...printColors.ink);
+function setFooterFace(surface: PdfSurface): void {
+  surface.setFont(fontOf(surface), 'normal');
+  surface.setFontSize(printType.foot);
+  surface.setTextColor(printColors.ink);
 }
 
 /** Breite der rechten Spalte „Seite x von y“ samt Abstand: die größte erwartete Seitenzahl bestimmt sie, damit sie überall gleich ist. */
-function pageColumn(doc: jsPDF, content: FooterContent): number {
-  setFooterFace(doc);
-  return doc.getTextWidth(content.pageLabel(printMetrics.footWorstPage, printMetrics.footWorstPage)) + printMetrics.footColumnGap;
+function pageColumn(surface: PdfSurface, content: FooterContent): number {
+  setFooterFace(surface);
+  return surface.textWidth(content.pageLabel(printMetrics.footWorstPage, printMetrics.footWorstPage)) + printMetrics.footColumnGap;
 }
 
 /** Zeilen der linken Spalte: Titel · Stand und Ansprechpartner, umbrochen, nie gekürzt (der Umbruch folgt den Wörtern). */
-function leftRows(doc: jsPDF, content: FooterContent, width: number): { main: string[]; contact: string[] } {
-  setFooterFace(doc);
-  const wrap = (text: string): string[] => doc.splitTextToSize(text, width) as string[];
+function leftRows(surface: PdfSurface, content: FooterContent, width: number): { main: string[]; contact: string[] } {
+  setFooterFace(surface);
+  const wrap = (text: string): string[] => surface.splitText(text, width);
   return {
     main: wrap(`${content.title}${content.join}${content.stand}`),
     contact: content.contact === undefined ? [] : wrap(content.contact),
@@ -55,45 +55,45 @@ function leftRows(doc: jsPDF, content: FooterContent, width: number): { main: st
 }
 
 /** Zahl der Zeilen der Fußzeile: Adresse (falls geteilt), Titel · Stand, Ansprechpartner; für jede Seite gleich. */
-export function countFooterLines(doc: jsPDF, content: FooterContent, width: number): number {
-  const { main, contact } = leftRows(doc, content, width - pageColumn(doc, content));
+export function countFooterLines(surface: PdfSurface, content: FooterContent, width: number): number {
+  const { main, contact } = leftRows(surface, content, width - pageColumn(surface, content));
   return (content.link === undefined ? 0 : 1) + main.length + contact.length;
 }
 
 /** Adresszeile: Satz normal, Adresse fett mit einer Unterstreichung und einer Link-Fläche über genau der Adresse. */
-function drawLinkRow(doc: jsPDF, link: NonNullable<FooterContent['link']>, left: number, y: number): void {
-  const family = fontOf(doc);
-  doc.setFont(family, 'normal');
-  doc.setFontSize(printType.foot);
-  doc.text(link.prefix, left, y);
-  const x = left + doc.getTextWidth(`${link.prefix} `);
-  doc.setFont(family, 'bold');
-  doc.text(link.address, x, y);
-  const width = doc.getTextWidth(link.address);
-  drawUnderline(doc, { x1: x, x2: x + width, y: y + printSheetHead.underlineDrop });
-  drawLinks(doc, [{ url: link.url, x, y: y - ascentMm(printType.foot), w: width, h: ascentMm(printType.foot) + descentMm(printType.foot) }]);
-  doc.setFont(family, 'normal');
+function drawLinkRow(surface: PdfSurface, link: NonNullable<FooterContent['link']>, left: number, y: number): void {
+  const family = fontOf(surface);
+  surface.setFont(family, 'normal');
+  surface.setFontSize(printType.foot);
+  surface.text(link.prefix, left, y);
+  const x = left + surface.textWidth(`${link.prefix} `);
+  surface.setFont(family, 'bold');
+  surface.text(link.address, x, y);
+  const width = surface.textWidth(link.address);
+  drawUnderline(surface, { x1: x, x2: x + width, y: y + printSheetHead.underlineDrop });
+  drawLinks(surface, [{ url: link.url, x, y: y - ascentMm(printType.foot), w: width, h: ascentMm(printType.foot) + descentMm(printType.foot) }]);
+  surface.setFont(family, 'normal');
 }
 
 /** Zeichnet Fußlinie und Fußzeile auf jede Seite. Nach dem Satz aufrufen, wenn die Seitenzahl feststeht. */
-export function drawFooters(doc: jsPDF, geo: PageGeometry, content: FooterContent): void {
-  const total = doc.getNumberOfPages();
-  const rows = leftRows(doc, content, geo.contentWidth - pageColumn(doc, content));
+export function drawFooters(surface: PdfSurface, geo: PageGeometry, content: FooterContent): void {
+  const total = surface.pageCount();
+  const rows = leftRows(surface, content, geo.contentWidth - pageColumn(surface, content));
   const text = [...rows.main, ...rows.contact];
   const first = content.link === undefined ? 0 : 1;
   for (let page = 1; page <= total; page++) {
-    doc.setPage(page);
-    doc.setDrawColor(...printColors.ink);
-    doc.setLineWidth(printStroke.foot);
-    doc.line(geo.left, geo.footRuleY, geo.left + geo.contentWidth, geo.footRuleY);
+    surface.setPage(page);
+    surface.setDrawColor(printColors.ink);
+    surface.setLineWidth(printStroke.foot);
+    surface.line(geo.left, geo.footRuleY, geo.left + geo.contentWidth, geo.footRuleY);
     if (content.link) {
-      drawLinkRow(doc, content.link, geo.left, geo.footerY);
+      drawLinkRow(surface, content.link, geo.left, geo.footerY);
     }
-    setFooterFace(doc);
+    setFooterFace(surface);
     text.forEach((row, index) => {
-      doc.text(row, geo.left, geo.footerY + (index + first) * printMetrics.footAdvance);
+      surface.text(row, geo.left, geo.footerY + (index + first) * printMetrics.footAdvance);
     });
     // „Seite x von y“ auf der letzten Zeile, rechtsbündig, auf jeder Seite an derselben Stelle (@DR-044)
-    doc.text(content.pageLabel(page, total), geo.left + geo.contentWidth, geo.footerY + (text.length + first - 1) * printMetrics.footAdvance, { align: 'right' });
+    surface.text(content.pageLabel(page, total), geo.left + geo.contentWidth, geo.footerY + (text.length + first - 1) * printMetrics.footAdvance, { align: 'right' });
   }
 }

@@ -1,8 +1,8 @@
 /**
- * Striche des Spielplans (T7a, @DR-034): Schreiblinien und Trennstriche. Jede Linie ist ein einziger Strich (`doc.line`),
+ * Striche des Spielplans (T7a, @DR-034): Schreiblinien und Trennstriche. Jede Linie ist ein einziger Strich (`surface.line`),
  * nie ein Rechteck; die Lage kommt fertig aus dem Seitenmodell.
  */
-import type { jsPDF } from 'jspdf';
+import type { PdfSurface } from '../surface/types';
 import { printColors } from '../../../design-tokens/print';
 import { printHourRule, printRule, printWriteLine } from '../../../design-tokens/print-sheet';
 import { hexToRgb } from '../../colorUtils';
@@ -18,27 +18,27 @@ export function rgbOf(hex: string): Rgb {
 }
 
 /** Ein einziger Strich der Stärke `width` in `color`. */
-export function drawStroke(doc: jsPDF, line: HLine, width: number, color: Rgb): void {
-  doc.setDrawColor(...color);
-  doc.setLineWidth(width);
-  doc.line(line.x1, line.y, line.x2, line.y);
+export function drawStroke(surface: PdfSurface, line: HLine, width: number, color: Rgb): void {
+  surface.setDrawColor(color);
+  surface.setLineWidth(width);
+  surface.line(line.x1, line.y, line.x2, line.y);
 }
 
 /** Schreiblinien: dünner schwarzer Strich, kein Kasten. */
-export function drawWriteLines(doc: jsPDF, lines: readonly WriteLine[]): void {
+export function drawWriteLines(surface: PdfSurface, lines: readonly WriteLine[]): void {
   for (const line of lines) {
-    drawStroke(doc, line, printWriteLine.stroke, [...printColors.ink]);
+    drawStroke(surface, line, printWriteLine.stroke, [...printColors.ink]);
   }
 }
 
 /** Trennstriche: Stunden-, Runden- und Kopflinie in Akzent, Spaltenkopf- und Fußlinie schwarz. */
-export function drawRule(doc: jsPDF, rule: RuleLine, accent: PdfAccent): void {
+export function drawRule(surface: PdfSurface, rule: RuleLine, accent: PdfAccent): void {
   const ink: Rgb = [...printColors.ink];
   switch (rule.kind) {
-    case 'hour': drawStroke(doc, rule, printHourRule.stroke, rgbOf(accent.line)); break;
-    case 'round': drawStroke(doc, rule, printRule.round, rgbOf(accent.line)); break;
-    case 'head': drawStroke(doc, rule, printRule.head, rgbOf(accent.line)); break;
-    case 'tableHead': drawStroke(doc, rule, printRule.tableHead, ink); break;
-    case 'foot': drawStroke(doc, rule, printRule.foot, ink); break;
+    case 'hour': drawStroke(surface, rule, printHourRule.stroke, rgbOf(accent.line)); break;
+    case 'round': drawStroke(surface, rule, printRule.round, rgbOf(accent.line)); break;
+    case 'head': drawStroke(surface, rule, printRule.head, rgbOf(accent.line)); break;
+    case 'tableHead': drawStroke(surface, rule, printRule.tableHead, ink); break;
+    case 'foot': drawStroke(surface, rule, printRule.foot, ink); break;
   }
 }
