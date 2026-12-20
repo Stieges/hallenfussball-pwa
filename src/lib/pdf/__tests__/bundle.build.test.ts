@@ -17,8 +17,12 @@ const ASSETS = join(ROOT, 'dist', 'assets');
 const INDEX = join(ROOT, 'dist', 'index.html');
 const fresh = existsSync(INDEX) && existsSync(ASSETS) && statSync(INDEX).mtimeMs > statSync(join(ROOT, 'vite.config.ts')).mtimeMs;
 
-/** Chunks, die `pdf-vendor` statisch importieren dürfen: die beiden Adapter (laden selbst nur per `import()`) und die bekannte Ausnahme `Exports` (Statistik-PDF mit jsPDF). */
-const ALLOWED = /^(jspdfSurface|pdfkitSurface|Exports)-/;
+/**
+ * Chunks, die `pdf-vendor` statisch importieren dürfen: die beiden Adapter (laden selbst nur per `import()`), die bekannte
+ * Ausnahme `Exports` (Statistik-PDF mit jsPDF) und `index.es` (Nachlader von jsPDF, nur von `pdf-vendor` selbst per `import()`
+ * erreicht; entfällt mit jsPDF in Task 19).
+ */
+const ALLOWED = /^(jspdfSurface|pdfkitSurface|Exports|index\.es)-/;
 const STATIC_IMPORT = /(?:\bfrom\s*|\bimport\s*)"\.\/pdf-vendor-[^"]+\.js"/;
 
 const chunks = (): string[] => (fresh ? readdirSync(ASSETS).filter(name => name.endsWith('.js')) : []);

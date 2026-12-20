@@ -170,15 +170,14 @@ export default defineConfig(({ mode }) => ({
         // (gleiche Funktion, gleiche Chunk-Namen).
         codeSplitting: {
           groups: [
+            // Vites Preload-Helfer (`import()` mit Vorladen) braucht jeder Chunk. Lägen er in `pdf-vendor` (als Abhängigkeit
+            // von jsPDF mitgezogen), zöge schon der Einstieg den ganzen PDF-Block (Review PR #723, @PW-004): eigener Chunk,
+            // höhere Priorität, damit die PDF-Gruppe ihn nicht einsammelt.
+            { name: 'preload-helper', test: /vite[\\/]preload-helper/, priority: 10 },
             {
               name: (id) => {
                 if (id.includes('node_modules/react-dom') || id.includes('node_modules/react/')) {
                   return 'react-vendor';
-                }
-                // Vites Preload-Helfer (`import()` mit Vorladen) braucht jeder Chunk: lägen er in `pdf-vendor`, zöge schon der
-                // Einstieg den ganzen PDF-Block (Review PR #723, @PW-004). Eigener kleiner Chunk, vor der PDF-Regel.
-                if (id.includes('vite/preload-helper')) {
-                  return 'preload-helper';
                 }
                 if (PDF_VENDOR_PACKAGES.some((name) => id.includes(`node_modules/${name}`))) {
                   return 'pdf-vendor';
