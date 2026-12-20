@@ -107,12 +107,18 @@ describe('GroupTables sortierbar', () => {
     stufe('Tore', ['SV Ahorn', 'TSV Mitte', 'FC Nordstern', 'Zeta Ost'], null, null);
   });
 
+  /**
+   * Fläche der Zelle: jsdom 31 liefert für `background: transparent` in der Kurzschrift `'none'` (Farbe steht nur in `backgroundColor`) und für
+   * eine Kurzschrift mit `var()` kein `backgroundColor`; darum erst die Farbe, sonst die Kurzschrift mit dem Token.
+   */
+  const flaeche = (el: HTMLElement) => el.style.backgroundColor || el.style.background;
+
   it('@TS-014 „Tore“ in der Platzierungsregel: ohne Sortierung Wertungsfläche; bei Sortierung nach Gegentore nur die zweite Zahl fett, keine Fläche (Desktop und Handy)', () => {
     const tournament = { placementLogic: [{ id: 'goalsFor', enabled: true }] } as unknown as ScheduleSource;
     const { container } = wrap(<GroupTables standings={standings} teams={standings.map((s) => s.team)} tournament={tournament} />);
     const zelle = () => container.querySelector<HTMLElement>('.desktop-view tbody tr td:nth-child(7) > span')!;
-    expect(zelle().style.background).not.toBe('transparent'); // wie bisher: Wertungsfläche
-    expect(zelle().style.background).not.toBe('');
+    expect(flaeche(zelle())).not.toBe('transparent'); // wie bisher: Wertungsfläche
+    expect(flaeche(zelle())).not.toBe('');
     expect(container.querySelector('[data-goals-focus]')).toBeNull();
     const kopf = () => within(container.querySelector('.desktop-view')!).getByTestId('sort-head-g-tore');
     fireEvent.click(kopf()); fireEvent.click(kopf()); fireEvent.click(kopf()); // Gegentore, wenigste zuerst
@@ -128,7 +134,8 @@ describe('GroupTables sortierbar', () => {
     expect(mobil[0].style.backgroundColor).toBe('transparent');
     // zurück zur Platzierung: Wertungsfläche wieder da
     fireEvent.click(kopf()); fireEvent.click(kopf());
-    expect(zelle().style.background).not.toBe('transparent');
+    expect(flaeche(zelle())).not.toBe('transparent');
+    expect(flaeche(zelle())).not.toBe('');
   });
 
   it('@TS-016 Gleichstand-Marke bleibt am Team, wenn nach Team sortiert ist', () => {
