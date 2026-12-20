@@ -89,7 +89,6 @@ export function createJspdfSurface(options: SurfaceOptions): Promise<PdfSurface>
     addPage: () => void doc.addPage(),
     pageCount: () => doc.getNumberOfPages(),
     currentPage: () => doc.getCurrentPageInfo().pageNumber,
-    setPage: page => void doc.setPage(page),
     pageSize: () => ({ width: doc.internal.pageSize.getWidth(), height: doc.internal.pageSize.getHeight() }),
     tagged: <T>(_type: StructType, _attrs: StructAttrs, draw: () => T): T => draw(),
     artifact: <T>(draw: () => T): T => draw(),

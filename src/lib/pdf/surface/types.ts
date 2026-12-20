@@ -54,7 +54,6 @@ export interface PdfSurface {
   addPage(): void;
   pageCount(): number;
   currentPage(): number;
-  setPage(page: number): void;
   pageSize(): { width: number; height: number };
   // Struktur (jsPDF-Adapter: reine Durchreichung, kein Tag)
   tagged<T>(type: StructType, attrs: StructAttrs, draw: () => T): T;

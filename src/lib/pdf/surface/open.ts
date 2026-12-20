@@ -23,28 +23,29 @@ export interface OpenedSurface {
   mode: PdfFontMode;
 }
 
-/** Prüft im Testmodus den Wert von `PDF_SURFACE`; bis Task 11 gibt es nur den jsPDF-Adapter. */
-function assertSurfaceKind(): void {
+/** Welcher Adapter gilt: im Testmodus nach `PDF_SURFACE` (Vorgabe jsPDF), im Browserbau immer jsPDF, bis Task 19 den Wechsel vollzieht. */
+function surfaceKind(): 'jspdf' | 'pdfkit' {
   if (import.meta.env.MODE !== 'test') {
-    return;
+    return 'jspdf';
   }
   const wanted = process.env['PDF_SURFACE'];
   if (wanted === undefined || wanted === '' || wanted === 'jspdf') {
-    return;
+    return 'jspdf';
   }
   if (wanted === 'pdfkit') {
-    throw new Error('PDF_SURFACE=pdfkit: der PDFKit-Adapter ist noch nicht gebaut (Plan PDFKit-Umstieg, Task 11)');
+    return 'pdfkit';
   }
   throw new Error(`PDF_SURFACE=${wanted} ist unbekannt (erlaubt: jspdf, pdfkit)`);
 }
 
 /** Legt das Dokument an. Die Bibliothek lädt erst hier; gleiche Rückgabeform wie früher `openDocument` (`surface` statt `doc`). */
 export async function openSurface(options: OpenSurfaceOptions): Promise<OpenedSurface> {
-  assertSurfaceKind();
+  const kind = surfaceKind();
   const mode = fontModeOf(options.fonts);
   const surfaceOptions: SurfaceOptions = { ...options, sanitize: text => printable(text, mode.covers) };
-  const { createJspdfSurface } = await import('./jspdfSurface');
-  const surface = await createJspdfSurface(surfaceOptions);
+  const surface = kind === 'pdfkit'
+    ? await (await import('./pdfkitSurface')).createPdfkitSurface(surfaceOptions)
+    : await (await import('./jspdfSurface')).createJspdfSurface(surfaceOptions);
   bindFontFamily(surface, options.fonts);
   return { surface, mode };
 }

@@ -107,7 +107,7 @@ export function runSurfaceContract(name: string, create: () => Promise<PdfSurfac
       expect(Math.abs((link?.h ?? 0) - 37.8)).toBeLessThanOrEqual(TOL);
     });
 
-    it('Seiten: addPage, pageCount, currentPage, setPage; Inhalt landet auf der gewählten Seite', async () => {
+    it('Seiten: addPage, pageCount, currentPage; Inhalt landet auf der Seite, die gerade offen ist', async () => {
       const surface = await create();
       expect(surface.pageCount()).toBe(1);
       expect(surface.currentPage()).toBe(1);
@@ -116,12 +116,23 @@ export function runSurfaceContract(name: string, create: () => Promise<PdfSurfac
       expect(surface.pageCount()).toBe(2);
       expect(surface.currentPage()).toBe(2);
       surface.text('zwei', 10, 10);
-      surface.setPage(1);
-      expect(surface.currentPage()).toBe(1);
-      surface.text('noch eins', 10, 20);
       const pages = await readLayout(await surface.finish());
 
-      expect(pages.map(p => p.texts.map(t => t.str))).toEqual([['eins', 'noch eins'], ['zwei']]);
+      expect(pages.map(p => p.texts.map(t => t.str))).toEqual([['eins'], ['zwei']]);
+    });
+
+    it('Fußzeile je Seite: Inhalt, Fußzeile nahe der Unterkante, dann addPage – keine zusätzliche Seite, Fußzeile auf der eigenen Seite (@DR-039)', async () => {
+      const surface = await create();
+      surface.setFont('helvetica', 'normal');
+      surface.setFontSize(9);
+      for (const nr of [1, 2, 3]) {
+        surface.text(`Inhalt ${nr}`, 10, 20);
+        surface.text(`Seite ${nr} von 3`, 105, 290, { align: 'center' });
+        if (nr < 3) {surface.addPage();}
+      }
+      const pages = await readLayout(await surface.finish());
+
+      expect(pages.map(p => p.texts.map(t => t.str))).toEqual([['Inhalt 1', 'Seite 1 von 3'], ['Inhalt 2', 'Seite 2 von 3'], ['Inhalt 3', 'Seite 3 von 3']]);
     });
 
     it('pageSize liefert A4 hoch in mm', async () => {

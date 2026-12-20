@@ -20,7 +20,7 @@ vi.mock('../surface/jspdfSurface', async importOriginal => {
       return new Proxy(surface, {
         get(target, key, receiver) {
           const value: unknown = Reflect.get(target, key, receiver);
-          if (typeof value !== 'function' || (key !== 'text' && key !== 'addPage' && key !== 'setPage')) {
+          if (typeof value !== 'function' || (key !== 'text' && key !== 'addPage')) {
             return value;
           }
           return (...callArgs: unknown[]): unknown => {
@@ -37,12 +37,11 @@ vi.mock('../surface/jspdfSurface', async importOriginal => {
 const SEITE = /^Seite \d+ von \d+$/;
 
 describe('@DR-039 @DR-058 Fußzeile steht am Ende ihrer Seite im Aufruffolge', () => {
-  it('„Seite n von N“ wird vor dem Seitenwechsel gezeichnet, nie nachträglich per setPage', async () => {
+  it('„Seite n von N“ wird vor dem Seitenwechsel gezeichnet (die Zeichenschicht kennt kein Zurückblättern)', async () => {
     calls.length = 0;
     const { pages } = await handzettelPdf(FALL_A);
 
     expect(pages.length).toBeGreaterThan(1);
-    expect(calls.filter(c => c.name === 'setPage')).toEqual([]);
     const labels = calls.map((c, i) => (c.name === 'text' && SEITE.test(c.arg ?? '') ? i : -1)).filter(i => i >= 0);
     const breaks = calls.map((c, i) => (c.name === 'addPage' ? i : -1)).filter(i => i >= 0);
     expect(labels).toHaveLength(pages.length);
