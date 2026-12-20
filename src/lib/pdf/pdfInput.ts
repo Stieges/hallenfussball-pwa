@@ -96,10 +96,12 @@ export interface RenderContext {
 
 /**
  * Öffnet ein Dokument im Format: Schrift zuerst (lädt sie nicht, gilt die Standardschrift), „?“-Ersatz im Adapter.
+ * `structure.tagged`: das Dokument bekommt einen Strukturbaum (Task 13: Spielplan; der Aushang folgt in Task 14).
  * Titel und Sprache der Datei setzt der Aufrufer mit `setDocumentInfo`, sobald der Titel feststeht.
  */
-export async function openDocument(input: PdfInput, format: PdfFormat = 'a4'): Promise<OpenedDocument> {
-  const { surface, mode } = await openSurfaceWithFonts({ orientation: input.orientation, format, tagged: false });
+export async function openDocument(input: PdfInput, format: PdfFormat = 'a4', structure: { tagged: boolean } = { tagged: false }): Promise<OpenedDocument> {
+  // Im Testmodus wirft jeder Text ohne Blatt-Element (strictTags): so fällt ein vergessenes `tagged` sofort auf (@DR-058)
+  const { surface, mode } = await openSurfaceWithFonts({ orientation: input.orientation, format, tagged: structure.tagged, strictTags: structure.tagged && import.meta.env.MODE === 'test' });
   surface.setFont(fontOf(surface), 'normal');
   return { surface, t: buildPdfTexts(input.translate, input.locale), font: fontOf(surface), mode };
 }

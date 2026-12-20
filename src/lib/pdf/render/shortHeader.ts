@@ -24,6 +24,8 @@ export interface ShortHeadText {
   qr?: boolean[][];
   /** Zuschauer-Adresse: der QR jeder Folgeseite ist ein Link (@DR-038). */
   qrUrl?: string;
+  /** Beschreibung des Links für Vorlese-Programme (@DR-061). */
+  describeLink?: (url: string) => string;
 }
 
 /** Breite der QR-Spalte im Kurzkopf samt Abstand zum Text; 0 ohne QR. */
@@ -51,8 +53,20 @@ export function shortHeadTitleLines(surface: PdfSurface, title: string, width: n
   return [...lines.slice(0, MAX_TITLE_LINES - 1), `${last.trimEnd()}…`];
 }
 
-/** Zeichnet den Kurzkopf der aktuellen Seite (ab der zweiten) als Erstes, vor ihrem Inhalt (@DR-039, Lesereihenfolge). */
+/**
+ * Zeichnet den Kurzkopf der aktuellen Seite (ab der zweiten) als Erstes, vor ihrem Inhalt (@DR-039, Lesereihenfolge).
+ * Struktur (Task 13, Entscheidung Q6, @DR-058): Titel, Untertitel, Linie und QR-Bild sind Artefakt (Wiederholung der Seite 1, kein Inhalt);
+ * nur die Link-Fläche des QR bleibt als `Link` mit Beschreibung im Baum.
+ */
 export function drawShortHead(surface: PdfSurface, head: ShortHeadText, geo: PageGeometry, subtitle: string): void {
+  surface.artifact(() => drawShortHeadPaper(surface, head, geo, subtitle));
+  if (head.qr && head.qrUrl !== undefined) {
+    const side = qrSide(head.qr.length, printHeader.qrEdgeShort);
+    drawLinks(surface, [{ url: head.qrUrl, x: geo.left + geo.contentWidth - side, y: geo.top, w: side, h: side }], head.describeLink);
+  }
+}
+
+function drawShortHeadPaper(surface: PdfSurface, head: ShortHeadText, geo: PageGeometry, subtitle: string): void {
   const extra = (head.titleLines.length - 1) * printMetrics.shortTitleAdvance;
   surface.setTextColor(printColors.ink);
   surface.setFont(fontOf(surface), 'bold');
@@ -73,8 +87,5 @@ export function drawShortHead(surface: PdfSurface, head: ShortHeadText, geo: Pag
   if (head.qr) {
     const side = qrSide(head.qr.length, printHeader.qrEdgeShort);
     drawQrSymbol(surface, head.qr, printHeader.qrEdgeShort, geo.left + geo.contentWidth - side, geo.top);
-    if (head.qrUrl !== undefined) {
-      drawLinks(surface, [{ url: head.qrUrl, x: geo.left + geo.contentWidth - side, y: geo.top, w: side, h: side }]);
-    }
   }
 }

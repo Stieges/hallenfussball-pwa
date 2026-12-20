@@ -5,7 +5,8 @@
  * Häkchen steht der Ansprechpartner in einer eigenen Zeile („Ansprechpartner: Name · Telefon · E-Mail“), er bricht um und wird nie
  * gekürzt; ohne Häkchen gibt es keine Zeile und keine Lücke. Die Zahl der Zeilen hängt nicht von der Seite ab (gleiche Höhe überall)
  * und steht vor dem Satz fest (`countFooterLines`). Alle Zeilen liegen samt Unterlänge oberhalb des unteren Rands (`pageGeometry`).
- * Nur Zeichnen.
+ * Nur Zeichnen. Struktur (Task 13, @DR-058, @DR-061): die Fußzeile ist ein `Sect` mit `P` für Satz und Texte und `Link` für die Adresse; nur
+ * Fußlinie und „Seite x von y“ sind Artefakt.
  */
 import type { PdfSurface } from '../surface/types';
 import { printColors, printMetrics, printStroke, printType } from '../../../design-tokens/print';
@@ -29,7 +30,7 @@ export interface FooterContent {
    * Adresse der Zuschauer-Seite in einer eigenen ersten Zeile, davor ein Satz (@DR-038): `address` ohne „https://“ ist
    * fett, unterstrichen und antippbar; fehlt es (nicht online geteilt), gibt es weder Zeile noch Link.
    */
-  link?: { prefix: string; address: string; url: string };
+  link?: { prefix: string; address: string; url: string; /** Beschreibung des Links für Vorlese-Programme (@DR-061). */ description?: string };
 }
 
 function setFooterFace(surface: PdfSurface): void {
@@ -65,13 +66,15 @@ function drawLinkRow(surface: PdfSurface, link: NonNullable<FooterContent['link'
   const family = fontOf(surface);
   surface.setFont(family, 'normal');
   surface.setFontSize(printType.foot);
-  surface.text(link.prefix, left, y);
+  surface.tagged('P', {}, () => surface.text(link.prefix, left, y));
   const x = left + surface.textWidth(`${link.prefix} `);
   surface.setFont(family, 'bold');
-  surface.text(link.address, x, y);
   const width = surface.textWidth(link.address);
-  drawUnderline(surface, { x1: x, x2: x + width, y: y + printSheetHead.underlineDrop });
-  drawLinks(surface, [{ url: link.url, x, y: y - ascentMm(printType.foot), w: width, h: ascentMm(printType.foot) + descentMm(printType.foot) }]);
+  surface.tagged('Link', {}, () => {
+    surface.text(link.address, x, y);
+    drawUnderline(surface, { x1: x, x2: x + width, y: y + printSheetHead.underlineDrop });
+    drawLinks(surface, [{ url: link.url, x, y: y - ascentMm(printType.foot), w: width, h: ascentMm(printType.foot) + descentMm(printType.foot) }], () => link.description ?? '');
+  });
   surface.setFont(family, 'normal');
 }
 
@@ -86,13 +89,15 @@ export function drawFooter(surface: PdfSurface, geo: PageGeometry, content: Foot
   surface.setDrawColor(printColors.ink);
   surface.setLineWidth(printStroke.foot);
   surface.line(geo.left, geo.footRuleY, geo.left + geo.contentWidth, geo.footRuleY);
-  if (content.link) {
-    drawLinkRow(surface, content.link, geo.left, geo.footerY);
-  }
-  setFooterFace(surface);
-  text.forEach((row, index) => {
-    surface.text(row, geo.left, geo.footerY + (index + first) * printMetrics.footAdvance);
+  surface.tagged('Sect', {}, () => {
+    if (content.link) {
+      drawLinkRow(surface, content.link, geo.left, geo.footerY);
+    }
+    setFooterFace(surface);
+    surface.tagged('P', {}, () => text.forEach((row, index) => {
+      surface.text(row, geo.left, geo.footerY + (index + first) * printMetrics.footAdvance);
+    }));
   });
-  // „Seite x von y“ auf der letzten Zeile, rechtsbündig, auf jeder Seite an derselben Stelle (@DR-044)
-  surface.text(content.pageLabel(page, total), geo.left + geo.contentWidth, geo.footerY + (text.length + first - 1) * printMetrics.footAdvance, { align: 'right' });
+  // „Seite x von y“ auf der letzten Zeile, rechtsbündig, auf jeder Seite an derselben Stelle (@DR-044); Zierrat, nicht im Baum
+  surface.artifact(() => surface.text(content.pageLabel(page, total), geo.left + geo.contentWidth, geo.footerY + (text.length + first - 1) * printMetrics.footAdvance, { align: 'right' }));
 }

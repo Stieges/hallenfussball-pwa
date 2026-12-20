@@ -1317,6 +1317,14 @@
       "fileFinal": "Endstand",
       "footerLink": "Live-Ergebnisse und aktuelle Zeiten:"
     },
+    "a11y": {
+      "logoAlt": "Logo {{name}}",
+      "qrAlt": "QR-Code zur Spielplan-Seite des Turniers",
+      "linkDescription": "Live-Ergebnisse öffnen: {{address}}",
+      "refereeColumn": "Schiedsrichter",
+      "afterExtraTime": "nach Verlängerung",
+      "afterShootout": "nach Strafstoßschießen"
+    },
     "qrCaption": {
       "results": "Live-Ergebnisse",
       "plan": "Spielplan aufs Handy"

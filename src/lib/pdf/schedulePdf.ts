@@ -27,7 +27,8 @@ import { closedLine, pageLabel, standLine } from './standText';
 import { pdfContentRules } from './visibility';
 import { countFooterLines, drawFooter, type FooterContent } from './render/footer';
 import { drawMatchRows } from './render/matchRowsDraw';
-import { drawPageHeader, type HeaderPictures } from './render/pageHeader';
+import { drawPageHeader, type HeaderAlt, type HeaderPictures } from './render/pageHeader';
+import type { PdfA11yTexts } from './a11yTexts';
 import { drawLinks } from './render/links';
 import { usableLogo } from './render/headerGraphics';
 import { printHeader } from '../../design-tokens/print-header';
@@ -69,20 +70,20 @@ function contactRow(contact: string | undefined, t: PdfTexts): string | undefine
 }
 
 /** Eine Seite des Seitenmodells zeichnen: Kurzkopf (Folgeseiten) zuerst, dann die Blöcke in Modellreihenfolge, dann ihre Links (@DR-038). */
-function drawModelPage(surface: PdfSurface, page: PageModel, pictures: HeaderPictures, qr: boolean[][] | undefined, accent: PdfAccent): void {
+function drawModelPage(surface: PdfSurface, page: PageModel, pictures: HeaderPictures, qr: boolean[][] | undefined, accent: PdfAccent, a11y: PdfA11yTexts, headerAlt: HeaderAlt, describeLink: (url: string) => string): void {
   for (const block of page.blocks) {
     switch (block.kind) {
-      case 'header': drawPageHeader(surface, block, pictures, qr, accent); break;
-      case 'matchRows': drawMatchRows(surface, block, accent); break;
+      case 'header': drawPageHeader(surface, block, pictures, qr, accent, headerAlt); break;
+      case 'matchRows': drawMatchRows(surface, block, accent, a11y); break;
       case 'standingsTable': drawStandings(surface, block, accent); break;
       case 'shootout': drawShootout(surface, block); break;
       case 'text': drawText(surface, block); break;
-      case 'finals': drawFinals(surface, block, accent); break;
+      case 'finals': drawFinals(surface, block, accent, a11y); break;
       case 'ranking': drawRanking(surface, block); break;
       case 'shortHeader': break;
     }
   }
-  drawLinks(surface, page.links);
+  drawLinks(surface, page.links, describeLink);
 }
 
 /** Baut das Spielplan-PDF, ohne es zu speichern. */
@@ -98,7 +99,7 @@ export async function buildSchedulePdf(source: SchedulePdfInput): Promise<Schedu
   const content = pdfContentRules(tournament, audience, options.viewerBaseUrl);
 
   // Schrift zuerst: lädt sie nicht, gilt die Standardschrift (B6). Danach läuft der Bau ohne Warten.
-  const { surface, t, mode } = await openDocument(input);
+  const { surface, t, mode } = await openDocument(input, 'a4', { tagged: true });
   // Kopfgrafiken: nur was sich lesen und zeichnen lässt; sonst fehlt die Grafik und ein Hinweis entsteht (@DR-023)
   const logoLeft = await usableLogo(options.logoLeft);
   const logoRight = await usableLogo(options.logoRight);
@@ -126,7 +127,7 @@ export async function buildSchedulePdf(source: SchedulePdfInput): Promise<Schedu
     contact: contactRow(contact, t),
     join: t.rules.join,
     pageLabel: (page, total) => pageLabel(page, total, translate),
-    ...(qr ? { link: { prefix: t.sheet.footerLink, address: shortViewerAddress(qr.url), url: qr.url } } : {}),
+    ...(qr ? { link: { prefix: t.sheet.footerLink, address: shortViewerAddress(qr.url), url: qr.url, description: t.a11y.linkDescription(shortViewerAddress(qr.url)) } } : {}),
   };
   const contentWidth = pageGeometry('a4', orientation).contentWidth;
   const shortHeadTitle = shortHeadTitleLines(surface, schedule.tournament.title, contentWidth - shortQrColumn(qr?.modules));
@@ -149,7 +150,9 @@ export async function buildSchedulePdf(source: SchedulePdfInput): Promise<Schedu
   // Titel und Sprache der Datei (@DR-039)
   surface.setDocumentInfo({ title: model.meta.title, lang: input.locale });
   const sectionNames: Record<PageSection, string> = { matches: groupStageName, tables: t.sectionTables, finals: t.sectionFinals, ranking: t.finalRanking, ceremony: t.sectionCeremony };
-  const shortHead: ShortHeadText = { titleLines: shortHeadTitle, qr: qr?.modules, qrUrl: qr?.url };
+  const describeLink = (url: string): string => t.a11y.linkDescription(shortViewerAddress(url));
+  const headerAlt: HeaderAlt = { logo: t.a11y.logoAlt(schedule.tournament.title), qr: t.a11y.qrAlt };
+  const shortHead: ShortHeadText = { titleLines: shortHeadTitle, qr: qr?.modules, qrUrl: qr?.url, describeLink };
   const total = model.pages.length;
   model.pages.forEach((page, index) => {
     if (index > 0) {
@@ -157,7 +160,7 @@ export async function buildSchedulePdf(source: SchedulePdfInput): Promise<Schedu
       // Der Kurzkopf steht als Erstes auf der Seite (Lesereihenfolge, @DR-039); sein Untertitel nennt den Abschnitt oben auf der Seite
       drawShortHead(surface, shortHead, geo, [ageClassText(schedule.tournament.ageClass), dayOf(schedule, t), sectionNames[page.section]].filter(part => part !== '').join(t.rules.join));
     }
-    drawModelPage(surface, page, { left: logoLeft, right: logoRight }, qr?.modules, input.accent);
+    drawModelPage(surface, page, { left: logoLeft, right: logoRight }, qr?.modules, input.accent, t.a11y, headerAlt, describeLink);
     // Die Fußzeile gleich nach dem Inhalt ihrer Seite: ein Vorlese-Programm liest sie dort, vor der nächsten Seite (@DR-039, @DR-058)
     drawFooter(surface, geo, footer, index + 1, total);
   });
