@@ -1317,6 +1317,14 @@
       "fileFinal": "Final-standings",
       "footerLink": "Live results and current times:"
     },
+    "a11y": {
+      "logoAlt": "Logo {{name}}",
+      "qrAlt": "QR code for the tournament schedule page",
+      "linkDescription": "Open live results: {{address}}",
+      "refereeColumn": "Referee",
+      "afterExtraTime": "after extra time",
+      "afterShootout": "after penalty shootout"
+    },
     "qrCaption": {
       "results": "Live results",
       "plan": "Schedule on your phone"

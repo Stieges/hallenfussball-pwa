@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "postbuild": "node scripts/check-pdf-font-precache.cjs && node scripts/check-external-hosts.mjs && node scripts/check-css-bundle.mjs dist && node scripts/tailwind/bestandsabgleich.mjs dist && node scripts/check-dist-ohne-pruefseite.mjs dist",
+    "postbuild": "node scripts/check-pdf-font-precache.cjs && node scripts/check-pdf-bundle.cjs && node scripts/check-external-hosts.mjs && node scripts/check-css-bundle.mjs dist && node scripts/tailwind/bestandsabgleich.mjs dist && node scripts/check-dist-ohne-pruefseite.mjs dist",
     "check:css-bundle": "node scripts/check-css-bundle.mjs dist",
     "preview": "vite preview",
     "test:sw-precache": "rm -rf dist-swcheck && VITE_SUPABASE_URL= VITE_SUPABASE_ANON_KEY= vite build --outDir dist-swcheck && node scripts/check-sw-precache.mjs dist-swcheck",

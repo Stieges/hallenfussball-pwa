@@ -188,7 +188,15 @@ export interface StandingsTableBlock extends BlockBase {
   heavy?: Segment[];
   group?: GroupMark;
   runs: TextRun[];
+  /**
+   * Nur die Seite „Siegerehrung“ (@DR-052): die Textstücke von `runs` nach Teilen geordnet (in derselben Folge), damit die Zeichenschicht
+   * Überschriften, Plätze, den Tabellenkopf und die Zeilen der Torschützenliste auszeichnen kann. Ohne sie ergeben sich die Zellen aus dem Raster.
+   */
+  parts?: CeremonyPart[];
 }
+
+/** Ein Teil der Seite „Siegerehrung“: Überschrift, ein Platz, Kopf der Torschützenliste, eine Zeile der Liste oder die Fußnote, mit seinen Textstücken. */
+export interface CeremonyPart { part: 'title' | 'place' | 'head' | 'scorer' | 'note'; runs: TextRun[] }
 
 /** Strafstoßschießen um Platz 1 (@DR-036): Überschrift, Linien für beide Teams und ihre Treffer, ohne Kasten. */
 export interface ShootoutBlock extends BlockBase {

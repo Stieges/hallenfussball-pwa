@@ -11,13 +11,16 @@
  *  - `sanitize` (@DR-012) läuft vor jedem Text, jeder Messung und jedem Umbruch.
  *  - Titel und Sprache werden beim Beenden gesetzt (`info.Title`, Katalog `Lang`); keine Personendaten (@BM-059).
  *
- * Diese Datei lädt `open.ts` nur per `import()` (@PW-004). Der Strukturbaum (`tagged`) folgt in einem eigenen Task.
+ * Struktur und Markierungen (`tagged`, `artifact`, PDF/UA) liegen in `pdfkitStructure.ts`, die CIDSet-Umgehung in `pdfkitCidSet.ts`.
+ * Diese Datei lädt `open.ts` nur per `import()` (@PW-004).
  */
 import PDFDocument from 'pdfkit';
 import * as pdfkitModule from 'pdfkit';
 import helvetica from 'pdfkit/standard-fonts/Helvetica';
 import helveticaBold from 'pdfkit/standard-fonts/HelveticaBold';
 import { PDF_FONT } from '../fonts';
+import { withoutCidSetBug } from './pdfkitCidSet';
+import { createPlainStructure, createStructure, type StructureDoc } from './pdfkitStructure';
 import { baselineToTop, concatChunks, decodeBase64, fromPt, LINE_HEIGHT_FACTOR, mm, splitLine, splitParagraphs } from './pdfkitText';
 import type { DrawStyle, PdfSurface, Rgb, StructAttrs, StructType, SurfaceOptions } from './types';
 
@@ -38,17 +41,19 @@ const PAGE_SIZE: Readonly<Record<SurfaceOptions['format'], string>> = { a4: 'A4'
 const sameRgb = (a: Rgb | undefined, b: Rgb): boolean => a?.[0] === b[0] && a[1] === b[1] && a[2] === b[2];
 
 /** Ein PDFKit-Dokument mit den festen Optionen des Adapters; `autoFirstPage: false` für das Messdokument. */
-function newDocument(options: SurfaceOptions, autoFirstPage: boolean): Doc {
-  // @types/pdfkit (0.17) kennt `font: null` aus 0.21 nicht
-  const all = { font: null, size: PAGE_SIZE[options.format], layout: options.orientation, margin: 0, autoFirstPage, displayTitle: true, pdfVersion: '1.7' };
+function newDocument(options: SurfaceOptions, autoFirstPage: boolean, tagged: boolean): Doc {
+  // @types/pdfkit (0.17) kennt `font: null` und `subset: 'PDF/UA'` aus 0.21 nicht
+  const all = { font: null, size: PAGE_SIZE[options.format], layout: options.orientation, margin: 0, autoFirstPage, displayTitle: true, pdfVersion: '1.7', ...(tagged ? { tagged: true, subset: 'PDF/UA' } : {}) };
   return new PDFDocument(all as unknown as PDFKit.PDFDocumentOptions);
 }
 
 /** Legt ein PDFKit-Dokument an, registriert die Schriften und hüllt es in die Zeichenschicht. */
 export function createPdfkitSurface(options: SurfaceOptions): Promise<PdfSurface> {
   (pdfkitModule as unknown as { registerStdFonts(...data: object[]): void }).registerStdFonts(helvetica, helveticaBold);
-  const doc = newDocument(options, true);
-  const meter = newDocument(options, false);
+  const doc = newDocument(options, true, options.tagged);
+  const meter = newDocument(options, false, false);
+  if (options.tagged) {withoutCidSetBug(doc);}
+  const structure = options.tagged ? createStructure(doc as unknown as StructureDoc, options.strictTags === true) : createPlainStructure();
   if (options.fonts !== undefined) {
     for (const weight of ['normal', 'bold'] as const) {
       const bytes = decodeBase64(options.fonts[weight]);
@@ -139,40 +144,52 @@ export function createPdfkitSurface(options: SurfaceOptions): Promise<PdfSurface
         const width = fromPt(meter.widthOfString(line));
         const left = textOptions?.align === 'center' ? x - width / 2 : textOptions?.align === 'right' ? x - width : x;
         applyFill(state.text);
-        doc.text(line, mm(left), baselineToTop(mm(y + index * step), ascender, state.size), { lineBreak: false, characterSpacing: mm(charSpace) });
+        structure.text(() => doc.text(line, mm(left), baselineToTop(mm(y + index * step), ascender, state.size), { lineBreak: false, characterSpacing: mm(charSpace) }));
       });
     },
     textWidth: widthMm,
     splitText: (text, maxWidth) => splitParagraphs(sanitize(text)).flatMap(paragraph => splitLine(widthMm, paragraph, maxWidth)),
     line(x1, y1, x2, y2) {
-      applyStroke();
-      doc.moveTo(mm(x1), mm(y1)).lineTo(mm(x2), mm(y2)).stroke();
+      structure.graphic(() => {
+        applyStroke();
+        doc.moveTo(mm(x1), mm(y1)).lineTo(mm(x2), mm(y2)).stroke();
+      });
     },
     rect(x, y, w, h, style) {
-      doc.rect(mm(x), mm(y), mm(w), mm(h));
-      paint(style);
+      structure.graphic(() => {
+        doc.rect(mm(x), mm(y), mm(w), mm(h));
+        paint(style);
+      });
     },
     roundedRect(x, y, w, h, radius, style) {
-      doc.roundedRect(mm(x), mm(y), mm(w), mm(h), mm(radius));
-      paint(style);
+      structure.graphic(() => {
+        doc.roundedRect(mm(x), mm(y), mm(w), mm(h), mm(radius));
+        paint(style);
+      });
     },
     circle(cx, cy, radius, style) {
-      doc.circle(mm(cx), mm(cy), mm(radius));
-      paint(style);
+      structure.graphic(() => {
+        doc.circle(mm(cx), mm(cy), mm(radius));
+        paint(style);
+      });
     },
     triangle(x1, y1, x2, y2, x3, y3, style) {
-      doc.polygon([mm(x1), mm(y1)], [mm(x2), mm(y2)], [mm(x3), mm(y3)]);
-      paint(style);
+      structure.graphic(() => {
+        doc.polygon([mm(x1), mm(y1)], [mm(x2), mm(y2)], [mm(x3), mm(y3)]);
+        paint(style);
+      });
     },
     image(data, _format, x, y, w, h) {
       const source = typeof data === 'string' ? (data.startsWith('data:') ? data : decodeBase64(data)) : data;
       // PDFKit-Typen nehmen ArrayBuffer, nicht Uint8Array; Kopie in einen eigenen Puffer
-      doc.image(typeof source === 'string' ? source : new Uint8Array(source).buffer, mm(x), mm(y), { width: mm(w), height: mm(h) });
+      structure.graphic(() => doc.image(typeof source === 'string' ? source : new Uint8Array(source).buffer, mm(x), mm(y), { width: mm(w), height: mm(h) }));
     },
     link(x, y, w, h, url, description) {
       // `Contents` muss ein String-Objekt sein, sonst schreibt PDFKit es nicht (A5)
-      const linkOptions = { Contents: new String(description) } as unknown as PDFKit.Mixins.AnnotationOption;
-      doc.link(mm(x), mm(y), mm(w), mm(h), url, linkOptions);
+      structure.link(parent => {
+        const linkOptions = { Contents: new String(description), ...(parent === undefined ? {} : { structParent: parent }) } as unknown as PDFKit.Mixins.AnnotationOption;
+        doc.link(mm(x), mm(y), mm(w), mm(h), url, linkOptions);
+      });
     },
     addPage() {
       doc.addPage();
@@ -182,14 +199,15 @@ export function createPdfkitSurface(options: SurfaceOptions): Promise<PdfSurface
     pageCount: () => pages,
     currentPage: () => pages,
     pageSize: () => ({ width: fromPt(doc.page.width), height: fromPt(doc.page.height) }),
-    tagged: <T>(_type: StructType, _attrs: StructAttrs, draw: () => T): T => draw(),
-    artifact: <T>(draw: () => T): T => draw(),
+    tagged: <T>(type: StructType, attrs: StructAttrs, draw: () => T): T => structure.tagged(type, attrs, draw),
+    artifact: <T>(draw: () => T): T => structure.artifact(draw),
     setDocumentInfo(info) {
       doc.info.Title = info.title;
       (doc as unknown as PdfkitInternals)._root.data['Lang'] = new String(info.lang);
     },
     finish() {
       finished ??= (async (): Promise<Uint8Array> => {
+        structure.finish();
         doc.end();
         await ended;
         return concatChunks(chunks);

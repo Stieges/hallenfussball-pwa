@@ -19,6 +19,8 @@ export interface StructAttrs {
   alt?: string;
   actualText?: string;
   scope?: 'Column' | 'Row';
+  /** Zahl der Spalten, die eine Kopfzelle überspannt (Rundenname über die ganze Tabelle; PDF/UA 7.2-43). */
+  colSpan?: number;
   lang?: string;
 }
 

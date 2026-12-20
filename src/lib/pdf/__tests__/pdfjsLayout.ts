@@ -21,7 +21,7 @@ export interface LayoutText {
 export interface LayoutRect { x: number; y: number; w: number; h: number; fill?: string; stroke?: string }
 export interface LayoutLine { x1: number; y1: number; x2: number; y2: number; width: number; color: string }
 /** Link-Fläche einer Seite (Annotation `Link` mit Ziel-Adresse), in mm. */
-export interface LayoutLink { x: number; y: number; w: number; h: number; url: string }
+export interface LayoutLink { x: number; y: number; w: number; h: number; url: string; /** `Contents` der Annotation (Beschreibung für Vorlese-Programme, @DR-061); fehlt ohne. */ description?: string }
 /** Eine Seite: Text, Rechtecke, Linien und alle im Inhalt gesetzten Farben (hex, auch für Text). */
 export interface LayoutPage {
   texts: LayoutText[]; rects: LayoutRect[]; lines: LayoutLine[]; colors: string[];
@@ -168,12 +168,13 @@ async function readPage(page: pdfjs.PDFPageProxy): Promise<LayoutPage> {
   });
 
   const links: LayoutLink[] = [];
-  for (const note of (await page.getAnnotations()) as Array<{ subtype?: string; url?: string; rect?: number[] }>) {
+  for (const note of (await page.getAnnotations()) as Array<{ subtype?: string; url?: string; rect?: number[]; contentsObj?: { str?: string } }>) {
     const [x1 = 0, y1 = 0, x2 = 0, y2 = 0] = note.rect ?? [];
     if (note.subtype === 'Link' && typeof note.url === 'string') {
       const a = toMm(Math.min(x1, x2), Math.max(y1, y2));
       const b = toMm(Math.max(x1, x2), Math.min(y1, y2));
-      links.push({ x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y, url: note.url });
+      const description = note.contentsObj?.str;
+      links.push({ x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y, url: note.url, ...(description === undefined || description === '' ? {} : { description }) });
     }
   }
 
