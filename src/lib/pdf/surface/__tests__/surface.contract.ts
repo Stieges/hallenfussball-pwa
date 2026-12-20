@@ -4,10 +4,13 @@
  * über pdfjs gemessen, nicht am Aufruf der Bibliothek.
  */
 import { describe, expect, it } from 'vitest';
+import { fontOf } from '../../fonts';
+import { surfaceMeasure } from '../../model/measure';
 import { readLayout, readMetadata } from '../../__tests__/pdfjsLayout';
 import type { PdfSurface } from '../types';
 
 const TOL = 0.01;
+
 const URL = 'https://example.org/live/K7M2QX';
 /** Umgebendes Rechteck der Formen: 12 × 8 mm bei (20, 30). */
 const BOX = { x: 20, y: 30, w: 12, h: 8 };
@@ -171,6 +174,23 @@ export function runSurfaceContract(name: string, create: () => Promise<PdfSurfac
       expect(Math.abs((page?.lines[0]?.width ?? 0) - 0.3)).toBeLessThanOrEqual(TOL);
       expect(page?.textColors[0]).toBe(page?.textColors[1]);
       expect(page?.textColors[0]?.toLowerCase()).not.toBe('#ff0000');
+    });
+
+    it('Messen (surfaceMeasure) erzeugt keine Befehle in der Seite: Datei gleich groß wie ohne Messen', async () => {
+      const draw = async (measure: boolean): Promise<number> => {
+        const surface = await create();
+        surface.setFont('helvetica', 'normal');
+        surface.setFontSize(12);
+        if (measure) {
+          const measurer = surfaceMeasure(surface, fontOf(surface));
+          measurer.width('Hallencup', 14, 'bold');
+          measurer.width('Live-Ergebnisse', 9, 'normal');
+        }
+        surface.text('Hallencup', 10, 20);
+        return (await surface.finish()).length;
+      };
+
+      expect(await draw(true)).toBe(await draw(false));
     });
 
     it('withState stellt auch nach einem Fehler in `fn` wieder her', async () => {

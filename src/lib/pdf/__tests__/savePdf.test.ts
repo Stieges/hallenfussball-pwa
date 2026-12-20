@@ -35,10 +35,14 @@ describe('savePdf', () => {
     expect(blobs[0]?.size).toBe(8);
   });
 
-  it('räumt auf: kein Anker bleibt im Dokument, die Adresse wird freigegeben', () => {
+  it('räumt auf: kein Anker bleibt im Dokument, die Adresse wird erst verzögert freigegeben (Safari/iOS)', () => {
+    vi.useFakeTimers();
     savePdf(new Uint8Array([1, 2, 3]), 'a.pdf');
 
     expect(document.querySelectorAll('a[download]')).toHaveLength(0);
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(40_000);
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:test');
+    vi.useRealTimers();
   });
 });

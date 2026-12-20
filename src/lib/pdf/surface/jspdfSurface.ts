@@ -23,6 +23,8 @@ function cleaned(text: string | string[], sanitize: (text: string) => string): s
 }
 
 /** Legt ein jsPDF-Dokument an, registriert die Schrift und hüllt es in die Zeichenschicht. */
+const sameRgb = (a: Rgb, b: Rgb): boolean => a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
+
 export function createJspdfSurface(options: SurfaceOptions): Promise<JspdfSurface> {
   const doc = new jsPDF({ orientation: options.orientation, unit: 'mm', format: options.format });
   if (options.fonts !== undefined) {
@@ -67,12 +69,15 @@ export function createJspdfSurface(options: SurfaceOptions): Promise<JspdfSurfac
       try {
         return fn();
       } finally {
-        surface.setFont(saved.font.family, saved.font.style as 'normal' | 'bold');
-        surface.setFontSize(saved.size);
-        surface.setTextColor(saved.text);
-        surface.setDrawColor(saved.draw);
-        surface.setFillColor(saved.fill);
-        surface.setLineWidth(saved.width);
+        // Nur Geändertes zurücksetzen: jsPDF schreibt Farben und Linienbreite sofort in den Seitenstrom.
+        if (state.font.family !== saved.font.family || state.font.style !== saved.font.style) {
+          surface.setFont(saved.font.family, saved.font.style as 'normal' | 'bold');
+        }
+        if (state.size !== saved.size) {surface.setFontSize(saved.size);}
+        if (!sameRgb(state.text, saved.text)) {surface.setTextColor(saved.text);}
+        if (!sameRgb(state.draw, saved.draw)) {surface.setDrawColor(saved.draw);}
+        if (!sameRgb(state.fill, saved.fill)) {surface.setFillColor(saved.fill);}
+        if (state.width !== saved.width) {surface.setLineWidth(saved.width);}
       }
     },
     text(text: string | string[], x: number, y: number, textOptions?: TextOptions) {
