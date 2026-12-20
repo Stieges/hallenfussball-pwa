@@ -1,5 +1,5 @@
 /**
- * pdfKartenFarben – Kartenfarben fürs PDF als RGB-Tupel (jsPDF braucht RGB). Abgeleitet aus den Karten-Tokens `cardYellow`/`cardRed`
+ * pdfKartenFarben – Kartenfarben fürs PDF als RGB-Tupel (die Zeichenschicht braucht RGB). Abgeleitet aus den Karten-Tokens `cardYellow`/`cardRed`
  * (hell und dunkel gleich), nie hart codiert (Oberfläche E „Karten-Farben nur für Karten“, Befund C-KARTE-GELB-ALS-WARNFARBE).
  * Schrift: Tinte auf Kartengelb, Papierweiß auf Kartenrot (`printColors`).
  */

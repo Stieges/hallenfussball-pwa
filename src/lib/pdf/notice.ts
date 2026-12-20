@@ -33,20 +33,20 @@ const advanceOf = (pt: number, lineEm: number = printNotice.lineEm): number => p
 
 /** Schreibt umbrochene Zeilen mittig um `cx`, Oberkante des Blocks bei `top`. Rückgabe: Unterkante der letzten Zeile. */
 function centered(ctx: RenderContext, text: string, cx: number, width: number, top: number, pt: number, style: 'normal' | 'bold'): number {
-  const { doc } = ctx;
-  doc.setFont(ctx.font, style);
-  doc.setFontSize(pt);
-  const lines = doc.splitTextToSize(text, width) as string[];
-  lines.forEach((line, i) => doc.text(line, cx, top + ascentMm(pt) + i * advanceOf(pt), { align: 'center' }));
+  const { surface } = ctx;
+  surface.setFont(ctx.font, style);
+  surface.setFontSize(pt);
+  const lines = surface.splitText(text, width);
+  lines.forEach((line, i) => surface.text(line, cx, top + ascentMm(pt) + i * advanceOf(pt), { align: 'center' }));
   return top + ascentMm(pt) + (lines.length - 1) * advanceOf(pt) + descentMm(pt);
 }
 
 /** Turniername: größte Schrift, bei der er in höchstens zwei Zeilen passt; nie gekürzt (bleibt er darüber, gilt die kleinste). */
 function titleFit(ctx: RenderContext, title: string, width: number): { lines: string[]; pt: number } {
-  ctx.doc.setFont(ctx.font, 'bold');
+  ctx.surface.setFont(ctx.font, 'bold');
   for (let pt: number = printNotice.titlePt; ; pt -= printNotice.titleStepPt) {
-    ctx.doc.setFontSize(pt);
-    const lines = ctx.doc.splitTextToSize(title, width) as string[];
+    ctx.surface.setFontSize(pt);
+    const lines = ctx.surface.splitText(title, width);
     if (lines.length <= printNotice.titleMaxLines || pt - printNotice.titleStepPt < printNotice.titleMinPt) {
       return { lines, pt };
     }
@@ -58,13 +58,13 @@ function titleFit(ctx: RenderContext, title: string, width: number): { lines: st
  * einem „/“ oder „.“ um; jede Zeile bleibt in der Schrift und im Satzspiegel.
  */
 function addressLines(ctx: RenderContext, address: string, width: number): string[] {
-  ctx.doc.setFont(ctx.font, 'bold');
-  ctx.doc.setFontSize(printNotice.addressPt);
+  ctx.surface.setFont(ctx.font, 'bold');
+  ctx.surface.setFontSize(printNotice.addressPt);
   const parts = address.match(/[^/.]+[/.]?|[/.]/g) ?? [address];
   const lines: string[] = [];
   let line = '';
   for (const part of parts) {
-    if (line !== '' && ctx.doc.getTextWidth(line + part) > width) {
+    if (line !== '' && ctx.surface.textWidth(line + part) > width) {
       lines.push(line);
       line = part;
     } else {
@@ -92,15 +92,15 @@ export async function buildNoticePdf(input: PdfInput): Promise<NoticeBuild> {
   const title = input.schedule.tournament.title;
   const opened = await openDocument({ ...input, orientation: 'portrait' });
   const ctx = renderContext(opened, pageGeometry('a4', 'portrait'));
-  const { doc, geo, t } = ctx;
+  const { surface, geo, t } = ctx;
   const center = geo.left + geo.contentWidth / 2;
   const right = geo.left + geo.contentWidth;
-  doc.setTextColor(...printColors.ink);
-  doc.setDrawColor(...printColors.ink);
+  surface.setTextColor(printColors.ink);
+  surface.setDrawColor(printColors.ink);
 
   // Hinweise vor dem Speichern: Grafik unbrauchbar, Zeichen, die als „?“ erscheinen (@DR-012, @DR-023)
-  const logoLeft = usableLogo(input.graphics.left);
-  const logoRight = usableLogo(input.graphics.right);
+  const logoLeft = await usableLogo(input.graphics.left);
+  const logoRight = await usableLogo(input.graphics.right);
   const hints = buildHints({
     fields: [[t.tournamentTitle, title]],
     teamNames: [],
@@ -113,39 +113,39 @@ export async function buildNoticePdf(input: PdfInput): Promise<NoticeBuild> {
   let y = geo.top;
   if (logoLeft || logoRight) {
     if (logoLeft) {
-      drawLogo(doc, logoLeft, geo.left, y);
+      drawLogo(surface, logoLeft, geo.left, y);
     }
     if (logoRight) {
-      drawLogo(doc, logoRight, right - logoRight.w, y);
+      drawLogo(surface, logoRight, right - logoRight.w, y);
     }
     y += Math.max(logoLeft?.h ?? 0, logoRight?.h ?? 0) + printNotice.blockGap;
   }
 
   // Turniername, mittig, ganze Breite
   const fit = titleFit(ctx, title, geo.contentWidth);
-  doc.setFont(ctx.font, 'bold');
-  doc.setFontSize(fit.pt);
-  fit.lines.forEach((line, i) => doc.text(line, center, y + ascentMm(fit.pt) + i * advanceOf(fit.pt, printNotice.titleLineEm), { align: 'center' }));
+  surface.setFont(ctx.font, 'bold');
+  surface.setFontSize(fit.pt);
+  fit.lines.forEach((line, i) => surface.text(line, center, y + ascentMm(fit.pt) + i * advanceOf(fit.pt, printNotice.titleLineEm), { align: 'center' }));
   y += ascentMm(fit.pt) + (fit.lines.length - 1) * advanceOf(fit.pt, printNotice.titleLineEm) + descentMm(fit.pt);
 
   // Akzentlinie unter dem Titel (@DR-041, @DR-017): nur die Linie trägt die Farbe, der Text bleibt schwarz
   const ruleY = y + printNotice.accentRule.gapAbove;
-  drawStroke(doc, { x1: geo.left, x2: right, y: ruleY }, printNotice.accentRule.strokePt * printUnit.mmPerPt, rgbOf(input.accent.line));
-  doc.setDrawColor(...printColors.ink);
+  drawStroke(surface, { x1: geo.left, x2: right, y: ruleY }, printNotice.accentRule.strokePt * printUnit.mmPerPt, rgbOf(input.accent.line));
+  surface.setDrawColor(printColors.ink);
   y = ruleY;
 
-  // Aufruf direkt unter dem Titel (G54), in der Sprache des Eingangs (@DR-022); Titel der Datei wie beim Spielplan (@DR-039), die Sprache setzt `openDocument`
+  // Aufruf direkt unter dem Titel (G54), in der Sprache des Eingangs (@DR-022); Titel der Datei wie beim Spielplan (@DR-039)
   const notice = buildNoticeTexts(input.translate, noticeShowsResults(input.tournament));
-  doc.setDocumentProperties({ title: documentTitle(title, notice.titleSuffix) });
+  surface.setDocumentInfo({ title: documentTitle(title, notice.titleSuffix), lang: input.locale });
   y = centered(ctx, notice.call, center, geo.contentWidth, y + printNotice.callGap, printNotice.callPt, 'bold');
 
   // QR: Vektor, mittig; die Ruhezone ist Teil der Fläche und der Abstand zu Aufruf und Schritten
   // Der QR trägt den Kanal-Zusatz (@RZ-029); die Adresse zum Abtippen und der antippbare Link bleiben ohne
   const modules = qrModules(withViewChannel(url, 'q'));
   const side = qrSide(modules.length, printNotice.qrEdge);
-  drawQrSymbol(doc, modules, printNotice.qrEdge, center - side / 2, y);
+  drawQrSymbol(surface, modules, printNotice.qrEdge, center - side / 2, y);
   // Der QR ist antippbar und führt zur Zuschauer-Seite, wie beim Spielplan (@DR-038)
-  drawLinks(doc, [{ url, x: center - side / 2, y, w: side, h: side }]);
+  drawLinks(surface, [{ url, x: center - side / 2, y, w: side, h: side }]);
   y += side;
 
   // Schritte zum Scannen, zuletzt „Oder im Browser eintippen:“ mit der Adresse (führt zur selben Adresse wie der QR)
@@ -155,5 +155,5 @@ export async function buildNoticePdf(input: PdfInput): Promise<NoticeBuild> {
     y = centered(ctx, line, center, geo.contentWidth, y, printNotice.addressPt, 'bold');
   }
 
-  return { ok: true, doc, notes, hints, filename: noticePdfFilename(title, notice.titleSuffix) };
+  return { ok: true, doc: opened.doc, notes, hints, filename: noticePdfFilename(title, notice.titleSuffix) };
 }

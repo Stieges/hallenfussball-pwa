@@ -138,7 +138,7 @@ export async function loadPdfFonts(): Promise<PdfFontBytes | undefined> {
 /**
  * Lädt beide Schnitte und registriert sie unter `PDF_FONT.family`. Vor dem ersten `setFont` aufrufen.
  * Scheitert das Laden (veralteter Service Worker, Chunk nicht im Cache, B6), gilt die Standardschrift: besser ein PDF
- * mit evtl. „?“ als gar keins (@DR-013). Der Aufrufer meldet `fallback` an den Nutzer.
+ * mit evtl. „?“ als gar keins (@DR-027). Der Aufrufer meldet `fallback` an den Nutzer.
  */
 export async function registerPdfFonts(doc: jsPDF): Promise<PdfFontMode> {
   try {

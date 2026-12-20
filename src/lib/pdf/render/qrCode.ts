@@ -3,7 +3,7 @@
  * des Symbols mindestens 30 mm, Ruhezone von vier Modulen, kurze Beschriftung darunter. Nur Messen und Zeichnen; die
  * Matrix kommt aus `lib/qr/publicQr.ts`. Ohne Matrix wird nichts gemessen und nichts gezeichnet (@ZM-064).
  */
-import type { jsPDF } from 'jspdf';
+import type { PdfSurface } from '../surface/types';
 import { printColors } from '../../../design-tokens/print';
 import { printHeader } from '../../../design-tokens/print-header';
 import { ascentMm, descentMm } from '../layout';
@@ -27,10 +27,10 @@ export interface QrBlock {
 }
 
 /** Zeilen der Beschriftung in der Breite der Spalte. */
-function captionLinesOf(doc: jsPDF, caption: string, width: number): string[] {
-  doc.setFont(fontOf(doc), 'normal');
-  doc.setFontSize(printHeader.qrCaptionPt);
-  return doc.splitTextToSize(caption, width) as string[];
+function captionLinesOf(surface: PdfSurface, caption: string, width: number): string[] {
+  surface.setFont(fontOf(surface), 'normal');
+  surface.setFontSize(printHeader.qrCaptionPt);
+  return surface.splitText(caption, width);
 }
 
 /** Kantenlänge der weißen Fläche (Symbol von `edge` mm plus Ruhezone) bei `count` Modulen je Zeile. */
@@ -39,10 +39,10 @@ export function qrSide(count: number, edge: number): number {
 }
 
 /** Misst den Block: Modulgröße so, dass das Symbol `qrEdge` mm misst; Ruhezone ringsum; Beschriftung darunter. */
-export function measureQr(doc: jsPDF, qr: HeaderQr): QrBlock {
+export function measureQr(surface: PdfSurface, qr: HeaderQr): QrBlock {
   const module = printHeader.qrEdge / qr.modules.length;
   const side = qrSide(qr.modules.length, printHeader.qrEdge);
-  const captionLines = captionLinesOf(doc, qr.caption, side);
+  const captionLines = captionLinesOf(surface, qr.caption, side);
   const captionHeight = ascentMm(printHeader.qrCaptionPt) + (captionLines.length - 1) * printHeader.qrCaptionAdvance + descentMm(printHeader.qrCaptionPt);
   return { side, module, captionLines, height: side + printHeader.qrCaptionGap + captionHeight };
 }
@@ -51,19 +51,19 @@ export function measureQr(doc: jsPDF, qr: HeaderQr): QrBlock {
  * Zeichnet nur die dunklen Module (Kante `edge` mm) mit der Oberkante der Ruhezone bei (`left`, `top`). Weiß ist das
  * Papier: die Ruhezone bleibt unbedruckt, es wird keine weiße Fläche gezeichnet.
  */
-export function drawQrSymbol(doc: jsPDF, modules: boolean[][], edge: number, left: number, top: number): void {
+export function drawQrSymbol(surface: PdfSurface, modules: boolean[][], edge: number, left: number, top: number): void {
   const module = edge / modules.length;
   const quiet = printHeader.qrQuietModules * module;
 
   // Zusammenhängende dunkle Module einer Zeile als ein Rechteck: kurzer Inhalt, keine Lücken zwischen Modulen
-  doc.setFillColor(...printColors.ink);
+  surface.setFillColor(printColors.ink);
   modules.forEach((row, r) => {
     let start = -1;
     [...row, false].forEach((dark, c) => {
       if (dark && start < 0) {
         start = c;
       } else if (!dark && start >= 0) {
-        doc.rect(left + quiet + start * module, top + quiet + r * module, (c - start) * module, module, 'F');
+        surface.rect(left + quiet + start * module, top + quiet + r * module, (c - start) * module, module, 'F');
         start = -1;
       }
     });
@@ -71,15 +71,15 @@ export function drawQrSymbol(doc: jsPDF, modules: boolean[][], edge: number, lef
 }
 
 /** Zeichnet den Block mit der Oberkante der weißen Fläche bei (`left`, `top`): Symbol und Beschriftung darunter. */
-export function drawQr(doc: jsPDF, qr: HeaderQr, block: QrBlock, left: number, top: number): void {
-  drawQrSymbol(doc, qr.modules, printHeader.qrEdge, left, top);
+export function drawQr(surface: PdfSurface, qr: HeaderQr, block: QrBlock, left: number, top: number): void {
+  drawQrSymbol(surface, qr.modules, printHeader.qrEdge, left, top);
 
   // Beschriftung mittig unter der Ruhezone
-  doc.setTextColor(...printColors.ink);
-  doc.setFont(fontOf(doc), 'normal');
-  doc.setFontSize(printHeader.qrCaptionPt);
+  surface.setTextColor(printColors.ink);
+  surface.setFont(fontOf(surface), 'normal');
+  surface.setFontSize(printHeader.qrCaptionPt);
   const first = top + block.side + printHeader.qrCaptionGap + ascentMm(printHeader.qrCaptionPt);
   block.captionLines.forEach((line, i) => {
-    doc.text(line, left + block.side / 2, first + i * printHeader.qrCaptionAdvance, { align: 'center' });
+    surface.text(line, left + block.side / 2, first + i * printHeader.qrCaptionAdvance, { align: 'center' });
   });
 }

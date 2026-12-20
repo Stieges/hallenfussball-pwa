@@ -3,7 +3,7 @@
  * Lesereihenfolge (Nummer, Zeit, Gruppe, Heim, Ergebnis, Gast, Schiedsrichter) und die Schreiblinien. Das Modell hat alles
  * gemessen; hier steht keine Rechnung.
  */
-import type { jsPDF } from 'jspdf';
+import type { PdfSurface } from '../surface/types';
 import type { MatchRowModel, MatchRowsBlock, TextRun } from '../model/types';
 import type { PdfAccent } from '../pdfOptions';
 import { drawFill, drawGroupMark, drawRuns } from './runs';
@@ -14,25 +14,25 @@ export function rowRuns(row: MatchRowModel): TextRun[] {
   return [row.nr, row.time, ...(row.field ? [row.field] : []), ...(row.group ? [row.group.text] : []), ...row.home.runs, ...row.cell.runs, ...row.away.runs, ...(row.referee ?? [])];
 }
 
-export function drawRow(doc: jsPDF, row: MatchRowModel, accent: PdfAccent): void {
+export function drawRow(surface: PdfSurface, row: MatchRowModel, accent: PdfAccent): void {
   if (row.zebra) {
-    drawFill(doc, { kind: 'zebra', ...row.box }, accent);
+    drawFill(surface, { kind: 'zebra', ...row.box }, accent);
   }
   if (row.ruleAbove) {
-    drawRule(doc, row.ruleAbove, accent);
+    drawRule(surface, row.ruleAbove, accent);
   }
   if (row.group) {
-    drawGroupMark(doc, row.group, accent);
+    drawGroupMark(surface, row.group, accent);
   }
-  drawRuns(doc, rowRuns(row));
-  drawWriteLines(doc, row.lines);
+  drawRuns(surface, rowRuns(row));
+  drawWriteLines(surface, row.lines);
 }
 
 /** Zeichnet einen Block Gruppenspiele mit seinem Spaltenkopf. */
-export function drawMatchRows(doc: jsPDF, block: MatchRowsBlock, accent: PdfAccent): void {
-  drawRuns(doc, block.head.labels);
-  drawRule(doc, block.head.rule, accent);
+export function drawMatchRows(surface: PdfSurface, block: MatchRowsBlock, accent: PdfAccent): void {
+  drawRuns(surface, block.head.labels);
+  drawRule(surface, block.head.rule, accent);
   for (const row of block.rows) {
-    drawRow(doc, row, accent);
+    drawRow(surface, row, accent);
   }
 }

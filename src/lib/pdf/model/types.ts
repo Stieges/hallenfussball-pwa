@@ -1,6 +1,6 @@
 /**
  * Seitenmodell des Spielplan-PDFs (PDF-Paket § 3, Vorlauf V1): WAS auf welcher Seite steht und WO. Alle Maße in mm ab
- * der linken oberen Papierecke, Schrift in pt. Gebaut von `model/*` (T6, rein, ohne jsPDF), 1:1 gezeichnet von
+ * der linken oberen Papierecke, Schrift in pt. Gebaut von `model/*` (T6, rein, ohne PDF-Bibliothek), 1:1 gezeichnet von
  * `render/*` (T7a, T7b): Die Zeichenschicht rechnet keine Position mehr und misst keinen Text.
  *
  * Farben stehen nicht im Modell. Flächen und Striche nennen ihre Art; Akzent, Zebra-Ton und Strichstärke setzt die
