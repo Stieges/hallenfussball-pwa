@@ -8,6 +8,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { withoutCidSetBug } from '../pdfkitCidSet';
 import { asText, newDoc, openPdf } from './pdfkitSupport';
 
 const ROOT = fileURLToPath(new URL('../../../../../', import.meta.url));
@@ -132,13 +133,10 @@ describe('A4 CIDSet bei `subset: "PDF/UA"`', () => {
     expect(b).not.toMatch(/pdfuaid:part/);
   });
 
-  it('UMGEHUNG: `subset` nur beim Beenden der Schriften auf 0, danach 1 → kein CIDSet, PDF/UA-Kennung bleibt (Task 12 baut sie ein; veraPDF belegt sie in Task 18)', async () => {
+  it('UMGEHUNG: `withoutCidSetBug` (pdfkitCidSet.ts) → kein CIDSet, PDF/UA-Kennung bleibt; hängt an der Reihenfolge in `PDFDocument.end()` von 0.21.0', async () => {
     const doc = newDoc();
+    withoutCidSetBug(doc);
     doc.font('r').fontSize(10).text('Hallo', 10, 10, { lineBreak: false });
-    const patchable = doc as unknown as { subset: number; endMarkings: () => void };
-    const original = patchable.endMarkings.bind(doc);
-    patchable.endMarkings = (): void => { patchable.subset = 1; original(); };
-    patchable.subset = 0;
     const text = asText(await doc.bytes());
 
     expect(text).not.toMatch(/\/CIDSet/);
