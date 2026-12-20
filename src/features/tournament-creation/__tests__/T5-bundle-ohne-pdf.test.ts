@@ -51,6 +51,17 @@ describe('T5 Bundle: Assistent-Felder ohne jsPDF', () => {
     expect([...fremde].filter(spec => spec.startsWith('jspdf'))).toEqual([]);
   });
 
+  it('@PW-004 kein Import von pdfkit und fontkit (auch nicht deren Unterpfade)', () => {
+    expect([...fremde].filter(spec => /^(pdfkit|fontkit)(\/|$)/.test(spec))).toEqual([]);
+  });
+
+  it('Gegenprobe: der Prüfer erkennt die Pakete und Unterpfade, aber nicht ähnliche Namen', () => {
+    const erkennt = (spec: string): boolean => /^(pdfkit|fontkit)(\/|$)/.test(spec);
+
+    expect(['pdfkit', 'pdfkit/js/pdfkit.js', 'fontkit', 'pdfkit/standard-fonts/Helvetica'].every(erkennt)).toBe(true);
+    expect(['pdfkitten', 'my-fontkit'].some(erkennt)).toBe(false);
+  });
+
   it('kein Modul unter src/lib/pdf und kein PDF-Dialog im Graphen', () => {
     const pdf = [...dateien].filter(d => /\/src\/lib\/pdf\/|\/PDFExportDialog|\/pdfExport|Exporter/.test(d));
     expect(pdf).toEqual([]);

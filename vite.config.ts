@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { visualizer } from 'rollup-plugin-visualizer'
@@ -18,10 +19,23 @@ function resolveBuildHash(): string {
 
 const BUILD_HASH = resolveBuildHash();
 
+// Pakete, die nur die PDF-Erzeugung braucht, landen im Chunk `pdf-vendor` (@PW-001, @PW-004): jsPDF (bis zum Umstieg), PDFKit
+// und dessen Abhängigkeiten (fontkit samt Hilfspaketen, Deflate, Verschlüsselung). Kein anderer Code nutzt sie.
+const PDF_VENDOR_PACKAGES = [
+  'jspdf', 'pdfkit/', 'fontkit/', 'restructure/', 'unicode-properties/', 'unicode-trie/', 'dfa/', 'linebreak/', 'png-js/',
+  'fflate/', '@noble/ciphers/', '@noble/hashes/',
+];
+
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => ({
   define: {
     __BUILD_HASH__: JSON.stringify(BUILD_HASH),
+  },
+  resolve: {
+    alias: [
+      // fontkit liest damit WOFF2; wir betten TrueType ein. Der Stub spart rund 60 KB gzip im PDF-Chunk (Plan PDFKit-Umstieg, A6).
+      { find: 'brotli/decompress.js', replacement: fileURLToPath(new URL('./src/lib/pdf/surface/brotliStub.ts', import.meta.url)) },
+    ],
   },
   plugins: [
     react(),
@@ -161,7 +175,7 @@ export default defineConfig(({ mode }) => ({
                 if (id.includes('node_modules/react-dom') || id.includes('node_modules/react/')) {
                   return 'react-vendor';
                 }
-                if (id.includes('node_modules/jspdf')) {
+                if (PDF_VENDOR_PACKAGES.some((name) => id.includes(`node_modules/${name}`))) {
                   return 'pdf-vendor';
                 }
                 return null;
