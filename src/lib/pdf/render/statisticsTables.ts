@@ -1,24 +1,19 @@
 /**
- * Tabellen des Statistik-Reports auf der Zeichenschicht (Task 16, @ET-053, @ET-054; Struktur @DR-058-Muster): Kopf und Streifen als Flächen,
- * die Kopfzellen „Gelb“, „Gelb-Rot“ und „Rot“ in Kartenfarbe (Karten-Farben nur für Karten), Texte in Lesereihenfolge. Spaltenbreiten sind
- * fest; was nicht in die Zelle passt, bricht um, die Zeile wird höher. Eine Tabelle über mehrere Seiten ist je Seite eine `Table`
- * mit wiederholtem Kopf (`TH`, scope Spalte); jede Zeile hat gleich viele Zellen. Rein zeichnend: die Maße stehen in `printStatistics`.
+ * Tabellen des Statistik-Reports auf der Zeichenschicht (Task 16, @ET-053, @ET-054; Struktur @DR-058-Muster; Farbe nach @DR-017): Kopf und Streifen
+ * als Flächen in Grau, alle Texte schwarz, auch die Köpfe „Gelb“, „Gelb-Rot“ und „Rot“ (keine Farbfläche, kein Weiß auf Farbe). Texte in Lesereihenfolge.
+ * Spaltenbreiten sind fest; was nicht in die Zelle passt, bricht um, die Zeile wird höher. Eine Tabelle über mehrere Seiten ist je Seite eine
+ * `Table` mit wiederholtem Kopf (`TH`, scope Spalte); jede Zeile hat gleich viele Zellen. Rein zeichnend: die Maße stehen in `printStatistics`.
  */
 import { printColors, printPage, printStroke, printUnit } from '../../../design-tokens/print';
 import { printStatistics } from '../../../design-tokens/print-statistics';
 import { fontOf } from '../fonts';
-import { pdfKartenFarben } from '../kartenFarben';
 import { centeredBaseline } from '../model/text';
 import type { PdfSurface, Rgb } from '../surface/types';
-
-export type CardKind = 'yellow' | 'yellowRed' | 'red';
 
 export interface StatColumn {
   label: string;
   /** Breite in mm. */
   width: number;
-  /** Kopfzelle in Kartenfarbe. */
-  card?: CardKind;
 }
 
 export interface StatTable {
@@ -32,48 +27,31 @@ interface Measured {
 }
 
 const lineHeight = (): number => printStatistics.tablePt * printStatistics.lineEm * printUnit.mmPerPt;
-const rightPad = (column: StatColumn, head: boolean): number => (head && column.card === 'yellowRed' ? printStatistics.cornerFactor : 1) * printStatistics.cellPadding;
-
 /** Zeilen je Zelle und Höhe der Zeile (mindestens eine Zeile, auch bei leeren Zellen). */
 function measure(surface: PdfSurface, columns: readonly StatColumn[], cells: readonly string[], head: boolean): Measured {
   surface.setFont(fontOf(surface), head ? 'bold' : 'normal');
   surface.setFontSize(printStatistics.tablePt);
   const lines = columns.map((column, i) => {
     const text = cells[i] ?? '';
-    return text === '' ? [] : surface.splitText(text, column.width - printStatistics.cellPadding - rightPad(column, head));
+    return text === '' ? [] : surface.splitText(text, column.width - 2 * printStatistics.cellPadding);
   });
   const count = Math.max(1, ...lines.map(l => l.length));
   return { lines, height: count * lineHeight() + 2 * printStatistics.cellPadding };
 }
 
-const cardFill = (kind: CardKind): Rgb => (kind === 'red' ? pdfKartenFarben.red : pdfKartenFarben.yellow);
-
-/** Flächen der Zeile: Streifen oder Kopf, darüber die Kartenfarben mit Trennlinie und Ecke bei „Gelb-Rot“. Alles Artefakt. */
+/** Flächen der Zeile: Streifen oder Kopf; im Kopf die schwarzen Linien oben und unten. Alles Artefakt. */
 function drawRowGraphics(surface: PdfSurface, columns: readonly StatColumn[], top: number, height: number, fill: Rgb | undefined, head: boolean): void {
   const left = printPage.margin.left;
+  const total = columns.reduce((sum, c) => sum + c.width, 0);
   if (fill) {
     surface.setFillColor(fill);
-    surface.rect(left, top, columns.reduce((sum, c) => sum + c.width, 0), height, 'F');
+    surface.rect(left, top, total, height, 'F');
   }
-  if (!head) {
-    return;
-  }
-  let x = left;
-  for (const column of columns) {
-    if (column.card) {
-      surface.setFillColor(cardFill(column.card));
-      surface.rect(x, top, column.width, height, 'F');
-      if (column.card === 'yellowRed') {
-        // weiße Trennlinie an der linken Kante („Gelb“ und „Gelb-Rot“ bleiben zwei Zellen), rote Ecke im verbreiterten rechten Rand
-        const corner = rightPad(column, true);
-        surface.setDrawColor(printColors.paper);
-        surface.setLineWidth(printStroke.thead);
-        surface.line(x, top, x, top + height);
-        surface.setFillColor(pdfKartenFarben.red);
-        surface.triangle(x + column.width, top, x + column.width, top + height, x + column.width - corner, top + height, 'F');
-      }
-    }
-    x += column.width;
+  if (head) {
+    surface.setDrawColor(printColors.ink);
+    surface.setLineWidth(printStroke.thead);
+    surface.line(left, top, left + total, top);
+    surface.line(left, top + height, left + total, top + height);
   }
 }
 
@@ -83,12 +61,11 @@ function drawRowCells(surface: PdfSurface, columns: readonly StatColumn[], measu
   let x = printPage.margin.left;
   columns.forEach((column, i) => {
     const lines = measured.lines[i] ?? [];
-    const color = head && column.card ? (column.card === 'red' ? pdfKartenFarben.textOnRed : pdfKartenFarben.textOnYellow) : printColors.ink;
     const cellX = x + printStatistics.cellPadding;
     surface.tagged(head ? 'TH' : 'TD', head ? { scope: 'Column' } : {}, () => {
       surface.setFont(family, head ? 'bold' : 'normal');
       surface.setFontSize(printStatistics.tablePt);
-      surface.setTextColor(color);
+      surface.setTextColor(printColors.ink);
       lines.forEach((line, k) => surface.text(line, cellX, centeredBaseline(top + measured.height / 2 + (k - (lines.length - 1) / 2) * lineHeight(), printStatistics.tablePt)));
     });
     x += column.width;

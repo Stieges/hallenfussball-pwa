@@ -1,7 +1,7 @@
 /**
  * Torschützenliste des Turniers (A-20b, Plan `plan-endstand-abschluss.md`; Record Endstand und Torschützen
  * @ET-032–@ET-040, Record Korrigieren @EK-009). Das Format `ScorerRow` ist der Vertrag mit dem Endstand-Snapshot (A-20a).
- * `calculateScorers` (utils/calculations) bleibt bis B-29 für das PDF.
+ * Dieselbe Liste steht im Statistik-PDF (`lib/pdf/statisticsScorers.ts`); `calculateScorers` (utils/calculations) ist dort nicht mehr im Gebrauch.
  *
  * Regeln: Es zählen nur Tore (`GOAL`: reguläre Spielzeit und Verlängerung) – nie ein Strafstoß aus dem Schießen, nie
  * Spiele, die nicht ausgetragen/annulliert sind (`skipped`), nie Wertungen (sie haben keine Tor-Ereignisse, @ET-035).
