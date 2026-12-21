@@ -36,6 +36,8 @@ export interface ThumbBarAreaProps {
   fortsetzenRestS?: number;
   /** Spielnummer des schon angepfiffenen K.-o.-Folgespiels (@SL-266): nach dem Abpfiff der Hinweis auf die Folgen einer Korrektur, für die Leitung und für Helfer. */
   koFolgespielNummer?: number;
+  /** Regel D (@SL-075, @FU-133): auf demselben Feld ist nach diesem Spiel schon ein anderes Spiel angepfiffen – der Leitung nennt der Hinweis, warum „Wieder öffnen“ fehlt. */
+  folgespielAmFeld?: boolean;
   /** „Nächstes Spiel“ nach dem Abpfiff: das nächste Spiel des Felds (@SL-162, @SL-272). */
   onWeiterNaechstes: () => void;
   /** „Korrigieren“ nach dem Abpfiff (@SL-159): öffnet die Korrektur mit Grund; ohne Handler keine Taste. */
@@ -137,6 +139,8 @@ export function ThumbBarArea(p: ThumbBarAreaProps): ReactElement | null {
     ? { text: p.koFolgespielNummer === undefined ? t('leiste.beendet') : t('leiste.beendetFolgespiel', { nummer: p.koFolgespielNummer }), testId: 'bar-finished' }
     : istLeitung && phase.zustand === 'abgepfiffen' && p.koFolgespielNummer !== undefined
     ? { text: t('leiste.folgespielHinweis', { nummer: p.koFolgespielNummer }), testId: 'match-ko-folgespiel-hinweis' }
+    : istLeitung && phase.zustand === 'abgepfiffen' && p.folgespielAmFeld === true && controls.onFortsetzen === undefined
+    ? { text: t('leiste.wiederOeffnenGesperrt', { feld: p.fieldName }), testId: 'match-reopen-gesperrt-hinweis' }
     : controls.undoHint && phase.zustand !== 'abgepfiffen' ? { text: controls.undoHint, testId: 'match-undo-hint' } : undefined;
 
   return (

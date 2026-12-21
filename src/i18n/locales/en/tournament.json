@@ -2137,6 +2137,7 @@
       "revokeForfeit": "Withdraw forfeit",
       "toCockpit": "Go to cockpit",
       "endAndEnter": "End match and enter result",
+      "reopen": "Reopen",
       "correct": "Correct result",
       "protocol": "View log"
     },

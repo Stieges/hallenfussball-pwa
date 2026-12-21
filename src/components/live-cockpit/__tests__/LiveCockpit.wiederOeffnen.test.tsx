@@ -94,6 +94,8 @@ describe('@FU-133 Wieder öffnen nur mit Grund und solange auf dem Feld kein sp�
     expect(screen.queryByTestId('reopen-dialog')).toBeNull();
     expect(reopens()).toHaveLength(1);
     expect(reopens()[0].payload).toEqual({ reason: 'input_error' });
+    // @FU-133 Z. 1 „läuft Spiel 9 ab der Spielzeit des Abpfiffs weiter“: nach Ablauf stellt die Leitung die Restzeit ein (Vorbelegung 1:00 vor dem Ende des Abschnitts) – 12:00 minus 1:00
+    expect(reopens()[0].clockMs).toBe(11 * MINUTE);
   });
 
   it('[App] @FU-133 „Sonstiges“ braucht einen Freitext; mit ihm steht „other: …“ als Grund im Eintrag', async () => {
@@ -107,6 +109,8 @@ describe('@FU-133 Wieder öffnen nur mit Grund und solange auf dem Feld kein sp�
     await user.click(within(dialog).getByTestId('reopen-apply'));
     expect(within(dialog).getByTestId('reopen-reason-error')).toHaveTextContent('Bitte den Grund beschreiben');
     expect(reopens()).toHaveLength(0);
+    expect(within(dialog).getByTestId('reopen-note')).toHaveAttribute('maxlength', '500');
+    expect(within(dialog).getByTestId('reopen-note-grenze')).toHaveTextContent('höchstens 500 Zeichen');
     await user.type(within(dialog).getByTestId('reopen-note'), 'Tor nicht gezählt');
     await user.click(within(dialog).getByTestId('reopen-apply'));
     await waitFor(() => expect(zustand()).toHaveTextContent('Live'));
@@ -131,8 +135,22 @@ describe('@FU-133 Wieder öffnen nur mit Grund und solange auf dem Feld kein sp�
     await vonSelbstBeendetBei21(user);
     zu(ABPFIFF + 20 * MINUTE);
     expect(wiederOeffnenTaste()).toBeNull();
+    // @FU-133 Z. 2 „… und nennt den Grund“: die Leitung liest, warum die Taste fehlt, und dass „Korrigieren“ bleibt
+    expect(screen.getByTestId('match-reopen-gesperrt-hinweis')).toHaveTextContent('Auf Feld 1 ist nach diesem Spiel schon ein anderes Spiel angepfiffen – „Wieder öffnen“ geht nicht mehr, „Korrigieren“ bleibt möglich');
     expect(screen.getByTestId('match-correct-button')).toBeInTheDocument();
     expect(reopens()).toHaveLength(0);
+  });
+
+  it('Gegenprobe [App] @FU-133 Z. 1 ohne späteres Spiel auf dem Feld: „Wieder öffnen“ steht da und kein Hinweis auf eine Sperre; Tom (Helfer) bekommt den Hinweis der Leitung nie', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<Harness turnier={SPIEL_11} istLeitung endstandSteht={false} onKorrigieren={vi.fn()} />);
+    await vonSelbstBeendetBei21(user);
+    zu(ABPFIFF + 20 * MINUTE);
+    await waitFor(() => expect(wiederOeffnenTaste()).not.toBeNull());
+    expect(screen.queryByTestId('match-reopen-gesperrt-hinweis')).toBeNull();
+    rerender(<Harness turnier={SPIEL_11} endstandSteht={false} folgespielAmFeld />);
+    await waitFor(() => expect(screen.getByTestId('bar-finished')).toBeInTheDocument());
+    expect(screen.queryByTestId('match-reopen-gesperrt-hinweis')).toBeNull();
   });
 
   it('[App] @FU-133 Z. 4 Tom (Helfer) sieht „Wieder öffnen“ nie, auch wenn auf dem Feld nichts angepfiffen ist', async () => {

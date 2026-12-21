@@ -32,6 +32,8 @@ export interface ResumeFinishedDialogProps {
   mitGrund?: boolean;
 }
 
+/** Längste Erklärung bei „Sonstiges“ (der Server lehnt sehr große Einträge ohne Hinweis ab). */
+const NOTIZ_MAX = 500;
 const GRUENDE = Object.keys(CORRECTION_REASONS) as CorrectionReason[];
 
 const flaecheStil: CSSProperties = { display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: cssVars.spacing.md, padding: cssVars.spacing.lg };
@@ -86,7 +88,10 @@ export function ResumeFinishedDialog({ offen, spielNummer, grenzen, teams, onFor
               onChange={(wert2) => { setGrund(wert2 as CorrectionReason | ''); setFehler(null); }}
             />
             {grund === 'other' && (
-              <Input label={t('wiederOeffnen.notizLabel')} value={notiz} error={fehler === 'notiz'} data-testid="reopen-note" onChange={(text) => { setNotiz(text); setFehler(null); }} />
+              <>
+                <Input label={t('wiederOeffnen.notizLabel')} value={notiz} error={fehler === 'notiz'} maxLength={NOTIZ_MAX} data-testid="reopen-note" onChange={(text) => { setNotiz(text); setFehler(null); }} />
+                <p style={textStil} data-testid="reopen-note-grenze">{t('wiederOeffnen.notizGrenze', { max: NOTIZ_MAX })}</p>
+              </>
             )}
             {fehler !== null && <p role="alert" style={fehlerStil} data-testid="reopen-reason-error">{t(fehler === 'grund' ? 'wiederOeffnen.grundPflicht' : 'wiederOeffnen.notizPflicht')}</p>}
           </>

@@ -614,6 +614,7 @@
     "beendet": "Spiel ist beendet – Korrektur über die Turnierleitung",
     "beendetFolgespiel": "Spiel ist beendet – Korrektur über die Turnierleitung. Spiel {{nummer}} ist schon angepfiffen: Die Korrektur kann auch Spiel {{nummer}} ändern.",
     "folgespielHinweis": "Spiel {{nummer}} ist schon angepfiffen – eine Korrektur kann auch Spiel {{nummer}} ändern",
+    "wiederOeffnenGesperrt": "Auf {{feld}} ist nach diesem Spiel schon ein anderes Spiel angepfiffen – „Wieder öffnen“ geht nicht mehr, „Korrigieren“ bleibt möglich",
     "leitet": "{{feld}} wird von {{name}} gesteuert",
     "leitetOhneName": "{{feld}} wird von einem anderen Gerät gesteuert",
     "uebergegangen": "Die Spielleitung hat jetzt {{name}}",
@@ -760,11 +761,11 @@
   "wiederOeffnen": {
     "titel": "Spiel {{spiel}} wieder öffnen",
     "bestaetigen": "Wieder öffnen",
-    "abbrechen": "Abbrechen",
     "grundLabel": "Grund",
     "grundPlatzhalter": "Grund wählen",
     "grundPflicht": "$t(tournament:schedule.resultEntry.reasonRequired)",
     "notizLabel": "$t(tournament:schedule.resultEntry.noteLabel)",
+    "notizGrenze": "höchstens {{max}} Zeichen",
     "notizPflicht": "$t(tournament:schedule.resultEntry.noteRequired)",
     "gruende": {
       "input_error": "$t(tournament:schedule.resultEntry.reasons.input_error)",

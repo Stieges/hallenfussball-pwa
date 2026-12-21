@@ -4,6 +4,7 @@
  * angepfiffen und läuft noch (Abpfiff vergessen), danach wurde Spiel 11 angepfiffen:
  *  - `haengend-laeuft`: Spiel 11 läuft (seit 5 Minuten, 1:0)                                   (@SL-264 Zeile 2, @SL-276 Zeile 2)
  *  - `haengend-beendet`: Spiel 11 ist eben beendet (2:1, Endstand steht, „Spiel fortsetzen“)   (@SL-264 Zeile 2, @SL-276 Zeile 3)
+ *  - `wiederOeffnen`: nichts hängt, Spiele 1 bis 11 sind lange beendet, Spiel 12 ist nicht angepfiffen: Spiel 11 hat „Wieder öffnen“ der Turnierleitung (@SL-075, @FU-133)
  * Das Turnier entsteht über die ECHTE Erzeugung (`TournamentCreationService.publish`); Stände entstehen über die echte Spiel-Engine (`wendeEngineAn`).
  * Das automatische Beenden ist aus, sonst beendete das Cockpit das vergessene Spiel 9 von selbst. Abhängigkeit: Datenbank-Gerüst und localStorage kommen aus
  * `hallencup-messlauf.json`. Neu erzeugen: `TZ=Europe/Berlin npx tsx scripts/visual-metrics/saat/erzeuge-haengend.ts`. Wird nie von `src/` importiert.
@@ -22,12 +23,13 @@ const ZEIT = '2026-12-09T08:00:00.000Z'
 const MINUTEN_JE_SPIEL = 10
 const SEKUNDEN_JE_SLOT = (MINUTEN_JE_SPIEL + 2) * 60
 
-export type HaengendArt = 'laeuft' | 'beendet'
+export type HaengendArt = 'laeuft' | 'beendet' | 'wiederOeffnen'
 export interface HaengendFall { art: HaengendArt; name: string; id: string; code: string; beschreibung: string }
 
 export const FAELLE: HaengendFall[] = [
   { art: 'laeuft', name: 'haengend-laeuft', id: 'haengend-laeuft', code: 'HAEL26', beschreibung: 'Hängendes Spiel: ein Feld, Spiel 9 läuft seit 35 Minuten (Abpfiff vergessen), Spiel 11 läuft seit 5 Minuten (1:0); das Cockpit zeigt Spiel 11 mit der Zeile zu Spiel 9' },
   { art: 'beendet', name: 'haengend-beendet', id: 'haengend-beendet', code: 'HAEB26', beschreibung: 'Hängendes Spiel: ein Feld, Spiel 9 läuft seit 35 Minuten (Abpfiff vergessen), Spiel 11 ist eben beendet (2:1); das Cockpit zeigt Spiel 11 mit Endstand und „Spiel fortsetzen“ und die Zeile zu Spiel 9' },
+  { art: 'wiederOeffnen', name: 'wieder-oeffnen', id: 'wieder-oeffnen', code: 'WIOE26', beschreibung: 'Wieder öffnen: ein Feld, die Spiele 1 bis 11 sind lange beendet (Spiel 11 mit 2:1), Spiel 12 ist nicht angepfiffen; das Cockpit zeigt Spiel 11 mit „Wieder öffnen“ der Turnierleitung statt „Spiel fortsetzen“' },
 ]
 
 const keinSpeicher = { get: () => Promise.resolve(null), save: () => Promise.resolve(), updateMatches: () => Promise.resolve() } as unknown as ITournamentRepository
@@ -91,8 +93,14 @@ export async function erzeugeFall(fall: HaengendFall): Promise<{ turnier: Tourna
   const gruppe = t.matches.filter((m) => m.isFinal !== true).sort((x, y) => (x.matchNumber ?? 0) - (y.matchNumber ?? 0))
   const TABELLE: [number, number][] = [[3, 1], [2, 2], [0, 1], [4, 0], [1, 1], [2, 0]]
   gruppe.forEach((m, i) => { if (i < 8 || i === 9) { beende(m, ...TABELLE[i % TABELLE.length], i) } })
-  laeuft(gruppe[8], 1, 1, 35 * 60, 300, 20)
-  if (fall.art === 'laeuft') { laeuft(gruppe[10], 1, 0, 5 * 60, 240, 21) } else { eben(gruppe[10], 2, 1, 21) }
+  if (fall.art === 'wiederOeffnen') {
+    // Nichts hängt: Spiel 9 und Spiel 11 sind lange beendet, auf dem Feld wurde nach Spiel 11 nichts angepfiffen (Regel D erlaubt „Wieder öffnen“)
+    beende(gruppe[8], 1, 1, 8)
+    beende(gruppe[10], 2, 1, 10)
+  } else {
+    laeuft(gruppe[8], 1, 1, 35 * 60, 300, 20)
+    if (fall.art === 'laeuft') { laeuft(gruppe[10], 1, 0, 5 * 60, 240, 21) } else { eben(gruppe[10], 2, 1, 21) }
+  }
 
   // Anpfiff laut Server (`actualStart`, Cloud-Modus): nur damit lässt sich das Spiel 9 mit dem später angepfiffenen Spiel 11 vergleichen, ohne dass die Engine
   // dieses Geräts Spiel 9 geladen hat (die Engine kennt nur die geöffneten Spiele). Aus dem MATCH_START der Engine-Kopie.

@@ -70,6 +70,15 @@ describe('Saat hängendes Spiel (@SL-264, @SL-276)', () => {
     expect(anpfiffVorMs('haengend-beendet', 11)).toBeLessThan(anpfiffVorMs('haengend-beendet', 9))
   })
 
+  it('[Saat] @FU-133: Spiel 11 ist beendet und nach ihm ist auf demselben Feld nichts angepfiffen – „Wieder öffnen“ bleibt möglich', () => {
+    const t = turnier('wieder-oeffnen').matches
+    const sp11 = t.find((m) => m.matchNumber === 11)
+    expect(sp11?.matchStatus).toBe('finished')
+    // alle Spiele stehen auf einem Feld; nach Spiel 11 ist keines angepfiffen
+    const spaeter = t.filter((m) => m.matchNumber > 11 && m.actualStart !== undefined)
+    expect(spaeter).toEqual([])
+  })
+
   it('Gegenbeispiel: ein geänderter Wert in der Datei macht den Vergleich rot, die Meldung nennt den Befehl dieser Saat', () => {
     const alt = lies('haengend-laeuft')
     ;(alt.datenbanken[0].eintraege.tournaments as { teams: { name: string }[] }[])[0].teams[0].name = 'Anders'

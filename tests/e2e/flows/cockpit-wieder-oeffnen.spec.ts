@@ -47,11 +47,27 @@ async function bild(page: Page, name: string, groesse: string): Promise<void> {
   await page.screenshot({ path: `${ordner}/${name}-${groesse}.png` });
 }
 
-const SPIEL_1 = '00000000-0000-4000-8000-000000000810';
-
-/** Nach den 30 Sekunden zeigt das Cockpit das nächste Spiel; die Turnierleitung ruft Spiel 1 wieder auf (Spielplan, später die Taste der Korrektur, @EK-066). */
-async function zeigeSpiel1(page: Page): Promise<void> {
-  await page.evaluate((id) => { window.location.hash = `#/tournament/e2e-wieder-oeffnen-cup/live?matchId=${id}`; }, SPIEL_1);
+/**
+ * Nach den 30 Sekunden zeigt das Cockpit das nächste Spiel; die Turnierleitung ruft Spiel 1 über den Spielplan wieder auf (@SL-292): Tipp auf die Karte,
+ * „Wieder öffnen“ im Aktionsblatt führt per Route ins Cockpit von Spiel 1 (`?matchId=`), das Cockpit springt nicht weiter.
+ */
+async function zeigeSpiel1(page: Page, groesse: string, mitWiederOeffnen = true): Promise<void> {
+  await page.evaluate((id) => { window.location.hash = `#/tournament/${id}/schedule`; }, ID);
+  const karte = page.locator('[data-match-card]:visible', { hasText: NAMEN[0] }).first(); // Spiel 1: FC Nord gegen SV Süd
+  await expect(karte).toBeVisible({ timeout: 15_000 });
+  await karte.getByText(NAMEN[0]).first().click();
+  const blatt = page.getByTestId('match-action-menu');
+  await expect(blatt).toBeVisible();
+  if (!mitWiederOeffnen) {
+    await expect(page.getByTestId('match-action-reopen')).toHaveCount(0);
+    await expect(page.getByTestId('match-action-correct')).toBeVisible(); // „Korrigieren“ und „Protokoll“ bleiben (@SL-292 Zeile 2)
+    await expect(page.getByTestId('match-action-protocol')).toBeVisible();
+    await bild(page, 'spielplan-blatt-gesperrt', groesse);
+    return;
+  }
+  await bild(page, 'spielplan-blatt-wieder-oeffnen', groesse);
+  await page.getByTestId('match-action-reopen').click();
+  await expect(page).toHaveURL(/\/live/);
   await expect(page.getByTestId('scoreboard-state')).toContainText('Ende');
 }
 
@@ -83,7 +99,7 @@ test.describe('Cockpit: Wieder öffnen der Turnierleitung (PR E)', () => {
       await page.setViewportSize({ width: g.width, height: g.height });
       await vonHandAbgepfiffen(page);
       await page.clock.fastForward(40_000);
-      await zeigeSpiel1(page);
+      await zeigeSpiel1(page, g.name);
       await expect(page.getByTestId('match-continue-button')).toHaveCount(0);
       await bild(page, 'endstand-mit-wieder-oeffnen', g.name);
       await expect(page.getByTestId('match-reopen-button')).toHaveText(/Wieder öffnen/);
@@ -104,12 +120,25 @@ test.describe('Cockpit: Wieder öffnen der Turnierleitung (PR E)', () => {
     });
   }
 
+  for (const g of GROESSEN) {
+    test(`[E2E] @FU-133 Zeile 2 ${g.name}: ist nach dem Spiel auf demselben Feld schon ein anderes angepfiffen, fehlt „Wieder öffnen“ im Spielplan-Blatt`, async ({ page }) => {
+      await page.setViewportSize({ width: g.width, height: g.height });
+      await vonHandAbgepfiffen(page);
+      await page.clock.fastForward(40_000);
+      // Das Cockpit zeigt jetzt Spiel 2: anpfeifen
+      await page.getByTestId('match-start-button').click({ timeout: 15000 });
+      await expect(page.getByTestId('match-pause-button')).toBeVisible();
+      // @SL-292 Zeile 2: nach Spiel 1 ist auf Feld 1 Spiel 2 angepfiffen – das Blatt von Spiel 1 bietet „Wieder öffnen“ nicht an, nennt aber „Korrigieren“ und „Protokoll“
+      await zeigeSpiel1(page, g.name, false);
+    });
+  }
+
   test('[E2E] @SL-075 innerhalb der 30 Sekunden steht „Spiel fortsetzen“ da, „Wieder öffnen“ erst danach', async ({ page }) => {
     await vonHandAbgepfiffen(page);
     await expect(page.getByTestId('match-continue-button')).toBeVisible();
     await expect(page.getByTestId('match-reopen-button')).toHaveCount(0);
     await page.clock.fastForward(31_000);
-    await zeigeSpiel1(page);
+    await zeigeSpiel1(page, 'einzeln');
     await expect(page.getByTestId('match-continue-button')).toHaveCount(0);
     await expect(page.getByTestId('match-reopen-button')).toBeVisible();
   });
