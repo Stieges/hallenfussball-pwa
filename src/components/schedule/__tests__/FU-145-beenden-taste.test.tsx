@@ -2,7 +2,7 @@
  * @FU-145 Bei einem laufenden Spiel heißt die Taste in der Zeile „Beenden“ und ist nur mit vollständigem Ergebnis frei.
  * Je Beispielzeile des Szenariogrundrisses ein Test, die Ebene steht im Titel (Tabelle = Laptop, Karte = Handy).
  */
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -16,6 +16,7 @@ import type { ScheduledMatch } from '../../../core/generators';
 import { teamSlot } from '../../../core/models/matchSlot';
 import { testUuid } from '../../../test/testIds';
 import { FinalStageSchedule } from '../FinalStageSchedule';
+import { zeigeHandyAnsicht, entferneHandyAnsicht } from '../../../test/handyAnsicht';
 import { matchOf, viewOf, type Cache } from './scheduleViewFixture';
 
 vi.mock('../../../hooks/useLiveMatches', () => ({ useLiveMatches: () => ({ liveMatches: new Map() }) }));
@@ -66,6 +67,9 @@ function pruefeBeschriftung(taste: HTMLElement) {
 }
 
 describe('@FU-145 Taste „Beenden“ in der Zeile eines laufenden Spiels', () => {
+  beforeEach(zeigeHandyAnsicht); // jsdom zeigt die Karte nicht von selbst (Medienabfrage)
+  afterEach(entferneHandyAnsicht);
+
   it('@FU-145 Zeile 1, Ebene Tabelle (Laptop), beide Felder leer: „Beenden“ gesperrt, klein „Erst Ergebnis eintragen“', () => {
     rendernLaufend();
     pruefeBeschriftung(tasteTabelle());

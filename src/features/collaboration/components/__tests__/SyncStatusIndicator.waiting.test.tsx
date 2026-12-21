@@ -14,6 +14,7 @@ import enCommon from '../../../../i18n/locales/en/common.json';
 import { SyncStatusIndicator } from '../SyncStatusIndicator';
 import { emptyOutboxStatus, type OutboxStatus } from '../../../../core/match/client/outboxTypes';
 import { cssVars } from '../../../../design-tokens';
+import { erwarteInlineStil, leseInlineStil } from '../../../../test/inlineStyle';
 
 // Stabile Referenz: useSyncExternalStore verlangt gleichbleibende Snapshots.
 const EMPTY_OUTBOX = emptyOutboxStatus();
@@ -287,8 +288,8 @@ describe('SyncStatusIndicator — Antippen zeigt Wartedetails (A-06j, DE)', () =
     fireEvent.click(screen.getByTestId('sync-status'));
 
     const detail = screen.getByText('Serverfehler X');
-    expect(detail).toHaveStyle({ color: cssVars.colors.warning });
-    expect(detail).not.toHaveStyle({ color: cssVars.colors.error });
+    erwarteInlineStil(detail, { color: cssVars.colors.warning });
+    expect(leseInlineStil(detail, 'color')).not.toBe(cssVars.colors.error);
   });
 
   it('bei fehlgeschlagenen Eintraegen bleibt die Fehlerliste, kein Wartefeld', async () => {

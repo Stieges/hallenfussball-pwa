@@ -8,6 +8,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 
 import { OfflineBanner } from '../OfflineBanner';
 import { cssVars } from '../../design-tokens';
+import { erwarteInlineStil } from '../../test/inlineStyle';
 import { ResyncNowContext } from '../../features/match-engine/resyncNowContext';
 
 const reconnect = vi.fn();
@@ -50,7 +51,7 @@ describe('OfflineBanner — Verbinden-Knopf (A-06h)', () => {
   it('Knopf hat ein Touch-Ziel von mindestens 44px aus den Tokens', () => {
     renderWithResync(<OfflineBanner />);
 
-    expect(screen.getByTestId('offline-banner-connect')).toHaveStyle({
+    erwarteInlineStil(screen.getByTestId('offline-banner-connect'), {
       minHeight: cssVars.touchTargets.minimum,
     });
   });
