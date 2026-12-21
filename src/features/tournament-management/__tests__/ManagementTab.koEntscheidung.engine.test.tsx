@@ -5,7 +5,7 @@
  * Echter Weg: echter `useCockpitExecution`, echtes `LiveCockpit`, echte MatchEngine + LocalMatchStore (Aufbau wie ManagementTab.hiddenControls.test.tsx).
  */
 import 'fake-indexeddb/auto';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Tournament } from '../../../types/tournament';
@@ -17,6 +17,7 @@ import type { MatchContext, MatchRules } from '../../../core/match';
 import type { MatchEngineContextValue } from '../../match-engine/matchEngineContextInstance';
 import { emptyOutboxStatus } from '../../../core/match/client/outboxTypes';
 import { initRealDeI18n } from '../../../test/realDeI18n';
+import { DOPPELTIPP_SPERRE_MS } from '../../../components/live-cockpit/model/doppeltippSperre';
 
 vi.unmock('i18next');
 vi.unmock('react-i18next');
@@ -106,6 +107,8 @@ function commandsOf(ctx: MatchEngineContextValue): MatchCommands {
   return new MatchCommands({ engine: ctx.engine, store: ctx.store, sender: ctx.sender, accountId: ctx.accountId });
 }
 
+let vergangen = 0;
+
 describe('@OB-009 [App] K.-o.-Entscheidung im Cockpit mit echter Engine', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
@@ -119,7 +122,13 @@ describe('@OB-009 [App] K.-o.-Entscheidung im Cockpit mit echter Engine', () => 
     await commands.goal(FIXTURE_ENGINE_MATCH_ID, CTX, 'leitung', HOME.id, false);
     await commands.goal(FIXTURE_ENGINE_MATCH_ID, CTX, 'leitung', AWAY.id, false);
     await commands.finish(FIXTURE_ENGINE_MATCH_ID, CTX, 'leitung');
+    // Feste Uhr für die Doppeltipp-Sperre des Strafstoßschießens (@SL-289): der Abstand der Tipps ist allein `vergehe`, nicht die Rechnerlast.
+    const t0 = Date.now();
+    vi.spyOn(Date, 'now').mockImplementation(() => t0 + vergangen);
   });
+  afterEach(() => { vi.restoreAllMocks(); vergangen = 0; });
+  /** Zeit zwischen zwei Tipps vergeht (Sperre aus `DOPPELTIPP_SPERRE_MS`). */
+  const vergehe = (ms: number): void => { vergangen += ms; };
 
   const zustand = () => engineCtx.current?.engine.view(FIXTURE_ENGINE_MATCH_ID)?.result.state;
 
@@ -145,8 +154,10 @@ describe('@OB-009 [App] K.-o.-Entscheidung im Cockpit mit echter Engine', () => 
     await waitFor(() => { expect(zustand()?.status).toBe('shootout'); });
     const dialog = await screen.findByTestId('penalty-shootout-dialog');
     for (let i = 0; i < 3; i += 1) {
+      vergehe(DOPPELTIPP_SPERRE_MS + 1);
       await user.click(within(dialog).getByTestId('penalty-shot-scored')); // Heim schießt
       await waitFor(() => { expect(within(dialog).getByTestId('penalty-score-home')).toHaveTextContent(String(i + 1)); });
+      vergehe(DOPPELTIPP_SPERRE_MS + 1);
       await user.click(within(dialog).getByTestId('penalty-shot-missed')); // Gast schießt
       await waitFor(() => { expect(zustand()?.shootoutKicks).toHaveLength((i + 1) * 2); });
     }
@@ -160,8 +171,12 @@ describe('@OB-009 [App] K.-o.-Entscheidung im Cockpit mit echter Engine', () => 
     const user = userEvent.setup();
     await waehle('tiebreak-shootout');
     const dialog = await screen.findByTestId('penalty-shootout-dialog');
-    await user.dblClick(within(dialog).getByTestId('penalty-shot-scored'));
+    vergehe(DOPPELTIPP_SPERRE_MS + 1);
+    await user.click(within(dialog).getByTestId('penalty-shot-scored'));
     await waitFor(() => { expect(zustand()?.shootoutKicks).toHaveLength(1); });
+    await waitFor(() => { expect(within(dialog).getByTestId('penalty-shot-scored')).toBeEnabled(); });
+    vergehe(150); // @SL-289: zweiter Tipp 150 ms später, auch wenn die Engine längst geantwortet hat
+    await user.click(within(dialog).getByTestId('penalty-shot-scored'));
     await waitFor(() => { expect(within(dialog).getByTestId('penalty-shot-scored')).toBeEnabled(); });
     expect(zustand()?.shootoutKicks).toHaveLength(1);
   });
@@ -171,9 +186,11 @@ describe('@OB-009 [App] K.-o.-Entscheidung im Cockpit mit echter Engine', () => 
     await waehle('tiebreak-shootout');
     const dialog = await screen.findByTestId('penalty-shootout-dialog');
     await user.type(within(dialog).getByTestId('penalty-shooter-number'), '7');
+    vergehe(DOPPELTIPP_SPERRE_MS + 1);
     await user.click(within(dialog).getByTestId('penalty-shot-scored'));
     await waitFor(() => { expect(zustand()?.shootoutKicks).toHaveLength(1); });
     await waitFor(() => { expect(within(dialog).getByTestId('penalty-shot-scored')).toBeEnabled(); });
+    vergehe(DOPPELTIPP_SPERRE_MS + 1);
     await user.click(within(dialog).getByTestId('penalty-shot-missed'));
     await waitFor(() => { expect(zustand()?.shootoutKicks).toHaveLength(2); });
     expect(zustand()?.shootoutKicks.map((k) => k.shooterNumber)).toEqual([7, undefined]);

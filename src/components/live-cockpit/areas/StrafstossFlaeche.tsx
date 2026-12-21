@@ -5,7 +5,7 @@
  * Die Schüsse kommen aus der Engine-Ansicht (`PhaseView.shootout`): ein Schuss steht erst in der Tabelle, wenn die Engine ihn angenommen hat;
  * ob der Sieger feststeht, sagt die Engine (Schützenzahl der Spielregel). Schließt Tom den Dialog, bleibt Stand und „Schüsse erfassen“ stehen.
  * Steht der Sieger fest, sendet das Gerät, dessen eigener Schuss der letzte der Ansicht ist (Ereignis-ID), das Ende selbst, einmal (@SL-104, Präzisierung 18.10.).
- * Solange ein Schuss unterwegs ist, sind die Schusstasten gesperrt (kein Doppeltipp).
+ * Solange ein Schuss unterwegs ist, und eine Sekunde nach dem Tipp (`DOPPELTIPP_SPERRE_MS`, Muster @SL-108), zählt ein weiterer Tipp nicht (@SL-289, kein Doppeltipp).
  */
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -19,6 +19,7 @@ import { useFeinerZeiger } from '../hooks/useFeinerZeiger';
 import { useStrafstossOeffnenTaste } from '../hooks/useStrafstossOeffnenTaste';
 import { OEFFNEN_TASTE } from '../model/strafstossTaste';
 import { shotsOf } from './strafstossShots';
+import { DOPPELTIPP_SPERRE_MS } from '../model/doppeltippSperre';
 
 export interface StrafstossFlaecheProps {
   match: Pick<LiveMatch, 'homeTeam' | 'awayTeam'>;
@@ -51,12 +52,16 @@ export function StrafstossFlaeche({ match, shootout, kannSteuern, onShot, onFini
 
   // Schuss unterwegs: synchron per Ref (zweiter Tipp im selben Takt), für die Anzeige per State.
   const unterwegs = useRef(false);
+  /** Zeitpunkt des letzten gezählten Tipps (@SL-289): lokaler Schutz vor Doppeltipps, keine Frist der Spiel-Uhr. */
+  const letzterTipp = useRef(Number.NEGATIVE_INFINITY);
   const [busy, setBusy] = useState(false);
   /** Ereignis-ID des letzten eigenen, von der Engine angenommenen Schusses (abgelehnt/ohne Antwort: `null`). */
   const [eigenerSchuss, setEigenerSchuss] = useState<string | null>(null);
   const endeFuer = useRef<string | null>(null);
   const schiesse = (team: 'home' | 'away', scored: boolean, schuetze?: number): void => {
-    if (unterwegs.current) { return; }
+    const jetzt = Date.now();
+    if (unterwegs.current || jetzt - letzterTipp.current < DOPPELTIPP_SPERRE_MS) { return; }
+    letzterTipp.current = jetzt;
     unterwegs.current = true;
     setBusy(true);
     void Promise.resolve(onShot(team, scored, schuetze))
