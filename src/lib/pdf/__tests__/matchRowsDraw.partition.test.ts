@@ -1,11 +1,11 @@
 /**
  * @DR-058 @DR-039 Kein Text geht beim Zeichnen verloren (hf-709): die Zeile wird in Zellen zerlegt; die Zellen zusammen sind genau die
- * Textstücke der Zeile (`rowRuns`), nichts fehlt, nichts steht doppelt. Sonst wirft das Zeichnen, statt still Text wegzulassen (@DR-013:
- * lieber keine Datei als eine mit fehlendem Wort).
+ * Textstücke der Zeile (`rowRuns`), nichts fehlt, nichts steht doppelt. Im Test wirft das Zeichnen, sonst fiele ein Modellfehler nicht auf.
+ * In Produktion bricht es den Export nicht ab: fehlende Stücke werden in die letzte Zelle gezeichnet, das Papier bleibt vollständig.
  */
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ColumnModel, MatchHeadModel, MatchRowModel, RuleLine, TextRun } from '../model/types';
-import { assertPartition } from '../render/partition';
+import { reconcileParts } from '../render/partition';
 import { drawHead, drawRow, rowRuns } from '../render/matchRowsDraw';
 import { openSurface } from '../surface/open';
 import type { PdfA11yTexts } from '../a11yTexts';
@@ -26,67 +26,149 @@ const row = (cellRuns: TextRun[]): MatchRowModel => ({
   cell: { kind: 'score', a: '1', b: '2', marks: [], runs: cellRuns }, away: { name: ['B'], runs: [run('B', 101)] }, lines: [],
 });
 
-describe('@DR-058 assertPartition', () => {
+describe('@DR-058 reconcileParts im Test: wirft', () => {
   const a = run('a', 1);
   const b = run('b', 2);
 
-  it('die Teile sind genau das Ganze: kein Fehler, in beliebiger Reihenfolge', () => {
-    expect(() => assertPartition([[b], [a]], [a, b], 'Zeile')).not.toThrow();
+  it('die Teile sind genau das Ganze: kein Fehler, in beliebiger Reihenfolge, Teile unverändert', () => {
+    expect(reconcileParts([[b], [a]], [a, b], 'Zeile', true)).toEqual([[b], [a]]);
   });
 
   it('ein Stück fehlt in den Teilen: Fehler mit Text und Ort', () => {
-    expect(() => assertPartition([[a]], [a, b], 'Zeile 3')).toThrow(/Zeile 3.*„b“.*fehlt/);
+    expect(() => reconcileParts([[a]], [a, b], 'Zeile 3', true)).toThrow(/Zeile 3.*„b“.*fehlt/);
   });
 
   it('ein Stück steht doppelt: Fehler', () => {
-    expect(() => assertPartition([[a, b], [b]], [a, b], 'Zeile')).toThrow(/„b“.*doppelt/);
+    expect(() => reconcileParts([[a, b], [b]], [a, b], 'Zeile', true)).toThrow(/„b“.*doppelt/);
   });
 
   it('ein fremdes Stück in den Teilen: Fehler', () => {
-    expect(() => assertPartition([[a, b, run('c', 3)]], [a, b], 'Zeile')).toThrow(/„c“.*gehört nicht zur Zeile/);
+    expect(() => reconcileParts([[a, b, run('c', 3)]], [a, b], 'Zeile', true)).toThrow(/„c“.*gehört nicht zur Zeile/);
   });
 
   it('gleicher Text an gleicher Stelle, aber ein anderes Stück, zählt als fremd (Vergleich nach Identität)', () => {
-    expect(() => assertPartition([[{ ...a }, b]], [a, b], 'Zeile')).toThrow();
+    expect(() => reconcileParts([[{ ...a }, b]], [a, b], 'Zeile', true)).toThrow();
+  });
+
+  it('ohne Angabe gilt im Testlauf „streng“ (MODE test)', () => {
+    expect(() => reconcileParts([[a]], [a, b], 'Zeile')).toThrow();
   });
 });
 
-describe('@DR-058 drawRow / drawHead werfen, wenn ein Stück in keiner Zelle landet', () => {
-  const open = async (): Promise<PdfSurface> => (await openSurface({ orientation: 'portrait', format: 'a4', fonts: undefined, tagged: false })).surface;
+describe('@DR-058 reconcileParts in Produktion: bricht nicht ab, zeichnet vollständig', () => {
+  const a = run('a', 1);
+  const b = run('b', 2);
+  const c = run('c', 3);
+
+  it('fehlende Stücke kommen in die letzte Zelle, die übrigen Teile bleiben', () => {
+    expect(reconcileParts([[a], [], []], [a, b, c], 'Zeile', false)).toEqual([[a], [], [b, c]]);
+  });
+
+  it('doppelte Stücke werden nur einmal gezeichnet (das erste gilt)', () => {
+    expect(reconcileParts([[a, b], [b]], [a, b], 'Zeile', false)).toEqual([[a, b], []]);
+  });
+
+  it('fremde Stücke werden nicht gezeichnet', () => {
+    expect(reconcileParts([[a, b, c]], [a, b], 'Zeile', false)).toEqual([[a, b]]);
+  });
+
+  it('ohne Teile (keine Spalten) gibt es nichts zu ergänzen und keinen Fehler', () => {
+    expect(reconcileParts([], [a], 'Zeile', false)).toEqual([]);
+  });
+
+  it('ohne Fehler bleibt alles, wie es ist', () => {
+    expect(reconcileParts([[a], [b]], [a, b], 'Zeile', false)).toEqual([[a], [b]]);
+  });
+});
+
+describe('@DR-058 drawRow / drawHead: Test wirft, Produktion zeichnet alle Stücke', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  /** Eine echte Zeichenschicht, deren `text`-Aufrufe mitgeschrieben werden. */
+  async function open(): Promise<{ surface: PdfSurface; drawn: string[] }> {
+    const drawn: string[] = [];
+    const { surface } = await openSurface({ orientation: 'portrait', format: 'a4', fonts: undefined, tagged: false });
+    const spied = new Proxy(surface, {
+      get(target, key, receiver) {
+        const value: unknown = Reflect.get(target, key, receiver);
+        if (key !== 'text' || typeof value !== 'function') {
+          return value;
+        }
+        return (text: string | string[], ...rest: unknown[]): unknown => {
+          drawn.push(...(typeof text === 'string' ? [text] : text));
+          return (value as (...a: unknown[]) => unknown).call(target, text, ...rest);
+        };
+      },
+    });
+    return { surface: spied, drawn };
+  }
 
   it('Gegenprobe: eine Zeile, deren Teile aufgehen, wird gezeichnet', async () => {
     const model = row([run('1', 85, 'center'), run(':', 85, 'center')]);
-    const surface = await open();
+    const { surface, drawn } = await open();
 
     expect(rowRuns(model)).toHaveLength(6);
     expect(() => drawRow(surface, model, ACCENT, COLUMNS)).not.toThrow();
+    expect(drawn).toEqual(['1', '09:00', 'A', '1', ':', 'B']);
   });
 
-  it('der Tabelle fehlt die Ergebnisspalte: die Ergebnisstücke gingen verloren, das Zeichnen wirft', async () => {
+  it('Test: der Tabelle fehlt die Ergebnisspalte, das Zeichnen wirft', async () => {
     const model = row([run('1', 85, 'center')]);
-    const surface = await open();
+    const { surface } = await open();
 
     expect(() => drawRow(surface, model, ACCENT, COLUMNS.filter(column => column.key !== 'result'))).toThrow(/„1“.*fehlt/);
   });
 
-  it('eine Zeile mit Schiedsrichter, aber ohne Spalte dafür, wirft', async () => {
+  it('Produktion: der Tabelle fehlt die Ergebnisspalte, das Ergebnis steht trotzdem im Papier (letzte Zelle)', async () => {
+    vi.stubEnv('MODE', 'production');
+    const model = row([run('1', 85, 'center')]);
+    const { surface, drawn } = await open();
+
+    expect(() => drawRow(surface, model, ACCENT, COLUMNS.filter(column => column.key !== 'result'))).not.toThrow();
+    expect([...drawn].sort()).toEqual(['09:00', '1', '1', 'A', 'B'].sort());
+  });
+
+  it('Test: eine Zeile mit Schiedsrichter, aber ohne Spalte dafür, wirft', async () => {
     const model = { ...row([run('1', 85, 'center')]), referee: [run('SR 4', 141)] };
-    const surface = await open();
+    const { surface } = await open();
 
     expect(() => drawRow(surface, model, ACCENT, COLUMNS)).toThrow(/„SR 4“.*fehlt/);
   });
 
-  it('Gegenprobe Kopf: alle Kopfwörter in Spalten wird gezeichnet', async () => {
-    const head: MatchHeadModel = { columns: COLUMNS, labels: [run('Nr.', 11), run('Zeit', 21)], rule: RULE };
-    const surface = await open();
+  it('Produktion: der Schiedsrichter ohne Spalte wird trotzdem gezeichnet', async () => {
+    vi.stubEnv('MODE', 'production');
+    const model = { ...row([run('1', 85, 'center')]), referee: [run('SR 4', 141)] };
+    const { surface, drawn } = await open();
 
-    expect(() => drawHead(surface, head, ACCENT, A11Y)).not.toThrow();
+    drawRow(surface, model, ACCENT, COLUMNS);
+
+    expect(drawn).toContain('SR 4');
   });
 
-  it('ein Kopfwort außerhalb aller Spalten wirft', async () => {
+  it('Gegenprobe Kopf: alle Kopfwörter in Spalten wird gezeichnet', async () => {
+    const head: MatchHeadModel = { columns: COLUMNS, labels: [run('Nr.', 11), run('Zeit', 21)], rule: RULE };
+    const { surface, drawn } = await open();
+
+    expect(() => drawHead(surface, head, ACCENT, A11Y)).not.toThrow();
+    expect(drawn).toEqual(['Nr.', 'Zeit']);
+  });
+
+  it('Test: ein Kopfwort außerhalb aller Spalten wirft', async () => {
     const head: MatchHeadModel = { columns: COLUMNS, labels: [run('Nr.', 11), run('Weit weg', 400)], rule: RULE };
-    const surface = await open();
+    const { surface } = await open();
 
     expect(() => drawHead(surface, head, ACCENT, A11Y)).toThrow(/„Weit weg“.*fehlt/);
+  });
+
+  it('Produktion: ein Kopfwort außerhalb aller Spalten wird trotzdem gezeichnet', async () => {
+    vi.stubEnv('MODE', 'production');
+    const head: MatchHeadModel = { columns: COLUMNS, labels: [run('Nr.', 11), run('Weit weg', 400)], rule: RULE };
+    const { surface, drawn } = await open();
+
+    drawHead(surface, head, ACCENT, A11Y);
+
+    expect(drawn).toEqual(['Nr.', 'Weit weg']);
   });
 });

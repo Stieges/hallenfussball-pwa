@@ -14,6 +14,7 @@ import { hallencupSchedule } from './pdfFixture';
 import { FIXTURES, layoutOf } from './pdfFixtureLayout';
 import { translatorFor } from './pdfText';
 import { joinedTexts, type LayoutPage } from './pdfjsLayout';
+import { fettKennung } from './pdfScoreSupport';
 
 /** Fester Zeitpunkt: die Fußzeile trägt den Stand, sonst änderte sich die Prüfsumme jede Minute. */
 const STAND = new Date(2026, 10, 14, 15, 7);
@@ -23,12 +24,14 @@ const color = (hex: string | undefined): string => (hex ?? '').replace(/[0-9a-f]
 
 /**
  * Prüfsumme über Text, Lage, Füllungen und Linien aller Seiten, auf 0,01 mm gerundet. Zeilen werden zusammengesetzt gelesen und die
- * Breite des Stücks geht nicht ein: jsPDF und PDFKit zerlegen eine Zeile verschieden und unterscheiden sich um höchstens 0,12 mm in der
+ * Breite des Stücks geht nicht ein, der Schriftschnitt schon (Kennung der fetten Schrift, nicht `bold`): jsPDF und PDFKit zerlegen eine Zeile verschieden und unterscheiden sich um höchstens 0,12 mm in der
  * gemessenen Breite (Kerning), die Lage ist gleich; so gilt eine Summe für beide Bibliotheken (@DR-064).
  */
 export function layoutDigest(pages: LayoutPage[]): string {
+  // Schriftschnitt über die Kennung der fetten Schrift (`LayoutText.bold` trifft bei jsPDF nie, beide Schnitte heißen gleich)
+  const fett = fettKennung(pages);
   const flat = pages.map(p => ({
-    t: joinedTexts(p.texts).map(t => [t.str, round(t.x), round(t.y), round(t.size)]),
+    t: joinedTexts(p.texts).map(t => [t.str, round(t.x), round(t.y), round(t.size), t.font === fett]),
     r: p.rects.map(r => [round(r.x), round(r.y), round(r.w), round(r.h), color(r.fill), color(r.stroke)]),
     l: p.lines.map(l => [round(l.x1), round(l.y1), round(l.x2), round(l.y2), round(l.width), color(l.color)]),
   }));
@@ -116,10 +119,12 @@ export function layoutDigest(pages: LayoutPage[]): string {
  * 12 Spiele EN, je Seite): gleiche Seitenzahl (3), gleiche Textstücke an gleicher Stelle (Versatz 0,00 mm bei 510 Stücken), gleiche Zahl von Flächen und Linien;
  * PDFKit schreibt die Farben genau (#047857, jsPDF rundet auf #057857). Beide Bibliotheken ergeben dieselbe Summe. Stände davor (jsPDF, alte Zerlegung):
  * 1d611a6018d5, 61ea25f8d534, EN d959b7fbf43b.
+ * Nachgezogen 21.12. (Review #729): die Summe nimmt den Schriftschnitt auf (Kennung der fetten Schrift); ohne ihn blieb „Fußzeile fett“ unbemerkt. Vorher:
+ * 48f1a97caa45, 1278a10b583d, EN e6b16893fbf0. Auf jsPDF und PDFKit gleich.
  */
 const VORHER: Record<string, string> = {
-  '12 Spiele, hoch': '48f1a97caa45',
-  '20 Spiele, hoch': '1278a10b583d',
+  '12 Spiele, hoch': 'd7e3a187f6b1',
+  '20 Spiele, hoch': '8b7988f2b737',
 };
 
 describe('@DR-001 Naht: Spielplan-Muster vorher = nachher', () => {
@@ -134,7 +139,7 @@ describe('@DR-022 Naht EN: Spielplan englisch (Änderungsmelder, Kopfwörter ung
   it('12 Spiele, hoch, englisch: Prüfsumme des Layouts', async () => {
     const { pages } = await layoutOf({ locale: 'en', translate: translatorFor('en'), now: STAND }, hallencupSchedule());
 
-    expect(layoutDigest(pages)).toBe('e6b16893fbf0');
+    expect(layoutDigest(pages)).toBe('50c528b3d763');
   });
 });
 

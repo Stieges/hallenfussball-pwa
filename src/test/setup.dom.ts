@@ -78,6 +78,9 @@ afterAll(clearPendingRafs)
 
 // Node-Puffer (zlib, Buffer) gelten im jsdom-Projekt als Uint8Array (@DR-064): jsdom bringt ein eigenes Uint8Array mit, PDFKit prüft
 // `instanceof Uint8Array` und hielte sonst die komprimierten Ströme für Text und verdürbe sie.
+// Nur Testumgebung: In Vitest löst `pdfkit` über die Node-Bedingung auf (Node-`zlib`, Ergebnis ein `Buffer`). Der Browserbau nimmt
+// `pdfkit.browser.mjs` mit `fflate`; dort entsteht ein `Uint8Array` desselben Realms, ein Realm-Wechsel (und damit dieser Fehler)
+// kommt im Browser nicht vor. Das Patchen verdeckt also keinen Browserfehler; den Beleg liefern die Playwright-Rauchtests (Umlege-Paket).
 const jsdomUint8Array = Uint8Array
 const nodeUint8ArrayPrototype = Object.getPrototypeOf(Buffer.prototype) as object
 Object.defineProperty(jsdomUint8Array, Symbol.hasInstance, {

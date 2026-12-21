@@ -9,7 +9,7 @@ import type { ColumnKey, ColumnModel, MatchHeadModel, MatchRowModel, MatchRowsBl
 import type { PdfA11yTexts } from '../a11yTexts';
 import { printTableGrid } from '../../../design-tokens/print-sheet';
 import type { PdfAccent } from '../pdfOptions';
-import { assertPartition } from './partition';
+import { reconcileParts } from './partition';
 import { drawCell, drawFill, drawGroupMark, isColon } from './runs';
 import { drawRule, drawWriteLines } from './writeLine';
 
@@ -51,8 +51,7 @@ export function drawRow(surface: PdfSurface, row: MatchRowModel, accent: PdfAcce
     drawGroupMark(surface, row.group, accent);
   }
   // Die Zellen zusammen sind genau die Stücke der Zeile: sonst fehlte ein Wort im PDF (hf-709)
-  const cells = columns.map(column => cellRuns(row, column.key, columns));
-  assertPartition(cells, rowRuns(row), `Spiel ${row.number}`);
+  const cells = reconcileParts(columns.map(column => cellRuns(row, column.key, columns)), rowRuns(row), `Spiel ${row.number}`);
   surface.tagged('TR', {}, () => {
     columns.forEach((column, index) => {
       // Der Doppelpunkt zwischen leeren Schreiblinien ist Zierrat; zwischen zwei Ziffern gehört er zum Ergebnis
@@ -68,8 +67,7 @@ export function drawRow(surface: PdfSurface, row: MatchRowModel, accent: PdfAcce
  * „Schiedsrichter“ (@DR-059); auf dem Papier bleibt sie wie sie ist.
  */
 export function drawHead(surface: PdfSurface, head: MatchHeadModel, accent: PdfAccent, a11y: PdfA11yTexts): void {
-  const labelsOf = head.columns.map(column => head.labels.filter(label => columnOf(head.columns, label) === column));
-  assertPartition(labelsOf, head.labels, 'Spaltenkopf');
+  const labelsOf = reconcileParts(head.columns.map(column => head.labels.filter(label => columnOf(head.columns, label) === column)), head.labels, 'Spaltenkopf');
   surface.tagged('TR', {}, () => {
     head.columns.forEach((column, index) => {
       const labels = labelsOf[index] ?? [];
