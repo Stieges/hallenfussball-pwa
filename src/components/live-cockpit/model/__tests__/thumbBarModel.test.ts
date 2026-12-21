@@ -86,6 +86,19 @@ describe('Daumenleiste je Zustand', () => {
       const k = kontext('breit', { fortsetzenMoeglich: false, korrigierenMoeglich: true });
       expect(leisteFuer(phase('abgepfiffen'), k).aktionen).not.toContain('fortsetzen');
     });
+    it('@SL-075 @FU-133 „Wieder öffnen“ der Leitung steht am Platz von „Spiel fortsetzen“ (unter 1024 px bleiben es fünf Plätze)', () => {
+      const k = kontext('daumen', { wiederOeffnenMoeglich: true, korrigierenMoeglich: true });
+      expect(leisteFuer(phase('abgepfiffen'), k).aktionen).toEqual(['wiederOeffnen', 'weiterNaechstes', 'ereignisse', 'korrigieren', 'mehr']);
+      expect(leisteFuer(phase('abgepfiffen'), { ...k, layout: 'breit' }).aktionen).toEqual(['weiterNaechstes', 'wiederOeffnen', 'korrigieren', 'mehr']);
+    });
+    it('Gegenbeispiel @FU-133: ein Helfer bekommt „Wieder öffnen“ nie, auch wenn der Aufrufer es für möglich hält', () => {
+      const k = kontext('daumen', { istLeitung: false, wiederOeffnenMoeglich: true });
+      expect(leisteFuer(phase('abgepfiffen'), k).aktionen).not.toContain('wiederOeffnen');
+    });
+    it('Gegenbeispiel @SL-075: steht „Spiel fortsetzen“, steht „Wieder öffnen“ nicht zusätzlich', () => {
+      const k = kontext('breit', { fortsetzenMoeglich: true, wiederOeffnenMoeglich: true });
+      expect(leisteFuer(phase('abgepfiffen'), k).aktionen).toEqual(['weiterNaechstes', 'fortsetzen', 'mehr']);
+    });
   });
 
   describe('@SL-045 @HE-043 Hinweis „Spiel ist beendet“ nur für den Helfer nach dem Abpfiff', () => {

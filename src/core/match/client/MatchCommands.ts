@@ -171,8 +171,12 @@ export class MatchCommands {
     return this.submit(matchId, ctx, actor, { type: 'SHOOTOUT_END', teamId: null, payload: {} });
   }
 
-  reopen(matchId: string, ctx: MatchContext, actor: Actor, timing?: CommandTiming): CommandResult {
-    return this.submit(matchId, ctx, actor, { type: 'REOPEN', teamId: null, payload: {}, clock: timingClock(timing) });
+  /**
+   * `reason`: der Grund des späten „Wieder öffnen“ der Turnierleitung (@FU-133); er bleibt als Zusatzfeld in der Roh-Payload (wie `previousClockMs`
+   * bei `adjustClock`), Rechenfunktion und Datenbank ignorieren ihn, er steht im gespeicherten Eintrag. Ohne Grund (Fortsetzen ≤ 30 s, Wertung zurücknehmen) bleibt die Payload leer.
+   */
+  reopen(matchId: string, ctx: MatchContext, actor: Actor, timing?: CommandTiming, reason?: string): CommandResult {
+    return this.submit(matchId, ctx, actor, { type: 'REOPEN', teamId: null, payload: reason === undefined ? {} : { reason }, clock: timingClock(timing) });
   }
 
   /** B-07 (@FU-080): Ergebnis direkt eintragen; auf laufendem Spiel abgelehnt (@FU-081). A-25a (@FU-094): Strafstoß, K.-o.-Regel wie am Server. */

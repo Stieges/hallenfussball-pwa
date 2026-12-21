@@ -24,6 +24,7 @@ import type { UseEntryFlowsReturn } from './useEntryFlows';
 import type { UseSideOrderReturn } from './useSideOrder';
 import { useTiebreakCommands } from './useTiebreakCommands';
 import { useFortsetzen } from './useFortsetzen';
+import { useWiederOeffnen } from './useWiederOeffnen';
 import { useUndoGuard } from './useUndoGuard';
 import { korrekturUhrstaende } from '../model/zeitKorrektur';
 import { restzeitSpielMs, restzeitText } from '../model/restzeit';
@@ -124,6 +125,11 @@ export function useCockpitCommands({ props, settings, tonAn, vibrationAn, sound,
   });
   // LT-6 „Spiel fortsetzen“ (@SL-074, @SL-075): nur während der Endstand steht (nicht nach „Weiter“), mit Steuer, wenn die Engine es zulässt
   const fortsetzen = useFortsetzen({ matchId: match?.id ?? '', engineView, kannSteuern: !readOnly, endstandSteht: props.endstandSteht ?? false, folgespielAmFeld: props.folgespielAmFeld ?? false, reopen: cockpitClock.fortsetzen, melde, meldung: t('meldung.fortgesetztNachAbpfiff') });
+  // @SL-075 Schlusssatz, @FU-133: das späte „Wieder öffnen“ der Turnierleitung, ohne Frist, mit Grund (Regel D)
+  const wiederOeffnen = useWiederOeffnen({
+    matchId: match?.id ?? '', engineView, kannSteuern: !readOnly, istLeitung: props.istLeitung ?? false, endstandSteht: props.endstandSteht ?? false,
+    folgespielAmFeld: props.folgespielAmFeld ?? false, reopen: cockpitClock.fortsetzen, melde, meldung: t('meldung.wiederGeoeffnet'),
+  });
   const clock = useClockControls({
     match, abschnittspause: cockpitClock.abschnittspause,
     // Der Tipp auf Anpfiff/Pause/Weiter gibt den Ton frei (Browser-Geste); ein schwebender Hinweis entfällt.
@@ -215,6 +221,8 @@ export function useCockpitCommands({ props, settings, tonAn, vibrationAn, sound,
     finishDeclined: () => setFinishFrage(null),
     closeFortsetzen: fortsetzen.schliesse,
     confirmFortsetzen: fortsetzen.bestaetige,
+    closeWiederOeffnen: wiederOeffnen.schliesse,
+    confirmWiederOeffnen: wiederOeffnen.bestaetige,
     closeSettings: () => setShowSettings(false),
     changeSettings: (newSettings) => { if (onUpdateSettings) { onUpdateSettings(newSettings); } },
     testSound: () => { void sound.play(); },
@@ -234,6 +242,7 @@ export function useCockpitCommands({ props, settings, tonAn, vibrationAn, sound,
       offen: flows.offen,
       showTimeAdjust, showEventLog, showSettings, showMore, zeit: zeitGrenzen, finishFrage,
       fortsetzen: fortsetzen.offen ? fortsetzen.grenzen : null,
+      wiederOeffnen: wiederOeffnen.offen ? wiederOeffnen.grenzen : null,
       // Task R2 Fixrunde 2 (H1): unter readOnly gar nicht, und nur mit beiden Strafstoß-Handlern.
       showTiebreakerBanner: !props.onChooseTiebreak,
       showPenaltyShootout: tiebreak.showPenaltyDialog && !readOnly && !!props.onRecordPenaltyResult && !!props.onAbortPenaltyShootout,
@@ -248,6 +257,7 @@ export function useCockpitCommands({ props, settings, tonAn, vibrationAn, sound,
       onSwitchSides: switchSides,
       onFinish: frageNachAbpfiff,
       onFortsetzen: fortsetzen.moeglich ? fortsetzen.oeffne : undefined,
+      onWiederOeffnen: wiederOeffnen.moeglich ? wiederOeffnen.oeffne : undefined,
       onSettings: () => setShowSettings(true),
       onEventLog: () => setShowEventLog(true),
       onMore: () => setShowMore(true),
