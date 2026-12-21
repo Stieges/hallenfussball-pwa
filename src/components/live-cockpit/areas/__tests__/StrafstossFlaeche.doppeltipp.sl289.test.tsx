@@ -64,6 +64,9 @@ describe('@SL-289 Doppeltipp im Strafstoßschießen', () => {
     await tippe('penalty-shot-missed', 150);
     expect(onShot).toHaveBeenCalledTimes(1);
     expect(onShot).toHaveBeenCalledWith('home', true);
+    expect(within(dialog()).getByTestId('penalty-score-home')).toHaveTextContent('1');
+    expect(within(dialog()).getByTestId('penalty-score-away')).toHaveTextContent('0');
+    expect(within(dialog()).getByTestId('penalty-prompt')).toHaveTextContent('SC Ost');
   });
 
   it('Gegenbeispiel: ein Tipp nach mehr als einer Sekunde zählt als neuer Schuss (SC Ost)', async () => {
