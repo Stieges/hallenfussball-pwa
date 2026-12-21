@@ -39,6 +39,8 @@ export interface ReasonPromptData {
 
 /** Eine Zeile des Warnblocks: „Finale (Spiel 14): SG Mitte käme statt FC Nord“, mit Stand des Folgespiels. */
 export interface FolgenZeile {
+  /** eindeutige Kennung (Folgespiel und Seite) */
+  key: string;
   label: string;
   neu: string;
   bisher: string;
@@ -81,7 +83,8 @@ function standOf(state: MatchState, entry: ValidMatchEntry): KoStand {
 function folgenZeilen(input: CorrectionInput): FolgenZeile[] {
   const { tournament, entry, state, entered, t } = input;
   const neu: KoStand = { a: entered.home, b: entered.away };
-  const teamName = (id: string): string => tournament.teams.find((team) => team.id === id)?.name ?? '';
+  // geschützte Leerzeichen: ein Teamname bricht nicht zwischen „FC“ und „Nord“ um
+  const teamName = (id: string): string => (tournament.teams.find((team) => team.id === id)?.name ?? '').replace(/ /g, '\u00A0');
   const label = (art: Match['finalType'] | null | undefined, number: number | null): string => {
     const base = t(`finals.labels.${art !== null && art !== undefined && KNOWN_ART.includes(art) ? art : 'finalMatch'}`);
     return number === null ? base : t('schedule.resultEntry.folgenSpiel', { spiel: base, number });
@@ -89,7 +92,7 @@ function folgenZeilen(input: CorrectionInput): FolgenZeile[] {
   return koFolgenVorschau(tournament, entry.externalId, standOf(state, entry), neu).flatMap((folge) => (
     folge.status === 'scheduled'
       ? []
-      : [{ label: label(folge.art, folge.matchNumber), neu: teamName(folge.neuTeamId), bisher: teamName(folge.bisherTeamId), status: folge.status }]
+      : [{ key: `${folge.folgespielId}-${folge.seite}`, label: label(folge.art, folge.matchNumber), neu: teamName(folge.neuTeamId), bisher: teamName(folge.bisherTeamId), status: folge.status }]
   ));
 }
 
@@ -118,7 +121,14 @@ export async function correctFromSchedule(input: CorrectionInput): Promise<{ eve
     return null;
   }
   if (input.knockout && entered.home === entered.away) {
-    input.warn(t('schedule.resultEntry.koDrawBlocked')); // @EK-018 (Zwischenschutz T3a): ein K.-o.-Spiel braucht einen Sieger
+    // @EK-018 (Zwischenschutz T3a): ein K.-o.-Spiel braucht einen Sieger. Im Dialog (Cockpit, „Ergebnis korrigieren“) bleibt er offen und zeigt
+    // den Hinweis wie bei „Stand veraltet“ -- die Eingabe geht nicht verloren; ohne Dialog (Eingabefeld im Spielplan) ein Hinweis am Rand.
+    const message = t('schedule.resultEntry.koDrawBlocked');
+    if (onStale) {
+      onStale({ message, now: { a: currentA, b: currentB } });
+    } else {
+      input.warn(message);
+    }
     return null;
   }
   const folgen = folgenZeilen(input);

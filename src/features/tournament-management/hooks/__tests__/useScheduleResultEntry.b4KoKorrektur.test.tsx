@@ -134,6 +134,33 @@ describe('B4 Korrektur eines beendeten K.-o.-Spiels', () => {
     expect(String(showWarning.mock.calls.at(-1)?.[0])).toMatch(/K\.-o\.-Spiel braucht einen Sieger/);
   });
 
+  it('@EK-018 [App] Zwischenschutz im Dialog (Cockpit, „Ergebnis korrigieren“): der Hinweis kommt über onStale, der Dialog bleibt offen (Stand unverändert 2:1), kein Toast, nichts gesendet', async () => {
+    const tournament = cup();
+    const { hook, answer, showWarning } = await mitZweiEinsBeendet(h, tournament);
+    const onStale = vi.fn();
+    let done: Promise<boolean> = Promise.resolve(true);
+    act(() => { done = hook.result.current.enterScore(HF1, 2, 2, { a: 2, b: 1 }, onStale); });
+    await act(async () => { await settle(); });
+    expect(await done).toBe(false);
+    await answer(null);
+    expect(onStale).toHaveBeenCalledWith({ message: expect.stringMatching(/K\.-o\.-Spiel braucht einen Sieger/), now: { a: 2, b: 1 } });
+    expect(showWarning).not.toHaveBeenCalled();
+    expect(sentTypes(h)).toEqual([]);
+  });
+
+  // @EK-015 / @TM-070: nicht angepfiffene Folgespiele nennt der Dialog nicht (die Marke „neu besetzt“ folgt nach dem Speichern)
+  it('@EK-015 @TM-070 [App] Der Sieger kippt (2:1 → 2:3), Finale und Spiel um Platz 3 sind nicht angepfiffen: der Dialog nennt keine Folgen', async () => {
+    const tournament = cup('scheduled');
+    const { hook, enter, answer } = await mitZweiEinsBeendet(h, tournament);
+    const done = enter(HF1, 2, 3);
+    await act(async () => { await settle(); });
+    expect(hook.result.current.prompt?.kind).toBe('reason');
+    expect(hook.result.current.prompt).not.toHaveProperty('folgen');
+    await answer('input_error');
+    await done;
+    expect(sentTypes(h)).toEqual([['CORRECTION']]);
+  });
+
   it('@EK-018 [App] Zwischenschutz: die Sperre gilt nur im K.-o. -- ein Gruppenspiel 2:1 → 2:2 fragt weiter den Grund und wird korrigiert', async () => {
     const view = setup(h, gruppeAAbgeschlossen('scheduled'));
     const eintrag = view.enter(SPIEL_7, 2, 1);

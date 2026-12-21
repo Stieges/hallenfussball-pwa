@@ -158,7 +158,11 @@
       "reasonTitle": "Ergebnis von Spiel {{number}} ändern",
       "beforeAfter": "bisher {{before}} – neu {{after}}",
       "folgenSpiel": "{{spiel}} (Spiel {{number}})",
-      "folgenTitle": "Folgespiele sind schon angepfiffen",
+      "folgenTitle": {
+        "running": "Folgespiele laufen schon",
+        "finished": "Folgespiele sind schon gespielt",
+        "mixed": "Folgespiele sind betroffen"
+      },
       "folgenZeile": "{{spiel}}: {{neu}} käme statt {{bisher}} ({{status}})",
       "folgenStatus": {
         "running": "läuft",
@@ -167,7 +171,7 @@
       "folgenRunning": "Spiele, die bereits laufen, werden nicht automatisch geändert.",
       "folgenFinished": "Spiele, die gespielt sind, werden nicht automatisch geändert.",
       "folgenSaveAnyway": "Speichern ist trotzdem möglich.",
-      "koDrawBlocked": "Ein K.-o.-Spiel braucht einen Sieger. Ein Unentschieden mit dem Ergebnis des $t(sport:events.penaltyShootout) lässt sich in der Korrektur nach dem nächsten Update eintragen.",
+      "koDrawBlocked": "Ein K.-o.-Spiel braucht einen Sieger. Ein Unentschieden mit Entscheidung im $t(sport:events.penaltyShootout) lässt sich erst nach dem nächsten Update korrigieren.",
       "reasonLabel": "Grund",
       "reasonPlaceholder": "Grund wählen",
       "reasonRequired": "Bitte einen Grund aus der Auswahl wählen",

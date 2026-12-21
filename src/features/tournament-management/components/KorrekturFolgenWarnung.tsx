@@ -14,7 +14,7 @@ const blockStyle: CSSProperties = {
   background: cssVars.colors.warningLight, border: `${cssVars.borderWidth.thin} solid ${cssVars.colors.warningBorder}`, borderRadius: cssVars.borderRadius.md,
 };
 const headStyle: CSSProperties = { display: 'flex', alignItems: 'center', gap: cssVars.spacing.sm, color: cssVars.colors.textPrimary, fontSize: cssVars.fontSizes.md, fontWeight: cssVars.fontWeights.bold };
-const listStyle: CSSProperties = { margin: 0, paddingLeft: cssVars.spacing.lg, color: cssVars.colors.textPrimary, fontSize: cssVars.fontSizes.md };
+const listStyle: CSSProperties = { margin: 0, overflowWrap: 'anywhere', paddingLeft: cssVars.spacing.lg, color: cssVars.colors.textPrimary, fontSize: cssVars.fontSizes.md };
 const noteStyle: CSSProperties = { margin: 0, color: cssVars.colors.textSecondary, fontSize: cssVars.fontSizes.md };
 
 export function KorrekturFolgenWarnung({ folgen }: { folgen: FolgenZeile[] }) {
@@ -25,11 +25,11 @@ export function KorrekturFolgenWarnung({ folgen }: { folgen: FolgenZeile[] }) {
     <div role="alert" style={blockStyle} data-testid="result-entry-folgen">
       <div style={headStyle}>
         <Icons.AlertTriangle size={iconSizeValues.md} aria-hidden="true" />
-        <span>{t('schedule.resultEntry.folgenTitle')}</span>
+        <span>{t(`schedule.resultEntry.folgenTitle.${laufen && gespielt ? 'mixed' : laufen ? 'running' : 'finished'}`)}</span>
       </div>
       <ul style={listStyle}>
         {folgen.map((folge) => (
-          <li key={folge.label} data-testid="result-entry-folgen-zeile">
+          <li key={folge.key} data-testid="result-entry-folgen-zeile">
             {t('schedule.resultEntry.folgenZeile', { spiel: folge.label, neu: folge.neu, bisher: folge.bisher, status: t(`schedule.resultEntry.folgenStatus.${folge.status}`) })}
           </li>
         ))}

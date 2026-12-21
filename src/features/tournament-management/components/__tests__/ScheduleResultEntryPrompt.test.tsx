@@ -87,9 +87,9 @@ describe('ScheduleResultEntryPrompt', () => {
   });
 
   describe('@EK-015 Warnblock für angepfiffene oder gespielte Folgespiele', () => {
-    const folgen = [
-      { label: 'Finale (Spiel 14)', neu: 'SG Mitte', bisher: 'FC Nord', status: 'running' as const },
-      { label: 'Spiel um Platz 3 (Spiel 13)', neu: 'FC Nord', bisher: 'SG Mitte', status: 'running' as const },
+    const folgen: { key: string; label: string; neu: string; bisher: string; status: 'running' | 'finished' }[] = [
+      { key: 'a-A', label: 'Finale (Spiel 14)', neu: 'SG Mitte', bisher: 'FC Nord', status: 'running' as const },
+      { key: 'b-A', label: 'Spiel um Platz 3 (Spiel 13)', neu: 'FC Nord', bisher: 'SG Mitte', status: 'running' as const },
     ];
 
     it('nennt je Folgespiel Team neu und bisher, dass laufende Spiele nicht automatisch geändert werden, und dass Speichern trotzdem möglich ist', () => {
@@ -108,6 +108,18 @@ describe('ScheduleResultEntryPrompt', () => {
       fireEvent.change(view.getByTestId('result-entry-reason'), { target: { value: 'input_error' } });
       fireEvent.click(view.getByTestId('result-entry-save'));
       expect(answer).toHaveBeenCalledWith('input_error');
+    });
+
+    it('der Titel nennt die Lage: laufen / gespielt / gemischt neutral', () => {
+      const titel = (liste: typeof folgen) => {
+        const view = render(<ScheduleResultEntryPrompt prompt={{ ...reasonPrompt, folgen: liste }} answerPrompt={vi.fn()} />);
+        const text = view.getByTestId('result-entry-folgen').textContent ?? '';
+        view.unmount();
+        return text;
+      };
+      expect(titel(folgen)).toContain('Folgespiele laufen schon');
+      expect(titel(folgen.map((f) => ({ ...f, status: 'finished' as const })))).toContain('Folgespiele sind schon gespielt');
+      expect(titel([folgen[0], { ...folgen[1], status: 'finished' as const }])).toContain('Folgespiele sind betroffen');
     });
 
     it('@EK-017 Gegenbeispiel: ohne Folgen kein Warnblock', () => {
