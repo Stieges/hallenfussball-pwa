@@ -14,7 +14,7 @@ import { looseVs } from '../../../../../test/matchSlotFixtures';
 
 const mockLoadEngineEventsForExport = vi.hoisted(() => vi.fn());
 vi.mock('../../../../../features/match-engine/loadEngineEventsForExport', () => ({ loadEngineEventsForExport: mockLoadEngineEventsForExport }));
-vi.mock('../../../../../lib/pdfStatisticsExporter', () => ({ exportStatisticsToPDF: vi.fn() }));
+vi.mock('../../../../../lib/pdf/statisticsPdf', () => ({ exportStatisticsToPDF: vi.fn() }));
 const mockContext: { current: unknown } = vi.hoisted(() => ({ current: {} }));
 vi.mock('../../../../../features/match-engine/useMatchEngineContext', () => ({ useMatchEngineContextOptional: () => mockContext.current }));
 vi.mock('../../../../../lib/sentry', () => ({ captureFeatureError: vi.fn() }));
