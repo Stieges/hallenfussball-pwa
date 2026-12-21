@@ -35,11 +35,11 @@ function spiel(id: string, nr: number, label: string): ScheduledMatch {
   };
 }
 
-function zeige(daten: Array<Pick<Match, 'id' | 'reassignedAt' | 'matchStatus'>> | null, finaleStatus: 'scheduled' | 'running' = 'scheduled') {
+function zeige(daten: Array<Pick<Match, 'id' | 'reassignedAt' | 'matchStatus'>> | null, finaleStatus: 'scheduled' | 'running' = 'scheduled', bearbeiten = false) {
   const finale = spiel(FINALE, 13, 'Finale');
   const dritter = spiel(SPIEL3, 12, 'Spiel um Platz 3');
   const view = viewOf([matchOf(finale, finaleStatus === 'running' ? { matchStatus: 'running', scoreA: 0, scoreB: 0 } : {}), matchOf(dritter)], teams);
-  const schedule = <FinalStageSchedule matches={[finale, dritter]} tournament={{ teams, view }} editable onScoreChange={() => true} />;
+  const schedule = <FinalStageSchedule matches={[finale, dritter]} tournament={{ teams, view }} editable editingSchedule={bearbeiten} onScoreChange={() => true} />;
   return render(daten === null ? schedule : <NeuBesetztProvider matches={daten}>{schedule}</NeuBesetztProvider>);
 }
 
@@ -54,6 +54,12 @@ describe('@TM-165 Marke „neu besetzt“ im Spielplan der Leitung', () => {
     expect(marke(karten(container))).toHaveTextContent('neu besetzt');
     expect(marke(tabelle(container), SPIEL3)).toBeNull();
     expect(marke(karten(container), SPIEL3)).toBeNull();
+  });
+
+  it('@TM-165: auch im Bearbeiten-Modus des Spielplans (sortierbare Zeilen, Karten) bleibt die Marke stehen', () => {
+    const { container } = zeige([{ id: FINALE, reassignedAt: GESETZT, matchStatus: 'scheduled' }], 'scheduled', true);
+    expect(marke(tabelle(container))).toHaveTextContent('neu besetzt');
+    expect(marke(karten(container))).toHaveTextContent('neu besetzt');
   });
 
   it('@TM-165: wird das Finale angepfiffen, zeigt kein Bereich mehr „neu besetzt“', () => {

@@ -10,6 +10,7 @@ import type { Match } from '../../types/tournament';
 
 export function istNeuBesetztMarkiert(match: Pick<Match, 'reassignedAt' | 'matchStatus'>): boolean {
   if (match.reassignedAt === undefined) { return false; }
+  // Ohne Status (Altbestand, lokale Daten vor dem ersten Abgleich) gilt das Spiel als nicht angepfiffen
   // Angepfiffen ist ein Spiel ab „läuft“; „geplant“ und „wartet auf das Vorspiel“ sind noch vor dem Anpfiff
   return match.matchStatus === undefined || match.matchStatus === 'scheduled' || match.matchStatus === 'waiting';
 }

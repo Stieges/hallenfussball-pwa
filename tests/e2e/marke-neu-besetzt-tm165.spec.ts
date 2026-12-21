@@ -9,43 +9,17 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect } from './helpers/test-fixtures';
-import { buildVisualTournament } from './visual/helpers';
+import { CODE, FINALE, HF1, HF2, ID, PLATZ3, neuBesetztTurnier } from './helpers/neuBesetztTurnier';
 
-const ID = 'tm165-neu-besetzt';
-const CODE = 'NEU165';
-const T = (n: number): string => `00000000-0000-4000-8000-0000000000a${String(n)}`;
-const HF1 = '00000000-0000-4000-8000-000000165001';
-const HF2 = '00000000-0000-4000-8000-000000165002';
-const FINALE = '00000000-0000-4000-8000-000000165003';
-const ZEIT = '2026-03-14T09:00:00.000Z';
-const GESETZT = '2026-03-14T09:50:00.000Z';
+/** Die Geräteuhr steht vor dem Anstoß des Finales (10:20 Ortszeit): nie „überfällig“ im Bild. */
+const JETZT = new Date('2026-03-14T09:15:00.000Z');
+const turnier = (): Record<string, unknown> => neuBesetztTurnier();
 
-const team = (n: number) => ({ kind: 'team', teamId: T(n) });
-const halbfinale = (id: string, nr: number, a: number, b: number) => ({
-  id, round: nr, field: 1, isFinal: true, phase: 'semifinal', label: `${String(nr - 9)}. Halbfinale`, matchNumber: nr,
-  slotA: team(a), slotB: team(b), scheduledTime: ZEIT, time: '10:00',
-  matchStatus: 'finished', status: 'FINISHED', scoreA: 2, scoreB: 1, finishedAt: ZEIT,
-});
-
-/** Das Finale wurde nach einer Korrektur von Halbfinale 1 neu besetzt (Server: reassigned_at) und ist noch nicht angepfiffen. */
-function turnier(): Record<string, unknown> {
-  const finale = {
-    id: FINALE, round: 12, field: 1, isFinal: true, phase: 'final', label: 'Finale', matchNumber: 12, scheduledTime: ZEIT, time: '11:00',
-    matchStatus: 'scheduled', status: 'SCHEDULED', slotA: team(2), slotB: team(3), reassignedAt: GESETZT,
-  };
-  return buildVisualTournament({
-    id: ID, title: 'Hallencup Nord',
-    extra: {
-      groupSystem: 'groupsAndFinals', numberOfTeams: 4, finals: { enabled: true }, isPublic: true, shareCode: CODE,
-      matches: [halbfinale(HF1, 10, 1, 2), halbfinale(HF2, 11, 3, 4), finale],
-    },
-  });
-}
-
-const GERAETE = [{ name: 'laptop', width: 1440, height: 900 }, { name: 'handy', width: 390, height: 844 }] as const;
+const GERAETE = [{ name: 'laptop', width: 1440, height: 900 }, { name: 'tablet', width: 768, height: 1024 }, { name: 'handy', width: 390, height: 844 }] as const;
 
 async function oeffne(page: Page, seed: (d: Record<string, unknown>) => Promise<void>, ziel: string, breite: number, hoehe: number, thema: 'light' | 'dark' = 'light'): Promise<void> {
   await page.setViewportSize({ width: breite, height: hoehe });
+  await page.clock.setFixedTime(JETZT);
   await page.emulateMedia({ colorScheme: thema });
   await page.addInitScript(() => localStorage.setItem('hallenfussball-settings', JSON.stringify({ language: 'de' })));
   await seed({ tournaments: [turnier()] });
@@ -55,7 +29,7 @@ async function oeffne(page: Page, seed: (d: Record<string, unknown>) => Promise<
 async function bild(page: Page, outputDir: string, name: string): Promise<void> {
   const ordner = process.env.TM165_BILDER ?? outputDir;
   mkdirSync(ordner, { recursive: true });
-  await page.screenshot({ path: join(ordner, `${name}.png`), fullPage: true });
+  await page.screenshot({ path: join(ordner, `${name}.png`) }); // Fensterausschnitt (die feste Leiste liegt am unteren Rand, nicht mitten im Bild)
 }
 
 const markeAmFinale = (page: Page) => page.locator(`[data-testid="match-neu-besetzt-${FINALE}"]:visible`);
@@ -71,10 +45,14 @@ test.describe('@TM-165 Marke „neu besetzt“', () => {
         await oeffne(page, seedIndexedDB, `/#/tournament/${ID}/schedule`, g.width, g.height, thema);
         await expect(markeAmFinale(page).first()).toBeVisible({ timeout: 15000 });
         await expect(markeAmFinale(page).first()).toHaveText(/neu besetzt/);
+        await expect(page.locator(`[data-testid="match-neu-besetzt-${PLATZ3}"]:visible`).first()).toBeVisible();
+        await bild(page, testInfo.outputDir, `spielplan-oben-${g.name}-${thema}`); // Karte „Nächstes Spiel · Finale“ mit Marke
+        await expect(page.locator(`[data-testid="match-neu-besetzt-${FINALE}"]:visible`)).toHaveCount(2); // Karte oben und Finalrunde
         for (const hf of [HF1, HF2]) {
           await expect(page.locator(`[data-testid="match-neu-besetzt-${hf}"]`)).toHaveCount(0);
         }
-        await bild(page, testInfo.outputDir, `spielplan-${g.name}-${thema}`);
+        await markeAmFinale(page).last().scrollIntoViewIfNeeded();
+        await bild(page, testInfo.outputDir, `spielplan-finalrunde-${g.name}-${thema}`);
       });
     }
 
@@ -83,6 +61,10 @@ test.describe('@TM-165 Marke „neu besetzt“', () => {
       await expect(page.getByTestId('match-start-button')).toBeEnabled({ timeout: 20000 });
       await expect(page.getByTestId('cockpit-neu-besetzt')).toBeVisible();
       await expect(page.getByTestId('cockpit-neu-besetzt')).toHaveText(/neu besetzt/);
+      if (await page.getByTestId('cockpit-naechstes').isVisible()) {
+        await expect(page.getByTestId('cockpit-naechstes-neu-besetzt')).toBeVisible(); // Zeile „Nächstes“: Spiel um Platz 3
+        await page.getByTestId('cockpit-naechstes').screenshot({ path: join(process.env.TM165_BILDER ?? testInfo.outputDir, `cockpit-naechstes-${g.name}.png`) });
+      }
       await bild(page, testInfo.outputDir, `cockpit-vor-anpfiff-${g.name}`);
       await page.getByTestId('match-start-button').click();
       await expect(page.getByTestId('match-start-button')).toHaveCount(0);

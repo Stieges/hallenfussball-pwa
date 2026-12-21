@@ -735,9 +735,6 @@
     "anstoss": "Anstoß {{zeit}}",
     "leibchen": "Leibchen nötig, die Farben sind zu ähnlich"
   },
-  "neuBesetzt": {
-    "marke": "neu besetzt"
-  },
   "steuer": {
     "schonFortgesetzt": "Spiel {{number}} ist schon fortgesetzt und läuft wieder. Die Spielleitung wird nicht übernommen.",
     "titel": "Spielleitung übernehmen?",

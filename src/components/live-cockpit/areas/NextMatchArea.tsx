@@ -32,6 +32,7 @@ export interface NextMatchAreaProps {
 
 export function NextMatchArea({ naechstes, phase, restSpielMs, layout = 'breit', aufTafel = false }: NextMatchAreaProps): ReactElement | null {
   const { t } = useTranslation('cockpit');
+  const { t: tt } = useTranslation('tournament'); // das Wort der Marke steht nur einmal (tournament:matchCard.neuBesetzt)
   const reduziert = usePrefersReducedMotion();
   const aktiv = naechstes !== null && vorwarnungAktiv(phase, restSpielMs);
   // Je Spiel einmal: gemerkt wird das erste Aktivwerden (`geblinktFuer`), `blinktNoch` endet mit der Animation (`onBlinkEnde`). Wird die Uhr danach
@@ -58,7 +59,7 @@ export function NextMatchArea({ naechstes, phase, restSpielMs, layout = 'breit',
       modus={aktiv ? 'vorwarnung' : 'normal'}
       blinken={aktiv && !reduziert && blinktNoch && geblinktFuer === id}
       onBlinkEnde={() => setBlinktNoch(false)}
-      neuBesetzt={neuBesetzt ? t('neuBesetzt.marke') : undefined}
+      neuBesetzt={neuBesetzt ? tt('matchCard.neuBesetzt') : undefined}
       verborgen={verborgen}
       aufTafel={aufTafel}
       breit={layout === 'breit'}

@@ -735,9 +735,6 @@
     "anstoss": "Kick-off {{zeit}}",
     "leibchen": "Bibs needed, the colours are too similar"
   },
-  "neuBesetzt": {
-    "marke": "reassigned"
-  },
   "steuer": {
     "schonFortgesetzt": "Match {{number}} has already been continued and is running again. Control is not taken over.",
     "titel": "Take over the match?",

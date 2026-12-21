@@ -25,6 +25,7 @@ import { cardStatusOf } from '../../../components/schedule/matchResult';
 import { matchActionsFor, type MatchActionRights } from '../../../components/schedule/actionMenu/matchActions';
 import { useElapsedSeconds } from '../../../components/schedule/useTickingNow';
 import { useSpectatorClocks } from '../../../components/schedule/useSpectatorClocks';
+import { MatchNeuBesetztSlot } from '../../../components/schedule/MatchNeuBesetztSlot';
 import { JumpToLiveButton } from './JumpToLiveButton';
 
 export interface ScheduleCurrentBlockProps {
@@ -104,6 +105,7 @@ export function ScheduleCurrentBlock({
           {live && <span style={dotStyle} aria-hidden="true" />}
           {t(live ? 'scheduleCurrent.live' : 'scheduleCurrent.next', { name: nameOf(mv), field: mv.field })}
         </span>
+        {!live && <MatchNeuBesetztSlot matchId={mv.id} inline />}
         {stateWord !== null && <MatchStatusBadge model={stateWord} size="card" testId={`schedule-current-badge-${mv.id}`} />}
       </span>
     );

@@ -51,11 +51,12 @@ function AusgangsHinweis(props: AusgangsHinweisProps): ReactElement {
 
 export function CockpitKopfStreifen({ tournamentId, matchId, feldId, zustand, verdeckt, readOnly, fremdGesteuert, outboxStatus, onOutboxReload, nurZusehen }: CockpitKopfStreifenProps): ReactElement {
   const { t } = useTranslation('cockpit');
+  const { t: tt } = useTranslation('tournament'); // das Wort der Marke steht nur einmal (tournament:matchCard.neuBesetzt)
   // @TM-070/@TM-165: das geöffnete Spiel wurde neu besetzt und ist noch nicht angepfiffen (nur Leitung und Helfer; die Zeile hinter dem Anpfiff entfällt auch ohne neuen Stand vom Server)
   const neuBesetzt = useNeuBesetzt(matchId) && zustand === 'vorAnpfiff';
   return (
     <>
-      {neuBesetzt && <NeuBesetztMarke testId="cockpit-neu-besetzt">{t('neuBesetzt.marke')}</NeuBesetztMarke>}
+      {neuBesetzt && <NeuBesetztMarke testId="cockpit-neu-besetzt">{tt('matchCard.neuBesetzt')}</NeuBesetztMarke>}
       {/* @FU-109: Statuszeile im normalen Fluss unter der Anzeigetafel (Review Version-Fix R1) */}
       <AwaitingServerCopyLine tournamentId={tournamentId} />
       {/* H4-12: ruhige Hinweise zum Hallen-Lautsprecher (@HT-034, @HT-036, @HT-040, @HT-050); erscheinen nur mit eingerichtetem Lautsprecher am Feld */}

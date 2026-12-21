@@ -16,6 +16,7 @@ import { generateFullSchedule } from '../../../../core/generators';
 import type { Tournament } from '../../../../types/tournament';
 import { fPAUSE, fZEIT, GAME } from '../../../../core/view/__fixtures__/hallencupNord';
 import { ScheduleCurrentBlock } from '../ScheduleCurrentBlock';
+import { NeuBesetztProvider } from '../../../../hooks/NeuBesetztProvider';
 
 await initRealDeI18n();
 
@@ -191,5 +192,37 @@ describe('@ZP-109 Karte oben im Spielplan der Turnierleitung', () => {
     const alle = { ...tournament, matches: tournament.matches.map((m) => ({ ...m, matchStatus: 'finished' as const, scoreA: 2, scoreB: 1 })) };
     zeige(alle);
     expect(screen.queryByTestId('schedule-current')).toBeNull();
+  });
+});
+
+describe('@TM-165 Marke „neu besetzt“ in der Karte „Nächstes Spiel“ (die auffälligste Stelle für das Finale)', () => {
+  const zeigeMitAnbieter = async (markiert: boolean) => {
+    const { tournament } = await fZEIT();
+    const id = idOf(tournament, GAME[9]);
+    const schedule = generateFullSchedule(tournament);
+    const view = buildTournamentView(tournament, { audience: 'organizer', medium: 'app', locale: 'de' });
+    const matches = [{ id, matchStatus: 'scheduled' as const, ...(markiert ? { reassignedAt: '2026-11-14T14:19:00.000Z' } : {}) }];
+    render(
+      <NeuBesetztProvider matches={matches}>
+        <ScheduleCurrentBlock view={view} schedule={schedule} tournament={tournament} currentMatches={tournament.matches} elapsedSeconds={() => undefined} locale="de" rights={LEITUNG} onNavigateToCockpit={vi.fn()} />
+      </NeuBesetztProvider>,
+    );
+    return id;
+  };
+
+  it('das nächste Spiel wurde neu besetzt und ist nicht angepfiffen → die Karte trägt „neu besetzt“', async () => {
+    const id = await zeigeMitAnbieter(true);
+    expect(screen.getByTestId(`match-neu-besetzt-${id}`)).toHaveTextContent('neu besetzt');
+  });
+
+  it('@EK-017 Gegenbeispiel: ohne reassigned_at keine Marke in der Karte; ohne Anbieter nie', async () => {
+    const id = await zeigeMitAnbieter(false);
+    expect(screen.queryByTestId(`match-neu-besetzt-${id}`)).toBeNull();
+  });
+
+  it('ohne Anbieter (nicht die Leitung) keine Marke', async () => {
+    const { tournament } = await fZEIT();
+    zeige(tournament);
+    expect(screen.queryByText('neu besetzt')).toBeNull();
   });
 });
