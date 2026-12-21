@@ -11,27 +11,30 @@ import { handzettelPdf } from './handzettelPdf';
 type Call = { name: string; arg?: string };
 const calls: Call[] = [];
 
+/** Beobachtet `text` und `addPage` der Zeichenschicht; gilt für beide Adapter (@DR-064), welcher läuft, wählt `PDF_SURFACE`. */
+function spied<S extends object>(surface: S): S {
+  return new Proxy(surface, {
+    get(target, key, receiver) {
+      const value: unknown = Reflect.get(target, key, receiver);
+      if (typeof value !== 'function' || (key !== 'text' && key !== 'addPage')) {
+        return value;
+      }
+      return (...callArgs: unknown[]): unknown => {
+        const first = callArgs[0];
+        calls.push({ name: String(key), arg: typeof first === 'string' ? first : Array.isArray(first) ? first.join(' ') : String(first) });
+        return (value as (...a: unknown[]) => unknown).apply(target, callArgs);
+      };
+    },
+  });
+}
+
 vi.mock('../surface/jspdfSurface', async importOriginal => {
   const original = await importOriginal<typeof import('../surface/jspdfSurface')>();
-  return {
-    ...original,
-    createJspdfSurface: async (...args: Parameters<typeof original.createJspdfSurface>) => {
-      const surface = await original.createJspdfSurface(...args);
-      return new Proxy(surface, {
-        get(target, key, receiver) {
-          const value: unknown = Reflect.get(target, key, receiver);
-          if (typeof value !== 'function' || (key !== 'text' && key !== 'addPage')) {
-            return value;
-          }
-          return (...callArgs: unknown[]): unknown => {
-            const first = callArgs[0];
-            calls.push({ name: String(key), arg: typeof first === 'string' ? first : Array.isArray(first) ? first.join(' ') : String(first) });
-            return (value as (...a: unknown[]) => unknown).apply(target, callArgs);
-          };
-        },
-      });
-    },
-  };
+  return { ...original, createJspdfSurface: async (...args: Parameters<typeof original.createJspdfSurface>) => spied(await original.createJspdfSurface(...args)) };
+});
+vi.mock('../surface/pdfkitSurface', async importOriginal => {
+  const original = await importOriginal<typeof import('../surface/pdfkitSurface')>();
+  return { ...original, createPdfkitSurface: async (...args: Parameters<typeof original.createPdfkitSurface>) => spied(await original.createPdfkitSurface(...args)) };
 });
 
 const SEITE = /^Seite \d+ von \d+$/;

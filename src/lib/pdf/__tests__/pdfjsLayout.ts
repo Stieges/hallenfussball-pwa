@@ -231,3 +231,26 @@ export function colorsUsed(page: LayoutPage): string[] {
   page.lines.forEach(l => set.add(l.color.toLowerCase()));
   return [...set].sort();
 }
+
+/** Höchstabstand in mm zwischen Ende und Anfang zweier Stücke, die zusammengehören; Stücke, die sich berühren, liegen darunter. */
+const ABUT = 0.3;
+
+/**
+ * Setzt Textstücke zusammen, die auf einer Grundlinie ohne Lücke aneinanderstoßen (gleiche Größe, Abstand höchstens `ABUT`).
+ * Beide Bibliotheken schreiben dieselbe Zeile unterschiedlich in Stücke (jsPDF in einem, PDFKit je Schriftschnitt und Wort);
+ * Tests, die eine Zeile als Ganzes prüfen, lesen sie über diese Funktion und hängen so nicht an der Zerlegung (@DR-064).
+ * Das Stück trägt Ort, Größe und Schrift seines ersten Teils; `bold` gilt, wenn irgendein Teil fett ist.
+ */
+export function joinedTexts(texts: readonly LayoutText[]): LayoutText[] {
+  const sorted = [...texts].sort((a, b) => Math.round(a.y * 10) - Math.round(b.y * 10) || a.x - b.x);
+  const out: LayoutText[] = [];
+  for (const piece of sorted) {
+    const last = out[out.length - 1];
+    if (last !== undefined && Math.abs(last.y - piece.y) < 0.05 && Math.abs(last.size - piece.size) < 0.05 && Math.abs(piece.x - (last.x + last.w)) <= ABUT) {
+      out[out.length - 1] = { ...last, str: last.str + piece.str, w: piece.x + piece.w - last.x, bold: last.bold || piece.bold };
+    } else {
+      out.push(piece);
+    }
+  }
+  return out;
+}

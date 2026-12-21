@@ -17,6 +17,7 @@
     "lint:fix": "eslint . --fix",
     "test": "vitest",
     "test:ui": "vitest --ui",
+    "test:pdf:pdfkit": "PDF_SURFACE=pdfkit vitest run src/lib/pdf src/components/dialogs src/test",
     "test:coverage": "vitest run --coverage",
     "test:scenarios": "node scripts/scenario-tests.mjs",
     "test:e2e": "playwright test --project=mobile-sm --project=mobile-md --project=mobile-lg --project=tablet-portrait --project=tablet-landscape --project=desktop --project=mobile-slow-3g --project=iPhone-16 --project=Pixel-9",

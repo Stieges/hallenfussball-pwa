@@ -12,7 +12,7 @@ import type { Team } from '../../../types/tournament';
 import { pageGeometry } from '../layout';
 import { buildSchedulePdf, type PDFExportOptions } from '../schedulePdf';
 import { HALLENCUP_ID, HALLENCUP_STANDINGS, finalsMatches, hallencupSchedule, hallencupTournament } from './pdfFixture';
-import { readLayout, readMetadata, type LayoutPage } from './pdfjsLayout';
+import { joinedTexts, readLayout, readMetadata, type LayoutPage } from './pdfjsLayout';
 import { linienIn, mitStand, SIZE_TOL, TOL, textsIn, senkrecht, zeileVon } from './pdfScoreSupport';
 import { translatorFor } from './pdfText';
 import { squash } from './pdfjsText';
@@ -111,7 +111,7 @@ describe('@DR-005 @BM-052 Pflichtfall: Tom um 15:07, Spiel 11 steht 2:1, Halbfin
 
   it('@DR-035 unter den Tabellen steht keine Erklärung der Spaltenköpfe und keine zweite Wertungszeile (die Wertung steht im Kopf von Seite 1)', async () => {
     const { pages } = await seiten('blank');
-    const text = pages.flatMap(p => p.texts.map(t => t.str.trim()));
+    const text = pages.flatMap(p => joinedTexts(p.texts).map(t => t.str.trim()));
 
     expect(text.some(t => t.startsWith('Wertung:'))).toBe(false);
     expect(squash(pages[0].texts.map(t => t.str).join(' '))).toContain(squash('Wertung: Punkte'));

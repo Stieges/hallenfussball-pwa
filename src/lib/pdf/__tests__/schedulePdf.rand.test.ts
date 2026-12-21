@@ -16,6 +16,7 @@ import { ASCENT_BOLD_EM, ASCENT_REGULAR_EM } from './pdfFontMetrics';
 import { hallencupSchedule } from './pdfFixture';
 import type { LayoutPage, LayoutText } from './pdfjsLayout';
 import { fettKennung } from './pdfScoreSupport';
+import { openSurface } from '../surface/open';
 
 const TOL = 0.05;
 const WEISS = '#ffffff';
@@ -50,15 +51,25 @@ function teamTexts(pages: LayoutPage[], namen: string[]): LayoutText[] {
     });
 }
 
+/** Welche Bibliothek gerade zeichnet, aus dem Erzeuger in der Datei (nicht aus der Umgebungsvariable: gilt auch, wenn der Standard wechselt). */
+async function istPdfkit(): Promise<boolean> {
+  const { surface } = await openSurface({ orientation: 'portrait', format: 'a4', fonts: undefined, tagged: false });
+  surface.text('x', 10, 10);
+  return new TextDecoder('latin1').decode(await surface.finish()).includes('PDFKit');
+}
+
 describe('C1-F fett über die Schriftkennung', () => {
-  it('die Spaltenköpfe tragen die fette Kennung, Teamnamen eine andere; LayoutText.bold bleibt für die eingebettete Schrift falsch', async () => {
+  it('die Spaltenköpfe tragen die fette Kennung, Teamnamen eine andere; LayoutText.bold folgt dem Schriftnamen der Bibliothek', async () => {
     const { pages } = await layoutOf({}, hallencupSchedule());
     const fett = fettKennung(pages);
     const texte = pages.flatMap(page => page.texts);
 
     expect(fett).toBeDefined();
     expect(texte.find(t => t.str === 'FC Nord')?.font).not.toBe(fett);
-    expect(texte.filter(t => t.font === fett).some(t => t.bold)).toBe(false);
+    // jsPDF nennt beide Schnitte gleich (bold bleibt falsch), PDFKit hängt „-Bold“ an den Namen der fetten Schrift (@DR-064, Fall B)
+    const pdfkit = await istPdfkit();
+    expect(texte.filter(t => t.font === fett).every(t => t.bold)).toBe(pdfkit);
+    expect(texte.filter(t => t.font === fett).some(t => t.bold)).toBe(pdfkit);
   });
 });
 
