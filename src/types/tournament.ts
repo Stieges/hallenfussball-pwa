@@ -316,6 +316,8 @@ export interface Match {
   finishedAt?: string;                 // ISO timestamp when match was finished
   /** Anpfiff laut Server (`matches.actual_start`, ISO): wann der Anpfiff bei der Datenbank ankam. Nur lesen; Regel D (@SL-263) vergleicht ihn mit dem Anpfiff anderer Spiele des Felds. Das Gerät sendet ihn nie. */
   actualStart?: string;
+  /** Marke „neu besetzt“ laut Server (`matches.reassigned_at`, ISO, @TM-070/@TM-071/@TM-165): wann eine Korrektur den Platz neu besetzt hat. Nur lesen, nur der Server schreibt sie (Trigger in 20261110_006); das Gerät sendet sie nie. Ob sie angezeigt wird, entscheidet allein `istNeuBesetztMarkiert` (`core/models/neuBesetzt.ts`). */
+  reassignedAt?: string;
   correctionHistory?: CorrectionEntry[]; // History of result corrections
 
   // Timer persistence for DEF-005 fix

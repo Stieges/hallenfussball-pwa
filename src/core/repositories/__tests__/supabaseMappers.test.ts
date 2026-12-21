@@ -409,6 +409,23 @@ describe('mapMatchToScheduleUpdate (A2: task-A2-brief.md)', () => {
     expect(JSON.stringify(update)).not.toContain('2026-01-15T14:30:00Z');
   });
 
+  it('[App] @TM-070/@TM-071 Z. 3: die Marke „neu besetzt“ des Servers (reassigned_at) kommt als reassignedAt ins Spiel, NULL bleibt leer (@EK-017)', () => {
+    expect(mapMatchFromSupabase(matchRow({ reassigned_at: '2026-01-15T14:30:00Z' }), '2026-01-15').reassignedAt).toBe('2026-01-15T14:30:00Z');
+    expect(mapMatchFromSupabase(matchRow({ reassigned_at: null }), '2026-01-15').reassignedAt).toBeUndefined();
+    expect(mapMatchFromSupabase(matchRow({}), '2026-01-15').reassignedAt).toBeUndefined();
+  });
+
+  it('[App] @TM-165: kein Weg zur Datenbank sendet reassignedAt (Insert, Zeitplan-Änderung, Update eines Spiels); nur der Server schreibt es', () => {
+    const spiel = { id: 'match-1', round: 1, field: 1, slotA: teamSlot(TEAM_1), slotB: teamSlot(TEAM_2), reassignedAt: '2026-01-15T14:30:00Z' };
+    const insert = mapMatchToSupabase(spiel, 'tournament-1') as unknown as Record<string, unknown>;
+    expect(insert).not.toHaveProperty('reassigned_at');
+    expect(JSON.stringify(insert)).not.toContain('2026-01-15T14:30:00Z');
+    expect(mapMatchToScheduleUpdate(insert as never)).not.toHaveProperty('reassigned_at');
+    const update = mapMatchUpdateToSupabase({ id: 'match-1', reassignedAt: '2026-01-15T14:30:00Z' }) as unknown as Record<string, unknown>;
+    expect(update).not.toHaveProperty('reassigned_at');
+    expect(JSON.stringify(update)).not.toContain('2026-01-15T14:30:00Z');
+  });
+
   it('NEVER includes any live/result column, even though the source row has them', () => {
     const row = mapMatchToSupabase(
       {

@@ -55,6 +55,22 @@ describe('parsePublicPayload: Zustand des Turniers (R3-6)', () => {
   });
 });
 
+describe('@TM-165 Zuschauer-Seite und Monitor lesen die Marke „neu besetzt“ nie', () => {
+  it('auch wenn eine Zeile reassigned_at trägt, hat das Spiel der Zuschauer-Ansicht kein reassignedAt', () => {
+    const reply = full(parsePublicPayload(voll([spiel7({ match_status: 'scheduled', reassigned_at: '2026-11-21T10:00:00Z' })])));
+    expect(reply.tournament.matches[0].reassignedAt).toBeUndefined();
+  });
+
+  it('auch im Delta (geänderte Spiele) bleibt reassignedAt leer', () => {
+    const delta = parsePublicPayload({
+      state: 'delta', version: 2, base_version: 1, server_now: 1_792_699_034_588, tournament_date: '2026-11-21',
+      matches: [spiel7({ reassigned_at: '2026-11-21T10:00:00Z' })], removed_match_ids: [],
+    });
+    if (delta.kind !== 'delta') { throw new Error(`erwartet delta, erhalten ${delta.kind}`); }
+    expect(delta.matches[0].reassignedAt).toBeUndefined();
+  });
+});
+
 describe('parsePublicPayload (B-14)', () => {
   it('@ZM-068 not_found → „nicht gefunden“ (nicht geteilt und unbekannt sind gleich)', () => {
     expect(parsePublicPayload({ state: 'not_found' })).toEqual({ kind: 'not-found' });

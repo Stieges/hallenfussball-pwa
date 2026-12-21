@@ -38,6 +38,7 @@ const FULL_MATCH: Required<Match> = {
   matchStatus: 'finished',
   finishedAt: '2026-11-14T14:40:00.000Z',
   actualStart: '2026-11-14T14:20:30.000Z', // Regel D: Anpfiff laut Server (@SL-263)
+  reassignedAt: '2026-11-14T14:19:00.000Z', // Marke „neu besetzt“ laut Server (@TM-165)
   correctionHistory: [
     {
       timestamp: '2026-11-14T14:45:00.000Z',

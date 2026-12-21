@@ -16,6 +16,7 @@ const MATCH_CLEARED = {
   scoreB: undefined,
   finishedAt: undefined,
   actualStart: undefined, // Anpfiff laut Server: eine Kopie hat nie gespielt
+  reassignedAt: undefined, // Marke „neu besetzt“ (@TM-165): eine Kopie wurde nie neu besetzt
   correctionHistory: undefined,
   timerStartTime: undefined,
   timerPausedAt: undefined,

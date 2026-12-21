@@ -238,6 +238,7 @@ export function mapMatchFromSupabase(row: MatchRow, tournamentDate: string): Mat
     liveState: row.live_state ?? undefined,
     finishedAt: row.actual_end ?? undefined,
     actualStart: row.actual_start ?? undefined, // Regel D (@SL-263): Anpfiff laut Server; nur lesen, `mapMatchToSupabase` sendet ihn nie
+    reassignedAt: row.reassigned_at ?? undefined, // @TM-165: Marke „neu besetzt“ laut Server; nur lesen, kein Schreibweg sendet sie (Trigger 20261110_006)
     timerStartTime: row.timer_start_time ?? undefined,
     timerPausedAt: row.timer_paused_at ?? undefined,
     timerElapsedSeconds: row.timer_elapsed_seconds ?? undefined,
