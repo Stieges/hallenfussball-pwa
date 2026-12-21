@@ -46,7 +46,9 @@ describe.each(LOCALES)('@DR-058 @DR-054 @DR-052 @DR-051 Endstand: Strukturbaum (
     // PDF/UA 7.2-43: jede Zeile der Finalrunde hat gleich viele Spalten wie der Kopf, die Rundenzeile über ColSpan (kein Filter)
     const breite = finale?.children[0]?.children.length;
     const spannen = colSpansIn(bytes);
-    expect(spannen.length, 'ColSpan der Rundenzeilen').toBeGreaterThan(0);
+    const rundenzeilen = tables.flatMap(table => table.children).filter(tr => tr.children.length === 1 && tr.children[0]?.scope === 'Row').length;
+    expect(rundenzeilen, 'es gibt Rundenzeilen').toBeGreaterThan(0);
+    expect(spannen, 'ein ColSpan je Rundenzeile, keiner mehr und keiner weniger').toHaveLength(rundenzeilen);
     expect(spannen.every(spanne => spanne === breite)).toBe(true);
     for (const tr of finale?.children ?? []) {
       const rundenzeile = tr.children.length === 1 && tr.children[0]?.scope === 'Row';

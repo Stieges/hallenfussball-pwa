@@ -9,6 +9,7 @@ import type { ColumnKey, ColumnModel, MatchHeadModel, MatchRowModel, MatchRowsBl
 import type { PdfA11yTexts } from '../a11yTexts';
 import { printTableGrid } from '../../../design-tokens/print-sheet';
 import type { PdfAccent } from '../pdfOptions';
+import { assertPartition } from './partition';
 import { drawCell, drawFill, drawGroupMark, isColon } from './runs';
 import { drawRule, drawWriteLines } from './writeLine';
 
@@ -49,12 +50,15 @@ export function drawRow(surface: PdfSurface, row: MatchRowModel, accent: PdfAcce
   if (row.group) {
     drawGroupMark(surface, row.group, accent);
   }
+  // Die Zellen zusammen sind genau die Stücke der Zeile: sonst fehlte ein Wort im PDF (hf-709)
+  const cells = columns.map(column => cellRuns(row, column.key, columns));
+  assertPartition(cells, rowRuns(row), `Spiel ${row.number}`);
   surface.tagged('TR', {}, () => {
-    for (const column of columns) {
+    columns.forEach((column, index) => {
       // Der Doppelpunkt zwischen leeren Schreiblinien ist Zierrat; zwischen zwei Ziffern gehört er zum Ergebnis
       const decorative = (column.key === 'result' || column.key === 'shootout') && row.cell.kind === 'lines' ? isColon : undefined;
-      drawCell(surface, 'TD', cellRuns(row, column.key, columns), {}, decorative);
-    }
+      drawCell(surface, 'TD', cells[index] ?? [], {}, decorative);
+    });
   });
   drawWriteLines(surface, row.lines);
 }
@@ -64,12 +68,14 @@ export function drawRow(surface: PdfSurface, row: MatchRowModel, accent: PdfAcce
  * „Schiedsrichter“ (@DR-059); auf dem Papier bleibt sie wie sie ist.
  */
 export function drawHead(surface: PdfSurface, head: MatchHeadModel, accent: PdfAccent, a11y: PdfA11yTexts): void {
+  const labelsOf = head.columns.map(column => head.labels.filter(label => columnOf(head.columns, label) === column));
+  assertPartition(labelsOf, head.labels, 'Spaltenkopf');
   surface.tagged('TR', {}, () => {
-    for (const column of head.columns) {
-      const labels = head.labels.filter(label => columnOf(head.columns, label) === column);
+    head.columns.forEach((column, index) => {
+      const labels = labelsOf[index] ?? [];
       const abbreviated = column.key === 'referee' && labels.some(label => label.text === a11y.refereeShort);
       drawCell(surface, 'TH', labels, { scope: 'Column', ...(abbreviated ? { actualText: a11y.refereeColumn } : {}) });
-    }
+    });
   });
   drawRule(surface, head.rule, accent);
 }
