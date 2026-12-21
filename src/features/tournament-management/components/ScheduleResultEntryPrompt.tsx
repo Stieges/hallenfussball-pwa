@@ -5,6 +5,7 @@
  * - beendet (Grundpflicht @EK-004, @EK-037): Grund aus der Grundliste (`CorrectionReason`), ohne Vorauswahl;
  *   „Sonstiges“ nur mit Freitext. Abbruch speichert nichts. Fixrunde 1 (I-3): Bausteine `Select`/`Input`
  *   (Schrift ≥ 16 px, sichtbare Beschriftung), Fläche `DialogSurface`.
+ *   Hängen angepfiffene oder gespielte Folgespiele am Sieger, steht darüber der Warnblock (@EK-015, `KorrekturFolgenWarnung`).
  * - K.-o.-Unentschieden (A-25a, @FU-094): Ergebnis des Strafstoßschießens (`ScheduleShootoutPrompt`).
  * - Spiel beenden (@FU-112, @FU-114, @FU-115): „Spiel 9 läuft noch – Uhr zeigt 2:00 Restzeit. Jetzt mit 3:1 beenden?“ bzw.
  *   „Spielzeit abgelaufen – …“, darüber der Hinweis „Feld 2 wird gerade von Tom gesteuert“ (`ScheduleEndPrompt`).
@@ -21,6 +22,7 @@ import { CORRECTION_REASONS, type CorrectionReason } from '../../../types/userPr
 import type { ResultEntryPrompt } from '../hooks/useScheduleResultEntry';
 import { ScheduleShootoutPrompt } from './ScheduleShootoutPrompt';
 import { ScheduleEndPrompt } from './ScheduleEndPrompt';
+import { KorrekturFolgenWarnung } from './KorrekturFolgenWarnung';
 
 export interface ScheduleResultEntryPromptProps {
   prompt: ResultEntryPrompt | null;
@@ -62,6 +64,7 @@ function ReasonPrompt({ prompt, answerPrompt }: { prompt: Extract<ResultEntryPro
       <div style={bodyStyle} data-testid="result-entry-reason-dialog">
         <h2 id="result-entry-reason-title" style={titleStyle}>{t('schedule.resultEntry.reasonTitle', { number: prompt.matchNumber })}</h2>
         <p style={textStyle}>{t('schedule.resultEntry.beforeAfter', { before: prompt.before, after: prompt.after })}</p>
+        {prompt.folgen !== undefined && <KorrekturFolgenWarnung folgen={prompt.folgen} />}
         <Select
           label={t('schedule.resultEntry.reasonLabel')}
           value={reason}

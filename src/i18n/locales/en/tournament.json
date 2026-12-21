@@ -157,6 +157,17 @@
       "no": "No",
       "reasonTitle": "Change result of match {{number}}",
       "beforeAfter": "before {{before}} – new {{after}}",
+      "folgenSpiel": "{{spiel}} (match {{number}})",
+      "folgenTitle": "Follow-up matches have already started",
+      "folgenZeile": "{{spiel}}: {{neu}} would replace {{bisher}} ({{status}})",
+      "folgenStatus": {
+        "running": "running",
+        "finished": "played"
+      },
+      "folgenRunning": "Matches that are already running are not changed automatically.",
+      "folgenFinished": "Matches that have been played are not changed automatically.",
+      "folgenSaveAnyway": "You can still save.",
+      "koDrawBlocked": "A knockout match needs a winner. A draw with the $t(sport:events.penaltyShootout) result can be entered in a correction after the next update.",
       "reasonLabel": "Reason",
       "reasonPlaceholder": "Choose a reason",
       "reasonRequired": "Please choose a reason from the list",

@@ -20,7 +20,7 @@ import { isTournamentClosedById } from '../../../core/services/closedTournaments
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Tournament } from '../../../types/tournament';
-import { ERROR_CODES, effectiveScoreFor } from '../../../core/match';
+import { ERROR_CODES } from '../../../core/match';
 import { kickoffLocal } from '../../../core/view';
 import { tournamentWallClock } from '../../../core/services/scheduleShiftClock';
 import { MatchCommands, MatchCommandRejectedError } from '../../../core/match/client';
@@ -39,26 +39,17 @@ import { readForeignFieldHolder } from '../../../core/repositories/fieldControlS
 import { getDeviceId } from '../../../core/device/deviceId';
 import { fieldHolderText } from '../../match-engine/fieldHolderText';
 import { endMatchFromSchedule, type EndPrompt } from './scheduleEndMatch';
+import { correctFromSchedule, type KnownScore, type ReasonPromptData, type StaleInfo } from './scheduleCorrection';
 
 export type ResultEntryPrompt =
-  | { kind: 'reason'; matchNumber: number; before: string; after: string }
+  | ReasonPromptData
   | { kind: 'unskip'; matchNumber: number }
   /** @SL-195: der geplante Anstoß liegt (nach Serverzeit) noch in der Zukunft */
   | { kind: 'future'; matchNumber: number; time: string }
   | { kind: 'shootout'; matchNumber: number; score: string; homeName: string; awayName: string }
   | EndPrompt;
 
-/** Der angezeigte Stand beim Öffnen der Korrektur (Tore Team A : Tore Team B, ohne Strafstoßschießen) */
-export interface KnownScore {
-  a: number;
-  b: number;
-}
-
-/** Der Stand hat sich seit dem Öffnen der Korrektur geändert (@EK-032): Hinweis mit Namen und der neue Stand (Team A : Team B). */
-export interface StaleInfo {
-  message: string;
-  now: KnownScore;
-}
+export type { KnownScore, StaleInfo };
 
 export type EnterScore = (matchId: string, scoreA: number, scoreB: number, knownScore?: KnownScore, onStale?: (info: StaleInfo) => void) => Promise<boolean>;
 
@@ -308,32 +299,14 @@ export function useScheduleResultEntry(options: UseScheduleResultEntryOptions): 
           ? await commands.unskipAndEnterResult(id, entry.ctx, actor, scores, shootout, knockout)
           : await commands.enterResult(id, entry.ctx, actor, scores, shootout, knockout);
       } else {
-        if (lockFinishedResults) {
-          showWarning(t('actions.matchAlreadyFinished'));
+        const corrected = await correctFromSchedule({
+          tournament, entry, state, commands, actor, scores, entered: { home: scoreA, away: scoreB }, knockout, lockFinishedResults, knownScore, basedOn, onStale,
+          ask: (reasonPrompt) => ask(reasonPrompt), warn: showWarning, staleText, t,
+        });
+        if (corrected === null) {
           return false;
         }
-        const currentA = effectiveScoreFor(state, entry.ctx.teamAId);
-        const currentB = effectiveScoreFor(state, entry.ctx.teamBId);
-        const before = score(currentA, currentB);
-        // @FU-082: Maßstab ist der Stand beim Öffnen des Dialogs, den die Turnierleitung sah (`knownScore`, eingefroren) -- weder die beim
-        // Absenden angezeigte Zahl noch die lokale Kopie, die frisch geöffnet leer oder alt sein kann (@EK-063, D12).
-        const changed = knownScore !== undefined
-          ? knownScore.a !== currentA || knownScore.b !== currentB
-          : basedOn !== state.lastScoreEventId;
-        if (changed) {
-          const message = await staleText(entry, before); // M-1: inzwischen geändert -- keine Rückfrage
-          if (onStale) {
-            onStale({ message, now: { a: currentA, b: currentB } }); // @EK-032: der Dialog bleibt offen und zeigt den neuen Stand
-          } else {
-            showWarning(message);
-          }
-          return false;
-        }
-        const reason = await ask({ kind: 'reason', matchNumber: entry.meta.number, before, after: score(scoreA, scoreB) });
-        if (!reason) {
-          return false;
-        }
-        eventId = await commands.correct(id, entry.ctx, actor, scores, reason, state.lastScoreEventId);
+        eventId = corrected.eventId;
       }
       if (eventId) {
         trackAck(eventId, entry);
