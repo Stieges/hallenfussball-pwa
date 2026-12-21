@@ -24,6 +24,8 @@ async function producerOf(surface: { text: (t: string, x: number, y: number) => 
 
 describe('openSurface (@PW-002, @PW-004)', () => {
   it('ohne PDF_SURFACE gilt jsPDF (Erzeuger in der Datei), Schrift im Rückfall ohne Schriftdaten', async () => {
+    // „ohne Schalter“ auch dann, wenn der Lauf selbst mit PDF_SURFACE=pdfkit gestartet wurde (`npm run test:pdf:pdfkit`)
+    vi.stubEnv('PDF_SURFACE', '');
     const { surface, mode } = await openSurface(base);
 
     expect(await producerOf(surface)).toContain('/Producer (jsPDF');

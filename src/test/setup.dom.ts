@@ -75,3 +75,13 @@ afterAll(clearPendingRafs)
 
 // Suppress console errors in tests (optional)
 // vi.spyOn(console, 'error').mockImplementation(() => {})
+
+// Node-Puffer (zlib, Buffer) gelten im jsdom-Projekt als Uint8Array (@DR-064): jsdom bringt ein eigenes Uint8Array mit, PDFKit prüft
+// `instanceof Uint8Array` und hielte sonst die komprimierten Ströme für Text und verdürbe sie.
+const jsdomUint8Array = Uint8Array
+const nodeUint8ArrayPrototype = Object.getPrototypeOf(Buffer.prototype) as object
+Object.defineProperty(jsdomUint8Array, Symbol.hasInstance, {
+  value: (value: unknown): boolean =>
+    Object.prototype.isPrototypeOf.call(nodeUint8ArrayPrototype, value as object) || Object.prototype.isPrototypeOf.call(jsdomUint8Array.prototype, value as object),
+  configurable: true,
+})

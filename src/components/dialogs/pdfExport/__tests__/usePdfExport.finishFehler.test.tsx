@@ -13,25 +13,29 @@ const finishCalls = vi.hoisted(() => ({ count: 0, fail: false }));
 const savePdf = vi.hoisted(() => vi.fn());
 
 vi.mock('../../../../lib/pdf/savePdf', () => ({ savePdf }));
+
+/** Beide Adapter (jsPDF und PDFKit, @DR-064) bekommen denselben Wächter um `finish`; welcher gilt, wählt `PDF_SURFACE`. */
+function guarded<S extends { finish: () => Promise<Uint8Array> }>(surface: S): S {
+  return new Proxy(surface, {
+    get(target, key, receiver) {
+      if (key !== 'finish') {
+        return Reflect.get(target, key, receiver) as unknown;
+      }
+      return (): Promise<Uint8Array> => {
+        finishCalls.count += 1;
+        return finishCalls.fail ? Promise.reject(new Error('Bild defekt')) : target.finish();
+      };
+    },
+  });
+}
+
 vi.mock('../../../../lib/pdf/surface/jspdfSurface', async importOriginal => {
   const original = await importOriginal<typeof import('../../../../lib/pdf/surface/jspdfSurface')>();
-  return {
-    ...original,
-    createJspdfSurface: async (...args: Parameters<typeof original.createJspdfSurface>) => {
-      const surface = await original.createJspdfSurface(...args);
-      return new Proxy(surface, {
-        get(target, key, receiver) {
-          if (key !== 'finish') {
-            return Reflect.get(target, key, receiver) as unknown;
-          }
-          return (): Promise<Uint8Array> => {
-            finishCalls.count += 1;
-            return finishCalls.fail ? Promise.reject(new Error('Bild defekt')) : target.finish();
-          };
-        },
-      });
-    },
-  };
+  return { ...original, createJspdfSurface: async (...args: Parameters<typeof original.createJspdfSurface>) => guarded(await original.createJspdfSurface(...args)) };
+});
+vi.mock('../../../../lib/pdf/surface/pdfkitSurface', async importOriginal => {
+  const original = await importOriginal<typeof import('../../../../lib/pdf/surface/pdfkitSurface')>();
+  return { ...original, createPdfkitSurface: async (...args: Parameters<typeof original.createPdfkitSurface>) => guarded(await original.createPdfkitSurface(...args)) };
 });
 
 afterEach(() => {

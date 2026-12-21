@@ -4,11 +4,12 @@
 import { describe, expect, it } from 'vitest';
 import { hallencupSchedule, hallencupTournament } from './pdfFixture';
 import { layoutOf } from './pdfFixtureLayout';
+import { joinedTexts } from './pdfjsLayout';
 
 async function kopfTexte(ageClass: string): Promise<string[]> {
   const tournament = hallencupTournament({ ageClass });
   const { pages } = await layoutOf({ tournament }, hallencupSchedule(tournament));
-  return pages.flatMap(page => page.texts.map(t => t.str.trim())).filter(s => s !== '');
+  return pages.flatMap(page => joinedTexts(page.texts).map(t => t.str.trim())).filter(s => s !== '');
 }
 
 describe('Altersklasse im PDF', () => {

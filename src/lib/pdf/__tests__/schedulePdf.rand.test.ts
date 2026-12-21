@@ -51,14 +51,16 @@ function teamTexts(pages: LayoutPage[], namen: string[]): LayoutText[] {
 }
 
 describe('C1-F fett über die Schriftkennung', () => {
-  it('die Spaltenköpfe tragen die fette Kennung, Teamnamen eine andere; LayoutText.bold bleibt für die eingebettete Schrift falsch', async () => {
+  it('die Spaltenköpfe tragen die fette Kennung, Teamnamen eine andere; LayoutText.bold folgt dem Schriftnamen der Bibliothek', async () => {
     const { pages } = await layoutOf({}, hallencupSchedule());
     const fett = fettKennung(pages);
     const texte = pages.flatMap(page => page.texts);
 
     expect(fett).toBeDefined();
     expect(texte.find(t => t.str === 'FC Nord')?.font).not.toBe(fett);
-    expect(texte.filter(t => t.font === fett).some(t => t.bold)).toBe(false);
+    // jsPDF nennt beide Schnitte gleich (bold bleibt falsch), PDFKit hängt „-Bold“ an den Namen der fetten Schrift (@DR-064, Fall B)
+    expect(texte.filter(t => t.font === fett).every(t => t.bold)).toBe(process.env['PDF_SURFACE'] === 'pdfkit');
+    expect(texte.filter(t => t.font === fett).some(t => t.bold)).toBe(process.env['PDF_SURFACE'] === 'pdfkit');
   });
 });
 
