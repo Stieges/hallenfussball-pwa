@@ -26,6 +26,8 @@ export interface KnownScore {
 export interface StaleInfo {
   message: string;
   now: KnownScore;
+  /** nur beim Zwischenschutz (T3a): die getippte Eingabe; der Dialog öffnet wieder damit statt mit dem alten Stand */
+  eingabe?: KnownScore;
 }
 
 /** Rückfrage „Grund der Korrektur“, mit den Folgen für angepfiffene oder gespielte Folgespiele (@EK-015) */
@@ -121,11 +123,12 @@ export async function correctFromSchedule(input: CorrectionInput): Promise<{ eve
     return null;
   }
   if (input.knockout && entered.home === entered.away) {
-    // @EK-018 (Zwischenschutz T3a): ein K.-o.-Spiel braucht einen Sieger. Im Dialog (Cockpit, „Ergebnis korrigieren“) bleibt er offen und zeigt
-    // den Hinweis wie bei „Stand veraltet“ -- die Eingabe geht nicht verloren; ohne Dialog (Eingabefeld im Spielplan) ein Hinweis am Rand.
+    // @EK-018 (Zwischenschutz T3a): ein K.-o.-Spiel braucht einen Sieger. Im Dialog (Cockpit, „Ergebnis korrigieren“) öffnet er wieder, zeigt den
+    // Hinweis wie bei „Stand veraltet“ und trägt die getippte Eingabe (`eingabe`) wieder ein, der Stand „bisher“ bleibt unverändert;
+    // ohne Dialog (Eingabefeld im Spielplan) ein Hinweis am Rand.
     const message = t('schedule.resultEntry.koDrawBlocked');
     if (onStale) {
-      onStale({ message, now: { a: currentA, b: currentB } });
+      onStale({ message, now: { a: currentA, b: currentB }, eingabe: { a: entered.home, b: entered.away } });
     } else {
       input.warn(message);
     }

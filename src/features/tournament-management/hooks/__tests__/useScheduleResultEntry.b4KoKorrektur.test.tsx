@@ -143,7 +143,7 @@ describe('B4 Korrektur eines beendeten K.-o.-Spiels', () => {
     await act(async () => { await settle(); });
     expect(await done).toBe(false);
     await answer(null);
-    expect(onStale).toHaveBeenCalledWith({ message: expect.stringMatching(/K\.-o\.-Spiel braucht einen Sieger/), now: { a: 2, b: 1 } });
+    expect(onStale).toHaveBeenCalledWith({ message: expect.stringMatching(/K\.-o\.-Spiel braucht einen Sieger/), now: { a: 2, b: 1 }, eingabe: { a: 2, b: 2 } });
     expect(showWarning).not.toHaveBeenCalled();
     expect(sentTypes(h)).toEqual([]);
   });
