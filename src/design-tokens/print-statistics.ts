@@ -1,6 +1,6 @@
 /**
  * Druck-Tokens des Statistik-Reports (Plan PDFKit-Umstieg, Task 16/17; @ET-053, @ET-054): Torschützenliste und Fair-Play-Tabelle
- * auf der Zeichenschicht. Die Maße folgen dem früheren Aufbau (gemessen am Export mit autotable): Seitenrand 15 mm, Titel 18 pt,
+ * auf der Zeichenschicht. Die Maße folgen dem früheren Aufbau (gemessen am Export mit autotable): Seitenrand aus `printPage.margin` (15 mm links und rechts), Titel 18 pt,
  * Turniername 15 pt, Abschnitt 14 pt, Tabelle 11 pt, Zeilenhöhe = Zeilen × 1,15 × Schrift + zweimal 5 pt Innenabstand.
  * Maße in mm, Schriftgrößen in pt; Spaltenbreiten in mm (Summe = Satzspiegel von A4 hoch, 180 mm).
  */
@@ -9,8 +9,6 @@ import { printUnit } from './print';
 const pt = (value: number): number => value * printUnit.mmPerPt;
 
 export const printStatistics = {
-  marginLeft: 15,
-  marginRight: 15,
   /** Grundlinie des Titels auf Seite 1. */
   titleBaseline: 20,
   /** Abstand der Grundlinie des Turniernamens unter dem Titel. */
@@ -40,7 +38,7 @@ export const printStatistics = {
   headFill: [249, 250, 251],
   zebraFill: [245, 245, 245],
   /** Spaltenbreiten: Rang | Spieler | Team | Tore | Vorlagen. */
-  scorerColumns: [16, 36, 80, 24, 24],
+  scorerColumns: [16, 20, 96, 24, 24],
   /** Spaltenbreiten: Rang | Team | Punkte | Gelb | Gelb-Rot | Zeit | Rot. */
-  fairPlayColumns: [14, 64, 22, 20, 28, 16, 16],
+  fairPlayColumns: [12, 70, 20, 18, 30, 16, 14],
 } as const;

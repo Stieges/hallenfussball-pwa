@@ -6,12 +6,14 @@
  * Lage der Zeilen auf 0,5 mm wie am alten Export gemessen. Der Test läuft unter beiden Adaptern (`npm run test:pdf:pdfkit`).
  */
 import { describe, expect, it } from 'vitest';
+import { printPage } from '../../../design-tokens/print';
 import { printStatistics } from '../../../design-tokens/print-statistics';
 import { readMetadata } from './pdfjsLayout';
 import { pdfKartenFarben } from '../kartenFarben';
 import { goal, statisticsTournament, STAT_IDS, STAT_TEAMS, yellow, yellowRed, red, timePenalty } from './statisticsFixture';
 import { cellTexts, hexOf, lineRows, sameColor, statisticsPdf } from './statisticsSupport';
 import { hallencupTournament } from './pdfFixture';
+import { translatorFor } from './pdfText';
 
 /** Am alten Export gemessen (jsPDF + autotable, 3 Torschützen, 8 Teams), mm. */
 const OLD = { title: 20, subtitle: 28, scorersTitle: 38, scorerHeadTop: 44, headBaseline: 49.06, rowHeight: 7.99, rowBaseline: 5.06, fairPlayTitle: 85.96 } as const;
@@ -112,7 +114,7 @@ describe('Lage wie am alten Export gemessen (Ersatzregel, 0,5 mm)', () => {
     const fair = rows.find(r => r[0]?.str === 'Fair-Play-Tabelle');
     near(fair?.[0]?.y, OLD.fairPlayTitle);
     // linker Rand 15 mm
-    expect(Math.abs((scorers?.[0]?.x ?? 0) - printStatistics.marginLeft)).toBeLessThanOrEqual(TOL);
+    expect(Math.abs((scorers?.[0]?.x ?? 0) - printPage.margin.left)).toBeLessThanOrEqual(TOL);
     // Schriftgrößen 18 / 15 / 14 / 11
     expect([title?.[0]?.size, subtitle?.[0]?.size, scorers?.[0]?.size, head?.[0]?.size].map(s => Math.round(s ?? 0))).toEqual([18, 15, 14, 11]);
   });
@@ -193,5 +195,62 @@ describe('Dateieigenschaften', () => {
     const { pages } = await statisticsPdf(statisticsTournament([goal(STAT_IDS.west, 11, [3])]));
     const rows = cellTexts(pages[0]);
     expect(rows.some(r => r.includes('TSV West') && r.includes('1'))).toBe(true);
+  });
+});
+
+describe('lange Teamnamen brechen nur zwischen Wörtern (VISUAL-DESIGN Regel 2)', () => {
+  const LONG = 'Spielvereinigung Musterstadt-Neustadt 1904 e. V.'; // 50 Zeichen
+
+  it('Torschützenliste: der Name steht ganz in der Teamspalte, Zeilen enden vor dem Spaltenrand', async () => {
+    const teams = STAT_TEAMS.map(t => (t.id === STAT_IDS.nord ? { ...t, name: LONG } : t));
+    const { pages } = await statisticsPdf(statisticsTournament(undefined, { teams }));
+    const page = pages[0];
+    const rows = lineRows(page);
+    const from = rows.findIndex(r => r[0]?.str === 'Torschützenliste');
+    const to = rows.findIndex(r => r[0]?.str === 'Fair-Play-Tabelle');
+    const [rank, player, team] = printStatistics.scorerColumns;
+    const teamLeft = printPage.margin.left + rank + player;
+    const teamRight = teamLeft + team;
+    const cells = rows.slice(from + 2, to).flatMap(r => r.filter(c => c.x >= teamLeft - TOL && c.x < teamRight));
+    expect(cells.every(c => c.x + c.w <= teamRight + TOL)).toBe(true);
+    // Zeilen eines Namens zusammen ergeben den Namen mit Leerzeichen genau an den Umbruchstellen (kein Wort zerrissen)
+    const text = cells.map(c => c.str).join(' ');
+    expect(text).toContain(LONG.split(' ').slice(0, 3).join(' ').slice(0, 10));
+    const words = text.split(' ').filter(w => w !== '');
+    for (const word of LONG.split(' ')) {
+      expect(words, `Wort „${word}“ ganz`).toContain(word);
+    }
+    expect(cells.length).toBeGreaterThan(0);
+  });
+
+  it('ein langes Wort ohne Leerzeichen (40 Zeichen) steht in einer Zeile der Teamspalte, nicht mitten im Wort gebrochen', async () => {
+    const token = 'Sportgemeinschaftmusterstadtneustadt1904';
+    const teams = STAT_TEAMS.map(t => (t.id === STAT_IDS.nord ? { ...t, name: token } : t));
+    const { pages } = await statisticsPdf(statisticsTournament(undefined, { teams }));
+    const rows = lineRows(pages[0]);
+    const from = rows.findIndex(r => r[0]?.str === 'Torschützenliste');
+    const to = rows.findIndex(r => r[0]?.str === 'Fair-Play-Tabelle');
+    expect(rows.slice(from + 2, to).flat().map(c => c.str)).toContain(token);
+  });
+
+  it('Fair-Play-Tabelle: auch der lange Name bleibt aus ganzen Wörtern', async () => {
+    const teams = STAT_TEAMS.map(t => (t.id === STAT_IDS.nord ? { ...t, name: LONG } : t));
+    const { pages } = await statisticsPdf(statisticsTournament(undefined, { teams }));
+    const words = lineRows(pages[0]).flat().map(c => c.str);
+    for (const word of LONG.split(' ')) {
+      expect(words.join(' ').split(' '), `Wort „${word}“ ganz`).toContain(word);
+    }
+  });
+});
+
+describe.each(['de', 'en'] as const)('Spaltenköpfe stehen in einer Zeile, kein Wort mitten gebrochen (%s)', locale => {
+  it('Kopfzeilen beider Tabellen sind je eine Zeile mit allen Beschriftungen', async () => {
+    const { pages } = await statisticsPdf(statisticsTournament(), locale);
+    const t = translatorFor(locale);
+    const heads = [['player', 'team', 'goals', 'assists'], ['team', 'points', 'yellow', 'yellowRed', 'time', 'red']].map(keys => keys.map(k => t(`pdf.statistics.${k}`)));
+    const rows = cellTexts(pages[0]);
+    for (const head of heads) {
+      expect(rows.some(r => head.every(label => r.includes(label))), head.join(' | ')).toBe(true);
+    }
   });
 });

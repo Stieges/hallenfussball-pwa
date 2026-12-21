@@ -4,7 +4,7 @@
  * fest; was nicht in die Zelle passt, bricht um, die Zeile wird höher. Eine Tabelle über mehrere Seiten ist je Seite eine `Table`
  * mit wiederholtem Kopf (`TH`, scope Spalte); jede Zeile hat gleich viele Zellen. Rein zeichnend: die Maße stehen in `printStatistics`.
  */
-import { printColors, printStroke, printUnit } from '../../../design-tokens/print';
+import { printColors, printPage, printStroke, printUnit } from '../../../design-tokens/print';
 import { printStatistics } from '../../../design-tokens/print-statistics';
 import { fontOf } from '../fonts';
 import { pdfKartenFarben } from '../kartenFarben';
@@ -50,7 +50,7 @@ const cardFill = (kind: CardKind): Rgb => (kind === 'red' ? pdfKartenFarben.red 
 
 /** Flächen der Zeile: Streifen oder Kopf, darüber die Kartenfarben mit Trennlinie und Ecke bei „Gelb-Rot“. Alles Artefakt. */
 function drawRowGraphics(surface: PdfSurface, columns: readonly StatColumn[], top: number, height: number, fill: Rgb | undefined, head: boolean): void {
-  const left = printStatistics.marginLeft;
+  const left = printPage.margin.left;
   if (fill) {
     surface.setFillColor(fill);
     surface.rect(left, top, columns.reduce((sum, c) => sum + c.width, 0), height, 'F');
@@ -80,7 +80,7 @@ function drawRowGraphics(surface: PdfSurface, columns: readonly StatColumn[], to
 /** Texte einer Zeile als Zellen (`TH` oder `TD`), jede Zelle ein Element, auch die leere. */
 function drawRowCells(surface: PdfSurface, columns: readonly StatColumn[], measured: Measured, top: number, head: boolean): void {
   const family = fontOf(surface);
-  let x = printStatistics.marginLeft;
+  let x = printPage.margin.left;
   columns.forEach((column, i) => {
     const lines = measured.lines[i] ?? [];
     const color = head && column.card ? (column.card === 'red' ? pdfKartenFarben.textOnRed : pdfKartenFarben.textOnYellow) : printColors.ink;
