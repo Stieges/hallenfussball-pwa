@@ -85,4 +85,46 @@ describe('ScheduleResultEntryPrompt', () => {
     fireEvent.click(view.getByText('Abbrechen'));
     expect(answer).toHaveBeenCalledWith(null);
   });
+
+  describe('@EK-015 Warnblock für angepfiffene oder gespielte Folgespiele', () => {
+    const folgen: { key: string; label: string; neu: string; bisher: string; status: 'running' | 'finished' }[] = [
+      { key: 'a-A', label: 'Finale (Spiel 14)', neu: 'SG Mitte', bisher: 'FC Nord', status: 'running' as const },
+      { key: 'b-A', label: 'Spiel um Platz 3 (Spiel 13)', neu: 'FC Nord', bisher: 'SG Mitte', status: 'running' as const },
+    ];
+
+    it('nennt je Folgespiel Team neu und bisher, dass laufende Spiele nicht automatisch geändert werden, und dass Speichern trotzdem möglich ist', () => {
+      const view = render(<ScheduleResultEntryPrompt prompt={{ ...reasonPrompt, folgen }} answerPrompt={vi.fn()} />);
+      const zeilen = view.getAllByTestId('result-entry-folgen-zeile').map((zeile) => zeile.textContent);
+      expect(zeilen).toEqual(['Finale (Spiel 14): SG Mitte käme statt FC Nord (läuft)', 'Spiel um Platz 3 (Spiel 13): FC Nord käme statt SG Mitte (läuft)']);
+      expect(view.getByTestId('result-entry-folgen').textContent).toContain('Spiele, die bereits laufen, werden nicht automatisch geändert.');
+      expect(view.getByTestId('result-entry-folgen').textContent).toContain('Speichern ist trotzdem möglich.');
+      expect(view.getByTestId('result-entry-folgen').getAttribute('role')).toBe('alert');
+    });
+
+    it('gespielte Folgespiele: der Satz „gespielt sind“; Speichern bleibt möglich (Grund wählen, Speichern → Antwort)', () => {
+      const answer = vi.fn();
+      const view = render(<ScheduleResultEntryPrompt prompt={{ ...reasonPrompt, folgen: folgen.map((f) => ({ ...f, status: 'finished' as const })) }} answerPrompt={answer} />);
+      expect(view.getByTestId('result-entry-folgen').textContent).toContain('Spiele, die gespielt sind, werden nicht automatisch geändert.');
+      fireEvent.change(view.getByTestId('result-entry-reason'), { target: { value: 'input_error' } });
+      fireEvent.click(view.getByTestId('result-entry-save'));
+      expect(answer).toHaveBeenCalledWith('input_error');
+    });
+
+    it('der Titel nennt die Lage: laufen / gespielt / gemischt neutral', () => {
+      const titel = (liste: typeof folgen) => {
+        const view = render(<ScheduleResultEntryPrompt prompt={{ ...reasonPrompt, folgen: liste }} answerPrompt={vi.fn()} />);
+        const text = view.getByTestId('result-entry-folgen').textContent ?? '';
+        view.unmount();
+        return text;
+      };
+      expect(titel(folgen)).toContain('Folgespiele laufen schon');
+      expect(titel(folgen.map((f) => ({ ...f, status: 'finished' as const })))).toContain('Folgespiele sind schon gespielt');
+      expect(titel([folgen[0], { ...folgen[1], status: 'finished' as const }])).toContain('Folgespiele sind betroffen');
+    });
+
+    it('@EK-017 Gegenbeispiel: ohne Folgen kein Warnblock', () => {
+      const view = render(<ScheduleResultEntryPrompt prompt={reasonPrompt} answerPrompt={vi.fn()} />);
+      expect(view.queryByTestId('result-entry-folgen')).toBeNull();
+    });
+  });
 });
