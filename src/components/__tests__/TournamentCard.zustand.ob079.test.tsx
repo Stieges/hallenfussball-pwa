@@ -5,8 +5,12 @@
  */
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import { naechsterMitInlineStil } from '../../test/inlineStyle';
 import { cssVars } from '../../design-tokens';
 import type { Tournament } from '../../types/tournament';
+
+/** Inline-Stil `grid-row` beginnt mit Zeile 1 (auch „1 / span 2“) – ersetzt den Selektor `[style*="grid-row: 1"]`. */
+const ZEILE_1 = /^1(\s|$)/;
 
 vi.mock('../../hooks/useIsMobile', () => ({ useIsMobile: () => true }));
 
@@ -64,7 +68,7 @@ describe('@OB-079 Das Schild der eigenen Rolle steht in der Zeile des Orts', () 
     const ort = screen.getByTestId('card-location');
     expect(schild).toHaveTextContent('dashboard:card.role.co-admin');
     expect(ort.parentElement).toBe(schild.parentElement?.parentElement); // gemeinsame Zeile
-    expect(screen.getByTestId('card-age-class').closest('[style*="grid-row: 1"]')?.contains(schild)).toBe(false);
+    expect(naechsterMitInlineStil(screen.getByTestId('card-age-class'), 'grid-row', ZEILE_1)?.contains(schild)).toBe(false);
   });
 
   it('das Schild steht rechts, der Ort nimmt den übrigen Platz, bricht notfalls um und wird nie gekürzt', () => {
@@ -84,7 +88,7 @@ describe('@OB-079 Das Schild der eigenen Rolle steht in der Zeile des Orts', () 
     render(<TournamentCard tournament={turnier({ myRole: 'co-admin' })} categoryLabel="running" inToday />);
     const karte = screen.getByTestId('tournament-card-d');
     expect(karte.querySelectorAll('h3')).toHaveLength(1);
-    expect(screen.getByTestId('card-state').closest('[style*="grid-row: 1"]')?.contains(screen.getByTestId('card-age-class'))).toBe(true);
+    expect(naechsterMitInlineStil(screen.getByTestId('card-state'), 'grid-row', ZEILE_1)?.contains(screen.getByTestId('card-age-class'))).toBe(true);
     expect(screen.getByTestId('card-location').parentElement?.contains(screen.getByTestId('tournament-role-d'))).toBe(true);
   });
 

@@ -67,6 +67,10 @@ async function bisStrafstoss(page: import('@playwright/test').Page, groesse?: { 
   await abpfiffHalten(page);
 }
 
+/** @SL-289: fachlich getrennte Schüsse liegen mehr als die Doppeltipp-Sperre auseinander (1 s), ein schnellerer Tipp zählt nicht. */
+const SPERRE_MS = 1000;
+const naechsterSchuss = async (page: import('@playwright/test').Page): Promise<void> => { await page.waitForTimeout(SPERRE_MS + 100); };
+
 test.describe('Cockpit: K.-o.-Entscheidung im Strafstoßschießen (C-KO-ENTSCHEIDUNG-HAENGT)', () => {
   test.beforeEach(async ({ seedIndexedDB }, testInfo) => {
     test.skip(testInfo.project.name.includes('iPhone'), 'Safe-Area-Emulation verdeckt Tasten (wie cockpit-endstand.spec.ts)');
@@ -92,6 +96,7 @@ test.describe('Cockpit: K.-o.-Entscheidung im Strafstoßschießen (C-KO-ENTSCHEI
     await dialog.getByTestId('penalty-shooter-number').fill('7');
     await dialog.getByTestId('penalty-shot-scored').click();
     await expect(dialog.getByTestId('penalty-score-home')).toHaveText('1');
+    await naechsterSchuss(page);
     await dialog.getByTestId('penalty-shot-missed').click();
     await expect(dialog.getByTestId('penalty-score-away')).toHaveText('0');
     await expect(dialog.getByTestId('penalty-shot-1-away')).toHaveAttribute('data-state', 'missed'); // erst wenn die Engine den Schuss angenommen hat, nicht nur geklickt
@@ -117,6 +122,7 @@ test.describe('Cockpit: K.-o.-Entscheidung im Strafstoßschießen (C-KO-ENTSCHEI
     await expect(d2.getByTestId('penalty-shot-1-home')).toHaveAttribute('data-state', 'scored');
     await expect(d2.getByTestId('penalty-shot-1-away')).toHaveAttribute('data-state', 'missed');
     await expect(d2.getByTestId('penalty-shot-2-home')).toHaveAttribute('data-state', 'scored');
+    await naechsterSchuss(page);
     await d2.getByTestId('penalty-shot-missed').click(); // Ost
     // Kein Warten auf „penalty-shot-2-away“: nach diesem Schuss steht der Sieger fest und der Dialog verschwindet sofort von selbst.
     // @SL-104 (Präzisierung 18.10.): Der Sieger steht fest, das Spiel endet sofort von selbst – kein Tipp auf „beenden“.
@@ -157,8 +163,10 @@ test.describe('Cockpit: K.-o.-Entscheidung im Strafstoßschießen (C-KO-ENTSCHEI
       await pruefe(); // 0:0
       // alle treffen: 3 Schützen je Team → nach 6 Schüssen 3:3, dann Sudden Death
       const schiesse = async (runde: number): Promise<void> => {
+        await naechsterSchuss(page);
         await dialog.getByTestId('penalty-shot-scored').click();
         await expect(dialog.getByTestId(`penalty-shot-${runde}-home`)).toHaveAttribute('data-state', 'scored');
+        await naechsterSchuss(page);
         await dialog.getByTestId('penalty-shot-scored').click();
         await expect(dialog.getByTestId(`penalty-shot-${runde}-away`)).toHaveAttribute('data-state', 'scored');
       };

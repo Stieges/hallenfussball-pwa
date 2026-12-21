@@ -4,9 +4,10 @@
  * keine Frist der Spiel-Uhr: dafür genügt die Gerätezeit.
  */
 import { useCallback, useRef } from 'react';
+import { DOPPELTIPP_SPERRE_MS } from '../model/doppeltippSperre';
 
 /** @SL-108 */
-export const UNDO_SPERRE_MS = 1000;
+export const UNDO_SPERRE_MS = DOPPELTIPP_SPERRE_MS;
 
 export function useUndoGuard(undo: () => Promise<void>): () => void {
   const zuletzt = useRef(Number.NEGATIVE_INFINITY);

@@ -54,8 +54,8 @@ describe('@SL-206 die Karte zeigt den Vorschlag und zwei gleich große, nur umra
     expect(a.style.height).toBe('var(--touch-target-primary)');
     expect(a.style.height).toBe(b.style.height);
     expect(a.style.flex).toBe(b.style.flex);
-    expect(a.style.background).toBe('transparent');
-    expect(b.style.background).toBe('transparent');
+    expect(a.style.backgroundColor).toBe('transparent');
+    expect(b.style.backgroundColor).toBe('transparent');
     expect(a.style.border).toBe(b.style.border);
   });
 

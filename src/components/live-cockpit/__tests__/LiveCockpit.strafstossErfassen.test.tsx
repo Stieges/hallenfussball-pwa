@@ -2,11 +2,12 @@
  * @SL-103, @SL-104, @SL-053, @OB-009 (Befund C-KO-ENTSCHEIDUNG-HAENGT), Ebene [App]: Im Zustand „Strafstoßschießen“ erfasst Tom jeden Schuss im Cockpit
  * (Dialog `PenaltyShootoutDialog`), der Stand kommt aus der Engine-Ansicht (`useEnginePhase`, hier gemockt), das Ende geht als Ergebnis raus.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { initRealDeI18n } from '../../../test/realDeI18n';
 import { LiveCockpit } from '../LiveCockpit';
+import { DOPPELTIPP_SPERRE_MS } from '../model/doppeltippSperre';
 import type { PhaseView } from '../../../core/match/client/phaseView';
 import { makeLiveMatch, makePhaseView, makeProps } from './cockpitFixtures';
 
@@ -50,7 +51,15 @@ function zeige(view: PhaseView, handler: Record<string, unknown> = {}) {
   return props;
 }
 
-beforeEach(() => { aktuelleView = null; Object.defineProperty(window, 'innerWidth', { writable: true, configurable: true, value: 1280 }); });
+// Feste Uhr für die Doppeltipp-Sperre (@SL-289): der Abstand zweier Tipps ist allein `vergehe`, nicht die Rechnerlast.
+let vergangen = 0;
+const vergehe = (ms: number): void => { vergangen += ms; };
+beforeEach(() => {
+  aktuelleView = null; Object.defineProperty(window, 'innerWidth', { writable: true, configurable: true, value: 1280 });
+  const t0 = Date.now();
+  vi.spyOn(Date, 'now').mockImplementation(() => t0 + vergangen);
+});
+afterEach(() => { vi.restoreAllMocks(); vergangen = 0; });
 
 describe('@SL-103 [App] Strafstoßschießen im Cockpit: jeder Schuss wird erfasst', () => {
   it('@SL-103 Beginn: der Dialog „Strafstoßschießen“ steht offen, FC Nord schießt zuerst; „Treffer“ geht als Schuss von FC Nord raus', async () => {
@@ -136,6 +145,7 @@ describe('@SL-103 [App] Schützennummer, Eintragsliste und nächstes Team', () =
     await userEvent.click(screen.getByTestId('penalty-shot-scored'));
     expect(props.onRecordPenaltyShot).toHaveBeenLastCalledWith('match-11', 'home', true, 7);
     expect(screen.getByTestId('penalty-shooter-number')).toHaveValue('');
+    vergehe(DOPPELTIPP_SPERRE_MS + 1);
     await userEvent.click(screen.getByTestId('penalty-shot-missed'));
     expect(props.onRecordPenaltyShot).toHaveBeenLastCalledWith('match-11', 'home', false, undefined);
   });
@@ -192,6 +202,7 @@ describe('@SL-103 [App] Ein Doppeltipp ergibt genau einen Schuss', () => {
     expect(screen.getByTestId('penalty-shot-missed')).toBeDisabled();
     fertig();
     await waitFor(() => { expect(screen.getByTestId('penalty-shot-scored')).toBeEnabled(); });
+    vergehe(DOPPELTIPP_SPERRE_MS + 1);
     await userEvent.click(screen.getByTestId('penalty-shot-scored'));
     expect(props.onRecordPenaltyShot).toHaveBeenCalledTimes(2);
   });

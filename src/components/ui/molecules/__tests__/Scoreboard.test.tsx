@@ -9,6 +9,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Scoreboard, type ScoreboardModel } from '../Scoreboard';
 import { cssVars } from '../../../../design-tokens';
+import { erwarteInlineStil, leseInlineStil } from '../../../../test/inlineStyle';
 import { palette } from '../../../../design-tokens/colors/palette';
 
 vi.unmock('i18next');
@@ -88,16 +89,16 @@ describe('Scoreboard', () => {
 
   it('Tipp-Flächen der Abzeichen sind mindestens 44 px hoch', () => {
     render(<Scoreboard model={model} size="compact" meldezeile={null} onHelferAnfragen={vi.fn()} testId="scoreboard" />);
-    expect(screen.getByRole('button', { name: '1 Helfer-Anfrage' })).toHaveStyle({ minHeight: 'var(--touch-target-minimum)' });
+    erwarteInlineStil(screen.getByRole('button', { name: '1 Helfer-Anfrage' }), { minHeight: 'var(--touch-target-minimum)' });
   });
 
   it('@SL-003 Schlussphase: Uhr in der Schlussphasen-Farbe, sonst nicht', () => {
     const { rerender } = render(<Scoreboard model={{ ...model, uhr: { ...model.uhr!, schlussphase: true } }} size="compact" meldezeile={null} testId="scoreboard" />);
     expect(screen.getByTestId('scoreboard-clock')).toHaveAttribute('data-schlussphase', 'true');
-    expect(screen.getByTestId('scoreboard-clock-rest')).toHaveStyle({ color: 'var(--color-scoreboard-final-phase)' });
+    erwarteInlineStil(screen.getByTestId('scoreboard-clock-rest'), { color: 'var(--color-scoreboard-final-phase)' });
     rerender(<Scoreboard model={model} size="compact" meldezeile={null} testId="scoreboard" />);
     expect(screen.getByTestId('scoreboard-clock')).toHaveAttribute('data-schlussphase', 'false');
-    expect(screen.getByTestId('scoreboard-clock-rest')).not.toHaveStyle({ color: 'var(--color-scoreboard-final-phase)' });
+    expect(leseInlineStil(screen.getByTestId('scoreboard-clock-rest'), 'color')).not.toBe('var(--color-scoreboard-final-phase)');
   });
 
   it('@SL-004 angehaltene Uhr ist markiert (data-steht) und trägt einen Text, nicht nur Farbe', () => {
@@ -126,12 +127,12 @@ describe('Scoreboard', () => {
     const uhr = screen.getByTestId('scoreboard-clock');
     expect(uhr.style.padding).toBe('');
     expect(uhr.style.border).toBe('');
-    expect(screen.getByTestId('scoreboard-clock-rest')).toHaveStyle({ color: 'var(--color-scoreboard-ok)' });
+    erwarteInlineStil(screen.getByTestId('scoreboard-clock-rest'), { color: 'var(--color-scoreboard-ok)' });
   });
 
   it('B1 die Unterzeile behält ihre Höhe, auch wenn sie leer ist (Strafstoßschießen entschieden, Endstand)', () => {
     render(<Scoreboard model={{ ...model, uhr: { ...model.uhr!, unterzeile: null, gespielt: null } }} size="compact" meldezeile={null} testId="scoreboard" />);
-    expect(screen.getByTestId('scoreboard-clock-sub')).toHaveStyle({ minHeight: 'var(--line-height-body-sm)' });
+    erwarteInlineStil(screen.getByTestId('scoreboard-clock-sub'), { minHeight: 'var(--line-height-body-sm)' });
   });
 
   it('das Uhr-Element steht immer, ohne Uhr leer (die Tafel springt nicht)', () => {
