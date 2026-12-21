@@ -9,6 +9,7 @@
 import { useEffect, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { kitConflict } from '../../../core/models/kit';
+import { useNeuBesetzt } from '../../../hooks/neuBesetztContext';
 import { usePrefersReducedMotion } from '../../../hooks/usePrefersReducedMotion';
 import { NextMatchRow } from '../../ui/molecules/NextMatchRow';
 import type { CockpitPhase } from '../model/cockpitPhase';
@@ -38,6 +39,7 @@ export function NextMatchArea({ naechstes, phase, restSpielMs, layout = 'breit',
   const [geblinktFuer, setGeblinktFuer] = useState<string | null>(null);
   const [blinktNoch, setBlinktNoch] = useState(false);
   const id = naechstes?.id ?? null;
+  const neuBesetzt = useNeuBesetzt(id ?? '');
   useEffect(() => {
     if (aktiv && id !== null && geblinktFuer !== id) { setGeblinktFuer(id); setBlinktNoch(true); }
   }, [aktiv, id, geblinktFuer]);
@@ -56,6 +58,7 @@ export function NextMatchArea({ naechstes, phase, restSpielMs, layout = 'breit',
       modus={aktiv ? 'vorwarnung' : 'normal'}
       blinken={aktiv && !reduziert && blinktNoch && geblinktFuer === id}
       onBlinkEnde={() => setBlinktNoch(false)}
+      neuBesetzt={neuBesetzt ? t('neuBesetzt.marke') : undefined}
       verborgen={verborgen}
       aufTafel={aufTafel}
       breit={layout === 'breit'}

@@ -30,3 +30,6 @@ export { TeamName, HyphenSafe, SlashBreaks } from './TeamName';
 export { splitAfterSlash } from './teamNameBreaks';
 export { MonitorSymbol, FeldSymbol, GruppenKasten, AbschnittPunkte } from './MonitorSymbole';
 export type { MonitorSymbolKind, MonitorSymbolProps, FeldSymbolProps, GruppenKastenProps, AbschnittPunkteProps } from './MonitorSymbole';
+// @TM-165: Marke „neu besetzt“ am Spiel (nur Turnierleitung und Helfer)
+export { NeuBesetztMarke } from './NeuBesetztMarke';
+export type { NeuBesetztMarkeProps } from './NeuBesetztMarke';

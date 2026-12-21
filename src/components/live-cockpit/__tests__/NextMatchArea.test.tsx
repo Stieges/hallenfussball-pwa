@@ -6,6 +6,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { initRealDeI18n } from '../../../test/realDeI18n';
 import { NextMatchArea } from '../areas/NextMatchArea';
+import { NeuBesetztProvider } from '../../../hooks/NeuBesetztProvider';
 import type { MatchSummary } from '../types';
 import type { CockpitPhase, CockpitZustand } from '../model/cockpitPhase';
 
@@ -175,5 +176,34 @@ describe('NextMatchArea – Größe am Laptop (@SL-246)', () => {
     unmount();
     render(<NextMatchArea naechstes={spiel(null, null)} phase={phase()} restSpielMs={100_000} layout="daumen" aufTafel />);
     expect(zeile().style.fontSize).toBe('var(--font-size-sm)');
+  });
+});
+
+describe('NextMatchArea – Marke „neu besetzt“ (@TM-070 Zeile 3 „auch in Toms Cockpit“, @TM-165)', () => {
+  const mitAnbieter = (matches: Array<{ id: string; reassignedAt?: string; matchStatus?: 'scheduled' | 'running' }>) =>
+    render(
+      <NeuBesetztProvider matches={matches}>
+        <NextMatchArea naechstes={spiel(null, null)} phase={phase('laeuft')} restSpielMs={300_000} layout="breit" />
+      </NeuBesetztProvider>,
+    );
+
+  it('das nächste Spiel wurde neu besetzt und ist nicht angepfiffen → die Zeile trägt „neu besetzt“', () => {
+    mitAnbieter([{ id: 'm13', reassignedAt: '2026-11-14T14:19:00.000Z', matchStatus: 'scheduled' }]);
+    expect(screen.getByTestId('cockpit-naechstes-neu-besetzt')).toHaveTextContent('neu besetzt');
+  });
+
+  it('@EK-017 Gegenbeispiel: ohne reassigned_at keine Marke', () => {
+    mitAnbieter([{ id: 'm13', matchStatus: 'scheduled' }]);
+    expect(screen.queryByTestId('cockpit-naechstes-neu-besetzt')).toBeNull();
+  });
+
+  it('@TM-165: nach dem Anpfiff keine Marke', () => {
+    mitAnbieter([{ id: 'm13', reassignedAt: '2026-11-14T14:19:00.000Z', matchStatus: 'running' }]);
+    expect(screen.queryByTestId('cockpit-naechstes-neu-besetzt')).toBeNull();
+  });
+
+  it('@TM-165: ohne Anbieter (nicht die Leitung) nie', () => {
+    zeige(spiel(null, null));
+    expect(screen.queryByTestId('cockpit-naechstes-neu-besetzt')).toBeNull();
   });
 });

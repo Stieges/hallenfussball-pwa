@@ -656,6 +656,7 @@
     "groups": "Gruppen"
   },
   "matchCard": {
+    "neuBesetzt": "neu besetzt",
     "winnerAria": "Sieger, Pokal",
     "bibSpoken": "{{team}} in Leibchen",
     "bibAria": "Leibchen",

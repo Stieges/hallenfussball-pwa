@@ -9,6 +9,7 @@
 import type { CSSProperties, ReactElement } from 'react';
 import { cssVars } from '../../../design-tokens';
 import { MatchIcons } from '../IconsMatch';
+import { NeuBesetztMarke } from '../atoms/NeuBesetztMarke';
 import styles from './NextMatchRow.module.css';
 
 export interface NextMatchRowTeam { name: string; farbe: string | null }
@@ -25,6 +26,8 @@ export interface NextMatchRowProps {
   onBlinkEnde?: () => void;
   /** Wechsel-Countdown nach dem Abpfiff (LT-4): Text und Anteil 0 bis 1 des Balkens. */
   wechsel?: { text: string; anteil: number };
+  /** Marke „neu besetzt“ (@TM-070, @TM-165): das Wort, wenn das nächste Spiel sie trägt; sonst `undefined`. */
+  neuBesetzt?: string;
   testId: string;
   /** Der Platz bleibt reserviert, die Zeile ist nicht zu sehen (Handy vor der Vorwarnung, @SL-155: die Tasten springen nie). */
   verborgen?: boolean;
@@ -99,6 +102,7 @@ export function NextMatchRow(p: NextMatchRowProps): ReactElement {
       <Team team={p.teams[1]} index={1} testId={p.testId} breit={breit} />{' '}
       <span aria-hidden="true">·</span>{' '}
       <span>{p.anstossText}</span>
+      {p.neuBesetzt !== undefined && <NeuBesetztMarke testId={`${p.testId}-neu-besetzt`}>{p.neuBesetzt}</NeuBesetztMarke>}
       {p.wechsel && <span data-testid={`${p.testId}-wechsel`} style={{ fontWeight: cssVars.fontWeights.semibold }}>{p.wechsel.text}</span>}
       {p.leibchen && (
         <span role="img" aria-label={p.leibchen.ariaLabel} data-testid={`${p.testId}-leibchen`} style={{ marginLeft: 'auto', display: 'inline-flex' }}>

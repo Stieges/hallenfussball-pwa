@@ -19,6 +19,7 @@ import { ShortLabel } from '../ui/atoms';
 import { SlashBreaks } from '../ui/atoms/TeamName';
 import { MatchMenuSlot, OriginalTimeNote } from './MatchTimeShiftSlots';
 import { SwapWithButton } from './SwapWithButton';
+import { MatchNeuBesetztSlot } from './MatchNeuBesetztSlot';
 import { MatchActionTrigger } from './actionMenu/MatchActionTrigger';
 import type { RefereeChoice } from './refereeChoices';
 
@@ -169,7 +170,7 @@ export const FinalStageTable: React.FC<FinalStageTableProps> = ({
                     {!isDragging && <OriginalTimeNote matchId={match.id} />}
                     {!isDragging && !editingSchedule && <MatchMenuSlot matchId={match.id} />}
                   </td>
-                  <td style={{ ...tdStyle, ...matchLabelCellStyle }}>{finalMatchLabel(match, sides, t)}</td>
+                  <td style={{ ...tdStyle, ...matchLabelCellStyle }}>{finalMatchLabel(match, sides, t)}<MatchNeuBesetztSlot matchId={match.id} /></td>
                   <td style={{
                     ...teamCellStyle,
                     ...winnerCellStyle(result, 'a'),

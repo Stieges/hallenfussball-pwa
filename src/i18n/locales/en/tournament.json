@@ -656,6 +656,7 @@
     "groups": "Groups"
   },
   "matchCard": {
+    "neuBesetzt": "reassigned",
     "winnerAria": "Winner, trophy",
     "bibSpoken": "{{team}} wearing bibs",
     "bibAria": "Bib",

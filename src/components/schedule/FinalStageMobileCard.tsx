@@ -23,6 +23,7 @@ import { ScoreChangedHint, ScoreDraftHint, ScoreSaveButton, useScoreDraft, type 
 import type { MatchBadgeModel, MatchView, SpectatorClock, ViewMatchStatus } from '../../core/view';
 import type { ResultFigures } from './matchResult';
 import { MatchMenuSlot, OriginalTimeNote } from './MatchTimeShiftSlots';
+import { MatchNeuBesetztSlot } from './MatchNeuBesetztSlot';
 import { MatchActionTrigger } from './actionMenu/MatchActionTrigger';
 import { isInteractiveTarget } from './actionMenu/isInteractiveTarget';
 import { SlashBreaks } from '../ui/atoms/TeamName';
@@ -234,6 +235,7 @@ export const FinalStageMobileCard: React.FC<FinalStageMobileCardProps> = (props)
       >
         {label}
       </div>
+      <MatchNeuBesetztSlot matchId={match.id} zentriert />
 
       {renderRow('a', homeName, homePending)}
       {renderRow('b', awayName, awayPending)}
