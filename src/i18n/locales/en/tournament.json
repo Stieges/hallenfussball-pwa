@@ -1196,6 +1196,22 @@
     }
   },
   "pdf": {
+    "statistics": {
+      "title": "Statistics report",
+      "fileSuffix": "Statistics",
+      "scorersTitle": "Top scorers",
+      "scorersEmpty": "No scorers yet.",
+      "player": "Player",
+      "team": "Team",
+      "goals": "Goals",
+      "assists": "Assists",
+      "fairPlayTitle": "Fair play table",
+      "points": "Points",
+      "yellow": "Yellow",
+      "yellowRed": "Yellow-red",
+      "time": "Time",
+      "red": "Red"
+    },
     "organizer": "Organizer",
     "hall": "Hall",
     "matchDuration": "Match duration",

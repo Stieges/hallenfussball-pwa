@@ -277,10 +277,9 @@ export default tseslint.config(
   },
 
   // Zeichenschicht (@PW-002): hier und nur hier dürfen die PDF-Bibliotheken importiert werden (Adapter und deren Tests).
-  // Übergang bis Task 17 (Statistik-Report zieht auf die Zeichenschicht, dann Task 19): der alte Statistik-Export und die
-  // Typ-Erweiterung `jspdfTypes.ts`. Der Block steht NACH den Blöcken oben und setzt darum nur die TanStack-Sperre neu.
+  // Der Block steht NACH den Blöcken oben und setzt darum nur die TanStack-Sperre neu.
   {
-    files: ['src/lib/pdf/surface/**/*.ts', 'src/lib/pdfStatisticsExporter.ts', 'src/lib/pdf/jspdfTypes.ts'],
+    files: ['src/lib/pdf/surface/**/*.ts'],
     rules: {
       'no-restricted-imports': ['error', { patterns: [TANSTACK_PATTERN] }],
     },

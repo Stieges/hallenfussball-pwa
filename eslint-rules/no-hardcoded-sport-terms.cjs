@@ -160,7 +160,7 @@ module.exports = {
     }
 
     // `short:`-Schlüssel (Kurzformen) nur dort, wo das Glossar den Ort kennt (shortTerms.ts) oder der Text eines Dokuments sie braucht.
-    const SHORT_KEY_FILES = ['/src/components/ui/atoms/shortTerms.ts', '/src/lib/pdf/translations.ts', '/src/lib/pdfStatisticsExporter.ts'];
+    const SHORT_KEY_FILES = ['/src/components/ui/atoms/shortTerms.ts', '/src/lib/pdf/translations.ts', '/src/lib/pdf/statisticsTexts.ts'];
     const shortKeyAllowed = SHORT_KEY_FILES.some((f) => normalized.endsWith(f));
     // Der Namensraum `short` darf auch nicht über Optionen eingeschleust werden (useTranslation('short'), getFixedT(…, 'short'), { ns: 'short' }).
     // Die beiden Test-Helfer laden alle Namensräume (auch `short`) für echte Texte; nur die Namensraum-Prüfung ist für sie aus,
@@ -186,7 +186,7 @@ module.exports = {
           context.report({
             node,
             messageId: 'shortKeyElsewhere',
-            data: { matched: key[0].replace(/^[^s]/, ''), files: 'shortTerms.ts, src/lib/pdf/translations.ts und src/lib/pdfStatisticsExporter.ts' },
+            data: { matched: key[0].replace(/^[^s]/, ''), files: 'shortTerms.ts, src/lib/pdf/translations.ts und src/lib/pdf/statisticsTexts.ts' },
           });
         }
       }
@@ -237,7 +237,7 @@ module.exports = {
         const callee = node.callee;
         const name = callee.type === 'Identifier' ? callee.name : callee.type === 'MemberExpression' && callee.property.type === 'Identifier' ? callee.property.name : '';
         if (['useTranslation', 'getFixedT', 'loadNamespaces', 'hasLoadedNamespace'].includes(name) && node.arguments.some(isShortNs)) {
-          context.report({ node, messageId: 'shortKeyElsewhere', data: { matched: "ns 'short'", files: 'shortTerms.ts, ShortLabel.tsx, src/lib/pdf/translations.ts und src/lib/pdfStatisticsExporter.ts' } });
+          context.report({ node, messageId: 'shortKeyElsewhere', data: { matched: "ns 'short'", files: 'shortTerms.ts, ShortLabel.tsx, src/lib/pdf/translations.ts und src/lib/pdf/statisticsTexts.ts' } });
         }
       },
       Property(node) {
@@ -245,7 +245,7 @@ module.exports = {
         const key = node.key;
         const keyName = key.type === 'Identifier' ? key.name : key.type === 'Literal' ? String(key.value) : '';
         if (keyName === 'ns' && isShortNs(node.value)) {
-          context.report({ node, messageId: 'shortKeyElsewhere', data: { matched: "ns: 'short'", files: 'shortTerms.ts, ShortLabel.tsx, src/lib/pdf/translations.ts und src/lib/pdfStatisticsExporter.ts' } });
+          context.report({ node, messageId: 'shortKeyElsewhere', data: { matched: "ns: 'short'", files: 'shortTerms.ts, ShortLabel.tsx, src/lib/pdf/translations.ts und src/lib/pdf/statisticsTexts.ts' } });
         }
       },
       Literal(node) {

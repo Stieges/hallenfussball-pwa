@@ -28,7 +28,7 @@ import { matchInvolvesTeam, matchSideTeamId } from '../../../../core/models/matc
 import type { MatchUpdate } from '../../../../core/models/types';
 import { useMatchEntryGuard } from '../../../../hooks/useMatchEntryGuard';
 import { keepResultsOnRestore } from './restoreKeepingResults';
-import { exportStatisticsToPDF } from '../../../../lib/pdfStatisticsExporter';
+import { exportStatisticsToPDF } from '../../../../lib/pdf/statisticsPdf';
 import i18next from 'i18next';
 import { exportMinute } from './exportMinute';
 import { minutenRegelnOf } from '../../../../core/view/tournamentView';

@@ -1196,6 +1196,22 @@
     }
   },
   "pdf": {
+    "statistics": {
+      "title": "Statistik-Report",
+      "fileSuffix": "Statistik",
+      "scorersTitle": "Torschützenliste",
+      "scorersEmpty": "Keine Torschützen vorhanden.",
+      "player": "Spieler",
+      "team": "Team",
+      "goals": "Tore",
+      "assists": "Vorlagen",
+      "fairPlayTitle": "Fair-Play-Tabelle",
+      "points": "Punkte",
+      "yellow": "Gelb",
+      "yellowRed": "Gelb-Rot",
+      "time": "Zeit",
+      "red": "Rot"
+    },
     "organizer": "Veranstalter",
     "hall": "Halle",
     "matchDuration": "Spielzeit",
