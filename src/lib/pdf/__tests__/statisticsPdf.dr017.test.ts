@@ -1,9 +1,12 @@
 /**
  * Statistik-Bericht hält @DR-017 (Rand ringsum ≥ 12 mm, Texte schwarz und nie weiß auf Farbe, Raster ≥ 12 %, schwarzweiß geht nichts verloren),
- * Befund C-STATISTIK-PDF-DR017. Spaltenbreiten bleiben wie auf main (Layout wird neu entschieden), Kopf „Zeitstrafe“.
+ * Befund C-STATISTIK-PDF-DR017. Einzige Ausnahme von „schwarz“: der graue Fußzeilen-Hinweis (@BM-058, Kontrast ≥ 4,5 : 1).
  */
 import { describe, expect, it } from 'vitest';
 import { printAccent, printPage } from '../../../design-tokens/print';
+import { printAccentDefault } from '../../../design-tokens/print-sheet';
+import { printStatistics } from '../../../design-tokens/print-statistics';
+import { grayOf } from '../../color/accent';
 import { hallencupTournament } from './pdfFixture';
 import { pdfKartenFarben } from '../kartenFarben';
 import { statisticsTournament } from './statisticsFixture';
@@ -14,7 +17,6 @@ const manyTeams = () => hallencupTournament({
   title: 'Hallencup Nord', matches: [],
   teams: Array.from({ length: 60 }, (_, i) => ({ id: `t-${i}`, name: `Team ${String(i + 1).padStart(2, '0')}`, group: 'A' })),
 });
-const grayHex = (v: number): string => hexOf([v, v, v]);
 
 describe('@DR-017 Rand auf jeder Seite', () => {
   it('Folgeseiten: Tabelle beginnt frühestens bei 14 mm, nichts unter 297 − 12 mm', async () => {
@@ -32,18 +34,21 @@ describe('@DR-017 Rand auf jeder Seite', () => {
 });
 
 describe('@DR-017 Raster', () => {
-  it('Zebrastreifen im vorhandenen Ton zebraMaxGray (≥ 12 % Schwarz), nicht heller', async () => {
+  it('Zebrastreifen im Ton des Akzents mit mindestens 12 % Schwarz, nicht heller', async () => {
     const { pages } = await statisticsPdf(statisticsTournament());
     const fills = pages[0].rects.map(r => r.fill).filter((f): f is string => f !== undefined);
-    expect(fills.some(f => sameColor(f, grayHex(printAccent.zebraMaxGray)))).toBe(true);
+    expect(fills.some(f => sameColor(f, printAccentDefault.tint))).toBe(true);
+    expect(grayOf(printAccentDefault.tint)).toBeLessThanOrEqual(printAccent.zebraMaxGray);
     expect(fills.some(f => sameColor(f, '#f5f5f5'))).toBe(false);
   });
 });
 
 describe('@DR-017 Kopf „Rot“ und Kartenzeichen', () => {
-  it('alle Texte schwarz, nie weiß auf Farbe', async () => {
+  it('alle Texte schwarz (außer dem grauen Hinweis @BM-058), nie weiß auf Farbe', async () => {
     const { pages } = await statisticsPdf(statisticsTournament());
-    expect(pages[0].textColors.every(c => sameColor(c, '#000000'))).toBe(true);
+    const notice = hexOf(printStatistics.noticeInk);
+    expect(pages[0].textColors.every(c => sameColor(c, '#000000') || sameColor(c, notice))).toBe(true);
+    expect(pages[0].textColors.filter(c => sameColor(c, notice))).toHaveLength(1);
   });
 
   it('keine Kartenfarbe als Fläche im Kopf (Gegenprobe zu Weiß auf Rot)', async () => {
@@ -53,17 +58,13 @@ describe('@DR-017 Kopf „Rot“ und Kartenzeichen', () => {
   });
 });
 
-describe('Kopf „Zeitstrafe“', () => {
-  it('Kopf der Fair-Play-Tabelle: „Zeitstrafe“ als ein Wort, alle Wörter ganz', async () => {
-    const { pages } = await statisticsPdf(statisticsTournament());
-    const texts = lineRows(pages[0]).flat().map(t => t.str);
-    expect(texts).toContain('Zeitstrafe');
-    expect(texts).not.toContain('Zeit');
-  });
-  it('englisch: „Time penalty“, ein Umbruch nur zwischen den Wörtern', async () => {
-    const { pages } = await statisticsPdf(statisticsTournament(), 'en');
-    const texts = lineRows(pages[0]).flat().map(t => t.str);
-    expect(texts).toContain('Time');
-    expect(texts).toContain('penalty');
-  });
+describe('@DR-071 Kurzköpfe mit Legende', () => {
+  it.each([['de', 'G-R', 'Zeit', 'G-R = Gelb-Rot, Zeit = Zeitstrafe'], ['en', 'Y-R', 'Time', 'Y-R = Yellow-red, Time = Time penalty']] as const)(
+    'Köpfe „%s“ mit Legende darunter', async (locale, yellowRed, time, legend) => {
+      const { pages } = await statisticsPdf(statisticsTournament(), locale);
+      const texts = lineRows(pages[0]).flat().map(t => t.str);
+      expect(texts).toContain(yellowRed);
+      expect(texts).toContain(time);
+      expect(texts).toContain(legend);
+    });
 });

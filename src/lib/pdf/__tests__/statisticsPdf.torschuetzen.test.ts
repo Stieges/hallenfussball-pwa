@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import type { Match, RuntimeMatchEvent, Team } from '../../../types/tournament';
 import { looseVs } from '../../../test/matchSlotFixtures';
 import { hallencupTournament } from './pdfFixture';
-import { cellTexts, statisticsPdf } from './statisticsSupport';
+import { cellTexts, columnRows, headings, statisticsPdf } from './statisticsSupport';
 import type { PdfLocale } from '../translations';
 
 const ID = {
@@ -34,13 +34,17 @@ const spiel = (tore: Tor[], extra: Partial<Match> = {}): Match => {
 };
 const mal = (n: number, tor: Tor): Tor[] => Array.from({ length: n }, () => tor);
 
-/** Zeilen der Torschützentabelle als Zellen (ohne Kopf), nur die ersten vier; leere Zellen (Rang und Spieler der Sammelzeilen) erzeugen im PDF keinen Text und fehlen. */
+/**
+ * Zeilen der zweispaltigen Torschützentabelle als Zellen (ohne Köpfe), erst links, dann rechts; nur die ersten vier. Leere
+ * Zellen (Rang und Spieler der Sammelzeilen) erzeugen im PDF keinen Text und fehlen. Ohne Überschrift: leer.
+ */
 async function liste(matches: Match[], locale: PdfLocale = 'de'): Promise<string[][]> {
-  const { pages } = await statisticsPdf(hallencupTournament({ title: 'Hallencup Nord', teams: TEAMS, matches }), locale);
-  const rows = cellTexts(pages[0]);
-  const from = rows.findIndex(r => r[0] === (locale === 'de' ? 'Torschützenliste' : 'Top scorers'));
-  const to = rows.findIndex(r => r[0] === (locale === 'de' ? 'Fair-Play-Tabelle' : 'Fair play table'));
-  return rows.slice(from + 2, to).map(r => r.slice(0, 4));
+  const { pages } = await statisticsPdf(hallencupTournament({ title: 'Hallencup Nord', teams: TEAMS, matches }), locale, { chapters: ['scorers', 'fairPlay'] });
+  const y = (str: string): number | undefined => pages[0].texts.find(t => t.str === str)?.y;
+  const from = y(locale === 'de' ? 'Torschützenliste' : 'Top scorers');
+  const to = y(locale === 'de' ? 'Fair-Play-Tabelle' : 'Fair play table');
+  const head = locale === 'de' ? 'Spieler' : 'Player';
+  return from === undefined ? [] : columnRows(pages[0], from, to).filter(r => !r.includes(head)).map(r => r.slice(0, 4));
 }
 
 describe('@ET-034 welche Tore zählen (PDF wie App)', () => {
@@ -55,9 +59,11 @@ describe('@ET-034 welche Tore zählen (PDF wie App)', () => {
 });
 
 describe('@ET-035 Wertung', () => {
-  it('Tore einer Wertung erscheinen nicht, auch keine Zeile „ohne Nummer“', async () => {
+  it('Tore einer Wertung erscheinen nicht, auch keine Zeile „ohne Nummer“: die Liste samt Überschrift fehlt', async () => {
     const wertung = spiel([{ team: ID.mitte, nr: 8 }, { team: ID.mitte }], { scoreA: 0, scoreB: 2, decidedBy: 'forfeit', forfeitAbsent: 'A' });
-    expect(await liste([wertung])).toEqual([]);
+    const { pages } = await statisticsPdf(hallencupTournament({ title: 'Hallencup Nord', teams: TEAMS, matches: [wertung] }), 'de', { chapters: ['scorers', 'fairPlay'] });
+    expect(headings(pages)).toEqual(['Fair-Play-Tabelle']);
+    expect(pages.flatMap(cellTexts).flat().join(' ')).not.toContain('ohne Nummer');
   });
 });
 
@@ -106,14 +112,13 @@ describe('@ET-040 deutsche Sortierung der Teamnamen', () => {
   });
 });
 
-describe('Vorlagen bleiben in der Spalte (nur für gelistete Spieler, nur aus gezählten Spielen)', () => {
-  it('Vorlage zählt beim Spieler; Vorlagen aus einem annullierten Spiel nicht', async () => {
+describe('@DR-066 keine Spalte „Vorlagen“ (Vorlagen werden im Cockpit nicht erfasst)', () => {
+  it('auch mit Vorlagen in den Ereignissen stehen nur Rang, Spieler, Team, Tore', async () => {
     const { pages } = await statisticsPdf(hallencupTournament({ title: 'Hallencup Nord', teams: TEAMS, matches: [
       spiel([{ team: ID.nord, nr: 9, vorlagen: [7] }, { team: ID.nord, nr: 7 }]),
-      spiel([{ team: ID.nord, nr: 7, vorlagen: [9] }], { matchStatus: 'skipped' }),
     ] }));
-    const rows = cellTexts(pages[0]);
-    expect(rows.find(r => r[1] === '#9')).toEqual(['1', '#9', 'FC Nord', '1', '0']);
-    expect(rows.find(r => r[1] === '#7')).toEqual(['1', '#7', 'FC Nord', '1', '1']);
+    const rows = columnRows(pages[0]);
+    expect(rows.flat()).not.toContain('Vorlagen');
+    expect(rows.find(r => r[1] === '#9')).toEqual(['1', '#9', 'FC Nord', '1']);
   });
 });

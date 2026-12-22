@@ -278,7 +278,7 @@ describe('ExportsCategory -- M8/U1 Engine-Ereignisse (F3b2)', () => {
     await user.click(screen.getByText('admin:exports.exportPdf'));
 
     await waitFor(() => expect(mockExportStatisticsToPDF).toHaveBeenCalledTimes(1));
-    expect(mockExportStatisticsToPDF).toHaveBeenCalledWith(tournament, run);
+    expect(mockExportStatisticsToPDF).toHaveBeenCalledWith(tournament, run, undefined, {});
     expect(mockLoadEngineEventsForExport).toHaveBeenCalledTimes(1);
   });
 

@@ -1,9 +1,10 @@
 /**
- * Fixture des Statistik-Reports (Plan PDFKit-Umstieg, Task 16/17; @ET-053, @ET-054): acht Teams, darunter FC Nord (eine Gelbe Karte und
+ * Fixture des Statistik-Berichts (Plan PDFKit-Umstieg, Task 16/17; @ET-053, @ET-054): acht Teams, darunter FC Nord (eine Gelbe Karte und
  * eine Zeitstrafe = 4 Punkte), SG Mitte (eine Rote Karte = 5 Punkte) und SV Süd (keine Strafe = 0 Punkte), dazu Torschützen. Reine Testdaten.
  */
 import type { Match, RuntimeMatchEvent, Team, Tournament } from '../../../types/tournament';
 import { hallencupTournament } from './pdfFixture';
+import { looseVs } from '../../../test/matchSlotFixtures';
 import { testUuid } from '../../../test/testIds';
 
 export const STAT_IDS = {
@@ -39,6 +40,6 @@ export function statisticsTournament(events?: RuntimeMatchEvent[], overrides: Pa
     goal(STAT_IDS.nord, 9, [7]), goal(STAT_IDS.nord, 9), goal(STAT_IDS.mitte, 4), goal(STAT_IDS.nord, 7, [9]),
     yellow(STAT_IDS.nord, 5), timePenalty(STAT_IDS.nord, 6), red(STAT_IDS.mitte, 3),
   ];
-  const match = { id: 'm-stat', round: 1, field: 1, teamA: STAT_IDS.nord, teamB: STAT_IDS.mitte, events: list } as unknown as Match;
+  const match: Match = { id: 'm-stat', round: 1, field: 1, ...looseVs(STAT_IDS.nord, STAT_IDS.mitte), events: list };
   return hallencupTournament({ title: 'Hallencup Nord', teams: STAT_TEAMS, matches: [match], ...overrides });
 }

@@ -1213,20 +1213,57 @@
   },
   "pdf": {
     "statistics": {
-      "title": "Statistik-Report",
+      "title": "Statistik-Bericht",
       "fileSuffix": "Statistik",
-      "scorersTitle": "Torschützenliste",
-      "scorersEmpty": "Keine Torschützen vorhanden.",
-      "player": "Spieler",
-      "team": "Team",
-      "goals": "Tore",
-      "assists": "Vorlagen",
-      "fairPlayTitle": "Fair-Play-Tabelle",
-      "points": "Punkte",
-      "yellow": "Gelb",
-      "yellowRed": "Gelb-Rot",
-      "time": "Zeitstrafe",
-      "red": "Rot"
+      "chapters": {
+        "numbers": "Turnier in Zahlen",
+        "placement": "Endplatzierung",
+        "scorers": "Torschützenliste",
+        "fairPlay": "Fair-Play-Tabelle",
+        "records": "Rekorde",
+        "cleanSheets": "Zu-null-Spiele je Team",
+        "shootouts": "Strafstoßschießen-Bilanz"
+      },
+      "continued": "{{chapter}} – Fortsetzung",
+      "numbers": {
+        "matches": "Spiele",
+        "goals": "Tore",
+        "goalsPerMatch": "Tore je Spiel",
+        "cards": "Karten"
+      },
+      "columns": {
+        "place": "Platz",
+        "player": "Spieler",
+        "team": "Team",
+        "goals": "Tore",
+        "yellow": "Gelb",
+        "yellowRed": "G-R",
+        "time": "Zeit",
+        "red": "Rot",
+        "points": "Punkte",
+        "record": "Rekord",
+        "match": "Spiel",
+        "result": "Ergebnis",
+        "games": "Spiele"
+      },
+      "record": {
+        "biggestWin": "Höchster Sieg",
+        "mostGoals": "Torreichstes Spiel"
+      },
+      "legend": {
+        "fairPlay": "G-R = Gelb-Rot, Zeit = Zeitstrafe",
+        "fairPlayPoints": "Punkte: Gelb {{yellow}} · Gelb-Rot {{yellowRed}} · Zeitstrafe {{time}} · Rot {{red}}",
+        "cleanSheets": "Spiele = Spiele ohne Gegentor"
+      },
+      "shootoutCount_one": "{{count}} Spiel durch Strafstoßschießen entschieden",
+      "shootoutCount_other": "{{count}} Spiele durch Strafstoßschießen entschieden",
+      "a11y": {
+        "rank": "Rang",
+        "yellowRed": "Gelb-Rot",
+        "time": "Zeitstrafe"
+      },
+      "notice": "Nur für die Turnierleitung – nicht aushängen",
+      "noticeKids": "Nur für die Turnierleitung – nicht aushängen · Kinderturnier"
     },
     "organizer": "Veranstalter",
     "hall": "Halle",

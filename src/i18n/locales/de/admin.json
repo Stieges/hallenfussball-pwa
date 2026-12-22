@@ -138,7 +138,7 @@
     "auditExportError": "Fehler beim Exportieren des Audit Logs.",
     "statisticsTitle": "Statistiken exportieren",
     "statisticsDescription": "Exportiert Statistiken wie Torschützenliste und Fair-Play-Tabelle als PDF.",
-    "statisticsExportSuccess": "Statistik-Report erfolgreich erstellt!",
+    "statisticsExportSuccess": "Statistik-Bericht erfolgreich erstellt!",
     "statisticsExportError": "Fehler beim Erstellen des Reports.",
     "summaryTitle": "Spielplan als PDF",
     "summaryDescription": "Erzeugt den Spielplan mit Spielen, Uhrzeiten und Teams als PDF.",
