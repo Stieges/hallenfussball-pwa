@@ -4,4 +4,3 @@
 # und die CI-Tests spielen jede Migration weiter ein.
 # Format je Zeile: <dateiname> <frist YYYY-MM-DD> <commit-vorher (origin/main vor dem Merge)>
 # Nach dem Einspielen im Fenster entfernt der Controller die Zeile (Freigabe-Unterlage des Pakets, § 2).
-20261219_001_konto_loeschen.sql 2027-01-09 708bc8426fe1c865bf5a3f6f744a5ec92d83a8b7
