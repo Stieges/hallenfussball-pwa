@@ -28,27 +28,7 @@ import { createPortal } from 'react-dom';
 import { breakpointValues, cssVars, dialogWidths, mediaQueries } from '../../../design-tokens';
 import { useFocusTrap } from '../../../hooks/useFocusTrap';
 import { berechneForm, bodyStyle, footerStyle, panelStil, scrimStil, slotFixed } from './dialogSurfaceLayout';
-
-// B-43b2: Scroll-Sperre per Referenzzählung (wie inert in useFocusTrap). Verschachtelte
-// Dialoge sperren den Hintergrund gemeinsam; erst der letzte gibt ihn frei und stellt den
-// Wert wieder her, den er vor dem ersten Dialog hatte.
-let scrollLockCount = 0;
-let overflowBeforeLock = '';
-
-function acquireScrollLock(): void {
-  if (scrollLockCount === 0) {
-    overflowBeforeLock = document.body.style.overflow;
-  }
-  scrollLockCount += 1;
-  document.body.style.overflow = 'hidden';
-}
-
-function releaseScrollLock(): void {
-  scrollLockCount = Math.max(0, scrollLockCount - 1);
-  if (scrollLockCount === 0) {
-    document.body.style.overflow = overflowBeforeLock;
-  }
-}
+import { acquireScrollLock, releaseScrollLock } from './dialogScrollLock';
 
 /** Ist das Fenster schmaler als das Blatt-Token? (Größenänderung wird verfolgt.) */
 function useBelowSheetWidth(): boolean {

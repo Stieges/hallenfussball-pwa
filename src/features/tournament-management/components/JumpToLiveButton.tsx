@@ -3,6 +3,7 @@
  * Schrift, einzeilig, unten mittig. Sie erscheint nur unter 1280 Bildpunkten, nur wenn die Karte des laufenden Spiels aus dem Bild
  * gescrollt ist und die Seite mehr als `SHOW_AFTER_SCROLL` Bildpunkte gescrollt wurde; sie springt zur Karte und verschwindet,
  * sobald die Karte wieder im Bild ist; danach hat die Karte den Fokus. Sie liegt nie über Fußzeile, Navigationsleiste und der Leiste „Teilen · Als PDF“.
+ * Solange ein Blatt oder Dialog offen ist, steht sie nicht (sie verdeckt nie eine Taste des Blatts).
  * Beobachtet wird die Karte (`IntersectionObserver`), kein Wartezeit-Raten.
  */
 import { useEffect, useState, type CSSProperties, type ReactElement } from 'react';
@@ -10,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { cssVars, iconSizeValues } from '../../../design-tokens';
 import { breakpointValues } from '../../../design-tokens/breakpoints';
 import { Icons } from '../../../components/ui/Icons';
+import { useIstBlattOffen } from '../../../components/ui/molecules/dialogScrollLock';
 import { footerLiftOf, jumpButtonBottom } from './jumpToLivePosition';
 
 /** Erst nach so viel Scrollen (Bildpunkte) kann die Taste erscheinen (@ZP-109) */
@@ -50,6 +52,7 @@ export function JumpToLiveButton({ targetId }: JumpToLiveButtonProps): ReactElem
   const [visible, setVisible] = useState(false);
   const [onPhone, setOnPhone] = useState(false);
   const [footerLift, setFooterLift] = useState(0);
+  const blattOffen = useIstBlattOffen();
 
   useEffect(() => {
     const target = document.querySelector(`[data-testid="${targetId}"]`);
@@ -77,7 +80,7 @@ export function JumpToLiveButton({ targetId }: JumpToLiveButtonProps): ReactElem
     };
   }, [targetId]);
 
-  if (!visible) {
+  if (!visible || blattOffen) {
     return null;
   }
   const jump = (): void => {
