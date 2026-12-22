@@ -19,7 +19,7 @@ export interface StatColumn {
   kind: 'rank' | 'name' | 'text' | 'number' | 'result';
   /** Ausgeschrieben vorgelesen, wenn die Überschrift ein Kürzel ist (@DR-059). */
   spoken?: string;
-  /** Feste Breite in mm; Spalten ohne Breite teilen sich den Rest gleich. */
+  /** Feste Breite in mm, bei mittigen Spalten die Untergrenze; Spalten ohne Breite teilen sich den Rest gleich. */
   width?: number;
 }
 
@@ -88,7 +88,9 @@ function neededWidth(surface: PdfSurface, table: StatTable, index: number, whole
  * geben zuerst die geteilten Spalten nach (bis zu ihrer Überschrift, mindestens `numberMinWidth`).
  */
 function columnWidths(surface: PdfSurface, table: StatTable, total: number): { widths: number[]; wordsFit: boolean } {
-  const fixed = new Map<number, number>(table.columns.flatMap((column, i) => (column.width === undefined ? [] : [[i, column.width]])));
+  // Eine feste Breite ist die Untergrenze: eine Zahlenspalte wird nie schmaler als Überschrift und Zellen (@DR-071).
+  const fixed = new Map<number, number>(table.columns.flatMap((column, i) => (column.width === undefined ? []
+    : [[i, isCentered(column) ? Math.max(column.width, neededWidth(surface, table, i, true)) : column.width]])));
   const sharedCount = (): number => table.columns.length - fixed.size;
   const fixedSum = (): number => [...fixed.values()].reduce((sum, w) => sum + w, 0);
   const share = (): number => (total - fixedSum()) / Math.max(1, sharedCount());
