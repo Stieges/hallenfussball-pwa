@@ -47,10 +47,11 @@ export function Footer({ untereLeiste = false, untereLeisteJederBreite = false }
     paddingTop: randAbstand,
     paddingLeft: randAbstand,
     paddingRight: randAbstand,
+    // `--page-action-bar-h`: feste Leiste einer Seite auf jeder Breite (Statistik-Bericht, @DR-073).
     paddingBottom: (isMobile && untereLeiste) || untereLeisteJederBreite
       // die schwebende Leiste „Teilen · Als PDF“ des Spielplans (Höhe aus --schedule-action-bar-h) liegt über der unteren Leiste
-      ? `calc(${cssVars.spacing.xl} + ${layoutHeights.bottomNav} + var(--schedule-action-bar-h, 0px) + env(safe-area-inset-bottom, 0px))`
-      : randAbstand,
+      ? `calc(${cssVars.spacing.xl} + ${layoutHeights.bottomNav} + var(--schedule-action-bar-h, 0px) + var(--page-action-bar-h, 0px) + env(safe-area-inset-bottom, 0px))`
+      : `calc(${randAbstand} + var(--page-action-bar-h, 0px))`,
     borderTop: `1px solid ${cssVars.colors.border}`,
     backgroundColor: cssVars.colors.background,
     textAlign: 'center',
