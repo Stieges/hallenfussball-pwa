@@ -110,3 +110,35 @@ test.describe('@ZP-109 Karte oben im Spielplan der Turnierleitung', () => {
     }
   });
 });
+
+test.describe('@ZP-109 schwebende Taste bei offenem Blatt (eigene Saat)', () => {
+  // eslint-disable-next-line no-empty-pattern -- Playwright verlangt das Objektmuster
+  test.beforeEach(({}, testInfo) => {
+    test.skip(testInfo.project.name.includes('iPhone'), 'Safe-Area-Emulation stört die Klicks');
+  });
+
+  test('@ZP-109 offenes Blatt am Handy: die schwebende Taste steht nicht, „Protokoll ansehen“ ist antippbar; nach dem Schließen steht sie wieder', async ({ page, seedIndexedDB }) => {
+    // Spiel 1 ist beendet (sein Blatt hat „Protokoll ansehen“), Spiel 2 läuft
+    const turnier = cup({ namen: NAMEN_LANG });
+    Object.assign(turnier.matches[0], { matchStatus: 'finished', scoreA: 1, scoreB: 0 });
+    Object.assign(turnier.matches[1], { matchStatus: 'running', scoreA: 0, scoreB: 0, timerStartTime: new Date().toISOString(), timerElapsedSeconds: 0 });
+    await seedIndexedDB({ tournaments: [turnier] });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/#/tournament/${ID}/schedule`);
+    await expect(page.getByTestId('schedule-current')).toContainText('Läuft · Spiel 2', { timeout: 15_000 });
+    const sprung = page.getByTestId('schedule-jump-to-live');
+
+    await page.evaluate(() => { window.scrollTo(0, document.documentElement.scrollHeight); });
+    await expect(sprung, 'Karte aus dem Bild: Taste da').toBeVisible();
+    await page.getByRole('article', { name: /^Spiel 1:/ }).getByTestId(`match-name-${turnier.matches[0].id}-home`).click();
+    const blatt = page.getByTestId('match-action-menu');
+    await expect(blatt).toBeVisible();
+    await animationenFertig(page);
+    await expect(sprung, 'solange das Blatt offen ist: keine Taste').toHaveCount(0);
+    await blatt.getByTestId('match-action-protocol').click({ trial: true, timeout: 5_000 });
+
+    await page.getByTestId('match-action-menu-close').click();
+    await expect(blatt).toHaveCount(0);
+    await expect(sprung, 'Blatt zu: Taste wieder da').toBeVisible();
+  });
+});
