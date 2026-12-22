@@ -342,7 +342,7 @@ beobachtet, bevor Daniel entscheidet, ob sie zur Pflicht werden (Ruling im Progr
   PR sofort einen Lauf auslöst, statt einen Leer-Commit zu erfordern, damit ein
   `synchronize`-Event das Label sieht.
 - **Was:** siehe Abschnitt „Visual Regression (Bildvergleiche)" unten für das Gesamtbild. Der
-  Job läuft im offiziellen Playwright-Container (`mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe`,
+  Job läuft im offiziellen Playwright-Container (`mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199`,
   exakt passend zur gepinnten `@playwright/test`-Version — ein eigener Pin-Check-Schritt
   (Abschluss-Fixrunde, final-review.md M9) vergleicht `npx playwright --version` gegen die
   Image-Version und bricht mit klarer Meldung ab, falls ein Dependabot-Bump von
@@ -414,7 +414,7 @@ allen anderen Projekten per `testIgnore` aus.
 ### Immer im offiziellen Container
 
 Lokale Docker-Läufe UND die CI (`.github/workflows/visual.yml`) verwenden exakt
-`mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe` — dieselbe Version wie das installierte
+`mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199` — dieselbe Version wie das installierte
 `@playwright/test` (`npx playwright --version`). Nur so ist ein lokal (im Container) erzeugter
 Snapshot mit dem in der CI (im selben Container) erzeugten identisch.
 
