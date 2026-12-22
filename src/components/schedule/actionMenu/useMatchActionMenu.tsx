@@ -7,6 +7,7 @@
  * - Ab hier verschieben: Dialog der Zeitverschiebung (über `MatchTimeShiftContext`)
  * - Schiedsrichter / Feld ändern: Auswahl direkt am Spiel (`MatchChoiceDialog`)
  * - Nicht angetreten / Wertung zurücknehmen: `forfeit`
+ * - Wieder öffnen (nur Turnierleitung, nur wo Regel D es erlaubt, @SL-292): `onNavigateToCockpit` mit `?matchId=`; das Cockpit fragt den Grund
  * - Ergebnis korrigieren: `onCorrect` – derselbe Dialog wie im Cockpit (@EK-063)
  * - Protokoll ansehen: `MatchProtocolSheet` (@FU-080, @FU-082)
  * Das Blatt (@SL-239): Kopf mit Abzeichen, Meta-Zeile und Spielzeile (`MatchActionSummary`), Symbol je Eintrag, „X“ oben, die Haupttaste je
@@ -42,6 +43,8 @@ export interface UseMatchActionMenuArgs {
   onEnterResult?: (matchId: string) => void;
   onNavigateToCockpit?: (matchId: string) => void;
   onCorrect?: (matchId: string) => void;
+  /** Darf die Turnierleitung dieses beendete Spiel wieder öffnen (@SL-292, Regel D)? Ohne Angabe wird „Wieder öffnen“ nicht angeboten. */
+  reopenAllowed?: (matchId: string) => boolean;
   onRefereeChange?: (matchId: string, refereeNumber: number | null) => void;
   onFieldChange?: (matchId: string, fieldNumber: number) => void;
   forfeit?: MatchForfeitActions;
@@ -63,7 +66,7 @@ export interface MatchActionMenu {
 type Follow = { kind: MatchChoiceKind | 'protocol'; matchId: string } | null;
 
 export function useMatchActionMenu(args: UseMatchActionMenuArgs): MatchActionMenu {
-  const { rights, liveMatches, matches, sides, numberOfFields, refereeChoices, onEnterResult, onNavigateToCockpit, onCorrect, onRefereeChange, onFieldChange, forfeit } = args;
+  const { rights, liveMatches, matches, sides, numberOfFields, refereeChoices, onEnterResult, onNavigateToCockpit, onCorrect, onRefereeChange, onFieldChange, forfeit, reopenAllowed } = args;
   const { t } = useTranslation('tournament');
   const shiftFrom = useContext(MatchTimeShiftContext)?.shiftFrom;
   const [openId, setOpenId] = useState<string | null>(null);
@@ -75,6 +78,7 @@ export function useMatchActionMenu(args: UseMatchActionMenuArgs): MatchActionMen
     return matchActionsFor({
       status: matchViewOf(sides, id)?.status,
       rights,
+      reopenAllowed: reopenAllowed?.(id) ?? false,
       wired: {
         enterResult: onEnterResult !== undefined,
         cockpit: onNavigateToCockpit !== undefined,
@@ -86,7 +90,7 @@ export function useMatchActionMenu(args: UseMatchActionMenuArgs): MatchActionMen
         endAndEnter: onEnterResult !== undefined,
       },
     });
-  }, [rights, sides, onEnterResult, onNavigateToCockpit, shiftFrom, onRefereeChange, refereeChoices.length, onFieldChange, numberOfFields, forfeit, onCorrect]);
+  }, [rights, sides, onEnterResult, onNavigateToCockpit, shiftFrom, onRefereeChange, refereeChoices.length, onFieldChange, numberOfFields, forfeit, onCorrect, reopenAllowed]);
 
   // @SL-193: ein Helfer ohne Aktion bei einem gewerteten oder abgesetzten Spiel bekommt einen kurzen Hinweis statt einer leeren Auswahl
   const toast = useOptionalToast();
@@ -111,7 +115,8 @@ export function useMatchActionMenu(args: UseMatchActionMenuArgs): MatchActionMen
       case 'enterResult':
       case 'endAndEnter': onEnterResult?.(id); break;
       case 'kickOff':
-      case 'toCockpit': onNavigateToCockpit?.(id); break;
+      case 'toCockpit':
+      case 'reopen': onNavigateToCockpit?.(id); break; // @SL-292: das Cockpit des Spiels, dort fragt die App den Grund
       case 'shiftFrom': shiftFrom?.(id); break;
       case 'changeReferee': setFollow({ kind: 'referee', matchId: id }); break;
       case 'changeField': setFollow({ kind: 'field', matchId: id }); break;

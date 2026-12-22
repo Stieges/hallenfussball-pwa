@@ -39,6 +39,8 @@ export interface CockpitDialogState {
   finishFrage: { restText: string } | null;
   /** „Spiel fortsetzen“ offen (LT-6): Grenzen der Restzeit, sonst `null`. */
   fortsetzen?: RestGrenzen | null;
+  /** „Wieder öffnen“ der Turnierleitung offen (@FU-133): Grenzen der Restzeit, sonst `null`. */
+  wiederOeffnen?: RestGrenzen | null;
   showPenaltyShootout: boolean;
   /** Das Banner „Unentschieden im Finalspiel“ gehört zum alten Weg; mit dem Blatt „Wie wird entschieden?“ (`onChooseTiebreak`) steht es nicht darüber (@OB-009). */
   showTiebreakerBanner: boolean;
@@ -63,6 +65,9 @@ export interface CockpitOverlayHandlers {
   /** „Spiel fortsetzen“ (LT-6): Abbrechen bzw. Restzeit in Sekunden übernehmen. */
   closeFortsetzen?: () => void;
   confirmFortsetzen?: (restSekunden: number) => void;
+  /** „Wieder öffnen“ (@FU-133): Abbrechen bzw. Restzeit in Sekunden und Grund übernehmen. */
+  closeWiederOeffnen?: () => void;
+  confirmWiederOeffnen?: (restSekunden: number, grund?: string) => void;
   closeSettings: () => void;
   changeSettings: (settings: MatchCockpitSettings) => void;
   testSound: () => void;
@@ -126,6 +131,11 @@ export function CockpitOverlays(props: CockpitOverlaysProps): ReactElement {
       <ResumeFinishedDialog
         offen={(dialogs.fortsetzen ?? null) !== null} spielNummer={match.number} grenzen={dialogs.fortsetzen ?? null} teams={[match.homeTeam, match.awayTeam]}
         onFortsetzen={(rest) => { handlers.confirmFortsetzen?.(rest); }} onAbbrechen={() => { handlers.closeFortsetzen?.(); }}
+      />
+
+      <ResumeFinishedDialog
+        mitGrund offen={(dialogs.wiederOeffnen ?? null) !== null} spielNummer={match.number} grenzen={dialogs.wiederOeffnen ?? null} teams={[match.homeTeam, match.awayTeam]}
+        onFortsetzen={(rest, grund) => { handlers.confirmWiederOeffnen?.(rest, grund); }} onAbbrechen={() => { handlers.closeWiederOeffnen?.(); }}
       />
 
       <MoreSheet isOpen={dialogs.showMore} onClose={handlers.closeMore} punkte={mehr.punkte} aktionen={mehr.aktionen} tournamentId={tournamentId} />

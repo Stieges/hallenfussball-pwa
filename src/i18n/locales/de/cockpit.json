@@ -30,6 +30,7 @@
     "wiederangepfiffen": "Wiederanpfiff – der nächste Abschnitt läuft",
     "fortgesetzt": "Spiel fortgesetzt",
     "fortgesetztNachAbpfiff": "Spiel fortgesetzt",
+    "wiederGeoeffnet": "Spiel wieder geöffnet",
     "abgepfiffen": "Spiel abgepfiffen",
     "seitenGetauscht": "Seiten getauscht",
     "zeitGesetzt": "Zeit auf {{zeit}} gesetzt",
@@ -605,6 +606,7 @@
     "weiterNaechstes": "Nächstes Spiel",
     "fortsetzen": "Spiel fortsetzen",
     "fortsetzenRest": "noch {{sekunden}} s",
+    "wiederOeffnen": "Wieder öffnen",
     "abgeschlossen": "Das Turnier ist abgeschlossen",
     "korrigieren": "Korrigieren",
     "mehr": "Mehr",
@@ -612,6 +614,7 @@
     "beendet": "Spiel ist beendet – Korrektur über die Turnierleitung",
     "beendetFolgespiel": "Spiel ist beendet – Korrektur über die Turnierleitung. Spiel {{nummer}} ist schon angepfiffen: Die Korrektur kann auch Spiel {{nummer}} ändern.",
     "folgespielHinweis": "Spiel {{nummer}} ist schon angepfiffen – eine Korrektur kann auch Spiel {{nummer}} ändern",
+    "wiederOeffnenGesperrt": "Auf {{feld}} ist nach diesem Spiel schon ein anderes Spiel angepfiffen – „Wieder öffnen“ geht nicht mehr, „Korrigieren“ bleibt möglich",
     "leitet": "{{feld}} wird von {{name}} gesteuert",
     "leitetOhneName": "{{feld}} wird von einem anderen Gerät gesteuert",
     "uebergegangen": "Die Spielleitung hat jetzt {{name}}",
@@ -754,6 +757,23 @@
   "fortsetzenZeile": {
     "ende": "Spiel {{nummer}} · Ende {{stand}}",
     "taste": "Spiel {{nummer}} fortsetzen"
+  },
+  "wiederOeffnen": {
+    "titel": "Spiel {{spiel}} wieder öffnen",
+    "bestaetigen": "Wieder öffnen",
+    "grundLabel": "Grund",
+    "grundPlatzhalter": "Grund wählen",
+    "grundPflicht": "$t(tournament:schedule.resultEntry.reasonRequired)",
+    "notizLabel": "$t(tournament:schedule.resultEntry.noteLabel)",
+    "notizGrenze": "höchstens {{max}} Zeichen",
+    "notizPflicht": "$t(tournament:schedule.resultEntry.noteRequired)",
+    "gruende": {
+      "input_error": "$t(tournament:schedule.resultEntry.reasons.input_error)",
+      "referee_decision": "$t(tournament:schedule.resultEntry.reasons.referee_decision)",
+      "protest_accepted": "$t(tournament:schedule.resultEntry.reasons.protest_accepted)",
+      "technical_error": "$t(tournament:schedule.resultEntry.reasons.technical_error)",
+      "other": "$t(tournament:schedule.resultEntry.reasons.other)"
+    }
   },
   "fortsetzen": {
     "titel": "Spiel {{spiel}} fortsetzen",

@@ -53,6 +53,8 @@ interface FinalStageScheduleProps {
   /** „Ergebnis korrigieren“: derselbe Dialog wie im Cockpit (@EK-063) */
   onCorrect?: (matchId: string) => void;
   onNavigateToCockpit?: (matchId: string) => void;
+  /** @SL-292: darf die Turnierleitung dieses beendete Spiel wieder öffnen (Regel D)? Ohne Angabe: „Wieder öffnen“ wird nicht angeboten. */
+  reopenAllowed?: (matchId: string) => boolean;
   /** Wer ein Spiel zuletzt geändert hat, für den Hinweis „inzwischen geändert“ der Schnelleingabe (@FU-104) */
   changeAuthorOf?: (matchId: string) => Promise<string | null>;
   clockOf?: (matchId: string) => SpectatorClock | null; // Restzeit laufender Spiele (@ZM-162)
@@ -84,6 +86,7 @@ export const FinalStageSchedule: React.FC<FinalStageScheduleProps> = ({
   actionRights,
   onCorrect,
   onNavigateToCockpit,
+  reopenAllowed,
   changeAuthorOf,
   clockOf,
   onMatchSwap,
@@ -105,7 +108,7 @@ export const FinalStageSchedule: React.FC<FinalStageScheduleProps> = ({
   // Eine Tippfläche je Spiel: die Aktionsauswahl (@SL-193); „Ergebnis eintragen“ setzt den Fokus auf das Eingabefeld des Spiels
   const menu = useMatchActionMenu({
     rights: actionRights, liveMatches, matches, sides, numberOfFields, refereeChoices: refereeChoiceList,
-    onEnterResult: onScoreChange ? focusScoreInput : undefined, onNavigateToCockpit, onCorrect, onRefereeChange, onFieldChange, forfeit,
+    onEnterResult: onScoreChange ? focusScoreInput : undefined, onNavigateToCockpit, onCorrect, onRefereeChange, onFieldChange, forfeit, reopenAllowed,
   });
   const openMenu = menu.enabled && !editingSchedule ? menu.open : undefined;
   const inlineForfeit = menu.enabled ? undefined : forfeit; // „Nicht angetreten“ steht dann in der Auswahl

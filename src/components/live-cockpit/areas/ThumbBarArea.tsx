@@ -5,7 +5,7 @@
  * Tasten-Hinweise). Ohne Steuerrecht steht statt der Leiste die Nur-Lesen-Zeile. Die Leiste steht im Fluss am unteren Rand
  * der Cockpit-Spalte (`position: sticky`), damit „Wiederanpfiff“ auch bei 360 × 640 im ersten Bildschirm liegt.
  * „Abpfiff halten“ ist ein Halteknopf (Entscheidung A2, @SL-157); „Spiel fortsetzen“ steht, solange `controls.onFortsetzen` da ist (LT-6,
- * @SL-074, @SL-075); „Korrigieren“ bindet LT-5.
+ * @SL-074, @SL-075); „Wieder öffnen“ der Turnierleitung steht, solange `controls.onWiederOeffnen` da ist (@SL-075, @FU-133); „Korrigieren“ bindet LT-5.
  */
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -36,6 +36,8 @@ export interface ThumbBarAreaProps {
   fortsetzenRestS?: number;
   /** Spielnummer des schon angepfiffenen K.-o.-Folgespiels (@SL-266): nach dem Abpfiff der Hinweis auf die Folgen einer Korrektur, für die Leitung und für Helfer. */
   koFolgespielNummer?: number;
+  /** Regel D (@SL-075, @FU-133): auf demselben Feld ist nach diesem Spiel schon ein anderes Spiel angepfiffen – der Leitung nennt der Hinweis, warum „Wieder öffnen“ fehlt. */
+  folgespielAmFeld?: boolean;
   /** „Nächstes Spiel“ nach dem Abpfiff: das nächste Spiel des Felds (@SL-162, @SL-272). */
   onWeiterNaechstes: () => void;
   /** „Korrigieren“ nach dem Abpfiff (@SL-159): öffnet die Korrektur mit Grund; ohne Handler keine Taste. */
@@ -65,7 +67,7 @@ export function ThumbBarArea(p: ThumbBarAreaProps): ReactElement | null {
   const rueckgaengig = controls.onUndo ?? (() => undefined);
 
   // „Spiel fortsetzen“ nur mit Handler (30 Sekunden Endstand, einmal, Ende durch Ablauf; LT-6); „Korrigieren“ mit Weg und Leitungsrecht (@SL-159).
-  const modell = leisteFuer(phase, { layout, istLeitung, fortsetzenMoeglich: controls.onFortsetzen !== undefined, korrigierenMoeglich: p.onKorrigieren !== undefined });
+  const modell = leisteFuer(phase, { layout, istLeitung, fortsetzenMoeglich: controls.onFortsetzen !== undefined, korrigierenMoeglich: p.onKorrigieren !== undefined, wiederOeffnenMoeglich: controls.onWiederOeffnen !== undefined });
   if (modell.aktionen.length === 0) { return null; }
 
   if (!kannSteuern) {
@@ -111,6 +113,10 @@ export function ThumbBarArea(p: ThumbBarAreaProps): ReactElement | null {
             testId: 'match-finish-button', beschreibung: t('abpfiff.beschreibung'),
           },
         };
+      case 'wiederOeffnen': {
+        const onWiederOeffnen = controls.onWiederOeffnen;
+        return onWiederOeffnen ? aktion(t('leiste.wiederOeffnen'), 'match-reopen-button', 'neben', onWiederOeffnen, <MatchIcons.Stopwatch />) : null;
+      }
       case 'korrigieren': {
         const onKorrigieren = p.onKorrigieren;
         return onKorrigieren ? aktion(t('leiste.korrigieren'), 'match-correct-button', 'neben', onKorrigieren, <MatchIcons.Edit />) : null;
@@ -133,6 +139,8 @@ export function ThumbBarArea(p: ThumbBarAreaProps): ReactElement | null {
     ? { text: p.koFolgespielNummer === undefined ? t('leiste.beendet') : t('leiste.beendetFolgespiel', { nummer: p.koFolgespielNummer }), testId: 'bar-finished' }
     : istLeitung && phase.zustand === 'abgepfiffen' && p.koFolgespielNummer !== undefined
     ? { text: t('leiste.folgespielHinweis', { nummer: p.koFolgespielNummer }), testId: 'match-ko-folgespiel-hinweis' }
+    : istLeitung && phase.zustand === 'abgepfiffen' && p.folgespielAmFeld === true && controls.onFortsetzen === undefined
+    ? { text: t('leiste.wiederOeffnenGesperrt', { feld: p.fieldName }), testId: 'match-reopen-gesperrt-hinweis' }
     : controls.undoHint && phase.zustand !== 'abgepfiffen' ? { text: controls.undoHint, testId: 'match-undo-hint' } : undefined;
 
   return (

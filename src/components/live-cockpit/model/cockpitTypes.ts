@@ -49,6 +49,8 @@ export interface CockpitControls {
   onFinish: () => void;
   /** „Spiel fortsetzen“ (LT-6): öffnet das Blatt mit der Restzeit; ohne Handler keine Taste (@SL-075). */
   onFortsetzen?: () => void;
+  /** „Wieder öffnen“ der Turnierleitung (@SL-075, @FU-133): öffnet das Blatt mit Grund; ohne Handler keine Taste. */
+  onWiederOeffnen?: () => void;
   onEventLog: () => void;
   onMore: () => void;
   /** A-08c: ohne Handler kein Punkt „Uhr korrigieren“ (@FU-071). */

@@ -10,7 +10,7 @@ import type { CockpitPhase } from './cockpitPhase';
 
 export type LeistenAktion =
   | 'anpfiff' | 'pause' | 'weiter' | 'wiederanpfiff' | 'anpfiffVerlaengerung' | 'entscheidung'
-  | 'abpfiffHalten' | 'rueckgaengig' | 'ereignisse' | 'weiterNaechstes' | 'fortsetzen' | 'korrigieren' | 'mehr';
+  | 'abpfiffHalten' | 'rueckgaengig' | 'ereignisse' | 'weiterNaechstes' | 'fortsetzen' | 'wiederOeffnen' | 'korrigieren' | 'mehr';
 
 export interface LeisteKontext {
   layout: 'daumen' | 'breit';
@@ -20,6 +20,8 @@ export interface LeisteKontext {
   fortsetzenMoeglich: boolean;
   /** „Korrigieren“ ist verdrahtet und möglich (B-24 / LT-5). */
   korrigierenMoeglich: boolean;
+  /** „Wieder öffnen“ der Turnierleitung ist möglich (@SL-075, @FU-133): ohne Frist, solange kein später angepfiffenes Spiel auf dem Feld steht; nie zugleich mit `fortsetzenMoeglich`. */
+  wiederOeffnenMoeglich?: boolean;
 }
 
 export interface LeisteModell {
@@ -53,7 +55,8 @@ const FESTE: Record<Exclude<CockpitPhase['zustand'], 'abgepfiffen'>, Plaetze> = 
 };
 
 function nachAbpfiff(k: LeisteKontext): LeistenAktion[] {
-  const fortsetzen: LeistenAktion[] = k.fortsetzenMoeglich ? ['fortsetzen'] : [];
+  // „Wieder öffnen“ der Leitung steht an dem Platz, den innerhalb der 30 Sekunden „Spiel fortsetzen“ hat (die Leiste hat unter 1024 px nur fünf Plätze)
+  const fortsetzen: LeistenAktion[] = k.fortsetzenMoeglich ? ['fortsetzen'] : k.istLeitung && k.wiederOeffnenMoeglich === true ? ['wiederOeffnen'] : [];
   const korrigieren: LeistenAktion[] = k.istLeitung && k.korrigierenMoeglich ? ['korrigieren'] : [];
   return k.layout === 'daumen'
     ? [...fortsetzen, 'weiterNaechstes', 'ereignisse', ...korrigieren, 'mehr']

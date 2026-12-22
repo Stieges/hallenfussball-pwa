@@ -40,7 +40,7 @@ export interface CockpitClock {
   /** Uhr auf `clockMs` stellen (B-08d, CLOCK_ADJUST); `previousClockMs` ist der bisherige Stand. */
   korrigiereUhr: (clockMs: number, previousClockMs: number) => Promise<string | null>;
   /** „Spiel fortsetzen“ nach dem Abpfiff (LT-6, REOPEN): Uhr läuft ab `clockMs` weiter. */
-  fortsetzen: (clockMs: number) => Promise<string | null>;
+  fortsetzen: (clockMs: number, reason?: string) => Promise<string | null>;
 }
 
 export function useCockpitClock(args: CockpitClockArgs): CockpitClock {
