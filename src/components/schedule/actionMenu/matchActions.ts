@@ -27,6 +27,7 @@ export type MatchActionId =
   | 'revokeForfeit'
   | 'toCockpit'
   | 'endAndEnter'
+  | 'reopen'
   | 'correct'
   | 'protocol';
 
@@ -54,6 +55,8 @@ export interface MatchActionInput {
   status: ViewMatchStatus | undefined;
   rights: MatchActionRights;
   wired: MatchActionWiring;
+  /** Darf die Turnierleitung dieses beendete Spiel jetzt wieder öffnen (@SL-292, Regel D; `reopenAllowedOf`)? Ohne Angabe nein. */
+  reopenAllowed?: boolean;
 }
 
 /** Zustand des Spiels, wie ihn die Tabelle von @SL-193 nennt. */
@@ -76,7 +79,7 @@ export function actionPhaseOf(status: ViewMatchStatus | undefined): MatchActionP
 }
 
 /** Die Aktionen in der Reihenfolge der Tabelle; leer = der Tipp öffnet nichts. */
-export function matchActionsFor({ status, rights, wired }: MatchActionInput): MatchActionId[] {
+export function matchActionsFor({ status, rights, wired, reopenAllowed = false }: MatchActionInput): MatchActionId[] {
   const { lead, play, schedule } = rights;
   const out: MatchActionId[] = [];
   switch (actionPhaseOf(status)) {
@@ -93,6 +96,8 @@ export function matchActionsFor({ status, rights, wired }: MatchActionInput): Ma
       if (lead && wired.endAndEnter) { out.push('endAndEnter'); }
       break;
     case 'finished':
+      // @SL-292: „Wieder öffnen“ nur der Turnierleitung und nur, wo Regel D es erlaubt; es führt ins Cockpit (dort fragt die App den Grund)
+      if (lead && wired.cockpit && reopenAllowed) { out.push('reopen'); }
       if (lead && wired.correct) { out.push('correct'); }
       out.push('protocol');
       break;

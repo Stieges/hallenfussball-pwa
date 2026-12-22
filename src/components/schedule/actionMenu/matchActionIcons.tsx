@@ -37,6 +37,8 @@ export function MatchActionIcon({ action }: { action: MatchActionId }): ReactEle
       return <Ban size={size} />;
     case 'revokeForfeit':
       return <Icons.Restore size={size} />;
+    case 'reopen':
+      return <Icons.Restore size={size} />;
     case 'protocol':
       return <Icons.List size={size} />;
   }

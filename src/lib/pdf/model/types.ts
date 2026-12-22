@@ -1,6 +1,6 @@
 /**
  * Seitenmodell des Spielplan-PDFs (PDF-Paket § 3, Vorlauf V1): WAS auf welcher Seite steht und WO. Alle Maße in mm ab
- * der linken oberen Papierecke, Schrift in pt. Gebaut von `model/*` (T6, rein, ohne jsPDF), 1:1 gezeichnet von
+ * der linken oberen Papierecke, Schrift in pt. Gebaut von `model/*` (T6, rein, ohne PDF-Bibliothek), 1:1 gezeichnet von
  * `render/*` (T7a, T7b): Die Zeichenschicht rechnet keine Position mehr und misst keinen Text.
  *
  * Farben stehen nicht im Modell. Flächen und Striche nennen ihre Art; Akzent, Zebra-Ton und Strichstärke setzt die
@@ -188,7 +188,15 @@ export interface StandingsTableBlock extends BlockBase {
   heavy?: Segment[];
   group?: GroupMark;
   runs: TextRun[];
+  /**
+   * Nur die Seite „Siegerehrung“ (@DR-052): die Textstücke von `runs` nach Teilen geordnet (in derselben Folge), damit die Zeichenschicht
+   * Überschriften, Plätze, den Tabellenkopf und die Zeilen der Torschützenliste auszeichnen kann. Ohne sie ergeben sich die Zellen aus dem Raster.
+   */
+  parts?: CeremonyPart[];
 }
+
+/** Ein Teil der Seite „Siegerehrung“: Überschrift, ein Platz, Kopf der Torschützenliste, eine Zeile der Liste oder die Fußnote, mit seinen Textstücken. */
+export interface CeremonyPart { part: 'title' | 'place' | 'head' | 'scorer' | 'note'; runs: TextRun[] }
 
 /** Strafstoßschießen um Platz 1 (@DR-036): Überschrift, Linien für beide Teams und ihre Treffer, ohne Kasten. */
 export interface ShootoutBlock extends BlockBase {

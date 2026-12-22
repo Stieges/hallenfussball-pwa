@@ -4,7 +4,7 @@
  *    (Karten-Ansicht, hochkant) eintragen – beide Felder nacheinander, ohne dass die Eingabe zurückspringt.
  *  - @OB-064 in der Finalrunde: Halbfinale 1 „FC Nord gegen SG Mitte“ (Gherkin-Beispiele Z.1–Z.3), Karte und Tabelle.
  */
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -19,6 +19,7 @@ import { teamSlot } from '../../../core/models/matchSlot';
 import { testUuid } from '../../../test/testIds';
 import { cssVars } from '../../../design-tokens';
 import { FinalStageSchedule } from '../FinalStageSchedule';
+import { zeigeHandyAnsicht, entferneHandyAnsicht } from '../../../test/handyAnsicht';
 import type { ScoreCommitResult } from '../../ui/molecules';
 import { matchOf, viewOf, type Cache } from './scheduleViewFixture';
 
@@ -100,6 +101,9 @@ describe('C-FINALRUNDE-MOBIL-EINGABE: offenes Finalrunden-Spiel am Handy eintrag
 });
 
 describe('@FU-101 Finalrunden-Karte (Handy, Tablet hochkant): zweistelliges Ergebnis', () => {
+  beforeEach(zeigeHandyAnsicht); // jsdom zeigt die Karte nicht von selbst (Medienabfrage)
+  afterEach(entferneHandyAnsicht);
+
   const rendern = (scoreB: number | undefined, onScoreChange: (id: string, a: number, b: number) => ScoreCommitResult = vi.fn()) => {
     const view = render(<FinalStageSchedule matches={[halbfinale({ scoreB })]} tournament={{ teams }} editable onScoreChange={onScoreChange} />);
     return { ...view, onScoreChange };
@@ -354,6 +358,9 @@ describe('@OB-064 Finalrunde: Karte (Handy) und Tabelle (Desktop)', () => {
 });
 
 describe('@FU-101 @FU-112 @FU-113 Finalrunde, laufendes Spiel (Tabelle und Karte)', () => {
+  beforeEach(zeigeHandyAnsicht); // jsdom zeigt die Karte nicht von selbst (Medienabfrage)
+  afterEach(entferneHandyAnsicht);
+
   const laeuft = () => ansicht({ matchStatus: 'running', scoreA: 0, scoreB: 0 });
   const rendernLaufend = (canEndRunning: boolean, onScoreChange: (id: string, a: number, b: number) => ScoreCommitResult = vi.fn()) => {
     render(

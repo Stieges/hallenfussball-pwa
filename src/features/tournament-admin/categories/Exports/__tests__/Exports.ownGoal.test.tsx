@@ -23,7 +23,7 @@ vi.mock('../../../../../features/match-engine/loadEngineEventsForExport', () => 
 }));
 
 const mockExportStatisticsToPDF = vi.hoisted(() => vi.fn());
-vi.mock('../../../../../lib/pdfStatisticsExporter', () => ({
+vi.mock('../../../../../lib/pdf/statisticsPdf', () => ({
   exportStatisticsToPDF: mockExportStatisticsToPDF,
 }));
 

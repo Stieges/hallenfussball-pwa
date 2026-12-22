@@ -167,6 +167,30 @@ describe('@EK-063 ein Dialog für die Korrektur – Spielplan und Cockpit', () =
       await vi.waitFor(() => { expect(screen.queryByTestId('cockpit-korrektur-dialog')).toBeNull(); });
     });
 
+    // @EK-018 Zwischenschutz (T3a): ein K.-o.-Remis wird abgewiesen; der Dialog öffnet wieder mit dem Hinweis, „bisher“ bleibt 2:1
+    // und die getippte Eingabe 2:2 steht weiter in den Feldern (kein Rücksprung auf 2:1, keine zweite Meldung „muss sich unterscheiden“).
+    it.each([[Spielplan, 'plan-korrigieren'], [Cockpit, 'cockpit-korrigieren']] as const)('@EK-018 Zwischenschutz: nach dem Hinweis stehen die getippten 2:2 weiter in den Feldern, bisher bleibt 2:1, keine Meldung „muss sich unterscheiden“, „Weiter“ aktiv', async (Einstieg, knopf) => {
+      const user = userEvent.setup();
+      const text = 'Ein K.-o.-Spiel braucht einen Sieger.';
+      mocks.enterScore.mockImplementationOnce(async (_id: string, _h: number, _a: number, _known: unknown, onStale?: (info: unknown) => void) => {
+        await new Promise((resolve) => { setTimeout(resolve, 0); }); // wie im echten Ablauf: der Dialog ist zwischendurch ausgeblendet
+        onStale?.({ message: text, now: { a: 2, b: 1 }, eingabe: { a: 2, b: 2 } });
+        return false;
+      });
+      render(<Einstieg istLeitung />);
+      await user.click(screen.getByTestId(knopf));
+      await tippe(user, screen.getByTestId('cockpit-korrektur-dialog'), '2', '2');
+      await user.click(screen.getByTestId('cockpit-korrektur-weiter'));
+
+      const dialog = await screen.findByTestId('cockpit-korrektur-dialog');
+      expect(within(dialog).getByTestId('cockpit-korrektur-stale')).toHaveTextContent(text);
+      expect(dialog).toHaveTextContent('Aktuelles Ergebnis: FC Nord 2:1 SV Süd');
+      expect(within(dialog).getByTestId('cockpit-korrektur-home')).toHaveValue(2);
+      expect(within(dialog).getByTestId('cockpit-korrektur-away')).toHaveValue(2);
+      expect(screen.queryByTestId('cockpit-korrektur-hint')).toBeNull();
+      expect(within(dialog).getByTestId('cockpit-korrektur-weiter')).toBeEnabled();
+    });
+
     it.each([[Spielplan, 'plan-korrigieren'], [Cockpit, 'cockpit-korrigieren']] as const)('@EK-032 Gegenbeispiel: ohne Fremdänderung schließt der Dialog nach dem Speichern, kein Hinweis', async (Einstieg, knopf) => {
       const user = userEvent.setup();
       render(<Einstieg istLeitung />);

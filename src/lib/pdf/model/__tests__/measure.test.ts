@@ -3,9 +3,9 @@
  * der Adapter auf jsPDF mit der eingebetteten Schrift aus T1 (ein Abgleich, Review G7).
  */
 import { describe, expect, it } from 'vitest';
-import { jsPDF } from 'jspdf';
-import { fontOf, registerPdfFonts } from '../../fonts';
-import { fixedWidthMeasure, jspdfMeasure } from '../measure';
+import { fontOf } from '../../fonts';
+import { testSurface } from '../../__tests__/surfaceSupport';
+import { fixedWidthMeasure, surfaceMeasure } from '../measure';
 import { FAKE_MEASURE } from '../../__tests__/fixtures/fakeMeasure';
 
 describe('fixedWidthMeasure (Fake der Modelltests)', () => {
@@ -22,16 +22,15 @@ describe('fixedWidthMeasure (Fake der Modelltests)', () => {
   });
 });
 
-describe('jspdfMeasure (Adapter, Schrift aus T1)', () => {
-  it('misst wie getTextWidth in mm, fett breiter als normal, doppelte Größe doppelt so breit', async () => {
-    const doc = new jsPDF({ unit: 'mm', format: 'a4' });
-    const mode = await registerPdfFonts(doc);
+describe('surfaceMeasure (Adapter über die Zeichenschicht, Schrift aus T1)', () => {
+  it('misst wie textWidth in mm, fett breiter als normal, doppelte Größe doppelt so breit', async () => {
+    const { surface, mode } = await testSurface();
     expect(mode.fallback).toBe(false);
-    const measure = jspdfMeasure(doc, fontOf(doc));
+    const measure = surfaceMeasure(surface, fontOf(surface));
 
-    doc.setFont(fontOf(doc), 'normal');
-    doc.setFontSize(12);
-    const direkt = doc.getTextWidth('SG Grabenstätt/Chieming');
+    surface.setFont(fontOf(surface), 'normal');
+    surface.setFontSize(12);
+    const direkt = surface.textWidth('SG Grabenstätt/Chieming');
     const normal = measure.width('SG Grabenstätt/Chieming', 12, 'normal');
 
     expect(normal).toBeCloseTo(direkt, 6);
@@ -40,15 +39,13 @@ describe('jspdfMeasure (Adapter, Schrift aus T1)', () => {
   });
 
   it('lässt Schrift, Schnitt und Größe des Dokuments unverändert', async () => {
-    const doc = new jsPDF({ unit: 'mm', format: 'a4' });
-    await registerPdfFonts(doc);
-    doc.setFont(fontOf(doc), 'normal');
-    doc.setFontSize(9);
+    const { surface } = await testSurface();
+    surface.setFont(fontOf(surface), 'normal');
+    surface.setFontSize(9);
+    const vorher = surface.textWidth('Live-Ergebnisse');
 
-    jspdfMeasure(doc, fontOf(doc)).width('Live-Ergebnisse', 14, 'bold');
+    surfaceMeasure(surface, fontOf(surface)).width('Live-Ergebnisse', 14, 'bold');
 
-    expect(doc.getFont().fontStyle).toBe('normal');
-    expect(doc.getFont().fontName).toBe(fontOf(doc));
-    expect(doc.getFontSize()).toBe(9);
+    expect(surface.textWidth('Live-Ergebnisse')).toBeCloseTo(vorher, 9);
   });
 });

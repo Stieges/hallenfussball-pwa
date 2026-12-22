@@ -12,7 +12,7 @@ import type { Team } from '../../../types/tournament';
 import { pageGeometry } from '../layout';
 import { buildSchedulePdf, type PDFExportOptions } from '../schedulePdf';
 import { HALLENCUP_ID, HALLENCUP_STANDINGS, finalsMatches, hallencupSchedule, hallencupTournament } from './pdfFixture';
-import { readLayout, readMetadata, type LayoutPage } from './pdfjsLayout';
+import { joinedTexts, readLayout, readMetadata, type LayoutPage } from './pdfjsLayout';
 import { linienIn, mitStand, SIZE_TOL, TOL, textsIn, senkrecht, zeileVon } from './pdfScoreSupport';
 import { translatorFor } from './pdfText';
 import { squash } from './pdfjsText';
@@ -38,12 +38,11 @@ function halbfinaleBesetzt(): { schedule: ReturnType<typeof hallencupSchedule>; 
 
 async function seiten(edition: 'plan' | 'blank', options: Partial<PDFExportOptions> = {}, tournament = hallencupTournament()): Promise<{ pages: LayoutPage[]; nummer: number; bytes: Uint8Array }> {
   const { schedule, nummer } = halbfinaleBesetzt();
-  const { doc } = await buildSchedulePdf({
+  const { bytes } = await buildSchedulePdf({
     schedule,
     standings: HALLENCUP_STANDINGS,
     options: { locale: 'de', translate: translatorFor('de'), tournament, edition, now: TOM, includeScores: true, ...options },
   });
-  const bytes = new Uint8Array(doc.output('arraybuffer'));
   return { pages: await readLayout(bytes), nummer, bytes };
 }
 
@@ -112,7 +111,7 @@ describe('@DR-005 @BM-052 Pflichtfall: Tom um 15:07, Spiel 11 steht 2:1, Halbfin
 
   it('@DR-035 unter den Tabellen steht keine Erklärung der Spaltenköpfe und keine zweite Wertungszeile (die Wertung steht im Kopf von Seite 1)', async () => {
     const { pages } = await seiten('blank');
-    const text = pages.flatMap(p => p.texts.map(t => t.str.trim()));
+    const text = pages.flatMap(p => joinedTexts(p.texts).map(t => t.str.trim()));
 
     expect(text.some(t => t.startsWith('Wertung:'))).toBe(false);
     expect(squash(pages[0].texts.map(t => t.str).join(' '))).toContain(squash('Wertung: Punkte'));
@@ -151,11 +150,11 @@ describe('@DR-005 @BM-052 Pflichtfall: Tom um 15:07, Spiel 11 steht 2:1, Halbfin
       hf.originA = undefined;
       hf.slotA = teamSlot(HALLENCUP_ID.nord);
     }
-    const { doc } = await buildSchedulePdf({
+    const { bytes } = await buildSchedulePdf({
       schedule, standings: HALLENCUP_STANDINGS,
       options: { locale: 'de', translate: translatorFor('de'), tournament: hallencupTournament(), edition: 'blank', now: TOM },
     });
-    const texte = textsIn(zeileVon(await readLayout(new Uint8Array(doc.output('arraybuffer'))), nummer)).map(t => t.str.trim());
+    const texte = textsIn(zeileVon(await readLayout(bytes), nummer)).map(t => t.str.trim());
 
     expect(texte).toContain('noch offen');
     expect(texte).not.toContain('FC Nord');
@@ -228,12 +227,12 @@ describe('@DR-009 eine Gruppe ohne Finalrunde, Fassung zum Ausfüllen', () => {
   it('Block „Platzierung“ mit Schreiblinien, auch bei abgeschlossenem Turnier keine Teamnamen aus dem Endstand', async () => {
     const teams: Team[] = Array.from({ length: 4 }, (_, i) => ({ id: testUuid(i), name: `Team ${String.fromCharCode(65 + i)}`, group: undefined }));
     const tournament = hallencupTournament({ teams, numberOfTeams: 4, groupSystem: 'roundRobin', numberOfGroups: 1 });
-    const { doc } = await buildSchedulePdf({
+    const { bytes } = await buildSchedulePdf({
       schedule: generateFullSchedule(tournament, 'de'),
       standings: undefined,
       options: { locale: 'de', translate: translatorFor('de'), tournament, edition: 'blank', closed: true, ranking: teams.map((team, i) => ({ place: i + 1, team })), now: TOM },
     });
-    const pages = await readLayout(new Uint8Array(doc.output('arraybuffer')));
+    const pages = await readLayout(bytes);
     const texte = pages.flatMap(p => p.texts.map(t => t.str.trim()));
 
     expect(texte.some(t => t === 'Platzierung')).toBe(true);

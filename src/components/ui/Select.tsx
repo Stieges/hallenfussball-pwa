@@ -30,6 +30,7 @@ export const Select: React.FC<SelectProps> = ({
   error = false,
   'data-testid': testId,
 }) => {
+  const selectId = React.useId();
   const containerStyles: CSSProperties = {
     display: 'flex',
     flexDirection: 'column',
@@ -68,12 +69,13 @@ export const Select: React.FC<SelectProps> = ({
   return (
     <div style={containerStyles}>
       {label && (
-        <label style={labelStyles}>
+        <label htmlFor={selectId} style={labelStyles}>
           {label}
           {required && <span style={{ color: cssVars.colors.error }}> *</span>}
         </label>
       )}
       <select
+        id={selectId}
         value={value}
         onChange={(e) => onChange?.(e.target.value)}
         disabled={disabled}

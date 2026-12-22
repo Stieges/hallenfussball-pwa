@@ -8,7 +8,7 @@ import { printEndTable } from '../../../design-tokens/print-endstand';
 import { printColumns } from '../../../design-tokens/print';
 import { printAccentDefault } from '../../../design-tokens/print-sheet';
 import { endstandHallencup, endstandNikolaus, endstandPages, istFett, seiteMit } from './endstandSupport';
-import type { LayoutPage, LayoutText } from './pdfjsLayout';
+import { joinedTexts, type LayoutPage, type LayoutText } from './pdfjsLayout';
 
 const TOL = 0.05;
 const trim = (t: LayoutText): string => t.str.trim();
@@ -92,19 +92,19 @@ describe('@DR-051 Tabellen im Endstand: Platz und Punkte am deutlichsten', () =>
 
   it('@DR-051 darunter steht einmal „Wertung: Punkte · Tordifferenz · Tore“ in 10,5 pt', async () => {
     const pages = await endstandPages(endstandHallencup({ placementLogic: [{ id: 'points', enabled: true }, { id: 'goalDifference', enabled: true }, { id: 'goalsFor', enabled: true }] }));
-    const zeilen = pages.flatMap(p => p.texts).filter(t => trim(t).startsWith('Wertung:') && t.size < 11);
+    const zeilen = pages.flatMap(p => joinedTexts(p.texts)).filter(t => trim(t).startsWith('Wertung:') && t.size < 11);
 
     expect(zeilen).toHaveLength(1);
     expect(trim(zeilen[0])).toBe('Wertung: Punkte · Tordifferenz · Tore');
     expect(Math.abs(zeilen[0].size - printEndTable.hintPt)).toBeLessThan(TOL);
-    const seite = pages.findIndex(p => p.texts.includes(zeilen[0]));
+    const seite = pages.findIndex(p => joinedTexts(p.texts).some(t => t.y === zeilen[0].y && t.x === zeilen[0].x));
     expect(seite).toBe(pages.indexOf(tabellenSeite(pages)));
   });
 
   it('@DR-051 die Zeile „Wertung: …“ nennt die Kriterien in der Reihenfolge der Turnierregel, mit „direkter Vergleich“, wenn er gilt', async () => {
     const pages = await endstandPages(endstandHallencup({ placementLogic: [{ id: 'points', enabled: true }, { id: 'goalsFor', enabled: true }, { id: 'directComparison', enabled: true }, { id: 'goalDifference', enabled: false }] }));
 
-    expect(pages.flatMap(p => p.texts).map(trim)).toContain('Wertung: Punkte · Tore · direkter Vergleich');
+    expect(pages.flatMap(p => joinedTexts(p.texts)).map(trim)).toContain('Wertung: Punkte · Tore · direkter Vergleich');
   });
 
   it('Abschlusstabelle (Nikolausturnier-Datensatz des Mockups, eine Gruppe, ohne Torschützen): gleiche Hervorhebung, Wertungszeile darunter', async () => {
@@ -120,7 +120,7 @@ describe('@DR-051 Tabellen im Endstand: Platz und Punkte am deutlichsten', () =>
   it('@DR-051 gilt der direkte Vergleich nicht (ausgeschaltet), steht er nicht in der Zeile „Wertung: …“', async () => {
     const pages = await endstandPages(endstandHallencup({ placementLogic: [{ id: 'points', enabled: true }, { id: 'directComparison', enabled: false }, { id: 'goalDifference', enabled: true }, { id: 'goalsFor', enabled: true }] }));
 
-    expect(pages.flatMap(p => p.texts).map(trim)).toContain('Wertung: Punkte · Tordifferenz · Tore');
+    expect(pages.flatMap(p => joinedTexts(p.texts)).map(trim)).toContain('Wertung: Punkte · Tordifferenz · Tore');
   });
 
   it('Gegenbeispiel: im Spielplan (nicht Endstand) bleiben die Tabellen wie bisher, ohne Hinterlegung der Punkte und ohne Wertungszeile', async () => {

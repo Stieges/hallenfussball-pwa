@@ -116,8 +116,65 @@ describe('B4 Korrektur eines beendeten K.-o.-Spiels', () => {
     const done = enter(HF1, 3, 1);
     await act(async () => { await settle(); });
     expect(hook.result.current.prompt?.kind).toBe('reason');
+    expect(hook.result.current.prompt).not.toHaveProperty('folgen'); // @EK-017: „nennt der Dialog vor dem Speichern keine Folgen“
     await answer(null);
     await done;
+  });
+
+  // T3a (Zwischenschutz, strenger als @EK-018, kein Widerspruch): bis das Strafstoßergebnis in der Korrektur kommt, geht ein
+  // K.-o.-Remis nicht durch -- nichts gesendet, Hinweis statt Dialog. Der rote @EK-018-Test oben bleibt rot, bis der Dialog das Strafstoßergebnis fragt.
+  it('@EK-018 [App] Zwischenschutz: Halbfinale 1 2:1 → 2:2 wird im Gerät abgewiesen, nichts gesendet, Hinweis nennt den Sieger-Zwang', async () => {
+    const tournament = cup();
+    const { hook, enter, showWarning } = await mitZweiEinsBeendet(h, tournament);
+    const done = enter(HF1, 2, 2);
+    await act(async () => { await settle(); });
+    expect(await done).toBe(false);
+    expect(hook.result.current.prompt).toBeNull();
+    expect(sentTypes(h)).toEqual([]);
+    expect(String(showWarning.mock.calls.at(-1)?.[0])).toMatch(/K\.-o\.-Spiel braucht einen Sieger/);
+  });
+
+  it('@EK-018 [App] Zwischenschutz im Dialog (Cockpit, „Ergebnis korrigieren“): der Hinweis kommt über onStale, der Dialog bleibt offen (Stand unverändert 2:1), kein Toast, nichts gesendet', async () => {
+    const tournament = cup();
+    const { hook, answer, showWarning } = await mitZweiEinsBeendet(h, tournament);
+    const onStale = vi.fn();
+    let done: Promise<boolean> = Promise.resolve(true);
+    act(() => { done = hook.result.current.enterScore(HF1, 2, 2, { a: 2, b: 1 }, onStale); });
+    await act(async () => { await settle(); });
+    expect(await done).toBe(false);
+    await answer(null);
+    expect(onStale).toHaveBeenCalledWith({ message: expect.stringMatching(/K\.-o\.-Spiel braucht einen Sieger/), now: { a: 2, b: 1 }, eingabe: { a: 2, b: 2 } });
+    expect(showWarning).not.toHaveBeenCalled();
+    expect(sentTypes(h)).toEqual([]);
+  });
+
+  // @EK-015 / @TM-070: nicht angepfiffene Folgespiele nennt der Dialog nicht (die Marke „neu besetzt“ folgt nach dem Speichern)
+  it('@EK-015 @TM-070 [App] Der Sieger kippt (2:1 → 2:3), Finale und Spiel um Platz 3 sind nicht angepfiffen: der Dialog nennt keine Folgen', async () => {
+    const tournament = cup('scheduled');
+    const { hook, enter, answer } = await mitZweiEinsBeendet(h, tournament);
+    const done = enter(HF1, 2, 3);
+    await act(async () => { await settle(); });
+    expect(hook.result.current.prompt?.kind).toBe('reason');
+    expect(hook.result.current.prompt).not.toHaveProperty('folgen');
+    await answer('input_error');
+    await done;
+    expect(sentTypes(h)).toEqual([['CORRECTION']]);
+  });
+
+  it('@EK-018 [App] Zwischenschutz: die Sperre gilt nur im K.-o. -- ein Gruppenspiel 2:1 → 2:2 fragt weiter den Grund und wird korrigiert', async () => {
+    const view = setup(h, gruppeAAbgeschlossen('scheduled'));
+    const eintrag = view.enter(SPIEL_7, 2, 1);
+    await act(async () => { await settle(); });
+    if (view.hook.result.current.prompt?.kind === 'future') { await view.answer('yes'); }
+    await eintrag;
+    h.api.mockClear();
+    const korrektur = view.enter(SPIEL_7, 2, 2);
+    await act(async () => { await settle(); });
+    expect(view.hook.result.current.prompt?.kind).toBe('reason');
+    await view.answer('input_error');
+    await korrektur;
+    await settle();
+    expect(sentTypes(h)).toEqual([['CORRECTION']]);
   });
 
   it('@EK-053 [App] Halbfinale 1 endete 1:1 mit 4:3 im Strafstoßschießen, Olli korrigiert mit Grund auf 2:1: beendet mit 2:1, ohne Strafstoßschießen, eine Korrektur gesendet', async () => {
@@ -193,8 +250,7 @@ describe('B4 Korrektur eines beendeten K.-o.-Spiels', () => {
   ])('@EK-015 Finale und Spiel um Platz 3 $stand', ({ status, hinweis }) => {
     // Server-Teil (Paarungen bleiben, Folgen-Hinweis je Spiel, Speichern trotzdem) deckt scripts/ko-weiterrueck-check.sh P-8 ab.
     // Hier der Dialog-Teil: „Dann warnt der Dialog vor dem Speichern, dass SG Mitte statt FC Nord ins Finale … käme und beide Spiele <Hinweis>“.
-    // Rot-Beleg: Der Dialog zeigt nur „bisher 2:1 – neu 2:3“, keine Warnung zu Finale und Spiel um Platz 3.
-    it.fails(`@EK-015 [App] Befund C-KORREKTUR-DIALOG-OHNE-FOLGENWARNUNG: Zeile „${status}“: Olli ändert Halbfinale 1 auf 2:3 → der Dialog warnt vor dem Speichern (Auswärtsteam statt Heimteam ins Finale, Heimteam statt Auswärtsteam ins Spiel um Platz 3) und kann trotzdem speichern`, async () => {
+    it(`@EK-015 [App] Zeile „${status}“: Olli ändert Halbfinale 1 auf 2:3 → der Dialog warnt vor dem Speichern (Auswärtsteam statt Heimteam ins Finale, Heimteam statt Auswärtsteam ins Spiel um Platz 3) und kann trotzdem speichern`, async () => {
       const tournament = cup(status);
       const { hook, enter, answer } = await mitZweiEinsBeendet(h, tournament);
       const done = enter(HF1, 2, 3);

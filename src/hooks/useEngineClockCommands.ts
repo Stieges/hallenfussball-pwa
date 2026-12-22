@@ -38,8 +38,8 @@ export interface EngineClockCommands {
   endSection: (timing?: CommandTiming, options?: ClockCommandOptions) => Promise<string | null>;
   adjustClock: (clockMs: number, previousClockMs: number) => Promise<string | null>;
   finish: (timing?: CommandTiming, options?: ClockCommandOptions) => Promise<string | null>;
-  /** „Spiel fortsetzen“ (REOPEN): Uhr läuft ab `clockMs` (absolute Spieluhr) weiter. */
-  reopen: (clockMs: number) => Promise<string | null>;
+  /** „Spiel fortsetzen“ (REOPEN): Uhr läuft ab `clockMs` (absolute Spieluhr) weiter; `reason` nur beim späten „Wieder öffnen“ der Turnierleitung (@FU-133). */
+  reopen: (clockMs: number, reason?: string) => Promise<string | null>;
 }
 
 export function useEngineClockCommands({ tournamentId, match, onError }: ClockCommandsParams): EngineClockCommands {
@@ -86,7 +86,7 @@ export function useEngineClockCommands({ tournamentId, match, onError }: ClockCo
 
   const engine = context?.engine ?? null;
   const reopen = useCallback(
-    (clockMs: number) => run((cmd, c) => cmd.reopen(c.matchId, c, actor, { clockMs, at: engine ? engine.serverNow() : Date.now() })),
+    (clockMs: number, reason?: string) => run((cmd, c) => cmd.reopen(c.matchId, c, actor, { clockMs, at: engine ? engine.serverNow() : Date.now() }, reason)),
     [run, actor, engine],
   );
 

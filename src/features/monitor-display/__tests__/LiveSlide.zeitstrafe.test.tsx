@@ -11,6 +11,7 @@ import type { PerformanceSettings } from '../../../types/monitor';
 import type { Match, RuntimeMatchEvent } from '../../../types/tournament';
 import { NowSourceContext } from '../../../components/schedule/useTickingNow';
 import { displayLayout } from '../../../design-tokens';
+import { erwarteInlineStil } from '../../../test/inlineStyle';
 import { buildTournament, slide, withMatch } from './monitorFixture';
 import { liveMatchOf, withView } from './monitorViewHelper';
 import { LiveMatchDisplay } from '../../../components/monitor';
@@ -77,7 +78,7 @@ describe('@ZM-182 Eine laufende Zeitstrafe zeigt der Monitor als ablaufenden Kre
   it('@ZM-182 der Stand und die Kästen bleiben: der Kreis liegt im Kasten (absolut), nicht im Raster', () => {
     zeige({ events: [NR5], liveState: uhr(START_5 + 30_000) });
     const reihe = document.querySelector<HTMLElement>('[data-testid="live-penalties-away"]');
-    expect(reihe).toHaveStyle({ position: 'absolute', left: displayLayout.scoreArea.penaltyInset, bottom: displayLayout.scoreArea.penaltyInset });
+    erwarteInlineStil(reihe!, { position: 'absolute', left: displayLayout.scoreArea.penaltyInset, bottom: displayLayout.scoreArea.penaltyInset });
     expect(document.querySelector('[data-position="away"]')).toHaveAttribute('aria-label', 'Gast: 0');
   });
 });
@@ -140,7 +141,7 @@ describe('@ZM-192 Der Zeitstrafen-Kreis folgt dem Spielverlauf, ohne Kästen, St
 
   it('@ZM-192 der Kreis ist so groß wie der Pokal-Kreis', () => {
     zeige({ events: [NR5], liveState: uhr(START_5 + 30_000) });
-    expect(kreise('away')[0]).toHaveStyle({ width: displayLayout.scoreArea.monitorCup, height: displayLayout.scoreArea.monitorCup });
+    erwarteInlineStil(kreise('away')[0], { width: displayLayout.scoreArea.monitorCup, height: displayLayout.scoreArea.monitorCup });
   });
 
   it('@ZM-180 @ZM-192 beendet bleibt beendet: kommt noch ein älterer Feinstatus „läuft“ mit, zeigt der Endstand keinen Kreis', () => {

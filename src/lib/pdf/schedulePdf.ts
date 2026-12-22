@@ -10,7 +10,8 @@
  * Bauen und Speichern sind getrennt: `buildSchedulePdf` liefert das Dokument, den Dateinamen und die Hinweise
  * (Zeichen, die als „?“ erscheinen, Ersatzschrift) VOR dem Speichern (@DR-012).
  */
-import type jsPDF from 'jspdf';
+import { savePdf } from './savePdf';
+import type { PdfSurface } from './surface/types';
 import type { GeneratedSchedule } from '../../core/generators';
 import type { Standing } from '../../types/tournament';
 import { fontOf } from './fonts';
@@ -24,9 +25,10 @@ import { schedulePdfFilename } from './filename';
 import { buildHints, hintNotes, type PdfHints } from './notes';
 import { closedLine, pageLabel, standLine } from './standText';
 import { pdfContentRules } from './visibility';
-import { countFooterLines, drawFooters, type FooterContent } from './render/footer';
+import { countFooterLines, drawFooter, type FooterContent } from './render/footer';
 import { drawMatchRows } from './render/matchRowsDraw';
-import { drawPageHeader, type HeaderPictures } from './render/pageHeader';
+import { drawPageHeader, type HeaderAlt, type HeaderPictures } from './render/pageHeader';
+import type { PdfA11yTexts } from './a11yTexts';
 import { drawLinks } from './render/links';
 import { usableLogo } from './render/headerGraphics';
 import { printHeader } from '../../design-tokens/print-header';
@@ -37,7 +39,7 @@ import { drawRanking } from './render/rankingLines';
 import { drawShootout } from './render/shootoutLine';
 import { drawStandings } from './render/standingsDraw';
 import { pdfRulesFrom } from './rules';
-import { jspdfMeasure } from './model/measure';
+import { surfaceMeasure } from './model/measure';
 import { buildScheduleModel } from './model/scheduleModel';
 import type { PageModel, PageSection } from './model/types';
 import type { PdfTexts } from './translations';
@@ -51,7 +53,8 @@ export interface SchedulePdfResult {
 }
 
 export interface SchedulePdfBuild extends SchedulePdfResult {
-  doc: jsPDF;
+  /** Die fertige Datei (@DR-013: der Strom ist beendet, bevor irgendetwas gespeichert wird). */
+  bytes: Uint8Array;
   /** Die Hinweise strukturiert (Original und Gedrucktes), für den Dialog vor dem Speichern (@DR-012, @DR-027). `notes` sind dieselben als Sätze. */
   hints: PdfHints;
   /** Dateiname mit Stand, z. B. `Hallencup_Nord_Spielplan_2026-11-14_1507.pdf`. */
@@ -67,20 +70,23 @@ function contactRow(contact: string | undefined, t: PdfTexts): string | undefine
 }
 
 /** Eine Seite des Seitenmodells zeichnen: Kurzkopf (Folgeseiten) zuerst, dann die Blöcke in Modellreihenfolge, dann ihre Links (@DR-038). */
-function drawModelPage(doc: jsPDF, page: PageModel, pictures: HeaderPictures, qr: boolean[][] | undefined, accent: PdfAccent): void {
+function drawModelPage(surface: PdfSurface, page: PageModel, pictures: HeaderPictures, qr: boolean[][] | undefined, accent: PdfAccent, a11y: PdfA11yTexts, headerAlt: HeaderAlt, describeLink: (url: string) => string): void {
   for (const block of page.blocks) {
     switch (block.kind) {
-      case 'header': drawPageHeader(doc, block, pictures, qr, accent); break;
-      case 'matchRows': drawMatchRows(doc, block, accent); break;
-      case 'standingsTable': drawStandings(doc, block, accent); break;
-      case 'shootout': drawShootout(doc, block); break;
-      case 'text': drawText(doc, block); break;
-      case 'finals': drawFinals(doc, block, accent); break;
-      case 'ranking': drawRanking(doc, block); break;
+      case 'header': drawPageHeader(surface, block, pictures, qr, accent, headerAlt, page.links, describeLink); break;
+      case 'matchRows': drawMatchRows(surface, block, accent, a11y); break;
+      case 'standingsTable': drawStandings(surface, block, accent); break;
+      case 'shootout': drawShootout(surface, block); break;
+      case 'text': drawText(surface, block); break;
+      case 'finals': drawFinals(surface, block, accent, a11y); break;
+      case 'ranking': drawRanking(surface, block); break;
       case 'shortHeader': break;
     }
   }
-  drawLinks(doc, page.links);
+  // Die Links des Kopfes hat `drawPageHeader` schon gezeichnet (Lesereihenfolge); andere Seiten haben keine
+  if (!page.blocks.some(block => block.kind === 'header')) {
+    drawLinks(surface, page.links, describeLink);
+  }
 }
 
 /** Baut das Spielplan-PDF, ohne es zu speichern. */
@@ -96,10 +102,10 @@ export async function buildSchedulePdf(source: SchedulePdfInput): Promise<Schedu
   const content = pdfContentRules(tournament, audience, options.viewerBaseUrl);
 
   // Schrift zuerst: lädt sie nicht, gilt die Standardschrift (B6). Danach läuft der Bau ohne Warten.
-  const { doc, t, mode } = await openDocument(input);
+  const { surface, t, mode } = await openDocument(input, 'a4', { tagged: true });
   // Kopfgrafiken: nur was sich lesen und zeichnen lässt; sonst fehlt die Grafik und ein Hinweis entsteht (@DR-023)
-  const logoLeft = usableLogo(options.logoLeft);
-  const logoRight = usableLogo(options.logoRight);
+  const logoLeft = await usableLogo(options.logoLeft);
+  const logoRight = await usableLogo(options.logoRight);
   const hints = buildHints({
     fields: [
       [t.tournamentTitle, schedule.tournament.title],
@@ -124,11 +130,11 @@ export async function buildSchedulePdf(source: SchedulePdfInput): Promise<Schedu
     contact: contactRow(contact, t),
     join: t.rules.join,
     pageLabel: (page, total) => pageLabel(page, total, translate),
-    ...(qr ? { link: { prefix: t.sheet.footerLink, address: shortViewerAddress(qr.url), url: qr.url } } : {}),
+    ...(qr ? { link: { prefix: t.sheet.footerLink, address: shortViewerAddress(qr.url), url: qr.url, description: t.a11y.linkDescription(shortViewerAddress(qr.url)) } } : {}),
   };
   const contentWidth = pageGeometry('a4', orientation).contentWidth;
-  const shortHeadTitle = shortHeadTitleLines(doc, schedule.tournament.title, contentWidth - shortQrColumn(qr?.modules));
-  const geo = pageGeometry('a4', orientation, shortHeadTitle.length, countFooterLines(doc, footer, contentWidth), qr ? qrSide(qr.modules.length, printHeader.qrEdgeShort) : 0);
+  const shortHeadTitle = shortHeadTitleLines(surface, schedule.tournament.title, contentWidth - shortQrColumn(qr?.modules));
+  const geo = pageGeometry('a4', orientation, shortHeadTitle.length, countFooterLines(surface, footer, contentWidth), qr ? qrSide(qr.modules.length, printHeader.qrEdgeShort) : 0);
 
   // Jeder gegen jeden hat keine Gruppen: der Abschnitt heißt „Spiele“ (Controller, B-28a3-4)
   const groupStageName = rules.groupSystem === 'roundRobin' ? t.matches : t.groupStage;
@@ -142,27 +148,32 @@ export async function buildSchedulePdf(source: SchedulePdfInput): Promise<Schedu
       graphicsAspect: { ...(logoLeft ? { left: logoLeft.w / logoLeft.h } : {}), ...(logoRight ? { right: logoRight.w / logoRight.h } : {}) },
       ...(qr ? { qr: { url: qr.url, modules: qr.modules.length } } : {}),
     },
-    jspdfMeasure(doc, fontOf(doc))
+    surfaceMeasure(surface, fontOf(surface))
   );
-  // Titel und Sprache der Datei (@DR-039); die Sprache setzt `openDocument`
-  doc.setDocumentProperties({ title: model.meta.title });
+  // Titel und Sprache der Datei (@DR-039)
+  surface.setDocumentInfo({ title: model.meta.title, lang: input.locale });
   const sectionNames: Record<PageSection, string> = { matches: groupStageName, tables: t.sectionTables, finals: t.sectionFinals, ranking: t.finalRanking, ceremony: t.sectionCeremony };
-  const shortHead: ShortHeadText = { titleLines: shortHeadTitle, qr: qr?.modules, qrUrl: qr?.url };
+  const describeLink = (url: string): string => t.a11y.linkDescription(shortViewerAddress(url));
+  const headerAlt: HeaderAlt = { logo: t.a11y.logoAlt(schedule.tournament.title), qr: t.a11y.qrAlt };
+  const shortHead: ShortHeadText = { titleLines: shortHeadTitle, qr: qr?.modules, qrUrl: qr?.url, describeLink };
+  const total = model.pages.length;
   model.pages.forEach((page, index) => {
     if (index > 0) {
-      doc.addPage();
+      surface.addPage();
       // Der Kurzkopf steht als Erstes auf der Seite (Lesereihenfolge, @DR-039); sein Untertitel nennt den Abschnitt oben auf der Seite
-      drawShortHead(doc, shortHead, geo, [ageClassText(schedule.tournament.ageClass), dayOf(schedule, t), sectionNames[page.section]].filter(part => part !== '').join(t.rules.join));
+      drawShortHead(surface, shortHead, geo, [ageClassText(schedule.tournament.ageClass), dayOf(schedule, t), sectionNames[page.section]].filter(part => part !== '').join(t.rules.join));
     }
-    drawModelPage(doc, page, { left: logoLeft, right: logoRight }, qr?.modules, input.accent);
+    drawModelPage(surface, page, { left: logoLeft, right: logoRight }, qr?.modules, input.accent, t.a11y, headerAlt, describeLink);
+    // Die Fußzeile gleich nach dem Inhalt ihrer Seite: ein Vorlese-Programm liest sie dort, vor der nächsten Seite (@DR-039, @DR-058)
+    drawFooter(surface, geo, footer, index + 1, total);
   });
-  // Die Fußzeile aller Seiten zuletzt: ein Vorlese-Programm liest sie nach dem Inhalt der Seite (@DR-039)
-  drawFooters(doc, geo, footer);
 
   // Das Endstand-PDF trägt im Namen den Abschluss, nicht den Zeitpunkt des Erzeugens: gleicher Endstand, gleicher Name
   const fileTime = edition === 'final' && closedAt ? closedAt : now;
   const kinds = { plan: t.sheet.titleSuffix, withoutResults: t.sheet.fileWithoutResults, final: t.sheet.fileFinal };
-  return { doc, notes, hints, filename: schedulePdfFilename(schedule.tournament.title, fileTime, kinds, edition) };
+  // Ein Dokument lässt sich nur einmal beenden: hier, vor dem Speichern (@DR-013, @DR-012)
+  const bytes = await surface.finish();
+  return { bytes, notes, hints, filename: schedulePdfFilename(schedule.tournament.title, fileTime, kinds, edition) };
 }
 
 /** Baut das Spielplan-PDF und speichert es. Rückgabe: Hinweise für den Nutzer (leer, wenn keine). */
@@ -171,7 +182,7 @@ export async function exportScheduleToPDF(
   standings: Standing[] | undefined,
   options: PDFExportOptions
 ): Promise<SchedulePdfResult> {
-  const { doc, notes, filename } = await buildSchedulePdf({ schedule, standings, options });
-  doc.save(filename);
+  const { bytes, notes, filename } = await buildSchedulePdf({ schedule, standings, options });
+  savePdf(bytes, filename);
   return { notes };
 }

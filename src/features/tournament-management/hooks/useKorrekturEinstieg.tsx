@@ -43,7 +43,7 @@ export function useKorrekturEinstieg(options: {
   // Beim Öffnen festgehalten: das „bisher“ des Dialogs (@FU-082). Läuft während des offenen Dialogs ein fremdes Ergebnis ein oder liegt es
   // schon am Server, bleibt es stehen; das Speichern vergleicht damit und lehnt dann mit Namen ab. Dann (@EK-032) öffnet derselbe Dialog
   // mit dem neuen Stand als „bisher“ und dem Hinweis; dieser Stand ist die neue Basis, gesendet wird erst beim erneuten Speichern.
-  const [offen, setOffen] = useState<{ matchId: string; spiel: KorrekturSpiel | null; hinweis: string | null; sendet: boolean } | null>(null);
+  const [offen, setOffen] = useState<{ matchId: string; spiel: KorrekturSpiel | null; hinweis: string | null; sendet: boolean; eingabe?: { a: number; b: number } } | null>(null);
   const onKorrigieren = useCallback((matchId: string) => {
     setOffen({ matchId, spiel: spielOf(matchId), hinweis: null, sendet: false });
     onBeginn?.(matchId);
@@ -54,15 +54,15 @@ export function useKorrekturEinstieg(options: {
     ? (
       <CockpitKorrekturDialog
         key={`${offen.matchId}:${spiel.scoreHome}:${spiel.scoreAway}`} matchNumber={spiel.number} homeName={spiel.homeName} awayName={spiel.awayName}
-        scoreHome={spiel.scoreHome} scoreAway={spiel.scoreAway} staleHint={offen.hinweis ?? undefined}
+        scoreHome={spiel.scoreHome} scoreAway={spiel.scoreAway} staleHint={offen.hinweis ?? undefined} initialHome={offen.eingabe?.a} initialAway={offen.eingabe?.b}
         onAbbrechen={() => { setOffen(null); onEnde?.(); }}
         onWeiter={(home, away) => {
           // Während die Grund-Auswahl bzw. das Senden läuft, ist der Dialog ausgeblendet (Prompt und Dialog nie zugleich, @SL-163).
           setOffen({ ...offen, sendet: true });
           let abgelehnt = false;
-          void enterScore(offen.matchId, home, away, { a: spiel.scoreHome, b: spiel.scoreAway }, ({ message, now }) => {
+          void enterScore(offen.matchId, home, away, { a: spiel.scoreHome, b: spiel.scoreAway }, ({ message, now, eingabe }) => {
             abgelehnt = true;
-            setOffen({ matchId: offen.matchId, spiel: { ...spiel, scoreHome: now.a, scoreAway: now.b }, hinweis: message, sendet: false });
+            setOffen({ matchId: offen.matchId, spiel: { ...spiel, scoreHome: now.a, scoreAway: now.b }, hinweis: message, sendet: false, ...(eingabe === undefined ? {} : { eingabe }) });
           }).finally(() => {
             if (!abgelehnt) {
               setOffen(null);

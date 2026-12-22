@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { visualizer } from 'rollup-plugin-visualizer'
@@ -18,10 +19,23 @@ function resolveBuildHash(): string {
 
 const BUILD_HASH = resolveBuildHash();
 
+// Pakete, die nur die PDF-Erzeugung braucht, landen im Chunk `pdf-vendor` (@PW-001, @PW-004): jsPDF (bis zum Umstieg), PDFKit
+// und dessen Abhängigkeiten (fontkit samt Hilfspaketen, Deflate, Verschlüsselung). Kein anderer Code nutzt sie.
+const PDF_VENDOR_PACKAGES = [
+  'jspdf', 'pdfkit/', 'fontkit/', 'restructure/', 'unicode-properties/', 'unicode-trie/', 'dfa/', 'linebreak/', 'png-js/',
+  'fflate/', '@noble/ciphers/', '@noble/hashes/',
+];
+
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => ({
   define: {
     __BUILD_HASH__: JSON.stringify(BUILD_HASH),
+  },
+  resolve: {
+    alias: [
+      // fontkit liest damit WOFF2; wir betten TrueType ein. Der Stub spart rund 60 KB gzip im PDF-Chunk (Plan PDFKit-Umstieg, A6).
+      { find: 'brotli/decompress.js', replacement: fileURLToPath(new URL('./src/lib/pdf/surface/brotliStub.ts', import.meta.url)) },
+    ],
   },
   plugins: [
     react(),
@@ -70,6 +84,8 @@ export default defineConfig(({ mode }) => ({
         lang: 'de',
       },
       workbox: {
+        // Keine Quellkarten für den Service Worker (sie entstehen nach dem Bundle, das Sentry-Plugin erreicht sie nicht). hf-aiq
+        sourcemap: false,
         // Clean up outdated caches from previous builds
         // This prevents "Importing a module script failed" errors when old chunks are requested
         cleanupOutdatedCaches: true,
@@ -122,8 +138,9 @@ export default defineConfig(({ mode }) => ({
       gzipSize: true,
       brotliSize: true,
     }),
-    // Sentry source map upload - only in production with auth token
-    mode === 'production' && process.env.SENTRY_AUTH_TOKEN
+    // Sentry: Quellkarten werden im Production-Build immer aus dist entfernt (delete: true gilt laut Plugin 11 auch
+    // ohne Token und ohne Upload). Mit Token werden sie vorher hochgeladen. hf-aiq
+    mode === 'production'
       ? sentryVitePlugin({
           org: 'stiegler-is',
           project: 'javascript-react',
@@ -153,12 +170,16 @@ export default defineConfig(({ mode }) => ({
         // (gleiche Funktion, gleiche Chunk-Namen).
         codeSplitting: {
           groups: [
+            // Vites Preload-Helfer (`import()` mit Vorladen) braucht jeder Chunk. Lägen er in `pdf-vendor` (als Abhängigkeit
+            // von jsPDF mitgezogen), zöge schon der Einstieg den ganzen PDF-Block (Review PR #723, @PW-004): eigener Chunk,
+            // höhere Priorität, damit die PDF-Gruppe ihn nicht einsammelt.
+            { name: 'preload-helper', test: /vite[\\/]preload-helper/, priority: 10 },
             {
               name: (id) => {
                 if (id.includes('node_modules/react-dom') || id.includes('node_modules/react/')) {
                   return 'react-vendor';
                 }
-                if (id.includes('node_modules/jspdf')) {
+                if (PDF_VENDOR_PACKAGES.some((name) => id.includes(`node_modules/${name}`))) {
                   return 'pdf-vendor';
                 }
                 return null;

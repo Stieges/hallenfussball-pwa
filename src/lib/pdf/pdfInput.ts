@@ -5,19 +5,19 @@
  * Die Vorgaben stehen hier an einer Stelle (`toPdfInput`).
  */
 import i18next from 'i18next';
-import jsPDF from 'jspdf';
 import type { GeneratedSchedule } from '../../core/generators';
 import type { ScorerRow } from '../../core/standings/finalStandings/types';
 import type { Standing, Tournament } from '../../types/tournament';
 import { getLocationName } from '../../utils/locationHelpers';
 import type { LogoImage } from '../images/logoBytes';
-import { fontOf, registerPdfFonts, type PdfFontMode } from './fonts';
+import { fontOf, type PdfFontMode } from './fonts';
 import type { PageGeometry, PdfFormat, PdfOrientation } from './layout';
 import { printAccentDefault } from '../../design-tokens/print-sheet';
 import type { PDFExportOptions, PdfAccent } from './pdfOptions';
 import type { RankEntry } from './placement';
 import { appTranslator } from './appTranslator';
-import { guardDocText } from './printable';
+import { openSurfaceWithFonts } from './surface/open';
+import type { PdfSurface } from './surface/types';
 import { buildPdfTexts, resolvePdfLocale, type PdfLocale, type PdfTexts, type PdfTranslator } from './translations';
 import type { PdfAudience } from './visibility';
 
@@ -80,7 +80,7 @@ export function toPdfInput({ schedule, standings, options }: SchedulePdfInput): 
 
 /** Das geöffnete Dokument mit Schrift und Texten, vor dem Seitenmaß. */
 export interface OpenedDocument {
-  doc: jsPDF;
+  surface: PdfSurface;
   t: PdfTexts;
   font: string;
   mode: PdfFontMode;
@@ -88,23 +88,25 @@ export interface OpenedDocument {
 
 /** Was jede Zeichenfunktion braucht: Dokument, Seitenmaß, Texte, Schrift. */
 export interface RenderContext {
-  doc: jsPDF;
+  surface: PdfSurface;
   geo: PageGeometry;
   t: PdfTexts;
   font: string;
 }
 
-/** Öffnet ein Dokument im Format: Schrift zuerst (lädt sie nicht, gilt die Standardschrift), Zeichenschutz, Sprache. */
-export async function openDocument(input: PdfInput, format: PdfFormat = 'a4'): Promise<OpenedDocument> {
-  const doc = new jsPDF({ orientation: input.orientation, unit: 'mm', format });
-  const mode = await registerPdfFonts(doc);
-  guardDocText(doc, mode.covers);
-  doc.setLanguage(input.locale);
-  doc.setFont(fontOf(doc));
-  return { doc, t: buildPdfTexts(input.translate, input.locale), font: fontOf(doc), mode };
+/**
+ * Öffnet ein Dokument im Format: Schrift zuerst (lädt sie nicht, gilt die Standardschrift), „?“-Ersatz im Adapter.
+ * `structure.tagged`: das Dokument bekommt einen Strukturbaum (Task 13: Spielplan; der Aushang folgt in Task 14).
+ * Titel und Sprache der Datei setzt der Aufrufer mit `setDocumentInfo`, sobald der Titel feststeht.
+ */
+export async function openDocument(input: PdfInput, format: PdfFormat = 'a4', structure: { tagged: boolean } = { tagged: false }): Promise<OpenedDocument> {
+  // Im Testmodus wirft jeder Text ohne Blatt-Element (strictTags): so fällt ein vergessenes `tagged` sofort auf (@DR-058)
+  const { surface, mode } = await openSurfaceWithFonts({ orientation: input.orientation, format, tagged: structure.tagged, strictTags: structure.tagged && import.meta.env.MODE === 'test' });
+  surface.setFont(fontOf(surface), 'normal');
+  return { surface, t: buildPdfTexts(input.translate, input.locale), font: fontOf(surface), mode };
 }
 
 /** Kontext aus dem geöffneten Dokument und dem Seitenmaß. */
 export function renderContext(opened: OpenedDocument, geo: PageGeometry): RenderContext {
-  return { doc: opened.doc, geo, t: opened.t, font: opened.font };
+  return { surface: opened.surface, geo, t: opened.t, font: opened.font };
 }

@@ -221,7 +221,7 @@ describe('@SL-239 Anfangsfokus und Tastatur', () => {
     const aktiv = document.activeElement as HTMLElement;
     expect(aktiv.tagName).toBe('H2');
     expect(aktiv).toHaveTextContent(`Spiel ${SPIEL.matchNumber}`);
-    expect(aktiv.style.outline).toBe('none');
+    expect(aktiv.style.outlineStyle).toBe('none');
     expect(aktiv.style.boxShadow).toBe('none'); // die globale Regel [tabindex]:focus-visible setzt sonst auch einen Schatten
     expect(aktiv.closest('button')).toBeNull();
   });

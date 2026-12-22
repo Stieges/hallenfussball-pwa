@@ -82,6 +82,8 @@ interface GroupStageScheduleProps {
   onMatchSwap?: (matchId1: string, matchId2: string) => boolean;
   /** Callback to navigate to cockpit with selected match */
   onNavigateToCockpit?: (matchId: string) => void;
+  /** @SL-292: darf die Turnierleitung dieses beendete Spiel wieder öffnen (Regel D)? Ohne Angabe: „Wieder öffnen“ wird nicht angeboten. */
+  reopenAllowed?: (matchId: string) => boolean;
   /** B-12: „Nicht angetreten“ / „Wertung zurücknehmen“ (nur Turnierleitung); ohne Angabe keine Taste */
   forfeit?: MatchForfeitActions;
   /** Whether to show the section title (default: true) */
@@ -112,6 +114,7 @@ export const GroupStageSchedule: React.FC<GroupStageScheduleProps> = ({
   conflictSource,
   onMatchSwap,
   onNavigateToCockpit,
+  reopenAllowed,
   forfeit,
   showTitle = true,
   canEndRunning = false,
@@ -212,7 +215,7 @@ export const GroupStageSchedule: React.FC<GroupStageScheduleProps> = ({
   const openQuickEntry = useCallback((matchId: string) => { setExpandedMatchId(null); setExpandType(null); setResultSheetId(matchId); }, []);
   const menu = useMatchActionMenu({
     rights: actionRights, liveMatches, matches, sides, numberOfFields, refereeChoices: refereeChoiceList,
-    onEnterResult: onScoreChange ? openQuickEntry : undefined, onNavigateToCockpit, onCorrect, onRefereeChange, onFieldChange, forfeit,
+    onEnterResult: onScoreChange ? openQuickEntry : undefined, onNavigateToCockpit, onCorrect, onRefereeChange, onFieldChange, forfeit, reopenAllowed,
   });
 
   /** Zuschauer-Seite (@ZM-219): ein Tipp auf dieselbe Zeile öffnet und schließt die Ereignisse wieder, auch wenn das Spiel inzwischen endete (Art wechselt von live auf Zusammenfassung) */

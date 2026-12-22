@@ -22,6 +22,9 @@ export interface CockpitKorrekturDialogProps {
   scoreAway: number;
   /** @EK-032: Hinweis „Spiel 7 wurde inzwischen von Olli geändert (jetzt 2:2)“; `scoreHome`/`scoreAway` zeigen dann schon den neuen Stand. */
   staleHint?: string;
+  /** Vorbelegung der Felder (Zwischenschutz: die getippte Eingabe bleibt stehen); ohne Angabe das bisherige Ergebnis. */
+  initialHome?: number;
+  initialAway?: number;
   onWeiter: (home: number, away: number) => void;
   onAbbrechen: () => void;
 }
@@ -35,10 +38,10 @@ const hintStyle: CSSProperties = { margin: 0, color: cssVars.colors.textSecondar
 
 const asCount = (value: string): number | null => (/^\d+$/.test(value.trim()) ? Number(value.trim()) : null);
 
-export function CockpitKorrekturDialog({ matchNumber, homeName, awayName, scoreHome, scoreAway, staleHint, onWeiter, onAbbrechen }: CockpitKorrekturDialogProps) {
+export function CockpitKorrekturDialog({ matchNumber, homeName, awayName, scoreHome, scoreAway, staleHint, initialHome, initialAway, onWeiter, onAbbrechen }: CockpitKorrekturDialogProps) {
   const { t } = useTranslation('tournament');
-  const [home, setHome] = useState(String(scoreHome));
-  const [away, setAway] = useState(String(scoreAway));
+  const [home, setHome] = useState(String(initialHome ?? scoreHome));
+  const [away, setAway] = useState(String(initialAway ?? scoreAway));
   const homeCount = asCount(home);
   const awayCount = asCount(away);
   const unveraendert = homeCount === scoreHome && awayCount === scoreAway;

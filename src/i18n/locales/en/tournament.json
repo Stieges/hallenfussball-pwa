@@ -157,6 +157,21 @@
       "no": "No",
       "reasonTitle": "Change result of match {{number}}",
       "beforeAfter": "before {{before}} – new {{after}}",
+      "folgenSpiel": "{{spiel}} (match {{number}})",
+      "folgenTitle": {
+        "running": "Follow-up matches are already running",
+        "finished": "Follow-up matches have already been played",
+        "mixed": "Follow-up matches are affected"
+      },
+      "folgenZeile": "{{spiel}}: {{neu}} would replace {{bisher}} ({{status}})",
+      "folgenStatus": {
+        "running": "running",
+        "finished": "played"
+      },
+      "folgenRunning": "Matches that are already running are not changed automatically.",
+      "folgenFinished": "Matches that have been played are not changed automatically.",
+      "folgenSaveAnyway": "You can still save.",
+      "koDrawBlocked": "A knockout match needs a winner. A draw decided by penalty shootout can only be corrected after the next update.",
       "reasonLabel": "Reason",
       "reasonPlaceholder": "Choose a reason",
       "reasonRequired": "Please choose a reason from the list",
@@ -1196,6 +1211,22 @@
     }
   },
   "pdf": {
+    "statistics": {
+      "title": "Statistics report",
+      "fileSuffix": "Statistics",
+      "scorersTitle": "Top scorers",
+      "scorersEmpty": "No scorers yet.",
+      "player": "Player",
+      "team": "Team",
+      "goals": "Goals",
+      "assists": "Assists",
+      "fairPlayTitle": "Fair play table",
+      "points": "Points",
+      "yellow": "Yellow",
+      "yellowRed": "Yellow-red",
+      "time": "Time penalty",
+      "red": "Red"
+    },
     "organizer": "Organizer",
     "hall": "Hall",
     "matchDuration": "Match duration",
@@ -1316,6 +1347,14 @@
       "fileWithoutResults": "without-results",
       "fileFinal": "Final-standings",
       "footerLink": "Live results and current times:"
+    },
+    "a11y": {
+      "logoAlt": "Logo {{name}}",
+      "qrAlt": "QR code for the tournament schedule page",
+      "linkDescription": "Open live results: {{address}}",
+      "refereeColumn": "Referee",
+      "afterExtraTime": "after extra time",
+      "afterShootout": "after penalty shootout"
     },
     "qrCaption": {
       "results": "Live results",
@@ -2129,6 +2168,7 @@
       "revokeForfeit": "Withdraw forfeit",
       "toCockpit": "Go to cockpit",
       "endAndEnter": "End match and enter result",
+      "reopen": "Reopen",
       "correct": "Correct result",
       "protocol": "View log"
     },

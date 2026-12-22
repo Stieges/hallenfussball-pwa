@@ -589,6 +589,31 @@
       "saat": "haengend-beendet"
     },
     {
+      "id": "cockpit-wieder-oeffnen",
+      "titel": "Cockpit: Spiel 11 lange beendet, nach ihm nichts angepfiffen – „Wieder öffnen“ der Turnierleitung in der Leiste (@SL-075, @FU-133)",
+      "gruppen": [
+        "pflicht"
+      ],
+      "app": "/#/tournament/wieder-oeffnen/live?matchId=0000000e-0004-4000-9000-000000000311",
+      "erwarte": "[data-testid=\"match-reopen-button\"]",
+      "profil": "app",
+      "saat": "wieder-oeffnen"
+    },
+    {
+      "id": "cockpit-wieder-oeffnen-dialog",
+      "titel": "Cockpit: Blatt „Spiel 11 wieder öffnen“ mit Pflicht-Grund (@FU-133)",
+      "gruppen": [
+        "pflicht"
+      ],
+      "app": "/#/tournament/wieder-oeffnen/live?matchId=0000000e-0004-4000-9000-000000000311",
+      "erwarte": "[data-testid=\"match-reopen-button\"]",
+      "profil": "app",
+      "saat": "wieder-oeffnen",
+      "klick": [
+        "[data-testid=\"match-reopen-button\"]"
+      ]
+    },
+    {
       "id": "cockpit-ko-folgespiel",
       "titel": "Cockpit: Halbfinale eben beendet, das Spiel um Platz 3 mit seinem Verlierer läuft auf Feld 2 – kein „Spiel fortsetzen“, „Korrigieren“ bleibt mit Hinweis auf die Folgen (@SL-266)",
       "gruppen": [

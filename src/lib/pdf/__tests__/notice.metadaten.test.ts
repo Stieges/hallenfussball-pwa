@@ -22,7 +22,7 @@ describe.each([
 ] as const)('Aushang (%s): Eigenschaften der Datei, Link, Dateiname', (locale, title, filename) => {
   it('@DR-039 Titel und Sprache der Datei', async () => {
     const { build } = await noticePdf({}, { locale, translate: translatorFor(locale) });
-    const meta = build.ok ? await readMetadata(new Uint8Array(build.doc.output('arraybuffer'))) : undefined;
+    const meta = build.ok ? await readMetadata(build.bytes) : undefined;
 
     expect(meta).toEqual({ title, lang: locale });
   });

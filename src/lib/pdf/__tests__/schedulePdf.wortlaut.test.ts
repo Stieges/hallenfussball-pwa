@@ -16,8 +16,7 @@ const strs = (page: LayoutPage): string[] => page.texts.map(t => t.str.trim()).f
 const allStrs = (pages: LayoutPage[]): string[] => pages.flatMap(strs);
 async function handzettelLike(edition: 'plan' | 'blank', locale: 'de' | 'en'): Promise<{ pages: LayoutPage[]; bytes: Uint8Array }> {
   const tournament = hallencupTournament();
-  const { doc } = await buildSchedulePdf({ schedule: hallencupSchedule(tournament), standings: undefined, options: { tournament, locale, translate: translatorFor(locale), edition, now: NOW } });
-  const bytes = new Uint8Array(doc.output('arraybuffer'));
+  const { bytes } = await buildSchedulePdf({ schedule: hallencupSchedule(tournament), standings: undefined, options: { tournament, locale, translate: translatorFor(locale), edition, now: NOW } });
   return { pages: await readLayout(bytes), bytes };
 }
 /** Text von Seite 1 ohne Leerraum: Regelzeilen fließen und brechen zwischen Wörtern um. */

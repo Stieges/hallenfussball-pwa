@@ -4,12 +4,12 @@
   "version": "1.0.0",
   "type": "module",
   "engines": {
-    "node": "^24.0.0"
+    "node": "^22.22.2 || ^24.15.0 || >=26"
   },
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "postbuild": "node scripts/check-pdf-font-precache.cjs && node scripts/check-external-hosts.mjs && node scripts/check-css-bundle.mjs dist && node scripts/tailwind/bestandsabgleich.mjs dist && node scripts/check-dist-ohne-pruefseite.mjs dist",
+    "postbuild": "node scripts/check-pdf-font-precache.cjs && node scripts/check-pdf-bundle.cjs && node scripts/check-external-hosts.mjs && node scripts/check-css-bundle.mjs dist && node scripts/tailwind/bestandsabgleich.mjs dist && node scripts/check-dist-ohne-pruefseite.mjs dist",
     "check:css-bundle": "node scripts/check-css-bundle.mjs dist",
     "preview": "vite preview",
     "test:sw-precache": "rm -rf dist-swcheck && VITE_SUPABASE_URL= VITE_SUPABASE_ANON_KEY= vite build --outDir dist-swcheck && node scripts/check-sw-precache.mjs dist-swcheck",
@@ -17,6 +17,7 @@
     "lint:fix": "eslint . --fix",
     "test": "vitest",
     "test:ui": "vitest --ui",
+    "test:pdf:pdfkit": "PDF_SURFACE=pdfkit vitest run src/lib/pdf src/components/dialogs src/test",
     "test:coverage": "vitest run --coverage",
     "test:scenarios": "node scripts/scenario-tests.mjs",
     "test:e2e": "playwright test --project=mobile-sm --project=mobile-md --project=mobile-lg --project=tablet-portrait --project=tablet-landscape --project=desktop --project=mobile-slow-3g --project=iPhone-16 --project=Pixel-9",
@@ -64,6 +65,7 @@
     "idb-keyval": "^6.3.0",
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.9",
+    "pdfkit": "0.21.0",
     "qrcode": "^1.5.4",
     "qrcode.react": "^4.2.0",
     "react": "^19.3.1",
@@ -86,6 +88,7 @@
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.15",
+    "@types/pdfkit": "0.17.7",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
@@ -98,7 +101,7 @@
     "fast-check": "^4.11.0",
     "globals": "^17.15.0",
     "husky": "^9.1.7",
-    "jsdom": "^30.1.0",
+    "jsdom": "^31.3.0",
     "lint-staged": "^17.7.0",
     "node-localstorage": "^3.0.5",
     "pdfjs-dist": "6.5.438",

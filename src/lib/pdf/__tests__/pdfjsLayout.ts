@@ -21,7 +21,7 @@ export interface LayoutText {
 export interface LayoutRect { x: number; y: number; w: number; h: number; fill?: string; stroke?: string }
 export interface LayoutLine { x1: number; y1: number; x2: number; y2: number; width: number; color: string }
 /** Link-Fläche einer Seite (Annotation `Link` mit Ziel-Adresse), in mm. */
-export interface LayoutLink { x: number; y: number; w: number; h: number; url: string }
+export interface LayoutLink { x: number; y: number; w: number; h: number; url: string; /** `Contents` der Annotation (Beschreibung für Vorlese-Programme, @DR-061); fehlt ohne. */ description?: string }
 /** Eine Seite: Text, Rechtecke, Linien und alle im Inhalt gesetzten Farben (hex, auch für Text). */
 export interface LayoutPage {
   texts: LayoutText[]; rects: LayoutRect[]; lines: LayoutLine[]; colors: string[];
@@ -31,6 +31,8 @@ export interface LayoutPage {
   links: LayoutLink[];
   /** Füllfarbe (hex) zum Zeitpunkt jedes Textzeichnens, in Zeichenreihenfolge: so ist die Textfarbe prüfbar (@DR-001). */
   textColors: string[];
+  /** Seitenmaß in mm (aus dem fertigen PDF gelesen). */
+  width: number; height: number;
 }
 /** Eigenschaften der Datei: Titel und Sprache aus dem Info-Verzeichnis bzw. dem Katalog (`/Lang`). */
 export interface LayoutMeta { title: string | undefined; lang: string | undefined }
@@ -166,12 +168,13 @@ async function readPage(page: pdfjs.PDFPageProxy): Promise<LayoutPage> {
   });
 
   const links: LayoutLink[] = [];
-  for (const note of (await page.getAnnotations()) as Array<{ subtype?: string; url?: string; rect?: number[] }>) {
+  for (const note of (await page.getAnnotations()) as Array<{ subtype?: string; url?: string; rect?: number[]; contentsObj?: { str?: string } }>) {
     const [x1 = 0, y1 = 0, x2 = 0, y2 = 0] = note.rect ?? [];
     if (note.subtype === 'Link' && typeof note.url === 'string') {
       const a = toMm(Math.min(x1, x2), Math.max(y1, y2));
       const b = toMm(Math.max(x1, x2), Math.min(y1, y2));
-      links.push({ x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y, url: note.url });
+      const description = note.contentsObj?.str;
+      links.push({ x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y, url: note.url, ...(description === undefined || description === '' ? {} : { description }) });
     }
   }
 
@@ -184,7 +187,7 @@ async function readPage(page: pdfjs.PDFPageProxy): Promise<LayoutPage> {
     const name = (page.commonObjs.has(item.fontName) ? page.commonObjs.get(item.fontName)?.name : '') ?? '';
     texts.push({ str: item.str, x: p.x, y: p.y, size: Math.hypot(t[0], t[1]), bold: /bold/i.test(name), w: item.width * MM_PER_PT, font: item.fontName });
   }
-  return { texts, rects, lines, colors: [...colors].sort(), images, links, textColors };
+  return { texts, rects, lines, colors: [...colors].sort(), images, links, textColors, width: viewport.width * MM_PER_PT, height: viewport.height * MM_PER_PT };
 }
 
 /** Alle Seiten eines PDFs (Bytes). Die Bytes werden kopiert, pdfjs übergibt sie an den Worker. */
@@ -227,4 +230,27 @@ export function colorsUsed(page: LayoutPage): string[] {
   page.rects.forEach(r => { if (r.fill) {set.add(r.fill.toLowerCase());} });
   page.lines.forEach(l => set.add(l.color.toLowerCase()));
   return [...set].sort();
+}
+
+/** Höchstabstand in mm zwischen Ende und Anfang zweier Stücke, die zusammengehören; Stücke, die sich berühren, liegen darunter. */
+const ABUT = 0.3;
+
+/**
+ * Setzt Textstücke zusammen, die auf einer Grundlinie ohne Lücke aneinanderstoßen (gleiche Größe, Abstand höchstens `ABUT`).
+ * Beide Bibliotheken schreiben dieselbe Zeile unterschiedlich in Stücke (jsPDF in einem, PDFKit je Schriftschnitt und Wort);
+ * Tests, die eine Zeile als Ganzes prüfen, lesen sie über diese Funktion und hängen so nicht an der Zerlegung (@DR-064).
+ * Das Stück trägt Ort, Größe und Schrift seines ersten Teils; `bold` gilt, wenn irgendein Teil fett ist.
+ */
+export function joinedTexts(texts: readonly LayoutText[]): LayoutText[] {
+  const sorted = [...texts].sort((a, b) => Math.round(a.y * 10) - Math.round(b.y * 10) || a.x - b.x);
+  const out: LayoutText[] = [];
+  for (const piece of sorted) {
+    const last = out[out.length - 1];
+    if (last !== undefined && Math.abs(last.y - piece.y) < 0.05 && Math.abs(last.size - piece.size) < 0.05 && Math.abs(piece.x - (last.x + last.w)) <= ABUT) {
+      out[out.length - 1] = { ...last, str: last.str + piece.str, w: piece.x + piece.w - last.x, bold: last.bold || piece.bold };
+    } else {
+      out.push(piece);
+    }
+  }
+  return out;
 }

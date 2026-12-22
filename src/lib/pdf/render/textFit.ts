@@ -2,15 +2,15 @@
  * Einzeilige Texte in eine Breite zwingen (Fußzeile, Kurzkopf-Untertitel): zu lange Texte enden mit „…“. Dazu der
  * Umbruch an Trennstellen für die Angaben im Kopf. Nur Messen, kein Zeichnen. Schrift und Größe müssen am Dokument schon gesetzt sein.
  */
-import type { jsPDF } from 'jspdf';
+import type { PdfSurface } from '../surface/types';
 
 /** Kürzt `text` hinten, bis er samt „…“ in `width` mm passt. Passt er schon, bleibt er unverändert. */
-export function clipToWidth(doc: jsPDF, text: string, width: number): string {
-  if (doc.getTextWidth(text) <= width) {
+export function clipToWidth(surface: PdfSurface, text: string, width: number): string {
+  if (surface.textWidth(text) <= width) {
     return text;
   }
   let cut = text;
-  while (cut.length > 0 && doc.getTextWidth(`${cut}…`) > width) {
+  while (cut.length > 0 && surface.textWidth(`${cut}…`) > width) {
     cut = cut.slice(0, -1);
   }
   return `${cut.trimEnd()}…`;

@@ -47,12 +47,12 @@ async function platzierung(
   schedule = hallencupSchedule(),
   tournament = hallencupTournament(),
 ): Promise<{ aus: Auswertung; pages: LayoutPage[] }> {
-  const { doc } = await buildSchedulePdf({
+  const { bytes } = await buildSchedulePdf({
     schedule,
     standings,
     options: { locale: 'de', translate: translatorFor('de'), tournament, ...options },
   });
-  const pages = await readLayout(new Uint8Array(doc.output('arraybuffer')));
+  const pages = await readLayout(bytes);
   // Überschrift „Platzierung“ (nicht die Regelzeile im Kopf): letzte Seite mit dem Wort als eigenem Textstück
   const index = pages.map(p => p.texts.some(t => ohneNummer(t.str) === 'Platzierung')).lastIndexOf(true);
   const letzte = pages[index];

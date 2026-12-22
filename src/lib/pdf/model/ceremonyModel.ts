@@ -18,7 +18,7 @@ import type { ModelEnv } from './env';
 import { wrapName } from './nameLines';
 import type { Placeable, Splittable } from './sectionFlow';
 import { advanceMm, ascent, centeredBaseline, run } from './text';
-import type { Fill, Segment, StandingsTableBlock, TextRun } from './types';
+import type { CeremonyPart, Fill, Segment, StandingsTableBlock, TextRun } from './types';
 
 type Player = Extract<ScorerRow, { kind: 'player' }>;
 
@@ -92,6 +92,7 @@ export function ceremonyParts(env: ModelEnv, ranking: readonly RankEntry[], scor
     const grid: Segment[] = [];
     const heavy: Segment[] = [];
     const runs: TextRun[] = [];
+    const parts: CeremonyPart[] = [];
     const left = geo.left;
     const full = geo.contentWidth;
     let y = top;
@@ -100,6 +101,7 @@ export function ceremonyParts(env: ModelEnv, ranking: readonly RankEntry[], scor
     let scorerEnd: number | undefined;
     list.forEach((piece, index) => {
       if (index > 0) { y += piece.gap; }
+      const runsBefore = runs.length;
       const mid = y + piece.height / 2;
       const base = (lines: readonly string[], k: number, pt: number): number => centeredBaseline(mid + (k - (lines.length - 1) / 2) * adv, pt);
       switch (piece.kind) {
@@ -145,11 +147,12 @@ export function ceremonyParts(env: ModelEnv, ranking: readonly RankEntry[], scor
           piece.lines.forEach((line, k) => runs.push(run(line, left, centeredBaseline(y + (k + 1 / 2) * advanceMm(c.notePt, c.noteLineHeight), c.notePt), c.notePt, 'normal')));
           break;
       }
+      parts.push({ part: piece.kind, runs: runs.slice(runsBefore) });
       y += piece.height;
     });
     // Die Torschützenliste schließt mit einer grauen Linie, auch ohne Fußnote
     if (scorerEnd !== undefined) { grid.push({ x1: left, y1: scorerEnd, x2: left + c.scorerWidth, y2: scorerEnd }); }
-    const block: StandingsTableBlock = { kind: 'standingsTable', top, height: y - top, fills, grid, heavy, runs };
+    const block: StandingsTableBlock = { kind: 'standingsTable', top, height: y - top, fills, grid, heavy, runs, parts };
     return [block];
   };
 

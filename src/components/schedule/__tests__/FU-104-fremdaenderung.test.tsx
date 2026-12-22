@@ -9,7 +9,7 @@
  * (Befund: „0“ + Enter speicherte still 30:1). Ohne bekannten Namen: „von einem anderen Gerät“.
  * Gegenbeispiele: Änderung an Spiel 7 → kein Hinweis; Ollis eigenes Speichern → kein Hinweis.
  */
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -21,6 +21,7 @@ await initRealDeI18n();
 import type { ScheduledMatch } from '../../../core/generators';
 import { teamSlot } from '../../../core/models/matchSlot';
 import { testUuid } from '../../../test/testIds';
+import { zeigeHandyAnsicht, entferneHandyAnsicht } from '../../../test/handyAnsicht';
 import { FinalStageSchedule } from '../FinalStageSchedule';
 import { MatchScoreCell } from '../MatchScoreCell';
 import { matchOf, viewOf, type Cache } from './scheduleViewFixture';
@@ -66,6 +67,7 @@ describe.each([
   ['Finalrunden-Karte (Handy)', 'final', 'final-score-changed'],
 ] as const)('@FU-104 C-SCHNELLEINGABE-FREMDAENDERUNG-STILL %s: Änderung genau dieses Spiels von außen', (_ansicht, prefix, hinweisId) => {
   const feld = (seite: 'home' | 'away') => screen.getByTestId<HTMLInputElement>(`${prefix}-score-input-${SPIEL_9}-${seite}`);
+  if (prefix === 'final') { beforeEach(zeigeHandyAnsicht); afterEach(entferneHandyAnsicht); } // jsdom zeigt die Karte nicht von selbst (Medienabfrage)
   const hinweis = () => screen.queryByTestId(`${hinweisId}-${SPIEL_9}`);
   const speichern = () => screen.getByTestId<HTMLButtonElement>(`${prefix}-score-save-${SPIEL_9}`);
 

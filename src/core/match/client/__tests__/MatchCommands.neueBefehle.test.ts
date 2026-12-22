@@ -113,6 +113,13 @@ const FAELLE: Fall[] = [
     type: 'REOPEN', teamId: null, targetId: null, payload: {}, clockMs: 400_000, statusAfter: 'running',
   },
   {
+    name: '@FU-133 reopen mit Grund der Turnierleitung -> REOPEN mit dem Grund in der Payload',
+    pre: beendet,
+    now: K + 450_000,
+    send: (c) => c.reopen(ID, B07_CTX, 'leitung', undefined, 'input_error'),
+    type: 'REOPEN', teamId: null, targetId: null, payload: { reason: 'input_error' }, clockMs: 400_000, statusAfter: 'running',
+  },
+  {
     name: '@FU-080 enterResult -> RESULT_ENTRY 3:1 (Spiel 9 beendet)',
     pre: () => [],
     now: K,

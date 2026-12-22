@@ -30,6 +30,7 @@
     "wiederangepfiffen": "Restart – the next section is running",
     "fortgesetzt": "Match resumed",
     "fortgesetztNachAbpfiff": "Match continued",
+    "wiederGeoeffnet": "Match reopened",
     "abgepfiffen": "Match ended",
     "seitenGetauscht": "Sides swapped",
     "zeitGesetzt": "Time set to {{zeit}}",
@@ -605,6 +606,7 @@
     "weiterNaechstes": "Next match",
     "fortsetzen": "Continue match",
     "fortsetzenRest": "{{sekunden}} s left",
+    "wiederOeffnen": "Reopen",
     "abgeschlossen": "The tournament is finished",
     "korrigieren": "Correct",
     "mehr": "More",
@@ -612,6 +614,7 @@
     "beendet": "Match has ended – corrections via the organisers",
     "beendetFolgespiel": "Match has ended – corrections via the organisers. Match {{nummer}} has already kicked off: a correction may also change match {{nummer}}.",
     "folgespielHinweis": "Match {{nummer}} has already kicked off – a correction may also change match {{nummer}}",
+    "wiederOeffnenGesperrt": "Another match has already kicked off on {{feld}} since this one – it can no longer be reopened, but it can still be corrected",
     "leitet": "{{feld}} is controlled by {{name}}",
     "leitetOhneName": "{{feld}} is controlled by another device",
     "uebergegangen": "{{name}} now runs the match",
@@ -754,6 +757,23 @@
   "fortsetzenZeile": {
     "ende": "Match {{nummer}} · Ended {{stand}}",
     "taste": "Continue match {{nummer}}"
+  },
+  "wiederOeffnen": {
+    "titel": "Reopen match {{spiel}}",
+    "bestaetigen": "Reopen",
+    "grundLabel": "Reason",
+    "grundPlatzhalter": "Choose a reason",
+    "grundPflicht": "$t(tournament:schedule.resultEntry.reasonRequired)",
+    "notizLabel": "$t(tournament:schedule.resultEntry.noteLabel)",
+    "notizGrenze": "up to {{max}} characters",
+    "notizPflicht": "$t(tournament:schedule.resultEntry.noteRequired)",
+    "gruende": {
+      "input_error": "$t(tournament:schedule.resultEntry.reasons.input_error)",
+      "referee_decision": "$t(tournament:schedule.resultEntry.reasons.referee_decision)",
+      "protest_accepted": "$t(tournament:schedule.resultEntry.reasons.protest_accepted)",
+      "technical_error": "$t(tournament:schedule.resultEntry.reasons.technical_error)",
+      "other": "$t(tournament:schedule.resultEntry.reasons.other)"
+    }
   },
   "fortsetzen": {
     "titel": "Continue match {{spiel}}",

@@ -48,8 +48,8 @@ export async function noticePdf(
   if (!build.ok) {
     throw new Error(`Aushang nicht gebaut: ${build.reason}`);
   }
-  const pages = await readLayout(new Uint8Array(build.doc.output('arraybuffer')));
-  return { page: pages[0], pages, build, width: build.doc.internal.pageSize.getWidth(), height: build.doc.internal.pageSize.getHeight() };
+  const pages = await readLayout(build.bytes);
+  return { page: pages[0], pages, build, width: pages[0].width, height: pages[0].height };
 }
 
 /** Alle schwarzen Füllungen der Seite: das sind die Module des QR (Aushang trägt sonst keine Fläche). */

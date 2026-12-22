@@ -7,6 +7,7 @@
 
 import type { KoKey } from './koSlots';
 import type { OriginKind, OriginRound } from './origin';
+import { a11yTexts, type PdfA11yTexts } from './a11yTexts';
 
 export type PdfLocale = 'de' | 'en';
 
@@ -36,6 +37,8 @@ export interface PdfSheetTexts {
 }
 
 export interface PdfTexts {
+  /** Ersatz- und Beschreibungstexte für Vorlese-Programme (@DR-061). */
+  a11y: PdfA11yTexts;
   organizer: string;
   hall: string;
   matchDuration: string;
@@ -238,6 +241,7 @@ export function buildPdfTexts(translate: PdfTranslator, locale: PdfLocale): PdfT
   const weekday = new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' });
 
   return {
+    a11y: { ...a11yTexts(translate, locale), refereeShort: head('referee') },
     organizer: s('organizer'),
     hall: s('hall'),
     matchDuration: s('matchDuration'),

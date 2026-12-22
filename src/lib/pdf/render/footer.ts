@@ -5,9 +5,10 @@
  * Häkchen steht der Ansprechpartner in einer eigenen Zeile („Ansprechpartner: Name · Telefon · E-Mail“), er bricht um und wird nie
  * gekürzt; ohne Häkchen gibt es keine Zeile und keine Lücke. Die Zahl der Zeilen hängt nicht von der Seite ab (gleiche Höhe überall)
  * und steht vor dem Satz fest (`countFooterLines`). Alle Zeilen liegen samt Unterlänge oberhalb des unteren Rands (`pageGeometry`).
- * Nur Zeichnen.
+ * Nur Zeichnen. Struktur (Task 13, @DR-058, @DR-061): die Fußzeile ist ein `Sect` mit `P` für Satz und Texte und `Link` für die Adresse; nur
+ * Fußlinie und „Seite x von y“ sind Artefakt.
  */
-import type { jsPDF } from 'jspdf';
+import type { PdfSurface } from '../surface/types';
 import { printColors, printMetrics, printStroke, printType } from '../../../design-tokens/print';
 import { printSheetHead } from '../../../design-tokens/print-sheet';
 import { ascentMm, descentMm, type PageGeometry } from '../layout';
@@ -29,25 +30,25 @@ export interface FooterContent {
    * Adresse der Zuschauer-Seite in einer eigenen ersten Zeile, davor ein Satz (@DR-038): `address` ohne „https://“ ist
    * fett, unterstrichen und antippbar; fehlt es (nicht online geteilt), gibt es weder Zeile noch Link.
    */
-  link?: { prefix: string; address: string; url: string };
+  link?: { prefix: string; address: string; url: string; /** Beschreibung des Links für Vorlese-Programme (@DR-061). */ description?: string };
 }
 
-function setFooterFace(doc: jsPDF): void {
-  doc.setFont(fontOf(doc), 'normal');
-  doc.setFontSize(printType.foot);
-  doc.setTextColor(...printColors.ink);
+function setFooterFace(surface: PdfSurface): void {
+  surface.setFont(fontOf(surface), 'normal');
+  surface.setFontSize(printType.foot);
+  surface.setTextColor(printColors.ink);
 }
 
 /** Breite der rechten Spalte „Seite x von y“ samt Abstand: die größte erwartete Seitenzahl bestimmt sie, damit sie überall gleich ist. */
-function pageColumn(doc: jsPDF, content: FooterContent): number {
-  setFooterFace(doc);
-  return doc.getTextWidth(content.pageLabel(printMetrics.footWorstPage, printMetrics.footWorstPage)) + printMetrics.footColumnGap;
+function pageColumn(surface: PdfSurface, content: FooterContent): number {
+  setFooterFace(surface);
+  return surface.textWidth(content.pageLabel(printMetrics.footWorstPage, printMetrics.footWorstPage)) + printMetrics.footColumnGap;
 }
 
 /** Zeilen der linken Spalte: Titel · Stand und Ansprechpartner, umbrochen, nie gekürzt (der Umbruch folgt den Wörtern). */
-function leftRows(doc: jsPDF, content: FooterContent, width: number): { main: string[]; contact: string[] } {
-  setFooterFace(doc);
-  const wrap = (text: string): string[] => doc.splitTextToSize(text, width) as string[];
+function leftRows(surface: PdfSurface, content: FooterContent, width: number): { main: string[]; contact: string[] } {
+  setFooterFace(surface);
+  const wrap = (text: string): string[] => surface.splitText(text, width);
   return {
     main: wrap(`${content.title}${content.join}${content.stand}`),
     contact: content.contact === undefined ? [] : wrap(content.contact),
@@ -55,45 +56,48 @@ function leftRows(doc: jsPDF, content: FooterContent, width: number): { main: st
 }
 
 /** Zahl der Zeilen der Fußzeile: Adresse (falls geteilt), Titel · Stand, Ansprechpartner; für jede Seite gleich. */
-export function countFooterLines(doc: jsPDF, content: FooterContent, width: number): number {
-  const { main, contact } = leftRows(doc, content, width - pageColumn(doc, content));
+export function countFooterLines(surface: PdfSurface, content: FooterContent, width: number): number {
+  const { main, contact } = leftRows(surface, content, width - pageColumn(surface, content));
   return (content.link === undefined ? 0 : 1) + main.length + contact.length;
 }
 
 /** Adresszeile: Satz normal, Adresse fett mit einer Unterstreichung und einer Link-Fläche über genau der Adresse. */
-function drawLinkRow(doc: jsPDF, link: NonNullable<FooterContent['link']>, left: number, y: number): void {
-  const family = fontOf(doc);
-  doc.setFont(family, 'normal');
-  doc.setFontSize(printType.foot);
-  doc.text(link.prefix, left, y);
-  const x = left + doc.getTextWidth(`${link.prefix} `);
-  doc.setFont(family, 'bold');
-  doc.text(link.address, x, y);
-  const width = doc.getTextWidth(link.address);
-  drawUnderline(doc, { x1: x, x2: x + width, y: y + printSheetHead.underlineDrop });
-  drawLinks(doc, [{ url: link.url, x, y: y - ascentMm(printType.foot), w: width, h: ascentMm(printType.foot) + descentMm(printType.foot) }]);
-  doc.setFont(family, 'normal');
+function drawLinkRow(surface: PdfSurface, link: NonNullable<FooterContent['link']>, left: number, y: number): void {
+  const family = fontOf(surface);
+  surface.setFont(family, 'normal');
+  surface.setFontSize(printType.foot);
+  surface.tagged('P', {}, () => surface.text(link.prefix, left, y));
+  const x = left + surface.textWidth(`${link.prefix} `);
+  surface.setFont(family, 'bold');
+  const width = surface.textWidth(link.address);
+  surface.tagged('Link', {}, () => {
+    surface.text(link.address, x, y);
+    drawUnderline(surface, { x1: x, x2: x + width, y: y + printSheetHead.underlineDrop });
+    drawLinks(surface, [{ url: link.url, x, y: y - ascentMm(printType.foot), w: width, h: ascentMm(printType.foot) + descentMm(printType.foot) }], () => link.description ?? '');
+  });
+  surface.setFont(family, 'normal');
 }
 
-/** Zeichnet Fußlinie und Fußzeile auf jede Seite. Nach dem Satz aufrufen, wenn die Seitenzahl feststeht. */
-export function drawFooters(doc: jsPDF, geo: PageGeometry, content: FooterContent): void {
-  const total = doc.getNumberOfPages();
-  const rows = leftRows(doc, content, geo.contentWidth - pageColumn(doc, content));
+/**
+ * Zeichnet Fußlinie und Fußzeile auf die aktuelle Seite (`page` von `total`). Nach dem Inhalt der Seite und vor dem Seitenwechsel
+ * aufrufen: die Reihenfolge der Aufrufe bestimmt die Lesereihenfolge (@DR-039, @DR-058).
+ */
+export function drawFooter(surface: PdfSurface, geo: PageGeometry, content: FooterContent, page: number, total: number): void {
+  const rows = leftRows(surface, content, geo.contentWidth - pageColumn(surface, content));
   const text = [...rows.main, ...rows.contact];
   const first = content.link === undefined ? 0 : 1;
-  for (let page = 1; page <= total; page++) {
-    doc.setPage(page);
-    doc.setDrawColor(...printColors.ink);
-    doc.setLineWidth(printStroke.foot);
-    doc.line(geo.left, geo.footRuleY, geo.left + geo.contentWidth, geo.footRuleY);
+  surface.setDrawColor(printColors.ink);
+  surface.setLineWidth(printStroke.foot);
+  surface.line(geo.left, geo.footRuleY, geo.left + geo.contentWidth, geo.footRuleY);
+  surface.tagged('Sect', {}, () => {
     if (content.link) {
-      drawLinkRow(doc, content.link, geo.left, geo.footerY);
+      drawLinkRow(surface, content.link, geo.left, geo.footerY);
     }
-    setFooterFace(doc);
-    text.forEach((row, index) => {
-      doc.text(row, geo.left, geo.footerY + (index + first) * printMetrics.footAdvance);
-    });
-    // „Seite x von y“ auf der letzten Zeile, rechtsbündig, auf jeder Seite an derselben Stelle (@DR-044)
-    doc.text(content.pageLabel(page, total), geo.left + geo.contentWidth, geo.footerY + (text.length + first - 1) * printMetrics.footAdvance, { align: 'right' });
-  }
+    setFooterFace(surface);
+    surface.tagged('P', {}, () => text.forEach((row, index) => {
+      surface.text(row, geo.left, geo.footerY + (index + first) * printMetrics.footAdvance);
+    }));
+  });
+  // „Seite x von y“ auf der letzten Zeile, rechtsbündig, auf jeder Seite an derselben Stelle (@DR-044); Zierrat, nicht im Baum
+  surface.artifact(() => surface.text(content.pageLabel(page, total), geo.left + geo.contentWidth, geo.footerY + (text.length + first - 1) * printMetrics.footAdvance, { align: 'right' }));
 }

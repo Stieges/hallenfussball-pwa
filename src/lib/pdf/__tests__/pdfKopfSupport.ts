@@ -28,12 +28,13 @@ export async function kopfPdf(
   tournament: Tournament = hallencupTournament(),
   schedule: GeneratedSchedule = hallencupSchedule(tournament),
 ): Promise<KopfPdf> {
-  const { doc, notes } = await buildSchedulePdf({
+  const { bytes, notes } = await buildSchedulePdf({
     schedule,
     standings: undefined,
     options: { locale: 'de', translate: translatorFor('de'), tournament, viewerBaseUrl: BASE_URL, ...options },
   });
-  return { pages: await readLayout(new Uint8Array(doc.output('arraybuffer'))), notes, width: doc.internal.pageSize.getWidth() };
+  const pages = await readLayout(bytes);
+  return { pages, notes, width: pages[0].width };
 }
 
 export const scheduleOf = (tournament: Tournament): GeneratedSchedule => generateFullSchedule(tournament, 'de');

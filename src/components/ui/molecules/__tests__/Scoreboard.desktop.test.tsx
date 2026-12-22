@@ -53,7 +53,7 @@ describe('@SL-180 Am Laptop zeigt die Tafel die Uhr wie der Hallenmonitor', () =
     zeige(model());
     const abzeichen = screen.getByTestId('scoreboard-abzeichen');
     expect(abzeichen).toHaveTextContent('Live');
-    expect(abzeichen.style.background).toBe('transparent');
+    expect(abzeichen.style.backgroundColor).toBe('transparent');
     expect(abzeichen.style.background).not.toContain(cssVars.colors.statusLive);
     expect(abzeichen.style.color).toBe(cssVars.colors.scoreboardText);
     expect(within(abzeichen).getByTestId('match-status-badge-dot').style.background).toBe(cssVars.colors.scoreboardOk);
@@ -62,7 +62,7 @@ describe('@SL-180 Am Laptop zeigt die Tafel die Uhr wie der Hallenmonitor', () =
   it('@SL-179 Doppelpunkt der Uhr und Doppelpunkt der Kästen liegen in Spalten gleicher Breite (Raster 1fr · Achse · 1fr)', () => {
     zeige(model());
     expect(screen.getByTestId('scoreboard-clock-rest')).toHaveAttribute('data-uhr-achse');
-    expect(screen.getByTestId('scoreboard-clock-rest').style.gridTemplateColumns).toBe('minmax(0, 1fr) auto minmax(0, 1fr)');
+    expect(screen.getByTestId('scoreboard-clock-rest').style.gridTemplateColumns).toMatch(/^minmax\(0(px)?, 1fr\) auto minmax\(0(px)?, 1fr\)$/);
     expect(screen.getByTestId('scoreboard-colon')).toHaveTextContent(':');
   });
 

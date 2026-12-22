@@ -1,9 +1,9 @@
 /**
  * Messfunktion für Textbreiten (PDF-Paket § 3, Vorlauf V1). Das Seitenmodell misst nur über `TextMeasure`; die
- * Schrift kennt allein der Adapter `jspdfMeasure`. Modelltests nehmen eine feste Breite je Zeichen
+ * Schrift kennt allein der Adapter `surfaceMeasure` (über die Zeichenschicht). Modelltests nehmen eine feste Breite je Zeichen
  * (`fixedWidthMeasure`), damit jede Erwartung von Hand nachrechenbar ist.
  */
-import type { jsPDF } from 'jspdf';
+import type { PdfSurface } from '../surface/types';
 
 /** Schnitt der Schrift. Inter kennt im PDF nur diese beiden (T1). */
 export type FontWeight = 'normal' | 'bold';
@@ -22,21 +22,16 @@ export function fixedWidthMeasure(mmPerChar: Readonly<Record<FontWeight, number>
 }
 
 /**
- * Misst mit der Schrift des Dokuments (`family`, aus `fontOf(doc)`; T1). Das Dokument rechnet in mm (`unit: 'mm'`,
- * wie `openDocument`), sonst stimmt die Einheit nicht. Schrift, Schnitt und Größe des Dokuments sind
- * danach wie vorher; so darf der Adapter auch mitten im Zeichnen messen.
+ * Misst über die Zeichenschicht mit der Schrift des Dokuments (`family`, aus `fontOf(surface)`; T1). Die Schicht rechnet in mm.
+ * Schrift, Größe und Farben des Dokuments sind danach wie vorher (`withState`); so darf der Adapter auch mitten im Zeichnen messen.
  */
-export function jspdfMeasure(doc: jsPDF, family: string): TextMeasure {
+export function surfaceMeasure(surface: PdfSurface, family: string): TextMeasure {
   return {
-    width(text, pt, weight) {
-      const before = doc.getFont();
-      const beforeSize = doc.getFontSize();
-      doc.setFont(family, weight);
-      doc.setFontSize(pt);
-      const width = doc.getTextWidth(text);
-      doc.setFont(before.fontName, before.fontStyle);
-      doc.setFontSize(beforeSize);
-      return width;
-    },
+    width: (text, pt, weight) =>
+      surface.withState(() => {
+        surface.setFont(family, weight);
+        surface.setFontSize(pt);
+        return surface.textWidth(text);
+      }),
   };
 }

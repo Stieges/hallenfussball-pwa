@@ -17,6 +17,7 @@ import { GeneratedSchedule } from '../core/generators';
 import { effectiveFieldCount, type TournamentView, type ViewLocale } from '../core/view';
 import { Standing, Match, Team } from '../types/tournament';
 import type { ScheduleSource } from './schedule/scheduleSource';
+import { useReopenAllowed } from './schedule/actionMenu/useReopenAllowed';
 import { useLiveMatches } from '../hooks/useLiveMatches';
 import { useElapsedSeconds } from './schedule/useTickingNow';
 import { ViewTimeNotes } from './schedule/ViewTimeNotes';
@@ -207,6 +208,8 @@ export const ScheduleDisplay: React.FC<ScheduleDisplayProps> = ({
   const showFieldLabel = effectiveFieldCount({ fields: schedule.tournament.fields, numberOfFields: schedule.numberOfFields, matches: schedule.allMatches }) > 1;
   // Live-Daten mit Ereignissen: EIN Abonnement für Gruppen- und Finalrunde und das Protokoll der Aktionsauswahl (@FU-080)
   const { liveMatches } = useLiveMatches(schedule.tournament.id);
+  // @SL-292: „Wieder öffnen“ im Aktionsblatt eines beendeten Spiels, wo Regel D es erlaubt (alle Spiele des Spielplans, nicht nur die der Phase)
+  const reopenAllowed = useReopenAllowed(schedule.allMatches, liveMatches, currentMatches);
   // Mit den Spielen (Ereignisse, live_state) trägt die Uhr der Karte laufende Zeitstrafen beim Team (@ZM-184)
   const clockOf = useSpectatorClocks(view, useElapsedSeconds(view, currentMatches, elapsedSeconds), currentMatches);
 
@@ -281,6 +284,7 @@ export const ScheduleDisplay: React.FC<ScheduleDisplayProps> = ({
           tournament={sideSource}
           onMatchSwap={onMatchSwap}
           onNavigateToCockpit={onNavigateToCockpit}
+          reopenAllowed={reopenAllowed}
           canEndRunning={canEndRunning}
           forfeit={forfeit}
         />
@@ -315,6 +319,7 @@ export const ScheduleDisplay: React.FC<ScheduleDisplayProps> = ({
           actionRights={actionRights}
           onCorrect={onCorrect}
           onNavigateToCockpit={onNavigateToCockpit}
+          reopenAllowed={reopenAllowed}
           changeAuthorOf={changeAuthorOf}
           clockOf={clockOf}
           onMatchSwap={onMatchSwap}

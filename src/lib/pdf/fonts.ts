@@ -5,7 +5,7 @@
  * EINE Stelle zum Tauschen der Schrift: das Objekt `PDF_FONT` unten (Name, Dateien, Lader, Abdeckung).
  * Render-Dateien und Tests lesen nur `PDF_FONT.family` bzw. die Abdeckung, nie einen Schriftnamen.
  */
-import type { jsPDF } from 'jspdf';
+import type { PdfSurface } from './surface/types';
 
 /** Abdeckung als Codepunkt-Bereiche (inklusive). Muss zur eingebetteten Teilmenge passen. */
 type CodepointRange = readonly [from: number, to: number];
@@ -15,6 +15,12 @@ const EMBEDDED_FAMILY = 'pdfSans';
 const FALLBACK_FAMILY = 'helvetica';
 /** Schrift je Dokument (B6, F1): kein Modulzustand, parallele Bauten stören sich nicht. */
 const familyOf = new WeakMap<object, string>();
+
+/** Die beiden Schnitte als base64 (die Daten in `fontData`). */
+export interface PdfFontBytes {
+  normal: string;
+  bold: string;
+}
 
 export const PDF_FONT = {
   /** Registrierter Schriftname der eingebetteten Schrift in jsPDF. Render-Code liest `fontOf(doc)`, im Rückfall `helvetica`. */
@@ -97,9 +103,14 @@ export function unrenderableChars(text: string, covers: GlyphCheck = isPdfGlyph)
   return [...missing];
 }
 
-/** Schriftname dieses Dokuments: die eingebettete Schrift, im Rückfall `helvetica` (gesetzt von `registerPdfFonts`). */
-export function fontOf(doc: jsPDF): string {
-  return familyOf.get(doc) ?? EMBEDDED_FAMILY;
+/** Schriftname dieses Dokuments: die eingebettete Schrift, im Rückfall `helvetica` (gesetzt von `openSurface`). */
+export function fontOf(surface: PdfSurface): string {
+  return familyOf.get(surface) ?? EMBEDDED_FAMILY;
+}
+
+/** Merkt die Schrift des Dokuments (nur `openSurface` ruft das nach dem Anlegen). */
+export function bindFontFamily(surface: PdfSurface, fonts: PdfFontBytes | undefined): void {
+  familyOf.set(surface, fonts === undefined ? FALLBACK_FAMILY : EMBEDDED_FAMILY);
 }
 
 /** Ergebnis der Schriftwahl: ob der Rückfall gilt und welche Zeichen die gewählte Schrift trägt. */
@@ -108,22 +119,17 @@ export interface PdfFontMode {
   covers: GlyphCheck;
 }
 
-/**
- * Lädt beide Schnitte und registriert sie unter `PDF_FONT.family`. Vor dem ersten `setFont` aufrufen.
- * Scheitert das Laden (veralteter Service Worker, Chunk nicht im Cache, B6), gilt die Standardschrift: besser ein PDF
- * mit evtl. „?“ als gar keins (@DR-013). Der Aufrufer meldet `fallback` an den Nutzer.
- */
-export async function registerPdfFonts(doc: jsPDF): Promise<PdfFontMode> {
+/** Schriftwahl zu den geladenen Daten: ohne Daten gilt die Standardschrift. */
+export function fontModeOf(fonts: PdfFontBytes | undefined): PdfFontMode {
+  return fonts === undefined ? { fallback: true, covers: isStandardGlyph } : { fallback: false, covers: isPdfGlyph };
+}
+
+/** Lädt beide Schnitte (base64); scheitert das Laden, gibt es keine Daten und es gilt die Standardschrift (B6, @DR-027). */
+export async function loadPdfFonts(): Promise<PdfFontBytes | undefined> {
   try {
     const [normal, bold] = await Promise.all([PDF_FONT.load.normal(), PDF_FONT.load.bold()]);
-    doc.addFileToVFS(PDF_FONT.files.normal, normal.default);
-    doc.addFont(PDF_FONT.files.normal, EMBEDDED_FAMILY, 'normal');
-    doc.addFileToVFS(PDF_FONT.files.bold, bold.default);
-    doc.addFont(PDF_FONT.files.bold, EMBEDDED_FAMILY, 'bold');
-    familyOf.set(doc, EMBEDDED_FAMILY);
-    return { fallback: false, covers: isPdfGlyph };
+    return { normal: normal.default, bold: bold.default };
   } catch {
-    familyOf.set(doc, FALLBACK_FAMILY);
-    return { fallback: true, covers: isStandardGlyph };
+    return undefined;
   }
 }

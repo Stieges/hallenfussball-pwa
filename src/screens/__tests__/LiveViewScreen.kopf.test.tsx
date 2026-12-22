@@ -23,6 +23,7 @@ vi.mock('../../features/public-view/defaultPublicSource', async () => {
 });
 
 import { LiveViewScreen } from '../LiveViewScreen';
+import { naechsterMitInlineStil } from '../../test/inlineStyle';
 import { RepositoryProvider } from '../../core/contexts/RepositoryContext';
 import { fAUS, fES, fNV, fPAUSE, fZEIT, GAME, hf1Besetzt, withCloudColumns } from '../../core/view/__fixtures__/hallencupNord';
 
@@ -265,7 +266,7 @@ describe('@ZM-141 @ZM-158 @OB-064 Zuletzt beendet: Kasten mit Ring beim Sieger, 
     // hängt am Kasten des Siegers: der Rasterabstand (spacing.md) nach oben ist aufgehoben (Token, kein fester Wert)
     expect(note.style.marginTop).toContain('--spacing-md');
     const name = within(kopf()).getByTestId(`match-name-kopf-${id}-home`);
-    expect(note.contains(name) || name.closest('[style*="grid-column: 1"]')?.contains(note)).toBe(false);
+    expect(note.contains(name) || naechsterMitInlineStil(name, 'grid-column', /^1(\s|$)/)?.contains(note)).toBe(false);
     // die Zeile des Gastes rutscht eine Zeile nach unten
     expect(within(kopf()).getByTestId(`match-box-kopf-${id}-away`).closest('button')!.style.gridRow).toMatch(/^3( \/ auto)?$/);
     expect(note.compareDocumentPosition(within(kopf()).getByTestId(`match-box-kopf-${id}-home`)) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();

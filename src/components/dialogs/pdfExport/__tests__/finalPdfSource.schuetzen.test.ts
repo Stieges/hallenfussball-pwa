@@ -30,7 +30,7 @@ async function texte(scorers: ScorerRow[] | undefined): Promise<string[]> {
     final: { ranking: HALLENCUP_TEAMS.map((team, i) => ({ place: i + 1, team })), closedAt: CLOSED_AT, ...(scorers === undefined ? {} : { scorers }) },
   });
   if (!result.ok) { throw new Error('nicht gebaut'); }
-  const { pages } = await extractPdfText(new Uint8Array(result.pdf.doc.output('arraybuffer')));
+  const { pages } = await extractPdfText(result.pdf.bytes);
   return pages.flat().map(s => s.trim()).filter(s => s !== '');
 }
 

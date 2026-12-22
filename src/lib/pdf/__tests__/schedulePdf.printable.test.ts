@@ -8,10 +8,10 @@
 import { existsSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { generateFullSchedule } from '../../../core/generators';
-import { jsPDF } from 'jspdf';
 import { printType } from '../../../design-tokens/print';
-import { fontOf, PDF_FONT, registerPdfFonts } from '../fonts';
-import { guardDocText, printable } from '../printable';
+import { fontOf, PDF_FONT } from '../fonts';
+import { printable } from '../printable';
+import { testSurface } from './surfaceSupport';
 import { buildSchedulePdf } from '../schedulePdf';
 import { HALLENCUP_TEAMS, hallencupSchedule, hallencupTournament } from './pdfFixture';
 import { layoutOf, pageText } from './pdfFixtureLayout';
@@ -42,18 +42,16 @@ describe('printable: eine Stelle für den Ersatz', () => {
   });
 });
 
-describe('F3 guardDocText: Messen und Zeichnen sehen denselben Text', () => {
-  it.each(['getTextWidth', 'getStringUnitWidth', 'splitTextToSize'] as const)('%s misst „⚽⚽⚽“ wie „???“', async name => {
-    const doc = new jsPDF({ unit: 'mm', format: 'a4' });
-    const mode = await registerPdfFonts(doc);
-    guardDocText(doc, mode.covers);
-    doc.setFont(fontOf(doc));
-    doc.setFontSize(printType.body);
+describe('F3 „?“-Ersatz in der Zeichenschicht: Messen und Zeichnen sehen denselben Text', () => {
+  it.each(['textWidth', 'splitText'] as const)('%s misst „⚽⚽⚽“ wie „???“', async name => {
+    const { surface } = await testSurface();
+    surface.setFont(fontOf(surface), 'normal');
+    surface.setFontSize(printType.body);
 
-    // `getTextWidth` ist die Rohbreite, die Auswahl `name` liefert Zahl oder Zeilenliste; beide müssen gleich sein
-    const gemessen = (text: string): unknown => (doc[name] as (t: string, w?: number) => unknown)(text, 1000);
+    // Die Auswahl `name` liefert Zahl oder Zeilenliste; beide müssen für den Ersatz gleich sein
+    const gemessen = (text: string): unknown => (surface[name] as (t: string, w?: number) => unknown)(text, 1000);
     expect(gemessen('⚽⚽⚽')).toEqual(gemessen('???'));
-    expect(doc.getTextWidth('⚽⚽⚽')).toBeGreaterThan(0);
+    expect(surface.textWidth('⚽⚽⚽')).toBeGreaterThan(0);
   });
 });
 
@@ -115,7 +113,7 @@ describe('@DR-012 der Hinweis liegt vor dem Speichern vor (Bauen und Speichern g
     expect(build.notes).toEqual([`Teamname „A ${ARABISCH} B“ enthält Zeichen, die im PDF als „?“ gedruckt werden`]);
     expect(build.filename).toBe('Hallencup_Nord_Spielplan_2026-11-14_1507.pdf');
     expect(existsSync(build.filename), 'nichts gespeichert').toBe(false);
-    expect(new TextDecoder().decode(new Uint8Array(build.doc.output('arraybuffer')).slice(0, 5))).toBe('%PDF-');
+    expect(new TextDecoder().decode(build.bytes.slice(0, 5))).toBe('%PDF-');
   });
 
   it('Regelwerk und Kontakt werden ebenfalls gemeldet, je mit Feldname', async () => {
@@ -188,7 +186,7 @@ describe('B6 @DR-013 Rückfall: Schrift lädt nicht → PDF mit Standardschrift 
   it('Import schlägt fehl: das PDF entsteht lesbar, der Hinweis „Sonderzeichen evtl. als ?“ liegt vor', async () => {
     vi.spyOn(PDF_FONT.load, 'normal').mockRejectedValue(new Error('Failed to fetch dynamically imported module'));
     const build = await fallbackBuild();
-    const pdf = await extractPdfText(new Uint8Array(build.doc.output('arraybuffer')));
+    const pdf = await extractPdfText(build.bytes);
 
     expect(build.notes).toEqual(['Sonderzeichen können als ? erscheinen. Die Schrift konnte nicht geladen werden. Das PDF wird mit einer Ersatzschrift erstellt, alle Inhalte sind enthalten.']);
     expect(pdf.pages.length).toBeGreaterThanOrEqual(2);
@@ -200,7 +198,7 @@ describe('B6 @DR-013 Rückfall: Schrift lädt nicht → PDF mit Standardschrift 
   it('in der Ersatzschrift: Latin-1 (ä) bleibt, was sie nicht trägt (ł) wird „?“', async () => {
     vi.spyOn(PDF_FONT.load, 'bold').mockRejectedValue(new Error('offline'));
     const build = await fallbackBuild('Łódź Süd');
-    const pdf = await extractPdfText(new Uint8Array(build.doc.output('arraybuffer')));
+    const pdf = await extractPdfText(build.bytes);
 
     expect(pdf.pages.flat().some(s => s.includes('?ód? Süd'))).toBe(true);
     expect(pdf.pages.flat().some(s => s.includes('Ł'))).toBe(false);
@@ -208,7 +206,7 @@ describe('B6 @DR-013 Rückfall: Schrift lädt nicht → PDF mit Standardschrift 
 
   it('Gegenbeispiel: lädt die Schrift, gibt es keinen Hinweis und Ł bleibt', async () => {
     const build = await fallbackBuild('Łódź Süd');
-    const pdf = await extractPdfText(new Uint8Array(build.doc.output('arraybuffer')));
+    const pdf = await extractPdfText(build.bytes);
 
     expect(build.notes).toEqual([]);
     expect(pdf.pages.flat().some(s => s.includes('Łódź Süd'))).toBe(true);
@@ -219,7 +217,7 @@ describe('B6 @DR-013 Rückfall: Schrift lädt nicht → PDF mit Standardschrift 
     await fallbackBuild();
     spy.mockRestore();
     const build = await fallbackBuild('Łódź Süd');
-    const pdf = await extractPdfText(new Uint8Array(build.doc.output('arraybuffer')));
+    const pdf = await extractPdfText(build.bytes);
 
     expect(build.notes).toEqual([]);
     expect(pdf.pages.flat().some(s => s.includes('Łódź Süd'))).toBe(true);
@@ -250,8 +248,8 @@ describe('B6 @DR-013 Rückfall: Schrift lädt nicht → PDF mit Standardschrift 
         });
         vi.spyOn(PDF_FONT.load, 'bold').mockImplementation(() => nach(j, async () => geladenFett));
         const [a, b] = await Promise.all([fallbackBuild('Łódź Süd'), fallbackBuild('Łódź Süd')]);
-        const textA = (await extractPdfText(new Uint8Array(a.doc.output('arraybuffer')))).pages.flat();
-        const textB = (await extractPdfText(new Uint8Array(b.doc.output('arraybuffer')))).pages.flat();
+        const textA = (await extractPdfText(a.bytes)).pages.flat();
+        const textB = (await extractPdfText(b.bytes)).pages.flat();
         const ok = a.notes.length === 0 && textA.some(s => s.includes('Łódź Süd')) && (b.notes[0]?.includes('Ersatzschrift') ?? false) && textB.some(s => s.includes('?ód? Süd'));
         if (!ok) {
           fehler.push(`j=${j} k=${k}`);

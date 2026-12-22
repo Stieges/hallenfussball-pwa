@@ -1,16 +1,16 @@
 /**
  * T9 (Befund C-PDF-ENGE-STUFE-UNTERLAENGE): In jeder Stufe der Reserve-Regel (normal, eng, Folgeseite) bleibt jeder Text einer Spielzeile
  * mit Ober- und Unterlänge in seiner Zeile; ein Stundentrenner über der Zeile berührt keinen Text. Mit der echten Schrift (Inter,
- * jsPDF-Adapter); welche Stufe greift, regelt der Platz auf Seite 1 (Satzspiegel unten länger oder kürzer).
+ * Zeichenschicht); welche Stufe greift, regelt der Platz auf Seite 1 (Satzspiegel unten länger oder kürzer).
  * Szenarien: @DR-033 (Reserve-Regel, Zeilenabstand ≥ 1,15, Namen nie gekürzt; dritte Zeile nach @DR-032), @DR-001 (Schrift, nichts geht verloren).
  */
-import { jsPDF } from 'jspdf';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { printFont, printUnit } from '../../../../design-tokens/print';
 import { printHourRule } from '../../../../design-tokens/print-sheet';
-import { fontOf, registerPdfFonts } from '../../fonts';
+import { fontOf } from '../../fonts';
+import { testSurface } from '../../__tests__/surfaceSupport';
 import { FALL_C, fallBLang, type HandzettelFall } from '../../__tests__/fixtures/handzettelFaelle';
-import { jspdfMeasure, type TextMeasure } from '../measure';
+import { surfaceMeasure, type TextMeasure } from '../measure';
 import type { FitStep, MatchRowModel, ScheduleModel, TextRun } from '../types';
 import { matchPages, modelOf } from './modelSupport';
 
@@ -36,9 +36,8 @@ const rowsOf = (model: ScheduleModel): MatchRowModel[] => matchPages(model).flat
 
 let measure: TextMeasure;
 beforeAll(async () => {
-  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
-  await registerPdfFonts(doc);
-  measure = jspdfMeasure(doc, fontOf(doc));
+  const { surface } = await testSurface();
+  measure = surfaceMeasure(surface, fontOf(surface));
 });
 
 /** Modelle des Falls bei mehr oder weniger Platz auf Seite 1, je Stufe das erste. */
