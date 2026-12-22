@@ -11,7 +11,7 @@ import { calculateFairPlay, type EngineEventsById } from '../../utils/calculatio
 import i18next from 'i18next';
 import { appTranslator } from './appTranslator';
 import { fontOf } from './fonts';
-import { drawStatisticsTable, type StatColumn } from './render/statisticsTables';
+import { drawStatisticsTable, type StatColumn } from './render/statisticsTablesAlt';
 import { scorerCells } from './statisticsScorers';
 import { buildStatisticsTexts } from './statisticsTexts';
 import { savePdf } from './savePdf';

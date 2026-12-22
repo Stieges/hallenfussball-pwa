@@ -35,6 +35,21 @@ export const printStatistics = {
   /** Füllung des Tabellenkopfs (≈ 22 % Schwarz, Mockup) und der ersten, dritten … Zeile (Streifen im vorhandenen Zebra-Ton, ≥ 12 %, @DR-017). */
   headFill: [200, 200, 200],
   zebraFill: [printAccent.zebraMaxGray, printAccent.zebraMaxGray, printAccent.zebraMaxGray],
+  legendPt: 10.5,
+  /** Abstand der Legende unter der Tabelle. */
+  legendGap: 1.5,
+  /** Zuschlag auf die gemessene Spaltenbreite, damit Rundung nicht umbricht. */
+  widthSlack: 0.5,
+  /** Spaltenbreiten: Rang und Zahlen mindestens; Namen und Texte zwischen Mindest- und Höchstbreite (@DR-071). */
+  rankMinWidth: 12,
+  numberMinWidth: 14,
+  nameMinWidth: 55,
+  nameMaxWidth: 110,
+  textMaxWidth: 55,
+  /** So weit gibt eine Namens- oder Textspalte höchstens nach, wenn die Tabelle sonst zu breit ist. */
+  shrinkMinWidth: 30,
+  /** Feine senkrechte Linien zwischen den Spalten. */
+  columnRule: 0.15,
   /** Spaltenbreiten: Rang | Spieler | Team | Tore | Vorlagen. */
   scorerColumns: [16, 20, 96, 24, 24],
   /** Spaltenbreiten: Rang | Team | Punkte | Gelb | Gelb-Rot | Zeitstrafe | Rot (nur so viel verschoben, dass „Zeitstrafe“ als ein Wort in die Spalte passt; das Layout wird neu entschieden). */
