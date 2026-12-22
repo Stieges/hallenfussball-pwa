@@ -48,7 +48,7 @@ esac
 # und der Pin-Check-Schritt in .github/workflows/visual.yml. Bei einem Bump von @playwright/test
 # IMMER gemeinsam mit visual.yml, ci.yml, docs/TESTUMGEBUNG.md und dieser Zeile anheben
 # (Digest: `docker buildx imagetools inspect <Image>:<Tag>`, Zeile „Digest:“ des Index).
-PLAYWRIGHT_IMAGE="mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe"
+PLAYWRIGHT_IMAGE="mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199"
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SNAPSHOT_DIR="$REPO_ROOT/tests/e2e/visual/__screenshots__"

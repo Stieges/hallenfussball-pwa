@@ -126,7 +126,7 @@ export default defineConfig({
   // Container dort liefern andere Pixel).
   testIgnore: ['**/cloud/**', '**/visual/**', '**/auth-slow/**', '**/prod-smoke/**'],
   // Kein {platform}-Token (Ruling Y, Punkt 6): CI-Runner und der lokale Docker-Lauf sind BEIDE
-  // derselbe Linux-Container (mcr.microsoft.com/playwright:v1.66.0-noble) -- ein
+  // derselbe Linux-Container (mcr.microsoft.com/playwright:v1.66.1-noble) -- ein
   // Plattform-Suffix würde hier nie zwischen zwei legitimen Quellen unterscheiden, nur
   // versehentlich verhindern, dass ein lokaler Mac-Lauf (siehe VISUAL_SNAPSHOT_ROOT oben) sich
   // als "gleich" ausgeben könnte. {projectName} bleibt nötig, weil visual-mobile/-tablet/-desktop
