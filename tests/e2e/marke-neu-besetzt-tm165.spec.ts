@@ -11,7 +11,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from './helpers/test-fixtures';
 import { CODE, FINALE, HF1, HF2, ID, PLATZ3, neuBesetztTurnier } from './helpers/neuBesetztTurnier';
 
-/** Die Geräteuhr steht vor dem Anstoß des Finales (10:20 Ortszeit): nie „überfällig“ im Bild. */
+/** Die Geräteuhr steht vor dem ersten Anstoß nach den Halbfinals (Spiel um Platz 3, 10:20 Ortszeit): nie „überfällig“ im Bild. */
 const JETZT = new Date('2026-03-14T09:15:00.000Z');
 const turnier = (): Record<string, unknown> => neuBesetztTurnier();
 
@@ -46,8 +46,9 @@ test.describe('@TM-165 Marke „neu besetzt“', () => {
         await expect(markeAmFinale(page).first()).toBeVisible({ timeout: 15000 });
         await expect(markeAmFinale(page).first()).toHaveText(/neu besetzt/);
         await expect(page.locator(`[data-testid="match-neu-besetzt-${PLATZ3}"]:visible`).first()).toBeVisible();
-        await bild(page, testInfo.outputDir, `spielplan-oben-${g.name}-${thema}`); // Karte „Nächstes Spiel · Finale“ mit Marke
-        await expect(page.locator(`[data-testid="match-neu-besetzt-${FINALE}"]:visible`)).toHaveCount(2); // Karte oben und Finalrunde
+        await bild(page, testInfo.outputDir, `spielplan-oben-${g.name}-${thema}`); // Karte „Nächstes Spiel · Spiel um Platz 3“ mit Marke
+        await expect(page.locator(`[data-testid="match-neu-besetzt-${PLATZ3}"]:visible`)).toHaveCount(2); // Karte oben und Finalrunde
+        await expect(markeAmFinale(page)).toHaveCount(1);
         for (const hf of [HF1, HF2]) {
           await expect(page.locator(`[data-testid="match-neu-besetzt-${hf}"]`)).toHaveCount(0);
         }
@@ -62,7 +63,7 @@ test.describe('@TM-165 Marke „neu besetzt“', () => {
       await expect(page.getByTestId('cockpit-neu-besetzt')).toBeVisible();
       await expect(page.getByTestId('cockpit-neu-besetzt')).toHaveText(/neu besetzt/);
       if (await page.getByTestId('cockpit-naechstes').isVisible()) {
-        await expect(page.getByTestId('cockpit-naechstes-neu-besetzt')).toBeVisible(); // Zeile „Nächstes“: Spiel um Platz 3
+        await expect(page.getByTestId('cockpit-naechstes-neu-besetzt')).toBeVisible(); // Zeile „Nächstes“: Finale
         await page.getByTestId('cockpit-naechstes').screenshot({ path: join(process.env.TM165_BILDER ?? testInfo.outputDir, `cockpit-naechstes-${g.name}.png`) });
       }
       await bild(page, testInfo.outputDir, `cockpit-vor-anpfiff-${g.name}`);

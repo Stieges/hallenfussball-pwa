@@ -1272,6 +1272,28 @@
         "[data-testid=\"scoreboard\"]",
         "taste:?"
       ]
+    },
+    {
+      "id": "neu-besetzt-spielplan",
+      "titel": "Spielplan der Leitung: Marke „neu besetzt“ in Karte und Finalrunde (@TM-165)",
+      "gruppen": [
+        "neu-besetzt"
+      ],
+      "app": "/#/tournament/tm165-neu-besetzt/schedule",
+      "erwarte": "[data-neu-besetzt]",
+      "profil": "app",
+      "saat": "neu-besetzt"
+    },
+    {
+      "id": "neu-besetzt-cockpit",
+      "titel": "Cockpit vor dem Anpfiff: Marke „neu besetzt“ (@TM-165)",
+      "gruppen": [
+        "neu-besetzt"
+      ],
+      "app": "/#/tournament/tm165-neu-besetzt/live?f=1",
+      "erwarte": "[data-testid=\"cockpit-neu-besetzt\"]",
+      "profil": "app",
+      "saat": "neu-besetzt"
     }
   ]
 }

@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url'
 import { ID, neuBesetztTurnier } from '../../../tests/e2e/helpers/neuBesetztTurnier'
 
 const HIER = dirname(fileURLToPath(import.meta.url))
-const turnier = neuBesetztTurnier({ date: '@heute', semis: '@jetzt-3600s', finale: '@jetzt+600s', platz3: '@jetzt+1800s', gesetzt: '@jetzt-300s' })
+const turnier = neuBesetztTurnier({ date: '@heute', semis: '@jetzt-3600s', finale: '@jetzt+1800s', platz3: '@jetzt+600s', gesetzt: '@jetzt-300s' })
 const vorlage = JSON.parse(readFileSync(join(HIER, 'arbeitsplatz-zwei-felder.json'), 'utf8')) as Record<string, unknown> & { localStorage?: unknown }
 const saat = {
   formatVersion: 1,

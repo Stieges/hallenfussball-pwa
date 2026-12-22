@@ -132,28 +132,6 @@
                 "finishedAt": "@jetzt-3600s"
               },
               {
-                "id": "00000000-0000-4000-8000-000000165003",
-                "round": 12,
-                "field": 1,
-                "isFinal": true,
-                "phase": "final",
-                "label": "Finale",
-                "matchNumber": 12,
-                "scheduledTime": "@jetzt+600s",
-                "time": "10:20",
-                "matchStatus": "scheduled",
-                "status": "SCHEDULED",
-                "slotA": {
-                  "kind": "team",
-                  "teamId": "00000000-0000-4000-8000-0000000000a2"
-                },
-                "slotB": {
-                  "kind": "team",
-                  "teamId": "00000000-0000-4000-8000-0000000000a3"
-                },
-                "reassignedAt": "@jetzt-300s"
-              },
-              {
                 "id": "00000000-0000-4000-8000-000000165004",
                 "round": 12,
                 "field": 1,
@@ -161,9 +139,9 @@
                 "finalType": "thirdPlace",
                 "phase": "final",
                 "label": "Spiel um Platz 3",
-                "matchNumber": 13,
-                "scheduledTime": "@jetzt+1800s",
-                "time": "10:40",
+                "matchNumber": 12,
+                "scheduledTime": "@jetzt+600s",
+                "time": "10:20",
                 "matchStatus": "scheduled",
                 "status": "SCHEDULED",
                 "slotA": {
@@ -173,6 +151,28 @@
                 "slotB": {
                   "kind": "team",
                   "teamId": "00000000-0000-4000-8000-0000000000a4"
+                },
+                "reassignedAt": "@jetzt-300s"
+              },
+              {
+                "id": "00000000-0000-4000-8000-000000165003",
+                "round": 12,
+                "field": 1,
+                "isFinal": true,
+                "phase": "final",
+                "label": "Finale",
+                "matchNumber": 13,
+                "scheduledTime": "@jetzt+1800s",
+                "time": "10:40",
+                "matchStatus": "scheduled",
+                "status": "SCHEDULED",
+                "slotA": {
+                  "kind": "team",
+                  "teamId": "00000000-0000-4000-8000-0000000000a2"
+                },
+                "slotB": {
+                  "kind": "team",
+                  "teamId": "00000000-0000-4000-8000-0000000000a3"
                 },
                 "reassignedAt": "@jetzt-300s"
               }

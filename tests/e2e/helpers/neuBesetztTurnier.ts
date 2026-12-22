@@ -16,7 +16,7 @@ export const PLATZ3 = '00000000-0000-4000-8000-000000165004';
 export interface NeuBesetztZeiten { date: string; semis: string; finale: string; platz3: string; gesetzt: string }
 
 export const FESTE_ZEITEN: NeuBesetztZeiten = {
-  date: '2026-03-14', semis: '2026-03-14T09:00:00.000Z', finale: '2026-03-14T09:20:00.000Z', platz3: '2026-03-14T09:40:00.000Z', gesetzt: '2026-03-14T09:10:00.000Z',
+  date: '2026-03-14', semis: '2026-03-14T09:00:00.000Z', finale: '2026-03-14T09:40:00.000Z', platz3: '2026-03-14T09:20:00.000Z', gesetzt: '2026-03-14T09:10:00.000Z',
 };
 
 const team = (n: number) => ({ kind: 'team', teamId: T(n) });
@@ -32,18 +32,18 @@ const halbfinale = (id: string, nr: number, a: number, b: number, toreA: number,
  */
 export function neuBesetztTurnier(z: NeuBesetztZeiten = FESTE_ZEITEN): Record<string, unknown> {
   const finale = {
-    id: FINALE, round: 12, field: 1, isFinal: true, phase: 'final', label: 'Finale', matchNumber: 12, scheduledTime: z.finale, time: '10:20',
+    id: FINALE, round: 12, field: 1, isFinal: true, phase: 'final', label: 'Finale', matchNumber: 13, scheduledTime: z.finale, time: '10:40',
     matchStatus: 'scheduled', status: 'SCHEDULED', slotA: team(2), slotB: team(3), reassignedAt: z.gesetzt,
   };
   const platz3 = {
-    id: PLATZ3, round: 12, field: 1, isFinal: true, finalType: 'thirdPlace', phase: 'final', label: 'Spiel um Platz 3', matchNumber: 13, scheduledTime: z.platz3, time: '10:40',
+    id: PLATZ3, round: 12, field: 1, isFinal: true, finalType: 'thirdPlace', phase: 'final', label: 'Spiel um Platz 3', matchNumber: 12, scheduledTime: z.platz3, time: '10:20',
     matchStatus: 'scheduled', status: 'SCHEDULED', slotA: team(1), slotB: team(4), reassignedAt: z.gesetzt,
   };
   return buildVisualTournament({
     id: ID, title: 'Hallencup Nord',
     extra: {
       groupSystem: 'groupsAndFinals', numberOfTeams: 4, finals: { enabled: true }, isPublic: true, shareCode: CODE, date: z.date,
-      matches: [halbfinale(HF1, 10, 1, 2, 1, 2, z), halbfinale(HF2, 11, 3, 4, 2, 1, z), finale, platz3],
+      matches: [halbfinale(HF1, 10, 1, 2, 1, 2, z), halbfinale(HF2, 11, 3, 4, 2, 1, z), platz3, finale],
     },
   });
 }
