@@ -1,17 +1,18 @@
 /**
  * Statistik-Report (Plan PDFKit-Umstieg, Task 16/17; @ET-053 Punkte je Karte, @ET-054 Fair-Play-Rangfolge, @PW-001 eine Zeichenschicht,
  * @DR-058-Muster Struktur): Torschützenliste und Fair-Play-Tabelle auf der Zeichenschicht, ohne autotable. Aufbau wie vorher (Titel,
- * Turniername, zwei Abschnitte), Schrift Inter, Text schwarz. Die Datei trägt Titel und Sprache; Struktur: `H1` Titel, `P` Turniername,
+ * Turniername, zwei Abschnitte), Schrift Inter, Text schwarz (@DR-017). Die Torschützenliste kommt aus `statisticsScorers` (Regeln der App-Liste, @ET-034 bis @ET-040). Die Datei trägt Titel und Sprache; Struktur: `H1` Titel, `P` Turniername,
  * je Abschnitt `H2` und `Table` (oder `P` bei leerer Liste). Der Export bleibt deutsch wie bisher; die Sprache ist ein Parameter (englische Beispiele).
  */
 import { printColors, printPage, printUnit } from '../../design-tokens/print';
 import { printStatistics } from '../../design-tokens/print-statistics';
 import type { Tournament } from '../../types/tournament';
-import { calculateFairPlay, calculateScorers, type EngineEventsById } from '../../utils/calculations';
+import { calculateFairPlay, type EngineEventsById } from '../../utils/calculations';
 import i18next from 'i18next';
 import { appTranslator } from './appTranslator';
 import { fontOf } from './fonts';
 import { drawStatisticsTable, type StatColumn } from './render/statisticsTables';
+import { scorerCells } from './statisticsScorers';
 import { buildStatisticsTexts } from './statisticsTexts';
 import { savePdf } from './savePdf';
 import { openSurfaceWithFonts } from './surface/open';
@@ -32,8 +33,8 @@ export interface StatisticsPdf {
 
 const lineStep = (pt: number): number => pt * printStatistics.lineEm * printUnit.mmPerPt;
 
-function columnsOf(labels: string[], widths: readonly number[], cards: ReadonlyArray<StatColumn['card']>): StatColumn[] {
-  return labels.map((label, i) => ({ label, width: widths[i] ?? 0, ...(cards[i] ? { card: cards[i] } : {}) }));
+function columnsOf(labels: string[], widths: readonly number[]): StatColumn[] {
+  return labels.map((label, i) => ({ label, width: widths[i] ?? 0 }));
 }
 
 /** Eine Zeile Text (oder mehrere, wenn sie nicht passt) als ein Element; Rückgabe: Grundlinie der letzten Zeile. */
@@ -49,7 +50,8 @@ function drawLines(surface: PdfSurface, type: 'H1' | 'H2' | 'P', text: string, x
 /** Baut den Report, ohne ihn zu speichern. */
 export async function buildStatisticsPdf(tournament: Tournament, engineEventsById?: EngineEventsById, options: StatisticsPdfOptions = {}): Promise<StatisticsPdf> {
   const locale = options.locale ?? 'de';
-  const t = buildStatisticsTexts(options.translate ?? appTranslator(locale));
+  const translate = options.translate ?? appTranslator(locale);
+  const t = buildStatisticsTexts(translate);
   const { surface } = await openSurfaceWithFonts({ orientation: 'portrait', format: 'a4', tagged: true, strictTags: import.meta.env.MODE === 'test' });
   const { width } = surface.pageSize();
   const left = printPage.margin.left;
@@ -61,11 +63,11 @@ export async function buildStatisticsPdf(tournament: Tournament, engineEventsByI
   y = drawLines(surface, 'P', tournament.title, width / 2, y, content, printStatistics.subtitlePt, 'normal', 'center') + printStatistics.sectionGap;
 
   // 1. Torschützenliste
-  const scorers = calculateScorers(tournament, engineEventsById);
+  const scorers = scorerCells(tournament, engineEventsById, translate);
   y = drawLines(surface, 'H2', t.scorersTitle, left, y, content, printStatistics.sectionPt, 'bold', 'left') + printStatistics.sectionToTable;
   if (scorers.length > 0) {
-    const columns = columnsOf(t.scorerHead, printStatistics.scorerColumns, []);
-    y = drawStatisticsTable(surface, { columns, rows: scorers.map((s, i) => [String(i + 1), s.playerName, s.teamName, String(s.goals), String(s.assists)]) }, y) + printStatistics.sectionGap;
+    const columns = columnsOf(t.scorerHead, printStatistics.scorerColumns);
+    y = drawStatisticsTable(surface, { columns, rows: scorers }, y) + printStatistics.sectionGap;
   } else {
     y = drawLines(surface, 'P', t.scorersEmpty, left, y, content, printStatistics.tablePt, 'normal', 'left') + printStatistics.emptyAfter;
   }
@@ -78,7 +80,7 @@ export async function buildStatisticsPdf(tournament: Tournament, engineEventsByI
   y = drawLines(surface, 'H2', t.fairPlayTitle, left, y, content, printStatistics.sectionPt, 'bold', 'left') + printStatistics.sectionToTable;
   const fairPlay = calculateFairPlay(tournament, engineEventsById);
   drawStatisticsTable(surface, {
-    columns: columnsOf(t.fairPlayHead, printStatistics.fairPlayColumns, [undefined, undefined, undefined, 'yellow', 'yellowRed', undefined, 'red']),
+    columns: columnsOf(t.fairPlayHead, printStatistics.fairPlayColumns),
     rows: fairPlay.map((f, i) => [String(i + 1), f.teamName, String(f.points), String(f.yellowCards), String(f.yellowRedCards), String(f.timePenalties), String(f.redCards)]),
   }, y);
 

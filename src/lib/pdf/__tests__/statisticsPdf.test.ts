@@ -9,7 +9,6 @@ import { describe, expect, it } from 'vitest';
 import { printPage } from '../../../design-tokens/print';
 import { printStatistics } from '../../../design-tokens/print-statistics';
 import { readMetadata } from './pdfjsLayout';
-import { pdfKartenFarben } from '../kartenFarben';
 import { goal, statisticsTournament, STAT_IDS, STAT_TEAMS, yellow, yellowRed, red, timePenalty } from './statisticsFixture';
 import { cellTexts, hexOf, lineRows, sameColor, statisticsPdf } from './statisticsSupport';
 import { hallencupTournament } from './pdfFixture';
@@ -37,7 +36,7 @@ describe('@ET-054 Fair-Play-Tabelle: Rangfolge und Inhalt', () => {
     const { pages } = await statisticsPdf(statisticsTournament());
     const rows = cellTexts(pages[0]);
     const head = rows.find(r => r.includes('Punkte'));
-    expect(head).toEqual(['#', 'Team', 'Punkte', 'Gelb', 'Gelb-Rot', 'Zeit', 'Rot']);
+    expect(head).toEqual(['#', 'Team', 'Punkte', 'Gelb', 'Gelb-Rot', 'Zeitstrafe', 'Rot']);
     expect(head!.join(' ')).not.toMatch(/\d/);
   });
 });
@@ -74,7 +73,7 @@ describe('Torschützenliste', () => {
     const head = rows.findIndex(r => r.includes('Vorlagen'));
     expect(rows[head]).toEqual(['#', 'Spieler', 'Team', 'Tore', 'Vorlagen']);
     const body = rows.slice(head + 1, head + 4);
-    expect(body.map(r => r[0])).toEqual(['1', '2', '3']);
+    expect(body.map(r => r[0])).toEqual(['1', '2', '2']); // geteilter Rang wie in der App-Liste (@ET-039)
     expect(body[0]?.slice(2)).toEqual(['FC Nord', '2', '1']);
     expect(body.map(r => r[2]).sort()).toEqual(['FC Nord', 'FC Nord', 'SG Mitte']);
   });
@@ -85,7 +84,7 @@ describe('Torschützenliste', () => {
     expect(rows.some(r => r.includes('Keine Torschützen vorhanden.'))).toBe(true);
     expect(rows.some(r => r.includes('Vorlagen'))).toBe(false);
     expect(rows.some(r => r.includes('Fair-Play-Tabelle'))).toBe(true);
-    expect(pages[0].textColors.every(c => sameColor(c, '#000000') || sameColor(c, hexOf(pdfKartenFarben.textOnRed)))).toBe(true);
+    expect(pages[0].textColors.every(c => sameColor(c, '#000000'))).toBe(true);
   });
 
   it('Gegenbeispiel: mit Toren erscheint die Meldung nicht', async () => {
@@ -129,43 +128,7 @@ describe('Lage wie am alten Export gemessen (Ersatzregel, 0,5 mm)', () => {
   });
 });
 
-describe('Karten-Farben nur für Karten (Fair-Play-Kopf)', () => {
-  it('Gelb und Gelb-Rot auf Kartengelb, Rot auf Kartenrot; Schrift Tinte auf Gelb, Papier auf Rot', async () => {
-    const { pages } = await statisticsPdf(statisticsTournament());
-    const page = pages[0];
-    const yellowHex = hexOf(pdfKartenFarben.yellow);
-    const redHex = hexOf(pdfKartenFarben.red);
-    const headTexts = lineRows(page).find(r => r.some(t => t.str === 'Gelb-Rot'))!;
-    const headY = headTexts[0].y;
-    const cell = (label: string) => headTexts.find(t => t.str === label)!;
-    const fillUnder = (label: string): string | undefined => page.rects.filter(r => r.fill !== undefined && r.y < headY && r.y + r.h > headY && r.x <= cell(label).x && r.x + r.w >= cell(label).x).map(r => r.fill).filter(f => sameColor(f, yellowHex) || sameColor(f, redHex)).pop();
-    expect(sameColor(fillUnder('Gelb'), yellowHex)).toBe(true);
-    expect(sameColor(fillUnder('Gelb-Rot'), yellowHex)).toBe(true);
-    expect(sameColor(fillUnder('Rot'), redHex)).toBe(true);
-    // Gegenbeispiel: Team, Punkte und Zeit tragen keine Kartenfarbe
-    for (const label of ['Team', 'Punkte', 'Zeit']) {
-      expect(fillUnder(label), label).toBeUndefined();
-    }
-    // Textfarben: Papierweiß steht nur auf Kartenrot (genau ein Textstück, „Rot“), alles andere ist Tinte (auch „Gelb“ und „Gelb-Rot“ auf Kartengelb)
-    const whites = page.textColors.filter(c => sameColor(c, hexOf(pdfKartenFarben.textOnRed)));
-    expect(whites).toHaveLength(1);
-    expect(page.textColors.filter(c => !sameColor(c, hexOf(pdfKartenFarben.textOnRed))).every(c => sameColor(c, hexOf(pdfKartenFarben.textOnYellow)))).toBe(true);
-  });
-
-  it('Gelb-Rot trägt die rote Ecke im verbreiterten rechten Rand und links eine weiße Trennlinie', async () => {
-    const { pages } = await statisticsPdf(statisticsTournament());
-    const page = pages[0];
-    const headY = lineRows(page).find(r => r.some(t => t.str === 'Gelb-Rot'))![0].y;
-    const label = page.texts.find(t => t.str === 'Gelb-Rot' && Math.abs(t.y - headY) < TOL)!;
-    const white = page.lines.filter(l => l.color === '#ffffff' && Math.abs(l.x1 - l.x2) < TOL && l.y1 < headY && l.y2 > headY);
-    expect(white, 'weiße senkrechte Trennlinie in der Kopfzeile').toHaveLength(1);
-    expect(label.x - white[0].x1).toBeCloseTo(printStatistics.cellPadding, 1);
-    // die Ecke: Dreieck in Kartenrot (Umriss = Rechteck von der Breite des verbreiterten Rands), bündig an der rechten Kante der Zelle
-    const corner = page.rects.filter(r => sameColor(r.fill, hexOf(pdfKartenFarben.red)) && r.y < headY && r.y + r.h > headY && Math.abs(r.w - printStatistics.cellPadding * printStatistics.cornerFactor) <= TOL);
-    expect(corner, 'rote Ecke in der Kopfzelle Gelb-Rot').toHaveLength(1);
-    expect(Math.abs(corner[0].x + corner[0].w - (white[0].x1 + printStatistics.fairPlayColumns[4]))).toBeLessThanOrEqual(TOL);
-  });
-});
+// Kopf mit Kartenzeichen statt Farbfläche (@DR-017): statisticsPdf.dr017.test.ts
 
 describe('@ET-054 viele Teams: Tabelle über mehrere Seiten', () => {
   it('der Kopf wiederholt sich, jede Zeile steht genau einmal', async () => {
@@ -176,7 +139,7 @@ describe('@ET-054 viele Teams: Tabelle über mehrere Seiten', () => {
     expect(heads.length).toBeGreaterThan(1);
     const names = pages.flatMap(p => cellTexts(p)).map(r => r[1]).filter((n): n is string => n?.startsWith('Team '));
     expect(names.sort()).toEqual(teams.map(t => t.name));
-    expect(pages.every(p => p.texts.every(t => t.y < p.height - 10 + TOL))).toBe(true);
+    expect(pages.every(p => p.texts.every(t => t.y < p.height - printPage.margin.bottom + TOL))).toBe(true);
   });
 });
 
@@ -250,7 +213,12 @@ describe.each(['de', 'en'] as const)('Spaltenköpfe stehen in einer Zeile, kein 
     const heads = [['player', 'team', 'goals', 'assists'], ['team', 'points', 'yellow', 'yellowRed', 'time', 'red']].map(keys => keys.map(k => t(`pdf.statistics.${k}`)));
     const rows = cellTexts(pages[0]);
     for (const head of heads) {
-      expect(rows.some(r => head.every(label => r.includes(label))), head.join(' | ')).toBe(true);
+      // Eine Beschriftung aus zwei Wörtern („Time penalty“) darf zwischen den Wörtern umbrechen; jedes Wort steht ganz da.
+      const oneLine = head.filter(label => !label.includes(' '));
+      expect(rows.some(r => oneLine.every(label => r.includes(label))), head.join(' | ')).toBe(true);
+      for (const word of head.flatMap(label => label.split(' '))) {
+        expect(rows.flat(), `Wort „${word}“ ganz`).toContain(word);
+      }
     }
   });
 });

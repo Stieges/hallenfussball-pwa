@@ -4,7 +4,7 @@
  * Turniername 15 pt, Abschnitt 14 pt, Tabelle 11 pt, Zeilenhöhe = Zeilen × 1,15 × Schrift + zweimal 5 pt Innenabstand.
  * Maße in mm, Schriftgrößen in pt; Spaltenbreiten in mm (Summe = Satzspiegel von A4 hoch, 180 mm).
  */
-import { printUnit } from './print';
+import { printAccent, printPage, printUnit } from './print';
 
 const pt = (value: number): number => value * printUnit.mmPerPt;
 
@@ -21,9 +21,9 @@ export const printStatistics = {
   emptyAfter: 10,
   /** Liegt der Abschnitt tiefer, beginnt er auf einer neuen Seite (y der Grundlinie, mm). */
   sectionBreakY: 250,
-  /** Oberkante auf Folgeseiten und Abstand der Tabelle zum unteren Seitenrand. */
-  continueTop: 10,
-  bottomMargin: 10,
+  /** Oberkante auf Folgeseiten und Abstand der Tabelle zum unteren Seitenrand: der Rand der Seite (@DR-017, mindestens 12 mm). */
+  continueTop: printPage.margin.top,
+  bottomMargin: printPage.margin.bottom,
   titlePt: 18,
   subtitlePt: 15,
   sectionPt: 14,
@@ -32,13 +32,11 @@ export const printStatistics = {
   lineEm: 1.15,
   /** Innenabstand der Zellen (5 pt). */
   cellPadding: pt(5),
-  /** Der rechte Rand der Kopfzelle „Gelb-Rot“ ist so viel breiter: dort sitzt die rote Ecke. */
-  cornerFactor: 3,
-  /** Füllung des Tabellenkopfs und der ersten, dritten … Zeile (Streifen). */
-  headFill: [249, 250, 251],
-  zebraFill: [245, 245, 245],
+  /** Füllung des Tabellenkopfs (≈ 22 % Schwarz, Mockup) und der ersten, dritten … Zeile (Streifen im vorhandenen Zebra-Ton, ≥ 12 %, @DR-017). */
+  headFill: [200, 200, 200],
+  zebraFill: [printAccent.zebraMaxGray, printAccent.zebraMaxGray, printAccent.zebraMaxGray],
   /** Spaltenbreiten: Rang | Spieler | Team | Tore | Vorlagen. */
   scorerColumns: [16, 20, 96, 24, 24],
-  /** Spaltenbreiten: Rang | Team | Punkte | Gelb | Gelb-Rot | Zeit | Rot. */
-  fairPlayColumns: [12, 70, 20, 18, 30, 16, 14],
+  /** Spaltenbreiten: Rang | Team | Punkte | Gelb | Gelb-Rot | Zeitstrafe | Rot (nur so viel verschoben, dass „Zeitstrafe“ als ein Wort in die Spalte passt; das Layout wird neu entschieden). */
+  fairPlayColumns: [12, 70, 17, 18, 26, 23, 14],
 } as const;
