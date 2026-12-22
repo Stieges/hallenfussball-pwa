@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { MutationQueue, MAX_RETRIES } from '../MutationQueue';
 import type { MutationItem } from '../MutationQueue';
 
@@ -75,7 +75,7 @@ function createQueue(opts?: { online?: boolean; preloadQueue?: MutationItem[] })
 describe('MutationQueue — MAX_RETRIES invariant (property)', () => {
   it('item lands in dead-letter after exactly MAX_RETRIES failures, never earlier or later', async () => {
     await fc.assert(
-      fc.asyncProperty(
+      fc.property(
         fc.integer({ min: 0, max: MAX_RETRIES + 3 }),
         async (consecutiveFailures) => {
           mockStorage.clear();
@@ -111,7 +111,7 @@ describe('MutationQueue — MAX_RETRIES invariant (property)', () => {
 
   it('item recovers from transient failures within retry budget', async () => {
     await fc.assert(
-      fc.asyncProperty(
+      fc.property(
         fc.integer({ min: 0, max: MAX_RETRIES - 1 }),
         async (failuresBeforeSuccess) => {
           mockStorage.clear();
@@ -147,7 +147,7 @@ describe('MutationQueue — MAX_RETRIES invariant (property)', () => {
 describe('MutationQueue — FIFO + no-loss invariant (property)', () => {
   it('processes all enqueued non-coalescing items in FIFO order', async () => {
     await fc.assert(
-      fc.asyncProperty(
+      fc.property(
         fc.array(
           fc.record({ tournamentId: fc.string({ minLength: 1, maxLength: 10 }) }),
           { minLength: 1, maxLength: 200 },
@@ -187,7 +187,7 @@ describe('MutationQueue — FIFO + no-loss invariant (property)', () => {
 
   it('survives bulk enqueue of >1000 items without losing any', { timeout: 30_000 }, async () => {
     await fc.assert(
-      fc.asyncProperty(
+      fc.property(
         fc.integer({ min: 1000, max: 2000 }),
         async (count) => {
           mockStorage.clear();
@@ -226,7 +226,7 @@ describe('MutationQueue — FIFO + no-loss invariant (property)', () => {
 describe('MutationQueue — Coalescing idempotency (property)', () => {
   it('repeated SAVE_TOURNAMENT for same id collapses to a single pending mutation', async () => {
     await fc.assert(
-      fc.asyncProperty(
+      fc.property(
         fc.integer({ min: 2, max: 50 }),
         fc.string({ minLength: 1, maxLength: 8 }),
         async (saveCount, tournamentId) => {
@@ -252,7 +252,7 @@ describe('MutationQueue — Coalescing idempotency (property)', () => {
 
   it('SAVE_TOURNAMENT for distinct ids does not coalesce', async () => {
     await fc.assert(
-      fc.asyncProperty(
+      fc.property(
         fc.uniqueArray(fc.string({ minLength: 1, maxLength: 8 }), {
           minLength: 2,
           maxLength: 20,

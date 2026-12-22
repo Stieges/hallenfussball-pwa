@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import {
   generateGroupPhaseSchedule,
   scheduleGroupPhaseVariant,
@@ -59,8 +59,8 @@ function generate(numTeams: number, numFields: number): Match[] {
 }
 
 describe('FairScheduler — round-robin completeness (property)', () => {
-  it('every unordered team pair appears exactly once', () => {
-    fc.assert(
+  it('every unordered team pair appears exactly once', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 4, max: 16 }),
         fc.integer({ min: 1, max: 3 }),
@@ -83,8 +83,8 @@ describe('FairScheduler — round-robin completeness (property)', () => {
     );
   }, PROPERTY_TIMEOUT_MS);
 
-  it('every team plays exactly n-1 matches', () => {
-    fc.assert(
+  it('every team plays exactly n-1 matches', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 4, max: 16 }),
         fc.integer({ min: 1, max: 3 }),
@@ -109,8 +109,8 @@ describe('FairScheduler — round-robin completeness (property)', () => {
 });
 
 describe('FairScheduler — Pausen-Fairness-Invariante (property)', () => {
-  it('maxAvgRest - minAvgRest stays within tolerance for tested input space', () => {
-    fc.assert(
+  it('maxAvgRest - minAvgRest stays within tolerance for tested input space', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 4, max: 16 }),
         fc.integer({ min: 1, max: 3 }),
@@ -130,8 +130,8 @@ describe('FairScheduler — Pausen-Fairness-Invariante (property)', () => {
     );
   }, PROPERTY_TIMEOUT_MS);
 
-  it('no team has back-to-back matches when minRestSlotsPerTeam=1', () => {
-    fc.assert(
+  it('no team has back-to-back matches when minRestSlotsPerTeam=1', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 4, max: 12 }),
         fc.integer({ min: 1, max: 3 }),
@@ -183,8 +183,8 @@ function durationMinutes(matches: Match[]): number {
 }
 
 describe('FairScheduler — laengste Einzelpause und Dauer (property)', () => {
-  it('no team waits longer between two own matches than seed 0 (heute)', () => {
-    fc.assert(
+  it('no team waits longer between two own matches than seed 0 (heute)', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 4, max: 16 }),
         fc.integer({ min: 1, max: 3 }),
@@ -199,8 +199,8 @@ describe('FairScheduler — laengste Einzelpause und Dauer (property)', () => {
     );
   }, PROPERTY_TIMEOUT_MS);
 
-  it('duration is never longer than the schedule of seed 0 (heute)', () => {
-    fc.assert(
+  it('duration is never longer than the schedule of seed 0 (heute)', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 4, max: 16 }),
         fc.integer({ min: 1, max: 3 }),
