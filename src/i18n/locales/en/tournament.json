@@ -1215,18 +1215,54 @@
     "statistics": {
       "title": "Statistics report",
       "fileSuffix": "Statistics",
-      "scorersTitle": "Top scorers",
-      "scorersEmpty": "No scorers yet.",
-      "player": "Player",
-      "team": "Team",
-      "goals": "Goals",
-      "assists": "Assists",
-      "fairPlayTitle": "Fair play table",
-      "points": "Points",
-      "yellow": "Yellow",
-      "yellowRed": "Yellow-red",
-      "time": "Time penalty",
-      "red": "Red"
+      "chapters": {
+        "numbers": "Tournament in numbers",
+        "placement": "Final placement",
+        "scorers": "Top scorers",
+        "fairPlay": "Fair play table",
+        "records": "Records",
+        "cleanSheets": "Clean sheets per team",
+        "shootouts": "Penalty shoot-outs"
+      },
+      "continued": "{{chapter}} – continued",
+      "numbers": {
+        "matches": "Matches",
+        "goals": "Goals",
+        "goalsPerMatch": "Goals per match",
+        "cards": "Cards"
+      },
+      "columns": {
+        "place": "Place",
+        "player": "Player",
+        "team": "Team",
+        "goals": "Goals",
+        "yellow": "Yellow",
+        "yellowRed": "Y-R",
+        "time": "Time",
+        "red": "Red",
+        "points": "Points",
+        "record": "Record",
+        "match": "Match",
+        "result": "Result",
+        "games": "Matches"
+      },
+      "record": {
+        "biggestWin": "Biggest win",
+        "mostGoals": "Highest-scoring match"
+      },
+      "legend": {
+        "fairPlay": "Y-R = Yellow-red, Time = Time penalty",
+        "cleanSheets": "Matches = matches without conceding"
+      },
+      "shootoutCount_one": "{{count}} match decided by penalty shoot-out",
+      "shootoutCount_other": "{{count}} matches decided by penalty shoot-out",
+      "a11y": {
+        "rank": "Rank",
+        "yellowRed": "Yellow-red",
+        "time": "Time penalty"
+      },
+      "notice": "For tournament staff only – do not post",
+      "noticeKids": "For tournament staff only – do not post · Children's tournament"
     },
     "organizer": "Organizer",
     "hall": "Hall",

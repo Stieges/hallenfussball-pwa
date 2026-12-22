@@ -36,11 +36,11 @@ const mal = (n: number, tor: Tor): Tor[] => Array.from({ length: n }, () => tor)
 
 /** Zeilen der Torschützentabelle als Zellen (ohne Kopf), nur die ersten vier; leere Zellen (Rang und Spieler der Sammelzeilen) erzeugen im PDF keinen Text und fehlen. */
 async function liste(matches: Match[], locale: PdfLocale = 'de'): Promise<string[][]> {
-  const { pages } = await statisticsPdf(hallencupTournament({ title: 'Hallencup Nord', teams: TEAMS, matches }), locale);
+  const { pages } = await statisticsPdf(hallencupTournament({ title: 'Hallencup Nord', teams: TEAMS, matches }), locale, { chapters: ['scorers', 'fairPlay'] });
   const rows = cellTexts(pages[0]);
   const from = rows.findIndex(r => r[0] === (locale === 'de' ? 'Torschützenliste' : 'Top scorers'));
   const to = rows.findIndex(r => r[0] === (locale === 'de' ? 'Fair-Play-Tabelle' : 'Fair play table'));
-  return rows.slice(from + 2, to).map(r => r.slice(0, 4));
+  return from < 0 ? [] : rows.slice(from + 2, to).map(r => r.slice(0, 4));
 }
 
 describe('@ET-034 welche Tore zählen (PDF wie App)', () => {
@@ -106,14 +106,13 @@ describe('@ET-040 deutsche Sortierung der Teamnamen', () => {
   });
 });
 
-describe('Vorlagen bleiben in der Spalte (nur für gelistete Spieler, nur aus gezählten Spielen)', () => {
-  it('Vorlage zählt beim Spieler; Vorlagen aus einem annullierten Spiel nicht', async () => {
+describe('@DR-066 keine Spalte „Vorlagen“ (Vorlagen werden im Cockpit nicht erfasst)', () => {
+  it('auch mit Vorlagen in den Ereignissen stehen nur Rang, Spieler, Team, Tore', async () => {
     const { pages } = await statisticsPdf(hallencupTournament({ title: 'Hallencup Nord', teams: TEAMS, matches: [
       spiel([{ team: ID.nord, nr: 9, vorlagen: [7] }, { team: ID.nord, nr: 7 }]),
-      spiel([{ team: ID.nord, nr: 7, vorlagen: [9] }], { matchStatus: 'skipped' }),
     ] }));
     const rows = cellTexts(pages[0]);
-    expect(rows.find(r => r[1] === '#9')).toEqual(['1', '#9', 'FC Nord', '1', '0']);
-    expect(rows.find(r => r[1] === '#7')).toEqual(['1', '#7', 'FC Nord', '1', '1']);
+    expect(rows.flat()).not.toContain('Vorlagen');
+    expect(rows.find(r => r[1] === '#9')).toEqual(['1', '#9', 'FC Nord', '1']);
   });
 });

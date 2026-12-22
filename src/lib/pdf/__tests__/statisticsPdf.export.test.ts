@@ -20,8 +20,8 @@ import { exportStatisticsToPDF } from '../statisticsPdf';
 beforeEach(() => { saved.calls.length = 0; });
 
 describe.each([
-  ['de', 'Statistik-Report', 'Hallencup_Nord_Statistik.pdf'],
-  ['de-DE', 'Statistik-Report', 'Hallencup_Nord_Statistik.pdf'],
+  ['de', 'Statistik-Bericht', 'Hallencup_Nord_Statistik.pdf'],
+  ['de-DE', 'Statistik-Bericht', 'Hallencup_Nord_Statistik.pdf'],
   ['en', 'Statistics report', 'Hallencup_Nord_Statistics.pdf'],
   ['en-GB', 'Statistics report', 'Hallencup_Nord_Statistics.pdf'],
 ] as const)('@DR-022 Export in der App-Sprache %s', (language, title, filename) => {

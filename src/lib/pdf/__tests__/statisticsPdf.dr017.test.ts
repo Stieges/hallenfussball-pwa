@@ -1,9 +1,10 @@
 /**
  * Statistik-Bericht hält @DR-017 (Rand ringsum ≥ 12 mm, Texte schwarz und nie weiß auf Farbe, Raster ≥ 12 %, schwarzweiß geht nichts verloren),
- * Befund C-STATISTIK-PDF-DR017. Spaltenbreiten bleiben wie auf main (Layout wird neu entschieden), Kopf „Zeitstrafe“.
+ * Befund C-STATISTIK-PDF-DR017. Einzige Ausnahme von „schwarz“: der graue Fußzeilen-Hinweis (@BM-058, Kontrast ≥ 4,5 : 1).
  */
 import { describe, expect, it } from 'vitest';
 import { printAccent, printPage } from '../../../design-tokens/print';
+import { printStatistics } from '../../../design-tokens/print-statistics';
 import { hallencupTournament } from './pdfFixture';
 import { pdfKartenFarben } from '../kartenFarben';
 import { statisticsTournament } from './statisticsFixture';
@@ -41,9 +42,11 @@ describe('@DR-017 Raster', () => {
 });
 
 describe('@DR-017 Kopf „Rot“ und Kartenzeichen', () => {
-  it('alle Texte schwarz, nie weiß auf Farbe', async () => {
+  it('alle Texte schwarz (außer dem grauen Hinweis @BM-058), nie weiß auf Farbe', async () => {
     const { pages } = await statisticsPdf(statisticsTournament());
-    expect(pages[0].textColors.every(c => sameColor(c, '#000000'))).toBe(true);
+    const notice = hexOf(printStatistics.noticeInk);
+    expect(pages[0].textColors.every(c => sameColor(c, '#000000') || sameColor(c, notice))).toBe(true);
+    expect(pages[0].textColors.filter(c => sameColor(c, notice))).toHaveLength(1);
   });
 
   it('keine Kartenfarbe als Fläche im Kopf (Gegenprobe zu Weiß auf Rot)', async () => {
@@ -53,17 +56,13 @@ describe('@DR-017 Kopf „Rot“ und Kartenzeichen', () => {
   });
 });
 
-describe('Kopf „Zeitstrafe“', () => {
-  it('Kopf der Fair-Play-Tabelle: „Zeitstrafe“ als ein Wort, alle Wörter ganz', async () => {
-    const { pages } = await statisticsPdf(statisticsTournament());
-    const texts = lineRows(pages[0]).flat().map(t => t.str);
-    expect(texts).toContain('Zeitstrafe');
-    expect(texts).not.toContain('Zeit');
-  });
-  it('englisch: „Time penalty“, ein Umbruch nur zwischen den Wörtern', async () => {
-    const { pages } = await statisticsPdf(statisticsTournament(), 'en');
-    const texts = lineRows(pages[0]).flat().map(t => t.str);
-    expect(texts).toContain('Time');
-    expect(texts).toContain('penalty');
-  });
+describe('@DR-071 Kurzköpfe mit Legende', () => {
+  it.each([['de', 'G-R', 'Zeit', 'G-R = Gelb-Rot, Zeit = Zeitstrafe'], ['en', 'Y-R', 'Time', 'Y-R = Yellow-red, Time = Time penalty']] as const)(
+    'Köpfe „%s“ mit Legende darunter', async (locale, yellowRed, time, legend) => {
+      const { pages } = await statisticsPdf(statisticsTournament(), locale);
+      const texts = lineRows(pages[0]).flat().map(t => t.str);
+      expect(texts).toContain(yellowRed);
+      expect(texts).toContain(time);
+      expect(texts).toContain(legend);
+    });
 });

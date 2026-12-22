@@ -2,7 +2,7 @@
  * Hilfen der Statistik-Tests (Task 16/17): Report bauen, Seiten lesen, Zeilen aus Textstücken zusammensetzen. Nur für Tests.
  */
 import { printLimits } from '../../../design-tokens/print';
-import { buildStatisticsPdf, type StatisticsPdf } from '../statisticsPdf';
+import { buildStatisticsPdf, type StatisticsPdf, type StatisticsPdfOptions } from '../statisticsPdf';
 import type { PdfLocale } from '../translations';
 import type { Tournament } from '../../../types/tournament';
 import { readLayout, type LayoutPage, type LayoutText } from './pdfjsLayout';
@@ -11,8 +11,13 @@ import { translatorFor } from './pdfText';
 /** Abstand, bis zu dem zwei Grundlinien dieselbe Zeile sind (mm). */
 const SAME_LINE = 0.5;
 
-export async function statisticsPdf(tournament: Tournament, locale: PdfLocale = 'de'): Promise<{ build: StatisticsPdf; pages: LayoutPage[] }> {
-  const build = await buildStatisticsPdf(tournament, undefined, { locale, translate: translatorFor(locale) });
+export async function statisticsPdf(
+  tournament: Tournament, locale: PdfLocale = 'de', options: Pick<StatisticsPdfOptions, 'chapters' | 'placement'> = {},
+): Promise<{ build: StatisticsPdf; pages: LayoutPage[] }> {
+  const build = await buildStatisticsPdf(tournament, undefined, { ...options, locale, translate: translatorFor(locale) });
+  if (build === null) {
+    throw new Error('Statistik-Bericht ist leer');
+  }
   return { build, pages: await readLayout(build.bytes) };
 }
 
@@ -49,3 +54,7 @@ export function sameColor(a: string | undefined, b: string): boolean {
   const [x, y] = [channels(a), channels(b)];
   return x.every((v, i) => Math.abs(v - (y[i] ?? Infinity)) <= printLimits.grayTolerance);
 }
+
+/** Kapitelüberschriften (16 pt) des ganzen Berichts in Lesereihenfolge. */
+export const headings = (pages: readonly LayoutPage[]): string[] =>
+  pages.flatMap(page => page.texts.filter(t => Math.round(t.size) === 16).map(t => t.str));
