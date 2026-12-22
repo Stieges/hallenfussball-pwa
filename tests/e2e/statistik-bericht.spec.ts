@@ -35,11 +35,15 @@ const kasten = (page: Page, kapitel: string) => page.getByTestId(`statistik-kapi
 const taste = (page: Page) => page.getByTestId('statistik-pdf-erstellen');
 const VORAUSWAHL = ['numbers', 'placement', 'scorers', 'fairPlay'];
 
-async function bild(page: Page, name: string): Promise<void> {
+/** `stelleHer` stellt den Zustand nach jedem Größenwechsel wieder her: beim Wechsel Handy ↔ Computer baut die App die Verwaltung neu auf. */
+async function bild(page: Page, name: string, stelleHer: () => Promise<void> = async () => undefined): Promise<void> {
   const dir = process.env.STATISTIK_BILDER;
   if (!dir) { return; }
   for (const [geraet, width, height] of [['handy', 390, 844], ['tablet', 820, 1180], ['desktop', 1440, 900]] as const) {
     await page.setViewportSize({ width, height });
+    await neuLaden(page);
+    await expect(taste(page)).toBeVisible();
+    await stelleHer();
     for (const scheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: scheme });
       await page.waitForTimeout(500); // Übergänge der Farben abwarten (nur für Bilder)
@@ -114,10 +118,13 @@ test.describe('Statistik-Bericht: Kapitelwahl', () => {
   test('@DR-073 alles abwählen: Taste gesperrt, Hinweis sichtbar', async ({ page, seedIndexedDB }) => {
     await saat(page, seedIndexedDB);
     await page.goto(ADRESSE);
-    for (const kapitel of VORAUSWAHL) { await kasten(page, kapitel).click(); }
-    await expect(taste(page)).toBeDisabled();
-    await expect(page.getByTestId('statistik-hinweis-leer')).toBeVisible();
-    await bild(page, 'leer');
+    const alleAb = async (): Promise<void> => {
+      for (const kapitel of VORAUSWAHL) { await kasten(page, kapitel).click(); }
+      await expect(taste(page)).toBeDisabled();
+      await expect(page.getByTestId('statistik-hinweis-leer')).toBeVisible();
+    };
+    await alleAb();
+    await bild(page, 'leer', alleAb);
   });
 
   test('@DR-073 am Computer (1280×600) ist „PDF erstellen“ ohne Scrollen im Bild und bleibt es; das letzte Kästchen ist nicht verdeckt', async ({ page, seedIndexedDB }) => {
@@ -135,5 +142,19 @@ test.describe('Statistik-Bericht: Kapitelwahl', () => {
     // Die Leiste liegt in der Inhaltsspalte, nicht über der Seitenleiste (240 px)
     expect(leiste?.x).toBeGreaterThanOrEqual(240);
     expect((leiste?.x ?? 0) + (leiste?.width ?? 0)).toBeLessThanOrEqual(1280);
+  });
+
+  test('@DR-073 am Seitenende verdeckt die feste Leiste Impressum und Datenschutz nicht (@RE-001)', async ({ page, seedIndexedDB }) => {
+    await saat(page, seedIndexedDB);
+    await page.goto(ADRESSE);
+    await expect(taste(page)).toBeInViewport({ ratio: 1 });
+    for (const id of ['footer-impressum-link', 'footer-datenschutz-link']) {
+      const link = page.getByTestId(id);
+      await link.scrollIntoViewIfNeeded();
+      await page.mouse.wheel(0, 2000);
+      // `trial`: Playwright prüft, ob der Klick den Link träfe (nichts darüber), ohne ihn auszuführen.
+      await link.click({ trial: true });
+    }
+    await expect(taste(page)).toBeInViewport({ ratio: 1 });
   });
 });
