@@ -17,6 +17,7 @@ import { ScheduleMissingNotice } from './ScheduleMissingNotice';
 import { SettingsTabConnected } from './SettingsTabConnected';
 import { TeamsTab } from './TeamsTab';
 import { MonitorsConfigTab } from './MonitorsConfigTab';
+import { NeuBesetztProvider } from '../../hooks/NeuBesetztProvider';
 import type { MatchUpdate } from '../../core/models/types';
 
 export interface ManagementTabContentProps {
@@ -50,7 +51,8 @@ export const ManagementTabContent = ({
   const navigate = useNavigate();
   const noMatches = tournament.matches.length === 0;
   return (
-    <>
+    // @TM-165: die Marke „neu besetzt“ gibt es nur hier, im Bereich der Turnierleitung (Spielplan und Cockpit); Zuschauer-Seite und Monitor haben keinen Anbieter
+    <NeuBesetztProvider matches={tournament.matches}>
     {/* @W5-042: ohne Spiele erzeugt die Verwaltung keinen Plan (Laden schreibt nie), sie weist auf den Wizard hin */}
     {noMatches && (activeTab === 'schedule' || activeTab === 'tabellen' || activeTab === 'management') && (
       <ScheduleMissingNotice
@@ -121,6 +123,6 @@ export const ManagementTabContent = ({
         onEditMonitor={onEditMonitor}
       />
     )}
-    </>
+    </NeuBesetztProvider>
   );
 };

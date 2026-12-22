@@ -12,6 +12,7 @@ vi.mock('../../../../features/collaboration', () => ({ AwaitingServerCopyLine: (
 vi.mock('../../../../features/hallenton/ui/CockpitHallHinweis', () => ({ CockpitHallHinweis: () => null }));
 
 import { CockpitKopfStreifen } from '../CockpitKopfStreifen';
+import { NeuBesetztProvider } from '../../../../hooks/NeuBesetztProvider';
 
 const speicherBinden = (): void => {
   const speicher = new FalscherSpeicher();
@@ -62,5 +63,40 @@ describe('@OB-087 Zeile 3 – Cockpit: „Anmelden“ am Hinweis „Bitte neu an
     zeige(false);
     expect(screen.queryByTestId('outbox-notice-login')).toBeNull();
     expect(screen.queryByTestId('outbox-notice')).toBeNull();
+  });
+});
+
+describe('@TM-070 Zeile 3 „auch in Toms Cockpit“ / @TM-165: Marke „neu besetzt“ im Kopfstreifen des geöffneten Spiels', () => {
+  const streifen = (zustand: 'vorAnpfiff' | 'laeuft', daten: Array<{ id: string; reassignedAt?: string; matchStatus?: 'scheduled' | 'running' }> | null) => {
+    const kopf = (
+      <MemoryRouter>
+        <CockpitKopfStreifen
+          tournamentId="t1" matchId="m1" feldId="field-1" zustand={zustand} verdeckt={false} readOnly={false} fremdGesteuert={false}
+          outboxStatus={emptyOutboxStatus()} onOutboxReload={vi.fn()} nurZusehen={null}
+        />
+      </MemoryRouter>
+    );
+    return render(daten === null ? kopf : <NeuBesetztProvider matches={daten}>{kopf}</NeuBesetztProvider>);
+  };
+  const GESETZT = '2026-11-14T14:19:00.000Z';
+
+  it('neu besetzt und vor dem Anpfiff → Marke sichtbar', () => {
+    streifen('vorAnpfiff', [{ id: 'm1', reassignedAt: GESETZT, matchStatus: 'scheduled' }]);
+    expect(screen.getByTestId('cockpit-neu-besetzt')).toBeInTheDocument();
+  });
+
+  it('nach dem Anpfiff (Cockpit läuft, auch wenn der Stand vom Server noch fehlt) → keine Marke', () => {
+    streifen('laeuft', [{ id: 'm1', reassignedAt: GESETZT, matchStatus: 'scheduled' }]);
+    expect(screen.queryByTestId('cockpit-neu-besetzt')).toBeNull();
+  });
+
+  it('@EK-017 Gegenbeispiel: ohne reassigned_at keine Marke; ohne Anbieter nie', () => {
+    streifen('vorAnpfiff', [{ id: 'm1', matchStatus: 'scheduled' }]);
+    expect(screen.queryByTestId('cockpit-neu-besetzt')).toBeNull();
+  });
+
+  it('ohne Anbieter keine Marke', () => {
+    streifen('vorAnpfiff', null);
+    expect(screen.queryByTestId('cockpit-neu-besetzt')).toBeNull();
   });
 });

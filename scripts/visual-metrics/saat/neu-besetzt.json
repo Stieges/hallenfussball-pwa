@@ -1,0 +1,190 @@
+{
+  "formatVersion": 1,
+  "name": "neu-besetzt",
+  "beschreibung": "Marke „neu besetzt“ (@TM-165): Finale und Spiel um Platz 3 nach einer Korrektur von Halbfinale 1 neu besetzt, nicht angepfiffen (tm165-neu-besetzt)",
+  "localStorage": {
+    "app:consent": {
+      "errorTracking": false,
+      "sessionReplay": false,
+      "timestamp": 1794643200000,
+      "version": 1
+    }
+  },
+  "datenbanken": [
+    {
+      "name": "hallenfussball",
+      "version": 1,
+      "store": "cache",
+      "eintraege": {
+        "tournaments": [
+          {
+            "id": "tm165-neu-besetzt",
+            "title": "Hallencup Nord",
+            "status": "published",
+            "sport": "Hallenfußball",
+            "sportId": "football-indoor",
+            "tournamentType": "classic",
+            "mode": "classic",
+            "date": "@heute",
+            "timeSlot": "09:00 - 12:00",
+            "startDate": "2026-03-14",
+            "startTime": "09:00",
+            "numberOfTeams": 4,
+            "numberOfFields": 1,
+            "numberOfGroups": 1,
+            "groupSystem": "groupsAndFinals",
+            "groupPhaseGameDuration": 10,
+            "groupPhaseBreakDuration": 2,
+            "gameDuration": 10,
+            "breakDuration": 2,
+            "isKidsTournament": false,
+            "hideScoresForPublic": false,
+            "hideRankingsForPublic": false,
+            "resultMode": "goals",
+            "pointSystem": {
+              "win": 3,
+              "draw": 1,
+              "loss": 0
+            },
+            "placementLogic": [
+              "points",
+              "goalDifference",
+              "goalsFor"
+            ],
+            "finals": {
+              "enabled": true
+            },
+            "ageClass": "U12",
+            "location": {
+              "name": "Sporthalle Nordstadt"
+            },
+            "teams": [
+              {
+                "id": "00000000-0000-4000-8000-0000000000a1",
+                "name": "FC Nordstadt"
+              },
+              {
+                "id": "00000000-0000-4000-8000-0000000000a2",
+                "name": "SV Südpark"
+              },
+              {
+                "id": "00000000-0000-4000-8000-0000000000a3",
+                "name": "TSV Westtal"
+              },
+              {
+                "id": "00000000-0000-4000-8000-0000000000a4",
+                "name": "BSC Ostring"
+              }
+            ],
+            "fields": [
+              {
+                "id": "field-1",
+                "defaultName": "Feld 1"
+              }
+            ],
+            "matches": [
+              {
+                "id": "00000000-0000-4000-8000-000000165001",
+                "round": 10,
+                "field": 1,
+                "isFinal": true,
+                "phase": "semifinal",
+                "label": "1. Halbfinale",
+                "matchNumber": 10,
+                "slotA": {
+                  "kind": "team",
+                  "teamId": "00000000-0000-4000-8000-0000000000a1"
+                },
+                "slotB": {
+                  "kind": "team",
+                  "teamId": "00000000-0000-4000-8000-0000000000a2"
+                },
+                "scheduledTime": "@jetzt-3600s",
+                "time": "10:00",
+                "matchStatus": "finished",
+                "status": "FINISHED",
+                "scoreA": 1,
+                "scoreB": 2,
+                "finishedAt": "@jetzt-3600s"
+              },
+              {
+                "id": "00000000-0000-4000-8000-000000165002",
+                "round": 11,
+                "field": 1,
+                "isFinal": true,
+                "phase": "semifinal",
+                "label": "2. Halbfinale",
+                "matchNumber": 11,
+                "slotA": {
+                  "kind": "team",
+                  "teamId": "00000000-0000-4000-8000-0000000000a3"
+                },
+                "slotB": {
+                  "kind": "team",
+                  "teamId": "00000000-0000-4000-8000-0000000000a4"
+                },
+                "scheduledTime": "@jetzt-3600s",
+                "time": "10:00",
+                "matchStatus": "finished",
+                "status": "FINISHED",
+                "scoreA": 2,
+                "scoreB": 1,
+                "finishedAt": "@jetzt-3600s"
+              },
+              {
+                "id": "00000000-0000-4000-8000-000000165004",
+                "round": 12,
+                "field": 1,
+                "isFinal": true,
+                "finalType": "thirdPlace",
+                "phase": "final",
+                "label": "Spiel um Platz 3",
+                "matchNumber": 12,
+                "scheduledTime": "@jetzt+600s",
+                "time": "10:20",
+                "matchStatus": "scheduled",
+                "status": "SCHEDULED",
+                "slotA": {
+                  "kind": "team",
+                  "teamId": "00000000-0000-4000-8000-0000000000a1"
+                },
+                "slotB": {
+                  "kind": "team",
+                  "teamId": "00000000-0000-4000-8000-0000000000a4"
+                },
+                "reassignedAt": "@jetzt-300s"
+              },
+              {
+                "id": "00000000-0000-4000-8000-000000165003",
+                "round": 12,
+                "field": 1,
+                "isFinal": true,
+                "phase": "final",
+                "label": "Finale",
+                "matchNumber": 13,
+                "scheduledTime": "@jetzt+1800s",
+                "time": "10:40",
+                "matchStatus": "scheduled",
+                "status": "SCHEDULED",
+                "slotA": {
+                  "kind": "team",
+                  "teamId": "00000000-0000-4000-8000-0000000000a2"
+                },
+                "slotB": {
+                  "kind": "team",
+                  "teamId": "00000000-0000-4000-8000-0000000000a3"
+                },
+                "reassignedAt": "@jetzt-300s"
+              }
+            ],
+            "monitors": [],
+            "createdAt": "2026-03-01T08:00:00.000Z",
+            "updatedAt": "2026-03-14T09:00:00.000Z",
+            "isPublic": true,
+            "shareCode": "NEU165"
+          }
+        ]
+      }
+    }
+  ]
+}

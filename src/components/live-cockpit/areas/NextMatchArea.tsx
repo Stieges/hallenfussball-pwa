@@ -9,6 +9,7 @@
 import { useEffect, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { kitConflict } from '../../../core/models/kit';
+import { useNeuBesetzt } from '../../../hooks/neuBesetztContext';
 import { usePrefersReducedMotion } from '../../../hooks/usePrefersReducedMotion';
 import { NextMatchRow } from '../../ui/molecules/NextMatchRow';
 import type { CockpitPhase } from '../model/cockpitPhase';
@@ -31,6 +32,7 @@ export interface NextMatchAreaProps {
 
 export function NextMatchArea({ naechstes, phase, restSpielMs, layout = 'breit', aufTafel = false }: NextMatchAreaProps): ReactElement | null {
   const { t } = useTranslation('cockpit');
+  const { t: tt } = useTranslation('tournament'); // das Wort der Marke steht nur einmal (tournament:matchCard.neuBesetzt)
   const reduziert = usePrefersReducedMotion();
   const aktiv = naechstes !== null && vorwarnungAktiv(phase, restSpielMs);
   // Je Spiel einmal: gemerkt wird das erste Aktivwerden (`geblinktFuer`), `blinktNoch` endet mit der Animation (`onBlinkEnde`). Wird die Uhr danach
@@ -38,6 +40,7 @@ export function NextMatchArea({ naechstes, phase, restSpielMs, layout = 'breit',
   const [geblinktFuer, setGeblinktFuer] = useState<string | null>(null);
   const [blinktNoch, setBlinktNoch] = useState(false);
   const id = naechstes?.id ?? null;
+  const neuBesetzt = useNeuBesetzt(id ?? '');
   useEffect(() => {
     if (aktiv && id !== null && geblinktFuer !== id) { setGeblinktFuer(id); setBlinktNoch(true); }
   }, [aktiv, id, geblinktFuer]);
@@ -56,6 +59,7 @@ export function NextMatchArea({ naechstes, phase, restSpielMs, layout = 'breit',
       modus={aktiv ? 'vorwarnung' : 'normal'}
       blinken={aktiv && !reduziert && blinktNoch && geblinktFuer === id}
       onBlinkEnde={() => setBlinktNoch(false)}
+      neuBesetzt={neuBesetzt ? tt('matchCard.neuBesetzt') : undefined}
       verborgen={verborgen}
       aufTafel={aufTafel}
       breit={layout === 'breit'}
