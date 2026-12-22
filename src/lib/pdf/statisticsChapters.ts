@@ -6,6 +6,8 @@ import type { StatisticsChapter } from '../../core/statistics/chapters';
 import { records, shootouts, tournamentNumbers, type RecordMatch } from '../../core/statistics/figures';
 import { cleanSheets, fairPlayRanking, placementRows, type PlacementRow } from '../../core/statistics/rankings';
 import { computeScorers } from '../../core/standings/scorers';
+import type { FairPlayProfile } from '../../core/stats/fairPlayProfiles';
+import { printStatistics } from '../../design-tokens/print-statistics';
 import type { Tournament } from '../../types/tournament';
 import type { EngineEventsById } from '../../utils/calculations';
 import type { StatTable } from './render/statisticsTables';
@@ -29,6 +31,7 @@ export interface ChapterContext {
   texts: StatisticsTexts;
   translate: PdfTranslator;
   locale: PdfLocale;
+  fairPlayProfile: FairPlayProfile;
 }
 
 export function chapterHasContent(
@@ -61,40 +64,53 @@ function numbersBody({ tournament, events, texts, locale }: ChapterContext): Cha
   };
 }
 
+const { rankWidth, scorerRankWidth, placeWidth, playerWidth, teamWidth, goalsWidth, recordWidth } = printStatistics;
+
 function placementTable({ placement, texts }: ChapterContext): StatTable {
   return {
-    columns: [{ label: texts.s('columns.place'), kind: 'rank' }, { label: texts.s('columns.team'), kind: 'name' }],
+    columns: [{ label: texts.s('columns.place'), kind: 'rank', width: placeWidth }, { label: texts.s('columns.team'), kind: 'name' }],
     rows: placementRows(placement).map(p => [String(p.place), p.teamName]),
+    twoColumn: true,
   };
 }
 
-const rankColumn = (texts: StatisticsTexts) => ({ label: texts.rankShort, kind: 'rank' as const, spoken: texts.s('a11y.rank') });
+const rankColumn = (texts: StatisticsTexts) => ({ label: texts.rankShort, kind: 'rank' as const, spoken: texts.s('a11y.rank'), width: rankWidth });
 
 function scorerTable({ tournament, events, texts, translate }: ChapterContext): StatTable {
   return {
     columns: [
-      rankColumn(texts), { label: texts.s('columns.player'), kind: 'text' },
-      { label: texts.s('columns.team'), kind: 'name' }, { label: texts.s('columns.goals'), kind: 'result' },
+      { ...rankColumn(texts), width: scorerRankWidth }, { label: texts.s('columns.player'), kind: 'rank', width: playerWidth },
+      { label: texts.s('columns.team'), kind: 'name' }, { label: texts.s('columns.goals'), kind: 'result', width: goalsWidth },
     ],
     rows: scorerCells(tournament, events, translate),
+    twoColumn: true,
+    mayStartMidPage: true,
   };
 }
 
-function fairPlayTable({ tournament, events, texts }: ChapterContext): StatTable {
+/** Kürzel und Punktwerte des Profils, mit denen auch gerechnet wird (@DR-071). */
+const fairPlayLegend = (texts: StatisticsTexts, profile: FairPlayProfile): string[] => [
+  texts.s('legend.fairPlay'),
+  texts.s('legend.fairPlayPoints', {
+    yellow: profile.yellow, yellowRed: profile.yellowRed, time: profile.timePenalty, red: profile.red,
+  }),
+];
+
+function fairPlayTable({ tournament, events, texts, fairPlayProfile }: ChapterContext): StatTable {
   return {
     columns: [
       rankColumn(texts),
-      { label: texts.s('columns.team'), kind: 'name' },
+      { label: texts.s('columns.team'), kind: 'name', width: teamWidth },
       { label: texts.s('columns.yellow'), kind: 'number' },
       { label: texts.s('columns.yellowRed'), kind: 'number', spoken: texts.s('a11y.yellowRed') },
       { label: texts.s('columns.time'), kind: 'number', spoken: texts.s('a11y.time') },
       { label: texts.s('columns.red'), kind: 'number' },
       { label: texts.s('columns.points'), kind: 'result' },
     ],
-    rows: fairPlayRanking(tournament, events).map(f => [
+    rows: fairPlayRanking(tournament, events, fairPlayProfile).map(f => [
       String(f.rank), f.teamName, String(f.yellowCards), String(f.yellowRedCards), String(f.timePenalties), String(f.redCards), String(f.points),
     ]),
-    legend: texts.s('legend.fairPlay'),
+    legend: fairPlayLegend(texts, fairPlayProfile),
   };
 }
 
@@ -103,7 +119,7 @@ function recordsTable({ tournament, texts }: ChapterContext): StatTable {
   const rows = (label: string, matches: RecordMatch[]): string[][] => matches.map(m => [label, pairing(m), `${m.goalsA}:${m.goalsB}`]);
   return {
     columns: [
-      { label: texts.s('columns.record'), kind: 'text' }, { label: texts.s('columns.match'), kind: 'name' },
+      { label: texts.s('columns.record'), kind: 'text', width: recordWidth }, { label: texts.s('columns.match'), kind: 'name', width: teamWidth },
       { label: texts.s('columns.result'), kind: 'result' },
     ],
     rows: [...rows(texts.s('record.biggestWin'), biggestWin), ...rows(texts.s('record.mostGoals'), mostGoals)],
@@ -112,9 +128,10 @@ function recordsTable({ tournament, texts }: ChapterContext): StatTable {
 
 function cleanSheetTable({ tournament, texts }: ChapterContext): StatTable {
   return {
-    columns: [rankColumn(texts), { label: texts.s('columns.team'), kind: 'name' }, { label: texts.s('columns.games'), kind: 'result' }],
+    columns: [rankColumn(texts), { label: texts.s('columns.team'), kind: 'name', width: teamWidth }, { label: texts.s('columns.games'), kind: 'result' }],
     rows: cleanSheets(tournament).map(r => [String(r.rank), r.teamName, String(r.value)]),
-    legend: texts.s('legend.cleanSheets'),
+    legend: [texts.s('legend.cleanSheets')],
+    twoColumn: true,
   };
 }
 
@@ -124,7 +141,7 @@ function shootoutBody({ tournament, texts }: ChapterContext): ChapterBody {
     kind: 'table',
     intro: texts.s('shootoutCount', { count: rows.length }),
     table: {
-      columns: [{ label: texts.s('columns.match'), kind: 'name' }, { label: texts.s('columns.result'), kind: 'result' }],
+      columns: [{ label: texts.s('columns.match'), kind: 'name', width: teamWidth }, { label: texts.s('columns.result'), kind: 'result' }],
       rows: rows.map(r => [pairing(r), `${r.a}:${r.b}`]),
     },
   };

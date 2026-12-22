@@ -1,7 +1,7 @@
 /**
  * Hilfen der Statistik-Tests (Task 16/17): Report bauen, Seiten lesen, Zeilen aus Textstücken zusammensetzen. Nur für Tests.
  */
-import { printLimits } from '../../../design-tokens/print';
+import { printLimits, printPage } from '../../../design-tokens/print';
 import { buildStatisticsPdf, type StatisticsPdf, type StatisticsPdfOptions } from '../statisticsPdf';
 import type { PdfLocale } from '../translations';
 import type { Tournament } from '../../../types/tournament';
@@ -12,7 +12,7 @@ import { translatorFor } from './pdfText';
 const SAME_LINE = 0.5;
 
 export async function statisticsPdf(
-  tournament: Tournament, locale: PdfLocale = 'de', options: Pick<StatisticsPdfOptions, 'chapters' | 'placement'> = {},
+  tournament: Tournament, locale: PdfLocale = 'de', options: Pick<StatisticsPdfOptions, 'chapters' | 'placement' | 'accent' | 'fairPlayProfile'> = {},
 ): Promise<{ build: StatisticsPdf; pages: LayoutPage[] }> {
   const build = await buildStatisticsPdf(tournament, undefined, { ...options, locale, translate: translatorFor(locale) });
   if (build === null) {
@@ -55,6 +55,14 @@ export function sameColor(a: string | undefined, b: string): boolean {
   return x.every((v, i) => Math.abs(v - (y[i] ?? Infinity)) <= printLimits.grayTolerance);
 }
 
-/** Kapitelüberschriften (16 pt) des ganzen Berichts in Lesereihenfolge. */
-export const headings = (pages: readonly LayoutPage[]): string[] =>
-  pages.flatMap(page => page.texts.filter(t => Math.round(t.size) === 16).map(t => t.str));
+/** Kapitelüberschriften (16 pt, linksbündig; der mittige Kopf der Folgeseiten zählt nicht) in Lesereihenfolge. */
+export const headings = (pages: readonly LayoutPage[]): string[] => pages.flatMap(page => page.texts
+  .filter(t => Math.round(t.size) === 16 && Math.abs(t.x - printPage.margin.left) < SAME_LINE).map(t => t.str));
+
+/** Zweispaltige Listen (@DR-071): die Zeilen des Ausschnitts, erst die linke Hälfte, dann die rechte. */
+export function columnRows(page: LayoutPage, fromY = 0, toY: number = page.height): string[][] {
+  const half = (right: boolean): string[][] => cellTexts({
+    ...page, texts: page.texts.filter(t => t.y > fromY && t.y < toY && (t.x >= page.width / 2) === right),
+  });
+  return [...half(false), ...half(true)];
+}

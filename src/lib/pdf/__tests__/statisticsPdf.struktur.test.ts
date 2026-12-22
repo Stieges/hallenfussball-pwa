@@ -1,7 +1,7 @@
 /**
  * Strukturbaum des Statistik-Berichts (Plan PDFKit-Umstieg, Task 16/17; @PW-001 eine Zeichenschicht, @DR-058-Muster Lesereihenfolge und
  * Tabellen, @ET-053/@ET-054 Fair-Play-Spalten). Nur gegen PDFKit: der jsPDF-Adapter schreibt keine Struktur. Gelesen wird der Baum aus dem
- * fertigen PDF: H1 Titel, P Turniername, je Kapitel H2 und Table (Kopf TH scope Spalte, gleich viele Zellen je Zeile) oder Kacheln als P; der Hinweis der Fußzeile (@BM-058) als ein P.
+ * fertigen PDF: H1 Turniername, P Berichtsname, je Kapitel H2 und Table (Kopf TH scope Spalte, gleich viele Zellen je Zeile) oder Kacheln als P; der Hinweis der Fußzeile (@BM-058) als ein P.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { hallencupTournament } from './pdfFixture';
@@ -23,19 +23,21 @@ async function struct(tournament: Tournament, locale: PdfLocale = 'de'): Promise
 }
 
 describe.each(['de', 'en'] as const)('@PW-001 @DR-058 Statistik-Bericht: Strukturbaum (%s)', locale => {
-  it('H1 Titel, P Turniername, je Kapitel H2 und Inhalt in Lesereihenfolge, Fußzeile zuletzt', async () => {
+  it('H1 Turniername, P Berichtsname, je Kapitel H2 und Inhalt in Lesereihenfolge, Fußzeile zuletzt', async () => {
     const { root } = await struct(statisticsTournament(undefined, { matches: statisticsTournament().matches.map(m => ({ ...m, matchStatus: 'finished' as const, scoreA: 3, scoreB: 1 })) }), locale);
     const roles = root.children.map(node => node.role);
-    expect(roles).toEqual(['H1', 'P', 'H2', 'P', 'P', 'P', 'P', 'H2', 'Table', 'H2', 'Table', 'P', 'P']);
-    expect(trim(root.children[1])).toBe('Hallencup Nord');
+    expect(roles).toEqual(['H1', 'P', 'H2', 'P', 'P', 'P', 'P', 'H2', 'Table', 'Table', 'H2', 'Table', 'P', 'P']);
+    expect(trim(root.children[0])).toBe('Hallencup Nord');
+    expect(trim(root.children[1])).toBe(locale === 'de' ? 'Statistik-Bericht' : 'Statistics report');
     expect(trim(root.children.at(-1)!)).toBe(locale === 'de' ? 'Nur für die Turnierleitung – nicht aushängen' : 'For tournament staff only – do not post');
   });
 
   it('jede Tabelle beginnt mit Kopfzellen (TH, scope Spalte) und jede Zeile hat gleich viele Zellen wie der Kopf', async () => {
     const { root } = await struct(statisticsTournament(), locale);
     const tables = findAll(root, 'Table');
-    expect(tables).toHaveLength(2);
-    const widths = [4, 7];
+    // Torschützen zweispaltig: zwei Tabellen mit je eigenem Kopf
+    expect(tables).toHaveLength(3);
+    const widths = [4, 4, 7];
     tables.forEach((table, i) => {
       const [head, ...rows] = table.children;
       expect(head?.role).toBe('TR');

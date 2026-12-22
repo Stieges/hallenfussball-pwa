@@ -10,7 +10,7 @@ import { printPage } from '../../../design-tokens/print';
 import { printStatistics } from '../../../design-tokens/print-statistics';
 import { readMetadata, type LayoutPage } from './pdfjsLayout';
 import { goal, statisticsTournament, STAT_IDS, STAT_TEAMS, yellow, yellowRed, red, timePenalty } from './statisticsFixture';
-import { cellTexts, hexOf, lineRows, sameColor, statisticsPdf } from './statisticsSupport';
+import { cellTexts, columnRows, lineRows, statisticsPdf } from './statisticsSupport';
 import { hallencupTournament } from './pdfFixture';
 import { translatorFor } from './pdfText';
 
@@ -71,11 +71,11 @@ describe('@ET-053 Punkte je Karte in der Zeile des Teams', () => {
 describe('Torschützenliste', () => {
   it('@DR-066 Rang, Spieler, Team, Tore in der Reihenfolge der Berechnung, keine Spalte „Vorlagen“', async () => {
     const { pages } = await statisticsPdf(statisticsTournament());
-    const rows = cellTexts(pages[0]);
-    const head = rows.findIndex(r => r.includes('Spieler'));
-    expect(rows[head]).toEqual(['#', 'Spieler', 'Team', 'Tore']);
+    const y = (str: string): number => pages[0].texts.find(t => t.str === str)!.y;
+    const rows = columnRows(pages[0], y('Torschützenliste'), y('Fair-Play-Tabelle'));
+    expect(rows.filter(r => r.includes('Spieler'))).toEqual([['#', 'Spieler', 'Team', 'Tore'], ['#', 'Spieler', 'Team', 'Tore']]);
     expect(rows.flat()).not.toContain('Vorlagen');
-    const body = rows.slice(head + 1, head + 4);
+    const body = rows.filter(r => !r.includes('Spieler'));
     expect(body.map(r => r[0])).toEqual(['1', '2', '2']); // geteilter Rang wie in der App-Liste (@ET-039)
     expect(body[0]?.slice(2)).toEqual(['FC Nord', '2']);
     expect(body.map(r => r[2]).sort()).toEqual(['FC Nord', 'FC Nord', 'SG Mitte']);
@@ -91,30 +91,19 @@ describe('Torschützenliste', () => {
   });
 });
 
-describe('Kopf, Schriftgrößen und Flächen (@DR-071: Zeile 8 mm, Kapitel 16 pt)', () => {
-  it('Titel, Turniername, Kapitelüberschrift, Ränder', async () => {
+describe('Kopf, Schriftgrößen und Zeilenhöhe (@DR-069, @DR-071: Zeile 8 mm, Kapitel 16 pt)', () => {
+  it('Turniername, Berichtsname, Kapitelüberschrift, Ränder', async () => {
     const { pages } = await statisticsPdf(statisticsTournament(), 'de', { chapters: ['scorers', 'fairPlay'] });
-    const page = pages[0];
-    const rows = lineRows(page);
+    const rows = lineRows(pages[0]);
     const near = (actual: number | undefined, expected: number): void => { expect(Math.abs((actual ?? Infinity) - expected)).toBeLessThanOrEqual(TOL); };
-    const [title, subtitle, scorers, head, first, second] = rows;
-    expect(title?.[0]?.str).toBe('Statistik-Bericht');
-    near(title?.[0]?.y, printStatistics.titleBaseline);
-    near((title?.[0]?.x ?? 0) + (title?.[0]?.w ?? 0) / 2, page.width / 2);
-    expect(subtitle?.[0]?.str).toBe('Hallencup Nord');
+    const [name, subtitle, scorers, head, first, second] = rows;
+    expect(name?.[0]?.str).toBe('Hallencup Nord');
+    expect(subtitle?.[0]?.str).toBe('Statistik-Bericht');
+    near(name?.[0]?.x, printPage.margin.left + printStatistics.bandPadX);
     expect(scorers?.[0]?.str).toBe('Torschützenliste');
     near(scorers?.[0]?.x, printPage.margin.left);
     near((second?.[0]?.y ?? 0) - (first?.[0]?.y ?? 0), 8);
-    expect([title?.[0]?.size, subtitle?.[0]?.size, scorers?.[0]?.size, head?.[0]?.size].map(s => Math.round(s ?? 0))).toEqual([18, 15, 16, 11]);
-  });
-
-  it('Kopf und erste Zeile als Flächen: Kopf grau, erste Zeile gestreift, Höhe 8 mm', async () => {
-    const { pages } = await statisticsPdf(statisticsTournament(), 'de', { chapters: ['scorers'] });
-    const fills = pages[0].rects.filter(r => r.fill !== undefined);
-    const head = fills.find(r => sameColor(r.fill, hexOf(printStatistics.headFill)));
-    expect(head, 'Kopf-Fläche der Torschützenliste').toBeDefined();
-    expect(Math.abs((head?.h ?? 0) - 8)).toBeLessThanOrEqual(TOL);
-    expect(fills.some(r => Math.abs(r.y - ((head?.y ?? 0) + (head?.h ?? 0))) <= TOL && sameColor(r.fill, hexOf(printStatistics.zebraFill)))).toBe(true);
+    expect([name?.[0]?.size, subtitle?.[0]?.size, scorers?.[0]?.size, head?.[0]?.size].map(s => Math.round(s ?? 0))).toEqual([18, 15, 16, 11]);
   });
 });
 

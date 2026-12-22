@@ -1252,6 +1252,7 @@
       },
       "legend": {
         "fairPlay": "Y-R = Yellow-red, Time = Time penalty",
+        "fairPlayPoints": "Points: Yellow {{yellow}} · Yellow-red {{yellowRed}} · Time penalty {{time}} · Red {{red}}",
         "cleanSheets": "Matches = matches without conceding"
       },
       "shootoutCount_one": "{{count}} match decided by penalty shoot-out",

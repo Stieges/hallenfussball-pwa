@@ -28,7 +28,7 @@ import { matchInvolvesTeam, matchSideTeamId } from '../../../../core/models/matc
 import type { MatchUpdate } from '../../../../core/models/types';
 import { useMatchEntryGuard } from '../../../../hooks/useMatchEntryGuard';
 import { keepResultsOnRestore } from './restoreKeepingResults';
-import { exportStatisticsToPDF } from '../../../../lib/pdf/statisticsPdf';
+import { exportStatistics } from './statisticsExport';
 import i18next from 'i18next';
 import { exportMinute } from './exportMinute';
 import { minutenRegelnOf } from '../../../../core/view/tournamentView';
@@ -898,7 +898,7 @@ export function ExportsCategory({
                 setIsExporting(true);
                 // F3b2 (M8/U1): EIN frischer Lauf je Klick statt eines Dauer-Abos.
                 const engineEventsById = await loadEngineEvents();
-                await exportStatisticsToPDF(tournament, engineEventsById);
+                await exportStatistics(tournament, engineEventsById);
                 setIsExporting(false);
                 setExportSuccess(t('exports.statisticsExportSuccess'));
                 setTimeout(() => setExportSuccess(null), 3000);

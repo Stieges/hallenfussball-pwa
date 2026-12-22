@@ -3,7 +3,11 @@
  * @DR-017: schwarzweiß). Gemessen am fertigen PDF, unter beiden Zeichenschichten.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { drawStatisticsTableSlice, measureStatisticsTable, type StatTable } from '../render/statisticsTables';
+import { printPage } from '../../../design-tokens/print';
+import { printAccentDefault } from '../../../design-tokens/print-sheet';
+import {
+  drawStatisticsLegend, drawStatisticsTableSlice, measureStatisticsLegend, measureStatisticsTable, type StatTable,
+} from '../render/statisticsTables';
 import { openSurfaceWithFonts } from '../surface/open';
 import { readLayout, type LayoutPage, type LayoutText } from './pdfjsLayout';
 import { findAll, readStruct, unmarkedOps } from './pdfjsStruct';
@@ -19,14 +23,15 @@ const fairPlay = (names: string[] = ['FC Nord', 'SV Süd']): StatTable => ({
     { label: 'Rot', kind: 'number' }, { label: 'Punkte', kind: 'result' },
   ],
   rows: names.map((name, i) => [String(i + 1), name, '2', '0', '1', '0', i === 0 ? '0' : '5']),
-  legend: 'G-R = Gelb-Rot, Zeit = Zeitstrafe',
+  legend: ['G-R = Gelb-Rot, Zeit = Zeitstrafe'],
 });
 
 async function render(table: StatTable): Promise<{ bytes: Uint8Array; page: LayoutPage }> {
   const { surface } = await openSurfaceWithFonts({ orientation: 'portrait', format: 'a4', tagged: true, strictTags: true });
   surface.setDocumentInfo({ title: 'Test', lang: 'de' });
   const measured = measureStatisticsTable(surface, table);
-  drawStatisticsTableSlice(surface, table, measured, { from: 0, to: table.rows.length }, top, { legend: true });
+  const bottom = drawStatisticsTableSlice(surface, table, measured, { from: 0, to: table.rows.length }, { left: printPage.margin.left, top, accent: printAccentDefault });
+  drawStatisticsLegend(surface, measureStatisticsLegend(surface, table.legend), bottom);
   const bytes = await surface.finish();
   const [page] = await readLayout(bytes);
   return { bytes, page: page };
@@ -47,20 +52,17 @@ const textOf = (page: LayoutPage, str: string): LayoutText => {
 };
 
 describe('@DR-071 jede Zahl lässt sich ihrer Überschrift zuordnen', () => {
-  it('@DR-071 die Zahlenspalten sind schmal, gleich breit und stehen direkt neben „Team“', async () => {
-    const { page } = await render(fairPlay());
+  it('@DR-071 die Zahlenspalten sind gleich breit und stehen direkt neben „Team“ (58 mm), über die volle Breite', async () => {
+    const { page } = await render({ ...fairPlay(), columns: fairPlay().columns.map((c, i) => ({ ...c, ...(i === 0 ? { width: 12 } : i === 1 ? { width: 58 } : {}) })) });
     const x = edges(page);
     expect(x).toHaveLength(8);
     const widths = x.slice(1).map((v, i) => v - (x[i]));
-    const numbers = widths.slice(2);
-    for (const width of numbers) { expect(Math.abs(width - (numbers[0]))).toBeLessThan(0.05); }
-    expect(numbers[0]).toBeLessThan(25);
+    expect(widths[1]).toBeCloseTo(58, 1);
+    for (const width of widths.slice(2)) { expect(width).toBeCloseTo(22, 1); }
     // „Gelb“ beginnt in der Spalte direkt nach „Team“
     const gelb = textOf(page, 'Gelb');
     expect(gelb.x).toBeGreaterThanOrEqual((x[2]) - TOL);
     expect(gelb.x + gelb.w).toBeLessThanOrEqual((x[3]) + TOL);
-    // die Tabelle muss nicht die volle Breite (180 mm) füllen
-    expect((x.at(-1)!) - (x[0])).toBeLessThan(180);
   });
 
   it('@DR-071 jede Zahl steht mittig unter ihrer Überschrift, mit senkrechten Trennlinien', async () => {
@@ -101,10 +103,10 @@ describe('@DR-071 jede Zahl lässt sich ihrer Überschrift zuordnen', () => {
   });
 
   it('@DR-071 Zu-null: die Zahl steht direkt neben „Team“', async () => {
-    const { page } = await render({ columns: [{ label: '#', kind: 'rank' }, { label: 'Team', kind: 'name' }, { label: 'Spiele', kind: 'result' }], rows: [['1', 'FC Nord', '3']] });
+    const { page } = await render({ columns: [{ label: '#', kind: 'rank', width: 12 }, { label: 'Team', kind: 'name', width: 58 }, { label: 'Spiele', kind: 'result' }], rows: [['1', 'FC Nord', '3']] });
     const x = edges(page);
     expect(x).toHaveLength(4);
-    expect((x[3]) - (x[2])).toBeLessThan(25);
+    expect((x[2]) - (x[1])).toBeCloseTo(58, 1);
     expect(textOf(page, '3').x).toBeGreaterThan(x[2]);
     expect(textOf(page, '3').x).toBeLessThan(x[3]);
   });
@@ -117,12 +119,9 @@ describe('@DR-062 gleich lange Zahlen sind gleich breit', () => {
   });
 });
 
-describe('@DR-017 Linien und Streifen', () => {
-  it('@DR-017 Linien und Streifen sind grau oder schwarz, kein Text in Farbe', async () => {
+describe('@DR-017 Text bleibt schwarz', () => {
+  it('@DR-017 @DR-069 Farbe nur in Linien und Flächen, kein Text in Farbe', async () => {
     const { page } = await render(fairPlay());
-    const gray = (hex: string): boolean => hex.slice(1, 3) === hex.slice(3, 5) && hex.slice(3, 5) === hex.slice(5, 7);
-    expect(page.lines.every(l => gray(l.color))).toBe(true);
-    expect(page.rects.every(r => r.fill === undefined || gray(r.fill))).toBe(true);
     expect(page.textColors.every(c => c === '#000000')).toBe(true);
   });
 });

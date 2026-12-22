@@ -49,12 +49,13 @@ describe('@DR-066 Tore der Verlängerung zählen, Strafstöße nicht', () => {
 });
 
 describe('@DR-065 Zahlen folgen dem gespeicherten Ergebnis', () => {
-  it('@DR-065 ein korrigiertes Ergebnis ändert „Tore“ und „Rekorde“', () => {
+  it('@DR-065 wird das gespeicherte Ergebnis desselben Turniers geändert, ändern sich „Tore“ und „Rekorde“ (nichts zwischengespeichert)', () => {
     const t = only(nikoMatch(1, NIKO.nord, NIKO.sued, 2, 0));
-    const corrected = only(nikoMatch(1, NIKO.nord, NIKO.sued, 7, 0));
     expect(tournamentNumbers(t).goals).toBe(2);
-    expect(tournamentNumbers(corrected).goals).toBe(7);
-    expect(records(corrected).biggestWin).toEqual([expect.objectContaining({ goalsA: 7 })]);
+    const [match] = t.matches;
+    match.scoreA = 7;
+    expect(tournamentNumbers(t).goals).toBe(7);
+    expect(records(t).biggestWin).toEqual([expect.objectContaining({ goalsA: 7 })]);
   });
 });
 

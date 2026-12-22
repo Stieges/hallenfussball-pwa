@@ -1,46 +1,61 @@
 /**
  * Tabellen des Statistik-Berichts auf der Zeichenschicht (@DR-071: jede Zahl lässt sich ihrer Überschrift zuordnen; @DR-059
- * Kürzel vorgelesen; @DR-017 schwarzweiß; Struktur @DR-058). Zahlenspalten schmal und gleich breit direkt neben der
- * Namensspalte, mittig, mit feinen senkrechten Linien; die Ergebnisspalte zuletzt und fett; „0“ steht außer in der
- * Ergebnisspalte als „–“. Kopf und Streifen als graue Flächen, Text schwarz. Eine Tabelle über mehrere Seiten ist je
- * Seite eine `Table` mit wiederholtem Kopf. Erst messen, dann je Seite zeichnen (`statisticsFlow`); Maße: `printStatistics`.
+ * Kürzel vorgelesen; @DR-017 Text schwarz; @DR-069 Turnierfarbe als Akzent; Struktur @DR-058). Feste Spaltenbreiten, die
+ * übrigen Spalten teilen sich den Rest gleich; Zahlen mittig mit feinen senkrechten Linien, die Ergebnisspalte fett; „0“
+ * steht außer in der Ergebnisspalte als „–“. Kopf und jede zweite Zeile (die erste weiß) im hellen Ton, Akzentlinie unter
+ * Kopf und letzter Zeile. Erst messen, dann je Seite zeichnen (`statisticsFlow`); Maße: `printStatistics`.
  */
 import { printColors, printPage, printStroke, printUnit } from '../../../design-tokens/print';
+import { printTableGrid } from '../../../design-tokens/print-sheet';
 import { printStatistics } from '../../../design-tokens/print-statistics';
 import { fontOf } from '../fonts';
 import { centeredBaseline } from '../model/text';
-import type { PdfSurface, Rgb } from '../surface/types';
+import type { PdfAccent } from '../pdfOptions';
+import type { PdfSurface } from '../surface/types';
+import { rgbOf } from './writeLine';
 
 export interface StatColumn {
   label: string;
   kind: 'rank' | 'name' | 'text' | 'number' | 'result';
   /** Ausgeschrieben vorgelesen, wenn die Überschrift ein Kürzel ist (@DR-059). */
   spoken?: string;
+  /** Feste Breite in mm; Spalten ohne Breite teilen sich den Rest gleich. */
+  width?: number;
 }
 
 export interface StatTable {
   columns: StatColumn[];
   rows: string[][];
-  /** Erklärt die Kürzel, direkt unter der Tabelle. */
-  legend?: string;
+  /** Zeilen der Legende direkt unter der Tabelle. */
+  legend?: string[];
+  /** Zwei Hälften nebeneinander, erst links, dann rechts zu lesen. */
+  twoColumn?: boolean;
+  /** Die zweispaltige Liste darf unten auf der laufenden Seite beginnen und weiterlaufen (@DR-068). */
+  mayStartMidPage?: boolean;
 }
 
 export interface MeasuredStatTable {
   widths: number[];
+  /** Jedes Wort der Namens- und Textspalten passt ungeteilt in seine Spalte. */
+  wordsFit: boolean;
   headLines: string[][];
   headHeight: number;
   rowLines: string[][][];
   rowHeights: number[];
-  legendLines: string[];
-  legendHeight: number;
+}
+
+export interface MeasuredLegend {
+  lines: string[];
+  height: number;
 }
 
 const lineHeight = (pt: number): number => pt * printStatistics.lineEm * printUnit.mmPerPt;
-/** Zuschlag gegen Rundung, damit das längste Wort einer Spalte nicht umbricht. */
-const SLACK = printStatistics.widthSlack;
+
+export const statisticsContentWidth = (surface: PdfSurface): number =>
+  surface.pageSize().width - printPage.margin.left - printPage.margin.right;
 
 const isCentered = (column: StatColumn): boolean => column.kind !== 'name' && column.kind !== 'text';
-const isFigure = (column: StatColumn): boolean => column.kind === 'number' || column.kind === 'result';
+const isWordColumn = (column: StatColumn): boolean => column.kind === 'name' || column.kind === 'text';
 
 function cellText(column: StatColumn, value: string): string {
   return column.kind === 'number' && value === '0' ? '–' : value;
@@ -52,99 +67,104 @@ function setFace(surface: PdfSurface, bold: boolean, pt: number = printStatistic
   surface.setTextColor(printColors.ink);
 }
 
-/** Breite, die Überschrift und Zellen einer Spalte ohne Umbruch brauchen (mit Innenabstand). */
-function naturalWidth(surface: PdfSurface, table: StatTable, index: number): number {
+/** Innenabstand: Zahlen stehen mittig und brauchen weniger Luft als linksbündige Namen. */
+const padding = (column: StatColumn): number => (isCentered(column) ? printStatistics.figurePadding : printStatistics.cellPadding);
+
+/** Breite, die Überschrift und Zellen einer Spalte brauchen: ganze Texte (`whole`) oder nur ihr längstes Wort. */
+function neededWidth(surface: PdfSurface, table: StatTable, index: number, whole: boolean): number {
   const column = table.columns[index];
+  const parts = (text: string): string[] => (whole ? [text] : text.split(' '));
   setFace(surface, true);
-  let widest = surface.textWidth(column.label);
+  let widest = Math.max(...parts(column.label).map(p => surface.textWidth(p)));
   setFace(surface, column.kind === 'result');
   for (const row of table.rows) {
-    widest = Math.max(widest, surface.textWidth(cellText(column, row[index] ?? '')));
+    widest = Math.max(widest, ...parts(cellText(column, row[index] ?? '')).map(p => surface.textWidth(p)));
   }
-  return widest + 2 * printStatistics.cellPadding + SLACK;
+  return widest + 2 * padding(column) + printStatistics.widthSlack;
 }
 
-const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value));
-
-function columnWidths(surface: PdfSurface, table: StatTable): number[] {
-  const natural = table.columns.map((_, i) => naturalWidth(surface, table, i));
-  const figureWidth = Math.max(printStatistics.numberMinWidth, ...natural.filter((_, i) => isFigure(table.columns[i])));
-  const widths = table.columns.map((column, i) => {
-    const own = natural[i] ?? 0;
-    if (column.kind === 'rank') { return Math.max(own, printStatistics.rankMinWidth); }
-    if (column.kind === 'name') { return clamp(own, printStatistics.nameMinWidth, printStatistics.nameMaxWidth); }
-    if (column.kind === 'text') { return Math.min(own, printStatistics.textMaxWidth); }
-    return figureWidth;
+/**
+ * Feste Breiten wie angegeben, der Rest gleich verteilt. Braucht ein Wort mehr Platz als seine Namens- oder Textspalte hat,
+ * geben zuerst die geteilten Spalten nach (bis zu ihrer Überschrift, mindestens `numberMinWidth`).
+ */
+function columnWidths(surface: PdfSurface, table: StatTable, total: number): { widths: number[]; wordsFit: boolean } {
+  const fixed = new Map<number, number>(table.columns.flatMap((column, i) => (column.width === undefined ? [] : [[i, column.width]])));
+  const sharedCount = (): number => table.columns.length - fixed.size;
+  const fixedSum = (): number => [...fixed.values()].reduce((sum, w) => sum + w, 0);
+  const share = (): number => (total - fixedSum()) / Math.max(1, sharedCount());
+  const floor = Math.max(printStatistics.numberMinWidth, ...table.columns.flatMap((column, i) =>
+    (column.width === undefined && !isWordColumn(column) ? [neededWidth(surface, table, i, true)] : [])));
+  const needs = table.columns.map((column, i) => (isWordColumn(column) ? neededWidth(surface, table, i, false) : 0));
+  needs.forEach((need, i) => {
+    const current = fixed.get(i) ?? share();
+    if (need > current) {
+      const others = sharedCount() - (fixed.has(i) ? 0 : 1);
+      const room = total - (fixedSum() - (fixed.get(i) ?? 0)) - others * floor;
+      fixed.set(i, Math.max(current, Math.min(need, room)));
+    }
   });
-  // Passt die Tabelle nicht in den Satzspiegel, geben Namens- und Textspalten nach.
-  const content = surface.pageSize().width - printPage.margin.left - printPage.margin.right;
-  let over = widths.reduce((sum, w) => sum + w, 0) - content;
-  for (const kind of ['name', 'text'] as const) {
-    table.columns.forEach((column, i) => {
-      if (column.kind === kind && over > 0) {
-        const cut = Math.min(over, (widths[i] ?? 0) - printStatistics.shrinkMinWidth);
-        widths[i] = (widths[i] ?? 0) - Math.max(0, cut);
-        over -= Math.max(0, cut);
-      }
-    });
-  }
-  return widths;
+  const rest = share();
+  const widths = table.columns.map((_, i) => fixed.get(i) ?? rest);
+  return { widths, wordsFit: needs.every((need, i) => need <= (widths[i] ?? 0) + printStatistics.widthSlack) };
 }
 
-function wrap(surface: PdfSurface, text: string, width: number): string[] {
-  return text === '' ? [] : surface.splitText(text, width - 2 * printStatistics.cellPadding);
+function wrap(surface: PdfSurface, column: StatColumn, text: string, width: number): string[] {
+  return text === '' ? [] : surface.splitText(text, width - 2 * padding(column));
 }
 
 const heightOf = (lines: readonly string[][]): number =>
   Math.max(1, ...lines.map(l => l.length)) * lineHeight(printStatistics.tablePt) + 2 * printStatistics.cellPadding;
 
-export function measureStatisticsTable(surface: PdfSurface, table: StatTable): MeasuredStatTable {
-  const widths = columnWidths(surface, table);
+export function measureStatisticsTable(surface: PdfSurface, table: StatTable, total: number = statisticsContentWidth(surface)): MeasuredStatTable {
+  const { widths, wordsFit } = columnWidths(surface, table, total);
   setFace(surface, true);
-  const headLines = table.columns.map((column, i) => wrap(surface, column.label, widths[i] ?? 0));
+  const headLines = table.columns.map((column, i) => wrap(surface, column, column.label, widths[i] ?? 0));
   const rowLines = table.rows.map(row => table.columns.map((column, i) => {
     setFace(surface, column.kind === 'result');
-    return wrap(surface, cellText(column, row[i] ?? ''), widths[i] ?? 0);
+    return wrap(surface, column, cellText(column, row[i] ?? ''), widths[i] ?? 0);
   }));
-  let legendLines: string[] = [];
-  if (table.legend !== undefined) {
-    setFace(surface, false, printStatistics.legendPt);
-    legendLines = surface.splitText(table.legend, surface.pageSize().width - printPage.margin.left - printPage.margin.right);
-  }
-  return {
-    widths,
-    headLines,
-    headHeight: heightOf(headLines),
-    rowLines,
-    rowHeights: rowLines.map(heightOf),
-    legendLines,
-    legendHeight: legendLines.length === 0 ? 0 : printStatistics.legendGap + legendLines.length * lineHeight(printStatistics.legendPt),
-  };
+  return { widths, wordsFit, headLines, headHeight: heightOf(headLines), rowLines, rowHeights: rowLines.map(heightOf) };
 }
 
-/** Fläche der Zeile (Kopf oder Streifen), Artefakt. */
-function fillRow(surface: PdfSurface, total: number, top: number, height: number, fill: Rgb): void {
-  surface.artifact(() => {
-    surface.setFillColor(fill);
-    surface.rect(printPage.margin.left, top, total, height, 'F');
+export function measureStatisticsLegend(surface: PdfSurface, legend: readonly string[] = []): MeasuredLegend {
+  setFace(surface, false, printStatistics.legendPt);
+  const lines = legend.flatMap(entry => surface.splitText(entry, statisticsContentWidth(surface)));
+  return { lines, height: lines.length === 0 ? 0 : printStatistics.legendGap + lines.length * lineHeight(printStatistics.legendPt) };
+}
+
+export function drawStatisticsLegend(surface: PdfSurface, legend: MeasuredLegend, top: number): void {
+  if (legend.lines.length === 0) {
+    return;
+  }
+  const step = lineHeight(printStatistics.legendPt);
+  surface.tagged('P', {}, () => {
+    setFace(surface, false, printStatistics.legendPt);
+    legend.lines.forEach((line, i) => surface.text(line, printPage.margin.left,
+      centeredBaseline(top + printStatistics.legendGap + (i + 1 / 2) * step, printStatistics.legendPt)));
   });
 }
 
-/** Kopflinien oben und unten sowie die senkrechten Trennlinien zwischen den Spalten, Artefakt. */
-function drawRules(surface: PdfSurface, widths: readonly number[], top: number, headHeight: number, bottom: number): void {
-  const left = printPage.margin.left;
+interface Box {
+  left: number;
+  top: number;
+  accent: PdfAccent;
+}
+
+/** Senkrechte Trennlinien und die Akzentlinien unter Kopf und letzter Zeile, Artefakt. */
+function drawRules(surface: PdfSurface, widths: readonly number[], box: Box, headHeight: number, bottom: number): void {
   const total = widths.reduce((sum, w) => sum + w, 0);
   surface.artifact(() => {
-    surface.setDrawColor(printColors.ink);
-    surface.setLineWidth(printStroke.thead);
-    surface.line(left, top, left + total, top);
-    surface.line(left, top + headHeight, left + total, top + headHeight);
+    surface.setDrawColor([...printTableGrid.color]);
     surface.setLineWidth(printStatistics.columnRule);
-    let x = left;
+    let x = box.left;
     for (const width of widths.slice(0, -1)) {
       x += width;
-      surface.line(x, top, x, bottom);
+      surface.line(x, box.top, x, bottom);
     }
+    surface.setDrawColor(rgbOf(box.accent.line));
+    surface.setLineWidth(printStroke.thead);
+    surface.line(box.left, box.top + headHeight, box.left + total, box.top + headHeight);
+    surface.line(box.left, bottom, box.left + total, bottom);
   });
 }
 
@@ -155,8 +175,8 @@ interface RowDraw {
   head: boolean;
 }
 
-function drawCells(surface: PdfSurface, columns: readonly StatColumn[], widths: readonly number[], row: RowDraw): void {
-  let x = printPage.margin.left;
+function drawCells(surface: PdfSurface, columns: readonly StatColumn[], widths: readonly number[], row: RowDraw, left: number): void {
+  let x = left;
   columns.forEach((column, i) => {
     const width = widths[i] ?? 0;
     const lines = row.cells[i] ?? [];
@@ -175,37 +195,30 @@ function drawCells(surface: PdfSurface, columns: readonly StatColumn[], widths: 
   });
 }
 
-/** Zeichnet Kopf und die Zeilen `[from, to)` ab `top`, mit Legende, wenn verlangt. Rückgabe: Unterkante. */
+/** Zeichnet Kopf und die Zeilen `[from, to)` ab der linken oberen Ecke. Rückgabe: Unterkante. */
 export function drawStatisticsTableSlice(
-  surface: PdfSurface, table: StatTable, measured: MeasuredStatTable,
-  rowRange: { from: number; to: number }, top: number, options: { legend: boolean },
+  surface: PdfSurface, table: StatTable, measured: MeasuredStatTable, rowRange: { from: number; to: number }, box: Box,
 ): number {
   const { widths, headHeight, rowHeights } = measured;
   const total = widths.reduce((sum, w) => sum + w, 0);
-  const rows: RowDraw[] = [{ cells: measured.headLines, top, height: headHeight, head: true }];
-  let y = top + headHeight;
+  const rows: RowDraw[] = [{ cells: measured.headLines, top: box.top, height: headHeight, head: true }];
+  let y = box.top + headHeight;
   for (let index = rowRange.from; index < rowRange.to; index++) {
     rows.push({ cells: measured.rowLines[index] ?? [], top: y, height: rowHeights[index] ?? 0, head: false });
     y += rowHeights[index] ?? 0;
   }
-  // Flächen und Linien zuerst (Artefakt), dann die Struktur mit allen Texten
-  fillRow(surface, total, top, headHeight, [...printStatistics.headFill]);
-  rows.slice(1).forEach((row, i) => {
-    if ((rowRange.from + i) % 2 === 0) { fillRow(surface, total, row.top, row.height, [...printStatistics.zebraFill]); }
+  // Flächen und Linien zuerst (Artefakt), dann die Struktur mit allen Texten. Kopf und jede zweite Zeile getönt.
+  surface.artifact(() => {
+    surface.setFillColor(rgbOf(box.accent.tint));
+    rows.forEach((row, i) => {
+      if (row.head || i % 2 === 0) { surface.rect(box.left, row.top, total, row.height, 'F'); }
+    });
   });
-  drawRules(surface, widths, top, headHeight, y);
+  drawRules(surface, widths, box, headHeight, y);
   surface.tagged('Table', {}, () => {
     for (const row of rows) {
-      surface.tagged('TR', {}, () => drawCells(surface, table.columns, widths, row));
+      surface.tagged('TR', {}, () => drawCells(surface, table.columns, widths, row, box.left));
     }
   });
-  if (options.legend && measured.legendLines.length > 0) {
-    const step = lineHeight(printStatistics.legendPt);
-    surface.tagged('P', {}, () => {
-      setFace(surface, false, printStatistics.legendPt);
-      measured.legendLines.forEach((line, i) => surface.text(line, printPage.margin.left, centeredBaseline(y + printStatistics.legendGap + (i + 1 / 2) * step, printStatistics.legendPt)));
-    });
-    y += measured.legendHeight;
-  }
   return y;
 }

@@ -8,6 +8,7 @@ import { hallencupTournament } from './pdfFixture';
 import { cellTexts, headings, statisticsPdf } from './statisticsSupport';
 
 /** `count` verschiedene Torschützen, damit die Torschützenliste eine Seite großteils füllt. */
+/* Zweispaltig braucht die Liste doppelt so viele Zeilen, um die Seite zu füllen. */
 const withScorers = (count: number) => nikolausturnier({
   matches: [nikoMatch(1, NIKO.nord, NIKO.sued, count, 0, {
     events: Array.from({ length: count }, (_, i) => nikoEvent('GOAL', { teamId: NIKO.nord, playerNumber: i + 1 })),
@@ -16,11 +17,11 @@ const withScorers = (count: number) => nikolausturnier({
 
 describe('@DR-068 ein Kapitel, das auf eine Seite passt, wird nicht getrennt', () => {
   it('@DR-068 Fair-Play mit 8 Teams beginnt oben auf der nächsten Seite, wenn der Rest nicht reicht', async () => {
-    const { pages } = await statisticsPdf(withScorers(22), 'de', { chapters: ['scorers', 'fairPlay'] });
+    const { pages } = await statisticsPdf(withScorers(44), 'de', { chapters: ['scorers', 'fairPlay'] });
     expect(pages).toHaveLength(2);
     expect(headings([pages[0]])).toEqual(['Torschützenliste']);
     expect(headings([pages[1]])).toEqual(['Fair-Play-Tabelle']);
-    expect(pages[1].texts.find(t => t.str === 'Fair-Play-Tabelle')!.y).toBeLessThan(30);
+    expect(pages[1].texts.find(t => t.str === 'Fair-Play-Tabelle')!.y).toBeLessThan(45);
     const texts = cellTexts(pages[1]).flat();
     for (const team of NIKO_TEAMS) { expect(texts).toContain(team.name); }
   });

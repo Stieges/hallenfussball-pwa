@@ -3,6 +3,7 @@
  * aus dem fertigen PDF gelesen. Läuft unter beiden Zeichenschichten.
  */
 import { describe, expect, it } from 'vitest';
+import { printAccentDefault } from '../../../design-tokens/print-sheet';
 import { printStatistics } from '../../../design-tokens/print-statistics';
 import { NIKO_PLACEMENT, nikolausturnier, nikoMatches } from '../../../core/statistics/__tests__/nikolausturnier';
 import type { StatisticsChapter } from '../../../core/statistics/chapters';
@@ -11,7 +12,7 @@ import { drawStatisticsTiles } from '../render/statisticsTiles';
 import { openSurfaceWithFonts } from '../surface/open';
 import { readLayout, readMetadata } from './pdfjsLayout';
 import { translatorFor } from './pdfText';
-import { cellTexts, headings, hexOf, sameColor, statisticsPdf } from './statisticsSupport';
+import { cellTexts, columnRows, headings, hexOf, sameColor, statisticsPdf } from './statisticsSupport';
 
 const ALL: StatisticsChapter[] = ['numbers', 'placement', 'scorers', 'fairPlay', 'records', 'cleanSheets', 'shootouts'];
 const NOTICE = 'Nur für die Turnierleitung – nicht aushängen';
@@ -55,12 +56,12 @@ describe('@DR-066 jedes Kapitel zeigt seinen Inhalt', () => {
   });
 
   it('@DR-066 Endplatzierung: Platz 1 bis 8 mit Teamnamen', async () => {
-    const rows = await allTexts(['placement']);
+    const rows = (await report(['placement'])).pages.flatMap(page => columnRows(page));
     for (const { place, teamName } of NIKO_PLACEMENT) { expect(rows).toContainEqual([String(place), teamName]); }
   });
 
   it('@DR-066 @ET-020 geteilter Platz: beide Teams mit derselben Platzzahl', async () => {
-    const rows = await allTexts(['placement'], {}, [{ place: 1, teamName: 'FC Nord' }, { place: 3, teamName: 'TuS Tal' }, { place: 3, teamName: 'SG Mitte' }]);
+    const rows = (await report(['placement'], {}, [{ place: 1, teamName: 'FC Nord' }, { place: 3, teamName: 'TuS Tal' }, { place: 3, teamName: 'SG Mitte' }])).pages.flatMap(page => columnRows(page));
     expect(rows).toContainEqual(['3', 'SG Mitte']);
     expect(rows).toContainEqual(['3', 'TuS Tal']);
   });
@@ -72,9 +73,9 @@ describe('@DR-066 jedes Kapitel zeigt seinen Inhalt', () => {
   });
 
   it('@DR-066 Zu-null-Spiele je Team, absteigend', async () => {
-    const rows = await allTexts(['cleanSheets']);
-    const start = rows.findIndex(r => r.includes('Spiele'));
-    const body = rows.slice(start + 1, start + 9);
+    const rows = (await report(['cleanSheets'])).pages.flatMap(page => columnRows(page));
+    const body = rows.filter(r => r.length === 3 && /^\d+$/.test(r[0]));
+    expect(body).toHaveLength(8);
     expect(body[0]).toEqual(['1', 'FC Nord', '1']);
     expect(body.slice(1).every(r => r[2] === '0')).toBe(true);
   });
@@ -86,7 +87,7 @@ describe('@DR-066 jedes Kapitel zeigt seinen Inhalt', () => {
   });
 
   it('@DR-066 Torschützenliste: Rang, Spieler, Team, Tore', async () => {
-    const rows = await allTexts(['scorers']);
+    const rows = (await report(['scorers'])).pages.flatMap(page => columnRows(page));
     expect(rows).toContainEqual(['#', 'Spieler', 'Team', 'Tore']);
     expect(rows).toContainEqual(['1', '#9', 'FC Nord', '4']);
   });
@@ -112,13 +113,13 @@ describe('@DR-067 leere Kapitel fallen weg', () => {
 });
 
 describe('@DR-069 Zahlen und Tabellen, schwarzweiß lesbar', () => {
-  it('@DR-069 alle sieben Kapitel: jede Angabe ist Text, keine Farbe trägt eine Aussage', async () => {
+  it('@DR-069 alle sieben Kapitel: jede Angabe ist schwarzer (oder grauer) Text, Farbe ist nur Zierde', async () => {
     const { pages } = await report(ALL);
     expect(headings(pages).filter(h => !h.endsWith('Fortsetzung'))).toEqual(ALL.map(c => TITLES[c]));
     const gray = (hex: string): boolean => hex.slice(1, 3) === hex.slice(3, 5) && hex.slice(3, 5) === hex.slice(5, 7);
     for (const page of pages) {
       expect(page.images).toEqual([]);
-      expect(page.colors.every(gray)).toBe(true);
+      expect(page.textColors.every(gray)).toBe(true);
     }
   });
 });
@@ -195,7 +196,7 @@ describe('@DR-062 die Zahlen der Kacheln haben gleich breite Ziffern', () => {
   it('@DR-062 „11“ und „88“ sind in Kachelgröße und fett gleich breit', async () => {
     const { surface } = await openSurfaceWithFonts({ orientation: 'portrait', format: 'a4', tagged: true, strictTags: true });
     surface.setDocumentInfo({ title: 'Test', lang: 'de' });
-    drawStatisticsTiles(surface, [{ value: '11', label: 'a' }, { value: '88', label: 'b' }], 30);
+    drawStatisticsTiles(surface, [{ value: '11', label: 'a' }, { value: '88', label: 'b' }], 30, printAccentDefault);
     const [page] = await readLayout(await surface.finish());
     const width = (str: string): number => page.texts.find(t => t.str === str)!.w;
     expect(Math.round(page.texts.find(t => t.str === '11')!.size)).toBe(26);

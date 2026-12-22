@@ -1252,6 +1252,7 @@
       },
       "legend": {
         "fairPlay": "G-R = Gelb-Rot, Zeit = Zeitstrafe",
+        "fairPlayPoints": "Punkte: Gelb {{yellow}} · Gelb-Rot {{yellowRed}} · Zeitstrafe {{time}} · Rot {{red}}",
         "cleanSheets": "Spiele = Spiele ohne Gegentor"
       },
       "shootoutCount_one": "{{count}} Spiel durch Strafstoßschießen entschieden",

@@ -32,6 +32,6 @@ describe.each([
     expect(name).toBe(filename);
     expect((await readMetadata(bytes)).lang).toBe(language.startsWith('en') ? 'en' : 'de');
     const [page] = await readLayout(bytes);
-    expect(cellTexts(page)[0]).toEqual([title]);
+    expect(cellTexts(page)[1]).toEqual([title]);
   });
 });

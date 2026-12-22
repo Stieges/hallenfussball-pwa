@@ -2,6 +2,7 @@
  * Ranglisten des Statistik-Berichts (@DR-072): gleicher Wert = gleicher Rang, danach Lücke (1, 1, 3); im Rang nach
  * Teamname (DIN 5007-2). Die Torschützenliste rechnet `computeScorers` nach derselben Regel. Rein, ohne React.
  */
+import { DEFAULT_FAIR_PLAY_PROFILE, type FairPlayProfile } from '../stats/fairPlayProfiles';
 import type { Tournament } from '../../types/tournament';
 import { calculateFairPlay, type EngineEventsById, type FairPlayEntry } from '../../utils/calculations';
 import { compareNames } from '../standings/nameOrder';
@@ -44,8 +45,10 @@ export function cleanSheets(t: Pick<Tournament, 'teams' | 'matches'>): RankedRow
 export type RankedFairPlayRow = FairPlayEntry & { rank: number };
 
 /** Fair-Play-Tabelle: wenige Punkte zuerst (@ET-054). */
-export function fairPlayRanking(t: Tournament, events?: EngineEventsById): RankedFairPlayRow[] {
-  return ranked(calculateFairPlay(t, events), (a, b) => a.points - b.points);
+export function fairPlayRanking(
+  t: Tournament, events?: EngineEventsById, profile: FairPlayProfile = DEFAULT_FAIR_PLAY_PROFILE,
+): RankedFairPlayRow[] {
+  return ranked(calculateFairPlay(t, events, profile), (a, b) => a.points - b.points);
 }
 
 export interface PlacementRow {

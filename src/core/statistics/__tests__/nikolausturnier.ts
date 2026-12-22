@@ -4,7 +4,7 @@
  * Erfundene Vereinsnamen.
  */
 import type { Match, RuntimeMatchEvent, Team, Tournament } from '../../../types/tournament';
-import { hallencupTournament } from '../../../lib/pdf/__tests__/pdfFixture';
+import { createMockTournament } from '../../../test/factories';
 import { looseVs } from '../../../test/matchSlotFixtures';
 import { testUuid } from '../../../test/testIds';
 
@@ -55,7 +55,7 @@ export function nikoMatches(): Match[] {
 }
 
 export function nikolausturnier(overrides: Partial<Tournament> = {}): Tournament {
-  return hallencupTournament({ title: 'Nikolausturnier', teams: NIKO_TEAMS, matches: nikoMatches(), ...overrides });
+  return createMockTournament({ id: 'tour-nikolaus', title: 'Nikolausturnier', teams: NIKO_TEAMS, matches: nikoMatches(), ...overrides });
 }
 
 export const NIKO_PLACEMENT = ['FC Nord', 'SG Mitte', 'DJK Berg', 'TuS Tal', 'TSV West', 'TSV Ost', 'SV Hof', 'SV Süd']
