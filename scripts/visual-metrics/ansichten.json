@@ -932,6 +932,32 @@
       "profil": "app"
     },
     {
+      "id": "statistik-bericht",
+      "titel": "Admin Center: Statistik-Bericht, Kapitelwahl (@DR-065, @DR-073)",
+      "gruppen": [
+        "pflicht"
+      ],
+      "app": "/#/tournament/hallencup-messlauf/admin/exports?bericht=statistik",
+      "erwarte": "[data-testid=\"statistik-pdf-erstellen\"]",
+      "profil": "app"
+    },
+    {
+      "id": "statistik-bericht-leer",
+      "titel": "Admin Center: Statistik-Bericht, alle Kapitel abgewählt (@DR-073)",
+      "gruppen": [
+        "pflicht"
+      ],
+      "app": "/#/tournament/hallencup-messlauf/admin/exports?bericht=statistik",
+      "klick": [
+        "[data-testid=\"statistik-kapitel-numbers\"]",
+        "[data-testid=\"statistik-kapitel-placement\"]",
+        "[data-testid=\"statistik-kapitel-scorers\"]",
+        "[data-testid=\"statistik-kapitel-fairPlay\"]"
+      ],
+      "erwarte": "[data-testid=\"statistik-hinweis-leer\"]",
+      "profil": "app"
+    },
+    {
       "id": "verwaltung-sichtbarkeit",
       "titel": "Admin Center: Sichtbarkeit, Anzeige für Zuschauer mit Vorschau (Spielanzeige 2.3)",
       "gruppen": [

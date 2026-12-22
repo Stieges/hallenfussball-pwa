@@ -6,6 +6,7 @@
 import type { ReactNode } from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 
 vi.unmock('i18next');
 vi.unmock('react-i18next');
@@ -37,7 +38,7 @@ function renderDanger() {
   render(mitSitzung(<ToastProvider><DangerZoneCategory tournamentId={tournament.id} tournament={tournament} onTournamentUpdate={vi.fn()} onLocalTournamentUpdate={vi.fn()} /></ToastProvider>));
 }
 function renderExports() {
-  render(mitSitzung(<ToastProvider><ExportsCategory tournamentId={tournament.id} tournament={tournament} onTournamentUpdate={vi.fn()} onMatchesUpdate={vi.fn()} /></ToastProvider>));
+  render(mitSitzung(<ToastProvider><ExportsCategory tournamentId={tournament.id} tournament={tournament} onTournamentUpdate={vi.fn()} onMatchesUpdate={vi.fn()} /></ToastProvider>), { wrapper: MemoryRouter });
 }
 
 beforeEach(() => { role.current = 'helper'; role.loading = false; role.unknown = false; session.anonymous = undefined; localStorage.clear(); });

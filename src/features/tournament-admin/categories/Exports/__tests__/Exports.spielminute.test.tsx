@@ -7,6 +7,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 vi.mock('../../../../auth/hooks/useCan', () => ({ useCan: () => true, useCanState: () => ({ allowed: true, isLoading: false }) }));
 import { render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import userEvent from '@testing-library/user-event';
 import type { Tournament } from '../../../../../types/tournament';
 import { ExportsCategory } from '../index';
@@ -37,7 +38,7 @@ async function exportCsvRows(events: unknown[]): Promise<string[]> {
   let capturedBlob: Blob | undefined;
   URL.createObjectURL = vi.fn((blob: Blob) => { capturedBlob = blob; return 'blob:mock'; });
   const user = userEvent.setup();
-  render(<ExportsCategory tournamentId="t1" tournament={tournament} onTournamentUpdate={vi.fn()} onMatchesUpdate={vi.fn()} />);
+  render(<ExportsCategory tournamentId="t1" tournament={tournament} onTournamentUpdate={vi.fn()} onMatchesUpdate={vi.fn()} />, { wrapper: MemoryRouter });
   await user.click(screen.getByText('admin:exports.eventsTitle'));
   await user.click(screen.getByText('admin:exports.downloadAs'));
   await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalled());

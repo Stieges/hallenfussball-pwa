@@ -12,6 +12,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 // A-11: die Komponente fragt Rechte über useCan -- hier die Turnierleitung (alles erlaubt).
 vi.mock('../../../../auth/hooks/useCan', () => ({ useCan: () => true, useCanState: () => ({ allowed: true, isLoading: false }) }));
 import { render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import userEvent from '@testing-library/user-event';
 import type { Tournament } from '../../../../../types/tournament';
 import { ExportsCategory } from '../index';
@@ -78,7 +79,7 @@ async function exportCsvRows(events: unknown[]): Promise<string[]> {
       tournament={tournament}
       onTournamentUpdate={vi.fn()}
       onMatchesUpdate={vi.fn()}
-    />,
+    />, { wrapper: MemoryRouter },
   );
 
   await user.click(screen.getByText('admin:exports.eventsTitle'));
