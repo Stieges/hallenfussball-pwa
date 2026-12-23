@@ -9,7 +9,8 @@
 
 import { useState, CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
-import { cssVars } from '../../../design-tokens';
+import { cssVars, iconSizeValues } from '../../../design-tokens';
+import { Icons } from '../../../components/ui/Icons';
 import type { AdminHeaderProps } from '../types/admin.types';
 import { ADMIN_LAYOUT } from '../constants/admin.constants';
 import { AwaitingServerCopyLine, SyncStatusIndicator } from '../../collaboration';
@@ -56,7 +57,6 @@ const styles = {
     height: ADMIN_LAYOUT.itemHeight,
     padding: 0,
     justifyContent: 'center',
-    fontSize: '1.25rem',
   } as CSSProperties,
 
   title: {
@@ -87,7 +87,6 @@ const styles = {
     border: 'none',
     borderRadius: cssVars.borderRadius.md,
     color: cssVars.colors.textSecondary,
-    fontSize: '1.25rem',
     cursor: 'pointer',
     transition: 'all 0.15s ease',
   } as CSSProperties,
@@ -175,6 +174,7 @@ export function AdminHeader({
             ...(showBackToHub ? styles.backButtonMobile : {}),
           }}
           onClick={handleBackClick}
+          aria-label={showBackToHub ? t('header.backToHub') : undefined} // nur Symbol: braucht einen Namen (@OB-038)
           onMouseEnter={(e) => {
             e.currentTarget.style.background = cssVars.colors.surfaceHover;
           }}
@@ -182,7 +182,7 @@ export function AdminHeader({
             e.currentTarget.style.background = 'transparent';
           }}
         >
-          <span>←</span>
+          <Icons.ChevronLeft size={iconSizeValues.sm} />
           {!showBackToHub && <span>{t('header.backToTournament')}</span>}
         </button>
       )}
@@ -256,7 +256,7 @@ export function AdminHeader({
             }}
             aria-label={isSearchExpanded ? t('header.closeSearch') : t('header.search')}
           >
-            {isSearchExpanded ? '✕' : '🔍'}
+            {isSearchExpanded ? <Icons.X size={iconSizeValues.sm} /> : <Icons.Search size={iconSizeValues.sm} />}
           </button>
         </div>
       )}

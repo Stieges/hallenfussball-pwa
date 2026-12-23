@@ -16,9 +16,12 @@ import type { AdminSidebarProps, AdminCategoryGroup } from '../types/admin.types
 import {
   ADMIN_CATEGORIES,
   ADMIN_CATEGORY_GROUPS,
+  ADMIN_LAYOUT,
   DANGER_ZONE_ITEMS,
   getCategoriesByGroup,
 } from '../constants/admin.constants';
+import { AdminCategoryIcon } from './AdminCategoryIcon';
+import { Icons } from '../../../components/ui/Icons';
 
 // =============================================================================
 // STYLES
@@ -121,6 +124,7 @@ export function AdminSidebar({
       <button
         key={category.id}
         ref={(el) => { itemRefs.current.set(category.id, el); }}
+        className="admin-nav-item"
         style={itemStyle}
         onClick={() => onNavigate(category.id)}
         onKeyDown={(e) => handleKeyDown(e, category.id)}
@@ -143,7 +147,7 @@ export function AdminSidebar({
         tabIndex={category.isComingSoon ? -1 : isFocusable ? 0 : -1}
         aria-current={isActive ? 'page' : undefined}
       >
-        <span style={styles.categoryIcon}>{category.icon}</span>
+        <span style={styles.categoryIcon}><AdminCategoryIcon id={category.id} size={ADMIN_LAYOUT.iconSize} /></span>
         <span style={styles.categoryLabel}>{category.label}</span>
         {category.isNew && <span style={styles.neuBadge} data-testid={`admin-neu-${category.id}`}>{t('categoryNew')}</span>}
         {category.badge && category.badge > 0 && (
@@ -185,7 +189,7 @@ export function AdminSidebar({
             e.currentTarget.style.background = 'transparent';
           }}
         >
-          <span>←</span>
+          <Icons.ChevronLeft size={ADMIN_LAYOUT.iconSize} />
           <span>{t('sidebar.backToTournament')}</span>
         </button>
 

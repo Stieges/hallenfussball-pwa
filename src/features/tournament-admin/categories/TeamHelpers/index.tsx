@@ -28,6 +28,7 @@ import type { HelperRowModel, JoinRequestRow } from './helperAdminModel';
 import { useHelperAdminActions } from './useHelperAdminActions';
 import { noticeText, noticeTitle } from './noticeStyles';
 import { useJoinRequests } from './useJoinRequests';
+import { AdminCategoryIcon } from '../../components/AdminCategoryIcon';
 
 interface TeamHelpersCategoryProps {
   tournamentId: string;
@@ -62,7 +63,7 @@ export function TeamHelpersCategory({ tournamentId, tournament }: TeamHelpersCat
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [lastField, setLastField] = useState<number | null>(null);
 
-  const header = { icon: '👥', title: t('teamHelpers.title'), description: t('teamHelpers.description') };
+  const header = { icon: <AdminCategoryIcon id="team-helpers" />, title: t('teamHelpers.title'), description: t('teamHelpers.description') };
 
   if (!isAuthenticated || !user) {
     return (

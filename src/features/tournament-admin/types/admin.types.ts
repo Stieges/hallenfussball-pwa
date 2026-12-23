@@ -6,6 +6,8 @@
  * @see docs/concepts/TOURNAMENT-ADMIN-CENTER-KONZEPT-v1.2.md
  */
 
+import type { ComponentType } from 'react';
+
 // =============================================================================
 // NAVIGATION TYPES
 // =============================================================================
@@ -39,6 +41,9 @@ export type AdminCategoryGroup =
   | 'support'
   | 'danger';
 
+/** Gezeichnetes Symbol eines Bereichs (aus `components/ui`). */
+export type AdminCategoryIconShape = ComponentType<{ size?: number | string }>;
+
 /**
  * Category configuration for sidebar and navigation
  */
@@ -47,7 +52,7 @@ export interface AdminCategory {
   label: string;
   shortLabel?: string; // For mobile hub
   description?: string; // Subtitle for mobile hub
-  icon: string; // Emoji or icon name
+  icon: AdminCategoryIconShape; // gezeichnetes Symbol (@OB-038): eine Quelle für Menü und Seitenkopf
   group: AdminCategoryGroup;
   path: string; // URL path segment
   isDanger?: boolean; // Red styling

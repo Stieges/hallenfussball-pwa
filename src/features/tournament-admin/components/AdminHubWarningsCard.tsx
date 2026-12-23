@@ -4,7 +4,8 @@
  */
 import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
-import { cssVars } from '../../../design-tokens';
+import { cssVars, iconSizeValues } from '../../../design-tokens';
+import { Icons } from '../../../components/ui/Icons';
 import type { AdminWarning } from '../types/admin.types';
 import { styles as hubStyles } from './adminMobileHubStyles';
 
@@ -22,7 +23,7 @@ const styles = {
   } as CSSProperties,
 
   warningsIcon: {
-    fontSize: 24,
+    display: 'flex',
     color: cssVars.colors.warning,
   } as CSSProperties,
 
@@ -52,7 +53,7 @@ export function AdminHubWarningsCard({ warnings }: { warnings: AdminWarning[] })
               // Could navigate to a warnings overview
             }}
           >
-            <span style={styles.warningsIcon}>⚠️</span>
+            <span style={styles.warningsIcon} aria-hidden="true"><Icons.AlertTriangle size={iconSizeValues.md} /></span>
             <div style={styles.warningsContent}>
               <div style={styles.warningsTitle}>
                 {t('mobileHub.warnings', { count: warnings.length })}
@@ -62,7 +63,7 @@ export function AdminHubWarningsCard({ warnings }: { warnings: AdminWarning[] })
                 {warnings.length > 1 && ` ${t('mobileHub.andMore', { count: warnings.length - 1 })}`}
               </div>
             </div>
-            <span style={hubStyles.categoryArrow}>→</span>
+            <span style={hubStyles.categoryArrow} aria-hidden="true"><Icons.ChevronRight size={iconSizeValues.sm} /></span>
           </button>
   );
 }

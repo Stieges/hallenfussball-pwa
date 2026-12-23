@@ -4,7 +4,7 @@ import type { ReactElement, ReactNode } from 'react';
  * Symbole des Live-Cockpits (Plan Scheibe 3, Aufgabe 3.1): Daumenleiste, Spalten, Blätter.
  * Eigene Datei wie `IconsTafel.tsx`, weil `Icons.tsx` an der Zeilengrenze steht. Stil wie dort:
  * Linien in `currentColor`, viewBox 0 0 24 24, dekorativ (`aria-hidden`). Die Formen stammen aus den
- * `<symbol>`-Definitionen des freigegebenen Laptop-Mockups.
+ * `<symbol>`-Definitionen des freigegebenen Laptop-Mockups; die Pfeife stammt aus Lucide.
  */
 interface IconProps {
   size?: number | string;
@@ -38,7 +38,8 @@ export const MatchIcons = {
   Undo: icon(<path d="M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3" />),
   Pause: icon(<path d="M8 5v14M16 5v14" />),
   Play: icon(<path d="M7 4.5l12 7.5-12 7.5z" />),
-  Whistle: icon(<><circle cx="8" cy="15" r="5" /><path d="M12 11.5L21 9v4.5l-6 1.5M8 10V6" /></>),
+  /** Pfeife (Lucide „whistle“, ISC): Abpfiff und „Match Cockpit“ der Verwaltung – es gibt nur diese eine (@OB-038). */
+  Whistle: icon(<><path d="M10 6v4" /><path d="M21 6a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1h-5.675A7 7 0 1 1 9 6z" /></>),
   More: icon(<path d="M5 12h.01M12 12h.01M19 12h.01" />, 3.5),
   List: icon(<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />, 2.5),
   Edit: icon(<path d="M4 20l4-1 11-11-3-3L5 16z" />),

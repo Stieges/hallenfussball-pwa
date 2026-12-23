@@ -17,6 +17,9 @@ import {
   ADMIN_CATEGORY_GROUPS,
   DANGER_ZONE_ITEMS,
 } from '../constants/admin.constants';
+import { AdminCategoryIcon } from './AdminCategoryIcon';
+import { Icons } from '../../../components/ui/Icons';
+import { iconSizeValues } from '../../../design-tokens';
 
 // =============================================================================
 // STYLES
@@ -76,7 +79,6 @@ export function AdminMobileHub({
     const labelStyle = {
       ...styles.categoryLabel,
       ...(category.isDanger ? styles.categoryLabelDanger : {}),
-      ...(category.isWarning ? styles.categoryLabelWarning : {}),
     };
 
     return (
@@ -86,7 +88,7 @@ export function AdminMobileHub({
         onClick={() => !category.isComingSoon && onNavigate(category.id)}
         disabled={category.isComingSoon}
       >
-        <span style={styles.categoryIcon}>{category.icon}</span>
+        <span style={styles.categoryIcon}><AdminCategoryIcon id={category.id} /></span>
         <div style={styles.categoryContent}>
           <div style={labelStyle}>
             {category.shortLabel ?? category.label}
@@ -102,7 +104,7 @@ export function AdminMobileHub({
           <span style={styles.badge}>{category.badge}</span>
         )}
         {!category.badge && (
-          <span style={styles.categoryArrow}>→</span>
+          <span style={styles.categoryArrow} aria-hidden="true"><Icons.ChevronRight size={iconSizeValues.sm} /></span>
         )}
       </button>
     );
@@ -128,8 +130,8 @@ export function AdminMobileHub({
     <div style={styles.container}>
       {/* Header */}
       <div style={styles.header}>
-        <button style={styles.backButton} onClick={onBackToTournament}>
-          ←
+        <button style={styles.backButton} onClick={onBackToTournament} aria-label={t('header.backToTournament')}>
+          <Icons.ChevronLeft size={iconSizeValues.md} />
         </button>
         <div style={styles.headerTitle}>{t('mobileHub.title')}</div>
       </div>

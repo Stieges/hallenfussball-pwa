@@ -2,7 +2,7 @@
  * Stile des mobilen Admin-Hubs (aus AdminMobileHub.tsx herausgelöst, H4-8, Verhalten gleich).
  */
 import type { CSSProperties } from 'react';
-import { cssVars } from '../../../design-tokens';
+import { cssVars, iconSizeValues } from '../../../design-tokens';
 import { ADMIN_LAYOUT } from '../constants/admin.constants';
 
 export const styles = {
@@ -28,13 +28,12 @@ export const styles = {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    width: 40,
-    height: 40,
+    width: ADMIN_LAYOUT.itemHeight, // @OB-022: mindestens 44 × 44
+    height: ADMIN_LAYOUT.itemHeight,
     background: 'transparent',
     border: 'none',
     borderRadius: cssVars.borderRadius.md,
     color: cssVars.colors.textPrimary,
-    fontSize: '1.25rem',
     cursor: 'pointer',
   } as CSSProperties,
 
@@ -90,9 +89,11 @@ export const styles = {
   } as CSSProperties,
 
   categoryIcon: {
-    fontSize: 24,
-    width: 32,
-    textAlign: 'center',
+    display: 'flex',
+    justifyContent: 'center',
+    width: iconSizeValues.lg,
+    flexShrink: 0,
+    color: cssVars.colors.textPrimary,
   } as CSSProperties,
 
   categoryContent: {
@@ -111,17 +112,13 @@ export const styles = {
     color: cssVars.colors.error,
   } as CSSProperties,
 
-  categoryLabelWarning: {
-    color: cssVars.colors.warning,
-  } as CSSProperties,
-
   categoryDescription: {
     fontSize: cssVars.fontSizes.labelSm,
     color: cssVars.colors.textSecondary,
   } as CSSProperties,
 
   categoryArrow: {
-    fontSize: '1.25rem',
+    display: 'flex',
     color: cssVars.colors.textMuted,
   } as CSSProperties,
 
@@ -151,7 +148,7 @@ export const styles = {
 
   dangerZoneSection: {
     background: cssVars.colors.dangerSubtle,
-    margin: `${cssVars.spacing.md} -${cssVars.spacing.md}`,
+    margin: `${cssVars.spacing.md} calc(-1 * ${cssVars.spacing.md})`, // `-var(…)` wäre ungültig (@OB-038)
     padding: cssVars.spacing.md,
     marginTop: cssVars.spacing.lg,
   } as CSSProperties,

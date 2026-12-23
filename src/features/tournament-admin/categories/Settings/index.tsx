@@ -22,6 +22,7 @@ import { useCopyTournament } from '../../../../hooks/useCopyTournament';
 import { Input } from '../../../../components/ui/Input';
 import { proposeCopyTitle, proposeProbeDate } from '../../../../core/models/tournamentCopy';
 import type { Tournament } from '../../../../types/tournament';
+import { AdminCategoryIcon } from '../../components/AdminCategoryIcon';
 
 // =============================================================================
 // PROPS
@@ -156,7 +157,7 @@ export function SettingsCategory({
 
   return (
     <CategoryPage
-      icon="⚙️"
+      icon={<AdminCategoryIcon id="settings" />}
       title={t('settingsSection.title')}
       description={t('settingsSection.description')}
     >

@@ -1497,6 +1497,14 @@ textarea[aria-invalid="true"]:focus-visible {
   }
 }
 
+/* Kontrastmodus des Betriebssystems: dort wird auch ein durchsichtiger Rand in Systemfarbe gezeichnet. Der Randstrich der
+   Verwaltungs-Seitenleiste bliebe an jedem Punkt stehen und der gewählte wäre nicht erkennbar (@OB-038). */
+@media (forced-colors: active) {
+  .admin-nav-item:not([aria-current]) {
+    border-left-color: Canvas !important;
+  }
+}
+
 /* ============================================
    LAYOUT: Safe Area Utilities
    ============================================ */

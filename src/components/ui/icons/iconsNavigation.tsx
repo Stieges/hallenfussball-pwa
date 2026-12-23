@@ -58,12 +58,13 @@ export const iconsNavigation = {
     </svg>
   ),
 
+  /** Zwei Personen (Lucide „users“, ISC): „Team & Helfer“ (@OB-038). */
   Users: ({ size = 20, color = 'currentColor' }: IconProps) => (
-    <svg width={size} height={size} viewBox="0 0 20 20" fill="none">
-      <circle cx="7" cy="6" r="3" stroke={color} strokeWidth="2" />
-      <path d="M1 17c0-3 2.5-5 6-5s6 2 6 5" stroke={color} strokeWidth="2" strokeLinecap="round" />
-      <circle cx="14" cy="6" r="2" stroke={color} strokeWidth="2" />
-      <path d="M16 11c2 0 3 1.5 3 3" stroke={color} strokeWidth="2" strokeLinecap="round" />
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+      <path d="M16 3.128a4 4 0 0 1 0 7.744" />
+      <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+      <circle cx="9" cy="7" r="4" />
     </svg>
   ),
 

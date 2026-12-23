@@ -63,7 +63,13 @@ export const styles = {
     padding: `${cssVars.spacing.sm} ${cssVars.spacing.md}`,
     marginBottom: '2px',
     background: 'transparent',
-    border: 'none',
+    // Randstrich bei JEDEM Punkt (sonst durchsichtig): wird er nur beim gewählten gesetzt, fällt die Taste beim Abwählen
+    // auf den grauen Standardrand des Browsers zurück und das Wort rückt 2 weiter (@OB-038). Deshalb auch kein `border`.
+    borderTop: 'none',
+    borderRight: 'none',
+    borderBottom: 'none',
+    borderLeft: '3px solid transparent',
+    marginLeft: '-3px',
     borderRadius: cssVars.borderRadius.md,
     color: cssVars.colors.textPrimary,
     fontSize: cssVars.fontSizes.bodyMd,
@@ -78,7 +84,6 @@ export const styles = {
     background: cssVars.colors.primarySubtle,
     color: cssVars.colors.primary,
     borderLeft: `3px solid ${cssVars.colors.primary}`,
-    marginLeft: '-3px',
   } as CSSProperties,
 
   // Schrift in Textfarbe: Error auf der roten Tönung erreicht 4,5 : 1 nicht (visual:metrics kontrast.text);
@@ -93,9 +98,10 @@ export const styles = {
   } as CSSProperties,
 
   categoryIcon: {
-    fontSize: ADMIN_LAYOUT.iconSize,
+    display: 'flex',
+    justifyContent: 'center',
     width: ADMIN_LAYOUT.iconSize,
-    textAlign: 'center',
+    flexShrink: 0, // alle Symbole gleich breit, die Wörter beginnen auf einer Linie
   } as CSSProperties,
 
   categoryLabel: {
@@ -132,7 +138,8 @@ export const styles = {
 
   dangerZone: {
     background: cssVars.colors.dangerSubtle,
-    margin: `0 -${cssVars.spacing.md}`,
+    // `-var(…)` ist kein gültiges CSS: die Zeile fiel weg und die Wörter standen 16 weiter rechts als darüber (@OB-038)
+    margin: `0 calc(-1 * ${cssVars.spacing.md})`,
     padding: cssVars.spacing.md,
     marginTop: cssVars.spacing.sm,
   } as CSSProperties,

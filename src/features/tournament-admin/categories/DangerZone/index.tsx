@@ -22,6 +22,7 @@ import { TournamentClosedHint } from '../../../../components/ui/molecules/Tourna
 import type { Tournament } from '../../../../types/tournament';
 import { useResultsReset } from '../../hooks/useResultsReset';
 import type { DangerAction, DangerActionConfig } from '../../types/admin.types';
+import { AdminCategoryIcon } from '../../components/AdminCategoryIcon';
 
 // =============================================================================
 // PROPS
@@ -319,7 +320,7 @@ export function DangerZoneCategory({
 
   return (
     <CategoryPage
-      icon="⚠️"
+      icon={<AdminCategoryIcon id="danger-zone" />}
       title={t('dangerZone.title')}
       description={t('dangerZone.description')}
     >

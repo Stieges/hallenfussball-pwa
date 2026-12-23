@@ -9,6 +9,7 @@
 import { CategoryPage } from '../shared';
 import { SponsorManagement } from '../../../tournament-management/SponsorManagement';
 import type { Tournament } from '../../../../types/tournament';
+import { AdminCategoryIcon } from '../../components/AdminCategoryIcon';
 
 // =============================================================================
 // PROPS
@@ -34,7 +35,7 @@ export function SponsorsCategory({
 
   return (
     <CategoryPage
-      icon="🎯"
+      icon={<AdminCategoryIcon id="sponsors" />}
       title="Sponsoren"
       description="Sponsoren verwalten und deren Anzeige konfigurieren"
     >
