@@ -174,7 +174,7 @@ export interface LiveCockpitProps extends LiveCockpitLeisteProps {
   // Event Handlers - Required (match MatchCockpit signature with matchId)
   onStart(matchId: string): void;
   /** @SL-290: Prüfung vor dem Anpfiff; ruft `anpfeifen` sofort oder erst nach der Rückfrage (oder nie). Ohne Angabe: kein Halt. */
-  vorAnpfiff?: (matchId: string, anpfeifen: () => void) => void;
+  vorAnpfiff?: (matchId: string, anpfeifen: () => void, pfeife: (eventId: string | null) => void) => void;
   onPause(matchId: string): void;
   onResume(matchId: string): void;
   /** Liefert (optional, als `Promise<string | null>`) die ID des gesendeten Endes, damit Ton und Vibration genau einmal je Ende kommen (B-08c). */

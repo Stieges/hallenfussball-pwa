@@ -84,6 +84,8 @@ export interface DialogSurfaceProps {
   labelledBy?: string;
   /** Ersatz-Bezeichnung, wenn kein Titel existiert. */
   ariaLabel?: string;
+  /** id des Textes für aria-describedby. */
+  describedBy?: string;
   /** Start-Ziel des Fokus (@OB-014: bei gefährlichen Rückfragen zuerst „Abbrechen“). */
   initialFocusRef?: RefObject<HTMLElement | null>;
   /** Zurück-Taste schließt (Standard: wie dismissible). false für Seiten, auf denen Zurück navigiert. */
@@ -117,6 +119,7 @@ export const DialogSurface = ({
   accent,
   labelledBy,
   ariaLabel,
+  describedBy,
   initialFocusRef,
   suppressEnter,
   closeOnBack,
@@ -177,6 +180,7 @@ export const DialogSurface = ({
         aria-modal="true"
         aria-labelledby={labelledBy ?? (ariaLabel ? undefined : generatedId)}
         aria-label={ariaLabel}
+        aria-describedby={describedBy}
       >
         {hasSlots ? (
           <>

@@ -137,7 +137,7 @@ export function useCockpitCommands({ props, settings, tonAn, vibrationAn, sound,
     // @SL-290: die eine Stelle, durch die jeder Anpfiff geht; die Meldung kommt erst, wenn wirklich angepfiffen wird
     onStart: (id) => {
       const anpfeifen = (): void => { onStart(id); showSuccess(t('meldung.angepfiffen')); };
-      if (props.vorAnpfiff) { props.vorAnpfiff(id, anpfeifen); } else { anpfeifen(); }
+      if (props.vorAnpfiff) { props.vorAnpfiff(id, anpfeifen, cockpitClock.abgepfiffenVonHand); } else { anpfeifen(); }
     },
     onPause: (id) => { onPause(id); showInfo(t('meldung.pausiert')); },
     onResume: (id) => { onResume(id); showSuccess(t('meldung.fortgesetzt')); },

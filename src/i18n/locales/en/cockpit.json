@@ -472,7 +472,9 @@
     "abpfeifen": "End match {{spiel}}",
     "trotzdem": "Kick off anyway",
     "abbrechen": "Cancel",
-    "imCockpit": "Match {{spiel}} can't be ended yet. It is now open in the cockpit."
+    "imCockpit": "Match {{spiel}} can't be ended yet. It is now open in the cockpit.",
+    "imCockpitHalbzeit": "Match {{spiel}} is at half-time and can't be ended yet. It is now open in the cockpit.",
+    "beendet": "Match {{spiel}} ended, {{stand}}"
   },
   "haengend": {
     "text": "Match {{nummer}} is still open – finish or check",

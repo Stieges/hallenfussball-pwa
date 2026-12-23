@@ -8,14 +8,16 @@ import { applyEvent } from '../applyEvent';
 import type { Actor, MatchContext } from '../types';
 import type { MatchEngineView } from './MatchEngine';
 import { buildEvents } from './matchCommandsSkip';
+import { timingClock } from './matchCommandStamp';
+import type { CommandTiming } from './matchCommandTypes';
 
 export type AbpfiffWirkung = 'schonBeendet' | 'beendet' | 'offen';
 
-export function abpfiffWirkung(view: MatchEngineView, serverNow: number, ctx: MatchContext, actor: Actor): AbpfiffWirkung {
+export function abpfiffWirkung(view: MatchEngineView, serverNow: number, ctx: MatchContext, actor: Actor, timing?: CommandTiming): AbpfiffWirkung {
   const { state } = view.result;
   if (state.status === 'finished' || state.status === 'skipped') { return 'schonBeendet'; }
   if (state.status !== 'running' && state.status !== 'paused') { return 'offen'; }
-  const built = buildEvents(view, serverNow, ctx, actor, [{ type: 'MATCH_END', teamId: null, payload: {} }]);
+  const built = buildEvents(view, serverNow, ctx, actor, [{ type: 'MATCH_END', teamId: null, payload: {}, clock: timingClock(timing) }]);
   const [event] = built.ok ? built.events : [];
   if (!event) { return 'beendet'; }
   const danach = applyEvent(state, event, ctx);

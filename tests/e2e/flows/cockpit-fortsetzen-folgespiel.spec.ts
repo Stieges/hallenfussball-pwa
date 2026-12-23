@@ -57,6 +57,7 @@ async function endetVonSelbst(page: Page, offenesSpiel?: number): Promise<void> 
   await page.getByTestId('match-start-button').click({ timeout: 15000 });
   if (offenesSpiel !== undefined) {
     await expect(page.getByTestId('anpfiff-rueckfrage')).toContainText(`Spiel ${String(offenesSpiel)} läuft noch`);
+    await page.clock.runFor(1100); // die eben geöffnete Frage nimmt noch keine Taste an (@SL-289)
     await page.getByTestId('anpfiff-rueckfrage-trotzdem').click();
   }
   await expect(page.getByTestId('match-pause-button')).toBeVisible();

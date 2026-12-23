@@ -11,7 +11,7 @@
  * oder ein Noop bleibt still. Szenarien: @SL-005, @SL-008, @SL-009, @SL-070, @FU-070.
  */
 import { useEffect, useRef } from 'react';
-import { autoEndEventId } from '../../../core/match/client';
+import { endeAnDerGrenze } from '../../../core/match/client';
 import type { EngineClockCommands } from '../../../hooks/useEngineClockCommands';
 import type { PhaseView } from '../../../core/match/client/phaseView';
 
@@ -72,10 +72,7 @@ export function useAutoSectionEnd({ matchId, view, enabled, serverNow, commands,
     const senden = async (): Promise<void> => {
       if (ausgeloest.current.has(schluessel)) { return; }
       ausgeloest.current.add(schluessel);
-      const timing = {
-        clockMs: limitClockMs, at: limitAt, section,
-        id: autoEndEventId({ matchId, kind, section, limitClockMs, reopenCount }),
-      };
+      const timing = endeAnDerGrenze({ matchId, kind, section, limitClockMs, reopenCount }, limitAt);
       const { commands } = latest.current;
       const eventId = kind === 'MATCH_END' ? await commands.finish(timing, { silent: true }) : await commands.endSection(timing, { silent: true });
       latest.current.onEnded({ eventId, kind: kind === 'MATCH_END' ? 'match' : 'section' });

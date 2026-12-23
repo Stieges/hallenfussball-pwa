@@ -12,7 +12,7 @@ import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DEFAULT_MATCH_COCKPIT_SETTINGS, type Tournament } from '../types/tournament';
 import type { LiveMatch } from '../core/models/LiveMatch';
-import { MatchCommandRejectedError, type CommandResult, type MatchCommands, type TiebreakChoice } from '../core/match/client';
+import { endeAnDerGrenze, MatchCommandRejectedError, phaseViewOf, QUITTUNG_MS, type CommandResult, type MatchCommands, type TiebreakChoice } from '../core/match/client';
 import type { MatchContext } from '../core/match';
 import { sharedMatchCommands } from '../features/match-engine/sharedMatchCommands';
 import type { MatchEngineContextValue } from '../features/match-engine/matchEngineContextInstance';
@@ -178,25 +178,35 @@ export function useEngineCommandWiring(
   // @SL-290 „Spiel 9 abpfeifen“ vor dem Anpfiff: derselbe Befehl wie beim Abpfiff, aber nur, wenn er das Spiel auch beendet.
   const handleAbpfiffVorAnpfiff = useCallback(
     async (matchId: string): Promise<AbpfiffErgebnis> => {
+      const misslungen: AbpfiffErgebnis = { art: 'misslungen' };
       const ctx = ctxByExternalId.get(matchId);
-      if (!matchEngineContext || !commands || !ctx) {
+      if (!matchEngineContext || !commands || !ctx || (!isEngineMatch(matchId) && !isEngineDestinedMatchId(matchId))) {
         await reject();
-        return 'misslungen';
+        return misslungen;
       }
-      // Von einem anderen Gerät angepfiffen: erst die lokale Kopie holen
-      if (!isEngineMatch(matchId) && !(isEngineDestinedMatchId(matchId) && (await run(() => ensureEngineMatchReady(matchId))))) {
-        await reject();
-        return 'misslungen';
+      // Von einem anderen Gerät angepfiffen: erst die lokale Kopie holen. Eine Meldung je Fehlschlag (Fehler ODER kein Engine-Spiel).
+      if (!isEngineMatch(matchId)) {
+        const bereit = await run(async () => ((await ensureEngineMatchReady(matchId)) ? 'ja' : 'nein'));
+        if (bereit === 'nein') { await reject(); }
+        if (bereit !== 'ja') { return misslungen; }
       }
       const view = matchEngineContext.engine.view(matchId);
       if (!view) {
         await reject();
-        return 'misslungen';
+        return misslungen;
       }
-      const wirkung = abpfiffWirkung(view, matchEngineContext.engine.serverNow(), ctx, actor);
-      if (wirkung === 'schonBeendet') { return 'beendet'; }
-      if (wirkung === 'offen') { return 'imCockpit'; }
-      return (await run(() => commands.finish(matchId, ctx, actor))) === null ? 'misslungen' : 'beendet';
+      // Spielzeit schon abgelaufen: Ende an der Grenze wie beim Ende von selbst, nicht „jetzt“
+      const serverNow = matchEngineContext.engine.serverNow();
+      const lage = phaseViewOf(view.result.state, ctx, serverNow);
+      const timing = lage.limitAt !== null && serverNow >= lage.limitAt
+        ? endeAnDerGrenze({ matchId, kind: 'MATCH_END', section: lage.section, limitClockMs: lage.limitClockMs, reopenCount: lage.reopenCount }, lage.limitAt)
+        : undefined;
+      const wirkung = abpfiffWirkung(view, serverNow, ctx, actor, timing);
+      if (wirkung === 'schonBeendet') { return { art: 'beendet', pfiffId: null, rueckwirkend: false }; }
+      if (wirkung === 'offen') { return { art: 'imCockpit', halbzeit: lage.status === 'section_break' }; }
+      const eventId = await run(() => commands.finish(matchId, ctx, actor, timing));
+      if (eventId === null) { return misslungen; }
+      return { art: 'beendet', pfiffId: timing ? null : eventId, rueckwirkend: timing !== undefined && serverNow - timing.at >= QUITTUNG_MS };
     },
     [ctxByExternalId, matchEngineContext, commands, isEngineMatch, isEngineDestinedMatchId, ensureEngineMatchReady, actor, run, reject],
   );

@@ -472,7 +472,9 @@
     "abpfeifen": "Spiel {{spiel}} abpfeifen",
     "trotzdem": "Trotzdem anpfeifen",
     "abbrechen": "Abbrechen",
-    "imCockpit": "Spiel {{spiel}} lässt sich noch nicht abpfeifen. Es ist jetzt im Cockpit offen."
+    "imCockpit": "Spiel {{spiel}} lässt sich noch nicht abpfeifen. Es ist jetzt im Cockpit offen.",
+    "imCockpitHalbzeit": "Spiel {{spiel}} ist in der Halbzeit und lässt sich noch nicht abpfeifen. Es ist jetzt im Cockpit offen.",
+    "beendet": "Spiel {{spiel}} beendet, {{stand}}"
   },
   "haengend": {
     "text": "Spiel {{nummer}} ist noch offen – beenden oder prüfen",
