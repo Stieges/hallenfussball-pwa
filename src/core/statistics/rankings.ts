@@ -7,7 +7,6 @@ import type { Tournament } from '../../types/tournament';
 import { calculateFairPlay, type EngineEventsById, type FairPlayEntry } from '../../utils/calculations';
 import { compareNames } from '../standings/nameOrder';
 import { countedMatches } from './figures';
-import { countsForStandings } from '../standings/countsForStandings';
 
 /** Sortiert nach Wert (Richtung über `compare`), dann Teamname, und vergibt geteilte Ränge. */
 function ranked<T extends { teamName: string }>(rows: readonly T[], compare: (a: T, b: T) => number): Array<T & { rank: number }> {
@@ -53,11 +52,11 @@ export function fairPlayRanking(
 }
 
 /**
- * Die Fair-Play-Tabelle ist erst gefüllt, wenn ein Spiel gewertet ist oder es eine Karte oder Zeitstrafe gab (@DR-067):
- * vorher stünden nur alle Teams mit 0 Punkten da.
+ * Die Fair-Play-Tabelle ist erst gefüllt, wenn ein Spiel gespielt und beendet ist oder es eine Karte oder Zeitstrafe gab
+ * (@DR-067): vorher stünden nur alle Teams mit 0 Punkten da. Ein Nichtantritt allein zählt nicht (`countedMatches`).
  */
 export function fairPlayHasContent(t: Tournament, events?: EngineEventsById): boolean {
-  return t.matches.some(m => countsForStandings(m) && m.scoreA !== undefined && m.scoreB !== undefined)
+  return countedMatches(t).length > 0
     || calculateFairPlay(t, events).some(f => f.yellowCards + f.yellowRedCards + f.redCards + f.timePenalties > 0);
 }
 

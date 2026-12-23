@@ -123,6 +123,8 @@ describe('@DR-067 Fair-Play-Tabelle erst mit einem gewerteten Spiel oder einer K
     ['ohne Spiele', []],
     ['nur mit anstehenden Spielen', [anstehend]],
     ['mit laufendem Spiel ohne Karte', [laufend([])]],
+    ['nur mit einem Nichtantritt', [nikoMatch(1, NIKO.nord, NIKO.sued, 2, 0, { decidedBy: 'forfeit', forfeitAbsent: 'B' })]],
+    ['nur mit einem nicht ausgetragenen Spiel mit Stand', [nikoMatch(1, NIKO.nord, NIKO.sued, 2, 0, { matchStatus: 'skipped' })]],
   ] as Array<[string, Match[]]>)('@DR-067 %s: nur Fair-Play gewählt, kein PDF', async (_fall, matches) => {
     expect(await build(matches)).toBeNull();
   });
@@ -136,8 +138,11 @@ describe('@DR-067 Fair-Play-Tabelle erst mit einem gewerteten Spiel oder einer K
 
   it.each([
     ['ein gewertetes Spiel ohne Karte', [nikoMatch(1, NIKO.nord, NIKO.sued, 1, 0)]],
-    ['ein am grünen Tisch gewertetes Spiel (Nichtantritt)', [nikoMatch(1, NIKO.nord, NIKO.sued, 2, 0, { decidedBy: 'forfeit', forfeitAbsent: 'B' })]],
     ['eine Gelbe Karte im laufenden Spiel', [laufend([nikoEvent('YELLOW_CARD', { teamId: NIKO.nord, playerNumber: 2 })])]],
+    ['ein Nichtantritt und eine Gelbe Karte in einem anderen Spiel', [
+      nikoMatch(1, NIKO.nord, NIKO.sued, 2, 0, { decidedBy: 'forfeit', forfeitAbsent: 'B' }),
+      nikoMatch(2, NIKO.berg, NIKO.tal, 0, 0, { matchStatus: 'running', events: [nikoEvent('YELLOW_CARD', { teamId: NIKO.berg, playerNumber: 2 })] }),
+    ]],
     ['eine Zeitstrafe im laufenden Spiel', [laufend([nikoEvent('TIME_PENALTY', { teamId: NIKO.sued, playerNumber: 3 })])]],
   ] as Array<[string, Match[]]>)('@DR-067 %s: gefüllt, mit allen Teams (@ET-054)', async (_fall, matches) => {
     const { pages } = await statisticsPdf(nikolausturnier({ matches }), 'de', { chapters: ['fairPlay'] });

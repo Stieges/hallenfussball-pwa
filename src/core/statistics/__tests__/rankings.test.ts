@@ -29,6 +29,17 @@ describe('@DR-072 gleiche Werte teilen sich den Rang', () => {
 describe('@DR-067 Fair-Play-Tabelle gefüllt', () => {
   const laufend = nikoMatch(1, NIKO.nord, NIKO.sued, 0, 0, { matchStatus: 'running' });
 
+  it.each([
+    ['ein Nichtantritt', { decidedBy: 'forfeit' as const, forfeitAbsent: 'B' as const }],
+    ['ein nicht ausgetragenes Spiel mit Stand', { matchStatus: 'skipped' as const }],
+  ])('@DR-067 %s allein füllt die Tabelle nicht', (_fall, extra) => {
+    expect(fairPlayHasContent(nikolausturnier({ matches: [nikoMatch(1, NIKO.nord, NIKO.sued, 2, 0, extra)] }))).toBe(false);
+  });
+
+  it('@DR-067 ein gespieltes, beendetes Spiel ohne Karte füllt die Tabelle', () => {
+    expect(fairPlayHasContent(nikolausturnier({ matches: [nikoMatch(1, NIKO.nord, NIKO.sued, 2, 0)] }))).toBe(true);
+  });
+
   it('@DR-067 eine Karte aus den Live-Ereignissen der laufenden Partie füllt die Tabelle', () => {
     const t = nikolausturnier({ matches: [laufend] });
     expect(fairPlayHasContent(t)).toBe(false);

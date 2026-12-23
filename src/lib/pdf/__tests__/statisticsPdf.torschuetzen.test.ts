@@ -61,7 +61,7 @@ describe('@ET-034 welche Tore zählen (PDF wie App)', () => {
 describe('@ET-035 Wertung', () => {
   it('Tore einer Wertung erscheinen nicht, auch keine Zeile „ohne Nummer“: die Liste samt Überschrift fehlt', async () => {
     const wertung = spiel([{ team: ID.mitte, nr: 8 }, { team: ID.mitte }], { scoreA: 0, scoreB: 2, decidedBy: 'forfeit', forfeitAbsent: 'A' });
-    const { pages } = await statisticsPdf(hallencupTournament({ title: 'Hallencup Nord', teams: TEAMS, matches: [wertung] }), 'de', { chapters: ['scorers', 'fairPlay'] });
+    const { pages } = await statisticsPdf(hallencupTournament({ title: 'Hallencup Nord', teams: TEAMS, matches: [wertung, spiel([])] }), 'de', { chapters: ['scorers', 'fairPlay'] });
     expect(headings(pages)).toEqual(['Fair-Play-Tabelle']);
     expect(pages.flatMap(cellTexts).flat().join(' ')).not.toContain('ohne Nummer');
   });
