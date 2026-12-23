@@ -87,6 +87,34 @@ test('@OB-038 1440 × 900: nach dem Wechseln bleibt an keinem abgewählten Punkt
   }
 });
 
+test('@OB-038 1440 × 900 im Kontrastmodus: nur der gewählte Punkt hat einen sichtbaren Strich, die Wörter bleiben stehen', async ({ page, seedIndexedDB }) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await oeffne(page, seedIndexedDB, '/dashboard');
+  const leiste = page.getByTestId('admin-seitenleiste');
+  await expect(leiste).toBeVisible({ timeout: 15000 });
+  const stand = () => leiste.locator('button:has([data-testid^="admin-symbol-"])').evaluateAll((tasten) => {
+    const probe = document.createElement('span');
+    probe.style.color = 'Canvas';
+    document.body.appendChild(probe);
+    const hintergrund = getComputedStyle(probe).color;
+    probe.remove();
+    return tasten.map((t) => ({
+      id: t.querySelector('[data-testid^="admin-symbol-"]')?.getAttribute('data-testid'),
+      strich: getComputedStyle(t).borderLeftColor !== hintergrund,
+      wort: Math.round(t.querySelectorAll(':scope > span')[1].getBoundingClientRect().x),
+    }));
+  });
+  const wortAnfaenge = new Set<number>();
+  for (const id of ['dashboard', 'exports', 'danger-zone', 'dashboard']) {
+    await leiste.getByTestId(`admin-symbol-${id}`).locator('xpath=ancestor::button').click();
+    await expect(page.getByRole('heading', { level: 1 }).getByTestId(`admin-symbol-${id}`)).toBeVisible();
+    await expect.poll(async () => (await stand()).filter((t) => t.strich).map((t) => t.id), { message: id }).toEqual([`admin-symbol-${id}`]);
+    for (const t of await stand()) {wortAnfaenge.add(t.wort);}
+  }
+  expect([...wortAnfaenge]).toHaveLength(1);
+});
+
 test('@OB-038 Handy 390 × 844: die Liste hat je Bereich ein gezeichnetes Symbol, Gefahrenbereich das Warndreieck in Gefahr-Farbe', async ({ page, seedIndexedDB }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await oeffne(page, seedIndexedDB, '');
@@ -98,6 +126,9 @@ test('@OB-038 Handy 390 × 844: die Liste hat je Bereich ein gezeichnetes Symbol
     await expect(symbol.locator('svg')).toBeVisible();
     const taste = symbol.locator('xpath=ancestor::button');
     expect(await taste.innerText(), id).not.toMatch(EMOJI);
+    // am Zeilenende der gezeichnete Winkel nach rechts, kein Pfeilzeichen
+    await expect(taste.locator('svg path[d="m9 18 6-6-6-6"]'), id).toHaveCount(1);
+    expect(await taste.innerText(), id).not.toContain('→');
     wortAnfaenge.add(Math.round((await taste.locator(':scope > div').boundingBox())?.x ?? -1));
   }
   expect([...wortAnfaenge]).toHaveLength(1);

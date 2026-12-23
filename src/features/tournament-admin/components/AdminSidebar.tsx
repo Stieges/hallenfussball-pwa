@@ -124,6 +124,7 @@ export function AdminSidebar({
       <button
         key={category.id}
         ref={(el) => { itemRefs.current.set(category.id, el); }}
+        className="admin-nav-item"
         style={itemStyle}
         onClick={() => onNavigate(category.id)}
         onKeyDown={(e) => handleKeyDown(e, category.id)}
