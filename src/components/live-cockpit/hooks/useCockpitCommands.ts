@@ -134,7 +134,11 @@ export function useCockpitCommands({ props, settings, tonAn, vibrationAn, sound,
     match, abschnittspause: cockpitClock.abschnittspause,
     // Der Tipp auf Anpfiff/Pause/Weiter gibt den Ton frei (Browser-Geste); ein schwebender Hinweis entfällt.
     sound: { aktiviere: () => { if (tonAn && !sound.isActivated) { void sound.activate(); } } },
-    onStart: (id) => { onStart(id); showSuccess(t('meldung.angepfiffen')); },
+    // @SL-290: die eine Stelle, durch die jeder Anpfiff geht; die Meldung kommt erst, wenn wirklich angepfiffen wird
+    onStart: (id) => {
+      const anpfeifen = (): void => { onStart(id); showSuccess(t('meldung.angepfiffen')); };
+      if (props.vorAnpfiff) { props.vorAnpfiff(id, anpfeifen); } else { anpfeifen(); }
+    },
     onPause: (id) => { onPause(id); showInfo(t('meldung.pausiert')); },
     onResume: (id) => { onResume(id); showSuccess(t('meldung.fortgesetzt')); },
     onStartSection: cockpitClock.wiederanpfiff,

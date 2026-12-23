@@ -466,6 +466,14 @@
   "leer": {
     "keinSpielGewaehlt": "No match selected"
   },
+  "anpfiffRueckfrage": {
+    "frage": "Match {{spiel}} is still running on {{feld}}",
+    "stand": "Score: {{heim}} {{stand}} {{gast}}",
+    "abpfeifen": "End match {{spiel}}",
+    "trotzdem": "Kick off anyway",
+    "abbrechen": "Cancel",
+    "imCockpit": "Match {{spiel}} can't be ended yet. It is now open in the cockpit."
+  },
   "haengend": {
     "text": "Match {{nummer}} is still open – finish or check",
     "pruefen": "Check",

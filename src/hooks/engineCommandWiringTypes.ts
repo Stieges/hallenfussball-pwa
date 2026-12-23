@@ -23,9 +23,14 @@ export interface GoalHandlerOptions {
   section?: number;
 }
 
+/** `imCockpit`: das Spiel wäre danach noch offen (Entscheidung, Halbzeit), es wird nichts gesendet. */
+export type AbpfiffErgebnis = 'beendet' | 'imCockpit' | 'misslungen';
+
 export interface EngineCommandHandlers {
   /** `leibchen`: Wahl der Anpfiff-Ansicht (@SL-137, @SL-149); ohne Angabe gilt, was Tom auf der Karte getippt hat, und sonst keine Leibchen (@SL-210). */
   handleStart: (matchId: string) => Promise<boolean>;
+  /** @SL-290: Abpfiff aus der Rückfrage vor dem Anpfiff. */
+  handleAbpfiffVorAnpfiff: (matchId: string) => Promise<AbpfiffErgebnis>;
   handlePause: (matchId: string) => Promise<string | null>;
   handleResume: (matchId: string) => Promise<string | null>;
   handleFinish: (matchId: string) => Promise<string | null>;

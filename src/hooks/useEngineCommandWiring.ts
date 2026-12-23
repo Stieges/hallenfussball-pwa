@@ -21,9 +21,10 @@ import { captureFeatureError } from '../lib/sentry';
 import { useActorRole } from './useActorRole';
 import { serverRulesFor } from './engineServerRules';
 import { buildValidMatches } from './useEngineMatches';
-import { mapCardTypeToEngine, type EngineCommandHandlers, type GoalHandlerOptions } from './engineCommandWiringTypes';
+import { mapCardTypeToEngine, type AbpfiffErgebnis, type EngineCommandHandlers, type GoalHandlerOptions } from './engineCommandWiringTypes';
 import { rejectionMessageKey } from './engineCommandWiringHelpers';
 import { kitBeimAnpfiff } from '../core/models/kitAnpfiff';
+import { abpfiffWirkung } from '../core/match/client/abpfiffProbe';
 
 export type { EngineCommandHandlers } from './engineCommandWiringTypes';
 
@@ -174,6 +175,32 @@ export function useEngineCommandWiring(
     [runSimpleCommand, actor],
   );
 
+  // @SL-290 „Spiel 9 abpfeifen“ vor dem Anpfiff: derselbe Befehl wie beim Abpfiff, aber nur, wenn er das Spiel auch beendet.
+  const handleAbpfiffVorAnpfiff = useCallback(
+    async (matchId: string): Promise<AbpfiffErgebnis> => {
+      const ctx = ctxByExternalId.get(matchId);
+      if (!matchEngineContext || !commands || !ctx) {
+        await reject();
+        return 'misslungen';
+      }
+      // Von einem anderen Gerät angepfiffen: erst die lokale Kopie holen
+      if (!isEngineMatch(matchId) && !(isEngineDestinedMatchId(matchId) && (await run(() => ensureEngineMatchReady(matchId))))) {
+        await reject();
+        return 'misslungen';
+      }
+      const view = matchEngineContext.engine.view(matchId);
+      if (!view) {
+        await reject();
+        return 'misslungen';
+      }
+      const wirkung = abpfiffWirkung(view, matchEngineContext.engine.serverNow(), ctx, actor);
+      if (wirkung === 'schonBeendet') { return 'beendet'; }
+      if (wirkung === 'offen') { return 'imCockpit'; }
+      return (await run(() => commands.finish(matchId, ctx, actor))) === null ? 'misslungen' : 'beendet';
+    },
+    [ctxByExternalId, matchEngineContext, commands, isEngineMatch, isEngineDestinedMatchId, ensureEngineMatchReady, actor, run, reject],
+  );
+
   const handleGoal = useCallback(
     async (matchId: string, teamId: string, delta: 1 | -1, options?: GoalHandlerOptions): Promise<string | null> => {
       // PC14: nur +1 -- Minus/Rueckgaengig ist RETRACT (C3b, `useEngineEventEditing`).
@@ -241,6 +268,7 @@ export function useEngineCommandWiring(
     handlePause,
     handleResume,
     handleFinish,
+    handleAbpfiffVorAnpfiff,
     handleGoal,
     handleCard,
     handleTimePenalty,
