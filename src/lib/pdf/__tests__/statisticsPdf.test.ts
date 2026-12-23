@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { printPage } from '../../../design-tokens/print';
 import { printStatistics } from '../../../design-tokens/print-statistics';
 import { readMetadata, type LayoutPage } from './pdfjsLayout';
-import { goal, statisticsTournament, STAT_IDS, STAT_TEAMS, yellow, yellowRed, red, timePenalty } from './statisticsFixture';
+import { gewertetesSpiel, goal, statisticsTournament, STAT_IDS, STAT_TEAMS, yellow, yellowRed, red, timePenalty } from './statisticsFixture';
 import { cellTexts, columnRows, lineRows, statisticsPdf } from './statisticsSupport';
 import { hallencupTournament } from './pdfFixture';
 import { translatorFor } from './pdfText';
@@ -111,7 +111,7 @@ describe('Kopf, Schriftgrößen und Zeilenhöhe (@DR-069, @DR-071: Zeile 8 mm, K
 describe('@ET-054 viele Teams: Tabelle über mehrere Seiten', () => {
   it('der Kopf wiederholt sich, jede Zeile steht genau einmal', async () => {
     const teams = Array.from({ length: 60 }, (_, i) => ({ id: `t-${i}`, name: `Team ${String(i + 1).padStart(2, '0')}`, group: 'A' }));
-    const { pages } = await statisticsPdf(hallencupTournament({ title: 'Hallencup Nord', teams, matches: [] }));
+    const { pages } = await statisticsPdf(hallencupTournament({ title: 'Hallencup Nord', teams, matches: gewertetesSpiel(teams) }));
     expect(pages.length).toBeGreaterThan(1);
     const heads = pages.filter(p => cellTexts(p).some(r => r.includes('Punkte')));
     expect(heads.length).toBeGreaterThan(1);

@@ -30,7 +30,7 @@ const event = (tor: Tor): RuntimeMatchEvent => {
 };
 const spiel = (tore: Tor[], extra: Partial<Match> = {}): Match => {
   seq += 1;
-  return { id: `m${seq}`, round: 1, field: 1, ...looseVs(ID.nord, ID.mitte), events: tore.map(event), matchStatus: 'finished', ...extra };
+  return { id: `m${seq}`, round: 1, field: 1, ...looseVs(ID.nord, ID.mitte), events: tore.map(event), matchStatus: 'finished', scoreA: 0, scoreB: 0, ...extra };
 };
 const mal = (n: number, tor: Tor): Tor[] => Array.from({ length: n }, () => tor);
 

@@ -5,7 +5,8 @@
 import { describe, expect, it } from 'vitest';
 import { printAccentDefault } from '../../../design-tokens/print-sheet';
 import { printStatistics } from '../../../design-tokens/print-statistics';
-import { NIKO_PLACEMENT, nikolausturnier, nikoMatches } from '../../../core/statistics/__tests__/nikolausturnier';
+import { NIKO, NIKO_PLACEMENT, NIKO_TEAMS, nikoEvent, nikolausturnier, nikoMatch, nikoMatches } from '../../../core/statistics/__tests__/nikolausturnier';
+import type { Match, RuntimeMatchEvent } from '../../../types/tournament';
 import type { StatisticsChapter } from '../../../core/statistics/chapters';
 import { buildStatisticsPdf } from '../statisticsPdf';
 import { drawStatisticsTiles } from '../render/statisticsTiles';
@@ -109,6 +110,40 @@ describe('@DR-067 leere Kapitel fallen weg', () => {
       chapters: ['numbers', 'scorers', 'records', 'cleanSheets', 'shootouts'], translate: translatorFor('de'),
     });
     expect(built).toBeNull();
+  });
+});
+
+describe('@DR-067 Fair-Play-Tabelle erst mit einem gewerteten Spiel oder einer Karte oder Zeitstrafe', () => {
+  const anstehend = nikoMatch(1, NIKO.nord, NIKO.sued, 0, 0, { matchStatus: 'scheduled', scoreA: undefined, scoreB: undefined });
+  const laufend = (events: RuntimeMatchEvent[]) => nikoMatch(1, NIKO.nord, NIKO.sued, 0, 0, { matchStatus: 'running', events });
+  const build = (matches: Match[], chapters: StatisticsChapter[] = ['fairPlay']) =>
+    buildStatisticsPdf(nikolausturnier({ matches }), undefined, { chapters, translate: translatorFor('de') });
+
+  it.each([
+    ['ohne Spiele', []],
+    ['nur mit anstehenden Spielen', [anstehend]],
+    ['mit laufendem Spiel ohne Karte', [laufend([])]],
+  ] as Array<[string, Match[]]>)('@DR-067 %s: nur Fair-Play gewählt, kein PDF', async (_fall, matches) => {
+    expect(await build(matches)).toBeNull();
+  });
+
+  it('@DR-067 davor fällt die Fair-Play-Tabelle ohne Überschrift weg, das übrige Kapitel bleibt', async () => {
+    const { pages } = await statisticsPdf(nikolausturnier({ matches: [anstehend] }), 'de', {
+      chapters: ['placement', 'fairPlay'], placement: NIKO_PLACEMENT,
+    });
+    expect(headings(pages)).toEqual(['Endplatzierung']);
+  });
+
+  it.each([
+    ['ein gewertetes Spiel ohne Karte', [nikoMatch(1, NIKO.nord, NIKO.sued, 1, 0)]],
+    ['ein am grünen Tisch gewertetes Spiel (Nichtantritt)', [nikoMatch(1, NIKO.nord, NIKO.sued, 2, 0, { decidedBy: 'forfeit', forfeitAbsent: 'B' })]],
+    ['eine Gelbe Karte im laufenden Spiel', [laufend([nikoEvent('YELLOW_CARD', { teamId: NIKO.nord, playerNumber: 2 })])]],
+    ['eine Zeitstrafe im laufenden Spiel', [laufend([nikoEvent('TIME_PENALTY', { teamId: NIKO.sued, playerNumber: 3 })])]],
+  ] as Array<[string, Match[]]>)('@DR-067 %s: gefüllt, mit allen Teams (@ET-054)', async (_fall, matches) => {
+    const { pages } = await statisticsPdf(nikolausturnier({ matches }), 'de', { chapters: ['fairPlay'] });
+    expect(headings(pages)).toEqual(['Fair-Play-Tabelle']);
+    const texts = pages.flatMap(cellTexts).flat();
+    for (const team of NIKO_TEAMS) { expect(texts).toContain(team.name); }
   });
 });
 

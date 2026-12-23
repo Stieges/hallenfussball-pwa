@@ -9,14 +9,14 @@ import { printStatistics } from '../../../design-tokens/print-statistics';
 import { grayOf } from '../../color/accent';
 import { hallencupTournament } from './pdfFixture';
 import { pdfKartenFarben } from '../kartenFarben';
-import { statisticsTournament } from './statisticsFixture';
+import { gewertetesSpiel, statisticsTournament } from './statisticsFixture';
 import { hexOf, lineRows, sameColor, statisticsPdf } from './statisticsSupport';
 
 const TOL = 0.3;
-const manyTeams = () => hallencupTournament({
-  title: 'Hallencup Nord', matches: [],
-  teams: Array.from({ length: 60 }, (_, i) => ({ id: `t-${i}`, name: `Team ${String(i + 1).padStart(2, '0')}`, group: 'A' })),
-});
+const manyTeams = () => {
+  const teams = Array.from({ length: 60 }, (_, i) => ({ id: `t-${i}`, name: `Team ${String(i + 1).padStart(2, '0')}`, group: 'A' }));
+  return hallencupTournament({ title: 'Hallencup Nord', teams, matches: gewertetesSpiel(teams) });
+};
 
 describe('@DR-017 Rand auf jeder Seite', () => {
   it('Folgeseiten: Tabelle beginnt frühestens bei 14 mm, nichts unter 297 − 12 mm', async () => {

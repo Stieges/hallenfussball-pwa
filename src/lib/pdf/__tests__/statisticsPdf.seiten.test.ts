@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { NIKO, NIKO_TEAMS, nikoEvent, nikoMatch, nikolausturnier } from '../../../core/statistics/__tests__/nikolausturnier';
 import { hallencupTournament } from './pdfFixture';
+import { gewertetesSpiel } from './statisticsFixture';
 import { cellTexts, headings, statisticsPdf } from './statisticsSupport';
 
 /** `count` verschiedene Torschützen, damit die Torschützenliste eine Seite großteils füllt. */
@@ -35,7 +36,7 @@ describe('@DR-068 ein Kapitel, das auf eine Seite passt, wird nicht getrennt', (
   it.each([['de', 'Fair-Play-Tabelle', 'Fortsetzung', 'Punkte'], ['en', 'Fair play table', 'continued', 'Points']] as const)(
     '@DR-068 ein langes Kapitel läuft weiter, Tabellenkopf und „– %s“ auf jeder Folgeseite', async (locale, name, suffix, points) => {
       const teams = Array.from({ length: 80 }, (_, i) => ({ id: `t-${i}`, name: `Team ${String(i + 1).padStart(2, '0')}`, group: 'A' }));
-      const { pages } = await statisticsPdf(hallencupTournament({ title: 'Hallencup Nord', teams, matches: [] }), locale, { chapters: ['fairPlay'] });
+      const { pages } = await statisticsPdf(hallencupTournament({ title: 'Hallencup Nord', teams, matches: gewertetesSpiel(teams) }), locale, { chapters: ['fairPlay'] });
       expect(pages.length).toBeGreaterThan(2);
       pages.forEach((page, i) => {
         expect(headings([page])).toEqual([i === 0 ? name : `${name} – ${suffix}`]);

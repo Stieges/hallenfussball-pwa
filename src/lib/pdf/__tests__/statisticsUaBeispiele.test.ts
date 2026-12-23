@@ -4,6 +4,7 @@
  * Die Datei `gegenbeispiel-…` entsteht immer ohne Tags (jsPDF) und muss bei veraPDF durchfallen.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { gewertetesSpiel } from './statisticsFixture';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NIKO_PLACEMENT, nikoEvent, nikolausturnier, nikoMatches } from '../../../core/statistics/__tests__/nikolausturnier';
@@ -33,10 +34,10 @@ function reich(overrides: Partial<Tournament> = {}): Tournament {
   return nikolausturnier({ matches, ...overrides });
 }
 
-const lang = (): Tournament => hallencupTournament({
-  title: 'Hallencup Nord', matches: [],
-  teams: Array.from({ length: 60 }, (_, i) => ({ id: `t-${i}`, name: `Team ${String(i + 1).padStart(2, '0')}`, group: 'A' })),
-});
+const lang = (): Tournament => {
+  const teams = Array.from({ length: 60 }, (_, i) => ({ id: `t-${i}`, name: `Team ${String(i + 1).padStart(2, '0')}`, group: 'A' }));
+  return hallencupTournament({ title: 'Hallencup Nord', teams, matches: gewertetesSpiel(teams) });
+};
 
 const ALL: readonly StatisticsChapter[] = STATISTICS_CHAPTERS;
 
