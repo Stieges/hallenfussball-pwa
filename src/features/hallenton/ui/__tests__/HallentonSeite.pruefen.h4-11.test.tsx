@@ -113,8 +113,8 @@ describe('@HT-049 Rückfrage „Gehört“ / „Nicht gehört“', () => {
     const frage = screen.getByTestId('ausgang-rueckfrage');
     expect(frage).toHaveTextContent('Gespielt 14:02');
     expect(frage).toHaveTextContent('Hast du den Testton in der Halle gehört?');
-    expect(screen.getByTestId('ausgang-gehoert')).toHaveTextContent('✓ Gehört');
-    expect(screen.getByTestId('ausgang-nicht-gehoert')).toHaveTextContent('✕ Nicht gehört');
+    expect(screen.getByTestId('ausgang-gehoert')).toHaveTextContent('Gehört');
+    expect(screen.getByTestId('ausgang-nicht-gehoert')).toHaveTextContent('Nicht gehört');
     expect(screen.getByTestId('lautsprecher-feld-1-zustand')).toHaveTextContent('bereit');
   });
 

@@ -7,6 +7,7 @@ import type { ReactElement } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Icons } from '../../components/ui/Icons';
+import { MatchIcons } from '../../components/ui/IconsMatch';
 import { SchmaleLeiste, type SchmaleLeisteEintrag } from '../../components/ui/molecules/SchmaleLeiste';
 import { iconSizeValues } from '../../design-tokens';
 import { abschlussPfad, phasenFuer, vorbereitenPfad } from './model/phasen';
@@ -27,7 +28,7 @@ export function SchmalePhasenLeiste({ turnierId }: { turnierId: string }): React
   });
   const eintraege: SchmaleLeisteEintrag[] = [
     { id: 'vorbereiten', label: tDyn('phasen.vorbereiten.titel'), symbol: symbol(Icons.Settings), href: `#${vorbereitenPfad(turnierId)}`, testId: 'schmal-punkt-vorbereiten' },
-    tag('spielLeiten', Icons.Play),
+    tag('spielLeiten', MatchIcons.Whistle),
     tag('spielplanBearbeiten', Icons.Calendar),
     tag('helfer', Icons.Users),
     tag('bildschirme', Icons.Monitor),

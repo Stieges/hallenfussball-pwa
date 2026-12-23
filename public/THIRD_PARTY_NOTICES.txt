@@ -41,11 +41,12 @@ The full license text is shipped with this app: /lizenzen/ISC-Lucide.txt
 
 Verwendet in / Used in: src/components/ui/icons/, src/components/ui/IconsMatch.tsx.
 Aus Lucide: Diagramm, Dokument, Kalender, Kalender mit Uhr, Haus, Kacheln, Verlauf, Dokument mit Pfeil, Handschlag,
-Dokument mit Stift, Pfeife, Personen, Auge; der Pokal ist nach dem Motiv von Lucide gezeichnet.
+Dokument mit Stift, Pfeife, Personen, Auge, Stift, Papierkorb, Schloss, Kreuz im Kreis, Hinweis-Kreis; der Pokal ist nach dem Motiv von Lucide gezeichnet.
 From Lucide: chart, document, calendar, calendar with clock, house, layout tiles, history, file with arrow, handshake,
-file with pen, whistle, users, eye; the trophy is drawn after the Lucide motif.
+file with pen, whistle, users, eye, pencil, trash, lock, circle with cross, info; the trophy is drawn after the Lucide motif.
 Formen aus Feather: Aktualisieren, Lautsprecher (mit und ohne Wellen, durchgestrichen, mit Fragezeichen), Handy, Mond,
-Fragezeichen (mit und ohne Kreis), Minus im Kreis, Wechselpfeile, Lupe, Winkel nach links, rechts, oben und unten, Warndreieck.
-Shapes from Feather: refresh, speaker variants, phone, moon, question mark (with and without circle), minus in circle, swap arrows, search, chevrons left, right, up and down, warning triangle.
+Fragezeichen (mit und ohne Kreis), Minus im Kreis, Wechselpfeile, Lupe, Winkel nach links, rechts, oben und unten, Warndreieck, Kreuz,
+Zwei Blätter, Herunter- und Hochladen, neues Fenster, Strahlenkranz.
+Shapes from Feather: refresh, speaker variants, phone, moon, question mark (with and without circle), minus in circle, swap arrows, search, chevrons left, right, up and down, warning triangle, x, copy, download, upload, external link, loader.
 Änderungen / Changes: Pfade als React-Bausteine geschrieben, teils zusammengefasst; Farbe und Größe einstellbar.
 Paths rewritten as React components, partly merged; colour and size configurable.

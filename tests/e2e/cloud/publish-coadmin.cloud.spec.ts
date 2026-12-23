@@ -128,8 +128,8 @@ test('coadmin macht den Freigabe-Cup öffentlich -- Sichtbarkeit, Share-Code und
     // I1: Sektion ist standardmäßig eingeklappt -- aufklappen, bevor die Radios gesucht werden.
     await page.getByRole('button', { name: /Turnier-Sichtbarkeit/ }).click();
 
-    // Vorbedingung 2: "🔒 Privat" sichtbar (Sektion korrekt offen).
-    await expect(page.getByText('🔒 Privat', { exact: true })).toBeVisible({ timeout: 15000 });
+    // Vorbedingung 2: "Privat" sichtbar (Sektion korrekt offen).
+    await expect(page.getByText('Privat', { exact: true })).toBeVisible({ timeout: 15000 });
 
     // N5(2): Vorbedingung 3 -- der Radio "Mit Link teilbar" ist BEDIENBAR. Das beweist, dass
     // `isDraft` nicht greift (Freigabe-Cup hat `publishedAt`, anders als der Entwurf-Cup) --

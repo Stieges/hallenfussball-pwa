@@ -10,23 +10,25 @@
  * Gemäß Mobile UX Konzept (docs/concepts/MOBILE-UX-CONCEPT.md)
  */
 
-import { CSSProperties } from 'react';
+import type { CSSProperties, ComponentType } from 'react';
 import { cssVars, iconSizeValues } from '../../design-tokens'
 import { Icons } from './Icons';
+import { MatchIcons } from './IconsMatch';
 
 export type BottomNavTab = 'schedule' | 'tabellen' | 'management' | 'more';
 
 interface BottomNavItem {
   id: BottomNavTab;
   label: string;
-  icon: keyof typeof Icons;
+  /** „Live“ trägt die Pfeife: das Dreieck steht nur fürs Anpfeifen, Weiterspielen und Abspielen (@OB-038). */
+  icon: ComponentType<{ size?: number; color?: string }>;
 }
 
 const NAV_ITEMS: BottomNavItem[] = [
-  { id: 'schedule', label: 'Spielplan', icon: 'Calendar' },
-  { id: 'tabellen', label: 'Tabellen', icon: 'BarChart' },
-  { id: 'management', label: 'Live', icon: 'Play' },
-  { id: 'more', label: 'Mehr', icon: 'MoreHorizontal' },
+  { id: 'schedule', label: 'Spielplan', icon: Icons.Calendar },
+  { id: 'tabellen', label: 'Tabellen', icon: Icons.BarChart },
+  { id: 'management', label: 'Live', icon: MatchIcons.Whistle },
+  { id: 'more', label: 'Mehr', icon: Icons.MoreHorizontal },
 ];
 
 interface BottomNavigationProps {
@@ -87,7 +89,7 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
         const isActive = activeTab === item.id ||
           // "more" is active when any of the "more" menu tabs are active
           (item.id === 'more' && ['teams', 'settings', 'monitor'].includes(activeTab));
-        const IconComponent = Icons[item.icon];
+        const IconComponent = item.icon;
 
         return (
           <button

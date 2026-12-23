@@ -16,7 +16,8 @@
 import { useState, useRef, CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Card, Input, InlineNotice } from '../../components/ui';
-import { cssVars } from '../../design-tokens';
+import { cssVars, iconSizeValues } from '../../design-tokens';
+import { Icons } from '../../components/ui/Icons';
 import type { Tournament } from '../../types/tournament';
 import type { Sponsor, SponsorTier } from '../../types/sponsor';
 import { SPONSOR_LOGO_CONSTRAINTS } from '../../types/sponsor';
@@ -49,10 +50,10 @@ const EMPTY_FORM: SponsorFormData = {
 // TIER CONFIG
 // =============================================================================
 
-const TIER_CONFIG: Record<SponsorTier, { labelKey: string; color: string; icon: string }> = {
-  gold: { labelKey: 'sponsor.tiers.gold', color: '#FFD700', icon: '🥇' },
-  silver: { labelKey: 'sponsor.tiers.silver', color: '#C0C0C0', icon: '🥈' },
-  bronze: { labelKey: 'sponsor.tiers.bronze', color: '#CD7F32', icon: '🥉' },
+const TIER_CONFIG: Record<SponsorTier, { labelKey: string; color: string }> = {
+  gold: { labelKey: 'sponsor.tiers.gold', color: '#FFD700' },
+  silver: { labelKey: 'sponsor.tiers.silver', color: '#C0C0C0' },
+  bronze: { labelKey: 'sponsor.tiers.bronze', color: '#CD7F32' },
 };
 
 // =============================================================================
@@ -316,7 +317,10 @@ export function SponsorManagement({
     background: 'transparent',
     border: `1px solid ${cssVars.colors.borderControl}`,
     cursor: 'pointer',
-    fontSize: cssVars.fontSizes.lg,
+    color: cssVars.colors.textPrimary,
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
   };
 
   const formStyle: CSSProperties = {
@@ -479,12 +483,12 @@ export function SponsorManagement({
                           fontSize: cssVars.fontSizes.xs,
                         }}
                       >
-                        ✕
+                        <Icons.X size={iconSizeValues.xs} />
                       </button>
                     </>
                   ) : (
                     <>
-                      <span style={{ fontSize: cssVars.fontSizes.xxl }}>📷</span>
+                      <Icons.Upload size={iconSizeValues.md} />
                       <span style={{ fontSize: cssVars.fontSizes.xs, color: cssVars.colors.textMuted }}>
                         Upload
                       </span>
@@ -532,7 +536,6 @@ export function SponsorManagement({
                     onClick={() => setFormData(prev => ({ ...prev, tier }))}
                     type="button"
                   >
-                    <span>{TIER_CONFIG[tier].icon}</span>
                     <span>{t(TIER_CONFIG[tier].labelKey as never)}</span>
                   </button>
                 ))}
@@ -571,14 +574,12 @@ export function SponsorManagement({
                     <div style={sponsorItemStyle}>
                       {/* Logo Preview */}
                       <div style={logoPreviewStyle}>
-                        {sponsor.logoBase64 ? (
+                        {sponsor.logoBase64 && (
                           <img
                             src={sponsor.logoBase64}
                             alt={sponsor.name}
                             style={{ width: '100%', height: '100%', objectFit: 'contain' }}
                           />
-                        ) : (
-                          <span style={{ fontSize: cssVars.fontSizes.xxl, color: cssVars.colors.textMuted }}>📷</span>
                         )}
                       </div>
 
@@ -587,7 +588,6 @@ export function SponsorManagement({
                         <h4 style={sponsorNameStyle}>{sponsor.name}</h4>
                         <div style={{ display: 'flex', alignItems: 'center', gap: cssVars.spacing.sm, marginTop: '4px' }}>
                           <span style={tierBadgeStyle(sponsor.tier ?? 'bronze')}>
-                            {TIER_CONFIG[sponsor.tier ?? 'bronze'].icon}
                             {t(TIER_CONFIG[sponsor.tier ?? 'bronze'].labelKey as never)}
                           </span>
                           {isUsed && (
@@ -605,7 +605,7 @@ export function SponsorManagement({
                         aria-label={t('sponsor.editAria', { name: sponsor.name })}
                         title={t('sponsor.edit')}
                       >
-                        ✏️
+                        <Icons.Edit size={iconSizeValues.md} />
                       </button>
                       <button
                         style={{
@@ -616,7 +616,7 @@ export function SponsorManagement({
                         aria-label={t('sponsor.deleteAria', { name: sponsor.name })}
                         title={isDeleting ? t('sponsor.clickToConfirm') : t('sponsor.delete')}
                       >
-                        🗑️
+                        <Icons.Trash size={iconSizeValues.md} />
                       </button>
                     </div>
 

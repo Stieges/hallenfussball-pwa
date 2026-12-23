@@ -10,7 +10,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { cssVars } from '../../../../design-tokens';
+import { cssVars, iconSizeValues } from '../../../../design-tokens';
 import { CategoryPage, CollapsibleSection } from '../shared';
 import type { Tournament } from '../../../../types/tournament';
 import { useRepository } from '../../../../hooks/useRepository';
@@ -26,6 +26,8 @@ import { visibilityStyles as styles } from './visibilityStyles';
 import { SpectatorDisplaySection } from './SpectatorDisplaySection';
 import { VisibilityErrorNotice } from './VisibilityErrorNotice';
 import { AdminCategoryIcon } from '../../components/AdminCategoryIcon';
+import { Icons } from '../../../../components/ui/Icons';
+import { HinweisSymbol } from '../shared/HinweisSymbol';
 
 // =============================================================================
 // PROPS
@@ -47,6 +49,7 @@ export function VisibilityCategory({
   onTournamentUpdate,
 }: VisibilityCategoryProps) {
   const { t } = useTranslation('admin');
+  const { t: tCommon } = useTranslation('common');
   // Get repository from context (respects auth state)
   const repository = useRepository();
   const { showError } = useToast();
@@ -253,14 +256,14 @@ export function VisibilityCategory({
       headerExtra={
         saved && (
           <span style={styles.saveIndicator}>
-            <span>✓</span>
+            <HinweisSymbol><Icons.CheckCircle size={iconSizeValues.sm} /></HinweisSymbol>
             <span>{t('visibility.saved')}</span>
           </span>
         )
       }
     >
       {/* QR Code & Sharing - only shown when public */}
-      <CollapsibleSection icon="📱" title={t('visibility.qrAndSharing')} defaultOpen>
+      <CollapsibleSection title={t('visibility.qrAndSharing')} defaultOpen>
         <div style={styles.qrContainer}>
           {/* Error Message */}
           {error && <VisibilityErrorNotice message={error} onRetry={failed === null ? undefined : wiederhole} retrying={wiederholt || isUpdating} />}
@@ -268,7 +271,7 @@ export function VisibilityCategory({
           {/* Entwurf: kein Teilen, nur der Hinweis */}
           {isDraft && (
             <div style={styles.tip} data-testid="visibility-draft-hint">
-              <span>ℹ️</span>
+              <HinweisSymbol><Icons.Info size={iconSizeValues.md} /></HinweisSymbol>
               <span>{t('visibility.draftHint')}</span>
             </div>
           )}
@@ -291,6 +294,7 @@ export function VisibilityCategory({
                   }}
                   onClick={() => { void handleCopy(); }}
                 >
+                  {copied ? <Icons.CheckCircle size={iconSizeValues.sm} /> : <Icons.Copy size={iconSizeValues.sm} />}
                   {copied ? t('visibility.copied') : t('visibility.copy')}
                 </button>
               </div>
@@ -327,7 +331,7 @@ export function VisibilityCategory({
                     style={styles.actionButton}
                     onClick={() => window.open(publicUrl, '_blank')}
                   >
-                    <span>🔗</span>
+                    <HinweisSymbol><Icons.ExternalLink size={iconSizeValues.sm} /></HinweisSymbol>
                     <span>{t('visibility.openPublicView')}</span>
                   </button>
                   <button
@@ -335,14 +339,12 @@ export function VisibilityCategory({
                     onClick={() => { void handleRegenerateCode(); }}
                     disabled={isUpdating}
                   >
-                    <span>🔄</span>
                     <span>{isUpdating ? t('visibility.generating') : t('visibility.generateNewCode')}</span>
                   </button>
                 </div>
               </div>
 
               <div style={styles.tip}>
-                <span>💡</span>
                 <span>
                   {t('visibility.qrTip')}
                 </span>
@@ -359,6 +361,7 @@ export function VisibilityCategory({
                 marginBottom: cssVars.spacing.md,
               }}>
                 <p style={{ margin: 0, color: cssVars.colors.warning, fontSize: cssVars.fontSizes.bodySm }}>
+                  <span style={{ display: 'inline-flex', verticalAlign: 'middle', marginRight: cssVars.spacing.xs }}><Icons.AlertTriangle size={iconSizeValues.sm} /></span>
                   {t('visibility.privateWarning')}
                 </p>
               </div>
@@ -397,6 +400,7 @@ export function VisibilityCategory({
                       });
                   }}
                 >
+                  {copied ? <Icons.CheckCircle size={iconSizeValues.sm} /> : <Icons.Copy size={iconSizeValues.sm} />}
                   {copied ? t('visibility.copied') : t('visibility.copy')}
                 </button>
               </div>
@@ -409,7 +413,7 @@ export function VisibilityCategory({
                   borderColor: cssVars.colors.infoBorder,
                   color: cssVars.colors.info,
                 }}>
-                  <span>ℹ️</span>
+                  <HinweisSymbol><Icons.Info size={iconSizeValues.md} /></HinweisSymbol>
                   <span>
                     {t('visibility.localModeInfo')}
                   </span>
@@ -417,7 +421,6 @@ export function VisibilityCategory({
               )}
 
               <div style={{ ...styles.tip, marginTop: cssVars.spacing.md }}>
-                <span>💡</span>
                 <span>
                   {t('visibility.enableShareableTip')}
                 </span>
@@ -428,7 +431,7 @@ export function VisibilityCategory({
       </CollapsibleSection>
 
       {/* Content Visibility */}
-      <CollapsibleSection icon="🖼️" title={t('visibility.contentVisibility')} defaultOpen>
+      <CollapsibleSection title={t('visibility.contentVisibility')} defaultOpen>
         <p style={{ color: cssVars.colors.textSecondary, marginBottom: cssVars.spacing.md }}>
           {t('visibility.whatVisitorsSee')}
         </p>
@@ -462,10 +465,10 @@ export function VisibilityCategory({
       </CollapsibleSection>
 
       {/* Visibility Level */}
-      <CollapsibleSection icon="🔒" title={t('visibility.tournamentVisibility')}>
+      <CollapsibleSection title={t('visibility.tournamentVisibility')}>
         {isDraft && (
           <div style={{ ...styles.tip, marginBottom: cssVars.spacing.md }}>
-            <span>ℹ️</span>
+            <HinweisSymbol><Icons.Info size={iconSizeValues.md} /></HinweisSymbol>
             <span>{t('visibility.draftHint')}</span>
           </div>
         )}
@@ -526,7 +529,11 @@ export function VisibilityCategory({
             <div>
               <div style={styles.radioLabel}>
                 {t('visibility.shareable')}
-                {isUpdating && <span style={{ marginLeft: cssVars.spacing.sm }}>⏳</span>}
+                {isUpdating && (
+                  <span role="img" aria-label={tCommon('loading.generic')} data-testid="visibility-updating" style={{ marginLeft: cssVars.spacing.sm, display: 'inline-flex', verticalAlign: 'middle' }}>
+                    <Icons.Loader size={iconSizeValues.sm} />
+                  </span>
+                )}
               </div>
               <div style={styles.radioDescription}>
                 {t('visibility.shareableDesc')}
@@ -543,7 +550,7 @@ export function VisibilityCategory({
             borderColor: cssVars.colors.infoBorder,
             color: cssVars.colors.info,
           }}>
-            <span>ℹ️</span>
+            <HinweisSymbol><Icons.Info size={iconSizeValues.md} /></HinweisSymbol>
             <span>
               {t('visibility.localModeActive')}
             </span>
@@ -551,7 +558,7 @@ export function VisibilityCategory({
         )}
 
         <div style={{ ...styles.tip, marginTop: cssVars.spacing.md }}>
-          <span>ℹ️</span>
+          <HinweisSymbol><Icons.Info size={iconSizeValues.md} /></HinweisSymbol>
           <span>
             {t('visibility.shareCodeInfo')}
           </span>

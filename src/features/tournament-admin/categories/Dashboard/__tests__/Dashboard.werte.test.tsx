@@ -74,22 +74,22 @@ describe('Dashboard Statuskopf (@LZ-001, @LZ-006)', () => {
   it('@LZ-006 alle Spiele entschieden, nicht abgeschlossen: „Läuft“, nicht „Abgeschlossen“; Unterzeile nennt die beendeten Spiele', () => {
     kopf(nikolaus({ matches: alleEntschieden as Tournament['matches'], lifecycleStatus: 'fixed' }));
     expect(screen.getByText('Läuft')).toBeInTheDocument();
-    expect(screen.queryByText('✓ Abgeschlossen')).not.toBeInTheDocument();
+    expect(screen.queryByText('Abgeschlossen')).not.toBeInTheDocument();
     expect(screen.getByText('Alle Spiele beendet')).toBeInTheDocument();
   });
   it('@LZ-001 am Server abgeschlossen: „Abgeschlossen“', () => {
     kopf(nikolaus({ matches: alleEntschieden as Tournament['matches'], lifecycleStatus: 'finished' }));
-    expect(screen.getByText('✓ Abgeschlossen')).toBeInTheDocument();
+    expect(screen.getByText('Abgeschlossen')).toBeInTheDocument();
   });
   it('@LZ-001 festgelegt, nichts angepfiffen: weder „Läuft“ noch „Abgeschlossen“', () => {
     kopf(nikolaus({ lifecycleStatus: 'fixed' }));
     expect(screen.queryByText('Läuft')).not.toBeInTheDocument();
-    expect(screen.queryByText('✓ Abgeschlossen')).not.toBeInTheDocument();
+    expect(screen.queryByText('Abgeschlossen')).not.toBeInTheDocument();
   });
   it('@LZ-001 am Server abgeschlossen, ein Spiel steht noch auf „läuft“: „Abgeschlossen“ geht vor „LIVE“', () => {
     kopf(nikolaus({ matches: [{ id: 'm1', field: 1, matchStatus: 'running', slot: 0 }] as Tournament['matches'], lifecycleStatus: 'finished' }));
-    expect(screen.getByText('✓ Abgeschlossen')).toBeInTheDocument();
-    expect(screen.queryByText('● LIVE')).not.toBeInTheDocument();
+    expect(screen.getByText('Abgeschlossen')).toBeInTheDocument();
+    expect(screen.queryByText('LIVE')).not.toBeInTheDocument();
     expect(screen.queryByText('1 Spiel läuft')).not.toBeInTheDocument();
   });
   it('@LZ-001 fertiggestellt, nichts angepfiffen: „Bereit“', () => {
@@ -98,6 +98,6 @@ describe('Dashboard Statuskopf (@LZ-001, @LZ-006)', () => {
   });
   it('Gegenbeispiel: ein Spiel läuft gerade → „LIVE“ vor „Läuft“', () => {
     kopf(nikolaus({ matches: [{ id: 'm1', field: 1, matchStatus: 'running', slot: 0 }] as Tournament['matches'], lifecycleStatus: 'fixed' }));
-    expect(screen.getByText('● LIVE')).toBeInTheDocument();
+    expect(screen.getByText('LIVE')).toBeInTheDocument();
   });
 });
