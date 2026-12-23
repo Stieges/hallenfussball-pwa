@@ -21,6 +21,7 @@ import { sectionSecondsOf } from './sectionSeconds';
 import { ForfeitScoreField } from '../../../../components/match-settings/ForfeitScoreField';
 import { changeForfeitScore, effectiveForfeitScore, forfeitScoreLocked } from '../../../../core/models/forfeit';
 import type { ForfeitScore } from '../../../../types/tournament';
+import { AdminCategoryIcon } from '../../components/AdminCategoryIcon';
 
 // =============================================================================
 // PROPS
@@ -107,7 +108,7 @@ export function MatchCockpitCategory({
 
     return (
         <CategoryPage
-            icon="🎮"
+            icon={<AdminCategoryIcon id="match-cockpit" />}
             title="Match Cockpit"
             description="Konfiguration für das Live-Scoreboard, den Timer und das Feedback"
         >

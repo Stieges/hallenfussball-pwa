@@ -26,6 +26,7 @@ import { effectiveFieldCount, effectiveGroupCount } from '../../../../core/view'
 import { validateTournamentMeta, hasMetaErrors } from '../../../../core/services/tournamentMetaValidation';
 import type { MetaForm } from '../../../tournament-management/utils/metaFormRebase';
 import { useMetaFormSync } from './useMetaFormSync';
+import { AdminCategoryIcon } from '../../components/AdminCategoryIcon';
 
 // =============================================================================
 // PROPS
@@ -303,7 +304,7 @@ export function MetadataCategory({
 
   return (
     <CategoryPage
-      icon="📝"
+      icon={<AdminCategoryIcon id="metadata" />}
       title={t('metadata.title')}
       description={t('metadata.description')}
       headerExtra={

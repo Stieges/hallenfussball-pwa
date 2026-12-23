@@ -14,6 +14,7 @@ import { CategoryPage, CollapsibleSection } from '../shared';
 import type { Tournament, Match, CorrectionEntry } from '../../../../types/tournament';
 import { slotLabel } from '../../../../core/models/slotLabel';
 import i18next from 'i18next';
+import { AdminCategoryIcon } from '../../components/AdminCategoryIcon';
 
 // =============================================================================
 // TYPES
@@ -373,7 +374,7 @@ export function ActivityLogCategory({
 
   return (
     <CategoryPage
-      icon="📋"
+      icon={<AdminCategoryIcon id="activity-log" />}
       title={t('activityLog.title')}
       description={t('activityLog.description')}
     >

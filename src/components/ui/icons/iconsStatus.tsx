@@ -2,10 +2,12 @@
 import type { IconProps } from './iconProps';
 
 export const iconsStatus = {
+  /** Warndreieck (Lucide „triangle-alert“, ISC; Motiv aus Feather) (@OB-038). */
   AlertTriangle: ({ size = 20, color = 'currentColor' }: IconProps) => (
-    <svg width={size} height={size} viewBox="0 0 20 20" fill="none">
-      <path d="M10 2L1 18h18L10 2z" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M10 7v4M10 14v1" stroke={color} strokeWidth="2" strokeLinecap="round" />
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
+      <path d="M12 9v4" />
+      <path d="M12 17h.01" />
     </svg>
   ),
 

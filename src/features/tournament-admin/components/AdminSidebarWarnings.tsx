@@ -4,7 +4,8 @@
  */
 import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
-import { cssVars } from '../../../design-tokens';
+import { cssVars, iconSizeValues } from '../../../design-tokens';
+import { Icons } from '../../../components/ui/Icons';
 import type { AdminWarning } from '../types/admin.types';
 
 const warnStyles = {
@@ -60,7 +61,7 @@ export function AdminSidebarWarnings({ warnings, onWarningClick }: AdminSidebarW
   return (
         <div style={warnStyles.warningsWidget}>
           <div style={warnStyles.warningsHeader}>
-            <span>⚠️</span>
+            <Icons.AlertTriangle size={iconSizeValues.xs} />
             <span>{t('sidebar.warnings', { count: warnings.length })}</span>
           </div>
           {warnings.slice(0, 2).map((warning) => (

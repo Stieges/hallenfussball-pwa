@@ -7,6 +7,7 @@ import { iconsGeraet } from './icons/iconsGeraet';
 import { iconsNavigation } from './icons/iconsNavigation';
 import { iconsPfeile } from './icons/iconsPfeile';
 import { iconsStatus } from './icons/iconsStatus';
+import { iconsVerwaltung } from './icons/iconsVerwaltung';
 
 export const Icons = {
   ...iconsAktion,
@@ -14,4 +15,5 @@ export const Icons = {
   ...iconsNavigation,
   ...iconsStatus,
   ...iconsGeraet,
+  ...iconsVerwaltung,
 };

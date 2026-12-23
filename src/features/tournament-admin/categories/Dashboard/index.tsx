@@ -18,6 +18,7 @@ import { effectiveFieldCount, effectiveGroupCount } from '../../../../core/view'
 import { lifecycleOf } from '../../../../core/services/lifecycle';
 import { FinishTournamentSection } from '../../../tournament-finish/components/FinishTournamentSection';
 import { Versus } from '../../../../components/ui/atoms';
+import { AdminCategoryIcon } from '../../components/AdminCategoryIcon';
 
 // =============================================================================
 // PROPS
@@ -368,7 +369,7 @@ export function DashboardCategory({
 
   return (
     <CategoryPage
-      icon="📊"
+      icon={<AdminCategoryIcon id="dashboard" />}
       title={t('dashboard.title')}
       description={t('dashboard.description')}
     >

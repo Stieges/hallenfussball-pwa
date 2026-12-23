@@ -25,6 +25,7 @@ import { TournamentClosedHint } from '../../../../components/ui/molecules/Tourna
 import { visibilityStyles as styles } from './visibilityStyles';
 import { SpectatorDisplaySection } from './SpectatorDisplaySection';
 import { VisibilityErrorNotice } from './VisibilityErrorNotice';
+import { AdminCategoryIcon } from '../../components/AdminCategoryIcon';
 
 // =============================================================================
 // PROPS
@@ -246,7 +247,7 @@ export function VisibilityCategory({
 
   return (
     <CategoryPage
-      icon="👁"
+      icon={<AdminCategoryIcon id="visibility" />}
       title={t('visibility.title')}
       description={t('visibility.description')}
       headerExtra={

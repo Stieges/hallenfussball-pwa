@@ -93,9 +93,10 @@ export const styles = {
   } as CSSProperties,
 
   categoryIcon: {
-    fontSize: ADMIN_LAYOUT.iconSize,
+    display: 'flex',
+    justifyContent: 'center',
     width: ADMIN_LAYOUT.iconSize,
-    textAlign: 'center',
+    flexShrink: 0, // alle Symbole gleich breit, die Wörter beginnen auf einer Linie
   } as CSSProperties,
 
   categoryLabel: {
@@ -132,7 +133,8 @@ export const styles = {
 
   dangerZone: {
     background: cssVars.colors.dangerSubtle,
-    margin: `0 -${cssVars.spacing.md}`,
+    // `-var(…)` ist kein gültiges CSS: die Zeile fiel weg und die Wörter standen 16 weiter rechts als darüber (@OB-038)
+    margin: `0 calc(-1 * ${cssVars.spacing.md})`,
     padding: cssVars.spacing.md,
     marginTop: cssVars.spacing.sm,
   } as CSSProperties,

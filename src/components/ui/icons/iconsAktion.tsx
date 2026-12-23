@@ -105,10 +105,11 @@ export const iconsAktion = {
     </svg>
   ),
 
+  /** Lupe (Lucide „search“, ISC; aus Feather) (@OB-038). */
   Search: ({ size = 20, color = 'currentColor' }: IconProps) => (
-    <svg width={size} height={size} viewBox="0 0 20 20" fill="none">
-      <circle cx="9" cy="9" r="6" stroke={color} strokeWidth="2" />
-      <path d="M13.5 13.5L17 17" stroke={color} strokeWidth="2" strokeLinecap="round" />
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="m21 21-4.34-4.34" />
+      <circle cx="11" cy="11" r="8" />
     </svg>
   ),
 
@@ -126,10 +127,11 @@ export const iconsAktion = {
     </svg>
   ),
 
+  /** Auge (Lucide „eye“, ISC): Sichtbarkeit und „Nur ansehen“ (@OB-038). */
   Eye: ({ size = 20, color = 'currentColor' }: IconProps) => (
-    <svg width={size} height={size} viewBox="0 0 20 20" fill="none">
-      <path d="M1 10s3-6 9-6 9 6 9 6-3 6-9 6-9-6-9-6z" stroke={color} strokeWidth="2" />
-      <circle cx="10" cy="10" r="3" stroke={color} strokeWidth="2" />
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" />
+      <circle cx="12" cy="12" r="3" />
     </svg>
   ),
 

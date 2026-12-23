@@ -33,6 +33,7 @@ import { useStatisticsRoute } from './useStatisticsRoute';
 import i18next from 'i18next';
 import { exportMinute } from './exportMinute';
 import { minutenRegelnOf } from '../../../../core/view/tournamentView';
+import { AdminCategoryIcon } from '../../components/AdminCategoryIcon';
 
 // =============================================================================
 // PROPS
@@ -362,7 +363,7 @@ export function ExportsCategory({
 
   return (
     <CategoryPage
-      icon="📤"
+      icon={<AdminCategoryIcon id="exports" />}
       title={t('exports.title')}
       description={t('exports.description')}
     >

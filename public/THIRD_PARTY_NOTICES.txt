@@ -39,11 +39,13 @@ Lizenz / License: ISC (Lucide), MIT (aus Feather übernommene Symbole / icons de
 Den vollständigen Lizenztext liefert diese App mit: /lizenzen/ISC-Lucide.txt
 The full license text is shipped with this app: /lizenzen/ISC-Lucide.txt
 
-Verwendet in / Used in: src/components/ui/icons/.
-Aus Lucide: Diagramm, Dokument, Kalender, Kalender mit Uhr, Haus; der Pokal ist nach dem Motiv von Lucide gezeichnet.
-From Lucide: chart, document, calendar, calendar with clock, house; the trophy is drawn after the Lucide motif.
+Verwendet in / Used in: src/components/ui/icons/, src/components/ui/IconsMatch.tsx.
+Aus Lucide: Diagramm, Dokument, Kalender, Kalender mit Uhr, Haus, Kacheln, Verlauf, Dokument mit Pfeil, Handschlag,
+Dokument mit Stift, Pfeife, Personen, Auge; der Pokal ist nach dem Motiv von Lucide gezeichnet.
+From Lucide: chart, document, calendar, calendar with clock, house, layout tiles, history, file with arrow, handshake,
+file with pen, whistle, users, eye; the trophy is drawn after the Lucide motif.
 Formen aus Feather: Aktualisieren, Lautsprecher (mit und ohne Wellen, durchgestrichen, mit Fragezeichen), Handy, Mond,
-Fragezeichen (mit und ohne Kreis), Minus im Kreis, Wechselpfeile.
-Shapes from Feather: refresh, speaker variants, phone, moon, question mark (with and without circle), minus in circle, swap arrows.
+Fragezeichen (mit und ohne Kreis), Minus im Kreis, Wechselpfeile, Lupe, Winkel nach links, Warndreieck.
+Shapes from Feather: refresh, speaker variants, phone, moon, question mark (with and without circle), minus in circle, swap arrows, search, chevron left, warning triangle.
 Änderungen / Changes: Pfade als React-Bausteine geschrieben, teils zusammengefasst; Farbe und Größe einstellbar.
 Paths rewritten as React components, partly merged; colour and size configurable.
