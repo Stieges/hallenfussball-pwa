@@ -12,6 +12,7 @@ import { SlideHeading } from '../../../features/monitor-display/components/Slide
 import { FinalHeading } from '../../../features/monitor-display/slides/FinalHeading';
 import { HostOpeningChoice } from '../../../features/tournament-creation/components/HostOpeningChoice';
 import { MatchActionIcon } from '../../schedule/actionMenu/matchActionIcons';
+import { Icons } from '../Icons';
 import { BottomNavigation } from '../BottomNavigation';
 import { PublicBottomNav } from '../PublicBottomNav';
 import { erwarteBedeutungsSymbol } from '../../../test/symbolForm';
@@ -59,14 +60,20 @@ describe('@OB-038 drei Striche nur für ein Menü', () => {
     erwarteBedeutungsSymbol(symbolIn(<HostOpeningChoice summary={summary} onChange={vi.fn()} />, 'wizard-opening-both-home'));
   });
 
-  it('Fußleiste der Turnierleitung, Reiter „Spielplan“', () => {
+  it('Fußleiste der Turnierleitung, Reiter „Spielplan“: derselbe Kalender wie im Arbeitsplatz und über der Spielplan-Folie', () => {
     render(<BottomNavigation activeTab="schedule" onTabChange={nichts} />);
-    erwarteBedeutungsSymbol(symbolNeben('Spielplan'));
+    const svg = symbolNeben('Spielplan');
+    erwarteBedeutungsSymbol(svg);
+    expect(svg).toHaveAttribute('data-icon', 'calendar');
+    expect(svg.innerHTML).toBe(render(<Icons.Calendar />).container.querySelector('svg')?.innerHTML);
   });
 
   it('Fußleiste der Zuschauer-Seite, Reiter „Spiele“', () => {
     render(<PublicBottomNav activeTab="schedule" onTabChange={nichts} />);
-    erwarteBedeutungsSymbol(symbolNeben('Spiele'));
+    const svg = symbolNeben('Spiele');
+    erwarteBedeutungsSymbol(svg);
+    // „Nächste Spiele“ bleibt vom einfachen Kalender des Spielplans unterscheidbar
+    expect(svg).not.toHaveAttribute('data-icon', 'calendar');
   });
 
   it('Aktionsblatt, Eintrag „Protokoll“', () => {

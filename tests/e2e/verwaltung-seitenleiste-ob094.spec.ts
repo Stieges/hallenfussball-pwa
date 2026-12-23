@@ -63,6 +63,17 @@ for (const [breite, hoehe] of [[820, 1180], [1440, 900]] as const) {
   });
 }
 
+for (const [breite, hoehe] of [[820, 1180], [1440, 900]] as const) {
+  test(`@OB-094 ${breite} × ${hoehe}: ganz am Seitenende steht die Fußzeile unter der Leiste, die Leiste endet direkt darüber`, async ({ page, seedIndexedDB }) => {
+    await page.setViewportSize({ width: breite, height: hoehe });
+    await oeffne(page, seedIndexedDB, 'settings');
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const fuss = page.locator('footer');
+    await expect(fuss).toBeInViewport({ ratio: 1 });
+    await expect.poll(async () => Math.round((await lage(page)).unten - ((await fuss.boundingBox())?.y ?? 0))).toBe(0);
+  });
+}
+
 test('@OB-094 Fenster niedriger als das Menü: das Menü rollt in der Leiste für sich', async ({ page, seedIndexedDB }) => {
   await page.setViewportSize({ width: 1440, height: 420 });
   await oeffne(page, seedIndexedDB, 'exports?bericht=statistik');

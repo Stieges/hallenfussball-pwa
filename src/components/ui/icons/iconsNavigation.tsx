@@ -95,10 +95,11 @@ export const iconsNavigation = {
     </svg>
   ),
 
+  /** Kalender (Lucide „calendar“, ISC), 24er-Raster, Strich 2: Spielplan und Datum (@OB-038). */
   Calendar: ({ size = 20, color = 'currentColor' }: IconProps) => (
-    <svg width={size} height={size} viewBox="0 0 20 20" fill="none">
-      <rect x="2" y="4" width="16" height="14" rx="2" stroke={color} strokeWidth="2" />
-      <path d="M2 8h16M6 2v4M14 2v4" stroke={color} strokeWidth="2" strokeLinecap="round" />
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" data-icon="calendar">
+      <path d="M8 2v3M16 2v3M3 9h18" />
+      <rect x="3" y="3" width="18" height="18" rx="2" />
     </svg>
   ),
 
