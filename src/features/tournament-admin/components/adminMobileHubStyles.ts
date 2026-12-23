@@ -28,8 +28,8 @@ export const styles = {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    width: 40,
-    height: 40,
+    width: ADMIN_LAYOUT.itemHeight, // @OB-022: mindestens 44 × 44
+    height: ADMIN_LAYOUT.itemHeight,
     background: 'transparent',
     border: 'none',
     borderRadius: cssVars.borderRadius.md,
@@ -112,17 +112,13 @@ export const styles = {
     color: cssVars.colors.error,
   } as CSSProperties,
 
-  categoryLabelWarning: {
-    color: cssVars.colors.warning,
-  } as CSSProperties,
-
   categoryDescription: {
     fontSize: cssVars.fontSizes.labelSm,
     color: cssVars.colors.textSecondary,
   } as CSSProperties,
 
   categoryArrow: {
-    fontSize: '1.25rem',
+    display: 'flex',
     color: cssVars.colors.textMuted,
   } as CSSProperties,
 

@@ -63,7 +63,13 @@ export const styles = {
     padding: `${cssVars.spacing.sm} ${cssVars.spacing.md}`,
     marginBottom: '2px',
     background: 'transparent',
-    border: 'none',
+    // Randstrich bei JEDEM Punkt (sonst durchsichtig): wird er nur beim gewählten gesetzt, fällt die Taste beim Abwählen
+    // auf den grauen Standardrand des Browsers zurück und das Wort rückt 2 weiter (@OB-038). Deshalb auch kein `border`.
+    borderTop: 'none',
+    borderRight: 'none',
+    borderBottom: 'none',
+    borderLeft: '3px solid transparent',
+    marginLeft: '-3px',
     borderRadius: cssVars.borderRadius.md,
     color: cssVars.colors.textPrimary,
     fontSize: cssVars.fontSizes.bodyMd,
@@ -78,7 +84,6 @@ export const styles = {
     background: cssVars.colors.primarySubtle,
     color: cssVars.colors.primary,
     borderLeft: `3px solid ${cssVars.colors.primary}`,
-    marginLeft: '-3px',
   } as CSSProperties,
 
   // Schrift in Textfarbe: Error auf der roten Tönung erreicht 4,5 : 1 nicht (visual:metrics kontrast.text);

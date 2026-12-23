@@ -79,7 +79,6 @@ export function AdminMobileHub({
     const labelStyle = {
       ...styles.categoryLabel,
       ...(category.isDanger ? styles.categoryLabelDanger : {}),
-      ...(category.isWarning ? styles.categoryLabelWarning : {}),
     };
 
     return (
@@ -105,7 +104,7 @@ export function AdminMobileHub({
           <span style={styles.badge}>{category.badge}</span>
         )}
         {!category.badge && (
-          <span style={styles.categoryArrow}>→</span>
+          <span style={styles.categoryArrow} aria-hidden="true"><Icons.ChevronRight size={iconSizeValues.sm} /></span>
         )}
       </button>
     );

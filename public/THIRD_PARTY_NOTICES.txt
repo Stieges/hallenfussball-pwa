@@ -45,7 +45,7 @@ Dokument mit Stift, Pfeife, Personen, Auge; der Pokal ist nach dem Motiv von Luc
 From Lucide: chart, document, calendar, calendar with clock, house, layout tiles, history, file with arrow, handshake,
 file with pen, whistle, users, eye; the trophy is drawn after the Lucide motif.
 Formen aus Feather: Aktualisieren, Lautsprecher (mit und ohne Wellen, durchgestrichen, mit Fragezeichen), Handy, Mond,
-Fragezeichen (mit und ohne Kreis), Minus im Kreis, Wechselpfeile, Lupe, Winkel nach links, Warndreieck.
-Shapes from Feather: refresh, speaker variants, phone, moon, question mark (with and without circle), minus in circle, swap arrows, search, chevron left, warning triangle.
+Fragezeichen (mit und ohne Kreis), Minus im Kreis, Wechselpfeile, Lupe, Winkel nach links, rechts, oben und unten, Warndreieck.
+Shapes from Feather: refresh, speaker variants, phone, moon, question mark (with and without circle), minus in circle, swap arrows, search, chevrons left, right, up and down, warning triangle.
 Änderungen / Changes: Pfade als React-Bausteine geschrieben, teils zusammengefasst; Farbe und Größe einstellbar.
 Paths rewritten as React components, partly merged; colour and size configurable.

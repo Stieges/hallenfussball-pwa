@@ -60,6 +60,33 @@ for (const [breite, hoehe] of [[820, 1180], [1440, 900]] as const) {
   });
 }
 
+test('@OB-038 1440 × 900: nach dem Wechseln bleibt an keinem abgewählten Punkt ein Strich, alle Wörter stehen auf einer Linie', async ({ page, seedIndexedDB }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await oeffne(page, seedIndexedDB, '/dashboard');
+  const leiste = page.getByTestId('admin-seitenleiste');
+  await expect(leiste).toBeVisible({ timeout: 15000 });
+  const stand = () => leiste.locator('button[aria-current], button:has([data-testid^="admin-symbol-"])').evaluateAll((tasten) =>
+    tasten.map((t) => {
+      const stil = getComputedStyle(t);
+      return {
+        gewaehlt: t.getAttribute('aria-current') === 'page',
+        rand: `${stil.borderLeftWidth} ${stil.borderLeftStyle} ${stil.borderLeftColor}`,
+        wort: Math.round(t.querySelectorAll(':scope > span')[1].getBoundingClientRect().x),
+      };
+    }));
+  // vor und zurück, mehrfach, auch in den abgesetzten Gefahrenbereich
+  for (const id of ['exports', 'dashboard', 'metadata', 'exports', 'danger-zone', 'dashboard', 'sponsors']) {
+    await leiste.getByTestId(`admin-symbol-${id}`).locator('xpath=ancestor::button').click();
+    await expect(page.getByRole('heading', { level: 1 }).getByTestId(`admin-symbol-${id}`)).toBeVisible();
+    // der Rand blendet beim Abwählen weich aus: erst den ausgeblendeten Stand abwarten
+    await expect.poll(async () => [...new Set((await stand()).filter((t) => !t.gewaehlt).map((t) => t.rand))], { message: id })
+      .toEqual(['3px solid rgba(0, 0, 0, 0)']);
+    const tasten = await stand();
+    expect(tasten.filter((t) => !t.gewaehlt).length, id).toBe(tasten.length - 1);
+    expect([...new Set(tasten.map((t) => t.wort))], id).toHaveLength(1);
+  }
+});
+
 test('@OB-038 Handy 390 × 844: die Liste hat je Bereich ein gezeichnetes Symbol, Gefahrenbereich das Warndreieck in Gefahr-Farbe', async ({ page, seedIndexedDB }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await oeffne(page, seedIndexedDB, '');
@@ -87,4 +114,8 @@ test('@OB-038 Handy 390 × 844: die Liste hat je Bereich ein gezeichnetes Symbol
   // „eine allgemein bekannte Aktion wie Zurück – einen Namen für Vorlesehilfen“: im Bereich steht nur der Winkel
   await gefahr.locator('xpath=ancestor::button').click();
   await expect(page.getByRole('button', { name: 'Zurück zur Übersicht' })).toBeVisible();
+  // @OB-022: die Zurück-Taste der Liste ist mindestens 44 × 44
+  await page.getByRole('button', { name: 'Zurück zur Übersicht' }).click();
+  const zurueck = await page.getByRole('button', { name: 'Zurück zum Turnier' }).boundingBox();
+  expect(Math.min(zurueck?.width ?? 0, zurueck?.height ?? 0)).toBeGreaterThanOrEqual(44);
 });

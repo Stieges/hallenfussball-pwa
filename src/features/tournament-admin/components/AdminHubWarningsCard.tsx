@@ -63,7 +63,7 @@ export function AdminHubWarningsCard({ warnings }: { warnings: AdminWarning[] })
                 {warnings.length > 1 && ` ${t('mobileHub.andMore', { count: warnings.length - 1 })}`}
               </div>
             </div>
-            <span style={hubStyles.categoryArrow}>→</span>
+            <span style={hubStyles.categoryArrow} aria-hidden="true"><Icons.ChevronRight size={iconSizeValues.sm} /></span>
           </button>
   );
 }
