@@ -84,4 +84,7 @@ test('@OB-038 Handy 390 × 844: die Liste hat je Bereich ein gezeichnetes Symbol
     return [getComputedStyle(el).color, soll];
   });
   expect(farbe).toBe(gefahrFarbe);
+  // „eine allgemein bekannte Aktion wie Zurück – einen Namen für Vorlesehilfen“: im Bereich steht nur der Winkel
+  await gefahr.locator('xpath=ancestor::button').click();
+  await expect(page.getByRole('button', { name: 'Zurück zur Übersicht' })).toBeVisible();
 });

@@ -174,6 +174,7 @@ export function AdminHeader({
             ...(showBackToHub ? styles.backButtonMobile : {}),
           }}
           onClick={handleBackClick}
+          aria-label={showBackToHub ? t('header.backToHub') : undefined} // nur Symbol: braucht einen Namen (@OB-038)
           onMouseEnter={(e) => {
             e.currentTarget.style.background = cssVars.colors.surfaceHover;
           }}
