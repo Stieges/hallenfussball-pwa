@@ -25,6 +25,28 @@ const hintStyle: CSSProperties = {
   textAlign: 'center',
 };
 
+function BackButton({ onBack }: { onBack: () => void }) {
+  const { t } = useTranslation('admin');
+  return (
+    <div>
+      <Button variant="secondary" size="sm" onClick={onBack} data-testid="statistik-zurueck">
+        {t('exports.statistics.back')}
+      </Button>
+    </div>
+  );
+}
+
+/** Direktadresse ohne das Recht (@BM-058): wer den Bericht erstellt, und der Weg zurück. */
+export function StatisticsLeadOnly({ onBack }: { onBack: () => void }) {
+  const { t } = useTranslation('admin');
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: cssVars.spacing.md }}>
+      <InlineNotice tone="info" data-testid="statistik-nur-leitung">{t('exports.statistics.leadOnly')}</InlineNotice>
+      <BackButton onBack={onBack} />
+    </div>
+  );
+}
+
 export function StatisticsReportView({ tournament, onBack }: { tournament: Tournament; onBack: () => void }) {
   const { t } = useTranslation('admin');
   const report = useStatisticsReport(tournament);
@@ -33,11 +55,7 @@ export function StatisticsReportView({ tournament, onBack }: { tournament: Tourn
 
   return (
     <div data-testid="statistik-bericht" style={{ display: 'flex', flexDirection: 'column', gap: cssVars.spacing.md }}>
-      <div>
-        <Button variant="secondary" size="sm" onClick={onBack} data-testid="statistik-zurueck">
-          {t('exports.statistics.back')}
-        </Button>
-      </div>
+      <BackButton onBack={onBack} />
       <fieldset style={listStyle}>
         <legend style={{ color: cssVars.colors.textSecondary, fontSize: cssVars.fontSizes.sm, padding: 0 }}>
           {t('exports.statistics.chaptersLabel')}

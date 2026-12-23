@@ -173,6 +173,16 @@ describe('@BM-058 nur die Turnierleitung', () => {
     expect(screen.queryByTestId('statistik-bericht')).toBeNull();
     expect(screen.queryByTestId('statistik-pdf-erstellen')).toBeNull();
   });
+
+  it('@BM-058 direkte Adresse: Tom liest, wer den Bericht erstellt, und kommt mit der Taste zurück zu den Exporten', async () => {
+    darf.value = false;
+    const user = userEvent.setup();
+    view(finishedCup());
+    expect(screen.getByText('admin:exports.statistics.leadOnly')).toBeInTheDocument();
+    expect(screen.queryByText('admin:exports.statistics.description')).toBeNull();
+    await user.click(screen.getByTestId('statistik-zurueck'));
+    expect(adresse()).toBe('/tournament/t/admin/exports');
+  });
 });
 
 describe('@DR-066 Endplatzierung aus dem gespeicherten Endstand (@ET-045)', () => {
@@ -205,14 +215,21 @@ describe('@DR-066 Endplatzierung aus dem gespeicherten Endstand (@ET-045)', () =
     expect(pdf).not.toHaveBeenCalled();
   });
 
-  it.each(['failed', 'none'])('@DR-066 Endstand nicht lesbar (%s) und gewählt: keine Datei, Meldung; ohne das Kapitel geht es', async status => {
+  it.each([
+    ['failed', 'placementUnavailable'],
+    ['none', 'placementNotStored'],
+  ])('@DR-066 Endstand %s und gewählt: keine Datei, Meldung %s; ohne das Kapitel geht es', async (status, key) => {
     readStandings.mockResolvedValue({ status });
     const user = userEvent.setup();
     view(finishedCup());
     await ready();
+    const reads = readStandings.mock.calls.length;
     await user.click(create());
-    expect(await screen.findByText('admin:exports.statistics.placementUnavailable')).toBeInTheDocument();
+    expect(await screen.findByText(`admin:exports.statistics.${key}`)).toBeInTheDocument();
     expect(pdf).not.toHaveBeenCalled();
+    // Nur ein gescheitertes Lesen wird wiederholt; ohne gespeicherten Endstand hilft das nicht.
+    await ready();
+    expect(readStandings.mock.calls.length).toBe(status === 'failed' ? reads + 1 : reads);
     await user.click(box('placement'));
     await ready();
     await user.click(create());

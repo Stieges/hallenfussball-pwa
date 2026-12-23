@@ -40,6 +40,11 @@ export function useStatisticsReport(tournament: Tournament) {
     setMessage(null);
     writeChapterSelection(tournament.id, selection);
     if (wantsPlacement && stored.status !== 'ok') {
+      // 'none': kein Endstand gespeichert – erneutes Lesen hilft nicht (und neu gerechnet wird nie, @ET-045).
+      if (stored.status === 'none') {
+        setMessage({ tone: 'warn', text: t('exports.statistics.placementNotStored') });
+        return;
+      }
       setMessage({ tone: 'warn', text: t('exports.statistics.placementUnavailable') });
       reload();
       return;

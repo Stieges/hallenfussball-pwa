@@ -54,4 +54,9 @@ describe('@DR-070 Kindermodus', () => {
     expect(readChapterSelection('bambini', true)).toEqual(['numbers', 'records']);
     expect(readChapterSelection('neu', true)).toEqual(['numbers', 'placement', 'fairPlay']);
   });
+
+  it('@DR-070 war nur die Torschützenliste gemerkt, gilt im Kindermodus die Kinder-Vorauswahl', () => {
+    writeChapterSelection('bambini', ['scorers']);
+    expect(readChapterSelection('bambini', true)).toEqual(['numbers', 'placement', 'fairPlay']);
+  });
 });

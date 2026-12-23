@@ -20,14 +20,13 @@ import { TournamentClosedHint } from '../../../../components/ui/molecules/Tourna
 import { generateFullSchedule } from '../../../../core/generators';
 import { calculateStandingsPerGroup, eventsForMatch } from '../../../../utils/calculations';
 import { cardKindOf } from '../../../../utils/cardKind';
-import { LeadOnlyHint } from '../../../../components/ui/molecules/LeadOnlyHint';
 import type { Match, Tournament } from '../../../../types/tournament';
 import { slotLabel } from '../../../../core/models/slotLabel';
 import { matchInvolvesTeam, matchSideTeamId } from '../../../../core/models/matchSlot';
 import type { MatchUpdate } from '../../../../core/models/types';
 import { useMatchEntryGuard } from '../../../../hooks/useMatchEntryGuard';
 import { keepResultsOnRestore } from './restoreKeepingResults';
-import { StatisticsReportView } from './StatisticsReportView';
+import { StatisticsReportView, StatisticsLeadOnly } from './StatisticsReportView';
 import { StatisticsSection } from './StatisticsSection';
 import { useExportEngineEvents } from './useExportEngineEvents';
 import { useStatisticsRoute } from './useStatisticsRoute';
@@ -355,8 +354,8 @@ export function ExportsCategory({
 
   if (statistics.open) {
     return (
-      <CategoryPage icon={<Icons.List size={iconSizeValues.md} />} title={t('exports.statistics.title')} description={t('exports.statistics.description')}>
-        {canNotice ? <StatisticsReportView tournament={tournament} onBack={statistics.back} /> : closed ? <TournamentClosedHint /> : <LeadOnlyHint />}
+      <CategoryPage icon={<Icons.List size={iconSizeValues.md} />} title={t('exports.statistics.title')} {...(canNotice ? { description: t('exports.statistics.description') } : {})}>
+        {canNotice ? <StatisticsReportView tournament={tournament} onBack={statistics.back} /> : <StatisticsLeadOnly onBack={statistics.back} />}
       </CategoryPage>
     );
   }

@@ -20,10 +20,8 @@ function readAll(): Record<string, unknown> {
 export function readChapterSelection(tournamentId: string, kidsMode: boolean): StatisticsChapter[] {
   const stored = readAll()[tournamentId];
   const chapters = Array.isArray(stored) ? orderedChapters(stored.filter((c): c is string => typeof c === 'string')) : [];
-  if (chapters.length === 0) {
-    return defaultChapters(kidsMode);
-  }
-  return kidsMode ? chapters.filter(chapter => chapter !== 'scorers') : chapters;
+  const usable = kidsMode ? chapters.filter(chapter => chapter !== 'scorers') : chapters;
+  return usable.length === 0 ? defaultChapters(kidsMode) : usable;
 }
 
 export function writeChapterSelection(tournamentId: string, chapters: readonly StatisticsChapter[]): void {

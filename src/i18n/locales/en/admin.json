@@ -151,11 +151,13 @@
         "cleanSheets": "Clean sheets per team",
         "shootouts": "Penalty shoot-outs"
       },
-      "placementAfterFinish": "Only after the tournament is finished",
+      "placementAfterFinish": "Only after the tournament is finished – missing from the PDF until then",
       "create": "Create PDF",
       "chooseOne": "Choose at least one chapter.",
       "nothingToShow": "There is nothing to show yet for the selected chapters.",
       "placementUnavailable": "Final placement is not available right now. Try again when online or create the report without this chapter.",
+      "placementNotStored": "No final standings are saved for this tournament. Create the report without the final placement chapter.",
+      "leadOnly": "Only the tournament management creates the statistics report.",
       "success": "Statistics report created.",
       "error": "The statistics report could not be created."
     },

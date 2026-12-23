@@ -151,11 +151,13 @@
         "cleanSheets": "Zu-null-Spiele je Team",
         "shootouts": "Strafstoßschießen-Bilanz"
       },
-      "placementAfterFinish": "Erst nach dem Abschluss",
+      "placementAfterFinish": "Erst nach dem Abschluss – fehlt bis dahin im PDF",
       "create": "PDF erstellen",
       "chooseOne": "Wähle mindestens ein Kapitel.",
       "nothingToShow": "Für die gewählten Kapitel gibt es noch nichts zu zeigen.",
       "placementUnavailable": "Endplatzierung gerade nicht abrufbar. Mit Netz erneut versuchen oder ohne dieses Kapitel erstellen.",
+      "placementNotStored": "Für dieses Turnier ist kein Endstand gespeichert. Ohne das Kapitel Endplatzierung erstellen.",
+      "leadOnly": "Den Statistik-Bericht erstellt nur die Turnierleitung.",
       "success": "Statistik-Bericht erstellt.",
       "error": "Der Statistik-Bericht konnte nicht erstellt werden."
     },
