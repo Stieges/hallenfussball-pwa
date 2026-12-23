@@ -133,6 +133,8 @@ test.describe('Statistik-Bericht: Kapitelwahl', () => {
     await page.goto(ADRESSE);
     await expect(taste(page)).toBeInViewport({ ratio: 1 });
     expect((await taste(page).boundingBox())?.height).toBeGreaterThanOrEqual(56);
+    // Rad über der Inhaltsspalte: die Seitenleiste ist bei dieser Höhe selbst rollbar (@OB-094) und nähme es sonst für das Menü
+    await page.mouse.move(700, 300);
     await page.mouse.wheel(0, 2000);
     await expect(taste(page)).toBeInViewport({ ratio: 1 });
     const leiste = await page.getByTestId('statistik-leiste').boundingBox();

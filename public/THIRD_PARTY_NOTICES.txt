@@ -29,3 +29,16 @@ Den vollständigen Lizenztext liefert diese App mit: /lizenzen/MIT-TanStack.txt
 The full license text is shipped with this app: /lizenzen/MIT-TanStack.txt
 
 Änderungen / Changes: keine, unverändert eingebunden (src/hooks/useTableSort.ts) / none, used unmodified.
+
+Symbole aus Lucide (Pfade übernommen, keine Paket-Abhängigkeit) / Icons from Lucide (paths copied, no package dependency)
+------------------------------------------------------------------------------------------------------------------------
+Copyright (c) 2026 Lucide Icons and Contributors; Teile / parts: Copyright (c) 2013-present Cole Bemis (Feather)
+
+Quelle / Source: https://github.com/lucide-icons/lucide (lucide-static 1.96.0), https://github.com/feathericons/feather
+Lizenz / License: ISC (Lucide), MIT (aus Feather übernommene Symbole / icons derived from Feather)
+Den vollständigen Lizenztext liefert diese App mit: /lizenzen/ISC-Lucide.txt
+The full license text is shipped with this app: /lizenzen/ISC-Lucide.txt
+
+Verwendet in / Used in: src/components/ui/icons/ (Pokal, Diagramm, Dokument, Kalender mit Uhr, Haus, Aktualisieren).
+Änderungen / Changes: Pfade als React-Bausteine geschrieben, teils zusammengefasst; Farbe und Größe einstellbar.
+Paths rewritten as React components, partly merged; colour and size configurable.

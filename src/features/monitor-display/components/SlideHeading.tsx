@@ -14,7 +14,7 @@ interface SlideHeadingProps {
 const ICONS = {
   standings: Icons.BarChart,
   schedule: Icons.Calendar,
-  nextMatches: Icons.List,
+  nextMatches: Icons.CalendarClock,
   finals: Icons.Trophy,
 } as const;
 

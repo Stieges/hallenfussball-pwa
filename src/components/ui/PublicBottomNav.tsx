@@ -22,7 +22,7 @@ interface PublicNavItem {
 }
 
 const NAV_ITEMS: PublicNavItem[] = [
-  { id: 'schedule', label: 'Spiele', icon: 'List' },
+  { id: 'schedule', label: 'Spiele', icon: 'CalendarClock' },
   { id: 'standings', label: 'Tabellen', icon: 'BarChart' },
   { id: 'settings', label: 'Info', icon: 'Settings' },
 ];

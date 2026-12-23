@@ -172,7 +172,7 @@ export function AdminSidebar({
   };
 
   return (
-    <aside style={styles.sidebar}>
+    <aside style={styles.sidebar} data-testid="admin-seitenleiste">
       <div style={styles.scrollContainer}>
         {/* Back to Tournament */}
         <button

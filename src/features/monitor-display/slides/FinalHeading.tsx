@@ -1,9 +1,10 @@
 import { cssVars, displayList } from '../../../design-tokens';
 import { Icons } from '../../../components/ui/Icons';
+import { MatchIcons } from '../../../components/ui/IconsMatch';
 import type { FinalThemeColors } from './finalStyles';
 import { finalHeadingBlock, finalSubtitle } from './finalStyles';
 
-const ICONS = { standings: Icons.Trophy, scorers: Icons.List } as const;
+const ICONS = { standings: Icons.Trophy, scorers: MatchIcons.Ball } as const;
 
 interface FinalHeadingProps {
   icon: keyof typeof ICONS;

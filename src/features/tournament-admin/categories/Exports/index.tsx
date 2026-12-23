@@ -354,7 +354,7 @@ export function ExportsCategory({
 
   if (statistics.open) {
     return (
-      <CategoryPage icon={<Icons.List size={iconSizeValues.md} />} title={t('exports.statistics.title')} {...(canNotice ? { description: t('exports.statistics.description') } : {})}>
+      <CategoryPage icon={<Icons.BarChart size={iconSizeValues.md} />} title={t('exports.statistics.title')} {...(canNotice ? { description: t('exports.statistics.description') } : {})}>
         {canNotice ? <StatisticsReportView tournament={tournament} onBack={statistics.back} /> : <StatisticsLeadOnly onBack={statistics.back} />}
       </CategoryPage>
     );

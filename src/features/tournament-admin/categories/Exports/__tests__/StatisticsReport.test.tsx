@@ -9,6 +9,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import type { Tournament } from '../../../../../types/tournament';
 import { nikolausturnier } from '../../../../../core/statistics/__tests__/nikolausturnier';
 import { installiereGeraet } from '../../../../../test/geraetSpeicher';
+import { erwarteBedeutungsSymbol } from '../../../../../test/symbolForm';
 import { ExportsCategory } from '../index';
 
 const darf = vi.hoisted(() => ({ value: true }));
@@ -61,6 +62,15 @@ beforeEach(() => {
   darf.value = true;
   pdf.mockResolvedValue('saved');
   readStandings.mockResolvedValue({ status: 'ok', snapshot: { ranking: RANKING }, finishedAt: '2026-12-06T17:00:00.000Z' });
+});
+
+describe('@OB-038 Seitenkopf „Statistik-Bericht“', () => {
+  it('@OB-038 zeigt ein gezeichnetes Diagramm, nicht die drei Striche eines Menüs', () => {
+    view(finishedCup());
+    const svg = screen.getByRole('heading', { level: 1 }).querySelector('svg')!;
+    erwarteBedeutungsSymbol(svg);
+    expect(svg).toHaveAttribute('data-icon', 'chart');
+  });
 });
 
 describe('@DR-065 Kapitel wählen', () => {

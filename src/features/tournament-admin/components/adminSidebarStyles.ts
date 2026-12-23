@@ -9,7 +9,11 @@ export const styles = {
   sidebar: {
     width: ADMIN_LAYOUT.sidebarWidth,
     minWidth: ADMIN_LAYOUT.sidebarWidth,
-    height: '100%',
+    // @OB-094: bleibt beim Scrollen stehen und ist so hoch wie das Fenster; das Menü rollt darin (scrollContainer)
+    position: 'sticky',
+    top: 0,
+    height: 'var(--h-screen)',
+    alignSelf: 'flex-start',
     background: cssVars.colors.surface,
     borderRight: `1px solid ${cssVars.colors.border}`,
     display: 'flex',

@@ -23,7 +23,7 @@ interface BottomNavItem {
 }
 
 const NAV_ITEMS: BottomNavItem[] = [
-  { id: 'schedule', label: 'Spielplan', icon: 'List' },
+  { id: 'schedule', label: 'Spielplan', icon: 'CalendarClock' },
   { id: 'tabellen', label: 'Tabellen', icon: 'BarChart' },
   { id: 'management', label: 'Live', icon: 'Play' },
   { id: 'more', label: 'Mehr', icon: 'MoreHorizontal' },
