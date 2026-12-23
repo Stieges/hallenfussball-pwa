@@ -14,7 +14,8 @@ const PFEIFE = 'M10 6v4';
 const DREIECK_ANPFIFF = 'M7 4.5l12 7.5-12 7.5z';
 const EMOJI = /(?![©®™])\p{Extended_Pictographic}|[✓✔✕✖✗✘▼▲▾▴▶●○◉⋮]/u;
 
-const form = (ort: Locator, d: string): Locator => ort.locator(`svg path[d="${d}"]`);
+// Das ganze Zeichen, nicht der Pfad: ein senkrechter Strich hat keine Breite und gilt sonst als unsichtbar.
+const form = (ort: Locator, d: string): Locator => ort.locator(`svg:has(path[d="${d}"])`);
 
 test.beforeEach(() => { test.skip(test.info().project.name !== 'desktop', 'setzt das Fenster selbst'); });
 
