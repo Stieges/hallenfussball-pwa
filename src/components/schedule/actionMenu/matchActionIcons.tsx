@@ -40,6 +40,6 @@ export function MatchActionIcon({ action }: { action: MatchActionId }): ReactEle
     case 'reopen':
       return <Icons.Restore size={size} />;
     case 'protocol':
-      return <Icons.List size={size} />;
+      return <Icons.ClipboardList size={size} />;
   }
 }

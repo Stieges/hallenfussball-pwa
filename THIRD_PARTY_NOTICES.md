@@ -18,3 +18,13 @@ Der vollständige Hinweistext steht in `public/THIRD_PARTY_NOTICES.txt` und wird
 - Quelle: https://github.com/TanStack/table und https://github.com/TanStack/store.
 - Lizenz: MIT, Volltext in `public/lizenzen/MIT-TanStack.txt`.
 - Änderungen: keine, die Pakete werden unverändert eingebunden.
+
+## Lucide – Symbolformen (Pfade kopiert, keine Abhängigkeit)
+
+- Verwendet in: `src/components/ui/icons/`.
+- Aus Lucide: Diagramm, Dokument, Kalender, Kalender mit Uhr, Haus; der Pokal ist nach dem Motiv von Lucide gezeichnet.
+- Formen aus Feather: Aktualisieren, Lautsprecher (mit und ohne Wellen, durchgestrichen, mit Fragezeichen), Handy, Mond, Fragezeichen (mit und ohne Kreis), Minus im Kreis, Wechselpfeile.
+- Copyright (c) 2026 Lucide Icons and Contributors; aus Feather übernommene Formen Copyright (c) 2013-present Cole Bemis.
+- Quelle: https://github.com/lucide-icons/lucide (`lucide-static` 1.96.0).
+- Lizenz: ISC, für die Feather-Formen MIT; Volltext in `public/lizenzen/ISC-Lucide.txt`.
+- Änderungen: Pfade als React-Bausteine geschrieben, teils zusammengefasst.

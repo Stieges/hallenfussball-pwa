@@ -21,7 +21,7 @@ export function RechtstexteSchmal(): ReactElement {
   const navigate = useNavigate();
   const ziele: Record<string, LegalPath> = { impressum: '/impressum', datenschutz: '/datenschutz' };
   const eintraege: SchmaleLeisteEintrag[] = [
-    { id: 'impressum', label: t('footer.impressum'), symbol: <Icons.List size={iconSizeValues.md} />, href: '#/impressum', testId: 'schmal-recht-impressum' },
+    { id: 'impressum', label: t('footer.impressum'), symbol: <Icons.FileText size={iconSizeValues.md} />, href: '#/impressum', testId: 'schmal-recht-impressum' },
     { id: 'datenschutz', label: t('footer.datenschutz'), symbol: <Icons.Lock size={iconSizeValues.md} />, href: '#/datenschutz', testId: 'schmal-recht-datenschutz' },
   ];
   return <SchmaleLeiste eintraege={eintraege} onOeffnen={(id) => { void navigate(ziele[id]); }} testId="schmale-leiste-rechtstexte" />;

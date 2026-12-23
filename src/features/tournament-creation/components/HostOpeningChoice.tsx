@@ -18,7 +18,7 @@ export interface HostOpeningChoiceProps {
 }
 
 const MODE_ICON: Record<OpeningMode, React.ReactNode> = {
-  'guest-opening': <Icons.User size={iconSizeValues.sm} />, 'club-derby': <Icons.Users size={iconSizeValues.sm} />, 'both-home': <Icons.List size={iconSizeValues.sm} />,
+  'guest-opening': <Icons.User size={iconSizeValues.sm} />, 'club-derby': <Icons.Users size={iconSizeValues.sm} />, 'both-home': <Icons.House size={iconSizeValues.sm} />,
 };
 
 export const HostOpeningChoice: React.FC<HostOpeningChoiceProps> = ({ summary, onChange }) => {
