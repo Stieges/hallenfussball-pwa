@@ -2,6 +2,7 @@
  * E2E: „Spiel fortsetzen“ entfällt, sobald auf demselben Feld ein anderes Spiel angepfiffen ist (@SL-075 Z. 1, @AP-015).
  * Gleiche Daten wie cockpit-fortsetzen.spec.ts (Spiel 1 endet nach 2:00 von selbst mit 1:0); einziger Unterschied: Spiel 2 desselben Felds
  * steht in der Turnierkopie auf `running` (der Anpfiff kam von einem anderen Gerät an) oder noch auf `scheduled`.
+ * Läuft auf dem Feld laut Kopie schon ein anderes Spiel, fragt der Anpfiff von Spiel 1 nach (@SL-290); diese Fälle wählen „Trotzdem anpfeifen“.
  * Bilder nur, wenn FOLGESPIEL_BILDER gesetzt ist.
  */
 import type { Page } from '@playwright/test';
@@ -49,10 +50,15 @@ async function bild(page: Page, name: string, projekt: string): Promise<void> {
   if (ordner) { await page.screenshot({ path: `${ordner}/${name}-${projekt}.png` }); }
 }
 
-/** Spiel 1 anpfeifen, ein Tor für FC Nord, die Uhr bis zum Ablauf vorspulen: das Spiel endet von selbst mit 1:0. */
-async function endetVonSelbst(page: Page): Promise<void> {
+/** Spiel 1 anpfeifen, ein Tor für FC Nord, die Uhr bis zum Ablauf vorspulen: das Spiel endet von selbst mit 1:0.
+ *  `offenesSpiel`: Nummer des Spiels, das auf dem Feld schon läuft; dann muss vor dem Anpfiff die Rückfrage kommen (@SL-290). */
+async function endetVonSelbst(page: Page, offenesSpiel?: number): Promise<void> {
   await page.goto(`/#/tournament/${ID}/live`);
   await page.getByTestId('match-start-button').click({ timeout: 15000 });
+  if (offenesSpiel !== undefined) {
+    await expect(page.getByTestId('anpfiff-rueckfrage')).toContainText(`Spiel ${String(offenesSpiel)} läuft noch`);
+    await page.getByTestId('anpfiff-rueckfrage-trotzdem').click();
+  }
   await expect(page.getByTestId('match-pause-button')).toBeVisible();
   await page.getByTestId('goal-button-home').click();
   await expect(page.getByTestId('scoreboard-box-links')).toHaveText('1');
@@ -78,7 +84,7 @@ test.describe('Cockpit: kein „Spiel fortsetzen“ nach dem Anpfiff des Folgesp
 
   test('@SL-075 Z. 1 das nächste Spiel 2 auf demselben Feld ist schon angepfiffen, Spiel 1 vor 5 Sekunden beendet → kein „Spiel fortsetzen“, „Nächstes Spiel“ bleibt', async ({ page, seedIndexedDB }, testInfo) => {
     await seedIndexedDB({ tournaments: [cup('running')] });
-    await endetVonSelbst(page);
+    await endetVonSelbst(page, 2);
     await bild(page, 'folgespiel-laeuft', testInfo.project.name);
     await expect(page.getByTestId('match-next-button')).toBeVisible();
     await expect(page.getByTestId('match-continue-button')).toHaveCount(0);
@@ -86,7 +92,7 @@ test.describe('Cockpit: kein „Spiel fortsetzen“ nach dem Anpfiff des Folgesp
 
   test('[E2E] @SL-263 Z. 2 Spiel 3 wurde vor Spiel 1 angepfiffen und läuft vergessen noch, Spiel 1 vor 5 Sekunden beendet → „Spiel fortsetzen“ bleibt stehen', async ({ page, seedIndexedDB }, testInfo) => {
     await seedIndexedDB({ tournaments: [cup('scheduled', true)] });
-    await endetVonSelbst(page);
+    await endetVonSelbst(page, 3);
     await bild(page, 'folgespiel-haengend', testInfo.project.name);
     await expect(page.getByTestId('match-hanging-row')).toContainText('Spiel 3 ist noch offen'); // @SL-264 Z. 2: die Zeile steht, „Spiel fortsetzen“ bleibt erreichbar
     await expect(page.getByTestId('match-continue-button')).toHaveText(/Spiel fortsetzen/);
@@ -94,14 +100,14 @@ test.describe('Cockpit: kein „Spiel fortsetzen“ nach dem Anpfiff des Folgesp
 
   test('[E2E] @SL-263 Z. 3 Rückfall: Anpfiffe nicht vergleichbar (Spiel 1 nur Engine, Spiel 3 nur Server), Spiel 3 läuft, Spiel 1 vor 5 Sekunden beendet → „Spiel fortsetzen“ fehlt (gleichartige Anpfiffzeiten: [App] in ManagementTab.haengend/feldbindung)', async ({ page, seedIndexedDB }) => {
     await seedIndexedDB({ tournaments: [cup('scheduled', true, true)] });
-    await endetVonSelbst(page);
+    await endetVonSelbst(page, 3);
     await expect(page.getByTestId('match-next-button')).toBeVisible(); // Anker: Cockpit steht, erst dann zählt die Abwesenheit
     await expect(page.getByTestId('match-continue-button')).toHaveCount(0);
   });
 
   test('[E2E] @SL-276 Zeile 5: Spiel 3 hängt, Spiel 1 beendet und nicht mehr gehalten, Spiel 2 steht an: das Cockpit zeigt Spiel 2 zum Anpfiff, darüber die Zeile zu Spiel 3', async ({ page, seedIndexedDB }, testInfo) => {
     await seedIndexedDB({ tournaments: [cup('scheduled', true)] });
-    await endetVonSelbst(page);
+    await endetVonSelbst(page, 3);
     await page.clock.fastForward(31_000); // die 30 Sekunden des Endstands laufen ab, ohne „Weiter“
     await expect(page.getByTestId('match-start-button')).toBeVisible();
     await expect(page.getByTestId('match-hanging-row')).toContainText('Spiel 3 ist noch offen');
