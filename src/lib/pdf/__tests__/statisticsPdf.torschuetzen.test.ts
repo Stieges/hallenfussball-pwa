@@ -30,7 +30,7 @@ const event = (tor: Tor): RuntimeMatchEvent => {
 };
 const spiel = (tore: Tor[], extra: Partial<Match> = {}): Match => {
   seq += 1;
-  return { id: `m${seq}`, round: 1, field: 1, ...looseVs(ID.nord, ID.mitte), events: tore.map(event), matchStatus: 'finished', ...extra };
+  return { id: `m${seq}`, round: 1, field: 1, ...looseVs(ID.nord, ID.mitte), events: tore.map(event), matchStatus: 'finished', scoreA: 0, scoreB: 0, ...extra };
 };
 const mal = (n: number, tor: Tor): Tor[] => Array.from({ length: n }, () => tor);
 
@@ -61,7 +61,7 @@ describe('@ET-034 welche Tore zählen (PDF wie App)', () => {
 describe('@ET-035 Wertung', () => {
   it('Tore einer Wertung erscheinen nicht, auch keine Zeile „ohne Nummer“: die Liste samt Überschrift fehlt', async () => {
     const wertung = spiel([{ team: ID.mitte, nr: 8 }, { team: ID.mitte }], { scoreA: 0, scoreB: 2, decidedBy: 'forfeit', forfeitAbsent: 'A' });
-    const { pages } = await statisticsPdf(hallencupTournament({ title: 'Hallencup Nord', teams: TEAMS, matches: [wertung] }), 'de', { chapters: ['scorers', 'fairPlay'] });
+    const { pages } = await statisticsPdf(hallencupTournament({ title: 'Hallencup Nord', teams: TEAMS, matches: [wertung, spiel([])] }), 'de', { chapters: ['scorers', 'fairPlay'] });
     expect(headings(pages)).toEqual(['Fair-Play-Tabelle']);
     expect(pages.flatMap(cellTexts).flat().join(' ')).not.toContain('ohne Nummer');
   });

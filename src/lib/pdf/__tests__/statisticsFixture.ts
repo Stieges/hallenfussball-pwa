@@ -43,3 +43,10 @@ export function statisticsTournament(events?: RuntimeMatchEvent[], overrides: Pa
   const match: Match = { id: 'm-stat', round: 1, field: 1, ...looseVs(STAT_IDS.nord, STAT_IDS.mitte), events: list };
   return hallencupTournament({ title: 'Hallencup Nord', teams: STAT_TEAMS, matches: [match], ...overrides });
 }
+
+/**
+ * Ein gewertetes 0:0 der ersten beiden Teams: füllt die Fair-Play-Tabelle (@DR-067), alle Teams bleiben bei 0 Punkten.
+ */
+export const gewertetesSpiel = ([a, b]: readonly Team[]): Match[] => [
+  { id: 'm-gewertet', round: 1, field: 1, ...looseVs(a.id, b.id), scoreA: 0, scoreB: 0, matchStatus: 'finished' },
+];

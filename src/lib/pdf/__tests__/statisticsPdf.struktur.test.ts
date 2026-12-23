@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { hallencupTournament } from './pdfFixture';
 import { findAll, outline, readStruct, unmarkedOps, type StructNode } from './pdfjsStruct';
 import { readMetadata } from './pdfjsLayout';
-import { statisticsTournament } from './statisticsFixture';
+import { gewertetesSpiel, statisticsTournament } from './statisticsFixture';
 import { statisticsPdf } from './statisticsSupport';
 import type { Tournament } from '../../../types/tournament';
 import type { PdfLocale } from '../translations';
@@ -62,7 +62,7 @@ describe.each(['de', 'en'] as const)('@PW-001 @DR-058 Statistik-Bericht: Struktu
 
   it('über mehrere Seiten: je Seite eine Table mit eigenem Kopf, jede Zeile eine Zeile, der Hinweis nur einmal im Baum', async () => {
     const teams = Array.from({ length: 60 }, (_, i) => ({ id: `t-${i}`, name: `Team ${String(i + 1).padStart(2, '0')}`, group: 'A' }));
-    const { root, bytes } = await struct(hallencupTournament({ title: 'Hallencup Nord', teams, matches: [] }), locale);
+    const { root, bytes } = await struct(hallencupTournament({ title: 'Hallencup Nord', teams, matches: gewertetesSpiel(teams) }), locale);
     const tables = findAll(root, 'Table');
     expect(tables.length).toBeGreaterThan(1);
     expect(tables.every(table => table.children[0]?.children.every(cell => cell.role === 'TH'))).toBe(true);

@@ -4,7 +4,7 @@
  */
 import type { StatisticsChapter } from '../../core/statistics/chapters';
 import { records, shootouts, tournamentNumbers, type RecordMatch } from '../../core/statistics/figures';
-import { cleanSheets, fairPlayRanking, placementRows, type PlacementRow } from '../../core/statistics/rankings';
+import { cleanSheets, fairPlayHasContent, fairPlayRanking, placementRows, type PlacementRow } from '../../core/statistics/rankings';
 import { computeScorers } from '../../core/standings/scorers';
 import type { FairPlayProfile } from '../../core/stats/fairPlayProfiles';
 import { printStatistics } from '../../design-tokens/print-statistics';
@@ -41,7 +41,7 @@ export function chapterHasContent(
     case 'numbers': return tournamentNumbers(tournament, events).matches > 0;
     case 'placement': return placement.length > 0;
     case 'scorers': return computeScorers(tournament, events).length > 0;
-    case 'fairPlay': return tournament.teams.length > 0;
+    case 'fairPlay': return fairPlayHasContent(tournament, events);
     case 'records': { const r = records(tournament); return r.biggestWin.length + r.mostGoals.length > 0; }
     case 'cleanSheets': return cleanSheets(tournament).length > 0;
     case 'shootouts': return shootouts(tournament).length > 0;

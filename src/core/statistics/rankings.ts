@@ -51,6 +51,15 @@ export function fairPlayRanking(
   return ranked(calculateFairPlay(t, events, profile), (a, b) => a.points - b.points);
 }
 
+/**
+ * Die Fair-Play-Tabelle ist erst gefüllt, wenn ein Spiel gespielt und beendet ist oder es eine Karte oder Zeitstrafe gab
+ * (@DR-067): vorher stünden nur alle Teams mit 0 Punkten da. Ein Nichtantritt allein zählt nicht (`countedMatches`).
+ */
+export function fairPlayHasContent(t: Tournament, events?: EngineEventsById): boolean {
+  return countedMatches(t).length > 0
+    || calculateFairPlay(t, events).some(f => f.yellowCards + f.yellowRedCards + f.redCards + f.timePenalties > 0);
+}
+
 export interface PlacementRow {
   place: number;
   teamName: string;
