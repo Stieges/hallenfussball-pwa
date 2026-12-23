@@ -340,7 +340,6 @@
     "fieldManagement": "Field management",
     "gameTimes": "Game times",
     "gameTimePerMatch": "Game time per match",
-    "minutesLocked": "Minutes",
     "gameTimeLockedHint": "This time cannot be changed here because the schedule is built on it.",
     "gameTimeLockedWayDuration": "Before the first kick-off you change it on the tournament page under Settings › “Advanced editing” › “Change game mode”.",
     "gameTimeLockedWay": "You change kick-off times via “Shift times”.",

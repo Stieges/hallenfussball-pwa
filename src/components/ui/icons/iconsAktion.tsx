@@ -27,9 +27,10 @@ export const iconsAktion = {
     </svg>
   ),
 
+  /** Haken (Lucide „check“, ISC) (@OB-038). */
   Check: ({ size = 20, color = 'currentColor' }: IconProps) => (
-    <svg width={size} height={size} viewBox="0 0 20 20" fill="none">
-      <path d="M16 6L8 14l-4-4" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M20 6 9 17l-5-5" />
     </svg>
   ),
 
@@ -81,12 +82,14 @@ export const iconsAktion = {
     </svg>
   ),
 
+  /** Teilen (Lucide „share-2“, ISC) (@OB-038). */
   Share: ({ size = 20, color = 'currentColor' }: IconProps) => (
-    <svg width={size} height={size} viewBox="0 0 20 20" fill="none">
-      <circle cx="15" cy="5" r="3" stroke={color} strokeWidth="2" />
-      <circle cx="5" cy="10" r="3" stroke={color} strokeWidth="2" />
-      <circle cx="15" cy="15" r="3" stroke={color} strokeWidth="2" />
-      <path d="M7.5 11.5l5 2M7.5 8.5l5-2" stroke={color} strokeWidth="2" />
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="18" cy="5" r="3" />
+      <circle cx="6" cy="12" r="3" />
+      <circle cx="18" cy="19" r="3" />
+      <path d="m8.59 13.51 6.83 3.98" />
+      <path d="m15.41 6.51-6.82 3.98" />
     </svg>
   ),
 
@@ -98,11 +101,11 @@ export const iconsAktion = {
     </svg>
   ),
 
+  /** Wiederherstellen und Rückgängig (Lucide „rotate-ccw“, ISC) (@OB-038). */
   Restore: ({ size = 20, color = 'currentColor' }: IconProps) => (
-    <svg width={size} height={size} viewBox="0 0 20 20" fill="none">
-      <path d="M3 10a7 7 0 0114 0 7 7 0 01-14 0z" stroke={color} strokeWidth="2" />
-      <path d="M3 3v4h4" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M3 7a7 7 0 0112.95 3.67" stroke={color} strokeWidth="2" strokeLinecap="round" />
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+      <path d="M3 3v5h5" />
     </svg>
   ),
 

@@ -256,7 +256,7 @@ export function VisibilityCategory({
       headerExtra={
         saved && (
           <span style={styles.saveIndicator}>
-            <HinweisSymbol><Icons.CheckCircle size={iconSizeValues.sm} /></HinweisSymbol>
+            <HinweisSymbol><Icons.CheckCircle size={iconSizeValues.xs} /></HinweisSymbol>
             <span>{t('visibility.saved')}</span>
           </span>
         )
@@ -271,7 +271,7 @@ export function VisibilityCategory({
           {/* Entwurf: kein Teilen, nur der Hinweis */}
           {isDraft && (
             <div style={styles.tip} data-testid="visibility-draft-hint">
-              <HinweisSymbol><Icons.Info size={iconSizeValues.md} /></HinweisSymbol>
+              <HinweisSymbol><Icons.Info size={iconSizeValues.sm} /></HinweisSymbol>
               <span>{t('visibility.draftHint')}</span>
             </div>
           )}
@@ -413,7 +413,7 @@ export function VisibilityCategory({
                   borderColor: cssVars.colors.infoBorder,
                   color: cssVars.colors.info,
                 }}>
-                  <HinweisSymbol><Icons.Info size={iconSizeValues.md} /></HinweisSymbol>
+                  <HinweisSymbol><Icons.Info size={iconSizeValues.sm} /></HinweisSymbol>
                   <span>
                     {t('visibility.localModeInfo')}
                   </span>
@@ -468,7 +468,7 @@ export function VisibilityCategory({
       <CollapsibleSection title={t('visibility.tournamentVisibility')}>
         {isDraft && (
           <div style={{ ...styles.tip, marginBottom: cssVars.spacing.md }}>
-            <HinweisSymbol><Icons.Info size={iconSizeValues.md} /></HinweisSymbol>
+            <HinweisSymbol><Icons.Info size={iconSizeValues.sm} /></HinweisSymbol>
             <span>{t('visibility.draftHint')}</span>
           </div>
         )}
@@ -550,7 +550,7 @@ export function VisibilityCategory({
             borderColor: cssVars.colors.infoBorder,
             color: cssVars.colors.info,
           }}>
-            <HinweisSymbol><Icons.Info size={iconSizeValues.md} /></HinweisSymbol>
+            <HinweisSymbol><Icons.Info size={iconSizeValues.sm} /></HinweisSymbol>
             <span>
               {t('visibility.localModeActive')}
             </span>
@@ -558,7 +558,7 @@ export function VisibilityCategory({
         )}
 
         <div style={{ ...styles.tip, marginTop: cssVars.spacing.md }}>
-          <HinweisSymbol><Icons.Info size={iconSizeValues.md} /></HinweisSymbol>
+          <HinweisSymbol><Icons.Info size={iconSizeValues.sm} /></HinweisSymbol>
           <span>
             {t('visibility.shareCodeInfo')}
           </span>

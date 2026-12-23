@@ -320,7 +320,7 @@ export function DangerZoneCategory({
     >
       {/* Warning */}
       {showWarning && <div style={styles.warning}>
-        <HinweisSymbol><Icons.AlertTriangle size={iconSizeValues.md} /></HinweisSymbol>
+        <HinweisSymbol><Icons.AlertTriangle size={iconSizeValues.sm} /></HinweisSymbol>
         <div>
           <strong>{t('dangerZone.warningTitle')}</strong> {t('dangerZone.warningText')}
         </div>

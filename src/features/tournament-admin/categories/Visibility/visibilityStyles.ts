@@ -131,6 +131,7 @@ export const visibilityStyles = {
     display: 'flex',
     alignItems: 'center',
     gap: cssVars.spacing.xs,
+    minHeight: cssVars.touchTargets.minimum,
     padding: `${cssVars.spacing.sm} ${cssVars.spacing.md}`,
     background: cssVars.colors.surface,
     border: `${cssVars.borderWidth.thin} solid ${cssVars.colors.borderControl}`,

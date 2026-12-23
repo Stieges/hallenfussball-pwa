@@ -900,14 +900,14 @@ export function ExportsCategory({
 
         {exportSuccess && (
           <div style={styles.success}>
-            <HinweisSymbol><Icons.CheckCircle size={iconSizeValues.md} /></HinweisSymbol>
+            <HinweisSymbol><Icons.CheckCircle size={iconSizeValues.sm} /></HinweisSymbol>
             <span>{exportSuccess}</span>
           </div>
         )}
 
         {exportError && (
           <div style={styles.warning}>
-            <HinweisSymbol><Icons.CircleX size={iconSizeValues.md} /></HinweisSymbol>
+            <HinweisSymbol><Icons.CircleX size={iconSizeValues.sm} /></HinweisSymbol>
             <span>{exportError}</span>
           </div>
         )}
@@ -946,7 +946,7 @@ export function ExportsCategory({
             <p style={{ fontSize: cssVars.fontSizes.labelSm }}>{t('exports.orDragDrop')}</p>
           </div>
           <div style={styles.warning}>
-            <HinweisSymbol><Icons.AlertTriangle size={iconSizeValues.md} /></HinweisSymbol>
+            <HinweisSymbol><Icons.AlertTriangle size={iconSizeValues.sm} /></HinweisSymbol>
             <span>
               {t('exports.restoreWarning')}
             </span>

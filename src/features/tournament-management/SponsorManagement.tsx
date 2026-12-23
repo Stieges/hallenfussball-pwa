@@ -573,13 +573,15 @@ export function SponsorManagement({
                   <div key={sponsor.id}>
                     <div style={sponsorItemStyle}>
                       {/* Logo Preview */}
-                      <div style={logoPreviewStyle}>
-                        {sponsor.logoBase64 && (
+                      <div style={logoPreviewStyle} data-testid={sponsor.logoBase64 ? undefined : 'sponsor-ohne-logo'}>
+                        {sponsor.logoBase64 ? (
                           <img
                             src={sponsor.logoBase64}
                             alt={sponsor.name}
                             style={{ width: '100%', height: '100%', objectFit: 'contain' }}
                           />
+                        ) : (
+                          <Icons.Image size={iconSizeValues.md} color={cssVars.colors.textMuted} />
                         )}
                       </div>
 

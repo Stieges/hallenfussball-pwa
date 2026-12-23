@@ -342,6 +342,7 @@ export function FieldManagement({
                         style={actionButtonStyle}
                         onClick={() => handleStartEdit(field)}
                         title={t('field.editLabel')}
+                        aria-label={`${t('field.editLabel')}: ${displayName}`}
                       >
                         <Icons.Edit size={iconSizeValues.md} />
                       </button>

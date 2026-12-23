@@ -317,7 +317,7 @@ export function MetadataCategory({
             ...(isDirty ? styles.dirtyBadgeUnsaved : styles.dirtyBadgeSaved),
           }}
         >
-          {!isDirty && <Icons.CheckCircle size={iconSizeValues.sm} />}
+          {!isDirty && <Icons.CheckCircle size={iconSizeValues.xs} />}
           {isDirty ? t('metadata.unsaved') : t('metadata.saved')}
         </span>
       }
@@ -478,7 +478,7 @@ export function MetadataCategory({
 
       {showSaveSuccess && (
         <div style={styles.successMessage}>
-          <HinweisSymbol><Icons.CheckCircle size={iconSizeValues.md} /></HinweisSymbol>
+          <HinweisSymbol><Icons.CheckCircle size={iconSizeValues.sm} /></HinweisSymbol>
           <span>{t('metadata.changesSaved')}</span>
         </div>
       )}

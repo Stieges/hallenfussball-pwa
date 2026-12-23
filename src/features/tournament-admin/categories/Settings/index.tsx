@@ -203,14 +203,14 @@ export function SettingsCategory({
 
         {duplicateSuccess && (
           <div style={styles.success}>
-            <HinweisSymbol><Icons.CheckCircle size={iconSizeValues.md} /></HinweisSymbol>
+            <HinweisSymbol><Icons.CheckCircle size={iconSizeValues.sm} /></HinweisSymbol>
             <span>{duplicateSuccess}</span>
           </div>
         )}
 
         {duplicateError && (
           <div style={styles.error}>
-            <HinweisSymbol><Icons.CircleX size={iconSizeValues.md} /></HinweisSymbol>
+            <HinweisSymbol><Icons.CircleX size={iconSizeValues.sm} /></HinweisSymbol>
             <span>{duplicateError}</span>
           </div>
         )}

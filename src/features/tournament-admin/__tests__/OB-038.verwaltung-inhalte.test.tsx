@@ -41,6 +41,7 @@ import { initRealDeI18n } from '../../../test/realDeI18n';
 import { ToastProvider } from '../../../components/ui/Toast';
 import { RepositoryProvider } from '../../../core/contexts/RepositoryContext';
 import { Icons } from '../../../components/ui/Icons';
+import { cssVars } from '../../../design-tokens';
 import { OHNE_EMOJI } from '../../../test/symbolText';
 import { CollapsibleSection } from '../categories/shared/CollapsibleSection';
 import { TournamentAdminCenter } from '../TournamentAdminCenter';
@@ -79,6 +80,7 @@ function turnier(): Tournament {
   return {
     ...t,
     title: 'Hallencup Ost',
+    ageClass: 'U11',
     location: { name: 'Sporthalle Ost' },
     status: 'published',
     publishedAt: '2026-11-20T08:00:00.000Z',
@@ -152,5 +154,47 @@ describe('@OB-038 Überschrift eines gesperrten Abschnitts', { timeout: 90000 },
     expect(symbole[0].getAttribute('aria-hidden')).toBe('true');
     expect(gesperrt.textContent).toBe('Struktur-Info (gesperrt)');
     expect(screen.getByRole('button', { name: 'Stammdaten' }).querySelectorAll('svg')).toHaveLength(1);
+  });
+});
+
+describe('@OB-038 „ein älteres, dicker gezeichnetes Symbol neben einem neuen → beide gleich dick, auf demselben Raster“', () => {
+  it.each(['Share', 'Check', 'Restore'] as const)('%s: 24er-Raster, Strich 2', (name) => {
+    const Symbol = Icons[name];
+    const svg = render(<Symbol />).container.querySelector('svg')!;
+    expect(svg.getAttribute('viewBox')).toBe('0 0 24 24');
+    expect(svg.getAttribute('stroke-width')).toBe('2');
+    expect(svg.getAttribute('aria-hidden')).toBe('true');
+    cleanup();
+  });
+});
+
+describe('@OB-038 Symbol dort, wo es Halt gibt, ohne dass etwas springt', { timeout: 90000 }, () => {
+  it('„Gespeichert“: das Zeichen ist 16 groß und macht die Kopfzeile nicht höher', async () => {
+    seite('metadata');
+    const marke = await screen.findByText('Gespeichert', {}, { timeout: 60000 });
+    expect(marke.querySelector('svg')!.getAttribute('width')).toBe('16');
+  });
+
+  it('Sponsor ohne Logo: im Feld steht ein gedämpftes Bild-Zeichen', async () => {
+    seite('sponsors');
+    await screen.findByRole('button', { name: /Bäckerei Muster.*bearbeiten/i }, { timeout: 60000 });
+    const leer = screen.getAllByTestId('sponsor-ohne-logo');
+    expect(leer).toHaveLength(2);
+    expect(leer[0].querySelector('svg')!.innerHTML).toBe(soll(<Icons.Image color={cssVars.colors.textMuted} />));
+    expect(leer[0].querySelector('svg')!.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('Felder: die Stift-Taste nennt das Feld', async () => {
+    const container = seite('settings');
+    await oeffneAlle(container);
+    expect(screen.getByRole('button', { name: /^Bezeichnung bearbeiten: / })).toBeInTheDocument();
+  });
+
+  it('„Neuen Code generieren“ und „Public View öffnen“: mindestens das Tipp-Maß hoch', async () => {
+    seite('visibility');
+    for (const name of ['Neuen Code generieren', 'Public View öffnen']) {
+      const taste = await screen.findByRole('button', { name }, { timeout: 60000 });
+      expect(taste.style.minHeight, name).toBe(cssVars.touchTargets.minimum);
+    }
   });
 });
