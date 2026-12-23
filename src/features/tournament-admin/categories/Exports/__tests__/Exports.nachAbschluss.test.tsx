@@ -15,6 +15,7 @@ vi.mock('../../../../../components/dialogs/PDFExportDialog', () => ({
   PDFExportDialog: (props: Record<string, unknown>) => { dialogProps.current = props; return null; },
 }));
 import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 
 vi.unmock('i18next');
 vi.unmock('react-i18next');
@@ -40,7 +41,7 @@ async function renderExports() {
       <MatchEngineContext.Provider value={h.value}>
         <ExportsCategory tournamentId={tournament.id} tournament={tournament} onTournamentUpdate={vi.fn()} />
       </MatchEngineContext.Provider>
-    </ToastProvider>,
+    </ToastProvider>, { wrapper: MemoryRouter },
   );
   return { tournament, container: view.container };
 }

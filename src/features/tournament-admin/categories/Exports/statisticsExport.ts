@@ -4,12 +4,22 @@
  */
 import { graphicsOptions } from '../../../../components/dialogs/pdfExport/graphicsOptions';
 import { tournamentGraphicsStore } from '../../../../core/storage/tournamentGraphicsStore';
+import type { StatisticsChapter } from '../../../../core/statistics/chapters';
+import type { PlacementRow } from '../../../../core/statistics/rankings';
 import { exportStatisticsToPDF } from '../../../../lib/pdf/statisticsPdf';
 import type { Tournament } from '../../../../types/tournament';
 import type { EngineEventsById } from '../../../../utils/calculations';
 
-export async function exportStatistics(tournament: Tournament, events: EngineEventsById | undefined): Promise<void> {
+export interface StatisticsSelection {
+  chapters: readonly StatisticsChapter[];
+  /** Gespeicherter Endstand; leer, wenn die Endplatzierung entfällt. */
+  placement: ReadonlyArray<PlacementRow>;
+}
+
+export async function exportStatistics(
+  tournament: Tournament, events: EngineEventsById | undefined, selection: Partial<StatisticsSelection> = {},
+): Promise<'saved' | 'empty'> {
   const graphics = await tournamentGraphicsStore.load(tournament.id).catch(() => undefined);
   const { accent } = graphicsOptions(graphics);
-  await exportStatisticsToPDF(tournament, events, undefined, accent === undefined ? {} : { accent });
+  return exportStatisticsToPDF(tournament, events, undefined, { ...selection, ...(accent === undefined ? {} : { accent }) });
 }

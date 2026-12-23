@@ -9,7 +9,8 @@
 
 import { CSSProperties, useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { cssVars } from '../../../../design-tokens';
+import { cssVars, iconSizeValues } from '../../../../design-tokens';
+import { Icons } from '../../../../components/ui/Icons';
 import { CategoryPage, CollapsibleSection } from '../shared';
 import { PDFExportDialog } from '../../../../components/dialogs/PDFExportDialog';
 import { useCan } from '../../../auth/hooks/useCan';
@@ -17,18 +18,18 @@ import { RightSlot } from '../../components/RightSlot';
 import { useTournamentClosed } from '../../../../hooks/useTournamentClosed';
 import { TournamentClosedHint } from '../../../../components/ui/molecules/TournamentClosedHint';
 import { generateFullSchedule } from '../../../../core/generators';
-import { calculateStandingsPerGroup, eventsForMatch, type EngineEventsById } from '../../../../utils/calculations';
+import { calculateStandingsPerGroup, eventsForMatch } from '../../../../utils/calculations';
 import { cardKindOf } from '../../../../utils/cardKind';
-import { useMatchEngineContextOptional } from '../../../../features/match-engine/useMatchEngineContext';
-import { loadEngineEventsForExport } from '../../../../features/match-engine/loadEngineEventsForExport';
-import { captureFeatureError } from '../../../../lib/sentry';
 import type { Match, Tournament } from '../../../../types/tournament';
 import { slotLabel } from '../../../../core/models/slotLabel';
 import { matchInvolvesTeam, matchSideTeamId } from '../../../../core/models/matchSlot';
 import type { MatchUpdate } from '../../../../core/models/types';
 import { useMatchEntryGuard } from '../../../../hooks/useMatchEntryGuard';
 import { keepResultsOnRestore } from './restoreKeepingResults';
-import { exportStatistics } from './statisticsExport';
+import { StatisticsReportView, StatisticsLeadOnly } from './StatisticsReportView';
+import { StatisticsSection } from './StatisticsSection';
+import { useExportEngineEvents } from './useExportEngineEvents';
+import { useStatisticsRoute } from './useStatisticsRoute';
 import i18next from 'i18next';
 import { exportMinute } from './exportMinute';
 import { minutenRegelnOf } from '../../../../core/view/tournamentView';
@@ -177,11 +178,8 @@ export function ExportsCategory({
   const closed = useTournamentClosed(tournament.id); // R3-3 (@LZ-036): Wiederherstellen überschriebe ein abgeschlossenes Turnier
   const { t: tSport } = useTranslation('sport');
   const { t: tTournament } = useTranslation('tournament');
-  // F3b2 (M8/U1): EIN Lauf beim Klick auf "Exportieren" statt eines Dauer-Abos -- s.
-  // loadEngineEventsForExport. Kein eigener State: jeder Export-Knopf laedt sich seine eigene
-  // frische Karte, damit ein Export direkt nach App-Start (Cockpit nie geoeffnet) nicht still
-  // ohne Engine-Ereignisse liefert.
-  const matchEngineContext = useMatchEngineContextOptional();
+  const loadEngineEvents = useExportEngineEvents(tournament);
+  const statistics = useStatisticsRoute();
   const entryGuard = useMatchEntryGuard(); // A-08f3e4 (@FU-091)
   // State
   const [showPDFDialog, setShowPDFDialog] = useState(false);
@@ -354,21 +352,13 @@ export function ExportsCategory({
     fileInputRef.current?.click();
   }, []);
 
-  // F3b2 (M8/U1): EIN Lauf beim Klick auf "Exportieren" (ensureMatch/Sammelabfrage/catchUpLoaded/
-  // Lesen, s. loadEngineEventsForExport) statt eines Dauer-Abos. Wirft der Lauf, faengt der
-  // Aufrufer das selbst (bestehender exportError-Pfad) -- kein stiller Teil-Export.
-  const loadEngineEvents = useCallback(async (): Promise<EngineEventsById> => {
-    try {
-      if (!matchEngineContext) {
-        throw new Error('Kein Engine-Kontext verfügbar.');
-      }
-      return await loadEngineEventsForExport(tournament, matchEngineContext);
-    } catch (error) {
-      const normalizedError = error instanceof Error ? error : new Error(String(error));
-      captureFeatureError(normalizedError, 'tournament', 'loadEngineEventsForExport');
-      throw normalizedError;
-    }
-  }, [matchEngineContext, tournament]);
+  if (statistics.open) {
+    return (
+      <CategoryPage icon={<Icons.List size={iconSizeValues.md} />} title={t('exports.statistics.title')} {...(canNotice ? { description: t('exports.statistics.description') } : {})}>
+        {canNotice ? <StatisticsReportView tournament={tournament} onBack={statistics.back} /> : <StatisticsLeadOnly onBack={statistics.back} />}
+      </CategoryPage>
+    );
+  }
 
   return (
     <CategoryPage
@@ -882,39 +872,8 @@ export function ExportsCategory({
         </button>
       </CollapsibleSection>
 
-      {/* Statistics Export */}
-      <CollapsibleSection icon="📊" title={t('exports.statisticsTitle')}>
-        <p style={{ color: cssVars.colors.textSecondary, marginBottom: cssVars.spacing.md }}>
-          {t('exports.statisticsDescription')}
-        </p>
-        <button
-          style={{
-            ...styles.button,
-            ...(isExporting ? styles.buttonDisabled : {})
-          }}
-          onClick={() => {
-            const runExport = async () => {
-              try {
-                setIsExporting(true);
-                // F3b2 (M8/U1): EIN frischer Lauf je Klick statt eines Dauer-Abos.
-                const engineEventsById = await loadEngineEvents();
-                await exportStatistics(tournament, engineEventsById);
-                setIsExporting(false);
-                setExportSuccess(t('exports.statisticsExportSuccess'));
-                setTimeout(() => setExportSuccess(null), 3000);
-              } catch (e) {
-                console.error(e);
-                setExportError(t('exports.statisticsExportError'));
-                setIsExporting(false);
-              }
-            };
-            void runExport();
-          }}
-          disabled={isExporting}
-        >
-          {isExporting ? t('exports.creating') : t('exports.exportPdf')}
-        </button>
-      </CollapsibleSection>
+      {/* Statistik-Bericht (@DR-065; @BM-058: nur die Turnierleitung) */}
+      {canNotice && <StatisticsSection />}
 
       {/* Backup & Restore */}
       <CollapsibleSection icon="💾" title={t('exports.backupTitle')} defaultOpen>

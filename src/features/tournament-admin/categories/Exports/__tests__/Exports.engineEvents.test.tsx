@@ -8,6 +8,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 // A-11: die Komponente fragt Rechte über useCan -- hier die Turnierleitung (alles erlaubt).
 vi.mock('../../../../auth/hooks/useCan', () => ({ useCan: () => true, useCanState: () => ({ allowed: true, isLoading: false }) }));
 import { render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import userEvent from '@testing-library/user-event';
 import type { Tournament } from '../../../../../types/tournament';
 import { ExportsCategory } from '../index';
@@ -49,6 +50,13 @@ const tournament = {
   ],
 } as unknown as Tournament;
 
+/** Klickweg seit @DR-065: Abschnitt öffnen, in die Kapitelwahl, „PDF erstellen“. */
+async function statistikErzeugen(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+  await user.click(screen.getByText('admin:exports.statistics.title'));
+  await user.click(screen.getByTestId('statistik-bericht-oeffnen'));
+  await user.click(screen.getByTestId('statistik-pdf-erstellen'));
+}
+
 describe('ExportsCategory -- M8/U1 Engine-Ereignisse (F3b2)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -77,7 +85,7 @@ describe('ExportsCategory -- M8/U1 Engine-Ereignisse (F3b2)', () => {
         tournament={tournament}
         onTournamentUpdate={vi.fn()}
         onMatchesUpdate={vi.fn()}
-      />,
+      />, { wrapper: MemoryRouter },
     );
 
     await user.click(screen.getByText('admin:exports.eventsTitle'));
@@ -106,7 +114,7 @@ describe('ExportsCategory -- M8/U1 Engine-Ereignisse (F3b2)', () => {
         tournament={tournament}
         onTournamentUpdate={vi.fn()}
         onMatchesUpdate={vi.fn()}
-      />,
+      />, { wrapper: MemoryRouter },
     );
 
     await user.click(screen.getByText('admin:exports.eventsTitle'));
@@ -128,7 +136,7 @@ describe('ExportsCategory -- M8/U1 Engine-Ereignisse (F3b2)', () => {
         tournament={tournament}
         onTournamentUpdate={vi.fn()}
         onMatchesUpdate={vi.fn()}
-      />,
+      />, { wrapper: MemoryRouter },
     );
 
     await user.click(screen.getByText('admin:exports.eventsTitle'));
@@ -156,7 +164,7 @@ describe('ExportsCategory -- M8/U1 Engine-Ereignisse (F3b2)', () => {
         tournament={tournament}
         onTournamentUpdate={vi.fn()}
         onMatchesUpdate={vi.fn()}
-      />,
+      />, { wrapper: MemoryRouter },
     );
 
     await user.click(screen.getByText('admin:exports.eventsTitle'));
@@ -181,7 +189,7 @@ describe('ExportsCategory -- M8/U1 Engine-Ereignisse (F3b2)', () => {
         tournament={tournament}
         onTournamentUpdate={vi.fn()}
         onMatchesUpdate={vi.fn()}
-      />,
+      />, { wrapper: MemoryRouter },
     );
 
     await user.click(screen.getByText('admin:exports.eventsTitle'));
@@ -211,7 +219,7 @@ describe('ExportsCategory -- M8/U1 Engine-Ereignisse (F3b2)', () => {
         tournament={tournament}
         onTournamentUpdate={vi.fn()}
         onMatchesUpdate={vi.fn()}
-      />,
+      />, { wrapper: MemoryRouter },
     );
 
     await user.click(screen.getByText('admin:exports.eventsTitle'));
@@ -237,7 +245,7 @@ describe('ExportsCategory -- M8/U1 Engine-Ereignisse (F3b2)', () => {
         tournament={tournament}
         onTournamentUpdate={vi.fn()}
         onMatchesUpdate={vi.fn()}
-      />,
+      />, { wrapper: MemoryRouter },
     );
 
     await user.click(screen.getByText('admin:exports.eventsTitle'));
@@ -262,7 +270,7 @@ describe('ExportsCategory -- M8/U1 Engine-Ereignisse (F3b2)', () => {
     };
     const run = new Map([['m1', [goalEvent]]]);
     mockLoadEngineEventsForExport.mockResolvedValue(run);
-    mockExportStatisticsToPDF.mockResolvedValue(undefined);
+    mockExportStatisticsToPDF.mockResolvedValue('saved');
     const user = userEvent.setup();
 
     render(
@@ -271,14 +279,15 @@ describe('ExportsCategory -- M8/U1 Engine-Ereignisse (F3b2)', () => {
         tournament={tournament}
         onTournamentUpdate={vi.fn()}
         onMatchesUpdate={vi.fn()}
-      />,
+      />, { wrapper: MemoryRouter },
     );
 
-    await user.click(screen.getByText('admin:exports.statisticsTitle'));
-    await user.click(screen.getByText('admin:exports.exportPdf'));
+    await statistikErzeugen(user);
 
     await waitFor(() => expect(mockExportStatisticsToPDF).toHaveBeenCalledTimes(1));
-    expect(mockExportStatisticsToPDF).toHaveBeenCalledWith(tournament, run, undefined, {});
+    expect(mockExportStatisticsToPDF).toHaveBeenCalledWith(
+      tournament, run, undefined, { chapters: ['numbers', 'placement', 'scorers', 'fairPlay'], placement: [] },
+    );
     expect(mockLoadEngineEventsForExport).toHaveBeenCalledTimes(1);
   });
 
@@ -292,20 +301,19 @@ describe('ExportsCategory -- M8/U1 Engine-Ereignisse (F3b2)', () => {
         tournament={tournament}
         onTournamentUpdate={vi.fn()}
         onMatchesUpdate={vi.fn()}
-      />,
+      />, { wrapper: MemoryRouter },
     );
 
-    await user.click(screen.getByText('admin:exports.statisticsTitle'));
-    await user.click(screen.getByText('admin:exports.exportPdf'));
+    await statistikErzeugen(user);
 
-    expect(await screen.findByText('admin:exports.statisticsExportError')).toBeInTheDocument();
+    expect(await screen.findByText('admin:exports.statistics.error')).toBeInTheDocument();
     expect(mockCaptureFeatureError).toHaveBeenCalledWith(expect.any(Error), 'tournament', 'loadEngineEventsForExport');
     expect(mockExportStatisticsToPDF).not.toHaveBeenCalled();
   });
   it('Aufgabe 10: Statistik-PDF-Knopf ist waehrend des Laufs gesperrt (Label "creating", kein zweiter Lauf)', async () => {
     let finishRun: (value: Map<string, never[]>) => void = () => undefined;
     mockLoadEngineEventsForExport.mockReturnValue(new Promise<Map<string, never[]>>((resolve) => { finishRun = resolve; }));
-    mockExportStatisticsToPDF.mockResolvedValue(undefined);
+    mockExportStatisticsToPDF.mockResolvedValue('saved');
     const user = userEvent.setup();
 
     render(
@@ -314,20 +322,19 @@ describe('ExportsCategory -- M8/U1 Engine-Ereignisse (F3b2)', () => {
         tournament={tournament}
         onTournamentUpdate={vi.fn()}
         onMatchesUpdate={vi.fn()}
-      />,
+      />, { wrapper: MemoryRouter },
     );
 
-    await user.click(screen.getByText('admin:exports.statisticsTitle'));
-    await user.click(screen.getByText('admin:exports.exportPdf'));
+    await statistikErzeugen(user);
 
     const creating = await screen.findByText('admin:exports.creating');
-    expect(creating.closest('button')).toBeDisabled();
+    expect(creating.closest('button')).toHaveAttribute('aria-disabled', 'true');
     await user.click(creating);
     expect(mockLoadEngineEventsForExport).toHaveBeenCalledTimes(1);
 
     finishRun(new Map());
     await waitFor(() => expect(screen.queryByText('admin:exports.creating')).toBeNull());
     // Gegenbeispiel: nach dem Lauf ist der Knopf wieder bedienbar.
-    expect(screen.getByText('admin:exports.exportPdf').closest('button')).toBeEnabled();
+    expect(screen.getByTestId('statistik-pdf-erstellen')).toHaveAttribute('aria-disabled', 'false');
   });
 });

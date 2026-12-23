@@ -6,6 +6,7 @@ import 'fake-indexeddb/auto';
 import { describe, it, expect, vi } from 'vitest';
 vi.mock('../../../../auth/hooks/useCan', () => ({ useCan: () => true, useCanState: () => ({ allowed: true, isLoading: false }) }));
 import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 
 vi.unmock('i18next');
 vi.unmock('react-i18next');
@@ -22,7 +23,7 @@ describe('@DR-029 Exporte: Spielplan als PDF steht oben', () => {
     render(
       <ToastProvider>
         <ExportsCategory tournamentId="T" tournament={scheduleTournament({})} onTournamentUpdate={vi.fn()} onMatchesUpdate={vi.fn()} />
-      </ToastProvider>,
+      </ToastProvider>, { wrapper: MemoryRouter },
     );
     const titel = screen.getByText('Spielplan als PDF');
     const anderer = screen.getByText('Spielereignisse exportieren');

@@ -14,6 +14,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 // A-11: die Komponente fragt Rechte über useCan -- hier die Turnierleitung (alles erlaubt).
 vi.mock('../../../../auth/hooks/useCan', () => ({ useCan: () => true, useCanState: () => ({ allowed: true, isLoading: false }) }));
 import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import userEvent from '@testing-library/user-event';
 
 vi.unmock('i18next');
@@ -50,7 +51,7 @@ async function restore(h: ScheduleEngine) {
       <MatchEngineContext.Provider value={h.value}>
         <ExportsCategory tournamentId="T" tournament={aktuell()} onTournamentUpdate={onTournamentUpdate} onMatchesUpdate={onMatchesUpdate} />
       </MatchEngineContext.Provider>
-    </ToastProvider>,
+    </ToastProvider>, { wrapper: MemoryRouter },
   );
   const file = new File([JSON.stringify({ version: '1.0', exportedAt: '2026-10-18T10:00:00.000Z', tournament: sicherung() })], 'backup.json', { type: 'application/json' });
   const input = container.querySelector<HTMLInputElement>('input[type="file"]');
