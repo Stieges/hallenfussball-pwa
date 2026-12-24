@@ -269,6 +269,8 @@ export class MutationQueue extends GenericMutationQueue<MutationType> {
         const reachedById = new Map<string, number>();
         /** A-15c: Version nach einem nachgereichten Abschluss, der nur die eigene Basis um eins weitergezählt hat. */
         const completedById = new Map<string, { base: number; reached: number }>();
+        /** @TM-168: Turniere mit bestätigtem Voll-Speichern, die noch niemand frisch gelesen hat. */
+        const savedScopes = new Set<string>();
         if (accountId) {
             // Vor dem Laden der Basisklasse: die erste angemeldete Queue übernimmt den Altbestand.
             const queueAdopted = adoptLegacyKey(LEGACY_QUEUE_KEY, storageKey);
@@ -391,6 +393,7 @@ export class MutationQueue extends GenericMutationQueue<MutationType> {
                         }
                         reachedById.set(item.id, reached); // @FU-110: für das Anheben wartender Einträge (rebasePending)
                         await confirmLocally(localRepo, tournament.id, base, reached);
+                        savedScopes.add(tournament.id);
                         break;
                     }
                     case 'DELETE_TOURNAMENT': {
@@ -447,5 +450,14 @@ export class MutationQueue extends GenericMutationQueue<MutationType> {
             },
         });
         if (adoptionFailed) { this.reportStorageFailure('adoptLegacyKey'); }
+        this.savedScopes = savedScopes;
+    }
+
+    private readonly savedScopes: Set<string>;
+
+    /** @TM-168: `true` genau einmal, sobald ein Voll-Speichern bestätigt ist und für das Turnier nichts mehr wartet. */
+    takeConfirmedSave(tournamentId: string): boolean {
+        if (this.hasPending(tournamentId)) { return false; }
+        return this.savedScopes.delete(tournamentId);
     }
 }

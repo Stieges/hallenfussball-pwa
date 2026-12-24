@@ -157,6 +157,7 @@ export class OfflineRepository implements ITournamentRepository, ServerRevisionS
     /** @FU-109: während eines laufenden Versuchs angestoßen (z. B. „online“) – nach dessen Ende erneut lesen. */
     private readonly discardAdoptionsAgain = new Set<string>();
     private readonly cloudCopyListeners = new Map<string, Set<() => void>>();
+    private readonly saveConfirmedListeners = new Map<string, Set<() => void>>();
     /** @TM-167: Prüfungen der K.-o.-Seiten je Turnier nacheinander, damit keine zweimal dasselbe schreibt. */
     private readonly koFills = new Map<string, Promise<void>>();
 
@@ -173,6 +174,7 @@ export class OfflineRepository implements ITournamentRepository, ServerRevisionS
         // @FU-106: nach „Verwerfen“ eines Konflikts sofort (und nach einem Neustart) den Cloud-Stand holen
         this._mutationQueue.subscribe(() => this.adoptAfterDiscard());
         this.adoptAfterDiscard();
+        this._mutationQueue.subscribe(() => this.saveConfirmedListeners.forEach((_, id) => this.announceConfirmedSave(id)));
     }
 
     /** @FU-106 (Befund C-VERWERFEN-BEHAELT-VERALTETEN-STAND): gemerkte Turniere frisch lesen; die Übernahme erzwingt `readAndAdopt`. */
@@ -197,6 +199,27 @@ export class OfflineRepository implements ITournamentRepository, ServerRevisionS
         listeners.add(listener);
         this.cloudCopyListeners.set(tournamentId, listeners);
         return () => { listeners.delete(listener); };
+    }
+
+    /**
+     * @TM-168: meldet, dass ein Voll-Speichern bestätigt ist und nichts mehr wartet -- der Aufrufer liest dann einmal frisch.
+     * Die Meldung des Servers kann vorher angekommen sein, als die ganze Kopie noch nicht übernommen werden durfte (Regel Q).
+     * Hört gerade niemand zu, bleibt die Bestätigung für den nächsten Zuhörer liegen.
+     */
+    subscribeSaveConfirmed(tournamentId: string, listener: () => void): () => void {
+        const listeners = this.saveConfirmedListeners.get(tournamentId) ?? new Set<() => void>();
+        listeners.add(listener);
+        this.saveConfirmedListeners.set(tournamentId, listeners);
+        this.announceConfirmedSave(tournamentId);
+        return () => {
+            listeners.delete(listener);
+            if (listeners.size === 0) { this.saveConfirmedListeners.delete(tournamentId); }
+        };
+    }
+
+    private announceConfirmedSave(tournamentId: string): void {
+        const listeners = this.saveConfirmedListeners.get(tournamentId);
+        if (listeners && this._mutationQueue.takeConfirmedSave(tournamentId)) { listeners.forEach((listener) => listener()); }
     }
 
     /** A-07e: Kopie gehoert dem Konto dieses Repositorys (ohne Konto unveraendert). */

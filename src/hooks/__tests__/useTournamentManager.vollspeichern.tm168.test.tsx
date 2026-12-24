@@ -38,6 +38,8 @@ vi.mock('../../lib/supabase', () => ({
   get supabase() { return server.client; },
 }));
 vi.mock('../../core/contexts/RepositoryContext', () => ({ useRepositories: () => repos.current }));
+// Der Kanal steht (s. u.): kein Abfrage-Ausweichen, sonst läse alle 5 s ein Takt nach und verdeckte das fehlende Lesen.
+vi.mock('../realtimePollFallback', () => ({ useRealtimePollFallback: () => undefined }));
 vi.mock('../../core/realtime/displaySignal', () => ({ subscribeDisplaySignal: () => () => undefined }));
 // Der Server meldet jede geänderte Spielzeile an alle Geräte, auch an das speichernde: `push.onUpdate` löst der Test aus.
 vi.mock('../useRealtimeTournament', () => ({
@@ -135,15 +137,19 @@ describe('Zeiten verschieben aus altem Stand ändert keine Besetzung (@TM-168, @
     const write = (next: Tournament) => { stand = next; cloud.setState({ tournament: next, revisions }); };
     server.client = createFakeSaveClient({ read: () => stand, write }, turnier(lokal), options);
     const echt = new SupabaseRepository();
+    // Antwort des Servers: sofort, erst nach Freigabe, oder sie geht verloren (der Server hat dann trotzdem gespeichert)
+    let antwort: () => Promise<void> = () => Promise.resolve();
     cloud.fake.save.mockImplementation(async (t: Tournament, saveOptions?: { mustExist?: boolean }) => {
       if (!net.online) { throw new TypeError('Failed to fetch'); }
-      return echt.save(t, saveOptions);
+      const version = await echt.save(t, saveOptions);
+      await antwort();
+      return version;
     });
     stores.raw.set('tournaments', [turnier(lokal)]);
     const repo = new OfflineRepository(new LocalStorageRepository(), cloud.fake as never, OLLI);
     offlineRepos.push(repo);
     repos.current = { tournamentRepository: repo, isRealtimeEnabled: true };
-    const { result } = renderHook(() => useTournamentManager('T'));
+    const { result, unmount } = renderHook(() => useTournamentManager('T'));
     await act(async () => { await settle(); });
     await waitFor(() => expect(result.current.tournament).not.toBeNull());
 
@@ -151,6 +157,18 @@ describe('Zeiten verschieben aus altem Stand ändert keine Besetzung (@TM-168, @
       cloud,
       repo,
       result,
+      schliessen: unmount,
+      stand: () => stand,
+      antwortKommtSpaeter() {
+        let frei: () => void = () => undefined;
+        let verloren: () => void = () => undefined;
+        const tor = new Promise<void>((resolve, reject) => {
+          frei = resolve;
+          verloren = () => reject(new TypeError('Failed to fetch'));
+        });
+        antwort = () => { antwort = () => Promise.resolve(); return tor; };
+        return { kommt: () => { frei(); }, gehtVerloren: () => { verloren(); } };
+      },
       /** Neuer Stand am Server (Gerät eines anderen Menschen), den Ollis Gerät noch nicht kennt. */
       serverAendert(next: Stand): void { write({ ...turnier(next, 10), version: stand.version }); },
       finale() {
@@ -277,4 +295,98 @@ describe('Zeiten verschieben aus altem Stand ändert keine Besetzung (@TM-168, @
 
     expect(stand.matches.find((m) => m.id === FINALE)?.slotA).toMatchObject({ kind: 'team', teamId: FC_NORD });
   });
+
+  // Befund C-SPEICHERN-ANZEIGE-ALTE-BESETZUNG: nach der Bestätigung liest das Gerät einmal frisch (ohne weitere Meldung)
+  const LANGE = { timeout: 8_000 };
+  const lesungen = (g: Awaited<ReturnType<typeof ollisGeraet>>) => g.cloud.fake.getWithMatchRevisions.mock.calls.length;
+  /** Bis der Server gespeichert hat, die Antwort aber noch aussteht; dann kommt seine Meldung an und wird gelesen. */
+  async function meldungVorAntwort(g: Awaited<ReturnType<typeof ollisGeraet>>) {
+    const antworten = g.antwortKommtSpaeter();
+    await g.speichern();
+    await waitFor(() => expect(g.finale().anstoss).toEqual(um('10:35')), LANGE);
+    const vorher = lesungen(g);
+    await act(async () => { push.onUpdate(); await settle(); });
+    await waitFor(() => expect(lesungen(g)).toBeGreaterThan(vorher), LANGE);
+    await act(async () => { await settle(); });
+    expect(g.repo.mutationQueue.hasPending('T')).toBe(true);
+    return antworten;
+  }
+  const warteschlangeLeer = (g: Awaited<ReturnType<typeof ollisGeraet>>) =>
+    waitFor(() => expect(g.repo.mutationQueue.hasPending('T')).toBe(false), LANGE);
+
+  it('@TM-168 Meldung kommt vor der Antwort: nach der Bestätigung zeigt das Gerät „Sieger Halbfinale 1“', async () => {
+    const g = await ollisGeraet(altFinale);
+    g.serverAendert({});
+
+    const antwort = await meldungVorAntwort(g);
+    await act(async () => { antwort.kommt(); await settle(); });
+    await warteschlangeLeer(g);
+
+    await g.zeigt('offen');
+    const lokal = (stores.raw.get('tournaments') as Tournament[])[0].matches.find((m) => m.id === FINALE);
+    expect(seite(lokal?.slotA)).toBe('offen');
+    expect(g.finale()).toEqual({ heim: 'offen', gast: 'offen', anstoss: um('10:35') });
+    expect(g.cloud.fake.save).toHaveBeenCalledTimes(1); // das Lesen löst kein Speichern aus
+  }, 30_000);
+
+  it('@TM-168 Antwort geht verloren, Wiederholung „already_applied“: danach zeigt das Gerät den Serverstand', async () => {
+    const g = await ollisGeraet(altFinale);
+    g.serverAendert({ [HF1]: beendet(1, 3), [FINALE]: heim(teamSlot(DJK_BERG, SIEGER_HF1)) });
+
+    const antwort = await meldungVorAntwort(g);
+    await act(async () => { antwort.gehtVerloren(); await settle(); });
+    await act(async () => { window.dispatchEvent(new Event('online')); await settle(); });
+    await warteschlangeLeer(g);
+
+    await g.zeigt(DJK_BERG);
+    expect(g.repo.mutationQueue.hasFailed('T', ['SAVE_TOURNAMENT'])).toBe(false);
+    expect(g.stand().version).toBe(2); // die Wiederholung hat am Server nichts geändert
+  }, 30_000);
+
+  it('@TM-168 mehrere Speicherungen kurz hintereinander: ein Lesen nach der letzten Bestätigung', async () => {
+    const g = await ollisGeraet(altFinale);
+    net.online = false;
+    await g.speichern();
+    await g.speichern((t) => ({ ...t, title: 'Live-Cup Ost', updatedAt: new Date().toISOString() }));
+    g.serverAendert({});
+    const vorher = lesungen(g);
+
+    net.online = true;
+    await act(async () => { window.dispatchEvent(new Event('online')); await settle(); });
+    await warteschlangeLeer(g);
+
+    await g.zeigt('offen');
+    expect(lesungen(g) - vorher).toBe(1);
+  }, 30_000);
+
+  it('@TM-168 scheitert das Lesen nach der Bestätigung, bleibt das Speichern gültig, ohne Fehlerhinweis', async () => {
+    const g = await ollisGeraet(altFinale);
+    g.serverAendert({});
+    g.cloud.fake.getWithMatchRevisions.mockImplementation(async () => { throw new TypeError('Failed to fetch'); });
+    const vorher = lesungen(g);
+
+    await g.speichern();
+    await warteschlangeLeer(g);
+    await waitFor(() => expect(lesungen(g)).toBeGreaterThan(vorher), LANGE);
+    await act(async () => { await settle(); });
+
+    expect(g.finale()).toEqual({ heim: 'offen', gast: 'offen', anstoss: um('10:35') });
+    expect(g.repo.mutationQueue.hasFailed('T', ['SAVE_TOURNAMENT'])).toBe(false);
+    expect(g.result.current.loadingError).toBeNull();
+    expect(g.result.current.tournament?.matches).toHaveLength(3);
+    expect(g.cloud.fake.save).toHaveBeenCalledTimes(1);
+  }, 30_000);
+
+  it('@TM-168 wird die Ansicht erst nach der Meldung geschlossen und neu geöffnet, liest sie trotzdem frisch', async () => {
+    const platz = (team: string): Partial<Match> => ({ slotA: teamSlot(team, ERSTER_A), originA: ERSTER_A });
+    const g = await ollisGeraet({ [FINALE]: platz(FC_NORD) });
+    g.serverAendert({ [FINALE]: platz(DJK_BERG) });
+    const antwort = await meldungVorAntwort(g);
+    g.schliessen();
+    await act(async () => { antwort.kommt(); await settle(); });
+    await warteschlangeLeer(g);
+
+    const neu = renderHook(() => useTournamentManager('T'));
+    await waitFor(() => expect(seite(neu.result.current.tournament?.matches.find((m) => m.id === FINALE)?.slotA)).toBe(DJK_BERG), { timeout: 3_000 });
+  }, 30_000);
 });
