@@ -30,7 +30,8 @@ export type AbpfiffErgebnis =
    * `rueckwirkend`: das Ende liegt so weit zurück, dass „Spiel fortsetzen“ nicht mehr angeboten wird.
    */
   | { art: 'beendet'; pfiffId: string | null; rueckwirkend: boolean }
-  | { art: 'imCockpit'; halbzeit: boolean }
+  /** `stillesEndeId`: Spielzeit schon abgelaufen, das Cockpit trägt dieses Ende gleich selbst nach (dann ohne Ton). */
+  | { art: 'imCockpit'; halbzeit: boolean; stillesEndeId: string | null }
   | { art: 'misslungen' };
 
 export interface EngineCommandHandlers {

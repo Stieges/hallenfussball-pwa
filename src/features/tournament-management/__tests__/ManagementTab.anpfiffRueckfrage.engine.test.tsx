@@ -391,6 +391,19 @@ describe('@SL-290 [App] Abpfiff vergessen: die Spielzeit ist abgelaufen', () => 
   });
 });
 
+describe('@SL-290 [App] Abgelaufenes K.-o.-Spiel 9 steht unentschieden: es öffnet sich still', () => {
+  it.each([[1], [2]])('@SL-290 %i Abschnitt(e): das Ende von selbst trägt sich im Cockpit nach, ohne Ton und Vibration', async (sections) => {
+    await anpfeifenEngine('engine-9', { ...RULES, knockout: true, sections: sections as MatchRules['sections'] });
+    vergehe(25 * 60_000);
+    await tomWillSpiel11();
+    await antworte('anpfiff-rueckfrage-abpfeifen');
+    await waitFor(() => { expect(status('engine-9')).not.toBe('running'); });
+    await act(async () => { await new Promise((r) => { setTimeout(r, 100); }); });
+    expect(ton.play).not.toHaveBeenCalled();
+    expect(navigator.vibrate).not.toHaveBeenCalled();
+  });
+});
+
 describe('@SL-290 @HT-033 [App] Ton am leitenden Gerät beim Abpfeifen aus der Frage', () => {
   const pfeifeSpiel9Ab = async (): Promise<void> => {
     await anpfeifenEngine('engine-9');

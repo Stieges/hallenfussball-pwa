@@ -10,6 +10,7 @@ import type { Match } from '../../../types/tournament';
 import type { LiveMatch } from '../../../components/live-cockpit/types';
 import { offenesSpielVorAnpfiff } from '../../../components/live-cockpit/model/anpfiffRueckfrage';
 import { DOPPELTIPP_SPERRE_MS } from '../../../components/live-cockpit/model/doppeltippSperre';
+import { ohnePfiff } from '../../../components/live-cockpit/hooks/useWhistle';
 import { useToast } from '../../../components/ui/Toast';
 import type { AbpfiffErgebnis } from '../../../hooks/engineCommandWiringTypes';
 import { useMatchEngineContextOptional } from '../../match-engine/useMatchEngineContext';
@@ -107,8 +108,9 @@ export function useAnpfiffRueckfrage(p: AnpfiffRueckfrageParams): {
     if (ergebnis.art === 'beendet') {
       pfeife(ergebnis.pfiffId); // Ton und Vibration wie beim Abpfiff (@HT-033); abgelaufene Spiele bleiben still
       // Sonst keine Meldung: die Zeile „Spiel 9 · Ende … / fortsetzen“ sagt es, eine Meldung läge am Handy über „Anpfiff“
-      if (ergebnis.rueckwirkend) { showInfo(t('anpfiffRueckfrage.beendet', { spiel: nummer, stand })); }
+      if (ergebnis.rueckwirkend) { showInfo(t(stand ? 'anpfiffRueckfrage.beendet' : 'anpfiffRueckfrage.beendetOhneStand', { spiel: nummer, stand })); }
     } else if (ergebnis.art === 'imCockpit') {
+      if (ergebnis.stillesEndeId !== null) { ohnePfiff(ergebnis.stillesEndeId); } // abgelaufen: auch das nachgetragene Ende bleibt still
       p.oeffneSpiel(matchId);
       showInfo(t(ergebnis.halbzeit ? 'anpfiffRueckfrage.imCockpitHalbzeit' : 'anpfiffRueckfrage.imCockpit', { spiel: nummer }));
     }

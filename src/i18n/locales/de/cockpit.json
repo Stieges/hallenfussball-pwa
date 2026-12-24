@@ -474,7 +474,8 @@
     "abbrechen": "Abbrechen",
     "imCockpit": "Spiel {{spiel}} lässt sich noch nicht abpfeifen. Es ist jetzt im Cockpit offen.",
     "imCockpitHalbzeit": "Spiel {{spiel}} ist in der Halbzeit und lässt sich noch nicht abpfeifen. Es ist jetzt im Cockpit offen.",
-    "beendet": "Spiel {{spiel}} beendet, {{stand}}"
+    "beendet": "Spiel {{spiel}} beendet, {{stand}}",
+    "beendetOhneStand": "Spiel {{spiel}} beendet"
   },
   "haengend": {
     "text": "Spiel {{nummer}} ist noch offen – beenden oder prüfen",

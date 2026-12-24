@@ -6,7 +6,7 @@
  */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { test, expect } from './helpers/test-fixtures';
 import { animationenFertig } from './helpers/animationenFertig';
 import { buildVisualTournament } from './visual/helpers';
@@ -29,11 +29,12 @@ function turnier(): Record<string, unknown> {
 
 const GERAETE = [{ name: 'handy', width: 390, height: 844 }, { name: 'tablet', width: 768, height: 1024 }, { name: 'laptop', width: 1440, height: 900 }] as const;
 
-async function bild(page: Page, outputDir: string, name: string): Promise<void> {
+/** Ganzer Bildschirm, oder nur `ausschnitt` in voller Größe (lesbar ohne Vergrößern). */
+async function bild(page: Page, outputDir: string, name: string, ausschnitt?: Locator): Promise<void> {
   await animationenFertig(page);
   const ordner = process.env.SL290_BILDER ?? outputDir;
   mkdirSync(ordner, { recursive: true });
-  await page.screenshot({ path: join(ordner, `${name}.png`) });
+  await (ausschnitt ?? page).screenshot({ path: join(ordner, `${name}.png`) });
 }
 
 const zumSpiel = async (page: Page, nr: number, feld: number): Promise<void> => {
@@ -120,6 +121,8 @@ test.describe('@SL-290 Rückfrage vor dem Anpfiff', () => {
             // Spiel 11 steht zum Anpfiff bereit und ist nicht angepfiffen
             await expect(page.getByTestId('match-start-button')).toBeEnabled();
             await expect(page.getByTestId('match-pause-button')).toHaveCount(0);
+            // Spiel 9 ist beendet: oben steht die Zeile zum Fortsetzen (erst dann ist das Bild fertig)
+            await expect(page.getByRole('button', { name: 'Spiel 9 fortsetzen' })).toBeVisible();
           } else {
             await expect(page.getByTestId('match-pause-button')).toBeVisible();
             await expect(page.getByText('Spiel 9 ist noch offen – beenden oder prüfen')).toBeVisible();
@@ -148,11 +151,11 @@ test.describe('@SL-290 Rückfrage vor dem Anpfiff', () => {
     await page.locator(`[data-testid="match-name-${id(11)}-home"]:visible`).first().click();
     await page.getByTestId('match-action-kickOff').click();
     await expect(page.getByText('Spiel 9 läuft weiter. Trotzdem zu Spiel 11 wechseln?')).toBeVisible();
-    await bild(page, testInfo.outputDir, 'spielplan-erste-frage');
+    await bild(page, testInfo.outputDir, 'spielplan-erste-frage', page.locator('[aria-modal="true"]'));
     await page.getByTestId('confirm-dialog-confirm').click();
     await page.getByTestId('match-start-button').click();
     await expect(rueckfrage(page)).toBeVisible();
-    await bild(page, testInfo.outputDir, 'spielplan-zweite-frage');
+    await bild(page, testInfo.outputDir, 'spielplan-zweite-frage', page.getByTestId('anpfiff-rueckfrage'));
   });
 
   for (const abstand of [50, 150, 300]) {
@@ -204,6 +207,24 @@ test.describe('@SL-290 Rückfrage vor dem Anpfiff', () => {
       await bild(page, testInfo.outputDir, `danach-abgelaufen-${g.name}-light`);
     });
   }
+
+  test('@SL-290 · handy · Spiel 9 in der Halbzeit: „abpfeifen“ öffnet Spiel 9 mit Hinweis', async ({ page, seedIndexedDB }, testInfo) => {
+    await page.clock.install();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript(() => localStorage.setItem('hallenfussball-settings', JSON.stringify({ language: 'de' })));
+    await seedIndexedDB({ tournaments: [{ ...turnier(), gamePeriods: 2, halftimeBreak: 1 }] });
+    await pfeifeAn(page, 9, 1);
+    await page.clock.fastForward('10:30'); // die erste Halbzeit endet von selbst
+    await expect(page.getByTestId('match-wiederanpfiff-button')).toBeVisible();
+    await zumSpiel(page, 11, 1);
+    await page.getByTestId('match-start-button').click();
+    await expect(rueckfrage(page)).toBeVisible();
+    await page.clock.runFor(1100);
+    await page.getByTestId('anpfiff-rueckfrage-abpfeifen').click();
+    await expect(page.getByText('Spiel 9 ist in der Halbzeit und lässt sich noch nicht abpfeifen. Es ist jetzt im Cockpit offen.')).toBeVisible();
+    await expect(page.getByTestId('match-wiederanpfiff-button')).toBeVisible();
+    await bild(page, testInfo.outputDir, 'halbzeit-hinweis-handy-light');
+  });
 
   test('@SL-290 · handy · Englisch: „Match 9 is still running on Field 1“', async ({ page, seedIndexedDB }, testInfo) => {
     await page.setViewportSize({ width: 390, height: 844 });

@@ -12,7 +12,7 @@ import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DEFAULT_MATCH_COCKPIT_SETTINGS, type Tournament } from '../types/tournament';
 import type { LiveMatch } from '../core/models/LiveMatch';
-import { endeAnDerGrenze, MatchCommandRejectedError, phaseViewOf, QUITTUNG_MS, type CommandResult, type MatchCommands, type TiebreakChoice } from '../core/match/client';
+import { autoEndEventId, endeAnDerGrenze, MatchCommandRejectedError, phaseViewOf, QUITTUNG_MS, type CommandResult, type MatchCommands, type TiebreakChoice } from '../core/match/client';
 import type { MatchContext } from '../core/match';
 import { sharedMatchCommands } from '../features/match-engine/sharedMatchCommands';
 import type { MatchEngineContextValue } from '../features/match-engine/matchEngineContextInstance';
@@ -198,12 +198,17 @@ export function useEngineCommandWiring(
       // Spielzeit schon abgelaufen: Ende an der Grenze wie beim Ende von selbst, nicht „jetzt“
       const serverNow = matchEngineContext.engine.serverNow();
       const lage = phaseViewOf(view.result.state, ctx, serverNow);
+      const grenze = { matchId, section: lage.section, limitClockMs: lage.limitClockMs, reopenCount: lage.reopenCount };
       const timing = lage.limitAt !== null && serverNow >= lage.limitAt
-        ? endeAnDerGrenze({ matchId, kind: 'MATCH_END', section: lage.section, limitClockMs: lage.limitClockMs, reopenCount: lage.reopenCount }, lage.limitAt)
+        ? endeAnDerGrenze({ ...grenze, kind: 'MATCH_END' }, lage.limitAt)
         : undefined;
       const wirkung = abpfiffWirkung(view, serverNow, ctx, actor, timing);
       if (wirkung === 'schonBeendet') { return { art: 'beendet', pfiffId: null, rueckwirkend: false }; }
-      if (wirkung === 'offen') { return { art: 'imCockpit', halbzeit: lage.status === 'section_break' }; }
+      if (wirkung === 'offen') {
+        // Kennung des Endes, das `useAutoSectionEnd` beim Öffnen sendet
+        const kind = lage.isLastRegularSection || lage.phase === 'overtime' ? 'MATCH_END' : 'SECTION_END';
+        return { art: 'imCockpit', halbzeit: lage.status === 'section_break', stillesEndeId: timing ? autoEndEventId({ ...grenze, kind }) : null };
+      }
       const eventId = await run(() => commands.finish(matchId, ctx, actor, timing));
       if (eventId === null) { return misslungen; }
       return { art: 'beendet', pfiffId: timing ? null : eventId, rueckwirkend: timing !== undefined && serverNow - timing.at >= QUITTUNG_MS };
