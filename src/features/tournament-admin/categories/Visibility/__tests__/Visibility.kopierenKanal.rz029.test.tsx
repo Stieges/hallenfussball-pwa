@@ -39,7 +39,7 @@ describe('@RZ-029 Link kopieren in der Verwaltung', () => {
     fireEvent.click(screen.getByText('Turnier-Sichtbarkeit'));
     const angezeigt = `${window.location.origin}/#/live/NIKO26`;
     expect(screen.getByDisplayValue(angezeigt)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: '📋 Kopieren' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Kopieren' }));
     await waitFor(() => expect(schreiben).toHaveBeenCalledWith(`${angezeigt}?k=l`));
   });
 });

@@ -59,7 +59,7 @@ describe('@LZ-037 Zuschauer-Schalter nach dem Abschluss', () => {
     for (const radio of radios) {
       expect(radio).toBeEnabled();
     }
-    fireEvent.click(screen.getByText('🔒 Privat'));
+    fireEvent.click(screen.getByText('Privat'));
     await waitFor(() => expect(makeTournamentPrivate).toHaveBeenCalledWith('cup'));
   });
 

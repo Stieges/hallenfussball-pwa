@@ -15,7 +15,8 @@
 import { useState, CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Card, Input, InlineNotice } from '../../components/ui';
-import { cssVars } from '../../design-tokens';
+import { cssVars, iconSizeValues } from '../../design-tokens';
+import { Icons } from '../../components/ui/Icons';
 import type { Tournament, TournamentField } from '../../types/tournament';
 import { useFields } from '../../hooks';
 import { effectiveFields } from '../../core/view';
@@ -185,7 +186,10 @@ export function FieldManagement({
     background: 'transparent',
     border: `1px solid ${cssVars.colors.borderControl}`,
     cursor: 'pointer',
-    fontSize: cssVars.fontSizes.lg,
+    color: cssVars.colors.textPrimary,
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
   };
 
   const editFormStyle: CSSProperties = {
@@ -338,8 +342,9 @@ export function FieldManagement({
                         style={actionButtonStyle}
                         onClick={() => handleStartEdit(field)}
                         title={t('field.editLabel')}
+                        aria-label={`${t('field.editLabel')}: ${displayName}`}
                       >
-                        ✏️
+                        <Icons.Edit size={iconSizeValues.md} />
                       </button>
                     )}
                   </div>

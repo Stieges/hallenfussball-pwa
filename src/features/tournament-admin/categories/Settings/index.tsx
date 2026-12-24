@@ -13,7 +13,9 @@
 import { CSSProperties, useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { cssVars } from '../../../../design-tokens';
+import { cssVars, iconSizeValues } from '../../../../design-tokens';
+import { Icons } from '../../../../components/ui/Icons';
+import { HinweisSymbol } from '../shared/HinweisSymbol';
 import { CategoryPage, CollapsibleSection } from '../shared';
 import { FieldManagement } from '../../../tournament-management/FieldManagement';
 import { GameTimesSection } from './GameTimesSection';
@@ -163,7 +165,7 @@ export function SettingsCategory({
     >
 
       {/* Duplicate Tournament - Functional */}
-      <CollapsibleSection icon="📋" title={t('settingsSection.duplicateTournament')} defaultOpen>
+      <CollapsibleSection title={t('settingsSection.duplicateTournament')} defaultOpen>
         <p style={{ color: cssVars.colors.textSecondary, marginBottom: cssVars.spacing.md }}>
           {t('settingsSection.duplicateDesc')}
         </p>
@@ -201,21 +203,21 @@ export function SettingsCategory({
 
         {duplicateSuccess && (
           <div style={styles.success}>
-            <span>✅</span>
+            <HinweisSymbol><Icons.CheckCircle size={iconSizeValues.sm} /></HinweisSymbol>
             <span>{duplicateSuccess}</span>
           </div>
         )}
 
         {duplicateError && (
           <div style={styles.error}>
-            <span>❌</span>
+            <HinweisSymbol><Icons.CircleX size={iconSizeValues.sm} /></HinweisSymbol>
             <span>{duplicateError}</span>
           </div>
         )}
       </CollapsibleSection>
 
       {/* Field Management */}
-      <CollapsibleSection icon="🏟️" title={t('settingsSection.fieldManagement')} defaultOpen>
+      <CollapsibleSection title={t('settingsSection.fieldManagement')} defaultOpen>
         <FieldManagement tournament={tournament} onTournamentUpdate={handleTournamentUpdate} />
       </CollapsibleSection>
 

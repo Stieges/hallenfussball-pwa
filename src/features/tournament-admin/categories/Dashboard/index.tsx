@@ -9,7 +9,7 @@
 import { useMemo, CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { cssVars } from '../../../../design-tokens';
+import { cssVars, iconSizeValues } from '../../../../design-tokens';
 import { CategoryPage, CollapsibleSection } from '../shared';
 import { WasFehltNochEinstieg } from '../../../vorbereiten/ui/WasFehltNochEinstieg';
 import type { Tournament, Match } from '../../../../types/tournament';
@@ -19,6 +19,7 @@ import { lifecycleOf } from '../../../../core/services/lifecycle';
 import { FinishTournamentSection } from '../../../tournament-finish/components/FinishTournamentSection';
 import { Versus } from '../../../../components/ui/atoms';
 import { AdminCategoryIcon } from '../../components/AdminCategoryIcon';
+import { Icons } from '../../../../components/ui/Icons';
 
 // =============================================================================
 // PROPS
@@ -161,7 +162,7 @@ const styles = {
   } as CSSProperties,
 
   actionIcon: {
-    fontSize: 20,
+    display: 'flex',
     flexShrink: 0,
   } as CSSProperties,
 
@@ -457,7 +458,7 @@ export function DashboardCategory({
 
       {/* Running Matches */}
       {stats.runningMatches.length > 0 && (
-        <CollapsibleSection icon="🏃" title={t('dashboard.runningMatches', { count: stats.runningMatches.length })} defaultOpen>
+        <CollapsibleSection title={t('dashboard.runningMatches', { count: stats.runningMatches.length })} defaultOpen>
           <div style={styles.runningMatchesList}>
             {stats.runningMatches.map((match: Match) => (
               <div key={match.id} style={styles.runningMatchItem}>
@@ -480,7 +481,7 @@ export function DashboardCategory({
 
       {/* Next Match */}
       {stats.nextMatch && (
-        <CollapsibleSection icon="⏭️" title={t('dashboard.nextMatch')} defaultOpen>
+        <CollapsibleSection title={t('dashboard.nextMatch')} defaultOpen>
           <div style={styles.nextMatchCard}>
             <div style={styles.nextMatchHeader}>
               <span style={styles.nextMatchLabel}>{t('dashboard.upcoming')}</span>
@@ -503,41 +504,41 @@ export function DashboardCategory({
       )}
 
       {/* Quick Actions */}
-      <CollapsibleSection icon="⚡" title={t('dashboard.quickActions')} defaultOpen>
+      <CollapsibleSection title={t('dashboard.quickActions')} defaultOpen>
         <div style={styles.quickActions}>
           <button
             style={styles.actionButton}
             onClick={() => { void navigate(`/tournament/${tournamentId}`); }}
           >
-            <span style={styles.actionIcon}>📋</span>
+            <span style={styles.actionIcon}><Icons.Calendar size={iconSizeValues.md} /></span>
             <span>{t('dashboard.openSchedule')}</span>
           </button>
           <button
             style={styles.actionButton}
             onClick={() => { void navigate(`/tournament/${tournamentId}/admin/visibility`); }}
           >
-            <span style={styles.actionIcon}>👁️</span>
+            <span style={styles.actionIcon}><Icons.Eye size={iconSizeValues.md} /></span>
             <span>{t('dashboard.visibility')}</span>
           </button>
           <button
             style={styles.actionButton}
             onClick={() => { void navigate(`/tournament/${tournamentId}/admin/exports`); }}
           >
-            <span style={styles.actionIcon}>📥</span>
+            <span style={styles.actionIcon}><Icons.FileDown size={iconSizeValues.md} /></span>
             <span>{t('dashboard.export')}</span>
           </button>
           <button
             style={styles.actionButton}
             onClick={() => { void navigate(`/tournament/${tournamentId}/admin/activity-log`); }}
           >
-            <span style={styles.actionIcon}>📋</span>
+            <span style={styles.actionIcon}><Icons.History size={iconSizeValues.md} /></span>
             <span>{t('dashboard.activityLog')}</span>
           </button>
         </div>
       </CollapsibleSection>
 
       {/* Tournament Info */}
-      <CollapsibleSection icon="ℹ️" title={t('dashboard.tournamentInfo')}>
+      <CollapsibleSection title={t('dashboard.tournamentInfo')}>
         <div style={{ display: 'grid', gap: cssVars.spacing.sm }}>
           <div style={{ display: 'flex', justifyContent: 'space-between' }}>
             <span style={{ color: cssVars.colors.textSecondary }}>{t('dashboard.infoDate')}</span>

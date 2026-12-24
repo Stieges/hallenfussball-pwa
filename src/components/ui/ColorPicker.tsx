@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, CSSProperties } from 'react';
 import { HexColorPicker } from 'react-colorful';
-import { cssVars } from '../../design-tokens';
+import { cssVars, iconSizeValues } from '../../design-tokens';
+import { Icons } from './Icons';
 import { wizardJerseyPresets } from '../../design-tokens/colors/palette';
 import { useTranslation } from 'react-i18next';
 import { ColorDot } from './atoms/ColorDot';
@@ -231,7 +232,7 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({
           </>
         )}
         <span style={{ marginLeft: valueLabel === undefined || unknown ? 'auto' : undefined, color: cssVars.colors.textSecondary }}>
-          {isOpen ? '▲' : '▼'}
+          {isOpen ? <Icons.ChevronUp size={iconSizeValues.sm} /> : <Icons.ChevronDown size={iconSizeValues.sm} />}
         </span>
       </button>
 
