@@ -7,7 +7,10 @@
  */
 import { describe, expect, it } from 'vitest';
 import fixtureJson from '../__fixtures__/save-besetzung-regel.json';
-import { mapMatchToScheduleUpdate } from '../supabaseMappers';
+import { mapMatchToScheduleUpdate, openAutoResolvedSides } from '../supabaseMappers';
+import { teamSlot } from '../../models/matchSlot';
+import { assignTeamToSide } from '../../models/matchAssignment';
+import type { Match } from '../../../types/tournament';
 import type { Database } from '../../../types/supabase';
 
 type MatchInsert = Parameters<typeof mapMatchToScheduleUpdate>[0];
@@ -22,7 +25,7 @@ interface FixtureRow {
   server: SideState;
   expect: 'server' | 'local';
 }
-const fx = fixtureJson as unknown as { rows: FixtureRow[] };
+const fx = fixtureJson as unknown as { rows: FixtureRow[]; automaticRows: Array<Omit<FixtureRow, 'expect'> & { expect: 'server' | 'offen' }> };
 
 const TEAM_ID = { A: '11111111-1111-4111-8111-111111111111', B: '22222222-2222-4222-8222-222222222222' } as const;
 const SOURCE = { kind: 'matchResult', matchId: '33333333-3333-4333-8333-333333333333', role: 'winner' } as const;
@@ -51,4 +54,33 @@ describe('Besetzungsregel beim Speichern (@TM-027), TypeScript-Seite', () => {
       });
     }
   }
+});
+
+describe('Automatisch besetzte Seite beim Voll-Speichern (@TM-168, @TM-169)', () => {
+  const automatisch = { slotA: teamSlot(TEAM_ID.A, SOURCE), slotB: teamSlot(TEAM_ID.A, SOURCE) };
+  const zeile = { team_a_id: TEAM_ID.A, team_b_id: TEAM_ID.A, slot_a_source: SOURCE, slot_b_source: SOURCE };
+
+  for (const side of ['A', 'B'] as Side[]) {
+    const x = side === 'A' ? 'a' : 'b';
+    for (const row of fx.automaticRows) {
+      it(`Seite ${side}: ${row.name}`, () => {
+        const sent = openAutoResolvedSides(zeile, automatisch);
+        const remote = { team_a_id: null, team_b_id: null, [`team_${x}_id`]: teamOf(row.server) } as { team_a_id: string | null; team_b_id: string | null };
+        const update = mapMatchToScheduleUpdate(sent as unknown as MatchInsert, remote) as Record<string, unknown>;
+        if (row.expect === 'server') {
+          expect(`team_${x}_id` in update).toBe(false);
+          expect(`slot_${x}_source` in update).toBe(false);
+        } else {
+          expect(update[`team_${x}_id`]).toBeNull();
+          expect(update[`slot_${x}_source`]).toEqual(SOURCE);
+        }
+      });
+    }
+  }
+
+  it('Gegenbeispiel @TM-169: eine von Hand gesetzte Seite bleibt in der Zeile', () => {
+    const vonHand = assignTeamToSide({ ...automatisch } as unknown as Match, 'A', TEAM_ID.B);
+    const row = { team_a_id: TEAM_ID.B, team_b_id: TEAM_ID.A };
+    expect(openAutoResolvedSides(row, vonHand)).toEqual({ team_a_id: TEAM_ID.B, team_b_id: null });
+  });
 });

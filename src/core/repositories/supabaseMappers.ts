@@ -285,10 +285,27 @@ function keepsRemoteSide(localTeamId: string | null, remoteTeamId: string | null
  * B2 (hf-xos.2, Rückfall nach Daniels Entscheidung A1): Eine auf dem Gerät automatisch aufgelöste Seite
  * (Team mit `resolvedFrom`, ohne `assignedBy`) schreibt das Gerät nur, solange die Cloud-Seite noch offen ist.
  * Hat der Server (oder ein anderes Gerät) die Seite schon besetzt, bleibt die Cloud-Seite stehen – auch bei einem
- * anderen Team (C-DELTA-LOKALE-AUFLOESUNG, nur der Delta-Weg; das Voll-Speichern ist offen). Von Hand besetzte Seiten gehen weiter.
+ * anderen Team (C-DELTA-LOKALE-AUFLOESUNG; beim Voll-Speichern: `openAutoResolvedSides`). Von Hand besetzte Seiten gehen weiter.
  */
 function keepsRemoteSideOverAutoResolved(slot: MatchSlot, remoteTeamId: string | null | undefined): boolean {
   return isAutoResolvedSlot(slot) && (remoteTeamId ?? null) !== null;
+}
+
+/**
+ * @TM-168/@TM-169 (Voll-Speichern): Zeile eines BESTEHENDEN Spiels – eine automatisch besetzte Seite geht als „offen mit
+ * Herkunft“ (`team_x_id` NULL, `slot_x_source` bleibt). Damit behält der Server seinen Wert (`keepsRemoteSide` bzw. dieselbe
+ * Regel in `save_tournament`): besetzt, anders besetzt oder geleert. Von Hand gesetzte Seiten bleiben unverändert.
+ * Nie auf neue Spiele anwenden – ihre Besetzung kennt der Server noch nicht.
+ */
+export function openAutoResolvedSides<T extends Pick<MatchInsert, 'team_a_id' | 'team_b_id'>>(
+  row: T,
+  match: Pick<Match, 'slotA' | 'slotB'>
+): T {
+  return {
+    ...row,
+    ...(isAutoResolvedSlot(match.slotA) ? { team_a_id: null } : {}),
+    ...(isAutoResolvedSlot(match.slotB) ? { team_b_id: null } : {}),
+  };
 }
 
 /**
@@ -374,7 +391,8 @@ export function mapMatchToSupabase(
  * OFFEN (`team_x_id` NULL), in der Cloud aber schon BESETZT (ein anderes Gerät hat aufgelöst), werden
  * `team_x_id`/`slot_x_source` dieser Seite NICHT gesendet – ein veralteter lokaler Stand setzt eine
  * Auflösung nie zurück (die Turnierversion schützt hier nicht: Slot-Updates zählen sie nicht hoch).
- * Lokal besetzte Seiten werden immer gesendet (Tausch/Ersatz durch die Leitung).
+ * Lokal besetzte Seiten werden immer gesendet (Tausch/Ersatz durch die Leitung); automatisch besetzte Seiten kommen beim
+ * Voll-Speichern schon offen an (`openAutoResolvedSides`, @TM-168).
  * Server-seitige Auflösung: A-13/A-14, Befund C-DELTA-LOKALE-AUFLOESUNG.
  */
 export function mapMatchToScheduleUpdate(
