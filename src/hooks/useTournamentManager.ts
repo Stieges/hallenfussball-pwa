@@ -317,7 +317,13 @@ export function useTournamentManager(tournamentId: string) {
         setTournament((current) => (current ? applySlotUpdates(current, updates) : current));
         service.schedule.updateMatches(tournamentId, updates).catch(() => { setError('Speichern fehlgeschlagen'); });
     }, [service, tournamentId, lifecycleLock.closed]);
-    useKoResolutionAfterAck(overlaidTournament, applyKoSlots);
+    // @TM-166/@TM-167: im Konto prüft und schreibt nur der Weg über den Serverstand; danach liest die Anzeige frisch (auch ohne Push)
+    const fillKoOnServer = useCallback(async () => {
+        if (lifecycleLock.closed) { return; }
+        await tournamentRepository.fillMissingKoSides?.(tournamentId);
+        pushCoalescer.trigger();
+    }, [tournamentRepository, tournamentId, lifecycleLock.closed, pushCoalescer]);
+    useKoResolutionAfterAck(overlaidTournament, applyKoSlots, tournamentRepository.fillMissingKoSides ? fillKoOnServer : undefined);
 
     // =========================================================================
     // BACKWARD COMPATIBILITY: Schedule View and Standings

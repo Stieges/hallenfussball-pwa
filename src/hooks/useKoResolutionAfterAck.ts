@@ -4,6 +4,8 @@
  * (immer gemountet, solange das Turnier offen ist). Die wartenden Einträge liegen in `koResolutionQueue`
  * (Gerätespeicher), damit Tab-Wechsel und Neuladen nichts verlieren.
  * Angenommen (`acked`/`confirmed`) + Spiel beendet → Slot-Updates (idempotent); abgelehnt → keine Auflösung.
+ * @TM-166/@TM-167: Im Konto (`fillOnServer` gesetzt) rechnet das Gerät nie mit seiner Anzeige, sondern prüft am Server.
+ * Der Eintrag bleibt vorgemerkt, bis das gelingt; neue Versuche nach 5 s mit wachsendem Abstand, bei Netzrückkehr sofort.
  */
 import { useCallback, useEffect, useRef } from 'react';
 import type { Tournament } from '../types/tournament';
@@ -13,6 +15,19 @@ import { useMatchEngineContextOptional } from '../features/match-engine/useMatch
 import { buildValidMatches } from './engineMatchModel';
 import { readKoQueue, removeFromKoQueue, subscribeKoQueue, type KoAwaitedEntry } from './koResolutionQueue';
 import { slotUpdatesAfterResult, withEngineResult } from './koSlotResolution';
+import { isKoPredecessor } from '../core/services/koSlotUpdates';
+
+const RETRY_FIRST_MS = 5_000;
+const RETRY_MAX_MS = 60_000;
+
+interface Retry {
+  tried: Set<string>;
+  failures: number;
+  notBefore: number;
+  timer: ReturnType<typeof setTimeout> | undefined;
+}
+
+const freshRetry = (): Retry => ({ tried: new Set(), failures: 0, notBefore: 0, timer: undefined });
 
 type EntryState = 'pending' | 'accepted' | 'rejected';
 
@@ -27,19 +42,52 @@ async function entryState(context: MatchEngineContextValue, awaited: KoAwaitedEn
   return [...copy.acked, ...copy.confirmed].some((event) => event.id === awaited.eventId) ? 'accepted' : 'rejected';
 }
 
-export function useKoResolutionAfterAck(tournament: Tournament | null, onSlotUpdates: (updates: MatchUpdate[]) => void): void {
+export function useKoResolutionAfterAck(
+  tournament: Tournament | null,
+  onSlotUpdates: (updates: MatchUpdate[]) => void,
+  fillOnServer?: () => Promise<void>,
+): void {
   const context = useMatchEngineContextOptional();
   const tournamentRef = useRef(tournament);
   tournamentRef.current = tournament;
   const running = useRef(false);
   const again = useRef(false);
+  const fillRef = useRef(fillOnServer);
+  fillRef.current = fillOnServer;
+  const retry = useRef<Retry>(freshRetry());
+  const checkRef = useRef<() => void>(() => undefined);
+
+  const verifyOnServer = useCallback(async (accountId: string, tournamentId: string, eventIds: Set<string>, fill: () => Promise<void>): Promise<void> => {
+    const state = retry.current;
+    // Ein Dauerfehler löst keine Flut aus: Meldungen der Engine warten den Abstand ab, nur ein neuer Eintrag nicht.
+    if (Date.now() < state.notBefore && [...eventIds].every((id) => state.tried.has(id))) {
+      return;
+    }
+    eventIds.forEach((id) => state.tried.add(id));
+    clearTimeout(state.timer);
+    try {
+      await fill();
+      state.failures = 0;
+      state.notBefore = 0;
+      removeFromKoQueue(accountId, tournamentId, eventIds);
+    } catch {
+      const delay = Math.min(RETRY_FIRST_MS * 2 ** state.failures, RETRY_MAX_MS);
+      state.failures += 1;
+      state.notBefore = Date.now() + delay;
+      if (retry.current === state) {
+        state.timer = setTimeout(() => { checkRef.current(); }, delay);
+      }
+    }
+  }, []);
 
   const checkOnce = useCallback(async (): Promise<void> => {
     const current = tournamentRef.current;
     if (!current || !context) {
       return;
     }
+    const fill = fillRef.current;
     const done = new Set<string>();
+    const toVerify = new Set<string>();
     let resolved = current;
     let accepted = false;
     for (const awaited of readKoQueue(context.accountId, current.id)) {
@@ -47,16 +95,22 @@ export function useKoResolutionAfterAck(tournament: Tournament | null, onSlotUpd
       if (state === 'pending') {
         continue;
       }
-      done.add(awaited.eventId);
       const entry = buildValidMatches(current).find((candidate) => candidate.matchId === awaited.matchId);
-      if (state === 'rejected' || !entry) {
+      if (state === 'rejected' || !entry || (fill && !isKoPredecessor(current.matches, awaited.matchId))) {
+        done.add(awaited.eventId);
         continue;
       }
       if (!context.engine.view(entry.matchId)) {
         await context.engine.ensureMatch(entry.matchId, entry.ctx, current.id);
       }
       const view = context.engine.view(entry.matchId);
-      if (view?.result.state.status === 'finished') {
+      const finished = view?.result.state.status === 'finished';
+      if (finished && fill) {
+        toVerify.add(awaited.eventId);
+        continue;
+      }
+      done.add(awaited.eventId);
+      if (finished) {
         resolved = withEngineResult(resolved, entry, view);
         accepted = true;
       }
@@ -68,7 +122,10 @@ export function useKoResolutionAfterAck(tournament: Tournament | null, onSlotUpd
     if (updates.length > 0) {
       onSlotUpdates(updates);
     }
-  }, [context, onSlotUpdates]);
+    if (fill && toVerify.size > 0) {
+      await verifyOnServer(context.accountId, current.id, toVerify, fill);
+    }
+  }, [context, onSlotUpdates, verifyOnServer]);
 
   // Ein Lauf zur Zeit; Anstöße währenddessen ergeben genau einen weiteren Lauf.
   const check = useCallback(async (): Promise<void> => {
@@ -87,6 +144,8 @@ export function useKoResolutionAfterAck(tournament: Tournament | null, onSlotUpd
     }
   }, [checkOnce]);
 
+  checkRef.current = () => { void check(); };
+
   const tournamentId = tournament?.id;
   useEffect(() => {
     if (!context || !tournamentId) {
@@ -95,6 +154,19 @@ export function useKoResolutionAfterAck(tournament: Tournament | null, onSlotUpd
     void check();
     const stopEngine = context.engine.subscribe(() => { void check(); });
     const stopQueue = subscribeKoQueue((id) => { if (id === tournamentId) { void check(); } });
-    return () => { stopEngine(); stopQueue(); };
+    const onOnline = (): void => {
+      retry.current.failures = 0;
+      retry.current.notBefore = 0;
+      void check();
+    };
+    window.addEventListener('online', onOnline);
+    return () => {
+      stopEngine();
+      stopQueue();
+      window.removeEventListener('online', onOnline);
+      clearTimeout(retry.current.timer);
+      retry.current = freshRetry();
+      checkRef.current = () => undefined;
+    };
   }, [context, tournamentId, check]);
 }

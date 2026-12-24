@@ -17,6 +17,7 @@ import type { MatchSlot } from '../models/schemas/MatchSlotSchema';
 import { decideCloudAdoption, isCloudReadTimeout, withCloudReadTimeout } from './cloudAdoption';
 import { ServerRevisionRegistry, type ServerRevisionListener, type ServerRevisionSource } from './serverRevisionRegistry';
 import { CloudQueueGuard } from './cloudQueueGuard';
+import { serverKoSlotUpdates } from '../services/koSlotUpdates';
 import { effectiveHostTeamIds } from '../models/hostTeams';
 import { parsePlacementsToPlayOut } from '../standings/playOutPlaces';
 import { mergeAccountList, offlineAccountList, readAccountRoleMemory, writeAccountRoleMemory, type AccountRoleMemory } from './accountListMerge';
@@ -156,6 +157,8 @@ export class OfflineRepository implements ITournamentRepository, ServerRevisionS
     /** @FU-109: während eines laufenden Versuchs angestoßen (z. B. „online“) – nach dessen Ende erneut lesen. */
     private readonly discardAdoptionsAgain = new Set<string>();
     private readonly cloudCopyListeners = new Map<string, Set<() => void>>();
+    /** @TM-167: Prüfungen der K.-o.-Seiten je Turnier nacheinander, damit keine zweimal dasselbe schreibt. */
+    private readonly koFills = new Map<string, Promise<void>>();
 
     constructor(
         private localRepo: LocalStorageRepository,
@@ -401,6 +404,31 @@ export class OfflineRepository implements ITournamentRepository, ServerRevisionS
             await this.localRepo.updateMatches(tournamentId, updates);
             this.mutationQueue.enqueue('UPDATE_MATCHES', { tournamentId, updates: updates.map(normalizeMatchUpdateForQueue) });
         });
+    }
+
+    /**
+     * @TM-166/@TM-167: K.-o.-Rückfall im Konto. Gerechnet wird NUR mit dem frisch gelesenen Serverstand (`fresh`: ein schon
+     * laufender Abruf zählt nicht). Geschrieben wird direkt, ohne lokales Speichern und ohne Warteschlange -- eine später
+     * gesendete Besetzung füllte eine inzwischen geleerte Seite wieder. Ohne Netz oder bei gescheitertem Abruf wirft es.
+     */
+    async fillMissingKoSides(tournamentId: string): Promise<void> {
+        const run = (this.koFills.get(tournamentId) ?? Promise.resolve()).catch(() => undefined).then(async () => {
+            this.requireNetwork('K.-o.-Plätze lassen sich nur mit Verbindung prüfen.');
+            const server = await this.syncFromCloud(tournamentId, undefined, true);
+            const updates = server ? serverKoSlotUpdates(server) : [];
+            if (updates.length > 0) {
+                await this.supabaseRepo.updateMatches(tournamentId, updates);
+            }
+        }).catch((error: unknown) => {
+            // wie beim Hintergrund-Abruf (@RE-007): reiner Netzfehler nie, sonst einmal je Turnier und Sitzung melden
+            if (!isAbortError(error) && !isCloudReadTimeout(error) && !isPureNetworkError(error) && !(error instanceof NetworkError)
+                && error instanceof Error && markReportedOnce('fillMissingKoSides', tournamentId)) {
+                captureFeatureError(error, 'repository', 'fillMissingKoSides', { tournamentId });
+            }
+            throw error;
+        });
+        this.koFills.set(tournamentId, run);
+        return run;
     }
 
     /** Nur mit Netz (Entscheidung in der Tabelle, Wiederöffnen): ohne Netz `NetworkError` (isOffline), nichts geschrieben, nichts eingereiht. */
