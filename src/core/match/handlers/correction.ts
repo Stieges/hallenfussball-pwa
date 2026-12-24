@@ -54,7 +54,12 @@ function staleBase(state: MatchState, ctx: MatchContext): Extract<CorrectionOutc
  * mit dem aktuellen Stand als Detail. Sonst wird die Korrektur auf den Überschreibungs-Stapel gelegt.
  */
 export function applyCorrection(state: MatchState, event: EngineEvent, ctx: MatchContext): CorrectionOutcome {
-  const payload = event.payload as { scores: Record<string, number>; reason: string; basedOn: string | null };
+  const payload = event.payload as {
+    scores: Record<string, number>;
+    reason: string;
+    basedOn: string | null;
+    shootout?: Record<string, number>;
+  };
   if (payload.basedOn !== state.lastScoreEventId) {
     return staleBase(state, ctx);
   }
@@ -63,6 +68,10 @@ export function applyCorrection(state: MatchState, event: EngineEvent, ctx: Matc
     id: event.id,
     kind: 'correction',
     scores: payload.scores,
+    // @EK-018/@EK-065: Strafstoßergebnis nur, wenn eingetragen (kein leerer Schlüssel, wie SQL).
+    ...(payload.shootout !== undefined ? { shootout: payload.shootout } : {}),
+    // @EK-053: Korrektur nach einem geleiteten Schießen löst es ab (shootoutCounts).
+    ...(state.phase === 'shootout' ? { afterShootout: true as const } : {}),
     snapshot: snapshotFor(state, ctx),
     reason: payload.reason,
     basedOn: payload.basedOn,
@@ -75,6 +84,10 @@ export function applyCorrection(state: MatchState, event: EngineEvent, ctx: Matc
     state: {
       ...state,
       overrides: [...state.overrides, override],
+      // @EK-053: die Schüsse des abgelösten Schießens stehen als zurückgenommen (Rücknahme der Korrektur gibt sie zurück).
+      retracted: override.afterShootout
+        ? [...state.retracted, ...state.shootoutKicks.map((kick) => kick.id).filter((id) => !state.retracted.includes(id))]
+        : state.retracted,
       nextSeq: state.nextSeq + 1,
       lastScoreEventId: event.id,
     },

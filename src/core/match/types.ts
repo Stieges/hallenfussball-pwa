@@ -214,9 +214,11 @@ export interface OverrideRecord {
   /** A-25n: wer nicht angetreten ist (nur `forfeit`). */
   absent?: ForfeitAbsent;
   scores: Record<string, number>;
-  /** A-25a (@FU-094): Strafstoßergebnis eines Direkteintrags (nur `direct`, nur wenn eingetragen). */
+  /** A-25a (@FU-094), @EK-018: Strafstoßergebnis eines Direkteintrags oder einer Korrektur (nur wenn eingetragen). */
   shootout?: Record<string, number>;
   snapshot: Record<string, number>;
+  /** @EK-053: Korrektur NACH einem am Feld geleiteten Strafstoßschießen -- solange sie auf dem Stapel liegt, zählt das Schießen nicht. */
+  afterShootout?: true;
   reason?: string;
   basedOn?: string | null;
   at: number;

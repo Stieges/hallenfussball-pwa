@@ -287,6 +287,9 @@ setstatus() { # setstatus <Spiel...> -- Zustand direkt setzen (wie ein Anpfiff b
     fi
   done
 }
+# Ergebniszeile ohne Sieger (2:2 ohne Entscheidung). Seit 20261223_001 nimmt der Server diese Korrektur nicht mehr an (@EK-064,
+# scripts/korrektur-strafstoss-check.sh P-9); die Leerung bleibt als Sicherung und wird deshalb an der Zeile selbst geprueft.
+remis() { q "UPDATE public.matches SET score_a = 2, score_b = 2, last_modified_by = (SELECT id FROM harness.people WHERE name = 'olli') WHERE id = '$1';"; }
 F_FRESH="F=-|mr/-|mr P3=-|mr/-|mr"
 F_NORD="F=FC Nord|mr/-|mr P3=DJK Berg|mr/-|mr"
 F_BERG="F=DJK Berg|mr/-|mr P3=FC Nord|mr/-|mr"
@@ -418,8 +421,8 @@ pg_1b() { # @TM-155 bis @TM-160
   local t m1 f p3 st v0 hand
   t="$(newko k155)"; m1="$(hf1 "$t")"; f="$(fin "$t" final)"
   rs olli "$m1" RESULT_ENTRY 2 1 >/dev/null
-  check P "P-5 @TM-155:teil Korrektur 2:1 auf 2:2 ohne Entscheidung (Finale und Spiel um Platz 3 nicht angepfiffen): beide zeigen wieder die Herkunft" \
-    "accepted|$F_FRESH" "$(rs olli "$m1" CORRECTION 2 2)|$(sides "$t")"
+  check P "P-5 @TM-155:teil Korrektur 2:1 auf 2:2 ohne Entscheidung, an der Zeile (Sicherung; Finale und Spiel um Platz 3 nicht angepfiffen): beide zeigen wieder die Herkunft" \
+    "$F_FRESH" "$(remis "$m1")$(sides "$t")"
   check P "P-5 @TM-155:teil Verlauf haelt die Leerung mit Person Olli fest, Hinweis released je Spiel, nichts als neu besetzt gesetzt" \
     "auto_advance:olli,auto_advance:olli,release:olli,release:olli|released:A:-/DJK Berg,released:A:-/FC Nord|0" "$(logwho "$t")|$(hinw "$t")|$(neu "$t")"
   if [[ "$(q "SELECT count(*) FROM public.bracket_log WHERE tournament_id = '$t' AND kind = 'release' AND reason IS NULL;")" -gt 0 ]]; then
@@ -440,11 +443,11 @@ pg_1b() { # @TM-155 bis @TM-160
       hand)
         q "UPDATE public.matches SET team_a_id = harness.team('$t', 'SV Süd'), slot_a_source = NULL WHERE id = '$f';" >/dev/null
         check P "P-5 @TM-156 Zeile 3: Heimseite von Hand (SV Sued), Finale nicht angepfiffen: Korrektur auf 2:2 laesst sie stehen, Hinweis zum Finale" \
-          "accepted|SV Süd|hand|manual_kept:A:-/SV Süd" "$(rs olli "$m1" CORRECTION 2 2)|$(side1 "$f" A)|$(hinw "$t" "$f")" ;;
+          "SV Süd|hand|manual_kept:A:-/SV Süd" "$(remis "$m1")$(side1 "$f" A)|$(hinw "$t" "$f")" ;;
       *)
         setstatus "$st" "$f"
         check P "P-5 @TM-156 Das Finale ist $st: Korrektur auf 2:2 laesst die Heimseite FC Nord stehen, Hinweis zum Finale" \
-          "accepted|FC Nord|mr|started_follow_up:A:-/FC Nord" "$(rs olli "$m1" CORRECTION 2 2)|$(side1 "$f" A)|$(hinw "$t" "$f")" ;;
+          "FC Nord|mr|started_follow_up:A:-/FC Nord" "$(remis "$m1")$(side1 "$f" A)|$(hinw "$t" "$f")" ;;
     esac
   done
   t="$(newko k158)"; m1="$(hf1 "$t")"; f="$(fin "$t" final)"

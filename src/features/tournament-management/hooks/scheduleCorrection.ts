@@ -11,6 +11,7 @@
  */
 import type { TFunction } from 'i18next';
 import { effectiveScoreFor, enteredShootoutStatus, type MatchState } from '../../../core/match';
+import { doubleForfeitStands } from '../../../core/match/resultEntryShootout';
 import type { MatchCommands } from '../../../core/match/client';
 import { koFolgenVorschau, type KoStand } from '../../../core/view';
 import type { ValidMatchEntry } from '../../../hooks/engineMatchModel';
@@ -141,5 +142,7 @@ export async function correctFromSchedule(input: CorrectionInput): Promise<{ eve
   if (!reason) {
     return null;
   }
-  return { eventId: await input.commands.correct(entry.matchId, entry.ctx, input.actor, input.scores, reason, state.lastScoreEventId) };
+  return { eventId: await input.commands.correct(entry.matchId, entry.ctx, input.actor, input.scores, reason, state.lastScoreEventId, {
+    knockout: input.knockout, doubleForfeit: doubleForfeitStands(state, entry.ctx),
+  }) };
 }

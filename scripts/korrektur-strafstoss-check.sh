@@ -1,0 +1,390 @@
+#!/usr/bin/env bash
+#
+# korrektur-strafstoss-check.sh — Container-Beweis fuer supabase/migrations/20261223_001_korrektur_strafstoss.sql
+# (Korrektur-Paket PR C, hf-xos.15): die Korrektur traegt und loescht das Strafstossergebnis, mit der Regel am Server.
+# Muster und Hilfen wie scripts/ko-weiterrueck-check.sh (Wegwerf-Container supabase/postgres ohne veroeffentlichte Ports,
+# Baseline + Migrationen seit Baseline, trap). Die Proben sind aus dem Gherkin abgeleitet (Record Ergebnisse korrigieren und
+# Turniermodi), nie am Code abgelesen: @EK-018, @EK-053, @EK-064, @EK-065, @FU-083, @SL-075, @TM-051, @TM-052.
+# Alle Ergebnisse laufen ueber append_match_events bzw. take_field_control (echter Weg).
+#
+#   bash scripts/korrektur-strafstoss-check.sh                alle Proben, dazu Rechte, zweites Einspielen, Rueckweg, Fail-fast
+#   bash scripts/korrektur-strafstoss-check.sh --gegenprobe   ohne Migration und je Mutation: die erwartete Probe MUSS rot sein
+set -euo pipefail
+
+MODE="normal"
+case "${1:-}" in
+  "") ;;
+  --gegenprobe) MODE="gegenprobe" ;;
+  *) echo "::error::Unbekannte Option: $1 (erlaubt: --gegenprobe)" >&2; exit 2 ;;
+esac
+
+POSTGRES_IMAGE="supabase/postgres:17.6.1.063" # wie ko-weiterrueck-check.sh
+DOCKER_PLATFORM="${DOCKER_PLATFORM:-}"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+MIGRATIONS_DIR="$REPO_ROOT/supabase/migrations"
+BASELINE_FILE="$MIGRATIONS_DIR/00000000000000_baseline_live_schema.sql"
+TARGET_NAME="20261223_001_korrektur_strafstoss.sql"
+TARGET_FILE="$MIGRATIONS_DIR/$TARGET_NAME"
+ROLLBACK_FILE="$REPO_ROOT/supabase/rollbacks/20261223_001_korrektur_strafstoss_rollback.sql"
+FIX_DIR="$REPO_ROOT/src/core/standings/__fixtures__"
+ENGINE_FIX_DIR="$REPO_ROOT/src/core/match/__fixtures__"
+CONTAINER="korrektur-strafstoss-check-$$"
+WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/korrektur-strafstoss-check.XXXXXX")"
+TDATE="$(python3 -c 'import datetime; print(datetime.date.today() + datetime.timedelta(days=1))')"
+
+command -v jq >/dev/null 2>&1 || { echo "::error::jq wird benoetigt." >&2; exit 1; }
+[[ -f "$TARGET_FILE" && -f "$ROLLBACK_FILE" ]] || { echo "::error::Migration oder Rueckweg fehlt." >&2; exit 1; }
+
+source "$REPO_ROOT/scripts/lib/migrations-since-baseline.sh"
+NEWER_RAW="$(migrations_newer_than_baseline "$MIGRATIONS_DIR" "$BASELINE_FILE")" || exit 1
+BEFORE=()
+AFTER=()
+SEEN_TARGET=0
+while IFS= read -r line; do
+  [[ -z "$line" ]] && continue
+  if [[ "$(basename "$line")" == "$TARGET_NAME" ]]; then SEEN_TARGET=1
+  elif [[ "$SEEN_TARGET" -eq 0 ]]; then BEFORE+=("$line")
+  else AFTER+=("$line"); fi
+done <<< "$NEWER_RAW"
+
+cleanup() { docker rm -f "$CONTAINER" >/dev/null 2>&1 || true; rm -rf "$WORK_DIR"; }
+trap cleanup EXIT
+
+psql_stdin() { docker exec -i -e PGOPTIONS="-c client_min_messages=warning" "$CONTAINER" psql -U postgres -X -v ON_ERROR_STOP=1 -q; }
+q() { docker exec -i -e PGOPTIONS="-c client_min_messages=warning" "$CONTAINER" psql -U postgres -X -v ON_ERROR_STOP=1 -q -tA <<<"$1" 2>&1 || true; }
+
+start_container() {
+  docker run -d ${DOCKER_PLATFORM:+--platform "$DOCKER_PLATFORM"} --name "$CONTAINER" -e POSTGRES_PASSWORD=postgres "$POSTGRES_IMAGE" >/dev/null
+  local ready=0
+  for _ in $(seq 1 480); do
+    if [[ "$(docker logs "$CONTAINER" 2>&1 | grep -c "database system is ready to accept connections" || true)" -ge 2 ]]; then ready=1; break; fi
+    sleep 1
+  done
+  [[ "$ready" -eq 1 ]] || { echo "::error::Container wurde nicht bereit." >&2; docker logs "$CONTAINER" 2>&1 | tail -30 >&2; exit 1; }
+  for _ in $(seq 1 60); do docker exec "$CONTAINER" pg_isready -U postgres >/dev/null 2>&1 && break; sleep 1; done
+}
+
+OKS=0
+DEVS=0
+FAILED=""
+check() { # check <Name> <erwartet> <erhalten>
+  if [[ "$2" == "$3" ]]; then OKS=$((OKS + 1)); echo "OK          $1"
+  else DEVS=$((DEVS + 1)); FAILED="$FAILED"$'\n'"$1"; echo "ABWEICHUNG  $1"; echo "    erwartet: $2"; echo "    erhalten: $3"; fi
+}
+
+# ---------------------------------------------------------------------------------------------------------
+# Daten und Hilfen (Schema kx: Korrektur mit Ablehnungsgrund, Ereignis mit Ziel)
+# ---------------------------------------------------------------------------------------------------------
+setup_data() {
+  local owner f
+  psql_stdin < "$REPO_ROOT/scripts/lib/group-completion-harness.sql"
+  psql_stdin < "$REPO_ROOT/scripts/lib/ko-weiterrueck-harness.sql"
+  { printf "INSERT INTO harness.doc VALUES ('group-state', \$J\$"; cat "$FIX_DIR/group-state.json"; printf "\$J\$::jsonb);\n"; } | psql_stdin
+  owner="$(jq -r '.owner' "$FIX_DIR/group-state.json")"
+  psql_stdin <<SQL
+INSERT INTO harness.people VALUES
+  ('olli', '$owner', false, NULL, NULL),
+  ('maria', md5('b2:maria')::uuid, false, 'co-admin', 'Maria'),
+  ('tom', md5('b2:tom')::uuid, true, 'helper', 'Tom');
+INSERT INTO auth.users (instance_id, id, aud, role, email, encrypted_password, confirmed_at,
+                        raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+SELECT '00000000-0000-0000-0000-000000000000', id, 'authenticated', 'authenticated',
+       CASE WHEN anon THEN NULL ELSE name || '@b2.test' END, 'x', now(),
+       '{"provider":"email","providers":["email"]}', '{}', now(), now()
+  FROM harness.people;
+INSERT INTO public.profiles (id, display_name, email)
+SELECT id, initcap(name), name || '@b2.test' FROM harness.people WHERE NOT anon
+ON CONFLICT (id) DO UPDATE SET display_name = EXCLUDED.display_name;
+SQL
+  f="25a-ko-draw-shootout"
+  { printf "INSERT INTO ko.fx VALUES ('shootout-3-1', \$J\$"
+    jq -c '{events: (.events + [
+      {id: "k1", type: "SHOOTOUT_KICK", at: 700000, section: 1, clockMs: null, teamId: "teamA", payload: {scored: true}},
+      {id: "k2", type: "SHOOTOUT_KICK", at: 710000, section: 1, clockMs: null, teamId: "teamB", payload: {scored: true}},
+      {id: "k3", type: "SHOOTOUT_KICK", at: 720000, section: 1, clockMs: null, teamId: "teamA", payload: {scored: true}},
+      {id: "k4", type: "SHOOTOUT_KICK", at: 730000, section: 1, clockMs: null, teamId: "teamB", payload: {scored: false}},
+      {id: "k5", type: "SHOOTOUT_KICK", at: 740000, section: 1, clockMs: null, teamId: "teamA", payload: {scored: true}},
+      {id: "k6", type: "SHOOTOUT_END", at: 750000, section: 1, clockMs: null, payload: {}}])}' "$ENGINE_FIX_DIR/$f.json"
+    printf "\$J\$::jsonb);\n"; } | psql_stdin
+  psql_stdin <<'SQL'
+CREATE SCHEMA kx;
+-- Korrektur (bzw. Wertung) eines Spiels; Antwort "Status:Code:Grund". p_extra: {"shootout":{"A":3,"B":2}};
+-- p_epoch: mitgesendete Feldsteuerung (eine veraltete schickt den Eintrag in die Klaerungsliste). Die Ereignis-ID bleibt in kx.last.
+CREATE TABLE kx.last (id uuid);
+CREATE FUNCTION kx.corr(p_person text, m uuid, sa int, sb int, p_extra jsonb DEFAULT '{}', p_epoch int DEFAULT NULL)
+RETURNS text LANGUAGE plpgsql AS $fn$
+DECLARE a uuid; b uuid; pl jsonb; base text; v jsonb; e jsonb; eid uuid; s text;
+BEGIN
+  SELECT team_a_id, team_b_id INTO a, b FROM public.matches WHERE id = m;
+  PERFORM harness.claims(harness.p('olli'), false, 'authenticated');
+  base := public.compute_match_state(m) ->> 'lastScoreEventId';
+  PERFORM set_config('role', 'postgres', true);
+  pl := jsonb_build_object('scores', jsonb_build_object(a, sa, b, sb), 'reason', 'Eingabefehler', 'basedOn', base);
+  IF p_extra ? 'shootout' THEN
+    pl := pl || jsonb_build_object('shootout', jsonb_build_object(a, (p_extra -> 'shootout' ->> 'A')::int, b, (p_extra -> 'shootout' ->> 'B')::int));
+  END IF;
+  eid := harness.u('corr:' || m || clock_timestamp());
+  DELETE FROM kx.last;
+  INSERT INTO kx.last VALUES (eid);
+  e := jsonb_build_object('id', eid, 'type', 'CORRECTION', 'at', ko.nowms() - 30000, 'section', NULL, 'clockMs', NULL,
+                          'teamId', NULL, 'targetId', NULL, 'payload', pl);
+  IF p_epoch IS NOT NULL THEN e := e || jsonb_build_object('controlEpoch', p_epoch); END IF;
+  PERFORM harness.claims(harness.p(p_person), harness.pa(p_person), 'authenticated');
+  BEGIN
+    v := public.append_match_events(m, jsonb_build_array(e), 1, CASE WHEN p_epoch IS NULL THEN NULL ELSE harness.u('device:' || p_person) END);
+    s := coalesce((SELECT string_agg(concat_ws(':', x ->> 'status', x ->> 'code', x -> 'detail' ->> 'reason'), ',')
+                     FROM jsonb_array_elements(v -> 'results') x), 'leer');
+  EXCEPTION WHEN OTHERS THEN
+    s := 'error:' || SQLSTATE;
+  END;
+  PERFORM set_config('role', 'postgres', true);
+  RETURN s;
+END $fn$;
+-- Ereignis mit Ziel (RETRACT einer Korrektur, REVIEW_ACCEPT)
+CREATE FUNCTION kx.target(p_person text, m uuid, p_type text, p_target uuid) RETURNS text LANGUAGE plpgsql AS $fn$
+DECLARE v jsonb; s text;
+BEGIN
+  PERFORM harness.claims(harness.p(p_person), harness.pa(p_person), 'authenticated');
+  BEGIN
+    v := public.append_match_events(m, jsonb_build_array(jsonb_build_object(
+      'id', harness.u('t:' || m || p_type || clock_timestamp()), 'type', p_type, 'at', ko.nowms() - 20000,
+      'section', NULL, 'clockMs', NULL, 'teamId', NULL, 'targetId', p_target, 'payload', '{}'::jsonb)), 1,
+      harness.u('device:' || p_person));
+    s := coalesce((SELECT string_agg(concat_ws(':', x ->> 'status', x ->> 'code', x -> 'detail' ->> 'reason'), ',')
+                     FROM jsonb_array_elements(v -> 'results') x), 'leer');
+  EXCEPTION WHEN OTHERS THEN
+    s := 'error:' || SQLSTATE;
+  END;
+  PERFORM set_config('role', 'postgres', true);
+  RETURN s;
+END $fn$;
+-- Ergebniszeile: Stand|Strafstoss|decided_by
+CREATE FUNCTION kx.row(m uuid) RETURNS text LANGUAGE sql VOLATILE AS $fn$
+  SELECT coalesce(score_a::text, '-') || ':' || coalesce(score_b::text, '-')
+      || '|p=' || coalesce(penalty_score_a::text, '-') || ':' || coalesce(penalty_score_b::text, '-')
+      || '|' || coalesce(decided_by, '-') FROM public.matches WHERE id = m $fn$;
+GRANT USAGE ON SCHEMA kx TO anon, authenticated, service_role;
+GRANT ALL ON kx.last TO anon, authenticated, service_role;
+SQL
+}
+
+prepare() {
+  local f
+  start_container
+  echo "Baseline + ${#BEFORE[@]} Migration(en) vor $TARGET_NAME einspielen..." >&2
+  psql_stdin < "$BASELINE_FILE"
+  for f in "${BEFORE[@]}"; do psql_stdin < "$f"; done
+  setup_data
+}
+
+# --- Kurzformen ------------------------------------------------------------------------------------------
+SEQ_FILE="$WORK_DIR/seq"
+echo 0 > "$SEQ_FILE"
+RUN="x"
+newko() { # frisches K.-o.-Turnier: Halbfinale 1 = FC Nord - DJK Berg
+  local seq out
+  seq=$(( $(cat "$SEQ_FILE") + 1 )); echo "$seq" > "$SEQ_FILE"
+  out="$(q "SELECT ko.ko('$RUN$seq', '$TDATE'::date);")"
+  [[ "$out" =~ ^[0-9a-f-]{36}$ ]] || { echo "::error::K.-o.-Turnier nicht angelegt: $out" >&2; exit 1; }
+  echo "$out"
+}
+hf1() { q "SELECT harness.hf('$1', 'A1');"; }
+sides() { q "SELECT ko.sides('$1');"; }
+row() { q "SELECT kx.row('$1');"; }
+entry() { q "SELECT ko.res('olli', '$1', 'RESULT_ENTRY', $2, $3, \$J\$${4:-\{\}}\$J\$::jsonb);"; }
+corr() { # corr <Spiel> <a> <b> [Zusatz-JSON]
+  local x="${4:-}"
+  [[ -z "$x" ]] && x='{}'
+  q "SELECT kx.corr('olli', '$1', $2, $3, \$J\$$x\$J\$::jsonb);"
+}
+lastid() { q "SELECT id FROM kx.last;"; }
+retract() { q "SELECT kx.target('olli', '$1', 'RETRACT', '$2');"; }
+reopen() { q "SELECT ko.reopen_live('olli', '$1');"; }
+so() { echo "{\"shootout\":{\"A\":$1,\"B\":$2}}"; }
+led() { # led <tid> <Spiel>: im Cockpit geleitetes Schiessen, 1:1, dann 3:1 fuer FC Nord
+  q "SELECT ko.set_tiebreak('$1', 'shootout');" >/dev/null
+  q "SELECT ko.replay('olli', '$2', 'shootout-3-1', harness.team('$1', 'FC Nord'), harness.team('$1', 'DJK Berg'));" >/dev/null
+}
+F_NORD="F=FC Nord|mr/-|mr P3=DJK Berg|mr/-|mr"
+F_BERG="F=DJK Berg|mr/-|mr P3=FC Nord|mr/-|mr"
+REQUIRED="rejected:INVALID_PAYLOAD:SHOOTOUT_REQUIRED"
+
+# ---------------------------------------------------------------------------------------------------------
+# Proben
+# ---------------------------------------------------------------------------------------------------------
+probes() {
+  local t m g n c1 c2 epoch copy before
+
+  t="$(newko)"; m="$(hf1 "$t")"; entry "$m" 2 1 >/dev/null
+  check "P-9 @EK-064 K.-o.: Korrektur 2:1 auf 2:2 ohne Strafstossergebnis wird abgelehnt (auch vom alten App-Stand); Stand und Finale bleiben" \
+    "$REQUIRED|2:1|p=-:-|regular|$F_NORD" "$(corr "$m" 2 2)|$(row "$m")|$(sides "$t")"
+  check "P-9 @EK-064 K.-o.: Strafstossergebnis ohne Sieger (3:3) und zu einem Sieger (2:1) wird abgelehnt" \
+    "rejected:INVALID_PAYLOAD|rejected:INVALID_PAYLOAD|2:1|p=-:-|regular" \
+    "$(corr "$m" 2 2 "$(so 3 3)")|$(corr "$m" 2 1 "$(so 4 3)")|$(row "$m")"
+  n="$(newko)"; g="$(q "SELECT harness.gm('$n', 'FC Nord', 'SV Süd');")"; q "SELECT ko.res('olli', '$g', 'RESULT_ENTRY', 2, 1);" >/dev/null
+  check "P-9 @EK-064 Gruppenspiel: Korrektur auf 2:2 mit Strafstossergebnis 4:3 wird abgelehnt, ohne angenommen" \
+    "rejected:INVALID_PAYLOAD:SHOOTOUT_NOT_ALLOWED|2:1|accepted|2:2|p=-:-" \
+    "$(corr "$g" 2 2 "$(so 4 3)")|$(row "$g" | cut -d'|' -f1)|$(corr "$g" 2 2)|$(row "$g" | cut -d'|' -f1-2)"
+
+  t="$(newko)"; m="$(hf1 "$t")"; entry "$m" 2 1 >/dev/null
+  check "P-10 @EK-018 K.-o.: Korrektur 2:1 auf 2:2 mit Strafstossergebnis 4:3 wird angenommen, Zeile nennt Strafstoss" \
+    "accepted|2:2|p=4:3|penalty|$F_NORD" "$(corr "$m" 2 2 "$(so 4 3)")|$(row "$m")|$(sides "$t")"
+  check "P-12 @TM-052 @EK-065 neues Schiessen 1:3 fuer DJK Berg: Finale und Spiel um Platz 3 folgen dem Strafstoss-Sieger" \
+    "accepted|2:2|p=1:3|penalty|$F_BERG" "$(corr "$m" 2 2 "$(so 1 3)")|$(row "$m")|$(sides "$t")"
+  t="$(newko)"; m="$(hf1 "$t")"; entry "$m" 2 1 >/dev/null
+  check "P-12 @TM-052 Korrektur 2:1 auf 1:1, Schiessen fuer DJK Berg: Finale Heim DJK Berg" \
+    "accepted|$F_BERG" "$(corr "$m" 1 1 "$(so 2 4)")|$(sides "$t")"
+
+  t="$(newko)"; m="$(hf1 "$t")"; led "$t" "$m"
+  before="$(row "$m")|$(sides "$t")"
+  check "P-11 Vorbedingung: im Cockpit geleitetes Schiessen 1:1, 3:1 (FC Nord weiter)" "1:1|p=3:1|penalty|$F_NORD" "$before"
+  check "P-11 @SL-075 Gegenbeispiel: ohne Korrektur ist Wiederoeffnen nach dem Strafstossschiessen abgelehnt" \
+    "rejected:INVALID_TRANSITION" "$(reopen "$m")"
+  check "P-11 @EK-064 K.-o. nach geleitetem Schiessen: Korrektur auf 2:2 ohne Strafstossergebnis wird abgelehnt" \
+    "$REQUIRED|$before" "$(corr "$m" 2 2)|$(row "$m")|$(sides "$t")"
+  check "P-11 @EK-053 Korrektur auf 2:1: Strafstossergebnis ist geloescht, entschieden in der regulaeren Zeit, FC Nord bleibt weiter" \
+    "accepted|2:1|p=-:-|regular|$F_NORD" "$(corr "$m" 2 1)|$(row "$m")|$(sides "$t")"
+  c1="$(lastid)"
+  check "P-11 Ruecknahme der Korrektur stellt das Schiessen wieder her (1:1, 3:1, penalty)" \
+    "accepted|$before" "$(retract "$m" "$c1")|$(row "$m")|$(sides "$t")"
+  corr "$m" 2 1 >/dev/null
+  check "P-11 @SL-075 nach der Korrektur auf 2:1 darf die Turnierleitung wieder oeffnen, ein Strafstossstand bleibt nicht stehen" \
+    "accepted|p=-:-|running" "$(reopen "$m")|$(row "$m" | cut -d'|' -f2)|$(q "SELECT match_status FROM public.matches WHERE id = '$m';")"
+
+  t="$(newko)"; m="$(hf1 "$t")"; entry "$m" 1 1 "$(so 4 3)" >/dev/null
+  corr "$m" 2 1 >/dev/null; c1="$(lastid)"
+  check "K-1 @FU-083 Kette, Schritt 1: Eintrag 1:1 (4:3), Korrektur 2:1 ohne Strafstoss" "2:1|p=-:-|regular" "$(row "$m")"
+  check "K-1 @FU-083 Kette, Schritt 2: Korrektur 2:2 mit neuem Schiessen 3:5, Finale folgt DJK Berg" \
+    "accepted|2:2|p=3:5|penalty|$F_BERG" "$(corr "$m" 2 2 "$(so 3 5)")|$(row "$m")|$(sides "$t")"
+  c2="$(lastid)"
+  check "K-1 @FU-083 Ruecknahme der letzten Korrektur: wieder 2:1 ohne Strafstoss, FC Nord" \
+    "accepted|2:1|p=-:-|regular|$F_NORD" "$(retract "$m" "$c2")|$(row "$m")|$(sides "$t")"
+  check "K-1 @FU-083 Ruecknahme auch der ersten Korrektur: wieder 1:1 mit 4:3" \
+    "accepted|1:1|p=4:3|penalty|$F_NORD" "$(retract "$m" "$c1")|$(row "$m")|$(sides "$t")"
+
+  t="$(newko)"; m="$(hf1 "$t")"; entry "$m" 0 0 '{"forfeit":{"absent":"both"}}' >/dev/null
+  check "R9 beide nicht angetreten (0:0): Korrektur auf 0:0 bleibt ohne Strafstoss moeglich, auf 1:1 nicht" \
+    "accepted|$REQUIRED|0:0|p=-:-" "$(corr "$m" 0 0)|$(corr "$m" 1 1)|$(row "$m" | cut -d'|' -f1-2)"
+  t="$(newko)"; m="$(hf1 "$t")"; entry "$m" 2 1 >/dev/null
+  check "R9 Gegenbeispiel: ein gespieltes 2:1 auf 0:0 ohne Strafstoss wird abgelehnt" "$REQUIRED|2:1|p=-:-" \
+    "$(corr "$m" 0 0)|$(row "$m" | cut -d'|' -f1-2)"
+
+  # P-9b: ohne Netz entstandene Korrektur -> Klaerungsliste -> „Uebernehmen“ durch die neue Steuerung (A-35)
+  t="$(newko)"; m="$(hf1 "$t")"
+  q "SELECT ko.live('tom', '$m', 2, 1, true);" >/dev/null
+  q "SELECT harness.claims(harness.p('maria'), false, 'authenticated');
+     SELECT public.take_field_control('$t', (SELECT field FROM public.matches WHERE id = '$m'), harness.u('device:maria'), NULL, NULL);" >/dev/null
+  epoch="$(q "SELECT epoch FROM public.field_control WHERE tournament_id = '$t';")"
+  copy="$(q "SELECT kx.corr('olli', '$m', 2, 2, '{}'::jsonb, $((${epoch:-1} - 1)));")"
+  c1="$(lastid)"
+  check "P-9b die ohne Netz gemachte Korrektur auf 2:2 (veraltete Feldsteuerung) geht zur Klaerung, Stand 2:1" \
+    "review:CONTROL_LOST|2:1|p=-:-|regular" "$copy|$(row "$m")"
+  check "P-9b @EK-064 „Uebernehmen“ dieser Korrektur wird wie die direkte abgelehnt: keine Kopie gespeichert, Stand 2:1, Finale bleibt" \
+    "$REQUIRED|0|2:1|p=-:-|regular|$F_NORD" \
+    "$(q "SELECT kx.target('maria', '$m', 'REVIEW_ACCEPT', '$c1');")|$(q "SELECT count(*) FROM public.match_events WHERE match_id = '$m' AND target_event_id = '$c1';")|$(row "$m")|$(sides "$t")"
+  copy="$(q "SELECT kx.corr('olli', '$m', 2, 2, '$(so 1 3)'::jsonb, $((${epoch:-1} - 1)));")"
+  c2="$(lastid)"
+  check "P-9b Gegenbeispiel: mit Strafstossergebnis wird die Uebernahme angenommen, Finale folgt DJK Berg" \
+    "review:CONTROL_LOST|accepted|2:2|p=1:3|penalty|$F_BERG" \
+    "$copy|$(q "SELECT kx.target('maria', '$m', 'REVIEW_ACCEPT', '$c2');")|$(row "$m")|$(sides "$t")"
+}
+
+# --- Rechte, Eigenschaften, zweites Einspielen, Rueckweg, Fail-fast --------------------------------------
+FUNCS="'match_engine.payload_valid(jsonb,jsonb)','match_engine.apply_correction(jsonb,jsonb,jsonb)','match_engine.apply_retract(jsonb,jsonb,jsonb)','match_engine.apply_effect(jsonb,jsonb,jsonb)','match_engine.cache_columns(jsonb,jsonb)','public.append_match_events(uuid,jsonb,integer,uuid)'"
+props() { q "SELECT string_agg(p.oid::regprocedure::text || ' ' || pg_get_userbyid(p.proowner) || ' ' || p.prosecdef || ' ' || coalesce(p.proconfig::text, '-') || ' ' || coalesce(p.proacl::text, '-') || ' ' || p.provolatile::text, E'\n' ORDER BY 1) FROM unnest(ARRAY[$FUNCS]) s JOIN pg_proc p ON p.oid = to_regprocedure(s);" | md5sum_; }
+bodies() { q "SELECT string_agg(md5(p.prosrc), ',' ORDER BY p.oid::regprocedure::text) FROM unnest(ARRAY[$FUNCS]) s JOIN pg_proc p ON p.oid = to_regprocedure(s);"; }
+data() { q "SELECT ko.all_rows_hash();"; }
+md5sum_() { python3 -c 'import hashlib,sys; print(hashlib.md5(sys.stdin.buffer.read()).hexdigest())'; }
+apply() { # apply <Datei> -> exit-Code
+  local ec=0
+  psql_stdin < "$1" >"$WORK_DIR/apply.out" 2>&1 || ec=$?
+  echo "$ec"
+}
+
+# --- Mutationen (Gegenprobe): genau eine Aenderung an der Migration, ohne den Fail-fast-Block --------------
+mutate() { # mutate <Name>
+  MUT="$1" python3 -c '
+import os, re, sys
+s = sys.stdin.read()
+s, n = re.subn(r"\nDO \$\$\n.*?\n\$\$;\n", "\n", s, count=1, flags=re.S)
+if n != 1: sys.exit("Fail-fast-Block nicht gefunden")
+M = {
+  "M1": ("THEN \x27SHOOTOUT_REQUIRED\x27\n          END;\n          IF v_shootout_violation IS NOT NULL THEN\n            v_result := jsonb_build_object(\x27id\x27, v_event -> \x27id\x27, \x27status\x27, \x27rejected\x27, \x27code\x27, \x27INVALID_PAYLOAD\x27,\n                                           \x27detail\x27, jsonb_build_object(\x27reason\x27, v_shootout_violation));\n            v_copy",
+         "THEN NULL\n          END;\n          IF v_shootout_violation IS NOT NULL THEN\n            v_result := jsonb_build_object(\x27id\x27, v_event -> \x27id\x27, \x27status\x27, \x27rejected\x27, \x27code\x27, \x27INVALID_PAYLOAD\x27,\n                                           \x27detail\x27, jsonb_build_object(\x27reason\x27, v_shootout_violation));\n            v_copy"),
+  "M2": ("WHEN NOT v_knockout AND (v_checked -> \x27payload\x27) ? \x27shootout\x27 THEN \x27SHOOTOUT_NOT_ALLOWED\x27", "WHEN false THEN NULL"),
+  "M3": ("WHEN v_event ->> \x27type\x27 = \x27REVIEW_ACCEPT\x27 AND v_copy ->> \x27type\x27 = \x27CORRECTION\x27 THEN v_copy END;", "END;"),
+  "M4": ("            v_copy := NULL;\n          END IF;\n        END IF;\n        -- A-35", "          END IF;\n        END IF;\n        -- A-35"),
+  "M5": ("-> -1 -> \x27afterShootout\x27 = \x27true\x27::jsonb, false);", "-> -1 -> \x27gibtsNicht\x27 = \x27true\x27::jsonb, false);"),
+  "M6": ("IF v_target_type = \x27CORRECTION\x27 AND p_state ->> \x27phase\x27 = \x27shootout\x27", "IF false AND p_state ->> \x27phase\x27 = \x27shootout\x27"),
+  "M7": ("AND NOT coalesce(p_state -> \x27overrides\x27 -> -1 -> \x27afterShootout\x27 = \x27true\x27::jsonb, false) THEN", "THEN"),
+  "M8": ("WHERE x.o ->> \x27kind\x27 <> \x27correction\x27 ORDER BY x.ord DESC LIMIT 1), false))", "WHERE false LIMIT 1), false))"),
+  "M9": ("THEN jsonb_build_object(\x27shootout\x27, p_event -> \x27payload\x27 -> \x27shootout\x27) ELSE \x27{}\x27::jsonb END", "THEN \x27{}\x27::jsonb ELSE \x27{}\x27::jsonb END"),
+  "M10": ("      IF v_payload ? \x27shootout\x27\n         AND NOT (", "      IF false\n         AND NOT ("),
+}
+frm, to = M[os.environ["MUT"]]
+if s.count(frm) != 1: sys.exit("Gegenprobe: Muster %s nicht genau einmal (%d)" % (os.environ["MUT"], s.count(frm)))
+sys.stdout.write(s.replace(frm, to))' < "$TARGET_FILE"
+}
+expected_red() {
+  case "$1" in
+    OHNE) echo "P-10 @EK-018" ;;
+    M1) echo "P-9 @EK-064 K.-o.: Korrektur 2:1 auf 2:2 ohne" ;;
+    M2) echo "P-9 @EK-064 Gruppenspiel" ;;
+    M3) echo "P-9b @EK-064" ;;
+    M4) echo "P-9b @EK-064" ;;
+    M5) echo "P-11 @EK-053" ;;
+    M6) echo "P-11 Ruecknahme der Korrektur" ;;
+    M7) echo "P-11 @SL-075 nach der Korrektur" ;;
+    M8) echo "R9 beide nicht angetreten" ;;
+    M9) echo "P-10 @EK-018" ;;
+    M10) echo "P-9 @EK-064 K.-o.: Strafstossergebnis ohne Sieger" ;;
+  esac
+}
+
+# ---------------------------------------------------------------------------------------------------------
+prepare
+if [[ "$MODE" == "gegenprobe" ]]; then
+  RED=0
+  VARIANTS=(OHNE M1 M2 M3 M4 M5 M6 M7 M8 M9 M10)
+  for v in "${VARIANTS[@]}"; do
+    if [[ "$v" != "OHNE" ]]; then
+      mutate "$v" > "$WORK_DIR/mutation.sql"
+      [[ "$(apply "$WORK_DIR/mutation.sql")" == "0" ]] || { cat "$WORK_DIR/apply.out"; echo "::error::$v nicht eingespielt" >&2; exit 1; }
+      for f in ${AFTER[@]+"${AFTER[@]}"}; do psql_stdin < "$f"; done
+    fi
+    OKS=0; DEVS=0; FAILED=""; RUN="$v"
+    probes >"$WORK_DIR/$v.out"
+    if grep -qF -- "$(expected_red "$v")" <<<"$FAILED"; then
+      RED=$((RED + 1)); echo "ROT wie erwartet  $v ($DEVS Abweichungen): $(expected_red "$v")"
+    else
+      echo "NICHT ROT         $v: erwartet rot: $(expected_red "$v")"; grep -A2 ABWEICHUNG "$WORK_DIR/$v.out" || true
+    fi
+  done
+  echo "Gegenprobe: $RED von ${#VARIANTS[@]} Varianten wie erwartet rot"
+  [[ "$RED" -eq "${#VARIANTS[@]}" ]] && exit 0 || exit 1
+fi
+
+props0="$(props)"; bodies0="$(bodies)"; data0="$(data)"
+check "S-1 Einspielen laeuft durch und aendert keine Zeile" "0|$data0" "$(apply "$TARGET_FILE")|$(data)"
+bodies1="$(bodies)"
+for f in ${AFTER[@]+"${AFTER[@]}"}; do psql_stdin < "$f"; done
+check "S-2 Eigentuemer, Rechte, search_path und Eigenschaften der sechs Funktionen unveraendert" "$props0" "$(props)"
+check "S-3 md5 aller sechs Funktionen wie im Fail-fast-Block der Migration" \
+  "$(grep -oE "^    \('[a-z_.]+\([a-z,]+\)', '[0-9a-f]{32}', '[0-9a-f]{32}'\)" "$TARGET_FILE" | awk -F"'" '{print $6}' | sort | paste -sd, -)" \
+  "$(tr ',' '\n' <<<"$bodies1" | sort | paste -sd, -)"
+check "S-4 zweites Einspielen laeuft durch, gleiche Funktionen" "0|$bodies1" "$(apply "$TARGET_FILE")|$(bodies)"
+probes
+data1="$(data)"
+check "S-5 Rueckweg: laeuft durch, die sechs Funktionen sind woertlich die der Vorgaenger, keine Zeile geaendert" \
+  "0|$bodies0|$data1" "$(apply "$ROLLBACK_FILE")|$(bodies)|$(data)"
+check "S-6 erneutes Einspielen nach dem Rueckweg" "0|$bodies1" "$(apply "$TARGET_FILE")|$(bodies)"
+apply "$ROLLBACK_FILE" >/dev/null
+q "DO \$do\$ BEGIN EXECUTE replace(pg_get_functiondef('match_engine.cache_columns(jsonb,jsonb)'::regprocedure), 'BEGIN', E'BEGIN\n  -- fremde Fassung\n'); END \$do\$;" >/dev/null
+bodiesF="$(bodies)"
+check "F-1 Fail-fast: eine fremde Fassung einer Funktion bricht das Einspielen ab, nichts wird geaendert" \
+  "abgebrochen|$bodiesF" \
+  "$([[ "$(apply "$TARGET_FILE")" != "0" ]] && grep -q 'unbekannte Fassung' "$WORK_DIR/apply.out" && echo abgebrochen || cat "$WORK_DIR/apply.out")|$(bodies)"
+
+echo
+echo "Ergebnis: $OKS OK, $DEVS Abweichungen"
+[[ "$DEVS" -eq 0 ]]

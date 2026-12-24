@@ -144,6 +144,10 @@ FOLGE_FILE=""
 FRIST_FILE=""
 GG_FILE=""
 WEICHEN_FILE=""
+# Korrektur-Paket PR C (20261223_001): juengste Fassung von payload_valid/apply_correction/apply_retract/apply_effect/cache_columns/
+# append_match_events (Fixtures 74a-74g) -- nach jeder erneut eingespielten aelteren Fassung wieder obenauf. Pflicht wie A-34.
+KORR_MIGRATION="20261223_001_korrektur_strafstoss.sql"
+KORR_FILE=""
 # 20261119_001 (A1 Veranstaltung): fasst tournaments_guard_lifecycle (c_free + gathering_id) neu -- nach dem erneuten
 # 20261113_003 wieder einspielen (Assertion gatherings-guards). Optional: fehlt die Datei, entfaellt sie.
 GA_FILE=""
@@ -208,11 +212,16 @@ while IFS= read -r line; do
     20261210_001_fortsetzen_frist_handabpfiff.sql) FRIST_FILE="$line" ;;
     20261212_001_golden_goal_fortsetzen.sql) GG_FILE="$line" ;;
     20261213_001_fortsetzen_weichen.sql) WEICHEN_FILE="$line" ;;
+    "$KORR_MIGRATION") KORR_FILE="$line" ;;
     20261119_001_gatherings.sql) GA_FILE="$line" ;;
     20261207_001_speichern_in_einem_schritt.sql) SV_FILE="$line" ;;
     20261124_002_leibchen_schritt2.sql) K2A_FILE="$line" ;;
   esac
 done <<< "$NEWER_MIGRATIONS_RAW"
+if [[ -z "$KORR_FILE" ]]; then
+  echo "::error::$KORR_MIGRATION nicht in der Liste 'neuer als Baseline' gefunden (umbenannt?) -- ohne sie pruefte das Skript still die Rechenfunktion ohne Strafstoss in der Korrektur (Fixtures 74a-74g)." >&2
+  exit 1
+fi
 if [[ -z "$A25B_FILE" ]]; then
   echo "::error::$A25B_MIGRATION nicht in der Liste 'neuer als Baseline' gefunden (umbenannt?) -- ohne sie pruefte das Skript still die Rechenfunktion ohne Nichtantritt (Fixtures 69a-69n)." >&2
   exit 1
@@ -307,6 +316,22 @@ reapply_after_sb() {
   if [[ -n "$GG_FILE" ]]; then psql_stdin < "$GG_FILE"; fi
   # Fortsetzen PR-9 Teil A (Weichen): append_match_events (nur Serverschicht, kein Engine-Zwilling), nach 20261212_001
   if [[ -n "$WEICHEN_FILE" ]]; then psql_stdin < "$WEICHEN_FILE"; fi
+  apply_korr
+}
+# 20261223_001 zuletzt. In der Gegenprobe (5) traegt cache_columns auch hier dieselbe Mutation (sonst stellte diese Datei die
+# unveraenderte Fassung wieder her); der Fail-fast-Block entfaellt dann, weil die mutierte Vorgaengerfassung ihm unbekannt ist.
+KORR_MUT=""
+apply_korr() {
+  if [[ -z "$KORR_MUT" ]]; then
+    psql_stdin < "$KORR_FILE"
+    return
+  fi
+  MUT_CACHE="$MUT_CACHE" MUT_CACHE_TO="$MUT_CACHE_TO" python3 -c '
+import os, re, sys
+s = sys.stdin.read()
+assert s.count(os.environ["MUT_CACHE"]) == 1, "Mutationszeile (5) nicht genau einmal in 20261223_001"
+s = s.replace(os.environ["MUT_CACHE"], os.environ["MUT_CACHE_TO"])
+sys.stdout.write(re.sub(r"(?ms)^DO \$\$\n.*?^\$\$;\n", "", s, count=1))' < "$KORR_FILE" | psql_stdin
 }
 
 echo "Baseline + ${#NEWER_MIGRATIONS[@]} neuere Migration(en) einspielen..." >&2
@@ -423,7 +448,9 @@ for k in os.environ["MUT_KEYS"].split():
     s = s.replace(os.environ[k], os.environ[k + "_TO"])
 sys.stdout.write(s)' < "$A25B_FILE" | psql_stdin
   psql_stdin < "$SB_FILE"
+  if [[ " $* " == *" MUT_CACHE "* ]]; then KORR_MUT=1; fi
   reapply_after_sb
+  KORR_MUT=""
   if [[ -n "$R8_FILE" ]]; then psql_stdin < "$R8_FILE"; fi  # R8: Zaehlung um original_start nach 20261028_005 zurueck
   psql_stdin < "$M1_FILE"  # M1: server_rules nach dem erneuten 20261028_001 zurueck
   psql_stdin < "$S5_FILE"  # 20261218_001: Vorgabe 5 Schuetzen nach M1
