@@ -100,11 +100,12 @@ SQL
   { printf "INSERT INTO ko.fx VALUES ('shootout-3-1', \$J\$"
     jq -c '{events: (.events + [
       {id: "k1", type: "SHOOTOUT_KICK", at: 700000, section: 1, clockMs: null, teamId: "teamA", payload: {scored: true}},
-      {id: "k2", type: "SHOOTOUT_KICK", at: 710000, section: 1, clockMs: null, teamId: "teamB", payload: {scored: true}},
+      {id: "k2", type: "SHOOTOUT_KICK", at: 710000, section: 1, clockMs: null, teamId: "teamB", payload: {scored: false}},
       {id: "k3", type: "SHOOTOUT_KICK", at: 720000, section: 1, clockMs: null, teamId: "teamA", payload: {scored: true}},
       {id: "k4", type: "SHOOTOUT_KICK", at: 730000, section: 1, clockMs: null, teamId: "teamB", payload: {scored: false}},
       {id: "k5", type: "SHOOTOUT_KICK", at: 740000, section: 1, clockMs: null, teamId: "teamA", payload: {scored: true}},
-      {id: "k6", type: "SHOOTOUT_END", at: 750000, section: 1, clockMs: null, payload: {}}])}' "$ENGINE_FIX_DIR/$f.json"
+      {id: "k6", type: "SHOOTOUT_KICK", at: 745000, section: 1, clockMs: null, teamId: "teamB", payload: {scored: false}},
+      {id: "k7", type: "SHOOTOUT_END", at: 750000, section: 1, clockMs: null, payload: {}}])}' "$ENGINE_FIX_DIR/$f.json"
     printf "\$J\$::jsonb);\n"; } | psql_stdin
   psql_stdin <<'SQL'
 CREATE SCHEMA kx;
@@ -163,6 +164,22 @@ CREATE FUNCTION kx.row(m uuid) RETURNS text LANGUAGE sql VOLATILE AS $fn$
   SELECT coalesce(score_a::text, '-') || ':' || coalesce(score_b::text, '-')
       || '|p=' || coalesce(penalty_score_a::text, '-') || ':' || coalesce(penalty_score_b::text, '-')
       || '|' || coalesce(decided_by, '-') FROM public.matches WHERE id = m $fn$;
+-- Zahl der Schuesse, die im berechneten Zustand als zurueckgenommen stehen. compute_match_state liefert „retracted“ nicht aus,
+-- deshalb eine Kopie der Funktion, die den ganzen Zustand zurueckgibt.
+DO $do$ BEGIN
+  EXECUTE regexp_replace(replace(pg_get_functiondef('public.compute_match_state(uuid)'::regprocedure), 'public.compute_match_state', 'kx.full_state'),
+    'public\.match_server_state\((.*) -> ''state''\);', '\1 -> ''state'';');
+END $do$;
+CREATE FUNCTION kx.weg(m uuid) RETURNS bigint LANGUAGE plpgsql AS $fn$
+DECLARE v jsonb; n bigint;
+BEGIN
+  PERFORM harness.claims(harness.p('olli'), false, 'authenticated');
+  v := kx.full_state(m);
+  PERFORM set_config('role', 'postgres', true);
+  SELECT count(*) INTO n FROM public.match_events e
+   WHERE e.match_id = m AND e.type = 'SHOOTOUT_KICK' AND (v -> 'retracted') ? e.id::text;
+  RETURN n;
+END $fn$;
 GRANT USAGE ON SCHEMA kx TO anon, authenticated, service_role;
 GRANT ALL ON kx.last TO anon, authenticated, service_role;
 SQL
@@ -191,7 +208,12 @@ newko() { # frisches K.-o.-Turnier: Halbfinale 1 = FC Nord - DJK Berg
 hf1() { q "SELECT harness.hf('$1', 'A1');"; }
 sides() { q "SELECT ko.sides('$1');"; }
 row() { q "SELECT kx.row('$1');"; }
-entry() { q "SELECT ko.res('olli', '$1', 'RESULT_ENTRY', $2, $3, \$J\$${4:-\{\}}\$J\$::jsonb);"; }
+entry() { # entry <Spiel> <a> <b> [Zusatz-JSON]; bricht ab, wenn der Eintrag nicht angenommen wird
+  local x="${4:-}" out
+  [[ -z "$x" ]] && x='{}'
+  out="$(q "SELECT ko.res('olli', '$1', 'RESULT_ENTRY', $2, $3, \$J\$$x\$J\$::jsonb);")"
+  [[ "$out" == "accepted" ]] || echo "Vorbereitung: Eintrag nicht angenommen ($out)" >&2
+}
 corr() { # corr <Spiel> <a> <b> [Zusatz-JSON]
   local x="${4:-}"
   [[ -z "$x" ]] && x='{}'
@@ -201,19 +223,39 @@ lastid() { q "SELECT id FROM kx.last;"; }
 retract() { q "SELECT kx.target('olli', '$1', 'RETRACT', '$2');"; }
 reopen() { q "SELECT ko.reopen_live('olli', '$1');"; }
 so() { echo "{\"shootout\":{\"A\":$1,\"B\":$2}}"; }
-led() { # led <tid> <Spiel>: im Cockpit geleitetes Schiessen, 1:1, dann 3:1 fuer FC Nord
+led() { # led <tid> <Spiel>: im Cockpit geleitetes Schiessen, 1:1, dann 3:0 fuer FC Nord
   q "SELECT ko.set_tiebreak('$1', 'shootout');" >/dev/null
-  q "SELECT ko.replay('olli', '$2', 'shootout-3-1', harness.team('$1', 'FC Nord'), harness.team('$1', 'DJK Berg'));" >/dev/null
+  echo "    Verlauf: $(q "SELECT ko.replay('olli', '$2', 'shootout-3-1', harness.team('$1', 'FC Nord'), harness.team('$1', 'DJK Berg'));")"
 }
 F_NORD="F=FC Nord|mr/-|mr P3=DJK Berg|mr/-|mr"
 F_BERG="F=DJK Berg|mr/-|mr P3=FC Nord|mr/-|mr"
 REQUIRED="rejected:INVALID_PAYLOAD:SHOOTOUT_REQUIRED"
 
+take() { # take <Person> <tid> <Spiel>: Feldsteuerung uebernehmen (eine Transaktion, damit die Anmeldung gilt), Antwort = Epoche
+  q "BEGIN;
+     SELECT set_config('kx.epoch', coalesce((SELECT epoch FROM public.field_control WHERE tournament_id = '$2'), 0)::text, true);
+     SELECT harness.claims(harness.p('$1'), false, 'authenticated');
+     SELECT public.take_field_control('$2', (SELECT field FROM public.matches WHERE id = '$3'), harness.u('device:$1'), NULL,
+            current_setting('kx.epoch')::int);
+     COMMIT;" >/dev/null
+  q "SELECT epoch FROM public.field_control WHERE tournament_id = '$2';"
+}
+pruefung() { # pruefung <tid> <Spiel> <Zusatz-JSON>: setzt COPY (Antwort auf Ollis Korrektur), CID, END (Abpfiff durch Maria)
+  local ep
+  q "SELECT ko.live('olli', '$2', 2, 1, true);" >/dev/null
+  ep="$(take olli "$1" "$2")"
+  take maria "$1" "$2" >/dev/null
+  q "SELECT ko.reopen_live('maria', '$2');" >/dev/null
+  COPY="$(q "SELECT kx.corr('olli', '$2', 2, 2, \$J\$$3\$J\$::jsonb, ${ep:-0});")"
+  CID="$(lastid)"
+  END="$(q "SELECT ko.ev('maria', '$2', 'MATCH_END', '{}', harness.u('device:maria'), NULL, ko.nowms() - 10000);")"
+}
+
 # ---------------------------------------------------------------------------------------------------------
 # Proben
 # ---------------------------------------------------------------------------------------------------------
 probes() {
-  local t m g n c1 c2 epoch copy before
+  local t m g n c1 c2 before COPY CID END
 
   t="$(newko)"; m="$(hf1 "$t")"; entry "$m" 2 1 >/dev/null
   check "P-9 @EK-064 K.-o.: Korrektur 2:1 auf 2:2 ohne Strafstossergebnis wird abgelehnt (auch vom alten App-Stand); Stand und Finale bleiben" \
@@ -237,7 +279,7 @@ probes() {
 
   t="$(newko)"; m="$(hf1 "$t")"; led "$t" "$m"
   before="$(row "$m")|$(sides "$t")"
-  check "P-11 Vorbedingung: im Cockpit geleitetes Schiessen 1:1, 3:1 (FC Nord weiter)" "1:1|p=3:1|penalty|$F_NORD" "$before"
+  check "P-11 Vorbedingung: im Cockpit geleitetes Schiessen 1:1, 3:0 (FC Nord weiter)" "1:1|p=3:0|penalty|$F_NORD" "$before"
   check "P-11 @SL-075 Gegenbeispiel: ohne Korrektur ist Wiederoeffnen nach dem Strafstossschiessen abgelehnt" \
     "rejected:INVALID_TRANSITION" "$(reopen "$m")"
   check "P-11 @EK-064 K.-o. nach geleitetem Schiessen: Korrektur auf 2:2 ohne Strafstossergebnis wird abgelehnt" \
@@ -245,8 +287,9 @@ probes() {
   check "P-11 @EK-053 Korrektur auf 2:1: Strafstossergebnis ist geloescht, entschieden in der regulaeren Zeit, FC Nord bleibt weiter" \
     "accepted|2:1|p=-:-|regular|$F_NORD" "$(corr "$m" 2 1)|$(row "$m")|$(sides "$t")"
   c1="$(lastid)"
-  check "P-11 Ruecknahme der Korrektur stellt das Schiessen wieder her (1:1, 3:1, penalty)" \
-    "accepted|$before" "$(retract "$m" "$c1")|$(row "$m")|$(sides "$t")"
+  check "P-11 @EK-053 die sechs Schuesse stehen als zurueckgenommen" "6" "$(q "SELECT kx.weg('$m');")"
+  check "P-11 Ruecknahme der Korrektur stellt das Schiessen wieder her (1:1, 3:0, penalty, Schuesse gelten)" \
+    "accepted|$before|0" "$(retract "$m" "$c1")|$(row "$m")|$(sides "$t")|$(q "SELECT kx.weg('$m');")"
   corr "$m" 2 1 >/dev/null
   check "P-11 @SL-075 nach der Korrektur auf 2:1 darf die Turnierleitung wieder oeffnen, ein Strafstossstand bleibt nicht stehen" \
     "accepted|p=-:-|running" "$(reopen "$m")|$(row "$m" | cut -d'|' -f2)|$(q "SELECT match_status FROM public.matches WHERE id = '$m';")"
@@ -269,24 +312,15 @@ probes() {
   check "R9 Gegenbeispiel: ein gespieltes 2:1 auf 0:0 ohne Strafstoss wird abgelehnt" "$REQUIRED|2:1|p=-:-" \
     "$(corr "$m" 0 0)|$(row "$m" | cut -d'|' -f1-2)"
 
-  # P-9b: ohne Netz entstandene Korrektur -> Klaerungsliste -> „Uebernehmen“ durch die neue Steuerung (A-35)
-  t="$(newko)"; m="$(hf1 "$t")"
-  q "SELECT ko.live('tom', '$m', 2, 1, true);" >/dev/null
-  q "SELECT harness.claims(harness.p('maria'), false, 'authenticated');
-     SELECT public.take_field_control('$t', (SELECT field FROM public.matches WHERE id = '$m'), harness.u('device:maria'), NULL, NULL);" >/dev/null
-  epoch="$(q "SELECT epoch FROM public.field_control WHERE tournament_id = '$t';")"
-  copy="$(q "SELECT kx.corr('olli', '$m', 2, 2, '{}'::jsonb, $((${epoch:-1} - 1)));")"
-  c1="$(lastid)"
-  check "P-9b die ohne Netz gemachte Korrektur auf 2:2 (veraltete Feldsteuerung) geht zur Klaerung, Stand 2:1" \
-    "review:CONTROL_LOST|2:1|p=-:-|regular" "$copy|$(row "$m")"
-  check "P-9b @EK-064 „Uebernehmen“ dieser Korrektur wird wie die direkte abgelehnt: keine Kopie gespeichert, Stand 2:1, Finale bleibt" \
-    "$REQUIRED|0|2:1|p=-:-|regular|$F_NORD" \
-    "$(q "SELECT kx.target('maria', '$m', 'REVIEW_ACCEPT', '$c1');")|$(q "SELECT count(*) FROM public.match_events WHERE match_id = '$m' AND target_event_id = '$c1';")|$(row "$m")|$(sides "$t")"
-  copy="$(q "SELECT kx.corr('olli', '$m', 2, 2, '$(so 1 3)'::jsonb, $((${epoch:-1} - 1)));")"
-  c2="$(lastid)"
-  check "P-9b Gegenbeispiel: mit Strafstossergebnis wird die Uebernahme angenommen, Finale folgt DJK Berg" \
-    "review:CONTROL_LOST|accepted|2:2|p=1:3|penalty|$F_BERG" \
-    "$copy|$(q "SELECT kx.target('maria', '$m', 'REVIEW_ACCEPT', '$c2');")|$(row "$m")|$(sides "$t")"
+  # P-9b: ohne Netz entstandene Korrektur -> Klaerungsliste (A-35). Eine Eingabe der Leitung geht nur dann zur Klaerung, wenn
+  # das Spiel wieder laeuft: Olli leitet, verliert die Steuerung an Maria, Maria oeffnet wieder; Ollis Korrektur (alter Stand)
+  # wird geprueft, Maria pfeift ab. „Uebernehmen“ gibt es fuer eine Korrektur nicht: am Server fuehrt kein Weg an der Regel vorbei.
+  t="$(newko)"; m="$(hf1 "$t")"; pruefung "$t" "$m" '{}'
+  check "P-9b die ohne Netz gemachte Korrektur auf 2:2 geht zur Klaerung, Maria pfeift danach 2:1 ab" \
+    "review:CONTROL_LOST|accepted|2:1|p=-:-|regular" "$COPY|$END|$(row "$m")"
+  check "P-9b @EK-064 die Korrektur aus der Klaerungsliste laesst sich nicht uebernehmen: keine Kopie, Stand 2:1, Finale bleibt" \
+    "rejected:INVALID_PAYLOAD:NOT_ACCEPTABLE|0|2:1|p=-:-|regular|$F_NORD" \
+    "$(q "SELECT kx.target('maria', '$m', 'REVIEW_ACCEPT', '$CID');")|$(q "SELECT count(*) FROM public.match_events WHERE match_id = '$m' AND target_event_id = '$CID';")|$(row "$m")|$(sides "$t")"
 }
 
 # --- Rechte, Eigenschaften, zweites Einspielen, Rueckweg, Fail-fast --------------------------------------
@@ -309,17 +343,14 @@ s = sys.stdin.read()
 s, n = re.subn(r"\nDO \$\$\n.*?\n\$\$;\n", "\n", s, count=1, flags=re.S)
 if n != 1: sys.exit("Fail-fast-Block nicht gefunden")
 M = {
-  "M1": ("THEN \x27SHOOTOUT_REQUIRED\x27\n          END;\n          IF v_shootout_violation IS NOT NULL THEN\n            v_result := jsonb_build_object(\x27id\x27, v_event -> \x27id\x27, \x27status\x27, \x27rejected\x27, \x27code\x27, \x27INVALID_PAYLOAD\x27,\n                                           \x27detail\x27, jsonb_build_object(\x27reason\x27, v_shootout_violation));\n            v_copy",
-         "THEN NULL\n          END;\n          IF v_shootout_violation IS NOT NULL THEN\n            v_result := jsonb_build_object(\x27id\x27, v_event -> \x27id\x27, \x27status\x27, \x27rejected\x27, \x27code\x27, \x27INVALID_PAYLOAD\x27,\n                                           \x27detail\x27, jsonb_build_object(\x27reason\x27, v_shootout_violation));\n            v_copy"),
-  "M2": ("WHEN NOT v_knockout AND (v_checked -> \x27payload\x27) ? \x27shootout\x27 THEN \x27SHOOTOUT_NOT_ALLOWED\x27", "WHEN false THEN NULL"),
-  "M3": ("WHEN v_event ->> \x27type\x27 = \x27REVIEW_ACCEPT\x27 AND v_copy ->> \x27type\x27 = \x27CORRECTION\x27 THEN v_copy END;", "END;"),
-  "M4": ("            v_copy := NULL;\n          END IF;\n        END IF;\n        -- A-35", "          END IF;\n        END IF;\n        -- A-35"),
-  "M5": ("-> -1 -> \x27afterShootout\x27 = \x27true\x27::jsonb, false);", "-> -1 -> \x27gibtsNicht\x27 = \x27true\x27::jsonb, false);"),
-  "M6": ("IF v_target_type = \x27CORRECTION\x27 AND p_state ->> \x27phase\x27 = \x27shootout\x27", "IF false AND p_state ->> \x27phase\x27 = \x27shootout\x27"),
-  "M7": ("AND NOT coalesce(p_state -> \x27overrides\x27 -> -1 -> \x27afterShootout\x27 = \x27true\x27::jsonb, false) THEN", "THEN"),
-  "M8": ("WHERE x.o ->> \x27kind\x27 <> \x27correction\x27 ORDER BY x.ord DESC LIMIT 1), false))", "WHERE false LIMIT 1), false))"),
-  "M9": ("THEN jsonb_build_object(\x27shootout\x27, p_event -> \x27payload\x27 -> \x27shootout\x27) ELSE \x27{}\x27::jsonb END", "THEN \x27{}\x27::jsonb ELSE \x27{}\x27::jsonb END"),
-  "M10": ("      IF v_payload ? \x27shootout\x27\n         AND NOT (", "      IF false\n         AND NOT ("),
+  "M1": ("LIMIT 1), false))\n              THEN \x27SHOOTOUT_REQUIRED\x27", "LIMIT 1), false))\n              THEN NULL"),
+  "M2": ("THEN \x27SHOOTOUT_NOT_ALLOWED\x27\n            WHEN v_knockout AND NOT ((v_event -> \x27payload\x27) ? \x27shootout\x27)\n                 AND (v_event", "THEN NULL\n            WHEN v_knockout AND NOT ((v_event -> \x27payload\x27) ? \x27shootout\x27)\n                 AND (v_event"),
+  "M3": ("-> -1 -> \x27afterShootout\x27 = \x27true\x27::jsonb, false);", "-> -1 -> \x27gibtsNicht\x27 = \x27true\x27::jsonb, false);"),
+  "M4": ("IF v_target_type = \x27CORRECTION\x27 AND p_state ->> \x27phase\x27 = \x27shootout\x27", "IF false AND p_state ->> \x27phase\x27 = \x27shootout\x27"),
+  "M5": ("AND NOT coalesce(p_state -> \x27overrides\x27 -> -1 -> \x27afterShootout\x27 = \x27true\x27::jsonb, false) THEN", "THEN"),
+  "M6": ("WHERE x.o ->> \x27kind\x27 <> \x27correction\x27 ORDER BY x.ord DESC LIMIT 1), false))", "WHERE false LIMIT 1), false))"),
+  "M7": ("THEN jsonb_build_object(\x27shootout\x27, p_event -> \x27payload\x27 -> \x27shootout\x27) ELSE \x27{}\x27::jsonb END", "THEN \x27{}\x27::jsonb ELSE \x27{}\x27::jsonb END"),
+  "M8": ("(payloadValidation.ts).\n      IF v_payload ? \x27shootout\x27\n", "(payloadValidation.ts).\n      IF false\n"),
 }
 frm, to = M[os.environ["MUT"]]
 if s.count(frm) != 1: sys.exit("Gegenprobe: Muster %s nicht genau einmal (%d)" % (os.environ["MUT"], s.count(frm)))
@@ -330,14 +361,12 @@ expected_red() {
     OHNE) echo "P-10 @EK-018" ;;
     M1) echo "P-9 @EK-064 K.-o.: Korrektur 2:1 auf 2:2 ohne" ;;
     M2) echo "P-9 @EK-064 Gruppenspiel" ;;
-    M3) echo "P-9b @EK-064" ;;
-    M4) echo "P-9b @EK-064" ;;
-    M5) echo "P-11 @EK-053" ;;
-    M6) echo "P-11 Ruecknahme der Korrektur" ;;
-    M7) echo "P-11 @SL-075 nach der Korrektur" ;;
-    M8) echo "R9 beide nicht angetreten" ;;
-    M9) echo "P-10 @EK-018" ;;
-    M10) echo "P-9 @EK-064 K.-o.: Strafstossergebnis ohne Sieger" ;;
+    M3) echo "P-11 @EK-053" ;;
+    M4) echo "P-11 Ruecknahme der Korrektur" ;;
+    M5) echo "P-11 @SL-075 nach der Korrektur" ;;
+    M6) echo "R9 beide nicht angetreten" ;;
+    M7) echo "P-10 @EK-018" ;;
+    M8) echo "P-9 @EK-064 K.-o.: Strafstossergebnis ohne Sieger" ;;
   esac
 }
 
@@ -345,7 +374,7 @@ expected_red() {
 prepare
 if [[ "$MODE" == "gegenprobe" ]]; then
   RED=0
-  VARIANTS=(OHNE M1 M2 M3 M4 M5 M6 M7 M8 M9 M10)
+  VARIANTS=(OHNE M1 M2 M3 M4 M5 M6 M7 M8)
   for v in "${VARIANTS[@]}"; do
     if [[ "$v" != "OHNE" ]]; then
       mutate "$v" > "$WORK_DIR/mutation.sql"

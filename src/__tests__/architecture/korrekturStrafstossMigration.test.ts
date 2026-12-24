@@ -69,6 +69,11 @@ describe('20261223_001: Diff-Wächter je Funktion', () => {
       expect(migration).toContain(`'${md5(prosrc(readMigration(base), fn))}', '${md5(prosrc(migration, fn))}'`);
     });
 
+    it('Rückweg prüft vorher die Fassung dieser Migration', () => {
+      expect(rollback).toContain(`('${fn}(`);
+      expect(rollback).toContain(`'${md5(prosrc(migration, fn))}'`);
+    });
+
     it('Rückweg enthält den Vorgängertext wörtlich', () => {
       expect(rollback).toContain(functionBlock(readMigration(base), fn).join('\n'));
     });

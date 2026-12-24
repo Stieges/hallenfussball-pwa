@@ -15,7 +15,7 @@ BEGIN
     ('match_engine.apply_retract(jsonb,jsonb,jsonb)', '0886bc6f19929fbc52dacb91dc0b916a'),
     ('match_engine.apply_effect(jsonb,jsonb,jsonb)', '66ac4245d83c8320298410a340e03c33'),
     ('match_engine.cache_columns(jsonb,jsonb)', '0e0634b0d50edeff83106735b91b60d7'),
-    ('public.append_match_events(uuid,jsonb,integer,uuid)', 'cea2d09d3c7c76265694cbc24168b724')
+    ('public.append_match_events(uuid,jsonb,integer,uuid)', 'd8ef184b4bddeda19c1bc43b88904784')
   ) AS v(sig, neu) LOOP
     IF md5(coalesce((SELECT prosrc FROM pg_proc WHERE oid = to_regprocedure(r.sig)), '')) <> r.neu THEN
       RAISE EXCEPTION 'Rueckweg 20261223_001_korrektur_strafstoss: % nicht in der Fassung dieser Migration (md5) -- nichts geaendert', r.sig;

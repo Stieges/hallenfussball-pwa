@@ -1,6 +1,6 @@
 -- supabase/migrations/20261223_001_korrektur_strafstoss.sql
 -- Korrektur-Paket PR C (hf-xos.15; @EK-018, @EK-053, @EK-064, @EK-065, @FU-083, @SL-075): die Korrektur traegt und loescht das Strafstossergebnis.
---   1. K.-o.-Korrektur auf Unentschieden ohne Strafstossergebnis und Gruppenspiel mit Strafstossergebnis werden abgelehnt (auch als Kopie ueber die Klaerungsliste).
+--   1. K.-o.-Korrektur auf Unentschieden ohne Strafstossergebnis und Gruppenspiel mit Strafstossergebnis werden abgelehnt.
 --   2. Eine Korrektur nach einem geleiteten Strafstossschiessen loest es ab (penalty_score und decided_by widersprechen sich nicht); ihre Ruecknahme stellt es wieder her.
 --   3. Nach einem abgeloesten Schiessen darf wieder geoeffnet werden; ein neues Schiessen beginnt bei null.
 -- Inhalt: NUR CREATE OR REPLACE von sechs Funktionen mit gleicher Signatur. Text woertlich aus dem Vorgaenger plus Hinzufuegungen (Kennzeichen „20261223_001 NEU“):
@@ -28,7 +28,7 @@ BEGIN
     ('match_engine.apply_retract(jsonb,jsonb,jsonb)', '8b1841339e4d6f956241b0133b4d682a', '0886bc6f19929fbc52dacb91dc0b916a'),
     ('match_engine.apply_effect(jsonb,jsonb,jsonb)', '229034daed4e3a5ae2bb17276feee136', '66ac4245d83c8320298410a340e03c33'),
     ('match_engine.cache_columns(jsonb,jsonb)', 'efee3e0c2c654987dcc4e974964e90ec', '0e0634b0d50edeff83106735b91b60d7'),
-    ('public.append_match_events(uuid,jsonb,integer,uuid)', '19ffbf3f139a2257e8a054b1d6af6ef4', 'cea2d09d3c7c76265694cbc24168b724')
+    ('public.append_match_events(uuid,jsonb,integer,uuid)', '19ffbf3f139a2257e8a054b1d6af6ef4', 'd8ef184b4bddeda19c1bc43b88904784')
   ) AS v(sig, alt, neu) LOOP
     IF md5(coalesce((SELECT prosrc FROM pg_proc WHERE oid = to_regprocedure(r.sig)), '')) NOT IN (r.alt, r.neu) THEN
       RAISE EXCEPTION '20261223_001_korrektur_strafstoss: % fehlt oder hat eine unbekannte Fassung -- erst klaeren, nichts geaendert', r.sig;
@@ -606,7 +606,6 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
 DECLARE
-  v_checked jsonb; -- 20261223_001 NEU: die zu pruefende Korrektur (Ereignis selbst oder Kopie aus der Klaerungsliste)
   c_cascade_types constant text[] := ARRAY['MATCH_START', 'RESUME', 'SECTION_START', 'REOPEN', 'UNSKIP'];
   v_uid uuid := auth.uid();
   v_min_format integer;
@@ -1098,23 +1097,21 @@ BEGIN
             v_copy := NULL;
           END IF;
         END IF;
-        -- 20261223_001 NEU (e3; @EK-018, @EK-064): dieselbe Strafstoss-Regel fuer die Korrektur -- auch fuer die Kopie, die „Uebernehmen“ aus der
-        -- Klaerungsliste anwendet (REVIEW_ACCEPT, A-35). R9: steht das Spiel 0:0, weil beide nicht angetreten sind, bleibt 0:0 ohne Strafstoss
-        -- moeglich (wie beim Eintrag der Wertung). Zwilling: src/core/match/resultEntryShootout.ts (correctionCommand, doubleForfeitStands).
-        v_checked := CASE WHEN v_result ->> 'status' IS DISTINCT FROM 'accepted' THEN NULL
-                          WHEN v_event ->> 'type' = 'CORRECTION' THEN v_event
-                          WHEN v_event ->> 'type' = 'REVIEW_ACCEPT' AND v_copy ->> 'type' = 'CORRECTION' THEN v_copy END;
-        IF v_checked IS NOT NULL THEN
+        -- 20261223_001 NEU (e3; @EK-018, @EK-064): dieselbe Strafstoss-Regel fuer die Korrektur. Die Klaerungsliste braucht keinen eigenen
+        -- Zweig: „Uebernehmen“ gibt es nur fuer Spielstand-, Karten-, Straf-, Foul- und Wechsel-Eintraege (CORRECTION: NOT_ACCEPTABLE).
+        -- R9: steht das Spiel 0:0, weil beide nicht angetreten sind, bleibt 0:0 ohne Strafstoss moeglich (wie beim Eintrag der Wertung).
+        -- Zwilling: src/core/match/resultEntryShootout.ts (correctionCommand, doubleForfeitStands).
+        IF v_result ->> 'status' = 'accepted' AND v_event ->> 'type' = 'CORRECTION' THEN
           v_knockout := coalesce((match_engine.server_rules(
             v_match.duration_minutes, v_match.phase, v_tournament.group_phase_duration,
             v_tournament.final_round_duration, v_tournament.config, v_tournament.finals_config,
             v_match.final_type) ->> 'knockout')::boolean, false);
           v_shootout_violation := CASE
-            WHEN NOT v_knockout AND (v_checked -> 'payload') ? 'shootout' THEN 'SHOOTOUT_NOT_ALLOWED'
-            WHEN v_knockout AND NOT ((v_checked -> 'payload') ? 'shootout')
-                 AND (v_checked -> 'payload' -> 'scores' -> (v_ctx ->> 'teamAId'))
-                     = (v_checked -> 'payload' -> 'scores' -> (v_ctx ->> 'teamBId'))
-                 AND NOT ((v_checked -> 'payload' -> 'scores' -> (v_ctx ->> 'teamAId')) = '0'::jsonb
+            WHEN NOT v_knockout AND (v_event -> 'payload') ? 'shootout' THEN 'SHOOTOUT_NOT_ALLOWED'
+            WHEN v_knockout AND NOT ((v_event -> 'payload') ? 'shootout')
+                 AND (v_event -> 'payload' -> 'scores' -> (v_ctx ->> 'teamAId'))
+                     = (v_event -> 'payload' -> 'scores' -> (v_ctx ->> 'teamBId'))
+                 AND NOT ((v_event -> 'payload' -> 'scores' -> (v_ctx ->> 'teamAId')) = '0'::jsonb
                           AND match_engine.effective_score(v_state, v_ctx ->> 'teamAId') = 0
                           AND match_engine.effective_score(v_state, v_ctx ->> 'teamBId') = 0
                           AND coalesce((SELECT x.o ->> 'kind' = 'forfeit' AND x.o ->> 'absent' = 'both'
@@ -1125,7 +1122,6 @@ BEGIN
           IF v_shootout_violation IS NOT NULL THEN
             v_result := jsonb_build_object('id', v_event -> 'id', 'status', 'rejected', 'code', 'INVALID_PAYLOAD',
                                            'detail', jsonb_build_object('reason', v_shootout_violation));
-            v_copy := NULL;
           END IF;
         END IF;
         -- A-35: lehnt die Rechenfunktion einen eindeutig vor der Uebernahme gemachten Eintrag ab (@FU-037, z. B. Spiel

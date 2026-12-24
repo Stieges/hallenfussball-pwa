@@ -48,5 +48,5 @@ jobs:
         # Exit 1 bei jeder Abweichung. Der Container wird per trap entfernt.
         run: bash scripts/korrektur-strafstoss-check.sh
 
-      - name: Gegenprobe (ohne die Migration und je Mutation M1-M10 muss die erwartete Probe ROT sein)
+      - name: Gegenprobe (ohne die Migration und je Mutation M1-M8 muss die erwartete Probe ROT sein)
         run: bash scripts/korrektur-strafstoss-check.sh --gegenprobe
