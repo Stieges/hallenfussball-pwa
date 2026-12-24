@@ -12,7 +12,7 @@ import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DEFAULT_MATCH_COCKPIT_SETTINGS, type Tournament } from '../types/tournament';
 import type { LiveMatch } from '../core/models/LiveMatch';
-import { MatchCommandRejectedError, type CommandResult, type MatchCommands, type TiebreakChoice } from '../core/match/client';
+import { autoEndEventId, endeAnDerGrenze, MatchCommandRejectedError, phaseViewOf, QUITTUNG_MS, type CommandResult, type MatchCommands, type TiebreakChoice } from '../core/match/client';
 import type { MatchContext } from '../core/match';
 import { sharedMatchCommands } from '../features/match-engine/sharedMatchCommands';
 import type { MatchEngineContextValue } from '../features/match-engine/matchEngineContextInstance';
@@ -21,9 +21,10 @@ import { captureFeatureError } from '../lib/sentry';
 import { useActorRole } from './useActorRole';
 import { serverRulesFor } from './engineServerRules';
 import { buildValidMatches } from './useEngineMatches';
-import { mapCardTypeToEngine, type EngineCommandHandlers, type GoalHandlerOptions } from './engineCommandWiringTypes';
+import { mapCardTypeToEngine, type AbpfiffErgebnis, type EngineCommandHandlers, type GoalHandlerOptions } from './engineCommandWiringTypes';
 import { rejectionMessageKey } from './engineCommandWiringHelpers';
 import { kitBeimAnpfiff } from '../core/models/kitAnpfiff';
+import { abpfiffWirkung } from '../core/match/client/abpfiffProbe';
 
 export type { EngineCommandHandlers } from './engineCommandWiringTypes';
 
@@ -174,6 +175,47 @@ export function useEngineCommandWiring(
     [runSimpleCommand, actor],
   );
 
+  // @SL-290 „Spiel 9 abpfeifen“ vor dem Anpfiff: derselbe Befehl wie beim Abpfiff, aber nur, wenn er das Spiel auch beendet.
+  const handleAbpfiffVorAnpfiff = useCallback(
+    async (matchId: string): Promise<AbpfiffErgebnis> => {
+      const misslungen: AbpfiffErgebnis = { art: 'misslungen' };
+      const ctx = ctxByExternalId.get(matchId);
+      if (!matchEngineContext || !commands || !ctx || (!isEngineMatch(matchId) && !isEngineDestinedMatchId(matchId))) {
+        await reject();
+        return misslungen;
+      }
+      // Von einem anderen Gerät angepfiffen: erst die lokale Kopie holen. Eine Meldung je Fehlschlag (Fehler ODER kein Engine-Spiel).
+      if (!isEngineMatch(matchId)) {
+        const bereit = await run(async () => ((await ensureEngineMatchReady(matchId)) ? 'ja' : 'nein'));
+        if (bereit === 'nein') { await reject(); }
+        if (bereit !== 'ja') { return misslungen; }
+      }
+      const view = matchEngineContext.engine.view(matchId);
+      if (!view) {
+        await reject();
+        return misslungen;
+      }
+      // Spielzeit schon abgelaufen: Ende an der Grenze wie beim Ende von selbst, nicht „jetzt“
+      const serverNow = matchEngineContext.engine.serverNow();
+      const lage = phaseViewOf(view.result.state, ctx, serverNow);
+      const grenze = { matchId, section: lage.section, limitClockMs: lage.limitClockMs, reopenCount: lage.reopenCount };
+      const timing = lage.limitAt !== null && serverNow >= lage.limitAt
+        ? endeAnDerGrenze({ ...grenze, kind: 'MATCH_END' }, lage.limitAt)
+        : undefined;
+      const wirkung = abpfiffWirkung(view, serverNow, ctx, actor, timing);
+      if (wirkung === 'schonBeendet') { return { art: 'beendet', pfiffId: null, rueckwirkend: false }; }
+      if (wirkung === 'offen') {
+        // Kennung des Endes, das `useAutoSectionEnd` beim Öffnen sendet
+        const kind = lage.isLastRegularSection || lage.phase === 'overtime' ? 'MATCH_END' : 'SECTION_END';
+        return { art: 'imCockpit', halbzeit: lage.status === 'section_break', stillesEndeId: timing ? autoEndEventId({ ...grenze, kind }) : null };
+      }
+      const eventId = await run(() => commands.finish(matchId, ctx, actor, timing));
+      if (eventId === null) { return misslungen; }
+      return { art: 'beendet', pfiffId: timing ? null : eventId, rueckwirkend: timing !== undefined && serverNow - timing.at >= QUITTUNG_MS };
+    },
+    [ctxByExternalId, matchEngineContext, commands, isEngineMatch, isEngineDestinedMatchId, ensureEngineMatchReady, actor, run, reject],
+  );
+
   const handleGoal = useCallback(
     async (matchId: string, teamId: string, delta: 1 | -1, options?: GoalHandlerOptions): Promise<string | null> => {
       // PC14: nur +1 -- Minus/Rueckgaengig ist RETRACT (C3b, `useEngineEventEditing`).
@@ -241,6 +283,7 @@ export function useEngineCommandWiring(
     handlePause,
     handleResume,
     handleFinish,
+    handleAbpfiffVorAnpfiff,
     handleGoal,
     handleCard,
     handleTimePenalty,
