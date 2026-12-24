@@ -292,7 +292,7 @@ export class SupabaseRepository implements ITournamentRepository {
 
     // Weg 3 (@FU-140): Plan aus Endstand und Serverstand (nur Lesen), geteilt von beiden Schreibwegen (`saveTournamentPlan.ts`).
     // Geschützte Spiele (A6, I1, I2/Ruling AN) und Namenskollisionen (@FU-086) sind dort bestimmt, bevor irgendetwas geschrieben wird.
-    const plan = await buildSaveTournamentPlan(getSupabase(), tournament.id, { teamRows, matchRows });
+    const plan = await buildSaveTournamentPlan(getSupabase(), tournament.id, { teamRows, matchRows, matches: tournament.matches });
 
     // Weg 3 (@FU-140): normal EIN Aufruf `save_tournament` (ganz oder gar nichts); `undefined` = Rückfall auf den alten Weg
     // (kein Versionsstand, kein `crypto.subtle`, Funktion fehlt am Server – Plan 3.4).

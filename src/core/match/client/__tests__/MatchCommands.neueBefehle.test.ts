@@ -131,7 +131,7 @@ const FAELLE: Fall[] = [
     name: 'correct -> CORRECTION mit Grund und Basis',
     pre: beendet,
     now: K + 450_000,
-    send: (c) => c.correct(ID, B07_CTX, 'leitung', { 'fc-nord': 2, 'sv-sued': 1 }, 'Eingabefehler', null),
+    send: (c) => c.correct(ID, B07_CTX, 'leitung', { 'fc-nord': 2, 'sv-sued': 1 }, 'Eingabefehler', null, { knockout: false }),
     type: 'CORRECTION', teamId: null, targetId: null,
     payload: { scores: { 'fc-nord': 2, 'sv-sued': 1 }, reason: 'Eingabefehler', basedOn: null }, clockMs: 400_000,
     statusAfter: 'finished',

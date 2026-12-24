@@ -28,7 +28,7 @@ const spielAmServer = (id: string, extra: Record<string, unknown> = {}) => ({ id
 async function planUndArgs(z: Zeilen, mustExist = false) {
   const tournament = turnierMitVersion(7);
   const rows = mapTournamentToSupabase(tournament, 'user-1');
-  const plan = await buildSaveTournamentPlan(leseClient(z), tournament.id, rows);
+  const plan = await buildSaveTournamentPlan(leseClient(z), tournament.id, { ...rows, matches: tournament.matches });
   const call = { tournament, mustExist, tournamentRow: rows.tournamentRow, teamRows: rows.teamRows, matchRows: rows.matchRows, plan };
   return { plan, args: buildSaveTournamentArgs(call, 7, 'kennung') };
 }

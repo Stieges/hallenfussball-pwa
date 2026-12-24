@@ -1,7 +1,7 @@
 // Welcher Testlauf beim Einchecken (@TA-043): reine Funktion über die vorgemerkten Dateien. Im Zweifel der volle Lauf.
 
 const TESTDATEI = /^(src\/|scripts\/|tests\/e2e\/cloud\/__tests__\/).*\.(test|spec)\.[cm]?[tj]sx?$/
-const DOKU = /^docs\/|\.md$/
+const istDoku = (pfad) => pfad.startsWith('docs/') || pfad.endsWith('.md')
 const KONFIG = /(^|\/)(package(-lock)?\.json|tsconfig[^/]*\.json|[^/]+\.config\.[cm]?[tj]s)$/
 const HELFER = /^src\/test(-data)?\/|(^|\/)__(tests|fixtures|mocks)__\/|(fixtures?|testutils|testhelpers|testkit|testsupport)\.[cm]?[tj]sx?$/i
 
@@ -26,7 +26,7 @@ function grundFuerVoll({ status, pfad, alt }) {
     return `gelöscht oder umbenannt unter src/: ${alt ?? pfad}`
   }
   if (pfad.startsWith('supabase/')) return `Datenbank: ${pfad}`
-  if (DOKU.test(pfad) && (alt === undefined || DOKU.test(alt))) return null
+  if (istDoku(pfad) && (alt === undefined || istDoku(alt))) return null
   if (status === 'D' || status === 'R') return `gelöscht oder umbenannt außerhalb der Doku: ${alt ?? pfad}`
   if (KONFIG.test(pfad)) return `Konfiguration oder Abhängigkeiten: ${pfad}`
   if (TESTDATEI.test(pfad)) return null
@@ -44,7 +44,7 @@ export function waehleLauf(dateien, { merge = false } = {}) {
     const grund = grundFuerVoll(datei)
     if (grund) return { voll: true, grund }
   }
-  const code = dateien.map((d) => d.pfad).filter((p) => !DOKU.test(p))
+  const code = dateien.map((d) => d.pfad).filter((p) => !istDoku(p))
   const tests = code.filter((p) => TESTDATEI.test(p))
   const quellen = code.filter((p) => !TESTDATEI.test(p))
   const grund = code.length === 0 ? 'nur Doku geändert' : `${quellen.length} Quelldatei(en), ${tests.length} Testdatei(en) vorgemerkt`

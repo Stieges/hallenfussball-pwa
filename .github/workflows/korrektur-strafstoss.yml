@@ -1,0 +1,52 @@
+name: Korrektur-Strafstoss
+
+# Korrektur-Paket PR C (hf-xos.15): supabase/migrations/20261223_001_korrektur_strafstoss.sql.
+# scripts/korrektur-strafstoss-check.sh spielt Baseline + alle neueren Migrationen in einen eigenen Wegwerf-Container und prueft
+# die Szenarien (@EK-018, @EK-053, @EK-064, @FU-083, @SL-075, @TM-052) ueber append_match_events und take_field_control,
+# dazu Rechte, zweites Einspielen, Rueckweg und Fail-fast. Die Gegenprobe beweist, dass der Check Fehler erkennt.
+
+# push: main (@TA-022): wie ko-weiterrueck.yml.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/**'
+      - 'supabase/rollbacks/20261223_001_korrektur_strafstoss_rollback.sql'
+      - 'scripts/korrektur-strafstoss-check.sh'
+      - 'scripts/lib/ko-weiterrueck-harness.sql'
+      - 'scripts/lib/group-completion-harness.sql'
+      - 'scripts/lib/migrations-since-baseline.sh'
+      - 'src/core/match/__fixtures__/25a-ko-draw-shootout.json'
+      - 'src/core/standings/__fixtures__/group-state.json'
+      - '.github/workflows/korrektur-strafstoss.yml'
+  pull_request:
+    paths:
+      - 'supabase/migrations/**'
+      - 'supabase/rollbacks/20261223_001_korrektur_strafstoss_rollback.sql'
+      - 'scripts/korrektur-strafstoss-check.sh'
+      - 'scripts/lib/ko-weiterrueck-harness.sql'
+      - 'scripts/lib/group-completion-harness.sql'
+      - 'scripts/lib/migrations-since-baseline.sh'
+      - 'src/core/match/__fixtures__/25a-ko-draw-shootout.json'
+      - 'src/core/standings/__fixtures__/group-state.json'
+      - '.github/workflows/korrektur-strafstoss.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  korrektur-strafstoss:
+    name: Korrektur-Strafstoss (Server-Regel der Korrektur, Postgres-Wegwerfcontainer)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Korrektur-Strafstoss pruefen
+        # Exit 1 bei jeder Abweichung. Der Container wird per trap entfernt.
+        run: bash scripts/korrektur-strafstoss-check.sh
+
+      - name: Gegenprobe (ohne die Migration und je Mutation M1-M8 muss die erwartete Probe ROT sein)
+        run: bash scripts/korrektur-strafstoss-check.sh --gegenprobe

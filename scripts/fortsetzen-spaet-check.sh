@@ -98,6 +98,9 @@ WEICHEN_FILE="$MIGRATIONS_DIR/$WEICHEN_NAME"
 WEICHEN_ROLLBACK="$REPO_ROOT/supabase/rollbacks/20261213_001_fortsetzen_weichen_rollback.sql"
 MD5_GG_APPEND="569491e1c4c7e962c6ec6e5b845cd8b9"
 MD5_WEICHEN="19ffbf3f139a2257e8a054b1d6af6ef4"
+KORR_NAME="20261223_001_korrektur_strafstoss.sql" # Korrektur-Paket PR C: setzt die Fassung 20261213_001 voraus und wird nach den Weichen-Proben eingespielt
+KORR_FILE="$MIGRATIONS_DIR/$KORR_NAME"
+MD5_KORR_APPEND="d8ef184b4bddeda19c1bc43b88904784"
 
 # fn_block <Datei> <Funktionsanfang> -- die Funktion woertlich (CREATE OR REPLACE ... bis zur Zeile "$$;").
 fn_block() { awk -v pat="$2" 'index($0, pat) == 1 {f = 1} f {print} f && $0 == "$$;" {exit}' "$1"; }
@@ -144,6 +147,8 @@ while IFS= read -r line; do
     BEFORE+=("$line")
   elif [[ "$(basename "$line")" == "$WEICHEN_NAME" ]]; then
     : # 20261213_001 (Weichen) setzt die Fassung 20261212_001 voraus und wird erst nach allen anderen Proben eingespielt (Kategorie V)
+  elif [[ "$(basename "$line")" == "$KORR_NAME" ]]; then
+    : # 20261223_001 (Strafstoss bei Korrekturen) setzt die Fassung 20261213_001 voraus und wird erst nach den Weichen-Proben eingespielt
   else
     AFTER+=("$line")
   fi
@@ -1177,7 +1182,7 @@ run_assertions() {
   local priv names_sql names_sh a later="" f
   priv="$( { echo "GRANT ci_schema_reader TO postgres; SET ROLE ci_schema_reader;"; cat "$REPO_ROOT/scripts/db_privilege_assertions.sql"; } | psql_value 2>&1)" || priv="nicht ausfuehrbar: $priv"
   for f in ${AFTER[@]+"${AFTER[@]}"}; do later="$later $(after_assertions "$(basename "$f")")"; done
-  later="$later $(after_assertions "$WEICHEN_NAME")"
+  later="$later $(after_assertions "$WEICHEN_NAME") $(after_assertions "$KORR_NAME")"
   check S "Rechte-Assertion: keine Zeile |f" "" "$(grep -v '|t$' <<<"$priv" | { if [[ -n "${later// /}" ]]; then grep -vE "^($(echo $later | tr ' ' '|'))\\|"; else cat; fi; } || true)"
   for a in $NEW_ASSERTIONS; do
     check S "Rechte-Assertion: $a vorhanden und |t" "$a|t" "$(grep -E "^$a\|" <<<"$priv" || true)"
@@ -1540,6 +1545,13 @@ if [[ -f "$WEICHEN_FILE" ]]; then
   psql_stdin < "$WEICHEN_FILE" >/dev/null 2>&1
   check X "20261213_001: danach erneut einspielbar (Exit 0, Schema wie nach dem ersten Einspielen)" "0|identisch" \
     "$?|$([[ "$(schema_dump)" == "$WA_DUMP_AFTER" ]] && echo identisch || echo verschieden)"
+fi
+
+# Korrektur-Paket PR C (20261223_001): nach den Weichen-Proben; Verhalten in scripts/korrektur-strafstoss-check.sh.
+if [[ -f "$KORR_FILE" ]]; then
+  psql_stdin < "$KORR_FILE" >/dev/null 2>"$WORK_DIR/korr.err"
+  check S "20261223_001: spielt auf dem Stand nach 20261213_001 ein (Exit 0), md5(prosrc) von append_match_events = Wert in der Datei" "0||$MD5_KORR_APPEND" \
+    "$?|$(head -c 200 "$WORK_DIR/korr.err")|$(q "SELECT md5(prosrc) FROM pg_proc WHERE oid = to_regprocedure('public.append_match_events(uuid,jsonb,integer,uuid)');")"
 fi
 
 echo

@@ -317,6 +317,11 @@ pending_assertions_for() {
     20261219_001_konto_loeschen.sql)
       echo "konto-loeschen-fk-rules konto-loeschen-check-function-service-role-only"
       ;;
+    # Korrektur-Paket PR C (@EK-018, @EK-053, @EK-064): CREATE OR REPLACE von sechs Funktionen (Strafstoss in der Korrektur); Verhalten in
+    # scripts/korrektur-strafstoss-check.sh
+    20261223_001_korrektur_strafstoss.sql)
+      echo "korrektur-strafstoss-engine"
+      ;;
     *)
       return 1
       ;;
@@ -933,6 +938,7 @@ PRIVILEGE_ASSERTION_NAMES=(
   # Konto loeschen (20261219_001_konto_loeschen.sql, @RE-009, @RE-010, @RE-011): gleicher Block am Ende von db_privilege_assertions.sql
   "konto-loeschen-fk-rules"
   "konto-loeschen-check-function-service-role-only"
+  "korrektur-strafstoss-engine"
 )
 
 if [[ -n "${SUPABASE_DB_READONLY_URL:-}" ]]; then

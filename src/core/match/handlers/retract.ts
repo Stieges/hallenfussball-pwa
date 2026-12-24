@@ -158,12 +158,16 @@ export function applyRetract(state: MatchState, event: EngineEvent, ctx: MatchCo
   }
 
   if (target.type === 'CORRECTION') {
+    const overrides = state.overrides.filter((override) => override.id !== targetId);
+    // @FU-083: löst keine verbliebene Korrektur das Schießen mehr ab, gelten seine Schüsse wieder.
+    const restored = state.phase === 'shootout' && !overrides.some((override) => override.afterShootout === true);
+    const kickIds = new Set(restored ? state.shootoutKicks.map((kick) => kick.id) : []);
     return {
       status: 'ok',
       state: {
         ...state,
-        overrides: state.overrides.filter((override) => override.id !== targetId),
-        retracted,
+        overrides,
+        retracted: retracted.filter((id) => !kickIds.has(id)),
         lastScoreEventId: event.id,
       },
     };

@@ -16,6 +16,7 @@ import {
   type Phase,
   type TiebreakMode,
 } from '..';
+import { enteredShootoutStatus, shootoutCounts } from '../shootoutStatus';
 import { endeDurchAblaufOf, fortsetzenSperreAmGeraet, type FortsetzenSperre } from './fortsetzenSperre';
 
 export interface PhasePenalty {
@@ -170,7 +171,7 @@ export function phaseViewOf(state: MatchState, ctx: MatchContext, serverNow: num
       : null;
   return {
     status: state.status,
-    phase: state.phase,
+    phase: shownPhase(state, ctx),
     section: state.section,
     sections,
     sectionElapsedMs: Math.max(0, elapsedMs - sectionBasisOf(state)),
@@ -290,8 +291,19 @@ function penaltiesOf(state: MatchState, elapsedMs: number): PhasePenalty[] {
   }));
 }
 
+/**
+ * @EK-053: hat eine Korrektur das Schießen abgelöst und trägt kein neues Ergebnis, endete das Spiel für die Anzeige nicht
+ * „nach Strafstoßschießen“.
+ */
+function shownPhase(state: MatchState, ctx: MatchContext): Phase {
+  if (state.phase !== 'shootout' || shootoutCounts(state) || enteredShootoutStatus(state, ctx)?.kind === 'counts') {
+    return state.phase;
+  }
+  return state.section > (state.rules?.sections ?? 1) ? 'overtime' : 'regular';
+}
+
 function shootoutOf(state: MatchState, ctx: MatchContext): PhaseShootout | null {
-  if (state.status !== 'shootout' && state.shootoutKicks.length === 0) {
+  if (state.status !== 'shootout' && (state.shootoutKicks.length === 0 || !shootoutCounts(state))) {
     return null;
   }
   const teams = [ctx.teamAId, ctx.teamBId];

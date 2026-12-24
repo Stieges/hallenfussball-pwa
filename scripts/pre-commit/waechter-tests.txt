@@ -63,6 +63,7 @@ src/__tests__/architecture/goldenGoalFortsetzenTwins.test.ts
 src/__tests__/architecture/groupCompletionMigration.test.ts
 src/__tests__/architecture/klaerungslisteTwins.test.ts
 src/__tests__/architecture/koWeiterrueckMigration.test.ts
+src/__tests__/architecture/korrekturStrafstossMigration.test.ts
 src/__tests__/architecture/ob017Waechter.test.ts
 src/__tests__/architecture/pendingLive.test.ts
 src/__tests__/architecture/rightsOnlyViaUseCan.test.ts
