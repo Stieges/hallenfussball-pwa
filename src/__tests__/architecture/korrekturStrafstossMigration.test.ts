@@ -5,7 +5,7 @@
  *  - jede der sechs Funktionen = jüngste Fassung davor plus Hinzufügungen; geänderte Zeilen sind einzeln benannt,
  *  - Rückweg = ALLE Funktionen der Migration wörtlich aus den Vorgängern, Fail-fast mit alten und neuen Prüfsummen,
  *  - keine Tabelle, Spalte, Policy, kein Trigger, keine Rechte- oder Datenänderung,
- *  - PENDING-LIVE, Drift-Zuordnung und Rechte-Assertion.
+ *  - PENDING-LIVE ohne Zeile (eingespielt wird vor dem Merge), Drift-Zuordnung und Rechte-Assertion.
  */
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -95,8 +95,8 @@ describe('20261223_001: Drift-Check, PENDING-LIVE', () => {
     expect(drift).toContain(`  "${ASSERTION}"`);
   });
 
-  it('PENDING-LIVE führt die Migration mit Frist, solange sie nicht eingespielt ist', () => {
+  it('keine PENDING-LIVE-Zeile: 20261223_001 wird vor dem Merge eingespielt – sonst ließe der Drift-Check die Assertion aus', () => {
     const lines = pending.split('\n').map((l) => l.replace(/#.*/, '').trim()).filter(Boolean);
-    expect(lines.filter((l) => l.startsWith(`${MIGRATION_NAME} 2027-01-15 `))).toHaveLength(1);
+    expect(lines.filter((l) => l.startsWith(`${MIGRATION_NAME} `))).toHaveLength(0);
   });
 });
