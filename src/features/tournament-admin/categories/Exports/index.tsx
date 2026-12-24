@@ -34,6 +34,7 @@ import i18next from 'i18next';
 import { exportMinute } from './exportMinute';
 import { minutenRegelnOf } from '../../../../core/view/tournamentView';
 import { AdminCategoryIcon } from '../../components/AdminCategoryIcon';
+import { HinweisSymbol } from '../shared/HinweisSymbol';
 
 // =============================================================================
 // PROPS
@@ -101,6 +102,10 @@ const styles = {
     cursor: 'pointer',
     transition: 'all 0.15s ease',
     marginTop: cssVars.spacing.md,
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: cssVars.spacing.sm,
   } as CSSProperties,
 
   buttonDisabled: {
@@ -368,7 +373,7 @@ export function ExportsCategory({
       description={t('exports.description')}
     >
       {/* Spielplan als PDF (@DR-029: steht oben) */}
-      <CollapsibleSection icon="📄" title={t('exports.summaryTitle')} defaultOpen>
+      <CollapsibleSection title={t('exports.summaryTitle')} defaultOpen>
         <p style={{ color: cssVars.colors.textSecondary, marginBottom: cssVars.spacing.md }}>
           {t('exports.summaryDescription')}
         </p>
@@ -378,7 +383,7 @@ export function ExportsCategory({
       </CollapsibleSection>
 
       {/* Game Events Export */}
-      <CollapsibleSection icon="📋" title={t('exports.eventsTitle')}>
+      <CollapsibleSection title={t('exports.eventsTitle')}>
         <p style={{ color: cssVars.colors.textSecondary, marginBottom: cssVars.spacing.md }}>
           {t('exports.eventsDescription')}
         </p>
@@ -732,12 +737,12 @@ export function ExportsCategory({
           }}
           disabled={isExporting}
         >
-          {isExporting ? t('exports.exporting') : t('exports.downloadAs', { format: exportFormat.toUpperCase() })}
+          {isExporting ? t('exports.exporting') : <><Icons.Download size={iconSizeValues.sm} />{t('exports.downloadAs', { format: exportFormat.toUpperCase() })}</>}
         </button>
       </CollapsibleSection>
 
       {/* Audit Log Export */}
-      <CollapsibleSection icon="📋" title={t('exports.auditTitle')}>
+      <CollapsibleSection title={t('exports.auditTitle')}>
         <p style={{ color: cssVars.colors.textSecondary, marginBottom: cssVars.spacing.md }}>
           {t('exports.auditDescription')}
         </p>
@@ -869,7 +874,7 @@ export function ExportsCategory({
           }}
           disabled={isExporting}
         >
-          {isExporting ? t('exports.exporting') : t('exports.downloadCsv')}
+          {isExporting ? t('exports.exporting') : <><Icons.Download size={iconSizeValues.sm} />{t('exports.downloadCsv')}</>}
         </button>
       </CollapsibleSection>
 
@@ -877,7 +882,7 @@ export function ExportsCategory({
       {canNotice && <StatisticsSection />}
 
       {/* Backup & Restore */}
-      <CollapsibleSection icon="💾" title={t('exports.backupTitle')} defaultOpen>
+      <CollapsibleSection title={t('exports.backupTitle')} defaultOpen>
         <h4 style={{ ...styles.label, marginTop: 0 }}>{t('exports.createBackup')}</h4>
         <p style={{ color: cssVars.colors.textSecondary, marginBottom: cssVars.spacing.md }}>
           {t('exports.backupDescription')}
@@ -890,19 +895,19 @@ export function ExportsCategory({
           onClick={handleBackupDownload}
           disabled={isExporting}
         >
-          {isExporting ? t('exports.exporting') : t('exports.downloadBackup')}
+          {isExporting ? t('exports.exporting') : <><Icons.Download size={iconSizeValues.sm} />{t('exports.downloadBackup')}</>}
         </button>
 
         {exportSuccess && (
           <div style={styles.success}>
-            <span>✅</span>
+            <HinweisSymbol><Icons.CheckCircle size={iconSizeValues.sm} /></HinweisSymbol>
             <span>{exportSuccess}</span>
           </div>
         )}
 
         {exportError && (
           <div style={styles.warning}>
-            <span>❌</span>
+            <HinweisSymbol><Icons.CircleX size={iconSizeValues.sm} /></HinweisSymbol>
             <span>{exportError}</span>
           </div>
         )}
@@ -941,7 +946,7 @@ export function ExportsCategory({
             <p style={{ fontSize: cssVars.fontSizes.labelSm }}>{t('exports.orDragDrop')}</p>
           </div>
           <div style={styles.warning}>
-            <span>⚠️</span>
+            <HinweisSymbol><Icons.AlertTriangle size={iconSizeValues.sm} /></HinweisSymbol>
             <span>
               {t('exports.restoreWarning')}
             </span>

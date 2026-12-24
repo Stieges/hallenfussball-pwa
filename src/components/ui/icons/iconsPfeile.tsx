@@ -49,9 +49,12 @@ export const iconsPfeile = {
     </svg>
   ),
 
+  /** Im neuen Fenster öffnen (Lucide „external-link“, ISC) (@OB-038). */
   ExternalLink: ({ size = 20, color = 'currentColor' }: IconProps) => (
-    <svg width={size} height={size} viewBox="0 0 20 20" fill="none">
-      <path d="M15 11v5a2 2 0 01-2 2H4a2 2 0 01-2-2V7a2 2 0 012-2h5M12 3h5v5M10 10l8-8" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M15 3h6v6" />
+      <path d="M10 14 21 3" />
+      <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
     </svg>
   ),
 };

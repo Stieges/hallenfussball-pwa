@@ -91,7 +91,7 @@ export function GameTimesSection({ tournament }: { tournament: Tournament }) {
 
   return (
     <>
-      <CollapsibleSection icon="⏱️" title={t('settingsSection.gameTimes')}>
+      <CollapsibleSection title={t('settingsSection.gameTimes')}>
         {locked.map((item) => (
           <div key={item.key} style={row}>
             <label htmlFor={`${inputId}-${item.key}`} style={label}>{item.name}</label>
@@ -113,7 +113,7 @@ export function GameTimesSection({ tournament }: { tournament: Tournament }) {
       </CollapsibleSection>
 
       {canShift && (
-        <CollapsibleSection icon="🕒" title={tt('timeShift.timesSection')} defaultOpen>
+        <CollapsibleSection title={tt('timeShift.timesSection')} defaultOpen>
           <p style={{ ...hint, marginBottom: cssVars.spacing.md }}>{tt('timeShift.timesSectionDesc')}</p>
           <button type="button" style={shiftButton} onClick={toShift} data-testid="settings-time-shift">
             <Icons.Clock size={iconSizeValues.md} />

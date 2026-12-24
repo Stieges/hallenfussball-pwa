@@ -276,8 +276,8 @@
   "pruefen": {
     "gespielt": "Gespielt {{zeit}}",
     "frage": "Hast du den Testton in der Halle gehört?",
-    "gehoert": "✓ Gehört",
-    "nichtGehoert": "✕ Nicht gehört",
+    "gehoert": "Gehört",
+    "nichtGehoert": "Nicht gehört",
     "nichtGehoertTitel": "Nicht gehört",
     "pruefe": "Prüfe:",
     "punkt1": "Lautstärke am Gerät und an der Anlage",

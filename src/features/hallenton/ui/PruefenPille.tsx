@@ -83,8 +83,8 @@ export function usePruefen({ feld, aktiv, darfAendern, testton, gehoert }: Pruef
           <p style={zeileStil}><span aria-hidden="true" style={{ display: 'flex' }}><Icons.SpeakerQuestion size={iconSizeValues.sm} /></span>{t('pruefen.gespielt', { zeit: neu.zeit })}</p>
           <p style={textStil}>{t('pruefen.frage')}</p>
           <div style={tastenStil}>
-            <Button variant="secondary" disabled={!darfAendern} onClick={() => { setSchritt({ art: 'ruhe' }); void gehoert(feld); }} data-testid="ausgang-gehoert">{t('pruefen.gehoert')}</Button>
-            <Button variant="secondary" disabled={!darfAendern} onClick={() => setSchritt({ art: 'nichtGehoert' })} data-testid="ausgang-nicht-gehoert">{t('pruefen.nichtGehoert')}</Button>
+            <Button variant="secondary" icon={<Icons.Check size={iconSizeValues.sm} />} disabled={!darfAendern} onClick={() => { setSchritt({ art: 'ruhe' }); void gehoert(feld); }} data-testid="ausgang-gehoert">{t('pruefen.gehoert')}</Button>
+            <Button variant="secondary" icon={<Icons.X size={iconSizeValues.sm} />} disabled={!darfAendern} onClick={() => setSchritt({ art: 'nichtGehoert' })} data-testid="ausgang-nicht-gehoert">{t('pruefen.nichtGehoert')}</Button>
           </div>
         </div>
       ),
