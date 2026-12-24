@@ -6,6 +6,9 @@
  */
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ReactElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { Icons } from '../../../../components/ui/Icons';
 import de from '../../../../i18n/locales/de/hallenton.json';
 import tournamentDe from '../../../../i18n/locales/de/tournament.json';
 import type { HallStatusAntwort, HallStatusVoll } from '../../../../core/repositories/hallentonRpc';
@@ -38,6 +41,13 @@ const laufendDoppel = vi.hoisted(() => ({ spiele: new Map<number, number>() }));
 vi.mock('../../useLaufendeSpiele', () => ({ useLaufendeSpiele: () => laufendDoppel.spiele }));
 
 import { HallentonSeite } from '../HallentonSeite';
+
+/** Die Zeichnung eines Bausteins als Text, zum Vergleich mit der Taste. */
+const zeichnung = (z: ReactElement): string => {
+  const huelle = document.createElement('div');
+  huelle.innerHTML = renderToStaticMarkup(z);
+  return huelle.querySelector('svg')!.innerHTML;
+};
 
 const SERVER_JETZT = new Date(2026, 10, 21, 14, 2, 30).getTime();
 const GESPIELT_1402 = new Date(2026, 10, 21, 14, 2, 0).getTime();
@@ -113,8 +123,15 @@ describe('@HT-049 Rückfrage „Gehört“ / „Nicht gehört“', () => {
     const frage = screen.getByTestId('ausgang-rueckfrage');
     expect(frage).toHaveTextContent('Gespielt 14:02');
     expect(frage).toHaveTextContent('Hast du den Testton in der Halle gehört?');
-    expect(screen.getByTestId('ausgang-gehoert')).toHaveTextContent('✓ Gehört');
-    expect(screen.getByTestId('ausgang-nicht-gehoert')).toHaveTextContent('✕ Nicht gehört');
+    // @OB-038: gezeichnet unterschieden (Haken, Kreuz), der Name ist genau das Wort – ohne Textzeichen.
+    const ja = screen.getByRole('button', { name: 'Gehört' });
+    const nein = screen.getByRole('button', { name: 'Nicht gehört' });
+    expect(ja).toBe(screen.getByTestId('ausgang-gehoert'));
+    expect(nein).toBe(screen.getByTestId('ausgang-nicht-gehoert'));
+    expect(ja.textContent).toBe('Gehört');
+    expect(nein.textContent).toBe('Nicht gehört');
+    expect(ja.querySelector('svg')!.innerHTML).toBe(zeichnung(<Icons.Check />));
+    expect(nein.querySelector('svg')!.innerHTML).toBe(zeichnung(<Icons.X />));
     expect(screen.getByTestId('lautsprecher-feld-1-zustand')).toHaveTextContent('bereit');
   });
 

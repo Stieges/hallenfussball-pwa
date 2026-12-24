@@ -6,7 +6,8 @@
  */
 
 import { useState, ReactNode, CSSProperties } from 'react';
-import { cssVars } from '../../../../design-tokens';
+import { cssVars, iconSizeValues } from '../../../../design-tokens';
+import { Icons } from '../../../../components/ui/Icons';
 
 // =============================================================================
 // STYLES
@@ -42,7 +43,9 @@ const styles = {
   } as CSSProperties,
 
   icon: {
-    fontSize: 20,
+    display: 'flex',
+    flexShrink: 0,
+    color: cssVars.colors.textSecondary,
   } as CSSProperties,
 
   title: {
@@ -62,13 +65,9 @@ const styles = {
   } as CSSProperties,
 
   toggle: {
-    fontSize: 16,
+    display: 'flex',
+    flexShrink: 0,
     color: cssVars.colors.textSecondary,
-    transition: 'transform 0.2s ease',
-  } as CSSProperties,
-
-  toggleOpen: {
-    transform: 'rotate(180deg)',
   } as CSSProperties,
 
   content: {
@@ -87,7 +86,8 @@ const styles = {
 // =============================================================================
 
 interface CollapsibleSectionProps {
-  icon?: string;
+  /** Nur wenn das Symbol einen Zustand zeigt (gesperrter Abschnitt: Schloss); sonst steht nur das Wort (@OB-038). */
+  icon?: ReactNode;
   title: string;
   badge?: string;
   defaultOpen?: boolean;
@@ -137,13 +137,8 @@ export function CollapsibleSection({
           <span style={styles.title}>{title}</span>
           {badge && <span style={styles.badge}>{badge}</span>}
         </div>
-        <span
-          style={{
-            ...styles.toggle,
-            ...(isOpen ? styles.toggleOpen : {}),
-          }}
-        >
-          ▼
+        <span style={styles.toggle}>
+          {isOpen ? <Icons.ChevronUp size={iconSizeValues.md} /> : <Icons.ChevronDown size={iconSizeValues.md} />}
         </span>
       </div>
       {isOpen && (

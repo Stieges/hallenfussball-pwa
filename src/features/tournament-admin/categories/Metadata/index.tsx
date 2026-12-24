@@ -9,7 +9,7 @@
 
 import { useState, useEffect, useMemo, CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
-import { cssVars } from '../../../../design-tokens';
+import { cssVars, iconSizeValues } from '../../../../design-tokens';
 import { CategoryPage, CollapsibleSection } from '../shared';
 import { Input } from '../../../../components/ui';
 import { AgeClassPicker } from '../../../../components/AgeClassPicker';
@@ -27,6 +27,8 @@ import { validateTournamentMeta, hasMetaErrors } from '../../../../core/services
 import type { MetaForm } from '../../../tournament-management/utils/metaFormRebase';
 import { useMetaFormSync } from './useMetaFormSync';
 import { AdminCategoryIcon } from '../../components/AdminCategoryIcon';
+import { Icons } from '../../../../components/ui/Icons';
+import { HinweisSymbol } from '../shared/HinweisSymbol';
 
 // =============================================================================
 // PROPS
@@ -127,7 +129,8 @@ const styles = {
   } as CSSProperties,
 
   lockedIcon: {
-    fontSize: 16,
+    display: 'flex',
+    flexShrink: 0,
     color: cssVars.colors.textMuted,
   } as CSSProperties,
 
@@ -314,12 +317,13 @@ export function MetadataCategory({
             ...(isDirty ? styles.dirtyBadgeUnsaved : styles.dirtyBadgeSaved),
           }}
         >
+          {!isDirty && <Icons.CheckCircle size={iconSizeValues.xs} />}
           {isDirty ? t('metadata.unsaved') : t('metadata.saved')}
         </span>
       }
     >
       {/* Basic Data */}
-      <CollapsibleSection icon="📋" title={t('metadata.masterData')} defaultOpen>
+      <CollapsibleSection title={t('metadata.masterData')} defaultOpen>
         <div style={styles.formSection}>
           <Input
             label={t('metadata.tournamentName')}
@@ -356,7 +360,7 @@ export function MetadataCategory({
       </CollapsibleSection>
 
       {/* Location & Contact */}
-      <CollapsibleSection icon="📍" title={t('metadata.locationAndContact')}>
+      <CollapsibleSection title={t('metadata.locationAndContact')}>
         <div style={styles.formSection}>
           <LocationForm
             value={formData.location ?? { name: '' }}
@@ -374,7 +378,7 @@ export function MetadataCategory({
       </CollapsibleSection>
 
       {/* Date & Time */}
-      <CollapsibleSection icon="📅" title={t('metadata.dateAndTime')}>
+      <CollapsibleSection title={t('metadata.dateAndTime')}>
         <div style={styles.formSection}>
           <Input
             label={t('metadata.startDate')}
@@ -396,7 +400,7 @@ export function MetadataCategory({
       </CollapsibleSection>
 
       {/* Locked Structure Info */}
-      <CollapsibleSection icon="🔒" title={t('metadata.structureInfo')}>
+      <CollapsibleSection icon={<Icons.Lock size={iconSizeValues.md} />} title={t('metadata.structureInfo')}>
         <p style={{ color: cssVars.colors.textSecondary, marginBottom: cssVars.spacing.md }}>
           {descriptionKey === 'settings.immutableSettings.descriptionBeforeStart' ? t('metadata.structureInfoBeforeStart') : tt(descriptionKey)}
         </p>
@@ -406,7 +410,7 @@ export function MetadataCategory({
             <div style={styles.lockedFieldLabel}>{t('metadata.numberOfTeams')}</div>
             <div style={styles.lockedFieldValue}>{tournament.numberOfTeams}</div>
           </div>
-          <span style={styles.lockedIcon}>🔒</span>
+          <span style={styles.lockedIcon}><Icons.Lock size={iconSizeValues.sm} /></span>
         </div>
 
         <div style={styles.lockedField}>
@@ -414,7 +418,7 @@ export function MetadataCategory({
             <div style={styles.lockedFieldLabel}>{t('metadata.numberOfGroups')}</div>
             <div style={styles.lockedFieldValue}>{effectiveGroupCount(tournament)}</div>
           </div>
-          <span style={styles.lockedIcon}>🔒</span>
+          <span style={styles.lockedIcon}><Icons.Lock size={iconSizeValues.sm} /></span>
         </div>
 
         <div style={styles.lockedField}>
@@ -422,7 +426,7 @@ export function MetadataCategory({
             <div style={styles.lockedFieldLabel}>{t('metadata.numberOfFields')}</div>
             <div style={styles.lockedFieldValue}>{effectiveFieldCount(tournament)}</div>
           </div>
-          <span style={styles.lockedIcon}>🔒</span>
+          <span style={styles.lockedIcon}><Icons.Lock size={iconSizeValues.sm} /></span>
         </div>
 
         <div style={styles.lockedField}>
@@ -430,7 +434,7 @@ export function MetadataCategory({
             <div style={styles.lockedFieldLabel}>{t('metadata.gameMode')}</div>
             <div style={styles.lockedFieldValue}>{getModeDisplayName()}</div>
           </div>
-          <span style={styles.lockedIcon}>🔒</span>
+          <span style={styles.lockedIcon}><Icons.Lock size={iconSizeValues.sm} /></span>
         </div>
 
         <p style={styles.hint}>
@@ -439,7 +443,7 @@ export function MetadataCategory({
       </CollapsibleSection>
 
       {/* Private Notes */}
-      <CollapsibleSection icon="📝" title={t('metadata.privateNotes')}>
+      <CollapsibleSection title={t('metadata.privateNotes')}>
         <p style={{ color: cssVars.colors.textSecondary, marginBottom: cssVars.spacing.md }}>
           {t('metadata.privateNotesDesc')}
         </p>
@@ -474,7 +478,7 @@ export function MetadataCategory({
 
       {showSaveSuccess && (
         <div style={styles.successMessage}>
-          <span>✓</span>
+          <HinweisSymbol><Icons.CheckCircle size={iconSizeValues.sm} /></HinweisSymbol>
           <span>{t('metadata.changesSaved')}</span>
         </div>
       )}
