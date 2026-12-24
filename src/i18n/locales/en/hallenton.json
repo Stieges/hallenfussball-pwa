@@ -276,8 +276,8 @@
   "pruefen": {
     "gespielt": "Played {{zeit}}",
     "frage": "Did you hear the test tone in the hall?",
-    "gehoert": "✓ Heard",
-    "nichtGehoert": "✕ Not heard",
+    "gehoert": "Heard",
+    "nichtGehoert": "Not heard",
     "nichtGehoertTitel": "Not heard",
     "pruefe": "Check:",
     "punkt1": "Volume on the device and on the PA",

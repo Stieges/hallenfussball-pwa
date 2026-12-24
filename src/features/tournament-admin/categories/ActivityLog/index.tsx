@@ -84,11 +84,6 @@ const styles = {
     borderRadius: cssVars.borderRadius.md,
   } as CSSProperties,
 
-  entryIcon: {
-    fontSize: 24,
-    flexShrink: 0,
-  } as CSSProperties,
-
   entryContent: {
     flex: 1,
     minWidth: 0,
@@ -174,11 +169,6 @@ const styles = {
     color: cssVars.colors.textMuted,
   } as CSSProperties,
 
-  emptyIcon: {
-    fontSize: 48,
-    marginBottom: cssVars.spacing.md,
-  } as CSSProperties,
-
   loadMore: {
     display: 'block',
     width: '100%',
@@ -226,23 +216,6 @@ function formatTimeOnly(isoString: string): string {
     });
   } catch {
     return isoString;
-  }
-}
-
-function getEntryIcon(type: ActivityEntry['type']): string {
-  switch (type) {
-    case 'result_entered':
-      return '✏️';
-    case 'result_changed':
-      return '🔄';
-    case 'match_started':
-      return '▶️';
-    case 'match_finished':
-      return '✅';
-    case 'tournament_created':
-      return '🏆';
-    default:
-      return '📋';
   }
 }
 
@@ -402,7 +375,7 @@ export function ActivityLogCategory({
       </div>
 
       {/* Summary Stats */}
-      <CollapsibleSection icon="📊" title={t('activityLog.summary')} defaultOpen>
+      <CollapsibleSection title={t('activityLog.summary')} defaultOpen>
         <div style={styles.statsGrid}>
           <div style={styles.statCard}>
             <div style={styles.statValue}>{stats.totalEntries}</div>
@@ -420,14 +393,9 @@ export function ActivityLogCategory({
       </CollapsibleSection>
 
       {/* Log Entries */}
-      <CollapsibleSection
-        icon="📝"
-        title={t('activityLog.changeLog', { count: filteredEntries.length })}
-        defaultOpen
-      >
+      <CollapsibleSection title={t('activityLog.changeLog', { count: filteredEntries.length })} defaultOpen>
         {visibleEntries.length === 0 ? (
           <div style={styles.emptyState}>
-            <div style={styles.emptyIcon}>📋</div>
             <p>{t('activityLog.noEntries')}</p>
             <p style={{ fontSize: cssVars.fontSizes.labelSm, marginTop: cssVars.spacing.sm }}>
               {filter !== 'all' || typeFilter
@@ -440,7 +408,6 @@ export function ActivityLogCategory({
             <div style={styles.entryList}>
               {visibleEntries.map((entry) => (
                 <div key={entry.id} style={styles.entry}>
-                  <span style={styles.entryIcon}>{getEntryIcon(entry.type)}</span>
                   <div style={styles.entryContent}>
                     <div style={styles.entryHeader}>
                       <span style={styles.entryTitle}>

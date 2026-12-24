@@ -8,7 +8,7 @@
 
 import { CSSProperties, useState, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { cssVars } from '../../../../design-tokens';
+import { cssVars, iconSizeValues } from '../../../../design-tokens';
 import { CategoryPage } from '../shared';
 import { Button } from '../../../../components/ui/Button';
 import { DANGER_ACTIONS } from '../../constants/admin.constants';
@@ -23,6 +23,8 @@ import type { Tournament } from '../../../../types/tournament';
 import { useResultsReset } from '../../hooks/useResultsReset';
 import type { DangerAction, DangerActionConfig } from '../../types/admin.types';
 import { AdminCategoryIcon } from '../../components/AdminCategoryIcon';
+import { Icons } from '../../../../components/ui/Icons';
+import { HinweisSymbol } from '../shared/HinweisSymbol';
 
 // =============================================================================
 // PROPS
@@ -77,10 +79,6 @@ const styles = {
     alignItems: 'center',
     gap: cssVars.spacing.sm,
     marginBottom: cssVars.spacing.sm,
-  } as CSSProperties,
-
-  actionIcon: {
-    fontSize: 24,
   } as CSSProperties,
 
   actionTitle: {
@@ -281,10 +279,6 @@ export function DangerZoneCategory({
         }}
       >
         <div style={styles.actionHeader}>
-          <span style={styles.actionIcon}>
-            {action === 'reset_schedule' && '🗑️'}
-            {action === 'delete_tournament' && '🗑️'}
-          </span>
           <h3
             style={{
               ...styles.actionTitle,
@@ -326,7 +320,7 @@ export function DangerZoneCategory({
     >
       {/* Warning */}
       {showWarning && <div style={styles.warning}>
-        <span>⚠️</span>
+        <HinweisSymbol><Icons.AlertTriangle size={iconSizeValues.sm} /></HinweisSymbol>
         <div>
           <strong>{t('dangerZone.warningTitle')}</strong> {t('dangerZone.warningText')}
         </div>

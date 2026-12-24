@@ -88,6 +88,10 @@ export const visibilityStyles = {
     fontSize: cssVars.fontSizes.bodySm,
     cursor: 'pointer',
     transition: 'all 0.15s ease',
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: cssVars.spacing.xs,
   } as CSSProperties,
 
   copyButtonSuccess: {
@@ -127,6 +131,7 @@ export const visibilityStyles = {
     display: 'flex',
     alignItems: 'center',
     gap: cssVars.spacing.xs,
+    minHeight: cssVars.touchTargets.minimum,
     padding: `${cssVars.spacing.sm} ${cssVars.spacing.md}`,
     background: cssVars.colors.surface,
     border: `${cssVars.borderWidth.thin} solid ${cssVars.colors.borderControl}`,
