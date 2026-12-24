@@ -9,6 +9,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect } from '../helpers/test-fixtures';
+import { neuLaden } from '../helpers/neuLaden';
 import { buildVisualTournament } from '../visual/helpers';
 
 const NAMES = ['TSV Petting', 'SV Kirchanschöring', 'TSV Palling', 'DJK Otting', 'TSV Waging 1', 'TSV Waging 2'];
@@ -112,6 +113,10 @@ test.describe('@W4-034 @W4-048 @W4-049 Mannschaften des Veranstalters im Assiste
       // bestätigen: veröffentlicht neu; dieselbe Adresse, Markierung und Art sind gespeichert
       await page.getByTestId('replan-confirm').click();
       await expect(page.getByTestId('replan-panel')).toHaveCount(0);
+      // Das Fenster schließt, bevor gespeichert ist: erst wenn die App selbst auf die Turnierseite wechselt, ist sie fertig (@TA-021).
+      await expect(page).toHaveURL(/#\/tournament\/g1$/);
+      // Wirklich neu laden: nur so prüfen die Häkchen den gespeicherten Stand, nicht den noch im Formular stehenden (@W4-049).
+      await neuLaden(page);
       await page.goto('/#/tournament/g1/edit?step=5');
       await expect(feld(W1)).toBeChecked();
       await expect(feld(W2)).toBeChecked();
