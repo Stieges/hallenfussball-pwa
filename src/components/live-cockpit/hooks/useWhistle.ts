@@ -22,6 +22,10 @@ export interface Whistle {
 
 const VIBRATION_MS = [200, 100, 200];
 
+/** Ende-Ereignisse, die dieses Gerät still nachträgt (abgelaufenes Spiel, @SL-290). Jede Vormerkung gilt einmal. */
+const stumm = new Set<string>();
+export function ohnePfiff(eventId: string): void { stumm.add(eventId); }
+
 export function useWhistle(options: WhistleOptions): Whistle {
   const latest = useRef(options);
   useEffect(() => { latest.current = options; });
@@ -30,6 +34,7 @@ export function useWhistle(options: WhistleOptions): Whistle {
   const pfeife = useCallback((eventId: string | null, kind: WhistleKind): void => {
     if (eventId === null || gepfiffen.current.has(eventId)) { return; }
     gepfiffen.current.add(eventId);
+    if (stumm.delete(eventId)) { return; }
     const { soundEnabled, hapticEnabled, play } = latest.current;
     if (soundEnabled) { play(); }
     if (kind === 'spiel' && hapticEnabled && typeof navigator.vibrate === 'function') { navigator.vibrate(VIBRATION_MS); }

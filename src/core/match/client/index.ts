@@ -70,6 +70,7 @@ export {
 } from './MatchCommands';
 export { NotOnEngineYetError } from './errors';
 export { autoEndEventId, type AutoEndSeed } from './autoEndId';
+export { endeAnDerGrenze } from './endeAnDerGrenze';
 export {
   applyEngineOverlay,
   engineOverlayFields,

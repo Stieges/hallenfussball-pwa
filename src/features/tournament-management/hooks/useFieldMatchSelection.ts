@@ -46,6 +46,8 @@ export interface FieldMatchSelection {
   folgende: ScheduledMatch[];
   /** Ein Spiel bewusst öffnen (Spielplan, „Prüfen“) bzw. die Auswahl zurücksetzen (`null`: automatisch das laufende oder nächste Spiel). */
   waehleSpiel: (id: string | null) => void;
+  /** Das Spiel im Cockpit festhalten, ohne es als „bewusst geöffnet“ zu führen (Rückfrage vor dem Anpfiff, @SL-290). */
+  halteSpiel: (id: string) => void;
   /** „Weiter“ (@SL-162): das nächste ungespielte Spiel des Felds, sonst das erste ungespielte irgendeines Felds. */
   ladeNaechstes: () => void;
   /** Korrektur in den 30 Sekunden (@SL-163, @SL-164): Frist des Endstands anhalten und danach mit Restzeit (mind. 10 s) fortsetzen. */
@@ -225,5 +227,5 @@ export function useFieldMatchSelection(p: FieldMatchSelectionParams): FieldMatch
     }
   }, [folgende, fieldMatches, currentMatchData, kandidaten, feld, schedule.allMatches, schreibeFeld, quittiere, quellenOf]);
 
-  return { feld, setFeld, fieldMatches, currentMatchData, haengende, rueckweg, folgende, waehleSpiel, ladeNaechstes, endstandPause, gehaltenId };
+  return { feld, setFeld, fieldMatches, currentMatchData, haengende, rueckweg, folgende, waehleSpiel, halteSpiel: setSelectedMatchId, ladeNaechstes, endstandPause, gehaltenId };
 }
