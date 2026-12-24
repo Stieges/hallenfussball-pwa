@@ -75,7 +75,8 @@ export function useKoResolutionAfterAck(
       state.failures += 1;
       state.notBefore = Date.now() + delay;
       if (retry.current === state) {
-        state.timer = setTimeout(() => { checkRef.current(); }, delay);
+        // Der Zeitgeber ist der Abstand: eine inzwischen zurückgestellte Uhr darf den Versuch nicht ausfallen lassen.
+        state.timer = setTimeout(() => { state.notBefore = 0; checkRef.current(); }, delay);
       }
     }
   }, []);
@@ -144,13 +145,13 @@ export function useKoResolutionAfterAck(
     }
   }, [checkOnce]);
 
-  checkRef.current = () => { void check(); };
-
   const tournamentId = tournament?.id;
   useEffect(() => {
     if (!context || !tournamentId) {
       return undefined;
     }
+    // Hier und nicht beim Rendern: die Aufräumfunktion des vorigen Laufs käme danach und schaltete den Zeitgeber stumm.
+    checkRef.current = () => { void check(); };
     void check();
     const stopEngine = context.engine.subscribe(() => { void check(); });
     const stopQueue = subscribeKoQueue((id) => { if (id === tournamentId) { void check(); } });

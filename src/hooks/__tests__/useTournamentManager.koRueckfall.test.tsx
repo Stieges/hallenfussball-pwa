@@ -8,7 +8,7 @@ import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { createElement, type ReactNode } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, renderHook } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 
 const net = vi.hoisted(() => ({ online: true }));
 const stores = vi.hoisted(() => ({ raw: new Map<string, unknown>(), kv: new Map<string, string>() }));
@@ -51,7 +51,7 @@ import { createFakeCloud } from '../../test/fakeCloudRepository';
 import { testUuid, vs } from '../../test/matchSlotFixtures';
 import { makeScheduleEngine, settle, type ScheduleEngine } from '../../test/scheduleEngineHarness';
 import type { Match, Team, Tournament } from '../../types/tournament';
-import { enqueueKo } from '../koResolutionQueue';
+import { enqueueKo, readKoQueue } from '../koResolutionQueue';
 import { useTournamentManager } from '../useTournamentManager';
 
 const OLLI = 'olli';
@@ -163,7 +163,7 @@ describe('useTournamentManager: Geräte-Rückfall der K.-o.-Auflösung (@TM-166,
     const wrapper = ({ children }: { children: ReactNode }) => createElement(MatchEngineContext.Provider, { value: h.value }, children);
     const hooks = Array.from({ length: fenster }, () => renderHook(() => useTournamentManager('T'), { wrapper }));
     await act(async () => { await settle(); });
-    return { cloud, result: hooks[0].result };
+    return { cloud, repo, result: hooks[0].result };
   }
 
   /** Olli trägt das Ergebnis direkt ein (Eintrag und Vormerkung wie `useResultEntryAck`). */
@@ -196,15 +196,27 @@ describe('useTournamentManager: Geräte-Rückfall der K.-o.-Auflösung (@TM-166,
     });
   }
 
-  /** Gebündeltes frisches Lesen abwarten (Bündler: höchstens 1 s). */
+  /** Warten, bis die Prüfung am Server gelungen und die Vormerkung gestrichen ist. */
   async function nachlesen(): Promise<void> {
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 450)); await settle(); });
+    await waitFor(() => expect(readKoQueue(h.value.accountId, 'T')).toEqual([]), { timeout: 5_000 });
+    await act(async () => { await settle(); });
+  }
+
+  type Anzeige = { current: ReturnType<typeof useTournamentManager> };
+
+  /** @TM-166 „zeigen alle Geräte“: was Ollis Gerät im Finale anzeigt (nach dem gebündelten frischen Lesen). */
+  async function zeigt(result: Anzeige, heim: string, gast: string): Promise<void> {
+    await waitFor(() => {
+      const finale = result.current.tournament?.matches.find((m) => m.id === FINALE);
+      const seite = (slot: Match['slotA'] | undefined) => (slot?.kind === 'team' ? slot.teamId : 'offen');
+      expect({ heim: seite(finale?.slotA), gast: seite(finale?.slotB) }).toEqual({ heim, gast });
+    }, { timeout: 5_000 });
   }
 
   const lokalMitWertung: Stand = { [HF1]: beendet(2, 0) };
 
   it('@TM-166 (stellt @TM-158 wieder her): Wertung am Server zurückgenommen, Gerät kennt sie noch -> Heim bleibt „Sieger Halbfinale 1“, Gast SV Süd', async () => {
-    const { cloud } = await ollisGeraet(lokalMitWertung);
+    const { cloud, result } = await ollisGeraet(lokalMitWertung);
     sendenOhneNetz();
     await eintragen(HF2, 2, 0);
 
@@ -212,10 +224,11 @@ describe('useTournamentManager: Geräte-Rückfall der K.-o.-Auflösung (@TM-166,
     await nachlesen();
 
     expect(await cloud.finale()).toEqual({ heim: 'offen', gast: SV_SUED });
+    await zeigt(result, 'offen', SV_SUED);
   });
 
   it('@TM-166 (stellt @TM-155 wieder her): am Server Halbfinale 1 2:2 ohne Entscheidung -> Heim bleibt offen', async () => {
-    const { cloud } = await ollisGeraet(lokalMitWertung);
+    const { cloud, result } = await ollisGeraet(lokalMitWertung);
     sendenOhneNetz();
     await eintragen(HF2, 2, 0);
 
@@ -223,10 +236,11 @@ describe('useTournamentManager: Geräte-Rückfall der K.-o.-Auflösung (@TM-166,
     await nachlesen();
 
     expect(await cloud.finale()).toEqual({ heim: 'offen', gast: SV_SUED });
+    await zeigt(result, 'offen', SV_SUED);
   });
 
   it('@TM-166 dasselbe Spiel: eigener Eintrag für Halbfinale 1 wird erst jetzt bestätigt, am Server schon zurückgenommen -> Heim bleibt offen', async () => {
-    const { cloud } = await ollisGeraet({});
+    const { cloud, result } = await ollisGeraet({});
     sendenOhneNetz();
     await eintragen(HF1, 2, 0);
 
@@ -234,10 +248,11 @@ describe('useTournamentManager: Geräte-Rückfall der K.-o.-Auflösung (@TM-166,
     await nachlesen();
 
     expect(await cloud.finale()).toEqual({ heim: 'offen', gast: 'offen' });
+    await zeigt(result, 'offen', 'offen');
   });
 
   it('@TM-166 späte Sendung: bestätigt, dann kein Netz; Server besetzt und leert wieder -> nach Netz bleibt Heim offen', async () => {
-    const { cloud } = await ollisGeraet({});
+    const { cloud, result } = await ollisGeraet({});
     // Der Server nimmt den Eintrag an, direkt danach ist das Netz weg.
     h.api.mockImplementation(async (_matchId, events) => {
       cloud.server({ [HF1]: beendet(2, 1), [FINALE]: heimBesetzt });
@@ -251,10 +266,11 @@ describe('useTournamentManager: Geräte-Rückfall der K.-o.-Auflösung (@TM-166,
     await nachlesen();
 
     expect(await cloud.finale()).toEqual({ heim: 'offen', gast: 'offen' });
+    await zeigt(result, 'offen', 'offen');
   });
 
   it('@TM-166 späte Sendung: Netz fällt zwischen Lesen und Schreiben weg, Server leert -> nichts bleibt liegen, Heim offen', async () => {
-    const { cloud } = await ollisGeraet({});
+    const { cloud, result } = await ollisGeraet({});
     const lesen = cloud.fake.getWithMatchRevisions.getMockImplementation()!;
     cloud.fake.getWithMatchRevisions.mockImplementation(async (id: string) => {
       const stand = await lesen(id);
@@ -269,6 +285,56 @@ describe('useTournamentManager: Geräte-Rückfall der K.-o.-Auflösung (@TM-166,
     await nachlesen();
 
     expect(await cloud.finale()).toEqual({ heim: 'offen', gast: 'offen' });
+    await zeigt(result, 'offen', 'offen');
+  });
+
+  it('@TM-167 @FU-006: Greta und Olli am selben PC -> Gretas lokale Kopie bleibt, das Finale ist am Server trotzdem besetzt', async () => {
+    h = await makeScheduleEngine(OLLI);
+    const cloud = createCloud(turnier({}));
+    const gretas: Tournament = { ...turnier({}, 0, 'greta'), title: 'Gretas ungesendeter Titel' };
+    stores.raw.set('tournaments', [gretas]);
+    const repo = new OfflineRepository(new LocalStorageRepository(), cloud.fake as never, OLLI);
+    offlineRepos.push(repo);
+    repos.current = { tournamentRepository: repo, isRealtimeEnabled: false };
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(MatchEngineContext.Provider, { value: h.value }, children);
+    const { result } = renderHook(() => useTournamentManager('T'), { wrapper });
+    await waitFor(() => expect(result.current.tournament).not.toBeNull());
+    h.api.mockImplementation(async (_matchId, events) => { cloud.server({ [HF1]: beendet(2, 1) }); return acceptAll(events); });
+
+    await eintragen(HF1, 2, 1);
+    await nachlesen();
+
+    expect(await cloud.finale()).toEqual({ heim: FC_NORD, gast: 'offen' });
+    const kopie = (stores.raw.get('tournaments') as Tournament[])[0];
+    expect({ ownerId: kopie.ownerId, title: kopie.title }).toEqual({ ownerId: 'greta', title: 'Gretas ungesendeter Titel' });
+  });
+
+  it('@TM-167 ein vor der Bestätigung begonnener Abruf zählt nicht: danach wird neu gelesen und besetzt', async () => {
+    const { cloud, repo } = await ollisGeraet({});
+    const alt = cloud.holdNextRead();
+    const laufend = repo.get('T', { fresh: true }); // liest den Stand VOR dem Ergebnis und hängt
+    await act(async () => { await settle(); });
+    h.api.mockImplementation(async (_matchId, events) => { cloud.server({ [HF1]: beendet(2, 1) }); return acceptAll(events); });
+
+    await eintragen(HF1, 2, 1);
+    alt.release();
+    await act(async () => { await laufend; });
+    await nachlesen();
+
+    expect(await cloud.finale()).toEqual({ heim: FC_NORD, gast: 'offen' });
+  });
+
+  it('@TM-167 ein hängendes Schreiben blockiert nicht: nach dem Zeitlimit folgt ein neuer Versuch', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    const { cloud } = await ollisGeraet({});
+    cloud.fake.updateMatches.mockImplementationOnce(() => new Promise<void>(() => undefined));
+    h.api.mockImplementation(async (_matchId, events) => { cloud.server({ [HF1]: beendet(2, 1) }); return acceptAll(events); });
+
+    await eintragen(HF1, 2, 1);
+    expect(cloud.fake.updateMatches).toHaveBeenCalledTimes(1);
+    await act(async () => { await vi.advanceTimersByTimeAsync(8_000 + 5_000); await settle(); });
+
+    expect(await cloud.finale()).toEqual({ heim: FC_NORD, gast: 'offen' });
   });
 
   it('@TM-167: am Server 2:1 beendet, Finale nicht besetzt -> Heim FC Nord nachgetragen, Gast unberührt, Anzeige folgt ohne Push', async () => {
@@ -281,7 +347,7 @@ describe('useTournamentManager: Geräte-Rückfall der K.-o.-Auflösung (@TM-166,
     expect(await cloud.finale()).toEqual({ heim: FC_NORD, gast: 'offen' });
     expect(cloud.fake.updateMatches).toHaveBeenCalledTimes(1);
     expect(cloud.fake.updateMatches.mock.calls[0][1]).toEqual([{ id: FINALE, slotA: teamSlot(FC_NORD, SIEGER_HF1) }]);
-    expect(result.current.tournament?.matches.find((m) => m.id === FINALE)?.slotA).toMatchObject({ kind: 'team', teamId: FC_NORD });
+    await zeigt(result, FC_NORD, 'offen');
   });
 
   it('@TM-167 zwei Fenster prüfen dieselbe Vormerkung -> genau ein Schreiben', async () => {
@@ -303,7 +369,7 @@ describe('useTournamentManager: Geräte-Rückfall der K.-o.-Auflösung (@TM-166,
     await nachlesen();
 
     expect(cloud.fake.updateMatches).not.toHaveBeenCalled();
-    expect(result.current.tournament?.matches.find((m) => m.id === FINALE)?.slotA).toMatchObject({ kind: 'team', teamId: FC_NORD });
+    await zeigt(result, FC_NORD, 'offen');
   });
 
   it('@TM-156: am Server von Hand SV Süd auf der Heimseite -> bleibt SV Süd', async () => {

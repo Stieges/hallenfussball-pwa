@@ -414,10 +414,14 @@ export class OfflineRepository implements ITournamentRepository, ServerRevisionS
     async fillMissingKoSides(tournamentId: string): Promise<void> {
         const run = (this.koFills.get(tournamentId) ?? Promise.resolve()).catch(() => undefined).then(async () => {
             this.requireNetwork('K.-o.-Plätze lassen sich nur mit Verbindung prüfen.');
-            const server = await this.syncFromCloud(tournamentId, undefined, true);
+            // N-2 (@FU-006): die lokale Kopie eines anderen Kontos bleibt unangetastet (wie in `get`; `true` erzwänge die ganze Kopie)
+            const owner = (await this.localRepo.get(tournamentId))?.ownerId;
+            const foreign = Boolean(owner) && this.accountId !== undefined && owner !== this.accountId;
+            const server = await this.syncFromCloud(tournamentId, foreign ? false : undefined, true);
             const updates = server ? serverKoSlotUpdates(server) : [];
             if (updates.length > 0) {
-                await this.supabaseRepo.updateMatches(tournamentId, updates);
+                // gleiches Zeitlimit wie ein Abruf: ein hängendes Schreiben hielte sonst jede weitere Prüfung dieses Turniers auf
+                await withCloudReadTimeout(this.supabaseRepo.updateMatches(tournamentId, updates));
             }
         }).catch((error: unknown) => {
             // wie beim Hintergrund-Abruf (@RE-007): reiner Netzfehler nie, sonst einmal je Turnier und Sitzung melden

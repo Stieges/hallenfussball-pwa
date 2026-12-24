@@ -29,7 +29,7 @@ export function slotUpdatesAfterResult(tournament: Tournament): MatchUpdate[] {
       return [];
     }
     // C-KO-RUECKFALL-SCHREIBT-GELEERTE-SEITE (@TM-155): nur die in diesem Lauf neu aufgelösten Seiten senden. Eine
-    // unveränderte Seite kann der Server inzwischen geleert haben (Korrektur ohne Sieger); sie zurückzuschreiben hieße,
+    // unveränderte Seite kann der Server inzwischen geleert haben (wenn sich kein Sieger mehr ergibt); sie zurückzuschreiben hieße,
     // ein veraltetes Team wieder einzusetzen. Fehlt der Schlüssel, bleibt die Seite beim Schreiben unberührt.
     const update: MatchUpdate = { id };
     if (!old || !sameSlot(old.slotA, resolved.slotA)) {
