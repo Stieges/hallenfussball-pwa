@@ -58,6 +58,12 @@ export interface ITournamentRepository {
     updateMatch(tournamentId: string, update: MatchUpdate): Promise<void>;
 
     /**
+     * @TM-166/@TM-167: K.-o.-Seiten nach einem bestätigten Ergebnis aus dem Serverstand nachtragen. Nur Repositorys mit Server
+     * haben sie; ihr Fehlen heißt „ohne Konto“ (dann löst das Gerät selbst auf). Wirft, wenn der Serverstand nicht lesbar ist.
+     */
+    fillMissingKoSides?(tournamentId: string): Promise<void>;
+
+    /**
      * Bulk updates multiple matches.
      * Useful for schedule generation or mass-edits.
      */
