@@ -79,4 +79,7 @@ fi
 scripts/check-forbidden-terms.sh --staged
 
 npx lint-staged
-npm run test -- --run
+
+# Tests (@TA-043, @TA-044): betroffene Tests und Wächter-Liste, bei Wirkung auf alles der volle Lauf.
+# Der volle Lauf bleibt in der CI Pflicht. Muss die letzte Zeile bleiben: ihr Exit-Code entscheidet.
+node scripts/pre-commit/start.mjs
