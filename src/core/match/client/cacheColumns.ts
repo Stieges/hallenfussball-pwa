@@ -19,7 +19,7 @@ import {
   type Phase,
   type TiebreakMode,
 } from '../types';
-import { enteredShootoutStatus } from '../shootoutStatus';
+import { enteredShootoutStatus, shootoutCounts } from '../shootoutStatus';
 
 export type CacheMatchStatus = Exclude<MatchStatus, 'section_break' | 'decision_pending' | 'shootout'>;
 /** A-25n: 'forfeit' = Nichtantritt-Wertung (Spalte matches.decided_by, CHECK seit 20261110_005). */
@@ -162,7 +162,7 @@ export function cacheColumns(state: MatchState, ctx: MatchContext): CacheColumns
     scoreA.overtime + scoreB.overtime > 0 ||
     state.baseDecidedBy === 'overtime' ||
     state.baseDecidedBy === 'goldenGoal';
-  const inShootout = state.phase === 'shootout' && !unplayed;
+  const inShootout = shootoutCounts(state) && !unplayed; // @EK-053: ein abgelöstes Schießen zählt nirgends
   const entered = enteredShootout(state, ctx);
   const penaltyScore = (teamId: string, breakdown: MatchState['scores'][string]): number | null => {
     if (inShootout) {

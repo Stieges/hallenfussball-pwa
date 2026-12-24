@@ -179,6 +179,13 @@
       "lastScoreEventId": "00000034-0000-4000-8000-000000000003",
       "decidedBy": "correction",
       "finishedAt": 702000
+    },
+    "cacheColumns": {
+      "score_a": 1,
+      "score_b": 0,
+      "penalty_score_a": null,
+      "penalty_score_b": null,
+      "decided_by": "regular"
     }
   }
 }

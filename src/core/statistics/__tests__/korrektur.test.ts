@@ -35,7 +35,7 @@ describe('@DR-065 Zahlen folgen der Korrektur wie der Endstand', () => {
     expect(records(before).biggestWin).toEqual([expect.objectContaining({ goalsA: 2, goalsB: 0 })]);
 
     await harness.commands.correct(
-      ctx.matchId, ctx, 'leitung', { [ctx.teamAId]: 7, [ctx.teamBId]: 1 }, 'Zählfehler', reduceMatch(harness.log, ctx).state.lastScoreEventId,
+      ctx.matchId, ctx, 'leitung', { [ctx.teamAId]: 7, [ctx.teamBId]: 1 }, 'Zählfehler', reduceMatch(harness.log, ctx).state.lastScoreEventId, { knockout: false },
     );
 
     expect(harness.stored.map(e => e.type)).toEqual(['CORRECTION']);

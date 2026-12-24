@@ -1,0 +1,415 @@
+{
+  "title": "Nach Wiederöffnen endet es erneut 1:1: neues Schießen 2:1 zählt allein, danach wieder gesperrt",
+  "szenario": "@SL-075",
+  "ctx": {
+    "matchId": "match-74e",
+    "teamAId": "teamA",
+    "teamBId": "teamB"
+  },
+  "mode": "log",
+  "prior": [
+    {
+      "id": "000074e-0000-4000-8000-000000000001",
+      "type": "MATCH_START",
+      "actor": "helper",
+      "at": 1000,
+      "section": 1,
+      "clockMs": null,
+      "payload": {
+        "rules": {
+          "sections": 1,
+          "sectionSeconds": 600,
+          "breakSeconds": 60,
+          "knockout": true,
+          "tiebreak": "shootout",
+          "overtimeSeconds": 300,
+          "shootersPerTeam": 3,
+          "suddenDeathAfter": 5,
+          "penaltySeconds": 120
+        }
+      },
+      "actorUser": "helper"
+    },
+    {
+      "id": "000074e-0000-4000-8000-000000000002",
+      "type": "GOAL",
+      "actor": "helper",
+      "at": 100000,
+      "section": 1,
+      "clockMs": 99000,
+      "payload": {},
+      "actorUser": "helper",
+      "teamId": "teamA"
+    },
+    {
+      "id": "000074e-0000-4000-8000-000000000003",
+      "type": "GOAL",
+      "actor": "helper",
+      "at": 200000,
+      "section": 1,
+      "clockMs": 199000,
+      "payload": {},
+      "actorUser": "helper",
+      "teamId": "teamB"
+    },
+    {
+      "id": "000074e-0000-4000-8000-000000000004",
+      "type": "MATCH_END",
+      "actor": "helper",
+      "at": 601000,
+      "section": 1,
+      "clockMs": 600000,
+      "payload": {},
+      "actorUser": "helper"
+    },
+    {
+      "id": "000074e-0000-4000-8000-000000000005",
+      "type": "SHOOTOUT_KICK",
+      "actor": "helper",
+      "at": 700000,
+      "section": 1,
+      "clockMs": null,
+      "payload": {
+        "scored": true
+      },
+      "actorUser": "helper",
+      "teamId": "teamA"
+    },
+    {
+      "id": "000074e-0000-4000-8000-000000000006",
+      "type": "SHOOTOUT_KICK",
+      "actor": "helper",
+      "at": 701000,
+      "section": 1,
+      "clockMs": null,
+      "payload": {
+        "scored": true
+      },
+      "actorUser": "helper",
+      "teamId": "teamB"
+    },
+    {
+      "id": "000074e-0000-4000-8000-000000000007",
+      "type": "SHOOTOUT_KICK",
+      "actor": "helper",
+      "at": 702000,
+      "section": 1,
+      "clockMs": null,
+      "payload": {
+        "scored": true
+      },
+      "actorUser": "helper",
+      "teamId": "teamA"
+    },
+    {
+      "id": "000074e-0000-4000-8000-000000000008",
+      "type": "SHOOTOUT_KICK",
+      "actor": "helper",
+      "at": 703000,
+      "section": 1,
+      "clockMs": null,
+      "payload": {
+        "scored": true
+      },
+      "actorUser": "helper",
+      "teamId": "teamB"
+    },
+    {
+      "id": "000074e-0000-4000-8000-000000000009",
+      "type": "SHOOTOUT_KICK",
+      "actor": "helper",
+      "at": 704000,
+      "section": 1,
+      "clockMs": null,
+      "payload": {
+        "scored": true
+      },
+      "actorUser": "helper",
+      "teamId": "teamA"
+    },
+    {
+      "id": "000074e-0000-4000-8000-000000000010",
+      "type": "SHOOTOUT_KICK",
+      "actor": "helper",
+      "at": 705000,
+      "section": 1,
+      "clockMs": null,
+      "payload": {
+        "scored": false
+      },
+      "actorUser": "helper",
+      "teamId": "teamB"
+    },
+    {
+      "id": "000074e-0000-4000-8000-000000000011",
+      "type": "SHOOTOUT_END",
+      "actor": "helper",
+      "at": 708000,
+      "section": 1,
+      "clockMs": null,
+      "payload": {},
+      "actorUser": "helper"
+    }
+  ],
+  "events": [
+    {
+      "id": "000074e-0000-4000-8000-000000000012",
+      "type": "CORRECTION",
+      "actor": "leitung",
+      "at": 900000,
+      "section": 1,
+      "clockMs": null,
+      "payload": {
+        "scores": {
+          "teamA": 1,
+          "teamB": 1
+        },
+        "reason": "input_error",
+        "basedOn": "000074e-0000-4000-8000-000000000003",
+        "shootout": {
+          "teamA": 3,
+          "teamB": 1
+        }
+      },
+      "actorUser": "owner"
+    },
+    {
+      "id": "000074e-0000-4000-8000-000000000013",
+      "type": "REOPEN",
+      "actor": "leitung",
+      "at": 950000,
+      "section": 1,
+      "clockMs": null,
+      "payload": {},
+      "actorUser": "owner"
+    },
+    {
+      "id": "000074e-0000-4000-8000-000000000014",
+      "type": "MATCH_END",
+      "actor": "helper",
+      "at": 960000,
+      "section": 1,
+      "clockMs": 600000,
+      "payload": {},
+      "actorUser": "helper"
+    },
+    {
+      "id": "000074e-0000-4000-8000-000000000015",
+      "type": "SHOOTOUT_KICK",
+      "actor": "helper",
+      "at": 970000,
+      "section": 1,
+      "clockMs": null,
+      "payload": {
+        "scored": true
+      },
+      "actorUser": "helper",
+      "teamId": "teamA"
+    },
+    {
+      "id": "000074e-0000-4000-8000-000000000016",
+      "type": "SHOOTOUT_KICK",
+      "actor": "helper",
+      "at": 971000,
+      "section": 1,
+      "clockMs": null,
+      "payload": {
+        "scored": true
+      },
+      "actorUser": "helper",
+      "teamId": "teamB"
+    },
+    {
+      "id": "000074e-0000-4000-8000-000000000017",
+      "type": "SHOOTOUT_KICK",
+      "actor": "helper",
+      "at": 972000,
+      "section": 1,
+      "clockMs": null,
+      "payload": {
+        "scored": true
+      },
+      "actorUser": "helper",
+      "teamId": "teamA"
+    },
+    {
+      "id": "000074e-0000-4000-8000-000000000018",
+      "type": "SHOOTOUT_KICK",
+      "actor": "helper",
+      "at": 973000,
+      "section": 1,
+      "clockMs": null,
+      "payload": {
+        "scored": false
+      },
+      "actorUser": "helper",
+      "teamId": "teamB"
+    },
+    {
+      "id": "000074e-0000-4000-8000-000000000019",
+      "type": "SHOOTOUT_KICK",
+      "actor": "helper",
+      "at": 974000,
+      "section": 1,
+      "clockMs": null,
+      "payload": {
+        "scored": false
+      },
+      "actorUser": "helper",
+      "teamId": "teamA"
+    },
+    {
+      "id": "000074e-0000-4000-8000-000000000020",
+      "type": "SHOOTOUT_KICK",
+      "actor": "helper",
+      "at": 975000,
+      "section": 1,
+      "clockMs": null,
+      "payload": {
+        "scored": false
+      },
+      "actorUser": "helper",
+      "teamId": "teamB"
+    },
+    {
+      "id": "000074e-0000-4000-8000-000000000021",
+      "type": "SHOOTOUT_END",
+      "actor": "helper",
+      "at": 978000,
+      "section": 1,
+      "clockMs": null,
+      "payload": {},
+      "actorUser": "helper"
+    },
+    {
+      "id": "000074e-0000-4000-8000-000000000022",
+      "type": "REOPEN",
+      "actor": "leitung",
+      "at": 990000,
+      "section": 1,
+      "clockMs": null,
+      "payload": {},
+      "actorUser": "owner"
+    }
+  ],
+  "expect": {
+    "results": [
+      {
+        "id": "000074e-0000-4000-8000-000000000012",
+        "status": "accepted"
+      },
+      {
+        "id": "000074e-0000-4000-8000-000000000013",
+        "status": "accepted"
+      },
+      {
+        "id": "000074e-0000-4000-8000-000000000014",
+        "status": "accepted"
+      },
+      {
+        "id": "000074e-0000-4000-8000-000000000015",
+        "status": "accepted"
+      },
+      {
+        "id": "000074e-0000-4000-8000-000000000016",
+        "status": "accepted"
+      },
+      {
+        "id": "000074e-0000-4000-8000-000000000017",
+        "status": "accepted"
+      },
+      {
+        "id": "000074e-0000-4000-8000-000000000018",
+        "status": "accepted"
+      },
+      {
+        "id": "000074e-0000-4000-8000-000000000019",
+        "status": "accepted"
+      },
+      {
+        "id": "000074e-0000-4000-8000-000000000020",
+        "status": "accepted"
+      },
+      {
+        "id": "000074e-0000-4000-8000-000000000021",
+        "status": "accepted"
+      },
+      {
+        "id": "000074e-0000-4000-8000-000000000022",
+        "status": "rejected",
+        "code": "INVALID_TRANSITION",
+        "detail": {
+          "reason": "SHOOTOUT_FINISHED"
+        }
+      }
+    ],
+    "serverState": {
+      "status": "finished",
+      "phase": "shootout",
+      "section": 1,
+      "clock": {
+        "running": false,
+        "elapsedMs": 600000,
+        "anchorAt": null
+      },
+      "scores": {
+        "teamA": {
+          "regular": 1,
+          "overtime": 0,
+          "shootout": 2
+        },
+        "teamB": {
+          "regular": 1,
+          "overtime": 0,
+          "shootout": 1
+        }
+      },
+      "effectiveScores": {
+        "teamA": 1,
+        "teamB": 1
+      },
+      "shootoutKicks": [
+        {
+          "id": "000074e-0000-4000-8000-000000000015",
+          "teamId": "teamA",
+          "scored": true
+        },
+        {
+          "id": "000074e-0000-4000-8000-000000000016",
+          "teamId": "teamB",
+          "scored": true
+        },
+        {
+          "id": "000074e-0000-4000-8000-000000000017",
+          "teamId": "teamA",
+          "scored": true
+        },
+        {
+          "id": "000074e-0000-4000-8000-000000000018",
+          "teamId": "teamB",
+          "scored": false
+        },
+        {
+          "id": "000074e-0000-4000-8000-000000000019",
+          "teamId": "teamA",
+          "scored": false
+        },
+        {
+          "id": "000074e-0000-4000-8000-000000000020",
+          "teamId": "teamB",
+          "scored": false
+        }
+      ],
+      "lastScoreEventId": "000074e-0000-4000-8000-000000000012",
+      "decidedBy": "correction",
+      "finishedAt": 978000
+    },
+    "cacheColumns": {
+      "score_a": 1,
+      "score_b": 1,
+      "penalty_score_a": 2,
+      "penalty_score_b": 1,
+      "decided_by": "penalty"
+    }
+  }
+}

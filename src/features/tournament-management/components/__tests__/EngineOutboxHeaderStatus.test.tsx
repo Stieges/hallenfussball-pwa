@@ -90,7 +90,7 @@ describe('A-08f3e3 Hinweis im Kopf der Turnierverwaltung', () => {
 
   it('Kette offline: RESULT_ENTRY E1 + CORRECTION (basedOn E1); E1 abgelehnt → Korrektur ebenfalls, beide im Hinweis', async () => {
     const e1 = await commandsOf(h).enterResult(SPIEL_9, CTX_9, 'leitung', { [SV_SUED]: 3, [FC_NORD]: 1 }, undefined, false);
-    await commandsOf(h).correct(SPIEL_9, CTX_9, 'leitung', { [SV_SUED]: 3, [FC_NORD]: 2 }, 'input_error', e1);
+    await commandsOf(h).correct(SPIEL_9, CTX_9, 'leitung', { [SV_SUED]: 3, [FC_NORD]: 2 }, 'input_error', e1, { knockout: false });
     const view = mount(h);
     await act(async () => { await settle(); });
 

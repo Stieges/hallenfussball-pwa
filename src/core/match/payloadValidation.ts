@@ -33,6 +33,8 @@ const CorrectionPayloadSchema = z.object({
   scores: TeamScoresSchema,
   reason: z.string().min(1),
   basedOn: z.string().nullable(),
+  /** @EK-018: Strafstoßergebnis einer Korrektur auf K.-o.-Unentschieden (Form wie bei RESULT_ENTRY). */
+  shootout: TeamScoresSchema.optional(),
 });
 /**
  * A-25n (@W2A-022/@W2A-024): Nichtantritt-Wertung -- genau der Schlüssel `absent` (strikt, wie `forfeit_valid` im

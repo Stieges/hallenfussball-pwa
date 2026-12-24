@@ -2101,4 +2101,20 @@ SELECT 'konto-loeschen-check-function-service-role-only',
                         AND NOT has_function_privilege('anon', p.oid, 'EXECUTE')
                         AND NOT has_function_privilege('authenticated', p.oid, 'EXECUTE')
                    FROM pg_proc p WHERE p.oid = to_regprocedure('public.account_deletion_check(uuid)')), false)
+-- ---------------------------------------------------------------------------------------------------------------
+-- Korrektur-Paket PR C (20261223_001_korrektur_strafstoss.sql, @EK-018, @EK-053, @EK-064): Verhalten in scripts/korrektur-strafstoss-check.sh.
+-- Vor dem Live-Einspielen "f" (vom Drift-Check bis dahin ausgelassen).
+-- ---------------------------------------------------------------------------------------------------------------
+UNION ALL
+SELECT 'korrektur-strafstoss-engine',
+       coalesce((SELECT count(*) = 6
+                   FROM pg_proc p
+                  WHERE p.oid IN (to_regprocedure('match_engine.payload_valid(jsonb,jsonb)'),
+                                  to_regprocedure('match_engine.apply_correction(jsonb,jsonb,jsonb)'),
+                                  to_regprocedure('match_engine.apply_retract(jsonb,jsonb,jsonb)'),
+                                  to_regprocedure('match_engine.apply_effect(jsonb,jsonb,jsonb)'),
+                                  to_regprocedure('match_engine.cache_columns(jsonb,jsonb)'),
+                                  to_regprocedure('public.append_match_events(uuid,jsonb,integer,uuid)'))
+                    AND position('20261223_001' IN p.prosrc) > 0
+                    AND p.proconfig @> ARRAY['search_path=public, pg_temp']), false)
 ;

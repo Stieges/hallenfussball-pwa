@@ -73,9 +73,7 @@ describe('@EK-053 Ergibt die Korrektur einen Sieger, entfällt das Strafstoßsch
     expect(cacheColumns(state, ctx)).toMatchObject({ match_status: 'finished', score_a: 2, score_b: 1, penalty_score_a: null, penalty_score_b: null, decided_by: 'regular' });
   });
 
-  // ROT-OFFEN, Befund C-KORREKTUR-OHNE-STRAFSTOSS (Nebenbefund 2026-10-24): `cacheColumns` zählt die Schüsse weiter (penalty_score 4:3 bei decided_by regular).
-  // Behebung braucht die SQL-Funktion `match_engine.cache_columns` (Zwilling, match-engine-parity.sh) = Migration; hier nicht gebaut.
-  it.fails('@EK-053 [Kern] Befund C-KORREKTUR-OHNE-STRAFSTOSS: am Feld geleitet (1:1, Schüsse 4:3), Korrektur auf 2:1: 2:1 ohne Strafstoßschießen, die Schüsse zählen nirgends mehr', () => {
+  it('@EK-053 [Kern] am Feld geleitet (1:1, Schüsse 4:3), Korrektur auf 2:1: 2:1 ohne Strafstoßschießen, die Schüsse zählen nirgends mehr', () => {
     const log = [...einsEins(), ...schuesseVierDrei()];
     const vorher = reduceMatch(log, ctx);
     expect(vorher.results.every((r) => r.status === 'accepted')).toBe(true);
@@ -85,8 +83,7 @@ describe('@EK-053 Ergibt die Korrektur einen Sieger, entfällt das Strafstoßsch
     expect(cacheColumns(state, ctx)).toMatchObject({ match_status: 'finished', score_a: 2, score_b: 1, penalty_score_a: null, penalty_score_b: null, decided_by: 'regular' });
   });
 
-  // ROT-OFFEN, Befund C-KORREKTUR-OHNE-STRAFSTOSS: die CORRECTION nimmt die Schüsse nicht zurück – sie bleiben gültig im Verlauf (`state.retracted` leer).
-  it.fails('@EK-053 [Kern] Befund C-KORREKTUR-OHNE-STRAFSTOSS: der Verlauf von Halbfinale 1 zeigt die Schüsse nach der Korrektur auf 2:1 als zurückgenommen', () => {
+  it('@EK-053 [Kern] der Verlauf von Halbfinale 1 zeigt die Schüsse nach der Korrektur auf 2:1 als zurückgenommen', () => {
     const alle = schuesseVierDrei();
     const schuesse = alle.filter((e) => e.type === 'SHOOTOUT_KICK');
     const log = [...einsEins(), ...alle];
