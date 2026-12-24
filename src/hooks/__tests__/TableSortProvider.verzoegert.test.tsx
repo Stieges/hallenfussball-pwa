@@ -45,10 +45,13 @@ function verzoegerterRouter(start = '/') {
     nurLetzteAnkommen: () => { const letzte = offen.pop(); offen.length = 0; if (letzte) {zeigen(letzte);} },
     /** Link, Hashwechsel: verdrängt noch offene eigene Adressen. */
     vonAussen: (url: string) => { offen.length = 0; anzahl += 1; zeigen(adresse(url, null, `k${anzahl}`)); },
+    /** Zuvor ausgelöste fremde Änderung (z. B. Reiterwechsel) kommt an; offene eigene Adressen folgen noch. */
+    fremdDazwischen: (url: string) => { anzahl += 1; zeigen(adresse(url, null, `k${anzahl}`)); },
     /** Zurück/Vor: derselbe Verlaufseintrag (samt state und key) noch einmal. */
     verlauf: (location: Location) => { offen.length = 0; zeigen(location); },
     aktuell: () => aktuell,
     ts: () => new URLSearchParams(aktuell.search).get('ts'),
+    parameter: (name: string) => new URLSearchParams(aktuell.search).get(name),
   };
 }
 
@@ -174,5 +177,59 @@ describe('TableSortProvider mit verzögertem Router', () => {
     tipp('eins', 'sp');
     router.alleAnkommen();
     expect(stand('zwei')).toBe('sp');
+  });
+
+  it('@TS-014 `ts` steht schon in der Adresse: fremder Eintrag mit gleichem `ts` zwischen zwei Tipps kostet keinen Tipp', () => {
+    const router = aufbau('/?ts=gA.tore');
+    tipp('A', 'tore');
+    router.fremdDazwischen('/?ts=gA.tore&tab=standings');
+    expect(stand('A')).toBe('tore.r');
+    tipp('A', 'tore');
+    expect(stand('A')).toBe('gegentore');
+    router.alleAnkommen();
+    expect(stand('A')).toBe('gegentore');
+    expect(router.ts()).toBe('gA.gegentore');
+  });
+
+  it('@TS-014 ohne `ts` in der Adresse: fremder Eintrag zwischen zwei Tipps kostet keinen Tipp', () => {
+    const router = aufbau();
+    tipp('A', 'tore');
+    router.fremdDazwischen('/?tab=standings');
+    tipp('A', 'tore');
+    router.eineAnkommen(); // die Adresse des 1. Tipps darf den 2. nicht zurücksetzen
+    expect(stand('A')).toBe('tore.r');
+    tipp('A', 'tore');
+    router.alleAnkommen();
+    expect(stand('A')).toBe('gegentore');
+    expect(router.ts()).toBe('gA.gegentore');
+  });
+
+  it('@TS-014 fremder Eintrag verdrängt den eigenen endgültig: der Tipp bleibt, der nächste bringt Anzeige und Adresse zusammen', () => {
+    const router = aufbau('/?ts=gA.tore');
+    tipp('A', 'tore');
+    router.vonAussen('/?ts=gA.tore&tab=standings');
+    expect(stand('A')).toBe('tore.r');
+    tipp('A', 'tore');
+    router.alleAnkommen();
+    expect(stand('A')).toBe('gegentore');
+    expect(router.ts()).toBe('gA.gegentore');
+  });
+
+  it('@TS-010 nach verdrängtem Schreibvorgang gilt ein Link von außen mit anderem `ts` weiter', () => {
+    const router = aufbau('/?ts=gA.tore');
+    tipp('A', 'tore');
+    router.vonAussen('/?ts=gA.tore&tab=standings');
+    router.vonAussen('/?ts=gB.pkt');
+    expect(stand('A')).toBe('platz');
+    expect(stand('B')).toBe('pkt');
+  });
+
+  it('@TS-010 andere Parameter neben `ts` bleiben beim schnellen Tippen erhalten', () => {
+    const router = aufbau('/?tab=standings');
+    tipp('A', 'pkt');
+    tipp('A', 'pkt');
+    router.alleAnkommen();
+    expect(router.ts()).toBe('gA.pkt.r');
+    expect(router.parameter('tab')).toBe('standings');
   });
 });

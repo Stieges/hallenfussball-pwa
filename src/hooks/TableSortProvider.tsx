@@ -10,7 +10,8 @@
  * Zurück-Taste) oder bedient wurde, gilt sie nicht mehr. Eine Änderung von `ts` von außen wird übernommen.
  *
  * Der Router übernimmt die Adresse verzögert (@TS-014): Jeder eigene Schreibvorgang trägt eine laufende Nummer im
- * Verlaufs-Zustand. Kommt er an, ist er als eigener erkannt und überschreibt keinen neueren Stand.
+ * Verlaufs-Zustand. Kommt er an, ist er als eigener erkannt und überschreibt keinen neueren Stand. Solange er offen
+ * ist, gilt ein fremder Eintrag nur, wenn er `ts` ändert (ein Reiterwechsel allein setzt keinen Tipp zurück).
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useInRouterContext, useLocation, useSearchParams } from 'react-router-dom';
@@ -47,6 +48,7 @@ function TableSortProviderInRouter({ children, store = deviceSortPreferences, di
   const [writer] = useState(() => Math.random().toString(36).slice(2));
   const written = useRef(0);
   const arrived = useRef(0);
+  const seenTs = useRef(params.get(SORT_PARAM));
   // Gerätevorliebe nur, solange die Adresse beim Öffnen nichts sagte und noch nichts bedient wurde.
   const deviceMayApply = useRef(initial === null);
 
@@ -67,11 +69,15 @@ function TableSortProviderInRouter({ children, store = deviceSortPreferences, di
   const location = useLocation();
   const rawTs = params.get(SORT_PARAM);
   useEffect(() => {
+    const tsUnchanged = rawTs === seenTs.current;
+    seenTs.current = rawTs;
     const own = readOwnWrite(location.state);
     if (own?.writer === writer && own.seq > arrived.current) {
       arrived.current = own.seq;
       return;
     }
+    // Nur andere Parameter geändert, eigener Schreibvorgang noch offen: nichts anfassen, er folgt noch.
+    if (tsUnchanged && arrived.current < written.current) {return;}
     // Von außen (auch Zurück/Vor auf einen schon angekommenen eigenen Eintrag): offene eigene sind damit überholt.
     arrived.current = written.current;
     const external = decodeSortParam(rawTs);
