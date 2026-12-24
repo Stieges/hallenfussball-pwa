@@ -232,6 +232,17 @@ export class OfflineRepository implements ITournamentRepository, ServerRevisionS
         return this.accountId === undefined ? this.localRepo.listForCurrentUser() : this.localRepo.listOwnedBy(this.accountId);
     }
 
+    /** N-2 (@FU-006): Gehört die lokale Kopie einem anderen Konto? Dann bleibt sie unangetastet. */
+    private isForeignCopy(copy: Tournament | null): boolean {
+        return this.accountId !== undefined && Boolean(copy?.ownerId) && copy?.ownerId !== this.accountId;
+    }
+
+    /** Lokale Kopie, die nach einem Server-Schreibvorgang fortgeschrieben werden darf (N-2: fehlt oder fremd → `null`). */
+    private async writableCopy(tournamentId: string): Promise<Tournament | null> {
+        const local = await this.localRepo.get(tournamentId);
+        return this.isForeignCopy(local) ? null : local;
+    }
+
     /**
      * Review A-11 A4 (@FU-098, Befund C-RECHTE-NACH-ANLEGEN-UNBEKANNT): Hat dieses Konto das Turnier auf diesem Gerät
      * angelegt und ist es noch nicht (sicher) in der Cloud? Alle drei Bedingungen: die lokale Kopie gehört dem Konto,
@@ -295,7 +306,7 @@ export class OfflineRepository implements ITournamentRepository, ServerRevisionS
 
         // 2. Not found locally - try cloud (A-08f3b: mit Revisionen; N-2: eine fremde lokale Kopie bleibt unangetastet)
         try {
-            const geholt = await this.syncFromCloud(id, !localData?.ownerId || localData.ownerId === this.accountId || this.accountId === undefined);
+            const geholt = await this.syncFromCloud(id, !this.isForeignCopy(localData));
             options?.onServerOutcome?.('ok'); // der Server hat geantwortet (auch mit „gibt es nicht“)
             return geholt;
         } catch (error) {
@@ -437,10 +448,7 @@ export class OfflineRepository implements ITournamentRepository, ServerRevisionS
     async fillMissingKoSides(tournamentId: string): Promise<void> {
         const run = (this.koFills.get(tournamentId) ?? Promise.resolve()).catch(() => undefined).then(async () => {
             this.requireNetwork('K.-o.-Plätze lassen sich nur mit Verbindung prüfen.');
-            // N-2 (@FU-006): die lokale Kopie eines anderen Kontos bleibt unangetastet (wie in `get`; `true` erzwänge die ganze Kopie)
-            const owner = (await this.localRepo.get(tournamentId))?.ownerId;
-            const foreign = Boolean(owner) && this.accountId !== undefined && owner !== this.accountId;
-            const server = await this.syncFromCloud(tournamentId, foreign ? false : undefined, true);
+            const server = await this.readFreshFromCloud(tournamentId);
             const updates = server ? serverKoSlotUpdates(server) : [];
             if (updates.length > 0) {
                 // gleiches Zeitlimit wie ein Abruf: ein hängendes Schreiben hielte sonst jede weitere Prüfung dieses Turniers auf
@@ -456,6 +464,12 @@ export class OfflineRepository implements ITournamentRepository, ServerRevisionS
         });
         this.koFills.set(tournamentId, run);
         return run;
+    }
+
+    /** Frisch vom Server lesen und übernehmen; eine fremde lokale Kopie (N-2) wird dabei nicht beschrieben. */
+    private async readFreshFromCloud(tournamentId: string): Promise<Tournament | null> {
+        const foreign = this.isForeignCopy(await this.localRepo.get(tournamentId));
+        return this.syncFromCloud(tournamentId, foreign ? false : undefined, true); // `true` erzwänge die ganze Kopie
     }
 
     /** Nur mit Netz (Entscheidung in der Tabelle, Wiederöffnen): ohne Netz `NetworkError` (isOffline), nichts geschrieben, nichts eingereiht. */
@@ -476,7 +490,7 @@ export class OfflineRepository implements ITournamentRepository, ServerRevisionS
             return result;
         }
         if (!result.alreadyApplied) { rememberOwnDecisionVersion(id, result.version); } // @W2A-077
-        const local = await this.localRepo.get(id);
+        const local = await this.writableCopy(id);
         if (local) {
             const others = (local.standingDecisions ?? []).filter((d) => d.id !== request.decision.id);
             const standingDecisions = request.action === 'decide' ? [...others, request.decision] : others;
@@ -526,7 +540,7 @@ export class OfflineRepository implements ITournamentRepository, ServerRevisionS
     /** Die mit dem Abschluss angenommenen Entscheidungen in die lokale Kopie schreiben (ohne den Grund, der steht nur im Verlauf). */
     private async keepOwnTieDecisions(id: string, request: CompleteGroupRequest): Promise<void> {
         if (request.tieDecisions.length === 0) { return; }
-        const local = await this.localRepo.get(id);
+        const local = await this.writableCopy(id);
         if (!local) { return; }
         const added = request.tieDecisions.map(({ reason: _reason, ...decision }) => decision);
         const standingDecisions = [...(local.standingDecisions ?? []).filter((d) => !added.some((a) => a.id === d.id)), ...added];
@@ -550,7 +564,7 @@ export class OfflineRepository implements ITournamentRepository, ServerRevisionS
     /** Nach einem Server-Schreibvorgang den Cloud-Stand lesen und übernehmen; scheitert das, bleibt der Schreibvorgang gültig (nächster Takt holt es nach). */
     private async refreshAfterServerWrite(id: string): Promise<void> {
         try {
-            await this.syncFromCloud(id, undefined, true);
+            await this.readFreshFromCloud(id);
         } catch (error) {
             if (!isAbortError(error) && !isCloudReadTimeout(error) && error instanceof Error) {
                 captureFeatureError(error, 'repository', 'refreshAfterServerWrite', { tournamentId: id });
@@ -567,7 +581,7 @@ export class OfflineRepository implements ITournamentRepository, ServerRevisionS
             throw new NetworkError('Die Einstellung braucht eine Verbindung.', true);
         }
         await this.supabaseRepo.updatePlacementsToPlayOut(id, places, expectedVersion);
-        const local = await this.localRepo.get(id);
+        const local = await this.writableCopy(id);
         if (local) {
             await this.localRepo.cacheCloudCopy({ ...local, placementsToPlayOut: parsePlacementsToPlayOut(places), version: expectedVersion + 1 });
         }
@@ -1068,7 +1082,7 @@ export class OfflineRepository implements ITournamentRepository, ServerRevisionS
             const result = await this.supabaseRepo.makeTournamentPublic(tournamentId);
             if (result) {
                 // Update local cache
-                const tournament = await this.localRepo.get(tournamentId);
+                const tournament = await this.writableCopy(tournamentId);
                 if (tournament) { // A-08f3c1: die Cloud zählt hier nicht -- lokal auch nicht
                     await this.localRepo.cacheCloudCopy({ ...tournament, isPublic: true, shareCode: result.shareCode, shareCodeCreatedAt: result.createdAt });
                 }
@@ -1112,7 +1126,7 @@ export class OfflineRepository implements ITournamentRepository, ServerRevisionS
         await this.waitForUpload(tournamentId, SHARE_UPLOAD_WAIT_MS);
         const result = await this.supabaseRepo.makeTournamentPublic(tournamentId);
         if (!result) { return null; }
-        const tournament = await this.localRepo.get(tournamentId);
+        const tournament = await this.writableCopy(tournamentId);
         if (tournament) {
             await this.localRepo.cacheCloudCopy({ ...tournament, isPublic: true, shareCode: result.shareCode, shareCodeCreatedAt: result.createdAt });
         }
@@ -1177,7 +1191,7 @@ export class OfflineRepository implements ITournamentRepository, ServerRevisionS
             const result = await this.supabaseRepo.regenerateShareCode(tournamentId);
             if (result) {
                 // Update local cache
-                const tournament = await this.localRepo.get(tournamentId);
+                const tournament = await this.writableCopy(tournamentId);
                 if (tournament) { // A-08f3c1: ohne +1 (wie die Cloud)
                     await this.localRepo.cacheCloudCopy({ ...tournament, shareCode: result.shareCode, shareCodeCreatedAt: result.createdAt });
                 }
