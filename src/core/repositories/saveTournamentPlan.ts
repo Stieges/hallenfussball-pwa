@@ -10,6 +10,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '../../types/supabase';
 import { RepositoryError, TeamStillReferencedError } from '../errors';
+import type { Match } from '../../types/tournament';
+import { openAutoResolvedSides } from './supabaseMappers';
 
 type MatchInsert = Database['public']['Tables']['matches']['Insert'];
 type TeamInsert = Database['public']['Tables']['teams']['Insert'];
@@ -39,7 +41,7 @@ export interface SaveTournamentPlan {
   collidingTeams: Array<{ id: string; name: string }>;
   /** Neue Spiele (am Server noch nicht vorhanden): werden ganz eingefügt. */
   newMatchRows: MatchInsert[];
-  /** Bestehende Spiele: nur Zeitplan-Spalten (A2). */
+  /** Bestehende Spiele: nur Zeitplan-Spalten (A2); automatisch besetzte Seiten offen (@TM-168). */
   existingMatchRows: Array<MatchInsert & { id: string }>;
   /** Team-Spalten der bestehenden Spiele am Server (Besetzung bleibt, @TM-027). */
   matchTeamsById: Map<string, { team_a_id: string | null; team_b_id: string | null }>;
@@ -52,9 +54,9 @@ export interface SaveTournamentPlan {
 export async function buildSaveTournamentPlan(
   client: SupabaseClient<Database>,
   tournamentId: string,
-  rows: { teamRows: TeamInsert[]; matchRows: MatchInsert[] },
+  rows: { teamRows: TeamInsert[]; matchRows: MatchInsert[]; matches: readonly Match[] },
 ): Promise<SaveTournamentPlan> {
-  const { teamRows, matchRows } = rows;
+  const { teamRows, matchRows, matches } = rows;
   const { data: existingMatchData, error: existingMatchesError } = await client
     .from('matches')
     .select('id, match_status, match_number, team_a_id, team_b_id')
@@ -141,9 +143,13 @@ export async function buildSaveTournamentPlan(
   );
 
   const newMatchRows = matchRows.filter((m) => typeof m.id !== 'string' || !existingMatchIds.has(m.id));
-  const existingMatchRows = matchRows.filter(
-    (m): m is MatchInsert & { id: string } => typeof m.id === 'string' && existingMatchIds.has(m.id)
-  );
+  const matchById = new Map(matches.map((m) => [m.id, m]));
+  const existingMatchRows = matchRows
+    .filter((m): m is MatchInsert & { id: string } => typeof m.id === 'string' && existingMatchIds.has(m.id))
+    .map((row) => {
+      const match = matchById.get(row.id);
+      return match ? openAutoResolvedSides(row, match) : row; // @TM-168: der Server behält seine Besetzung
+    });
   const matchTeamsById = new Map(
     existingMatches.map((m) => [m.id, { team_a_id: m.team_a_id, team_b_id: m.team_b_id }] as const)
   );
