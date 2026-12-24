@@ -442,11 +442,11 @@ pg_1b() { # @TM-155 bis @TM-160
     case "$st" in
       hand)
         q "UPDATE public.matches SET team_a_id = harness.team('$t', 'SV Süd'), slot_a_source = NULL WHERE id = '$f';" >/dev/null
-        check P "P-5 @TM-156 Zeile 3: Heimseite von Hand (SV Sued), Finale nicht angepfiffen: Korrektur auf 2:2 laesst sie stehen, Hinweis zum Finale" \
+        check P "P-5 @TM-156 Zeile 3: Heimseite von Hand (SV Sued), Finale nicht angepfiffen: Korrektur auf 2:2 an der Zeile laesst sie stehen, Hinweis zum Finale" \
           "SV Süd|hand|manual_kept:A:-/SV Süd" "$(remis "$m1")$(side1 "$f" A)|$(hinw "$t" "$f")" ;;
       *)
         setstatus "$st" "$f"
-        check P "P-5 @TM-156 Das Finale ist $st: Korrektur auf 2:2 laesst die Heimseite FC Nord stehen, Hinweis zum Finale" \
+        check P "P-5 @TM-156 Das Finale ist $st: Korrektur auf 2:2 an der Zeile laesst die Heimseite FC Nord stehen, Hinweis zum Finale" \
           "FC Nord|mr|started_follow_up:A:-/FC Nord" "$(remis "$m1")$(side1 "$f" A)|$(hinw "$t" "$f")" ;;
     esac
   done

@@ -141,15 +141,15 @@ BEGIN
   PERFORM set_config('role', 'postgres', true);
   RETURN s;
 END $fn$;
--- Ereignis mit Ziel (RETRACT einer Korrektur, REVIEW_ACCEPT)
-CREATE FUNCTION kx.target(p_person text, m uuid, p_type text, p_target uuid) RETURNS text LANGUAGE plpgsql AS $fn$
+-- Ereignis mit Ziel (RETRACT einer Korrektur, REVIEW_ACCEPT, AMEND)
+CREATE FUNCTION kx.target(p_person text, m uuid, p_type text, p_target uuid, p_payload jsonb DEFAULT '{}') RETURNS text LANGUAGE plpgsql AS $fn$
 DECLARE v jsonb; s text;
 BEGIN
   PERFORM harness.claims(harness.p(p_person), harness.pa(p_person), 'authenticated');
   BEGIN
     v := public.append_match_events(m, jsonb_build_array(jsonb_build_object(
       'id', harness.u('t:' || m || p_type || clock_timestamp()), 'type', p_type, 'at', ko.nowms() - 20000,
-      'section', NULL, 'clockMs', NULL, 'teamId', NULL, 'targetId', p_target, 'payload', '{}'::jsonb)), 1,
+      'section', NULL, 'clockMs', NULL, 'teamId', NULL, 'targetId', p_target, 'payload', p_payload)), 1,
       harness.u('device:' || p_person));
     s := coalesce((SELECT string_agg(concat_ws(':', x ->> 'status', x ->> 'code', x -> 'detail' ->> 'reason'), ',')
                      FROM jsonb_array_elements(v -> 'results') x), 'leer');
@@ -323,6 +323,66 @@ probes() {
     "$(q "SELECT kx.target('maria', '$m', 'REVIEW_ACCEPT', '$CID');")|$(q "SELECT count(*) FROM public.match_events WHERE match_id = '$m' AND target_event_id = '$CID';")|$(row "$m")|$(sides "$t")"
 }
 
+# --- Gegenbeispiele nach dem Einspielen (Review V4) -------------------------------------------------------
+hinweis() { q "SELECT ko.hinw('$1', ko.fin('$1', 'final'));"; }
+finale_heim() { q "SELECT harness.side(ko.fin('$1', 'final'), 'A');"; }
+gruppenzeilen() { # alle Gruppenspiele des Turniers: daraus (und nur daraus) entsteht die Tabelle
+  q "SELECT md5(string_agg(concat_ws('|', id, score_a, score_b, coalesce(penalty_score_a, -1), coalesce(penalty_score_b, -1), coalesce(decided_by, '-'), match_status), ';' ORDER BY id))
+       FROM public.matches WHERE tournament_id = '$1' AND NOT coalesce(is_final, false);"
+}
+gegenbeispiele() {
+  local t m g h vorher
+
+  t="$(newko)"; m="$(hf1 "$t")"; entry "$m" 1 1 "$(so 4 3)" >/dev/null
+  h="$(q "SELECT harness.hf('$t', 'B1');")"; entry "$h" 2 0 >/dev/null
+  q "SELECT ko.live('olli', ko.fin('$t', 'final'), 0, 0, false);" >/dev/null
+  check "V4-2 @TM-156 Vorbedingung: das Finale mit Heimseite FC Nord laeuft" "running|FC Nord|mr" \
+    "$(q "SELECT match_status FROM public.matches WHERE id = ko.fin('$t', 'final');")|$(finale_heim "$t")"
+  check "V4-2 @TM-156 neuer Strafstoss-Sieger DJK Berg bei laufendem Finale: Korrektur angenommen, Heimseite bleibt FC Nord, Hinweis zum Finale" \
+    "accepted|1:1|p=2:4|penalty|FC Nord|mr|started_follow_up:A:DJK Berg/FC Nord" \
+    "$(corr "$m" 1 1 "$(so 2 4)")|$(row "$m")|$(finale_heim "$t")|$(hinweis "$t")"
+
+  t="$(newko)"; g="$(q "SELECT harness.gm('$t', 'FC Nord', 'SV Süd');")"; q "SELECT ko.res('olli', '$g', 'RESULT_ENTRY', 2, 1);" >/dev/null
+  vorher="$(gruppenzeilen "$t")"
+  check "V4-3 @EK-064 Zeile 2: nach der abgelehnten Korrektur (2:2 mit 4:3) ist die Tabelle von Gruppe A unveraendert" \
+    "rejected:INVALID_PAYLOAD:SHOOTOUT_NOT_ALLOWED|$vorher" "$(corr "$g" 2 2 "$(so 4 3)")|$(gruppenzeilen "$t")"
+}
+
+# --- Altbestand (Review V4-1, B2a): VOR dem Einspielen entstanden. Haelt den Ist-Stand fest (Befund, kein Soll) ----
+ALT_ABFRAGE="SELECT string_agg(x.id::text, ',' ORDER BY x.id::text) FROM (
+SELECT DISTINCT m.id
+  FROM public.matches m
+  JOIN public.match_events c ON c.match_id = m.id AND c.type = 'CORRECTION'
+       AND c.event_format IS NOT NULL AND c.review_state IS NULL
+  JOIN public.match_events k ON k.match_id = m.id AND k.type = 'SHOOTOUT_KICK' AND k.seq < c.seq
+ WHERE m.penalty_score_a IS NOT NULL
+   AND NOT EXISTS (SELECT 1 FROM public.match_events r
+                    WHERE r.match_id = m.id AND r.type = 'RETRACT' AND r.target_event_id = c.id)) x;"
+nachtrag() { # Rueckennummer am ersten Tor nachtragen (nach dem Ende erlaubt)
+  q "SELECT kx.target('olli', '$1', 'AMEND', (SELECT id FROM public.match_events WHERE match_id = '$1' AND type = 'GOAL' ORDER BY seq LIMIT 1), '{\"playerNumber\":7}'::jsonb);"
+}
+altbestand_anlegen() { # Korrektur nach geleitetem Schiessen mit dem ALTEN Server: (a) auf 2:2, (b) auf 2:2 bei laufendem Finale, (c) auf 1:2
+  AT="$(newko)"; AM="$(hf1 "$AT")"; led "$AT" "$AM"; corr "$AM" 2 2 >/dev/null
+  BT="$(newko)"; BM="$(hf1 "$BT")"; led "$BT" "$BM"; corr "$BM" 2 2 >/dev/null
+  entry "$(q "SELECT harness.hf('$BT', 'B1');")" 2 0 >/dev/null
+  q "SELECT ko.live('olli', ko.fin('$BT', 'final'), 0, 0, false);" >/dev/null
+  CT="$(newko)"; CM="$(hf1 "$CT")"; led "$CT" "$CM"; corr "$CM" 1 2 >/dev/null
+  AV="$(row "$AM")|$(finale_heim "$AT")"; BV="$(row "$BM")|$(finale_heim "$BT")"; CV="$(row "$CM")|$(finale_heim "$CT")"
+}
+altbestand_pruefen() { # nach dem Einspielen
+  check "V4-1 Altbestand: das Einspielen allein aendert die drei Spiele nicht" \
+    "2:2|p=3:0|regular|FC Nord|mr / 2:2|p=3:0|regular|FC Nord|mr / 1:2|p=3:0|regular|DJK Berg|mr" \
+    "$(row "$AM")|$(finale_heim "$AT") / $(row "$BM")|$(finale_heim "$BT") / $(row "$CM")|$(finale_heim "$CT")"
+  check "B2a Bestandsabfrage der Freigabe-Unterlage findet genau diese drei Spiele" \
+    "$(printf '%s\n' "$AM" "$BM" "$CM" | sort | paste -sd, -)" "$(q "$ALT_ABFRAGE")"
+  check "V4-1 BEFUND (a) Nachtrag am Altspiel 2:2: Strafstossstand wird leer, der Platz im nicht angepfiffenen Finale wird GELEERT" \
+    "accepted|2:2|p=-:-|regular|-|mr" "$(nachtrag "$AM")|$(row "$AM")|$(finale_heim "$AT")"
+  check "V4-1 BEFUND (b) dasselbe bei laufendem Finale: Besetzung bleibt, Hinweis zum Finale" \
+    "accepted|2:2|p=-:-|regular|FC Nord|mr|started_follow_up:A:-/FC Nord" "$(nachtrag "$BM")|$(row "$BM")|$(finale_heim "$BT")|$(hinweis "$BT")"
+  check "V4-1 BEFUND (c) Nachtrag am Altspiel 1:2: nur der alte Strafstossstand wird leer, der Finalplatz folgte schon seit der Korrektur dem Stand (DJK Berg)" \
+    "accepted|1:2|p=-:-|regular|DJK Berg|mr" "$(nachtrag "$CM")|$(row "$CM")|$(finale_heim "$CT")"
+}
+
 # --- Rechte, Eigenschaften, zweites Einspielen, Rueckweg, Fail-fast --------------------------------------
 FUNCS="'match_engine.payload_valid(jsonb,jsonb)','match_engine.apply_correction(jsonb,jsonb,jsonb)','match_engine.apply_retract(jsonb,jsonb,jsonb)','match_engine.apply_effect(jsonb,jsonb,jsonb)','match_engine.cache_columns(jsonb,jsonb)','public.append_match_events(uuid,jsonb,integer,uuid)'"
 props() { q "SELECT string_agg(p.oid::regprocedure::text || ' ' || pg_get_userbyid(p.proowner) || ' ' || p.prosecdef || ' ' || coalesce(p.proconfig::text, '-') || ' ' || coalesce(p.proacl::text, '-') || ' ' || p.provolatile::text, E'\n' ORDER BY 1) FROM unnest(ARRAY[$FUNCS]) s JOIN pg_proc p ON p.oid = to_regprocedure(s);" | md5sum_; }
@@ -393,6 +453,7 @@ if [[ "$MODE" == "gegenprobe" ]]; then
   [[ "$RED" -eq "${#VARIANTS[@]}" ]] && exit 0 || exit 1
 fi
 
+altbestand_anlegen
 props0="$(props)"; bodies0="$(bodies)"; data0="$(data)"
 check "S-1 Einspielen laeuft durch und aendert keine Zeile" "0|$data0" "$(apply "$TARGET_FILE")|$(data)"
 bodies1="$(bodies)"
@@ -402,7 +463,9 @@ check "S-3 md5 aller sechs Funktionen wie im Fail-fast-Block der Migration" \
   "$(grep -oE "^    \('[a-z_.]+\([a-z,]+\)', '[0-9a-f]{32}', '[0-9a-f]{32}'\)" "$TARGET_FILE" | awk -F"'" '{print $6}' | sort | paste -sd, -)" \
   "$(tr ',' '\n' <<<"$bodies1" | sort | paste -sd, -)"
 check "S-4 zweites Einspielen laeuft durch, gleiche Funktionen" "0|$bodies1" "$(apply "$TARGET_FILE")|$(bodies)"
+altbestand_pruefen
 probes
+gegenbeispiele
 data1="$(data)"
 check "S-5 Rueckweg: laeuft durch, die sechs Funktionen sind woertlich die der Vorgaenger, keine Zeile geaendert" \
   "0|$bodies0|$data1" "$(apply "$ROLLBACK_FILE")|$(bodies)|$(data)"
