@@ -34,6 +34,7 @@ import { useEngineMatchInit } from './hooks/useEngineMatchInit';
 import { useEndstandFortsetzen } from './hooks/useEndstandFortsetzen';
 import { useCockpitSettingsSpeichern } from './hooks/useCockpitSettingsSpeichern';
 import { useCockpitKorrektur } from './hooks/useCockpitKorrektur';
+import { useAnpfiffRueckfrage } from './hooks/useAnpfiffRueckfrage';
 import { laeuftAufFeld, useCockpitFieldControl } from './hooks/useCockpitFieldControl';
 import { toMatchSummary } from './model/toMatchSummary';
 import { toCockpitBoxes, toCockpitSpielzeit } from './model/toCockpitBoxes';
@@ -79,6 +80,7 @@ export const ManagementTab: React.FC<ManagementTabProps> = ({
     handlePause,
     handleResume,
     handleFinish,
+    handleAbpfiffVorAnpfiff,
     handleGoal,
     handleTimePenalty,
     handleCard,
@@ -97,7 +99,7 @@ export const ManagementTab: React.FC<ManagementTabProps> = ({
   // Turnierleitung (@SL-159): nur sie bekommt „Korrigieren“, der Helfer den Hinweis „Korrektur über die Turnierleitung“ (@SL-045)
   const istLeitung = useCan('leadMatches', tournament.id);
   const closed = useTournamentClosed(tournament.id); // R3-3: Cockpit nennt den Abschluss statt des Helfer-Satzes
-  const { feld, setFeld, fieldMatches, currentMatchData, haengende: haengendeSpiele, rueckweg, folgende, waehleSpiel, ladeNaechstes, endstandPause } = useFieldMatchSelection({
+  const { feld, setFeld, fieldMatches, currentMatchData, haengende: haengendeSpiele, rueckweg, folgende, waehleSpiel, halteSpiel, ladeNaechstes, endstandPause } = useFieldMatchSelection({
     numberOfFields: tournament.numberOfFields, schedule, liveMatches, initialMatchId, onInitialMatchConsumed, tournamentMatches: tournament.matches,
   });
   // „Korrigieren“ nach dem Abpfiff (@SL-159): nur die Turnierleitung bekommt den Weg, derselbe wie die Korrektur im Spielplan;
@@ -143,6 +145,11 @@ export const ManagementTab: React.FC<ManagementTabProps> = ({
   // „Spiel fortsetzen“ (@AP-015, Entscheidung B): das Fenster gehört dem beendeten Spiel des Felds, auch nach „Nächstes Spiel“; Regel D (@SL-263) und Korrektur beenden es
   const fortsetzen = useEndstandFortsetzen({
     fieldMatches, liveMatches, turnierSpiele: tournament.matches, gezeigteId: currentMatchData?.id ?? null, kannSteuern: steuer.kannSteuern, istLeitung, waehleSpiel,
+  });
+  // Rückfrage vor dem Anpfiff, wenn auf dem Feld noch ein Spiel offen ist (@SL-290, @SL-291)
+  const anpfiff = useAnpfiffRueckfrage({
+    allMatches: schedule.allMatches, liveMatches, turnierSpiele: tournament.matches, kannSteuern: steuer.kannSteuern,
+    abpfeifen: handleAbpfiffVorAnpfiff, halteSpiel, oeffneSpiel: waehleSpiel,
   });
   // Leibchen-Karte (@SL-206, @SL-215): das Turnier mit der lokalen Wahl darüber und die Epoche der Feldsteuerung (@SL-202)
   const leibchenTurnier = useMemo(() => ({ tournament, epoche: steuer.epoche }), [tournament, steuer.epoche]);
@@ -229,6 +236,7 @@ export const ManagementTab: React.FC<ManagementTabProps> = ({
             lastFinishedMatch={lastFinishedMatch}
             upcomingMatches={upcomingMatches}
             onStart={(matchId) => { void hookHandleStart(matchId); }}
+            vorAnpfiff={anpfiff.vorAnpfiff}
             onPause={(matchId) => { void handlePause(matchId); }}
             onResume={(matchId) => { void handleResume(matchId); }}
             onFinish={handleFinishAndReset}
@@ -283,6 +291,7 @@ export const ManagementTab: React.FC<ManagementTabProps> = ({
       {/* Korrektur nach dem Abpfiff: Ergebnis, dann Grund (@SL-159) */}
       <ShortcutHelp isOpen={tastenHilfe} onClose={() => setTastenHilfe(false)} />
       {korrektur.dialoge}
+      {anpfiff.dialog}
       {steuer.dialog}
     </div>
   );

@@ -23,9 +23,22 @@ export interface GoalHandlerOptions {
   section?: number;
 }
 
+/** `imCockpit`: das Spiel wäre danach noch offen (Entscheidung, Halbzeit), es wird nichts gesendet. */
+export type AbpfiffErgebnis =
+  /**
+   * `pfiffId`: das gesendete Ende für Ton und Vibration; `null`, wenn die Spielzeit schon abgelaufen war oder nichts zu tun war.
+   * `rueckwirkend`: das Ende liegt so weit zurück, dass „Spiel fortsetzen“ nicht mehr angeboten wird.
+   */
+  | { art: 'beendet'; pfiffId: string | null; rueckwirkend: boolean }
+  /** `stillesEndeId`: Spielzeit schon abgelaufen, das Cockpit trägt dieses Ende gleich selbst nach (dann ohne Ton). */
+  | { art: 'imCockpit'; halbzeit: boolean; stillesEndeId: string | null }
+  | { art: 'misslungen' };
+
 export interface EngineCommandHandlers {
   /** `leibchen`: Wahl der Anpfiff-Ansicht (@SL-137, @SL-149); ohne Angabe gilt, was Tom auf der Karte getippt hat, und sonst keine Leibchen (@SL-210). */
   handleStart: (matchId: string) => Promise<boolean>;
+  /** @SL-290: Abpfiff aus der Rückfrage vor dem Anpfiff. */
+  handleAbpfiffVorAnpfiff: (matchId: string) => Promise<AbpfiffErgebnis>;
   handlePause: (matchId: string) => Promise<string | null>;
   handleResume: (matchId: string) => Promise<string | null>;
   handleFinish: (matchId: string) => Promise<string | null>;
