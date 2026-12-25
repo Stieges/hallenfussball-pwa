@@ -16,7 +16,8 @@ import { fetchEngineMatchIds, type EngineMatchIdsQueryClient } from '../features
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { scheduleFingerprint } from '../utils/scheduleFingerprint';
 import { buildValidMatches, computeLiveMatches, isNewScheduledMatch, type ValidMatchEntry } from './engineMatchModel';
-import { useEngineLiveFallback } from './useEngineLiveFallback';
+import { ENGINE_LIVE_FALLBACK_INTERVAL_MS, useEngineLiveFallback } from './useEngineLiveFallback';
+import { CLOUD_READ_TIMEOUT_MESSAGE } from '../core/repositories/cloudAdoption';
 
 // P8 (Fixrunde 3, W11): Bestandsschutz -- `buildValidMatches`/`isNewScheduledMatch`/
 // `computeLiveMatches`/`ValidMatchEntry` sind nach `./engineMatchModel` ausgelagert (reine
@@ -123,6 +124,21 @@ export function useEngineMatches(
     }
     const { engine } = context;
     let cancelled = false;
+    let pause: ReturnType<typeof setTimeout> | undefined;
+    // @FU-152 (V7): brach das Laden an der Lese-Grenze ab, wiederholt es sich selbst -- sonst bliebe ein laufendes Spiel bei
+    // stehendem Realtime-Kanal ohne seine Einträge. Eine Anfrage zur Zeit, jeweils nach einer Pause, bis die Ansicht geht.
+    const abgebrochen = () => validMatchesRef.current.filter((entry) => engine.status(entry.matchId).lastError === CLOUD_READ_TIMEOUT_MESSAGE);
+    async function ladeNach(): Promise<void> {
+      for (let offen = abgebrochen(); offen.length > 0 && !cancelled; offen = abgebrochen()) {
+        for (const entry of offen) {
+          await new Promise<void>((resolve) => { pause = setTimeout(resolve, ENGINE_LIVE_FALLBACK_INTERVAL_MS); });
+          if (cancelled) {
+            return;
+          }
+          await engine.catchUp(entry.matchId);
+        }
+      }
+    }
     async function run(): Promise<void> {
       for (const entry of validMatchesRef.current) {
         await engine.ensureMatch(entry.matchId, entry.ctx, tournament.id);
@@ -159,9 +175,14 @@ export function useEngineMatches(
     }
     // m2: `run()` kann werfen (z. B. `requireAccount()` vor `start()`, wenn dieser Kind-Effekt vor
     // dem Provider-Effekt laeuft) -- ohne `catch` waere das eine unbehandelte Ablehnung.
-    run().catch(() => undefined).finally(() => { if (!cancelled) { setEngineBereit(true); } });
+    run()
+      .catch(() => undefined)
+      .finally(() => { if (!cancelled) { setEngineBereit(true); } })
+      .then(ladeNach)
+      .catch(() => undefined);
     return () => {
       cancelled = true;
+      clearTimeout(pause);
     };
     // m3: `context?.accountId` steht zusaetzlich zu `context` in der Abhaengigkeitsliste -- der
     // Provider gibt zwar bereits ein neues `context`-Objekt je Kontowechsel aus, die explizite

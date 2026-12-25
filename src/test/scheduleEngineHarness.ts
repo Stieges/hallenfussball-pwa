@@ -67,7 +67,7 @@ export interface ScheduleEngine {
 let counter = 0;
 
 /** `accountId: 'guest'` = Gast (lokal bestätigt, kein Sender-Aufruf). Sonst eigenes Konto je Aufruf (fake-indexeddb teilt sich). */
-export async function makeScheduleEngine(accountId?: string, options: { offline?: boolean; deviceId?: string } = {}): Promise<ScheduleEngine> {
+export async function makeScheduleEngine(accountId?: string, options: { offline?: boolean; deviceId?: string; senderGleichtAb?: boolean } = {}): Promise<ScheduleEngine> {
   const id = accountId ?? `olli-${(counter += 1)}`;
   const store = new LocalMatchStore();
   const clock = new ClockSync(() => Promise.resolve(NOW), () => NOW, { get: () => null, set: () => undefined });
@@ -82,7 +82,8 @@ export async function makeScheduleEngine(accountId?: string, options: { offline?
     ...(options.deviceId !== undefined ? { deviceId: options.deviceId } : {}), // B-49: Geräte-ID wie im MatchEngineProvider
     timers: { setTimeout: (callback, ms) => setTimeout(callback, ms), clearTimeout: (handle) => { clearTimeout(handle); } },
     now: () => NOW,
-    requestCatchUp: () => undefined,
+    // @FU-152: wie im MatchEngineProvider stößt der Sender nach dem Senden den Abgleich an (nur auf Wunsch)
+    requestCatchUp: (matchId) => { if (options.senderGleichtAb) { void engineRef?.catchUp(matchId); } },
     notifyStoreChange: (matchId) => { engineRef?.notifyStoreChange(matchId).catch(() => undefined); },
   });
   const engine = new MatchEngine({ store, clock, sender, fetchConfirmed, now: () => NOW });

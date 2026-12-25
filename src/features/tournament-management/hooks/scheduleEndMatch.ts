@@ -20,12 +20,17 @@
  *     bitte gleich noch einmal“, nichts gesendet.
  *  8. Nachblick N3: Netz- oder Zeitfehler → einmal abgleichen; hat der Server schon gespeichert, gilt das Ende. Veraltete App
  *     → Update-Hinweis. Scheitert der Abgleich nach der Annahme, keine Fehlermeldung (das Spiel ist beendet).
+ *  9. @FU-152: „Beenden“ wartet je Antwort bis `CLOUD_READ_TIMEOUT_MS`; bleibt sie vor dem Senden aus, kommt „Geht nur mit
+ *     Netz“ und nichts ist gespeichert. Beim Abgleich setzt `fetchConfirmed` diese Grenze je Anfrage; ein Abgleich kann aus
+ *     mehreren Runden bestehen, darum gilt für ihn als Ganzes nur die weite `ABGLEICH_OBERGRENZE_MS`.
  * Rein bis auf die übergebenen Abhängigkeiten (kein React).
  */
 import { bookedScoreMismatch, effectiveScoreFor, type ErrorCode, type MatchState } from '../../../core/match';
 import { MatchCommandRejectedError, type MatchCommands, type MatchEngine, type OutboxSender } from '../../../core/match/client';
 import { buildEndWithResultEvent } from '../../../core/match/client/matchCommandsEnd';
 import { isClientOutdated } from '../../../core/repositories/appendMatchEventsRpc';
+import { CLOUD_READ_TIMEOUT_MESSAGE, CLOUD_READ_TIMEOUT_MS } from '../../../core/repositories/cloudAdoption';
+import { binnenGrenze } from '../../../core/utils/serverGrenze';
 import type { ValidMatchEntry } from '../../../hooks/engineMatchModel';
 import { endPromptRestSeconds, routeForStatus } from './scoreChangeHelpers';
 
@@ -50,7 +55,7 @@ export interface ControlledBy {
 }
 
 export interface EndMatchInput {
-  engine: Pick<MatchEngine, 'catchUp' | 'view' | 'serverNow'>;
+  engine: Pick<MatchEngine, 'catchUp' | 'view' | 'serverNow' | 'status'>;
   commands: Pick<MatchCommands, 'endWithResult'>;
   sender: Pick<OutboxSender, 'sendNow'>;
   /** Gast: nur lokal (keine Netz-Prüfung, lokal bestätigt, H3). */
@@ -70,6 +75,16 @@ export interface EndMatchInput {
   /** N2: den Ausgang dieses Spiels jetzt senden lassen (`OutboxSender.kick`). */
   flush: () => Promise<void>;
   warnStale: (now: string) => Promise<void>;
+}
+
+/** Ende für einen Abgleich, der aus mehreren Runden besteht (z. B. Sender stößt an, eigener Lauf folgt). */
+export const ABGLEICH_OBERGRENZE_MS = 4 * CLOUD_READ_TIMEOUT_MS;
+
+/** `true` = der Abgleich ist durch und keine Anfrage blieb ohne Antwort (`catchUp` schluckt den Zeitabbruch als `lastError`). */
+export async function abgleichBeantwortet(
+  engine: Pick<MatchEngine, 'status'>, matchId: string, abgleich: Promise<void>, grenzeMs = ABGLEICH_OBERGRENZE_MS,
+): Promise<boolean> {
+  return (await binnenGrenze(abgleich, grenzeMs)) !== null && engine.status(matchId).lastError !== CLOUD_READ_TIMEOUT_MESSAGE;
 }
 
 /** Sekunden als `m:ss`. */
@@ -94,7 +109,7 @@ export async function endMatchFromSchedule(input: EndMatchInput): Promise<string
     return null;
   }
   const basedOn = state.lastScoreEventId;
-  const holder = input.field !== null ? await input.readHolder(input.field) : null;
+  const holder = input.field !== null ? await input.readHolder(input.field) : null; // eigene Grenze im Leser (@FU-115)
   const restSeconds = endPromptRestSeconds(state, engine.serverNow());
   const booked = bookedScoreMismatch(state, entry.ctx, input.entered);
   const answer = await input.ask({
@@ -117,13 +132,20 @@ export async function endMatchFromSchedule(input: EndMatchInput): Promise<string
     shootout = answered;
   }
   if (!input.guest && (await input.pendingCount()) > 0) {
-    await input.flush().catch(() => undefined);
+    if ((await binnenGrenze(input.flush().catch(() => undefined), CLOUD_READ_TIMEOUT_MS)) === null) {
+      input.warn('offline');
+      return null;
+    }
     if ((await input.pendingCount()) > 0) {
       input.warn('pending'); // N2: nichts gesendet
       return null;
     }
   }
-  await engine.catchUp(id);
+  // ohne frischen Stand wird nichts gesendet (ein Gast hat keinen Server, sein Abgleich endet sofort)
+  if (!(await abgleichBeantwortet(engine, id, engine.catchUp(id)))) {
+    input.warn('offline');
+    return null;
+  }
   const now = engine.view(id)?.result.state;
   if (!now || routeForStatus(now.status) !== 'end' || now.lastScoreEventId !== basedOn) {
     await input.warnStale(now ? scoreOf(now, entry) : scoreOf(state, entry));
@@ -153,7 +175,7 @@ async function sendNow(input: EndMatchInput, scores: Record<string, number>, sho
     result = await input.sender.sendNow(entry.matchId, [event]);
   } catch {
     // N3: vielleicht hat der Server schon gespeichert (Antwort verloren) -- einmal abgleichen
-    await engine.catchUp(entry.matchId).catch(() => undefined);
+    await binnenGrenze(engine.catchUp(entry.matchId).catch(() => undefined), ABGLEICH_OBERGRENZE_MS);
     if (engine.view(entry.matchId)?.result.state.accepted[event.id]) {
       return event.id;
     }
@@ -173,6 +195,6 @@ async function sendNow(input: EndMatchInput, scores: Record<string, number>, sho
     return null;
   }
   // N3: angenommen -- ein gescheiterter Abgleich ist kein Fehler, das Spiel ist am Server beendet
-  await engine.catchUp(entry.matchId).catch(() => undefined);
+  await binnenGrenze(engine.catchUp(entry.matchId).catch(() => undefined), ABGLEICH_OBERGRENZE_MS);
   return event.id;
 }
