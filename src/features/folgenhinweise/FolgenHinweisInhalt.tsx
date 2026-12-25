@@ -99,7 +99,7 @@ export function FolgenHinweisInhalt({ onSchliessen, tournament, state, hervorgeh
         </InlineNotice>
       )}
       {meldung !== null && <InlineNotice tone="warn" data-testid="folgenhinweis-meldung">{meldung}</InlineNotice>}
-      {state.offen.length === 0 && <p style={text} data-testid="folgenhinweis-leer">{t('tournament:folgenhinweis.leer')}</p>}
+      {state.offen.length === 0 && !state.unbekanntOffen && <p style={text} data-testid="folgenhinweis-leer">{t('tournament:folgenhinweis.leer')}</p>}
       {state.offen.map((hinweis) => karte(hinweis, false))}
       {state.erledigt.length > 0 && (
         <section style={spalte}>

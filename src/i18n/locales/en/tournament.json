@@ -1844,6 +1844,8 @@
     "spielOhneFeld": "Match {{number}}",
     "unbekannt": "a device",
     "fall": {
+      "unknown_one": "1 entry from {{author}} to review",
+      "unknown_other": "{{count}} entries from {{author}} to review",
       "afterTakeover_one": "1 entry from {{author}} after takeover",
       "afterTakeover_other": "{{count}} entries from {{author}} after takeover",
       "beforeTakeover_one": "1 entry from {{author}} before takeover",

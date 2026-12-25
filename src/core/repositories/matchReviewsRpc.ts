@@ -8,12 +8,15 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '../../types/supabase';
-import { parseMatchReviews, type MatchReview } from '../match/review/matchReviewTypes';
+import { countUnreadableOpenReviews, parseMatchReviews, type MatchReview } from '../match/review/matchReviewTypes';
+import { captureFeatureError } from '../../lib/sentry';
+import { markReportedOnce } from './reportOnce';
 import { withCloudReadTimeout } from './cloudAdoption';
 
 type UntypedRpc = (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
 
-export type MatchReviewsResult = { ok: true; reviews: MatchReview[] } | { ok: false };
+/** `unbekanntOffen`: offene Einträge, die diese Fassung nicht lesen kann (@TM-183); fehlt = keine. */
+export type MatchReviewsResult = { ok: true; reviews: MatchReview[]; unbekanntOffen?: number } | { ok: false };
 
 export async function readMatchReviews(client: SupabaseClient<Database> | null, tournamentId: string): Promise<MatchReviewsResult> {
   if (!client) {
@@ -25,7 +28,13 @@ export async function readMatchReviews(client: SupabaseClient<Database> | null, 
     if (response.error) {
       return { ok: false };
     }
-    return { ok: true, reviews: parseMatchReviews(response.data) };
+    const reviews = parseMatchReviews(response.data);
+    const unbekanntOffen = countUnreadableOpenReviews(response.data);
+    const unbekannt = unbekanntOffen > 0 || reviews.some((review) => review.reason === 'UNKNOWN');
+    if (unbekannt && markReportedOnce('matchReviewRow', tournamentId)) {
+      captureFeatureError(new Error('Klärungsliste: Eintrag mit unbekanntem Grund oder unlesbarer offener Eintrag'), 'sync', 'readMatchReviews');
+    }
+    return unbekanntOffen > 0 ? { ok: true, reviews, unbekanntOffen } : { ok: true, reviews };
   } catch {
     return { ok: false };
   }

@@ -104,6 +104,11 @@ describe('@TM-076 Einen Folgen-Hinweis bewusst so belassen', () => {
     expect(screen.getByTestId(`folgenhinweis-belassen-${h.id}`)).toHaveTextContent('Verstanden');
   });
 
+  it('@TM-183 ist nur eine Zeile unbekannter Art offen, steht nicht „keine offenen Folgen-Hinweise“ da', () => {
+    zeige(folgenTurnier({ finale: 'running' }), zustand([], { unbekanntOffen: 1 }));
+    expect(screen.queryByTestId('folgenhinweis-leer')).toBeNull();
+  });
+
   it('erledigte Hinweise stehen eingeklappt unter „Erledigt“, ohne Taste', () => {
     const e = hinweis({ kind: 'started_follow_up', matchId: SPIEL.finale, currentTeamId: TEAM.nord, resolvedAt: '2026-12-17T10:05:00Z' });
     zeige(folgenTurnier({ finale: 'running' }), zustand([e]));

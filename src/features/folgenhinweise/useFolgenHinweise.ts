@@ -22,6 +22,8 @@ export interface FolgenHinweiseState {
   alle: FolgenHinweis[];
   offen: FolgenHinweis[];
   erledigt: FolgenHinweis[];
+  /** Offene Zeilen unbekannter Art, die nicht angezeigt werden können, aber mitzählen (@TM-183). */
+  unbekanntOffen?: number;
   /** Zeitpunkt des letzten erfolgreichen Lesens (für „Stand vom Gerät hh:mm“ ohne Netz). */
   standVom: Date | null;
   refresh: () => Promise<void>;
@@ -42,6 +44,7 @@ export function useFolgenHinweise(tournamentId: string, { aktiv = true }: Folgen
   const { isOnline } = useOnlineStatus();
   const [alle, setAlle] = useState<FolgenHinweis[]>([]);
   const [standVom, setStandVom] = useState<Date | null>(null);
+  const [unbekanntOffen, setUnbekanntOffen] = useState(0);
   const alive = useRef(true);
   const lauf = useRef(0);
 
@@ -56,6 +59,7 @@ export function useFolgenHinweise(tournamentId: string, { aktiv = true }: Folgen
       // eine ältere Antwort (anderes Turnier, überholte Abfrage) überschreibt nie den neueren Stand
       if (alive.current && nummer === lauf.current && gelesen !== undefined) {
         setAlle(gelesen);
+        setUnbekanntOffen(gelesen.unbekanntOffen ?? 0);
         setStandVom(new Date());
       }
     } catch {
@@ -66,6 +70,7 @@ export function useFolgenHinweise(tournamentId: string, { aktiv = true }: Folgen
   useEffect(() => {
     // anderes Turnier: der Stand des vorigen gilt nicht weiter (nur hier, nicht bei Netzwechsel – offline bleibt der letzte Stand)
     setAlle([]);
+    setUnbekanntOffen(0);
     setStandVom(null);
   }, [tournamentId]);
 
@@ -74,6 +79,7 @@ export function useFolgenHinweise(tournamentId: string, { aktiv = true }: Folgen
     lauf.current += 1; // Abfragen des vorigen Turniers/Rechts gelten nicht mehr – auch wenn das Recht gerade entfällt (N11)
     if (!enabled) {
       setAlle([]);
+      setUnbekanntOffen(0);
       setStandVom(null);
       return () => { alive.current = false; };
     }
@@ -96,5 +102,5 @@ export function useFolgenHinweise(tournamentId: string, { aktiv = true }: Folgen
   const offen = useMemo(() => alle.filter((h) => h.resolvedAt === undefined), [alle]);
   const erledigt = useMemo(() => alle.filter((h) => h.resolvedAt !== undefined), [alle]);
   const verwerfe = useCallback((id: number) => { setAlle((bisher) => bisher.filter((h) => h.id !== id)); }, []);
-  return { enabled, online: isOnline, alle, offen, erledigt, standVom, refresh, verwerfe };
+  return { enabled, online: isOnline, alle, offen, erledigt, unbekanntOffen, standVom, refresh, verwerfe };
 }

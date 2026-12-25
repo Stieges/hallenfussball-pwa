@@ -34,8 +34,9 @@ export interface OffenePunkteState {
 }
 
 export function berechneZahlen(klaeren: MatchReviewsState, folgen: FolgenHinweiseState, hinweise: number): OffenePunkteZahlen {
-  const nKlaeren = klaeren.enabled ? openReviewCount(klaeren.reviews) : 0;
-  const nFolgen = folgen.enabled ? folgen.offen.length : 0;
+  // @TM-183: was diese Fassung nicht anzeigen kann, zählt trotzdem – es sperrt auch den Abschluss
+  const nKlaeren = klaeren.enabled ? openReviewCount(klaeren.reviews) + (klaeren.unbekanntOffen ?? 0) : 0;
+  const nFolgen = folgen.enabled ? folgen.offen.length + (folgen.unbekanntOffen ?? 0) : 0;
   const nHinweise = klaeren.enabled ? hinweise : 0;
   return { klaeren: nKlaeren, folgen: nFolgen, hinweise: nHinweise, sperrend: nKlaeren + nFolgen, gesamt: nKlaeren + nFolgen + nHinweise };
 }
