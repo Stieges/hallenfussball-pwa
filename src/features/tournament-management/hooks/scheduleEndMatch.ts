@@ -20,12 +20,15 @@
  *     bitte gleich noch einmal“, nichts gesendet.
  *  8. Nachblick N3: Netz- oder Zeitfehler → einmal abgleichen; hat der Server schon gespeichert, gilt das Ende. Veraltete App
  *     → Update-Hinweis. Scheitert der Abgleich nach der Annahme, keine Fehlermeldung (das Spiel ist beendet).
+ *  9. @FU-146: jedes Warten auf den Server hat die Grenze `NACHLESE_GRENZE_MS` (Halter, Ausgang leeren, Abgleich); wird sie
+ *     vor dem Senden gerissen, kommt „Geht nur mit Netz“ und nichts ist gespeichert.
  * Rein bis auf die übergebenen Abhängigkeiten (kein React).
  */
 import { bookedScoreMismatch, effectiveScoreFor, type ErrorCode, type MatchState } from '../../../core/match';
 import { MatchCommandRejectedError, type MatchCommands, type MatchEngine, type OutboxSender } from '../../../core/match/client';
 import { buildEndWithResultEvent } from '../../../core/match/client/matchCommandsEnd';
 import { isClientOutdated } from '../../../core/repositories/appendMatchEventsRpc';
+import { binnenGrenze } from '../../../core/utils/serverGrenze';
 import type { ValidMatchEntry } from '../../../hooks/engineMatchModel';
 import { endPromptRestSeconds, routeForStatus } from './scoreChangeHelpers';
 
@@ -94,7 +97,13 @@ export async function endMatchFromSchedule(input: EndMatchInput): Promise<string
     return null;
   }
   const basedOn = state.lastScoreEventId;
-  const holder = input.field !== null ? await input.readHolder(input.field) : null;
+  // @FU-146: keine Abfrage am Server ohne Grenze -- bleibt sie aus, gilt „Geht nur mit Netz“, nichts gespeichert
+  const halter = input.field !== null ? await binnenGrenze(input.readHolder(input.field)) : { antwort: null };
+  if (halter === null) {
+    input.warn('offline');
+    return null;
+  }
+  const holder = halter.antwort;
   const restSeconds = endPromptRestSeconds(state, engine.serverNow());
   const booked = bookedScoreMismatch(state, entry.ctx, input.entered);
   const answer = await input.ask({
@@ -117,13 +126,20 @@ export async function endMatchFromSchedule(input: EndMatchInput): Promise<string
     shootout = answered;
   }
   if (!input.guest && (await input.pendingCount()) > 0) {
-    await input.flush().catch(() => undefined);
+    if ((await binnenGrenze(input.flush().catch(() => undefined))) === null) {
+      input.warn('offline');
+      return null;
+    }
     if ((await input.pendingCount()) > 0) {
       input.warn('pending'); // N2: nichts gesendet
       return null;
     }
   }
-  await engine.catchUp(id);
+  // ohne frischen Stand wird nichts gesendet (ein Gast hat keinen Server, sein Abgleich endet sofort)
+  if ((await binnenGrenze(engine.catchUp(id))) === null) {
+    input.warn('offline');
+    return null;
+  }
   const now = engine.view(id)?.result.state;
   if (!now || routeForStatus(now.status) !== 'end' || now.lastScoreEventId !== basedOn) {
     await input.warnStale(now ? scoreOf(now, entry) : scoreOf(state, entry));
@@ -153,7 +169,7 @@ async function sendNow(input: EndMatchInput, scores: Record<string, number>, sho
     result = await input.sender.sendNow(entry.matchId, [event]);
   } catch {
     // N3: vielleicht hat der Server schon gespeichert (Antwort verloren) -- einmal abgleichen
-    await engine.catchUp(entry.matchId).catch(() => undefined);
+    await binnenGrenze(engine.catchUp(entry.matchId));
     if (engine.view(entry.matchId)?.result.state.accepted[event.id]) {
       return event.id;
     }
@@ -173,6 +189,6 @@ async function sendNow(input: EndMatchInput, scores: Record<string, number>, sho
     return null;
   }
   // N3: angenommen -- ein gescheiterter Abgleich ist kein Fehler, das Spiel ist am Server beendet
-  await engine.catchUp(entry.matchId).catch(() => undefined);
+  await binnenGrenze(engine.catchUp(entry.matchId));
   return event.id;
 }

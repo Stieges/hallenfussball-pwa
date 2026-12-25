@@ -1,6 +1,6 @@
 /**
  * useScheduleResultEntry (A-08f3e2): Schnelleingabe im Spielplan über Server-Einträge.
- * `ensureMatch` → `catchUp` → Status aus der Engine-Ansicht DANACH (N-4) → Weiche:
+ * `ensureMatch` → `catchUp` (@FU-146: höchstens `NACHLESE_GRENZE_MS`) → Status aus der Engine-Ansicht DANACH (N-4) → Weiche:
  * geplant → `enterResult`; beendet → Grund-Auswahl → `correct` (Grundpflicht); abgesetzt → Rückfrage →
  * `unskipAndEnterResult` (ein Stapel); laufend → Hinweis. A-25a (@FU-094): K.-o.-Unentschieden → Abfrage des
  * Strafstoßergebnisses, ohne Angabe nichts gespeichert; A-08f3e4 Teil K (@FU-097): im abgesetzten K.-o.-Spiel ebenso,
@@ -28,6 +28,7 @@ import { useMatchEngineContextOptional } from '../../match-engine/useMatchEngine
 import { useActorRole } from '../../../hooks/useActorRole';
 import { serverRulesFor } from '../../../hooks/engineServerRules';
 import { buildValidMatches, type ValidMatchEntry } from '../../../hooks/engineMatchModel';
+import { binnenGrenze } from '../../../core/utils/serverGrenze';
 import { rejectionMessageKey } from '../../../hooks/engineCommandWiringHelpers';
 import { routeForStatus } from './scoreChangeHelpers';
 import { useResultEntryAck } from './useResultEntryAck';
@@ -129,7 +130,8 @@ export function useScheduleResultEntry(options: UseScheduleResultEntryOptions): 
       return null;
     }
     try {
-      return (await readEventAuthorNames(supabase, matchId)).get(eventId)?.name ?? null;
+      // @FU-146: der Name ist nur Beiwerk eines Hinweises -- bleibt er aus, kommt der Hinweis ohne ihn
+      return (await binnenGrenze(readEventAuthorNames(supabase, matchId)))?.antwort.get(eventId)?.name ?? null;
     } catch {
       return null;
     }
@@ -220,7 +222,8 @@ export function useScheduleResultEntry(options: UseScheduleResultEntryOptions): 
       await engine.ensureMatch(id, entry.ctx, tournament.id);
       // Stand, den die Turnierleitung kannte -- Grundlage der Korrektur (@FU-082: veraltet → STALE_BASE).
       const basedOn = engine.view(id)?.result.state.lastScoreEventId ?? null;
-      await engine.catchUp(id);
+      // @FU-146: ein hängendes Netz hält den Eintrag nicht auf -- dann gilt der lokal bekannte Stand, der Server prüft ihn beim Senden
+      const nachgelesen = await binnenGrenze(engine.catchUp(id));
       const state = engine.view(id)?.result.state;
       if (!state) {
         showWarning(t('schedule.resultEntry.unavailable'));
@@ -244,6 +247,11 @@ export function useScheduleResultEntry(options: UseScheduleResultEntryOptions): 
         return false;
       }
       if (route === 'end') {
+        // @FU-112/@FU-117: „Beenden“ braucht den Server -- antwortet er nicht, gar nicht erst fragen
+        if (nachgelesen === null) {
+          showWarning(endWarning('offline'));
+          return false;
+        }
         const { homeTeam, awayTeam } = entry.meta;
         eventId = await endMatchFromSchedule({
           engine, commands, sender: context.sender, guest: context.accountId === 'guest',
