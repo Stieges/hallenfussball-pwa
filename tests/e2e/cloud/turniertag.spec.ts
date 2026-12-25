@@ -29,7 +29,7 @@ import { steps as d08b, stepsEndstand as d10b, stepsAbsetzen as d10c } from './t
 import { steps as d09 } from './turniertag/steps/d09-hf-elfmeter';
 import { steps as d10 } from './turniertag/steps/d10-finale-nichtantritt';
 import { steps as d11 } from './turniertag/steps/d11-abschluss-sperre';
-import { steps as d11b, stepsNachZeitplan as d13Folgen, stepsEnde as d18 } from './turniertag/steps/d11b-abschluss-folgen';
+import { steps as d11b, stepsVorAbschluss as d11a, stepsNachZeitplan as d13Folgen, stepsEnde as d18 } from './turniertag/steps/d11b-abschluss-folgen';
 import { steps as d12 } from './turniertag/steps/d12-korrektur';
 import { steps as d13 } from './turniertag/steps/d13-zeitplan-verschieben';
 import { steps as d14 } from './turniertag/steps/d14-pdf-sicherung';
@@ -45,10 +45,11 @@ export const TURNIERTAG_STEPS: readonly TurniertagStep[] = [
   //  - d01Monitor (@TM-015 Hallen-Monitor) steht vor d08: die Vorbereitung beendet nur die Gruppenspiele auf Feld 1,
   //    auf Feld 2 laufen Gruppe A und B noch (Szenario @TM-015).
   //  - d12 (Korrektur eines beendeten Spiels) und D12b stehen vor d11 (Abschluss): nach dem Abschluss ist jede Korrektur gesperrt.
+  //  - D11a erzeugt den Helfer-Code vor dem Abschluss, D11b prüft ihn danach (@HE-038).
   //  - D10b (Endstand des abgeschlossenen Turniers) steht nach dem Abschluss.
   ...d00, ...d01, ...d02, ...direktaufruf, ...d03, ...d03b, ...d04, ...d04b, ...d05, ...d05b, ...d10c, ...d06, ...d06b, ...d07, ...d07b,
   ...d13, ...d13Folgen,
-  ...d01Monitor, ...d08, ...d08b, ...d09, ...d10, ...d12, ...d11, ...d11b, ...d10b, ...d14, ...d15, ...d18,
+  ...d01Monitor, ...d08, ...d08b, ...d09, ...d10, ...d12, ...d11a, ...d11, ...d11b, ...d10b, ...d14, ...d15, ...d18,
 ];
 
 // Ohne Wiederholung greift `on-first-retry` nie: ein roter Schritt der Kette soll trotzdem einen Trace liefern.
