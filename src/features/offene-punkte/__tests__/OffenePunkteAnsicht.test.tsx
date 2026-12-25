@@ -205,3 +205,30 @@ describe('Sperr-Hinweis, Anleitung und Rechte', () => {
     expect(screen.getByTestId('offene-punkte-kopf').style.borderBottom).toContain('solid');
   });
 });
+
+describe('@TM-227 Anleitung ohne Karte entfällt', () => {
+  const nurUnbekannt = (): OffenePunkteState => {
+    const basis = zustandMit({});
+    const klaeren = { ...basis.klaeren, unbekanntOffen: 1 };
+    const folgen = { ...basis.folgen, unbekanntOffen: 1 };
+    return { ...basis, klaeren, folgen, zahlen: berechneZahlen(klaeren, folgen, 0) };
+  };
+
+  it('@TM-227 nur unbekannte Punkte: sie zählen mit, keine Anleitung in beiden Abschnitten', () => {
+    zeige(nurUnbekannt());
+    expect(screen.getByRole('heading', { name: 'Einträge klären (1)' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Folgen von Korrekturen (1)' })).toBeInTheDocument();
+    expect(screen.queryByTestId('offene-punkte-anleitung-klaeren')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('offene-punkte-anleitung-folgen')).not.toBeInTheDocument();
+  });
+
+  it('@TM-227 daneben bekannte Punkte: die Anleitung bleibt', () => {
+    const state = zustandMit({ eintraege: 1, folgen: 1 });
+    const klaeren = { ...state.klaeren, unbekanntOffen: 1 };
+    const folgen = { ...state.folgen, unbekanntOffen: 1 };
+    zeige({ ...state, klaeren, folgen, zahlen: berechneZahlen(klaeren, folgen, 0) });
+    expect(screen.getByTestId('offene-punkte-anleitung-klaeren')).toBeInTheDocument();
+    expect(screen.getByTestId('offene-punkte-anleitung-folgen')).toBeInTheDocument();
+  });
+});
+

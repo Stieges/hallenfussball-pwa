@@ -27,6 +27,8 @@ export interface KlaerungslisteInhaltProps {
   tournament: Tournament;
   reviews: MatchReview[];
   refresh: () => Promise<void>;
+  /** Offene Einträge, die diese Fassung nicht lesen kann (@TM-227). */
+  unbekanntOffen?: number;
 }
 
 const column: CSSProperties = { display: 'flex', flexDirection: 'column', gap: cssVars.spacing.md, minWidth: 0 };
@@ -35,7 +37,7 @@ const text: CSSProperties = { margin: 0, fontSize: cssVars.fontSizes.md, color: 
 const small: CSSProperties = { ...text, fontSize: cssVars.fontSizes.sm, color: cssVars.colors.textSecondary };
 const list: CSSProperties = { listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: cssVars.spacing.xs };
 
-export function KlaerungslisteInhalt({ tournament, reviews, refresh }: KlaerungslisteInhaltProps) {
+export function KlaerungslisteInhalt({ tournament, reviews, refresh, unbekanntOffen = 0 }: KlaerungslisteInhaltProps) {
   const t = useLooseT();
   const api = useReviewDecision(tournament);
   const [busyCase, setBusyCase] = useState<string | null>(null);
@@ -43,6 +45,7 @@ export function KlaerungslisteInhalt({ tournament, reviews, refresh }: Klaerungs
   const [meldung, setMeldung] = useState<{ text: string; tone: OutboxTone } | null>(null);
   const cases = useMemo(() => buildReviewCases(reviews, api.penaltySeconds), [reviews, api.penaltySeconds]);
   const notices = useMemo(() => buildReviewNotices(reviews), [reviews]);
+  const unbekannt = unbekanntOffen > 0 || cases.some((c) => c.reasonKey === 'unknown'); // @TM-227
   const decided = useMemo(
     () => reviews.filter((r) => r.kind === 'review' && r.decision !== null).sort((a, b) => (b.decision?.at ?? 0) - (a.decision?.at ?? 0)),
     [reviews],
@@ -97,7 +100,8 @@ export function KlaerungslisteInhalt({ tournament, reviews, refresh }: Klaerungs
   return (
     <div style={column} data-testid="klaerungsliste">
       {meldung && <InlineNotice tone={meldung.tone} data-testid="klaerungsliste-meldung">{meldung.text}</InlineNotice>}
-      {cases.length === 0 && <p style={text} data-testid="klaerungsliste-leer">{t('tournament:klaerung.leer')}</p>}
+      {unbekannt && <InlineNotice tone="warn" data-testid="klaerungsliste-unbekannt">{t('tournament:finish.item.unknownDetail')}</InlineNotice>}
+      {cases.length === 0 && !unbekannt && <p style={text} data-testid="klaerungsliste-leer">{t('tournament:klaerung.leer')}</p>}
       {cases.map((reviewCase) => (
         <ReviewCaseCard
           key={reviewCase.key}

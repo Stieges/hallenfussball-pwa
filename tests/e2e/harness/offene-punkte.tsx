@@ -1,7 +1,7 @@
 /**
  * Prüfstand „Offene Punkte“ (@TM-110, @FU-131, @FU-132): ECHTE Komponenten (Einstieg, Ansicht mit Seitenrahmen, Klärungsliste, Folgen-Hinweise, Cockpit-Kopf),
  * echte Tokens, echte i18n, Hell/Dunkel über den echten ThemeProvider; ersetzt ist nur der Zustand (fest, ohne Server). Nur Testumgebung, nicht Teil des Builds.
- * Adresse: `?szene=kopf-verwaltung|kopf-cockpit|offen|offen-folgen|zwei-eintraege|kopf-zwei-eintraege|leer-verwaltung|leer-cockpit|leer-offen` (`&sprache=en`). Die Daten entsprechen dem Mockup
+ * Adresse: `?szene=kopf-verwaltung|kopf-cockpit|offen|offen-folgen|zwei-eintraege|kopf-zwei-eintraege|unbekannt|unbekannt-gemischt|leer-verwaltung|leer-cockpit|leer-offen` (`&sprache=en`). Die Daten entsprechen dem Mockup
  * „Offene Punkte“ (Hallencup Nord): 2 offene Fälle der Klärungsliste (Spiel 12 Feld 2, Spiel 14 Feld 1), 1 offener Folgen-Hinweis zum Finale (läuft schon),
  * 1 erledigter zum Spiel um Platz 3; `leer-*` = alles erledigt. Abweichung vom Mockup: Fall 1 hat hier EINEN Eintrag (die App zählt Einträge, das Mockup zählte Fälle).
  * Der Hintergrund der Ansicht ist ein Ersatz der Verwaltung bzw. des Cockpits (Kopf mit dem echten Einstieg bzw. `CockpitSlimHeader`).
@@ -42,9 +42,14 @@ const alle = [
 ];
 // Szene `zwei-eintraege` (H3): Fall 1 hat zwei Einträge (Tor und Gelbe Karte im selben Spiel) → Knopf 4, Abschnitt „Einträge klären (3)“, zwei Karten
 const zweiterEintrag = review({ eventId: 'fall-12-karte', matchId: 'm12', matchNumber: 12, field: 2, entry: { type: 'YELLOW_CARD', teamId: TEAM.berg, section: 1, clockMs: 170_000, deviceAt: geraetUm(12, 5), payload: { playerNumber: 3 } } });
-const klaeren = { enabled: true, reviews: szene.includes('zwei-eintraege') ? [reviews[0], zweiterEintrag, reviews[1]] : reviews, refresh: () => Promise.resolve() };
+// Szenen `unbekannt` (nur Punkte, die diese Fassung nicht kennt) und `unbekannt-gemischt` (dazu die bekannten Karten), @TM-227
+const nurUnbekannt = szene === 'unbekannt';
+const unbekannt = szene.startsWith('unbekannt') ? { unbekanntOffen: 1 } : {};
+const klaeren = { enabled: true, reviews: nurUnbekannt ? [] : szene.includes('zwei-eintraege') ? [reviews[0], zweiterEintrag, reviews[1]] : reviews, refresh: () => Promise.resolve(), ...unbekannt };
+const hinweise = nurUnbekannt ? [] : alle;
 const folgen = {
-  enabled: true, online: true, alle, offen: alle.filter((h) => h.resolvedAt === undefined), erledigt: alle.filter((h) => h.resolvedAt !== undefined),
+  ...unbekannt,
+  enabled: true, online: true, alle: hinweise, offen: hinweise.filter((h) => h.resolvedAt === undefined), erledigt: hinweise.filter((h) => h.resolvedAt !== undefined),
   standVom: null, refresh: () => Promise.resolve(), verwerfe: () => undefined,
 };
 const state: OffenePunkteState = { enabled: true, klaeren, folgen, zahlen: berechneZahlen(klaeren, folgen, 0), neueHinweise: 0 };
@@ -102,7 +107,7 @@ function Cockpit(): ReactNode {
 }
 
 const imCockpit = szene === 'kopf-cockpit' || szene === 'leer-cockpit';
-const offenParam = szene === 'offen' || szene.startsWith('zwei-eintraege') || szene === 'leer-offen' ? '?offen=1' : szene === 'offen-folgen' ? '?offen=1&abschnitt=folgen' : '';
+const offenParam = szene === 'offen' || szene.startsWith('unbekannt') || szene.startsWith('zwei-eintraege') || szene === 'leer-offen' ? '?offen=1' : szene === 'offen-folgen' ? '?offen=1&abschnitt=folgen' : '';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <ThemeProvider>

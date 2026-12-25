@@ -4,7 +4,7 @@
  * - Kopf (bleibt stehen): Titel und Schließen – ohne Gesamtzahl, die steht schon im Knopf –, darunter der Sperr-Hinweis „Turnier abschließen ist
  *   gesperrt“ (nur solange etwas sperrt) und am Handy – solange etwas offen ist – die Sprungzeile „2 klären · 1 Folge“; eine Linie trennt den Kopf vom Rollbereich.
  * - Die Abschnitte bleiben fachlich getrennt (`KlaerungslisteInhalt`, `FolgenHinweisInhalt`); die Anleitung eines Abschnitts steht nur,
- *   solange etwas offen ist. Ein Abschnitt fehlt, wenn dieser Sitzung das Recht dazu fehlt (Klärung: Spielleitung, Folgen: Turnierleitung).
+ *   solange eine Karte dazu offen ist (@TM-227). Ein Abschnitt fehlt, wenn dieser Sitzung das Recht dazu fehlt (Klärung: Spielleitung, Folgen: Turnierleitung).
  * - Sprungziel aus der Adresse (`abschnitt`, `hinweis`): scrollt zum Abschnitt bzw. hebt einen Folgen-Hinweis hervor.
  */
 import { useEffect, useId, useRef, type CSSProperties, type ReactElement, type RefObject } from 'react';
@@ -124,9 +124,10 @@ export function OffenePunkteAnsicht({ tournament, state, onClose, onSpringe, abs
               </h3>
               <ZahlMarke zahl={zahlen.klaeren} versteckt data-testid="offene-punkte-zahl-klaeren" />
             </div>
-            {zahlen.klaeren > 0 && <p style={anleitung} data-testid="offene-punkte-anleitung-klaeren">{t('tournament:offenePunkte.klaeren.anleitung')}</p>}
+            {zahlen.klaeren > (state.klaeren.unbekanntOffen ?? 0) && <p style={anleitung} data-testid="offene-punkte-anleitung-klaeren">{t('tournament:offenePunkte.klaeren.anleitung')}</p>}
             {state.neueHinweise > 0 && <p style={anleitung} data-testid="offene-punkte-neue-hinweise">{t('tournament:offenePunkte.klaeren.neueHinweise', { count: state.neueHinweise })}</p>}
-            <KlaerungslisteInhalt tournament={tournament} reviews={state.klaeren.reviews} refresh={state.klaeren.refresh} />
+            <KlaerungslisteInhalt tournament={tournament} reviews={state.klaeren.reviews} refresh={state.klaeren.refresh}
+              {...(state.klaeren.unbekanntOffen === undefined ? {} : { unbekanntOffen: state.klaeren.unbekanntOffen })} />
           </section>
         )}
         {zeigeFolgen && (
@@ -137,7 +138,7 @@ export function OffenePunkteAnsicht({ tournament, state, onClose, onSpringe, abs
               </h3>
               <ZahlMarke zahl={zahlen.folgen} versteckt data-testid="offene-punkte-zahl-folgen" />
             </div>
-            {zahlen.folgen > 0 && <p style={anleitung} data-testid="offene-punkte-anleitung-folgen">{t('tournament:offenePunkte.folgen.anleitung')}</p>}
+            {zahlen.folgen > (state.folgen.unbekanntOffen ?? 0) && <p style={anleitung} data-testid="offene-punkte-anleitung-folgen">{t('tournament:offenePunkte.folgen.anleitung')}</p>}
             <FolgenHinweisInhalt
               tournament={tournament}
               state={state.folgen}

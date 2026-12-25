@@ -176,3 +176,28 @@ describe('Weg zum Spiel und Sprung aus dem Abschluss (@TM-077)', () => {
     expect(screen.getByTestId(`folgenhinweis-karte-${a.id}`)).toHaveAttribute('data-hervorgehoben', 'false');
   });
 });
+
+const UNBEKANNT = 'Der Server meldet einen offenen Punkt, den diese App-Version nicht kennt. Lade die App neu.';
+
+describe('@TM-227 offener Folgen-Hinweis einer Art, die diese Fassung nicht kennt', () => {
+  const bekannt = () => hinweis({ kind: 'started_follow_up', matchId: SPIEL.finale });
+
+  it('@TM-227 nur unbekannt: der Satz steht da, kein „nichts offen“', () => {
+    zeige(folgenTurnier(), zustand([], { unbekanntOffen: 1 }));
+    expect(screen.getByTestId('folgenhinweis-unbekannt')).toHaveTextContent(UNBEKANNT);
+    expect(screen.queryByTestId('folgenhinweis-leer')).not.toBeInTheDocument();
+  });
+
+  it('@TM-227 gemischt: die bekannte Karte bleibt, der Satz steht zusätzlich da', () => {
+    const h = bekannt();
+    zeige(folgenTurnier({ finale: 'running' }), zustand([h], { unbekanntOffen: 1 }));
+    expect(screen.getByTestId(`folgenhinweis-karte-${h.id}`)).toBeInTheDocument();
+    expect(screen.getByTestId('folgenhinweis-unbekannt')).toHaveTextContent(UNBEKANNT);
+  });
+
+  it('@TM-227 nur bekannt: unverändert ohne den Satz', () => {
+    zeige(folgenTurnier({ finale: 'running' }), zustand([bekannt()]));
+    expect(screen.queryByText(UNBEKANNT)).not.toBeInTheDocument();
+  });
+});
+

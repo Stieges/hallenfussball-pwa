@@ -445,3 +445,37 @@ describe('T2-UI: Bedienbarkeit', () => {
     erwarteInlineStil(speichern, { minHeight: cssVars.touchTargets.primary });
   });
 });
+
+const UNBEKANNT = 'Der Server meldet einen offenen Punkt, den diese App-Version nicht kennt. Lade die App neu.';
+
+describe('@TM-227 offener Klärungspunkt, den diese Fassung nicht kennt', () => {
+  const zeigeMit = (reviews: MatchReview[], unbekanntOffen?: number) => render(
+    <KlaerungslisteInhalt tournament={tournament} reviews={reviews} refresh={vi.fn().mockResolvedValue(undefined)}
+      {...(unbekanntOffen === undefined ? {} : { unbekanntOffen })} />,
+  );
+
+  it('@TM-227 nur unlesbar: der Satz steht da, kein „Nichts zu klären“', () => {
+    zeigeMit([], 1);
+    expect(screen.getByTestId('klaerungsliste-unbekannt')).toHaveTextContent(UNBEKANNT);
+    expect(screen.queryByTestId('klaerungsliste-leer')).not.toBeInTheDocument();
+  });
+
+  it('@TM-227 unbekannter Grund: die Karte bleibt, der Satz steht zusätzlich da', () => {
+    zeigeMit([review({ reason: 'UNKNOWN' })]);
+    expect(screen.getAllByRole('article')).toHaveLength(1);
+    expect(screen.getByTestId('klaerungsliste-unbekannt')).toHaveTextContent(UNBEKANNT);
+  });
+
+  it('@TM-227 gemischt: die bekannte Karte bleibt, der Satz steht zusätzlich da', () => {
+    zeigeMit([review()], 1);
+    expect(screen.getAllByRole('article')).toHaveLength(1);
+    expect(screen.getByTestId('klaerungsliste-unbekannt')).toHaveTextContent(UNBEKANNT);
+  });
+
+  it('@TM-227 nur bekannt: unverändert ohne den Satz', () => {
+    zeigeMit([review()]);
+    expect(screen.getAllByRole('article')).toHaveLength(1);
+    expect(screen.queryByTestId('klaerungsliste-unbekannt')).not.toBeInTheDocument();
+  });
+});
+

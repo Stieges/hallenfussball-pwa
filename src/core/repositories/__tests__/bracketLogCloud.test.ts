@@ -8,6 +8,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '../../../types/supabase';
 import { captureFeatureError } from '../../../lib/sentry';
 import { mapBracketLogRow, readBracketLog, resetBracketLogReporting, type BracketLogRow } from '../bracketLogCloud';
+import { resetReportedOnceForTest } from '../reportOnce';
 
 vi.mock('../../../lib/sentry', () => ({ captureFeatureError: vi.fn() }));
 
@@ -22,7 +23,7 @@ const ROW: BracketLogRow = {
 };
 
 describe('Verlauf lesen: bracket_log_read → Tournament.decisionLog (@TM-113, @W2A-071)', () => {
-  beforeEach(() => { vi.mocked(captureFeatureError).mockClear(); resetBracketLogReporting(); });
+  beforeEach(() => { vi.mocked(captureFeatureError).mockClear(); resetBracketLogReporting(); resetReportedOnceForTest(); });
 
   it('@W2A-071 Name, Rolle, Zeit und Kennung der Entscheidung kommen an; fehlende Angaben fehlen (nie null)', () => {
     expect(mapBracketLogRow(ROW)).toEqual({
@@ -62,7 +63,41 @@ describe('Verlauf lesen: bracket_log_read → Tournament.decisionLog (@TM-113, @
   });
 
   it('eine unerwartete Antwort wird nicht übernommen (undefined + Meldung), das Turnier lädt trotzdem', async () => {
-    expect(await readBracketLog(rpcClient({ data: [{ id: 1, kind: 'unbekannt' }], error: null }).client, 't1')).toBeUndefined();
+    expect(await readBracketLog(rpcClient({ data: [{ id: 1, kind: 'reopen_group' }], error: null }).client, 't1')).toBeUndefined();
     expect(captureFeatureError).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('@TM-226 Verlauf mit einer Art, die diese Fassung nicht kennt', () => {
+  beforeEach(() => { vi.mocked(captureFeatureError).mockClear(); resetBracketLogReporting(); resetReportedOnceForTest(); });
+
+  const abschluss = (id: number, name: string, zeit: string): BracketLogRow => ({
+    ...ROW, id, kind: 'complete_group', group_id: 'A', detail: {}, actor_name: name, created_at: zeit,
+  });
+  const antwort = () => [
+    abschluss(1, 'Olli', '2026-11-21T10:01:00Z'),
+    { ...ROW, id: 2, kind: 'set_finals', actor_name: 'Maria' },
+    abschluss(3, 'Maria', '2026-11-21T10:03:00Z'),
+  ];
+
+  it('@TM-226 @TM-113 die unbekannte Zeile wird übersprungen, zuletzt steht an Gruppe A die letzte Person mit Zeit', async () => {
+    const log = await readBracketLog(rpcClient({ data: antwort(), error: null }).client, 't1');
+    expect(log?.map((e) => e.id)).toEqual([1, 3]);
+    expect(log?.at(-1)).toMatchObject({ kind: 'complete_group', groupId: 'A', actorName: 'Maria', at: '2026-11-21T10:03:00Z' });
+  });
+
+  it('@TM-226 die unbekannte Art wird einmal je Sitzung gemeldet', async () => {
+    const { client } = rpcClient({ data: antwort(), error: null });
+    await readBracketLog(client, 't1');
+    await readBracketLog(client, 't1');
+    expect(captureFeatureError).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['ohne Zeit', { ...ROW, created_at: undefined }],
+    ['ohne Art', { ...ROW, kind: undefined }],
+    ['Art kein Text', { ...ROW, kind: 7 }],
+  ])('@TM-226 Gegenbeispiel kaputte Zeile (%s): der Verlauf wird weiter abgelehnt', async (_name, kaputt) => {
+    expect(await readBracketLog(rpcClient({ data: [abschluss(1, 'Olli', '2026-11-21T10:01:00Z'), kaputt], error: null }).client, 't1')).toBeUndefined();
   });
 });
