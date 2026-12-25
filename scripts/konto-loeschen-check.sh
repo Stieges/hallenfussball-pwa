@@ -38,6 +38,7 @@ C="konto-loeschen-check-$$"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/konto-loeschen-check.XXXXXX")"
 [[ -f "$TARGET_FILE" && -f "$ROLLBACK_FILE" ]] || { echo "::error::$TARGET_NAME oder sein Rueckweg fehlt." >&2; exit 1; }
 source "$REPO_ROOT/scripts/lib/migrations-since-baseline.sh"
+bash "$REPO_ROOT/scripts/lib/docker-abbild.sh" "$POSTGRES_IMAGE" || exit 1
 BEFORE=(); AFTER=(); SEEN=0
 # Spaetere Migrationen, die nichts von 20261219_001 voraussetzen und Funktionen aendern: sie gehoeren zum Stand "vorher", sonst
 # stuenden sie nach dem Rueckweg als Schema-Unterschied da (Kategorie H).

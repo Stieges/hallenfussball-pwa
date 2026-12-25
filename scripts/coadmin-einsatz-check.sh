@@ -86,6 +86,7 @@ fi
 [[ -f "$TARGET_FILE" ]] || { echo "::error::$TARGET_NAME fehlt." >&2; exit 1; }
 
 source "$REPO_ROOT/scripts/lib/migrations-since-baseline.sh"
+bash "$REPO_ROOT/scripts/lib/docker-abbild.sh" "$POSTGRES_IMAGE" || exit 1
 NEWER_RAW="$(migrations_newer_than_baseline "$MIGRATIONS_DIR" "$BASELINE_FILE")" || exit 1
 PRE_WINDOW=()   # alles vor 20261110_001
 WINDOW=()       # _001, _002, _003 (Fenster-Reihenfolge)

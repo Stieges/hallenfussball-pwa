@@ -188,6 +188,7 @@ setup_wegwerf() {
   # shellcheck source=lib/migrations-since-baseline.sh
   # shellcheck disable=SC1091
   source "$REPO_ROOT/scripts/lib/migrations-since-baseline.sh"
+  bash "$REPO_ROOT/scripts/lib/docker-abbild.sh" "$POSTGRES_IMAGE" || exit 1
   local raw
   raw="$(migrations_newer_than_baseline "$MIGRATIONS_DIR" "$BASELINE_FILE")" || exit 1
 

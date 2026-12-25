@@ -49,6 +49,7 @@ command -v jq >/dev/null 2>&1 || { echo "::error::jq wird benoetigt." >&2; exit 
 [[ -f "$TARGET_FILE" && -f "$ROLLBACK_FILE" && -f "$CASES" ]] || { echo "::error::Migration, Rueckweg oder Prueffaelle fehlen." >&2; exit 1; }
 
 source "$REPO_ROOT/scripts/lib/migrations-since-baseline.sh"
+bash "$REPO_ROOT/scripts/lib/docker-abbild.sh" "$POSTGRES_IMAGE" || exit 1
 NEWER_RAW="$(migrations_newer_than_baseline "$MIGRATIONS_DIR" "$BASELINE_FILE")" || exit 1
 BEFORE=()
 SEEN_TARGET=0
@@ -474,6 +475,8 @@ check S "@TM-187 Phase roundOf16 wird angenommen" "angenommen" "$(phase_probe "$
 check S "@TM-187 Gegenbeispiel: unbekannte Phase weiter abgelehnt" "abgelehnt" "$(phase_probe "$TPL_PHASE" roundOf32 2>&1)"
 check S "Rechte-Assertion nachruecken-runde-achtelfinale" "nachruecken-runde-achtelfinale|t" \
   "$({ echo "GRANT ci_schema_reader TO postgres; SET ROLE ci_schema_reader;"; cat "$REPO_ROOT/scripts/db_privilege_assertions.sql"; } | psql_value 2>&1 | grep '^nachruecken-' || true)"
+check S "alle Rechte-Zusicherungen |t (auch die Zaehlungen der match_engine-Funktionen mit der neuen Hilfe)" "" \
+  "$({ echo "SET ROLE ci_schema_reader;"; cat "$REPO_ROOT/scripts/db_privilege_assertions.sql"; } | psql_value 2>&1 | grep -v '|t$' | head -8 || true)"
 
 vergleich neu
 for g in zwei eine; do

@@ -58,6 +58,7 @@ if [[ "$MODE" != "without-migration" && ! -f "$TARGET_FILE" ]]; then
 fi
 
 source "$REPO_ROOT/scripts/lib/migrations-since-baseline.sh"
+bash "$REPO_ROOT/scripts/lib/docker-abbild.sh" "$POSTGRES_IMAGE" || exit 1
 NEWER_RAW="$(migrations_newer_than_baseline "$MIGRATIONS_DIR" "$BASELINE_FILE")" || exit 1
 BEFORE=()
 AFTER=()
