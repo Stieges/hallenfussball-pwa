@@ -28,7 +28,8 @@ import { useMatchEngineContextOptional } from '../../match-engine/useMatchEngine
 import { useActorRole } from '../../../hooks/useActorRole';
 import { serverRulesFor } from '../../../hooks/engineServerRules';
 import { buildValidMatches, type ValidMatchEntry } from '../../../hooks/engineMatchModel';
-import { binnenGrenze } from '../../../core/utils/serverGrenze';
+import { binnenGrenze, NACHLESE_GRENZE_MS } from '../../../core/utils/serverGrenze';
+import { CLOUD_READ_TIMEOUT_MS } from '../../../core/repositories/cloudAdoption';
 import { rejectionMessageKey } from '../../../hooks/engineCommandWiringHelpers';
 import { routeForStatus } from './scoreChangeHelpers';
 import { useResultEntryAck } from './useResultEntryAck';
@@ -130,8 +131,7 @@ export function useScheduleResultEntry(options: UseScheduleResultEntryOptions): 
       return null;
     }
     try {
-      // @FU-146: der Name ist nur Beiwerk eines Hinweises -- bleibt er aus, kommt der Hinweis ohne ihn
-      return (await binnenGrenze(readEventAuthorNames(supabase, matchId)))?.antwort.get(eventId)?.name ?? null;
+      return (await readEventAuthorNames(supabase, matchId)).get(eventId)?.name ?? null;
     } catch {
       return null;
     }
@@ -223,10 +223,23 @@ export function useScheduleResultEntry(options: UseScheduleResultEntryOptions): 
       // Stand, den die Turnierleitung kannte -- Grundlage der Korrektur (@FU-082: veraltet → STALE_BASE).
       const basedOn = engine.view(id)?.result.state.lastScoreEventId ?? null;
       // @FU-146: ein hängendes Netz hält den Eintrag nicht auf -- dann gilt der lokal bekannte Stand, der Server prüft ihn beim Senden
-      const nachgelesen = await binnenGrenze(engine.catchUp(id));
+      const abgleich = engine.catchUp(id);
+      let nachgelesen = await binnenGrenze(abgleich);
+      const vorab = engine.view(id)?.result.state;
+      // @FU-152: „Beenden“ hat keinen Ausweg mit altem Stand -- dieselbe Anfrage bis zur Lese-Grenze weiter abwarten
+      if (nachgelesen === null && vorab && routeForStatus(vorab.status) === 'end') {
+        nachgelesen = await binnenGrenze(abgleich, CLOUD_READ_TIMEOUT_MS - NACHLESE_GRENZE_MS);
+      }
       const state = engine.view(id)?.result.state;
       if (!state) {
         showWarning(t('schedule.resultEntry.unavailable'));
+        return false;
+      }
+      // @FU-146/@EK-004: die Kopie kennt das Spiel nur als „geplant“, das Turnier schon gespielt oder laufend, und der Server antwortet
+      // nicht -- ein Ersteintrag ginge an Grund-Abfrage und „Beenden“ vorbei. Ganz ohne Netz bleibt es beim Eintragen aus der Kopie.
+      const turnierKenntMehr = (entry.matchStatus ?? 'scheduled') !== 'scheduled' || entry.hasExistingResult || knownScore !== undefined;
+      if (nachgelesen === null && state.status === 'scheduled' && turnierKenntMehr && (typeof navigator === 'undefined' || navigator.onLine)) {
+        showWarning(endWarning('offline'));
         return false;
       }
       const route = routeForStatus(state.status);

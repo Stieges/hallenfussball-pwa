@@ -15,6 +15,7 @@ import { ERROR_CODES } from '../../../core/match';
 import { MatchCommands, MatchCommandRejectedError } from '../../../core/match/client';
 import { effectiveForfeitScore, forfeitResultFor } from '../../../core/models/forfeit';
 import { binnenGrenze } from '../../../core/utils/serverGrenze';
+import { CLOUD_READ_TIMEOUT_MESSAGE } from '../../../core/repositories/cloudAdoption';
 import { useMatchEngineContextOptional } from '../../match-engine/useMatchEngineContext';
 import { useActorRole } from '../../../hooks/useActorRole';
 import { buildValidMatches, type ValidMatchEntry } from '../../../hooks/engineMatchModel';
@@ -102,11 +103,14 @@ export function useScheduleForfeit({ tournament, showWarning, showSuccess }: Use
       return null;
     }
     await context.engine.ensureMatch(entry.matchId, entry.ctx, tournament.id);
-    // Zurücknehmen wartet die Antwort ab: ein `REOPEN` trägt keinen Stand, den der Server prüfen könnte
+    // Zurücknehmen wartet die Antwort ab: ein `REOPEN` trägt keinen Stand, den der Server prüfen könnte -- auch die Lese-Grenze
+    // je Anfrage (`supabaseFetchConfirmed`) lässt es nicht mit altem Stand weiterlaufen. Ohne Netz scheitert das Lesen sofort.
     if (lesen === 'begrenzt') {
       await binnenGrenze(context.engine.catchUp(entry.matchId));
     } else {
-      await context.engine.catchUp(entry.matchId);
+      do {
+        await context.engine.catchUp(entry.matchId);
+      } while (context.engine.status(entry.matchId).lastError === CLOUD_READ_TIMEOUT_MESSAGE);
     }
     const state = context.engine.view(entry.matchId)?.result.state;
     if (!state) {

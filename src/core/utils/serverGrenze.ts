@@ -7,12 +7,12 @@
 export const NACHLESE_GRENZE_MS = 1500;
 
 /**
- * Antwort von `anfrage`, höchstens `NACHLESE_GRENZE_MS` lang erwartet; `null` = bis dahin keine. Ein Fehler vor der Grenze wird
+ * Antwort von `anfrage`, höchstens `grenzeMs` lang erwartet (Vorgabe: die kurze Grenze fürs Eintragen); `null` = bis dahin keine. Ein Fehler vor der Grenze wird
  * weitergereicht; eine spätere Antwort oder ein später Fehler bleibt für den Wartenden ohne Folgen.
  */
-export async function binnenGrenze<T>(anfrage: Promise<T>): Promise<{ antwort: T } | null> {
+export async function binnenGrenze<T>(anfrage: Promise<T>, grenzeMs: number = NACHLESE_GRENZE_MS): Promise<{ antwort: T } | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const grenze = new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), NACHLESE_GRENZE_MS); });
+  const grenze = new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), grenzeMs); });
   try {
     return await Promise.race([anfrage.then((antwort) => ({ antwort })), grenze]);
   } finally {
