@@ -951,7 +951,8 @@ run_gg_probes() {
   out2="$(send "$U_OLLI" "$D_OLLI" "$(M n21)" "$(evj REOPEN "$(E n21-fortsetzen)" "$(( now21 - 20000 ))" 60000 "" "" 1)")"
   check N "N21 Zusatz (ohne Kennung, Nachreview NK3): Tor, Direkteintrag der Leitung (RESULT_ENTRY), dann Fortsetzen der Leitung: Zuschauer-Seite und Monitor zeigen das Tor weiter in der Ereignisliste (wie die Engine, kein Tor zurueckgenommen)" \
     "accepted|1|1" "$(results "$out2")|$(q "SELECT harness.oeffentlich('$(M n21)', 'zuschauer');" | cut -d'|' -f1)|$(q "SELECT harness.oeffentlich('$(M n21)', 'monitor');" | cut -d'|' -f1)"
-  # Bekannt (C-WEITERRUECKEN-BEIM-FORTSETZEN, PR-11, nicht Teil von @SL-279): der Sieger ist schon in das Finale gerueckt. Zustand: kein Absturz, keine Doppelung.
+  # 20261225_001 (C-WEITERRUECKEN-BEIM-FORTSETZEN behoben): beim Fortsetzen wird das Weiterruecken zurueckgedreht
+  # (Beweis mit allen Faellen: scripts/ko-fortsetzen-check.sh). Der Zaehler zaehlt die Verlaufszeilen zu diesem Spiel.
   # Finale: Seite A = Sieger, Seite B = Verlierer des Halbfinales (n20); beide Seiten sind vorher offen (Herkunft matchResult).
   q "INSERT INTO public.matches (id, tournament_id, round, field, team_a_id, team_b_id, match_number, scheduled_start, phase, is_final, slot_a_source, slot_b_source)
      VALUES ('$(M n20-finale)', '$T_CUP', 2, 88, NULL, NULL, 99, '16:00', 'final', true,
@@ -962,11 +963,11 @@ run_gg_probes() {
   goal="$(gg_end n20 88 5 11)"
   check N "N20 vorab: das Golden Goal von FC Nord rueckt FC Nord als Sieger und SV Sued als Verlierer ins Finale (Weiterruecken, 20261130_001)" "FCNord|SVSued|2" "$(finale)"
   out="$(reopen_gg "$U_TOM" "$D_TOM" n20 "$goal" 10000)"
-  check N "N20 Ist-Aufnahme (Befund C-WEITERRUECKEN-BEIM-FORTSETZEN, PR-11 dreht die Erwartung um; ohne Kennung): nach dem Fortsetzen bei schon weitergerueckten Teams: angenommen, 0:0, laeuft; das Finale bleibt unveraendert (die Teams bleiben, keine zweite Besetzung)" \
-    "accepted|running|0:0|FCNord|SVSued|2" "$(results "$out")|$(state_of "$out")|$(finale)"
+  check N "N20 @AP-015 @TM-160 nach dem Fortsetzen bei schon weitergerueckten Teams: angenommen, 0:0, laeuft; beide Finalseiten sind wieder offen (zwei Leerungen im Verlauf)" \
+    "accepted|running|0:0|-|-|4" "$(results "$out")|$(state_of "$out")|$(finale)"
   out="$(send "$U_TOM" "$D_TOM" "$(M n20)" "$(evj GOAL "$(E n20-tor2)" "$(( goal + 20000 ))" 790000 "$TS" "" 2)")"
-  check N "N20 Ist-Aufnahme (Befund C-WEITERRUECKEN-BEIM-FORTSETZEN): das Spiel endet erneut durch ein Golden Goal (SV Sued): beendet 0:1, das Finale wird umbesetzt (SV Sued Sieger, FC Nord Verlierer), je Seite genau eine weitere Besetzung" \
-    "accepted|finished|0:1|SVSued|FCNord|4" "$(results "$out")|$(state_of "$out")|$(finale)"
+  check N "N20 @TM-103 das Spiel endet erneut durch ein Golden Goal (SV Sued): beendet 0:1, das Finale wird neu besetzt (SV Sued Sieger, FC Nord Verlierer), je Seite genau eine weitere Besetzung" \
+    "accepted|finished|0:1|SVSued|FCNord|6" "$(results "$out")|$(state_of "$out")|$(finale)"
 }
 
 # F5/F6: Fail-fast von 20261213_001 (erstes DO $$ ... $$; der Datei), zurueckgerollt
@@ -1047,7 +1048,7 @@ run_weichen_probes() {
   out="$(correct v2 2 2)"
   check V "V2 [Server] @SL-266 Z. 2 „Korrigieren“ bleibt erreichbar (angenommen, 2:2)" "accepted|finished|2:2" "$(results "$out")|$(state_of "$out")"
 
-  # --- @SL-266 Z. 3 (teilweise: „Weiterruecken zurueckgedreht“ ist PR-11): Folgespiel 15 noch nicht angepfiffen -------------------
+  # --- @SL-266 Z. 3 („Weiterruecken zurueckgedreht“: scripts/ko-fortsetzen-check.sh): Folgespiel 15 noch nicht angepfiffen -------------------
   end="$(ko_semi v3 203)"
   out="$(reopen "$U_TOM" "$D_TOM" v3 "$end")"
   check V "V3 [Server] @SL-266 Z. 3 (nur „Fortsetzen wird angeboten“) Folgespiel 15 noch nicht angepfiffen: das Fortsetzen oeffnet, Spiel 11 laeuft 2:1, kein Klaerungseintrag" "accepted|running|2:1|" \
@@ -1082,13 +1083,13 @@ run_weichen_probes() {
   out="$(correct v6b 2 2)"
   check V "V6 [Server] @SL-266 Z. 4 „Korrigieren“ bleibt erreichbar: Olli korrigiert Spiel 11 auf 2:2, angenommen, beendet" "accepted|finished|2:2" "$(results "$out")|$(state_of "$out")"
 
-  # --- @SL-266 Z. 5: Spiel um Platz 3 noch nicht angepfiffen: das Fortsetzen geht (Teil „Weiterruecken des Verlierers zurueckgedreht“ ist PR-11) --
+  # --- @SL-266 Z. 5: Spiel um Platz 3 noch nicht angepfiffen: das Fortsetzen geht („Weiterruecken des Verlierers zurueckgedreht“: scripts/ko-fortsetzen-check.sh) --
   end="$(end_match v15 220 20)"
   q "INSERT INTO public.matches (id, tournament_id, round, field, team_a_id, team_b_id, match_number, scheduled_start, phase, is_final, origin_a, origin_b)
      VALUES ('$(M v15-platz3)', '$T_CUP', 2, 320, '$TN', '$TS', 14, '15:30', 'thirdPlace', true,
              jsonb_build_object('kind', 'matchResult', 'matchId', '$(M v15)', 'role', 'loser'), NULL);" | grep -i "error" >&2
   out="$(reopen "$U_TOM" "$D_TOM" v15 "$end")"
-  check V "V15 [Server] @SL-266 Z. 5 (nur „Fortsetzen wird angeboten“; Zurueckdrehen = PR-11) Spiel 14 um Platz 3 noch nicht angepfiffen: das Fortsetzen oeffnet, Spiel 11 laeuft 2:1, kein Klaerungseintrag" "accepted|running|2:1|" \
+  check V "V15 [Server] @SL-266 Z. 5 (nur „Fortsetzen wird angeboten“; Zurueckdrehen: scripts/ko-fortsetzen-check.sh) Spiel 14 um Platz 3 noch nicht angepfiffen: das Fortsetzen oeffnet, Spiel 11 laeuft 2:1, kein Klaerungseintrag" "accepted|running|2:1|" \
     "$(results "$out")|$(state_of "$out")|$(reviews_of "$(M v15)")"
 
   # --- @SL-267 Z. 1: Toms Fortsetzen kommt zuerst, Ollis danach ------------------------------------------------------------------

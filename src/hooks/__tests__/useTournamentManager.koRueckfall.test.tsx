@@ -44,7 +44,12 @@ import { pendingSlot, teamSlot } from '../../core/models/matchSlot';
 import type { MatchUpdate } from '../../core/models/types';
 import { LocalStorageRepository } from '../../core/repositories/LocalStorageRepository';
 import { OfflineRepository } from '../../core/repositories/OfflineRepository';
-import { mapMatchUpdateToSupabase } from '../../core/repositories/supabaseMappers';
+import {
+  mapMatchToScheduleUpdate,
+  mapMatchUpdateToSupabase,
+  mapTournamentToSupabase,
+  openAutoResolvedSides,
+} from '../../core/repositories/supabaseMappers';
 import { MatchEngineContext } from '../../features/match-engine/matchEngineContextInstance';
 import { createMockMatch, createMockTournament } from '../../test/factories';
 import { createFakeCloud } from '../../test/fakeCloudRepository';
@@ -385,7 +390,7 @@ describe('useTournamentManager: Geräte-Rückfall der K.-o.-Auflösung (@TM-166,
   });
 
   it.each([
-    ['@TM-160 am Server wieder geöffnet (läuft)', { matchStatus: 'running' as const, scoreA: 2, scoreB: 0 }],
+    ['@TM-160 am Server fortgesetzt: Halbfinale läuft, Finale dort geleert', { matchStatus: 'running' as const, scoreA: 2, scoreB: 0 }],
     ['@TM-166 am Server „angesetzt“ mit altem Spielstand 2:0', { matchStatus: 'scheduled' as const, scoreA: 2, scoreB: 0 }],
   ])('%s -> kein Schreiben', async (_titel, halbfinale) => {
     const { cloud } = await ollisGeraet({});
@@ -396,6 +401,28 @@ describe('useTournamentManager: Geräte-Rückfall der K.-o.-Auflösung (@TM-166,
 
     expect(cloud.fake.updateMatches).not.toHaveBeenCalled();
     expect(await cloud.finale()).toEqual({ heim: 'offen', gast: 'offen' });
+  });
+
+  it('@TM-160 @TM-222 A7-1: der Server leert beim Fortsetzen -> das Gerät übernimmt die offene Seite, füllt sie nicht und schreibt sie beim vollen Speichern nicht zurück', async () => {
+    const vorher: Stand = { [HF1]: beendet(2, 1), [FINALE]: heimBesetzt };
+    const { cloud, repo } = await ollisGeraet(vorher);
+    cloud.server({ [HF1]: { matchStatus: 'running', scoreA: 2, scoreB: 1 } });
+
+    await act(async () => { await repo.get('T', { fresh: true }); await settle(); });
+
+    const kopie = (stores.raw.get('tournaments') as Tournament[])[0];
+    expect(kopie.matches.find((m) => m.id === FINALE)?.slotA.kind).not.toBe('team');
+    expect(cloud.fake.updateMatches).not.toHaveBeenCalled();
+    expect((await cloud.finale()).heim).toBe('offen');
+
+    // Volles Speichern (@TM-168): selbst ein Gerät mit dem alten Stand sendet die automatisch besetzte Seite nicht als Team.
+    for (const stand of [kopie, turnier(vorher)]) {
+      const { matchRows } = mapTournamentToSupabase(stand, OLLI);
+      const zeile = matchRows.find((row) => row.id === FINALE)!;
+      const gesendet = openAutoResolvedSides(zeile, stand.matches.find((m) => m.id === FINALE)!);
+      const update = mapMatchToScheduleUpdate(gesendet, { team_a_id: null, team_b_id: null }) as Record<string, unknown>;
+      expect(update.team_a_id ?? null).toBeNull();
+    }
   });
 
   it('@TM-167 Gegenbeispiel: Turnier am Server abgeschlossen -> kein Schreiben', async () => {

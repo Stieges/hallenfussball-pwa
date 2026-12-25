@@ -1,0 +1,51 @@
+name: KO-Fortsetzen
+
+# A7-1 (hf-dpb): Fortsetzen dreht das K.-o.-Weiterruecken zurueck
+# (supabase/migrations/20261225_001_ko_fortsetzen_zurueckdrehen.sql). scripts/ko-fortsetzen-check.sh spielt Baseline + alle
+# neueren Migrationen in einen eigenen Wegwerf-Container und prueft @AP-015, @SL-266, @TM-102, @TM-103, @TM-157, @TM-160,
+# @TM-222 bis @TM-225, das Einspielen auf vorhandene Daten, zweites Einspielen, Rueckweg und Fail-fast. Die Gegenprobe
+# beweist, dass der Check Fehler erkennt.
+
+# push: main (@TA-022): wie ko-weiterrueck.yml.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/**'
+      - 'supabase/rollbacks/20261225_001_ko_fortsetzen_zurueckdrehen_rollback.sql'
+      - 'scripts/ko-fortsetzen-check.sh'
+      - 'scripts/lib/ko-weiterrueck-harness.sql'
+      - 'scripts/lib/group-completion-harness.sql'
+      - 'scripts/lib/migrations-since-baseline.sh'
+      - 'src/core/standings/__fixtures__/group-state.json'
+      - '.github/workflows/ko-fortsetzen.yml'
+  pull_request:
+    paths:
+      - 'supabase/migrations/**'
+      - 'supabase/rollbacks/20261225_001_ko_fortsetzen_zurueckdrehen_rollback.sql'
+      - 'scripts/ko-fortsetzen-check.sh'
+      - 'scripts/lib/ko-weiterrueck-harness.sql'
+      - 'scripts/lib/group-completion-harness.sql'
+      - 'scripts/lib/migrations-since-baseline.sh'
+      - 'src/core/standings/__fixtures__/group-state.json'
+      - '.github/workflows/ko-fortsetzen.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  ko-fortsetzen:
+    name: KO-Fortsetzen (Weiterruecken zuruecknehmen, Postgres-Wegwerfcontainer)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: KO-Fortsetzen pruefen
+        # Exit 1 bei jeder Abweichung. Der Container wird per trap entfernt.
+        run: bash scripts/ko-fortsetzen-check.sh
+
+      - name: Gegenprobe (ohne die Migration und je Mutation M1-M4 muss die erwartete Pruefung ROT sein)
+        run: bash scripts/ko-fortsetzen-check.sh --gegenprobe

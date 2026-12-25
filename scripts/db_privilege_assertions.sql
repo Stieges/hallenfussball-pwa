@@ -2117,4 +2117,17 @@ SELECT 'korrektur-strafstoss-engine',
                                   to_regprocedure('public.append_match_events(uuid,jsonb,integer,uuid)'))
                     AND position('20261223_001' IN p.prosrc) > 0
                     AND p.proconfig @> ARRAY['search_path=public, pg_temp']), false)
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- A7-1 (20261225_001_ko_fortsetzen_zurueckdrehen.sql, @AP-015, @SL-266, @TM-157): Verhalten in scripts/ko-fortsetzen-check.sh.
+-- Vor dem Live-Einspielen "f" (vom Drift-Check bis dahin ausgelassen).
+-- ---------------------------------------------------------------------------------------------------------------
+UNION ALL
+SELECT 'ko-fortsetzen-zurueckdrehen',
+       coalesce((SELECT position('20261225_001' IN p.prosrc) > 0
+                        AND p.proconfig @> ARRAY['search_path=public, pg_temp', 'lock_timeout=3s']
+                   FROM pg_proc p WHERE p.oid = to_regprocedure('match_engine.advance_knockout(uuid,uuid,boolean)')), false)
+   AND EXISTS (SELECT 1 FROM pg_trigger t
+                WHERE t.tgrelid = to_regclass('public.matches') AND t.tgname = 'matches_advance_knockout'
+                  AND position('running' IN pg_get_triggerdef(t.oid)) > 0 AND position('paused' IN pg_get_triggerdef(t.oid)) > 0)
 ;
