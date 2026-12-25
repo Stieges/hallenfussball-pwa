@@ -95,6 +95,7 @@ export function describeMatchLabel(label: string): SlotDescription {
 }
 
 const UNKNOWN: SlotDescription = { key: 'tournament:slot.unknown', vars: {} };
+const UNDECIDED: SlotDescription = { key: 'tournament:slot.undecided', vars: {} };
 
 export function describeSlot(slot: MatchSlot | undefined, ctx: SlotLabelContext): SlotDescription {
   if (slot === undefined) {
@@ -105,6 +106,9 @@ export function describeSlot(slot: MatchSlot | undefined, ctx: SlotLabelContext)
     return team === undefined ? UNKNOWN : { text: team.name };
   }
   const source = slot.source;
+  if (source.kind === 'unknown') {
+    return UNDECIDED; // @TM-183
+  }
   if (source.kind === 'groupRank') {
     const group = describeGroup(source.group, ctx);
     const rankKey = RANK_WORDS[source.rank];
@@ -150,8 +154,8 @@ function describePreviousMatch(matchId: string, ctx: SlotLabelContext): SlotDesc
  * „Abschluss von Gruppe B“ bzw. „Abschluss von <Vorgängerspiel>“. Besetzte Seite → `undefined`.
  */
 export function describeAwaiting(slot: MatchSlot | undefined, ctx: SlotLabelContext): SlotDescription | undefined {
-  if (slot === undefined || slot.kind === 'team') {
-    return undefined;
+  if (slot === undefined || slot.kind === 'team' || slot.source.kind === 'unknown') {
+    return undefined; // @TM-183: worauf eine unbekannte Herkunft wartet, ist nicht bekannt
   }
   if (slot.source.kind === 'groupRank') {
     return { key: 'tournament:slot.awaitGroup', vars: { group: describeGroup(slot.source.group, ctx) } };
@@ -195,7 +199,7 @@ export function matchLabelText(label: string, locale?: 'de' | 'en'): string {
 /** Übersetzter Anzeigetext einer Spielseite. */
 export function slotLabel(slot: MatchSlot | undefined, ctx: SlotLabelContext): string {
   if (ctx.hidePendingOrigin === true && slot?.kind === 'pending' && slot.source.kind === 'groupRank') {
-    return translate({ key: 'tournament:slot.undecided', vars: {} }, ctx.locale);
+    return translate(UNDECIDED, ctx.locale);
   }
   return translate(describeSlot(slot, ctx), ctx.locale);
 }

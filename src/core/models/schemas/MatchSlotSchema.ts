@@ -34,9 +34,48 @@ const MatchResultSourceSchema = z.strictObject({
   role: z.enum(['winner', 'loser']),
 });
 
+/**
+ * Herkunftsart, die diese App-Fassung nicht kennt (@TM-183): `raw` ist die gespeicherte Form, unverändert. Nur im Gerät –
+ * zum Server geht immer `raw` (`sourceToStored`). Eine solche Seite ist „noch offen“ und wird nie besetzt, geleert oder
+ * neu zugeordnet.
+ */
+// Zur Laufzeit bleiben alle Schlüssel erhalten (looseObject); der Typ nennt nur `kind`, niemand liest die übrigen.
+const RawSourceSchema: z.ZodType<{ kind: string }> = z.looseObject({ kind: z.string() });
+const UnknownSourceSchema = z.strictObject({ kind: z.literal('unknown'), raw: RawSourceSchema });
+
+const KNOWN_SOURCE_KINDS: readonly string[] = [GroupRankSourceSchema.shape.kind.value, MatchResultSourceSchema.shape.kind.value];
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/**
+ * Unbekannte Art einpacken; eine eingepackte Herkunft, deren Art inzwischen bekannt ist, auspacken. Nie doppelt
+ * eingepackt. Alles andere (kein Objekt, `kind` fehlt oder kein Text, kaputte bekannte Art) bleibt und wird abgelehnt.
+ */
+function wrapUnknownKind(input: unknown): unknown {
+  if (!isRecord(input) || typeof input.kind !== 'string' || KNOWN_SOURCE_KINDS.includes(input.kind)) {
+    return input;
+  }
+  if (input.kind !== 'unknown') {
+    return { kind: 'unknown', raw: input };
+  }
+  const { raw } = input;
+  return isRecord(raw) && typeof raw.kind === 'string' && (raw.kind === 'unknown' || KNOWN_SOURCE_KINDS.includes(raw.kind))
+    ? wrapUnknownKind(raw)
+    : input;
+}
+
 /** Herkunft einer offenen Spielseite. */
-export const SlotSourceSchema = z.discriminatedUnion('kind', [GroupRankSourceSchema, MatchResultSourceSchema]);
+export const SlotSourceSchema = z.preprocess(
+  wrapUnknownKind,
+  z.discriminatedUnion('kind', [GroupRankSourceSchema, MatchResultSourceSchema, UnknownSourceSchema]),
+);
 export type SlotSource = z.infer<typeof SlotSourceSchema>;
+
+/** Form für Server und Datei: eine unbekannte Art als `raw`, alles andere unverändert. */
+export function sourceToStored(source: SlotSource): unknown {
+  return source.kind === 'unknown' ? source.raw : source;
+}
 
 const TeamSlotSchema = z.strictObject({
   kind: z.literal('team'),

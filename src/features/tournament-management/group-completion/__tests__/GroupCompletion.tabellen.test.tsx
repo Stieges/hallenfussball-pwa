@@ -32,6 +32,7 @@ import { jgj, MemoryRepo } from '../../../../core/standings/__tests__/decisionTe
 import { DATA } from '../../../../core/standings/__tests__/fixtures';
 import { ET021_GRUPPE_A, ET021_GRUPPE_B, zweiGruppen } from '../../../../core/standings/__tests__/tb4Kit';
 import { teamSlot } from '../../../../core/models/matchSlot';
+import { zukunftsQuelle } from '../../../../test/unbekannteHerkunftFixtures';
 import { placeFollowUps } from '../../../../core/services/followUpPlacement';
 import { activeRanking } from '../../../../core/services/GroupCompletionService';
 import { groupRank, slots } from '../../../../test/matchSlotFixtures';
@@ -222,6 +223,17 @@ describe('Abschluss-Hinweis: Wirkung, Person und Zeit (@TM-046, @TM-113)', () =>
     const gefuellt = { ...beide, matches: placeAll(beide) };
     await zeige(gefuellt);
     expect(screen.getAllByTestId('group-phase-done').length).toBeGreaterThan(0);
+  });
+
+  it('@TM-183 eine Seite mit unbekannter Herkunft ist noch nicht besetzt → nicht „Alle Plätze der Finalrunde sind besetzt“', async () => {
+    const t = hallencup();
+    const beide = { ...t, matches: t.matches.map((m) => (m.group === 'B' ? { ...m, matchStatus: 'finished' as const, scoreA: m.scoreA ?? 1, scoreB: m.scoreB ?? 0 } : m)), groupCompletions: [completion('A', [HC.nord, HC.sued, HC.west, HC.ost]), completion('B', [HC.mitte, HC.berg, HC.ufer, HC.tal])] };
+    const gefuellt = placeAll(beide);
+    const ersteFinale = gefuellt.findIndex((m) => m.isFinal === true);
+    const matches = gefuellt.map((m, i) => (i === ersteFinale ? { ...m, slotB: { kind: 'pending' as const, source: zukunftsQuelle() } } : m));
+    await zeige({ ...beide, matches });
+    expect(screen.getByTestId('group-done-A')).toBeInTheDocument();
+    expect(screen.queryByTestId('group-phase-done')).toBeNull();
   });
 
   it('S2 Gegenbeispiel: alle Seiten von Hand besetzt, aber eine Gruppe ist offen → kein Satz „Die Gruppenphase ist abgeschlossen“', async () => {

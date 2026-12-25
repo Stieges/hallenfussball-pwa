@@ -66,6 +66,9 @@ export function sideView(match: Pick<Match, 'slotA' | 'slotB' | 'originA' | 'ori
   const team = 'text' in name ? { teamId: slot.teamId, teamName: name.text } : {};
   const place = origin ?? slot.resolvedFrom;
   const subLabel =
-    place !== undefined && originTrueForTeam(slot) && originVisible(place, ctx) ? { subLabel: placeText(place, ctx) } : {};
+    // @TM-183: eine unbekannte Herkunft steht nie als „noch offen“ unter einem Teamnamen
+    place !== undefined && place.kind !== 'unknown' && originTrueForTeam(slot) && originVisible(place, ctx)
+      ? { subLabel: placeText(place, ctx) }
+      : {};
   return { pending: false, ...team, ...originField, label, ...subLabel };
 }

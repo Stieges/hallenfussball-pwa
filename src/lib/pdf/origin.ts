@@ -62,6 +62,9 @@ export function sourceLabel(
   matches: readonly OriginMatch[],
   groupName?: (id: string) => string,
 ): string | undefined {
+  if (source.kind === 'unknown') {
+    return t.origin.undecided; // @TM-183
+  }
   if (source.kind === 'groupRank') {
     return t.origin.groupPlace(source.rank, groupName ? groupName(source.group) : t.groupLabel(source.group, `Gruppe ${source.group}`));
   }

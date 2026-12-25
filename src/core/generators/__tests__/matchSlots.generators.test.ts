@@ -168,6 +168,10 @@ describe('Finalrunde (playoffScheduler) – Herkunft strukturiert, Verweis auf e
           expect(matchIds.has(slot.source.matchId)).toBe(true);
           expect(slot.source.matchId).not.toBe(m.id);
         } else {
+          // @TM-183: der Typ kennt auch „unknown“ – ein Generator erzeugt das nie
+          if (slot.source.kind !== 'groupRank') {
+            throw new Error(`unerwartete Herkunft ${slot.source.kind}`);
+          }
           expect(groupIds.has(slot.source.group)).toBe(true);
         }
       }

@@ -42,8 +42,8 @@ export const needsPlayoffResolution = (tournament: Tournament): boolean =>
  * Das Vorgängerspiel wird über seine Spiel-ID gefunden (nie über eine Bezeichnung wie „semi1“).
  */
 const resolveSource = (source: SlotSource, tournament: Tournament): string | null => {
-  if (source.kind === 'groupRank') {
-    return null; // Gruppenplätze besetzt nur „Gruppe abschließen“ (GA4 A-13c)
+  if (source.kind !== 'matchResult') {
+    return null; // Gruppenplätze besetzt nur „Gruppe abschließen“ (GA4 A-13c); eine unbekannte Art nie (@TM-183)
   }
 
   const previous = tournament.matches.find((m) => m.id === source.matchId);
