@@ -136,9 +136,12 @@ export async function writeServerRevisions(
 /** A-08f3b-F F2: Zeitlimit eines Cloud-Abrufs (Hallen-WLAN, Auth-Sperre). Unter dem 5-s-Takt mal zwei, über üblichen Antwortzeiten. */
 export const CLOUD_READ_TIMEOUT_MS = 8000;
 
+/** Meldung der Zeitüberschreitung -- für Leser, die nur den Text behalten (`MatchEngine.status().lastError`). */
+export const CLOUD_READ_TIMEOUT_MESSAGE = `Cloud-Abruf nach ${CLOUD_READ_TIMEOUT_MS} ms abgebrochen`;
+
 class CloudReadTimeoutError extends Error {
     constructor() {
-        super(`Cloud-Abruf nach ${CLOUD_READ_TIMEOUT_MS} ms abgebrochen`);
+        super(CLOUD_READ_TIMEOUT_MESSAGE);
         this.name = 'CloudReadTimeoutError';
     }
 }

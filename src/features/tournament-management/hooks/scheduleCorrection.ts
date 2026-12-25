@@ -16,9 +16,24 @@ import { effectiveScoreFor, type MatchState, type TiebreakMode } from '../../../
 import { doubleForfeitStands } from '../../../core/match/resultEntryShootout';
 import type { MatchCommands } from '../../../core/match/client';
 import { countingShootout } from '../../../core/match/client/cacheColumns';
+import { binnenGrenze, NACHLESE_GRENZE_MS } from '../../../core/utils/serverGrenze';
 import { koFolgenVorschau, type KoStand } from '../../../core/view';
 import type { ValidMatchEntry } from '../../../hooks/engineMatchModel';
 import type { Match, Tournament } from '../../../types/tournament';
+
+export { NACHLESE_GRENZE_MS };
+
+/**
+ * @EK-033 / @EK-032: nach einer Rückfrage beim Server nachlesen, ohne die Korrektur daran zu hängen. Ohne Netz gar nicht, mit Netz
+ * höchstens `NACHLESE_GRENZE_MS`; danach gilt der lokal bekannte Stand (eine veraltete Korrektur weist der Server über `basedOn` ab).
+ * Eine spätere Antwort oder ein später Fehler bleibt ohne Folgen.
+ */
+export async function leseNach(nachlesen: () => Promise<void>): Promise<void> {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    return;
+  }
+  await binnenGrenze(nachlesen().catch(() => undefined));
+}
 
 /** Der angezeigte Stand beim Öffnen der Korrektur (Tore Team A : Tore Team B, ohne Strafstoßschießen) */
 export interface KnownScore {
@@ -116,24 +131,6 @@ export interface CorrectionInput {
   staleText: (entry: ValidMatchEntry, now: string) => Promise<string>;
   onStale?: (info: StaleInfo) => void;
   t: TFunction<'tournament'>;
-}
-
-/** @EK-033: so lange wartet eine Korrektur nach einer Rückfrage höchstens auf das Nachlesen beim Server. */
-export const NACHLESE_GRENZE_MS = 1500;
-
-/**
- * @EK-033 / @EK-032: nach einer Rückfrage beim Server nachlesen, ohne die Korrektur daran zu hängen. Ohne Netz gar nicht, mit Netz
- * höchstens `NACHLESE_GRENZE_MS`; danach gilt der lokal bekannte Stand (eine veraltete Korrektur weist der Server über `basedOn` ab).
- * Eine spätere Antwort oder ein später Fehler bleibt ohne Folgen.
- */
-export async function leseNach(nachlesen: () => Promise<void>): Promise<void> {
-  if (typeof navigator !== 'undefined' && !navigator.onLine) {
-    return;
-  }
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const grenze = new Promise<void>((resolve) => { timer = setTimeout(resolve, NACHLESE_GRENZE_MS); });
-  await Promise.race([nachlesen().catch(() => undefined), grenze]);
-  clearTimeout(timer);
 }
 
 const score = (a: number, b: number): string => `${a}:${b}`;

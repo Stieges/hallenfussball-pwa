@@ -1,6 +1,6 @@
 /**
  * useScheduleForfeit (B-12): „nicht angetreten“ und „Wertung zurücknehmen“ im Spielplan der Turnierleitung.
- * `ensureMatch` → `catchUp` → Status aus der Engine-Ansicht DANACH (wie die Schnelleingabe) → Rückfrage → Befehl.
+ * `ensureMatch` → `catchUp` (@FU-146: beim Werten höchstens `NACHLESE_GRENZE_MS`) → Status aus der Engine-Ansicht DANACH (wie die Schnelleingabe) → Rückfrage → Befehl.
  * - markieren (@SL-174, derselbe Dialog im Spielplan und im Cockpit): nur aus `scheduled` (@FU-119), nur Turnierleitung (@SL-118, @HE-042); Auswahl Team A / Team B / beide, Rückfrage
  *   mit der Wertung der Einstellung (`forfeitResultFor`, @W2A-025) → `MatchCommands.forfeit` (`RESULT_ENTRY` mit `forfeit`).
  *   „Team ist abgereist“ (@W2A-023): zusätzlich je noch nicht begonnenem Spiel des Teams ein solcher Eintrag; angepfiffene Spiele
@@ -14,6 +14,8 @@ import type { ForfeitAbsent, Tournament } from '../../../types/tournament';
 import { ERROR_CODES } from '../../../core/match';
 import { MatchCommands, MatchCommandRejectedError } from '../../../core/match/client';
 import { effectiveForfeitScore, forfeitResultFor } from '../../../core/models/forfeit';
+import { binnenGrenze } from '../../../core/utils/serverGrenze';
+import { CLOUD_READ_TIMEOUT_MESSAGE } from '../../../core/repositories/cloudAdoption';
 import { useMatchEngineContextOptional } from '../../match-engine/useMatchEngineContext';
 import { useActorRole } from '../../../hooks/useActorRole';
 import { buildValidMatches, type ValidMatchEntry } from '../../../hooks/engineMatchModel';
@@ -86,7 +88,7 @@ export function useScheduleForfeit({ tournament, showWarning, showSuccess }: Use
   ), [t, tCockpit]);
 
   /** Gemeinsamer Anfang: Spiel, Engine, Stand nach `catchUp`; sonst Hinweis und `null`. */
-  const prepare = useCallback(async (matchId: string) => {
+  const prepare = useCallback(async (matchId: string, lesen: 'begrenzt' | 'abwarten') => {
     const entry = buildValidMatches(tournament).find((candidate) => candidate.externalId === matchId);
     if (!entry) {
       showWarning(t('schedule.forfeit.teamsMissing'));
@@ -101,7 +103,15 @@ export function useScheduleForfeit({ tournament, showWarning, showSuccess }: Use
       return null;
     }
     await context.engine.ensureMatch(entry.matchId, entry.ctx, tournament.id);
-    await context.engine.catchUp(entry.matchId);
+    // Zurücknehmen wartet die Antwort ab: ein `REOPEN` trägt keinen Stand, den der Server prüfen könnte -- auch die Lese-Grenze
+    // je Anfrage (`supabaseFetchConfirmed`) lässt es nicht mit altem Stand weiterlaufen. Ohne Netz scheitert das Lesen sofort.
+    if (lesen === 'begrenzt') {
+      await binnenGrenze(context.engine.catchUp(entry.matchId));
+    } else {
+      do {
+        await context.engine.catchUp(entry.matchId);
+      } while (context.engine.status(entry.matchId).lastError === CLOUD_READ_TIMEOUT_MESSAGE);
+    }
     const state = context.engine.view(entry.matchId)?.result.state;
     if (!state) {
       showWarning(t('schedule.forfeit.unavailable'));
@@ -116,11 +126,21 @@ export function useScheduleForfeit({ tournament, showWarning, showSuccess }: Use
     let done = 0;
     let skipped = 0;
     let failed = 0;
-    for (const other of remainingMatchesOf(tournament, entry.matchId, teamId)) {
+    const others = remainingMatchesOf(tournament, entry.matchId, teamId);
+    // @FU-146: alle zugleich nachlesen -- nacheinander addierte sich die Grenze je Spiel
+    await Promise.all(others.map(async (other) => {
+      try {
+        const engine = context?.engine;
+        await engine?.ensureMatch(other.matchId, other.ctx, tournament.id);
+        await binnenGrenze(Promise.resolve(engine?.catchUp(other.matchId)));
+      } catch {
+        // der Fehler zählt unten beim selben Spiel (dort erneut `ensureMatch`)
+      }
+    }));
+    for (const other of others) {
       const side = other.ctx.teamAId === teamId ? 'A' : 'B';
       try {
         await context?.engine.ensureMatch(other.matchId, other.ctx, tournament.id);
-        await context?.engine.catchUp(other.matchId);
         const status = context?.engine.view(other.matchId)?.result.state.status;
         if (status === 'finished' || status === 'skipped') {
           continue; // gespielte bleiben unverändert (@W2A-023)
@@ -147,7 +167,7 @@ export function useScheduleForfeit({ tournament, showWarning, showSuccess }: Use
 
   const markForfeit = useCallback(async (matchId: string): Promise<boolean> => {
     try {
-      const ready = await prepare(matchId);
+      const ready = await prepare(matchId, 'begrenzt');
       if (!ready) {
         return false;
       }
@@ -194,7 +214,7 @@ export function useScheduleForfeit({ tournament, showWarning, showSuccess }: Use
 
   const revokeForfeit = useCallback(async (matchId: string): Promise<boolean> => {
     try {
-      const ready = await prepare(matchId);
+      const ready = await prepare(matchId, 'abwarten');
       if (!ready) {
         return false;
       }

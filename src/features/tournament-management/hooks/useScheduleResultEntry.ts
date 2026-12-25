@@ -1,6 +1,6 @@
 /**
  * useScheduleResultEntry (A-08f3e2): Schnelleingabe im Spielplan über Server-Einträge.
- * `ensureMatch` → `catchUp` → Status aus der Engine-Ansicht DANACH (N-4) → Weiche:
+ * `ensureMatch` → `catchUp` (@FU-146: höchstens `NACHLESE_GRENZE_MS`) → Status aus der Engine-Ansicht DANACH (N-4) → Weiche:
  * geplant → `enterResult`; beendet → Grund-Auswahl → `correct` (Grundpflicht); abgesetzt → Rückfrage →
  * `unskipAndEnterResult` (ein Stapel); laufend → Hinweis. A-25a (@FU-094): K.-o.-Unentschieden → Abfrage des
  * Strafstoßergebnisses, ohne Angabe nichts gespeichert; A-08f3e4 Teil K (@FU-097): im abgesetzten K.-o.-Spiel ebenso,
@@ -28,6 +28,7 @@ import { useMatchEngineContextOptional } from '../../match-engine/useMatchEngine
 import { useActorRole } from '../../../hooks/useActorRole';
 import { serverRulesFor } from '../../../hooks/engineServerRules';
 import { buildValidMatches, type ValidMatchEntry } from '../../../hooks/engineMatchModel';
+import { NACHLESE_GRENZE_MS } from '../../../core/utils/serverGrenze';
 import { rejectionMessageKey } from '../../../hooks/engineCommandWiringHelpers';
 import { routeForStatus } from './scoreChangeHelpers';
 import { useResultEntryAck } from './useResultEntryAck';
@@ -38,7 +39,7 @@ import type { ToastOptions } from '../../../components/ui/Toast';
 import { readForeignFieldHolder } from '../../../core/repositories/fieldControlStateRpc';
 import { getDeviceId } from '../../../core/device/deviceId';
 import { fieldHolderText } from '../../match-engine/fieldHolderText';
-import { endMatchFromSchedule, type EndPrompt } from './scheduleEndMatch';
+import { abgleichBeantwortet, endMatchFromSchedule, type EndPrompt } from './scheduleEndMatch';
 import { correctFromSchedule, leseNach, shootoutOf, type KnownScore, type ReasonPromptData, type ShootoutPromptData, type StaleInfo } from './scheduleCorrection';
 import { reopenAllowedOf, type ReopenAllowedInput } from '../../../components/schedule/actionMenu/reopenAllowed';
 
@@ -220,10 +221,24 @@ export function useScheduleResultEntry(options: UseScheduleResultEntryOptions): 
       await engine.ensureMatch(id, entry.ctx, tournament.id);
       // Stand, den die Turnierleitung kannte -- Grundlage der Korrektur (@FU-082: veraltet → STALE_BASE).
       const basedOn = engine.view(id)?.result.state.lastScoreEventId ?? null;
-      await engine.catchUp(id);
+      // @FU-146: ein hängendes Netz hält den Eintrag nicht auf -- dann gilt der lokal bekannte Stand, der Server prüft ihn beim Senden
+      const abgleich = engine.catchUp(id);
+      let nachgelesen = await abgleichBeantwortet(engine, id, abgleich, NACHLESE_GRENZE_MS);
+      const vorab = engine.view(id)?.result.state;
+      // @FU-152: „Beenden“ hat keinen Ausweg mit altem Stand -- denselben Abgleich weiter abwarten (je Anfrage 8 s)
+      if (!nachgelesen && vorab && routeForStatus(vorab.status) === 'end') {
+        nachgelesen = await abgleichBeantwortet(engine, id, abgleich);
+      }
       const state = engine.view(id)?.result.state;
       if (!state) {
         showWarning(t('schedule.resultEntry.unavailable'));
+        return false;
+      }
+      // @FU-146/@EK-004: die Kopie kennt das Spiel nur als „geplant“, das Turnier schon gespielt oder laufend, und der Server antwortet
+      // nicht -- ein Ersteintrag ginge an Grund-Abfrage und „Beenden“ vorbei. Ganz ohne Netz bleibt es beim Eintragen aus der Kopie.
+      const turnierKenntMehr = (entry.matchStatus ?? 'scheduled') !== 'scheduled' || entry.hasExistingResult || knownScore !== undefined;
+      if (!nachgelesen && state.status === 'scheduled' && turnierKenntMehr && (typeof navigator === 'undefined' || navigator.onLine)) {
+        showWarning(endWarning('offline'));
         return false;
       }
       const route = routeForStatus(state.status);
@@ -244,6 +259,11 @@ export function useScheduleResultEntry(options: UseScheduleResultEntryOptions): 
         return false;
       }
       if (route === 'end') {
+        // @FU-112/@FU-117: „Beenden“ braucht den Server -- antwortet er nicht, gar nicht erst fragen
+        if (!nachgelesen) {
+          showWarning(endWarning('offline'));
+          return false;
+        }
         const { homeTeam, awayTeam } = entry.meta;
         eventId = await endMatchFromSchedule({
           engine, commands, sender: context.sender, guest: context.accountId === 'guest',

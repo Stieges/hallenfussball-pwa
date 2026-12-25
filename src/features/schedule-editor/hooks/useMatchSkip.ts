@@ -4,7 +4,7 @@
  * kommt über die Engine-Überlagerung (`useEngineOverlayForTournament`), der Server führt Status und `skipped_*`.
  *
  * Ablauf: beide Teams fest? (sonst Hinweis, kein `ensureMatch`, @FU-092 -- der Server würfe `22023`) → Rolle Leitung?
- * (sonst „nur Turnierleitung“, @FU-071) → `ensureMatch` → `catchUp` → Befehl, geprüft gegen die Engine-Ansicht nach dem
+ * (sonst „nur Turnierleitung“, @FU-071) → `ensureMatch` → `catchUp` (@FU-146: höchstens `NACHLESE_GRENZE_MS`) → Befehl, geprüft gegen die Engine-Ansicht nach dem
  * Nachladen (N-4; beendet/laufend → `INVALID_TRANSITION`). Liefert den Hinweistext bei Ablehnung, sonst `null`.
  * Sichtbarer Einstieg „Spiel absetzen“: B-12/A-14b (Befund C-ABSETZEN-OHNE-EINSTIEG); hier nur „wieder einplanen“.
  * Szenarien: @FU-089, @FU-092, @FU-071 (`plattform/2026-09-24_fundament-gemeinsamer-stand.md`).
@@ -13,6 +13,7 @@ import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Tournament } from '../../../types/tournament';
 import { ERROR_CODES } from '../../../core/match';
+import { binnenGrenze } from '../../../core/utils/serverGrenze';
 import { MatchCommands, MatchCommandRejectedError } from '../../../core/match/client';
 import { useMatchEngineContextOptional } from '../../match-engine/useMatchEngineContext';
 import { useActorRole } from '../../../hooks/useActorRole';
@@ -49,7 +50,7 @@ export function useMatchSkip(tournament: Tournament): MatchSkip {
     }
     try {
       await context.engine.ensureMatch(entry.matchId, entry.ctx, tournament.id);
-      await context.engine.catchUp(entry.matchId);
+      await binnenGrenze(context.engine.catchUp(entry.matchId)); // @FU-146: hängendes Netz hält den Eintrag nicht auf
       await (unskip
         ? commands.unskip(entry.matchId, entry.ctx, actor)
         : commands.skip(entry.matchId, entry.ctx, actor, reason));
