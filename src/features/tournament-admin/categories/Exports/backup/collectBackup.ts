@@ -10,7 +10,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '../../../../../types/supabase';
 import type { Tournament } from '../../../../../types/tournament';
 import { engineOverlayFields, viewOfCopy, type MatchCopy } from '../../../../../core/match/client';
-import { withCloudReadTimeout } from '../../../../../core/repositories/cloudAdoption';
+import { CLOUD_READ_TIMEOUT_MS, withCloudReadTimeout } from '../../../../../core/repositories/cloudAdoption';
 import { isPureNetworkError } from '../../../../../core/repositories/networkError';
 import { readReviewRows, type ReviewRow } from '../../../../../core/repositories/matchReviewsRpc';
 import { readStoredFinalStandings } from '../../../../../core/repositories/storedFinalStandingsRead';
@@ -71,9 +71,39 @@ async function readFinalStandings(client: SupabaseClient<Database>, tournament: 
   }
   const stored = await readStoredFinalStandings(client, tournament.id);
   if (stored.status !== 'ok') {
-    throw new BackupError('incomplete', `Endstand nicht lesbar (${stored.status})`);
+    const unreachable = stored.status === 'failed' && stored.unreachable;
+    throw new BackupError(unreachable ? 'unreachable' : 'incomplete', `Endstand nicht lesbar (${stored.status})`);
   }
   return { snapshot: stored.snapshot, finishedAt: stored.finishedAt };
+}
+
+/**
+ * Bricht erst ab, wenn `CLOUD_READ_TIMEOUT_MS` lang KEIN Spiel fertig wurde: eine Grenze für alle zusammen ließe ein
+ * großes Turnier in langsamem, aber funktionierendem Hallen-WLAN nie durch (@TE-013).
+ */
+async function withProgressTimeout(run: (progress: () => void) => Promise<void>): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let done = false;
+  let abort: (error: Error) => void = () => undefined;
+  const idle = new Promise<never>((_, reject) => { abort = reject; });
+  const restart = () => {
+    clearTimeout(timer);
+    if (done) {
+      return;
+    }
+    timer = setTimeout(() => {
+      const error = new Error(`Nachladen ${CLOUD_READ_TIMEOUT_MS} ms ohne Fortschritt`);
+      error.name = 'TimeoutError';
+      abort(error);
+    }, CLOUD_READ_TIMEOUT_MS);
+  };
+  restart();
+  try {
+    await Promise.race([run(restart), idle]);
+  } finally {
+    done = true;
+    clearTimeout(timer);
+  }
 }
 
 async function collectFromServer(tournament: Tournament, deps: CollectDeps, client: SupabaseClient<Database>): Promise<BackupFile> {
@@ -87,7 +117,7 @@ async function collectFromServer(tournament: Tournament, deps: CollectDeps, clie
   for (const entry of validMatches) {
     await engine.ensureMatch(entry.matchId, entry.ctx, tournament.id);
   }
-  await withCloudReadTimeout(catchUpExportMatches(context, validMatches, serverIds));
+  await withProgressTimeout((progress) => catchUpExportMatches(context, validMatches, serverIds, progress));
   const divergent = validMatches.find((entry) => engine.status(entry.matchId).divergent);
   if (divergent) {
     throw new BackupError('incomplete', `Spiel ${divergent.matchId} weicht vom Server ab`);

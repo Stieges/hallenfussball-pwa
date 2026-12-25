@@ -16,6 +16,7 @@ const server = vi.hoisted(() => ({
   reviews: [] as Record<string, unknown>[],
   standings: null as null | { snapshot: unknown; finished_at: string },
   standingsError: false,
+  standingsNetz: null as null | { message: string; code: string },
   idsError: null as null | { message: string; code: string },
   idsHang: false,
   reviewsError: false,
@@ -43,7 +44,7 @@ vi.mock('../../../../../lib/supabase', () => {
     eq: () => standingsQuery,
     maybeSingle: () => {
       server.calls += 1;
-      return Promise.resolve(server.standingsError ? { data: null, error: { message: 'kaputt', code: 'XX000' } } : { data: server.standings, error: null });
+      return Promise.resolve(server.standingsNetz ? { data: null, error: server.standingsNetz } : server.standingsError ? { data: null, error: { message: 'kaputt', code: 'XX000' } } : { data: server.standings, error: null });
     },
   };
   return {
@@ -58,7 +59,7 @@ vi.mock('../../../../../lib/supabase', () => {
   };
 });
 
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import userEvent from '@testing-library/user-event';
 
@@ -201,7 +202,7 @@ const typesOf = (file: BackupFile, matchId: string) => entriesOf(file, matchId).
 
 beforeEach(async () => {
   vi.stubGlobal('indexedDB', new IDBFactory());
-  Object.assign(server, { events: new Map(), reviews: [], standings: null, standingsError: false, idsError: null, idsHang: false, reviewsError: false, calls: 0 });
+  Object.assign(server, { events: new Map(), reviews: [], standings: null, standingsError: false, standingsNetz: null, idsError: null, idsHang: false, reviewsError: false, calls: 0 });
   sitzung.role = 'owner';
   localStorage.clear();
   downloads = [];
@@ -504,7 +505,7 @@ describe('@TE-014 Einträge in der Klärung', () => {
     await commands.start(SPIEL_8, CTX_8, 'leitung', RULES);
     await settle();
     h.api.mockImplementation(async (_matchId, events) => ({
-      serverTime: 1, results: events.map((event) => ({ id: event.id, status: 'review' as const, code: 'CONTROL_LOST' })),
+      serverTime: 1, state: null, results: events.map((event) => ({ id: event.id, status: 'review' as const, code: 'CONTROL_LOST' })),
     }));
     await commands.goal(SPIEL_8, CTX_8, 'leitung', FC_NORD, false);
     await settle();
@@ -577,5 +578,75 @@ describe('Wiederherstellen aus 2.0 (Bestand @FU-091)', () => {
     const restored = onTournamentUpdate.mock.calls[0][0] as Record<string, unknown>;
     expect(restored.title).toBe('Hallencup Ost');
     expect(restored).not.toHaveProperty('matchEntries');
+  });
+});
+
+describe('@TE-013 Netzfehler mitten im Lauf, langsames WLAN', () => {
+  const NETZ = { message: 'TypeError: Failed to fetch', code: '' }; // so liefert ihn der Server-Client
+
+  async function angebot(): Promise<void> {
+    expect(await screen.findByTestId('backup-unreachable')).toHaveTextContent('Der Server ist nicht erreichbar.');
+    expect(screen.getByTestId('backup-from-device')).toBeInTheDocument();
+    expect(downloads).toHaveLength(0);
+  }
+
+  it('ein Spiel von mehreren scheitert am Netz → keine Datei, Meldung mit der Taste', async () => {
+    await spieleSpielen();
+    const liefern = h.fetchConfirmed.getMockImplementation()!;
+    // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- der Server-Client wirft ein schlichtes Objekt, keinen Error
+    h.fetchConfirmed.mockImplementation((matchId, watermark) => (matchId === SPIEL_8 ? Promise.reject(NETZ) : liefern(matchId, watermark)));
+    zeigen(cup(GESPIELT));
+    await sichern();
+    await angebot();
+  });
+
+  it('der Endstand scheitert am Netz → keine Datei, Meldung mit der Taste', async () => {
+    await spieleSpielen();
+    server.standingsNetz = NETZ;
+    zeigen(cup(GESPIELT, { lifecycleStatus: 'finished' }));
+    await sichern();
+    await angebot();
+  });
+
+  /** Jedes Spiel antwortet erst nach `ms(matchId)`; `null` = nie. */
+  function langsam(ms: (matchId: string) => number | null): void {
+    const liefern = h.fetchConfirmed.getMockImplementation()!;
+    h.fetchConfirmed.mockImplementation((matchId, watermark) => {
+      const warten = ms(matchId);
+      return new Promise((resolve, reject) => {
+        if (warten !== null) { setTimeout(() => { void liefern(matchId, watermark).then(resolve, reject); }, warten); }
+      });
+    });
+  }
+
+  /** Lässt die Zeit in kleinen Schritten laufen, bis der Lauf fertig ist. Keine feste Dauer: unter Last kommt das Nachladen später dran. */
+  async function tippenUndWarten(): Promise<void> {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    fireEvent.click(taste());
+    const fertigGelaufen = () => downloads.length > 0 || screen.queryByTestId('backup-unreachable') !== null;
+    for (let i = 0; i < 400 && !fertigGelaufen(); i += 1) {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(250);
+        await new Promise((resolve) => { setImmediate(resolve); });
+      });
+    }
+    vi.useRealTimers();
+  }
+
+  it('langsam, aber es geht voran (zusammen über 8 s) → die Datei entsteht', async () => {
+    await spieleSpielen();
+    langsam((matchId) => (matchId === SPIEL_8 ? 6000 : 12_000));
+    zeigen(cup(GESPIELT));
+    await tippenUndWarten();
+    await fertig();
+    expect(entriesOf(await datei(), SPIEL_9).length).toBeGreaterThan(0);
+  });
+
+  it('ein Spiel antwortet nie → nach der Grenze ohne Fortschritt keine Datei, Meldung mit der Taste', async () => {
+    await spieleSpielen();
+    langsam((matchId) => (matchId === SPIEL_8 ? null : 1000));
+    zeigen(cup(GESPIELT));
+    await tippenUndWarten();
+    await angebot();
   });
 });

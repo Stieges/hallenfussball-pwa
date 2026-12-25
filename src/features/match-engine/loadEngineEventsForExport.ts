@@ -34,12 +34,14 @@ export function isUuid(matchId: string): boolean {
 /**
  * Nachlade-Schritt des Laufs (auch für die Sicherung, `Exports/backup/collectBackup.ts`, @TE-005): markiert die Server-
  * Spiele, lädt nach und wirft, wenn eines der nachgeladenen Spiele einen Fehler meldet. Die Spiele müssen vorher per
- * `ensureMatch` geladen sein.
+ * `ensureMatch` geladen sein. Der geworfene Fehler trägt den ursprünglichen als `cause` (@TE-013). Mit `onProgress` wird
+ * jedes Spiel einzeln nachgeladen und jedes fertige gemeldet.
  */
 export async function catchUpExportMatches(
   { engine }: MatchEngineContextValue,
   validMatches: readonly ValidMatchEntry[],
   engineMatchIds: ReadonlySet<string>,
+  onProgress?: () => void,
 ): Promise<void> {
   // Genau die Spiele, die `catchUpLoaded` in DIESEM Lauf nachlaedt (`MatchEngine.qualifiesForCatchUp`):
   // vom Server gemeldet (`engineMatchIds`) ODER lokal schon Ereignisse (`view.log.length > 0` ist
@@ -50,11 +52,15 @@ export async function catchUpExportMatches(
     .map((entry) => entry.matchId)
     .filter((matchId) => engineMatchIds.has(matchId) || (engine.view(matchId)?.log.length ?? 0) > 0);
   engine.markEngineMatches(engineMatchIds);
-  await engine.catchUpLoaded();
+  if (onProgress) {
+    await Promise.all(caughtUpIds.map((matchId) => engine.catchUp(matchId).then(onProgress)));
+  } else {
+    await engine.catchUpLoaded();
+  }
   for (const matchId of caughtUpIds) {
     const { lastError } = engine.status(matchId);
     if (lastError !== null) {
-      throw new Error(`Nachladen der Spielereignisse fehlgeschlagen (Spiel ${matchId}): ${lastError}`);
+      throw new Error(`Nachladen der Spielereignisse fehlgeschlagen (Spiel ${matchId}): ${lastError}`, { cause: engine.lastErrorCause(matchId) });
     }
   }
 }

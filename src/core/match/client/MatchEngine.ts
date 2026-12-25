@@ -92,6 +92,7 @@ export class MatchEngine {
   private accountId: string | null = null;
   private readonly copies = new Map<string, MatchCopy>();
   private readonly inFlightCatchUp = new Map<string, Promise<void>>();
+  private readonly catchUpCauses = new Map<string, unknown>();
   /** I2: waehrend ein `catchUp` laeuft eingegangene weitere Anfragen -- hoechstens EIN Nachzuegler
    * je Spiel (nicht gestapelt), s. `catchUp`. */
   private readonly rerunRequested = new Set<string>();
@@ -223,11 +224,13 @@ export class MatchEngine {
         await this.deps.store.applyConfirmed(accountId, matchId, events, newWatermark);
       }
       await this.refreshCopy(matchId);
+      this.catchUpCauses.delete(matchId);
       this.setStatus(matchId, { lastError: null, divergent: this.statusFor(matchId).divergent });
       await this.checkNeedsFullReload(matchId);
       this.announce(matchId);
     } catch (error) {
       // Fehler wird als Status sichtbar gemacht, die Kopie bleibt unveraendert.
+      this.catchUpCauses.set(matchId, error);
       this.setStatus(matchId, {
         lastError: error instanceof Error ? error.message : String(error),
         divergent: this.statusFor(matchId).divergent,
@@ -280,6 +283,11 @@ export class MatchEngine {
 
   status(matchId: string): EngineMatchStatus {
     return this.statusFor(matchId);
+  }
+
+  /** Der Fehler selbst zu `status().lastError` (der Text allein verliert z. B. den Netzfehler, @TE-013). */
+  lastErrorCause(matchId: string): unknown {
+    return this.catchUpCauses.get(matchId);
   }
 
   subscribe(listener: () => void): () => void {
