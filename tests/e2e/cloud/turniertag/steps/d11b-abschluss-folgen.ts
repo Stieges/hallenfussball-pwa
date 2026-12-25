@@ -1,12 +1,13 @@
 /**
  * D11a, D11b, D13b: Folgen des Abschlusses und ehrliche Zeiten (Plan (b)). D11a steht vor D11 (Export `stepsVorAbschluss`).
  * Reihenfolge (Fixrunde 1, A3): D13b gehört an den Turniertag VOR den Abschluss (Export `stepsNachZeitplan`, im Spec vor D8);
- * nach dem Abschluss ist das Turnier gesperrt.
+ * nach dem Abschluss ist das Turnier gesperrt. D18 (Lastmessung, @FT-002) ist kein Bedienschritt und steht nicht mehr in der Kette:
+ * die Messung ist offen.
  */
 import { expect } from '@playwright/test';
 import { E2E_TURNIERTAG_SHARE_CODE } from '../../testData';
 import { restAsRole } from '../../restAsRole';
-import { ANCHOR_TIMEOUT_MS, expectPageAnchor, expectSollMarker, getRows, openTurniertagPath, TURNIERTAG_ID, vorbedingung } from './shared';
+import { ANCHOR_TIMEOUT_MS, expectPageAnchor, getRows, TURNIERTAG_ID, vorbedingung } from './shared';
 import type { StepContext, TurniertagStep } from './types';
 
 async function turnierZustand(): Promise<string | undefined> {
@@ -93,14 +94,6 @@ async function zeitenEhrlich({ anonPage }: StepContext): Promise<void> {
   }
 }
 
-/** D18: Lastmessung: ein Turniertag gegen den lokalen Stack, Verbrauch für beide Abrufwege (@FT-002, Paket 11b). */
-async function lastmessung({ asRole }: StepContext): Promise<void> {
-  const ownerPage = await asRole('owner');
-  await openTurniertagPath(ownerPage, '/admin/dashboard');
-  await expectPageAnchor(ownerPage.getByText('Dashboard', { exact: true }).first(), 'Admin-Kategorie Dashboard');
-  await expectSollMarker(ownerPage, 'load-test-report');
-}
-
 /** Vor dem Abschluss (D11). */
 export const stepsVorAbschluss: readonly TurniertagStep[] = [
   { id: 'D11a', title: 'Vor dem Abschluss: Helfer-Code erzeugen', scenarios: ['@HE-038'], owner: 'A-16/A-17', expectedFail: false, run: codeVorAbschluss },
@@ -113,9 +106,4 @@ export const steps: readonly TurniertagStep[] = [
 /** Nach D13 (Zeitplan verschieben). */
 export const stepsNachZeitplan: readonly TurniertagStep[] = [
   { id: 'D13b', title: 'Zeiten ehrlich: Zuschauer-Seite zeigt die neue Uhrzeit und klein „(war …)“', scenarios: ['@ZP-004'], owner: 'B-26/B-27 (Verschiebung erreicht die Cloud, behoben mit #471)', expectedFail: false, run: zeitenEhrlich },
-];
-
-/** Ende des Ablaufs (nach Sicherung und zweitem Turnier). */
-export const stepsEnde: readonly TurniertagStep[] = [
-  { id: 'D18', title: 'Lastmessung: ein Turniertag gegen den lokalen Stack', scenarios: ['@FT-002'], owner: '11b (FT-Messlauf)', expectedFail: true, run: lastmessung },
 ];
