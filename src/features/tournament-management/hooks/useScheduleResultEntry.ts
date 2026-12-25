@@ -39,14 +39,15 @@ import { readForeignFieldHolder } from '../../../core/repositories/fieldControlS
 import { getDeviceId } from '../../../core/device/deviceId';
 import { fieldHolderText } from '../../match-engine/fieldHolderText';
 import { endMatchFromSchedule, type EndPrompt } from './scheduleEndMatch';
-import { correctFromSchedule, type KnownScore, type ReasonPromptData, type StaleInfo } from './scheduleCorrection';
+import { correctFromSchedule, shootoutOf, type KnownScore, type ReasonPromptData, type ShootoutPromptData, type StaleInfo } from './scheduleCorrection';
+import { reopenAllowedOf, type ReopenAllowedInput } from '../../../components/schedule/actionMenu/reopenAllowed';
 
 export type ResultEntryPrompt =
   | ReasonPromptData
   | { kind: 'unskip'; matchNumber: number }
   /** @SL-195: der geplante Anstoß liegt (nach Serverzeit) noch in der Zukunft */
   | { kind: 'future'; matchNumber: number; time: string }
-  | { kind: 'shootout'; matchNumber: number; score: string; homeName: string; awayName: string }
+  | ShootoutPromptData
   | EndPrompt;
 
 export type { KnownScore, StaleInfo };
@@ -80,17 +81,19 @@ export interface UseScheduleResultEntryOptions {
    * „Spielleitung übernehmen“ (`useScheduleTakeover`); `true` = erledigt, sonst der Hinweis „Spiel läuft“.
    */
   offerTakeover?: (matchId: string, field: number | null) => Promise<boolean>;
+  /**
+   * @EK-066: ins Cockpit des Spiels führen, wo „Wieder öffnen“ der Leitung steht. Ohne Angabe bietet die Strafstoß-Abfrage der
+   * Korrektur das nicht an.
+   */
+  onWiederOeffnen?: (matchId: string) => void;
+  /** Laufende Spiele, wie der Bildschirm sie kennt (Regel D) */
+  liveMatches?: ReopenAllowedInput['liveMatches'];
 }
 
 const score = (a: number, b: number): string => `${a}:${b}`;
-/** Antwort der Strafstoß-Abfrage `'4:3'` → Stand je Team (Heim = Team A). */
-const shootoutOf = (answer: string, teamAId: string, teamBId: string): Record<string, number> => {
-  const [home, away] = answer.split(':').map(Number);
-  return { [teamAId]: home, [teamBId]: away };
-};
 
 export function useScheduleResultEntry(options: UseScheduleResultEntryOptions): ScheduleResultEntry {
-  const { tournament, showWarning, lockFinishedResults, offerTakeover } = options;
+  const { tournament, showWarning, lockFinishedResults, offerTakeover, onWiederOeffnen, liveMatches } = options;
   const { t } = useTranslation('tournament');
   const { t: tCockpit } = useTranslation('cockpit');
   const { t: tCommon } = useTranslation('common');
@@ -301,7 +304,19 @@ export function useScheduleResultEntry(options: UseScheduleResultEntryOptions): 
       } else {
         const corrected = await correctFromSchedule({
           tournament, entry, state, commands, actor, scores, entered: { home: scoreA, away: scoreB }, knockout, lockFinishedResults, knownScore, basedOn, onStale,
-          ask: (reasonPrompt) => ask(reasonPrompt), warn: showWarning, staleText, t,
+          ask, warn: showWarning, staleText, t,
+          refresh: async () => {
+            await engine.catchUp(id);
+            return engine.view(id)?.result.state;
+          },
+          regel: state.tiebreakMode ?? serverRulesFor(tournament, match).tiebreak ?? 'shootout',
+          wiederOeffnen: onWiederOeffnen === undefined ? undefined : {
+            erlaubt: () => reopenAllowedOf(matchId, {
+              matches: tournament.matches, liveMatches: liveMatches ?? new Map(), turnierSpiele: tournament.matches,
+              engine: { view: (other) => engine.view(other.toLowerCase()), serverNow: () => engine.serverNow() },
+            }),
+            oeffne: () => onWiederOeffnen(matchId),
+          },
         });
         if (corrected === null) {
           return false;
@@ -324,7 +339,7 @@ export function useScheduleResultEntry(options: UseScheduleResultEntryOptions): 
       }
       return false;
     }
-  }, [tournament, context, commands, actor, lockFinishedResults, showWarning, t, ask, trackAck, rejectionText, staleText, endWarning, updateAction, offerTakeover]);
+  }, [tournament, context, commands, actor, lockFinishedResults, showWarning, t, ask, trackAck, rejectionText, staleText, endWarning, updateAction, offerTakeover, onWiederOeffnen, liveMatches]);
 
   return { enterScore, prompt, answerPrompt, changeAuthor };
 }

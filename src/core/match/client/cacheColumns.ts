@@ -205,3 +205,9 @@ export function cacheColumns(state: MatchState, ctx: MatchContext): CacheColumns
     forfeit_absent: forfeitAbsent(state),
   };
 }
+
+/** Geltendes Strafstoßergebnis je Seite (Team A/B) – dieselbe Ableitung wie die gespeicherten Spalten; ohne geltendes Schießen `undefined`. */
+export function countingShootout(state: MatchState, ctx: MatchContext): { a: number; b: number } | undefined {
+  const { penalty_score_a: a, penalty_score_b: b } = cacheColumns(state, ctx);
+  return a === null || b === null ? undefined : { a, b };
+}

@@ -58,6 +58,8 @@ interface ManagementTabProps {
   initialMatchId?: string | null;
   /** Callback when initial match has been consumed */
   onInitialMatchConsumed?: () => void;
+  /** @EK-066: „Wieder öffnen“ aus der Korrektur führt ins Cockpit des Spiels */
+  onNavigateToCockpit?: (matchId: string) => void;
 }
 
 export const ManagementTab: React.FC<ManagementTabProps> = ({
@@ -65,7 +67,7 @@ export const ManagementTab: React.FC<ManagementTabProps> = ({
   schedule,
   onTournamentUpdate,
   initialMatchId,
-  onInitialMatchConsumed,
+  onInitialMatchConsumed, onNavigateToCockpit,
 }) => {
   const { t } = useTranslation('tournament');
   const { t: tCommon } = useTranslation('common');
@@ -104,7 +106,7 @@ export const ManagementTab: React.FC<ManagementTabProps> = ({
   });
   // „Korrigieren“ nach dem Abpfiff (@SL-159): nur die Turnierleitung bekommt den Weg, derselbe wie die Korrektur im Spielplan;
   // solange er offen ist, pausiert der Countdown des Endstands (@SL-163, @SL-164)
-  const korrektur = useCockpitKorrektur(tournament, liveMatches, istLeitung, { onBeginn: endstandPause.pausiere, onEnde: endstandPause.setzeFort });
+  const korrektur = useCockpitKorrektur(tournament, liveMatches, istLeitung, { onBeginn: endstandPause.pausiere, onEnde: endstandPause.setzeFort }, onNavigateToCockpit);
 
   // B-12 (@SL-174): „Nicht angetreten“ unter „Mehr“ öffnet denselben Dialog wie der Spielplan (nur Turnierleitung, vor dem Anpfiff)
   const { showWarning, showSuccess } = useToast();

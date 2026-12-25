@@ -6,7 +6,7 @@
 
 import { useCallback } from 'react';
 import { Tournament } from '../../../types/tournament';
-import { useScheduleResultEntry, type KnownScore, type ScheduleResultEntry, type StaleInfo } from './useScheduleResultEntry';
+import { useScheduleResultEntry, type KnownScore, type ScheduleResultEntry, type StaleInfo, type UseScheduleResultEntryOptions } from './useScheduleResultEntry';
 import type { ToastOptions } from '../../../components/ui/Toast';
 
 interface UseScheduleTabActionsProps {
@@ -15,6 +15,9 @@ interface UseScheduleTabActionsProps {
   lockFinishedResults: boolean;
   /** B-49 (@FU-081): fremd gesteuertes Feld bei laufendem Spiel – Hinweis bzw. „Spielleitung übernehmen“. */
   offerTakeover?: (matchId: string, field: number | null) => Promise<boolean>;
+  /** @EK-066: „Wieder öffnen“ aus der Korrektur führt ins Cockpit */
+  onWiederOeffnen?: (matchId: string) => void;
+  liveMatches?: UseScheduleResultEntryOptions['liveMatches'];
 }
 
 interface UseScheduleTabActionsResult {
@@ -28,9 +31,11 @@ export function useScheduleTabActions({
   showWarning,
   lockFinishedResults,
   offerTakeover,
+  onWiederOeffnen,
+  liveMatches,
 }: UseScheduleTabActionsProps): UseScheduleTabActionsResult {
   // A-08f3e2: die Schnelleingabe schreibt nur noch Server-Einträge (useScheduleResultEntry), nie den Spielstand selbst.
-  const resultEntry = useScheduleResultEntry({ tournament, showWarning, lockFinishedResults, offerTakeover });
+  const resultEntry = useScheduleResultEntry({ tournament, showWarning, lockFinishedResults, offerTakeover, onWiederOeffnen, liveMatches });
   const { enterScore } = resultEntry;
   const handleScoreChange = useCallback((matchId: string, scoreA: number, scoreB: number, knownScore?: KnownScore, onStale?: (info: StaleInfo) => void) => {
     return enterScore(matchId, scoreA, scoreB, knownScore, onStale);

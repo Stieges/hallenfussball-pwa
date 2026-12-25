@@ -26,10 +26,11 @@ export type CockpitKorrekturPause = KorrekturPause;
 
 export function useCockpitKorrektur(
   tournament: Tournament, liveMatches: ReadonlyMap<string, LiveMatch>, istLeitung: boolean, pause: CockpitKorrekturPause = {},
+  onWiederOeffnen?: (matchId: string) => void,
 ): CockpitKorrektur {
   const { showWarning } = useToast();
   // Das Sperrfeld des Spielplans („Ergebnisse beendeter Spiele sperren“) gilt für die Schnelleingabe dort; „Korrigieren“ ist die ausdrückliche Korrektur.
-  const resultEntry = useScheduleResultEntry({ tournament, showWarning, lockFinishedResults: false });
+  const resultEntry = useScheduleResultEntry({ tournament, showWarning, lockFinishedResults: false, liveMatches, onWiederOeffnen });
   const spielOf = useCallback((matchId: string): KorrekturSpiel | null => {
     const match = liveMatches.get(matchId);
     if (!match) { return null; }

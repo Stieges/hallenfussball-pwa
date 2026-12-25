@@ -62,7 +62,7 @@ export function useKorrekturEinstieg(options: {
           let abgelehnt = false;
           void enterScore(offen.matchId, home, away, { a: spiel.scoreHome, b: spiel.scoreAway }, ({ message, now, eingabe }) => {
             abgelehnt = true;
-            setOffen({ matchId: offen.matchId, spiel: { ...spiel, scoreHome: now.a, scoreAway: now.b }, hinweis: message, sendet: false, ...(eingabe === undefined ? {} : { eingabe }) });
+            setOffen({ matchId: offen.matchId, spiel: { ...spiel, scoreHome: now.a, scoreAway: now.b }, hinweis: message ?? null, sendet: false, ...(eingabe === undefined ? {} : { eingabe }) });
           }).finally(() => {
             if (!abgelehnt) {
               setOffen(null);

@@ -95,7 +95,7 @@ describe('B4 Korrektur eines beendeten K.-o.-Spiels', () => {
 
   // Befund C-KORREKTUR-KO-REMIS-OHNE-ENTSCHEIDUNG (Entscheidung Daniel 30.11.: die Korrektur verlangt dieselbe Entscheidung wie der Eintrag) und Szenario @EK-018 selbst:
   // Der Weg „beendet → Korrektur“ kennt nur die Grundabfrage (`reason`), nie die Abfrage des Strafstoßergebnisses.
-  it.fails('@EK-018 [App] Befund C-KORREKTUR-KO-REMIS-OHNE-ENTSCHEIDUNG: Halbfinale 1 ist 2:1 beendet, Turnierregel Strafstoßschießen: Olli ändert auf 2:2 → der Dialog verlangt vor dem Speichern das Ergebnis des Strafstoßschießens', async () => {
+  it('@EK-018 [App] Befund C-KORREKTUR-KO-REMIS-OHNE-ENTSCHEIDUNG: Halbfinale 1 ist 2:1 beendet, Turnierregel Strafstoßschießen: Olli ändert auf 2:2 → der Dialog verlangt vor dem Speichern das Ergebnis des Strafstoßschießens', async () => {
     const tournament = cup();
     const { hook, enter, answer } = await mitZweiEinsBeendet(h, tournament);
     const done = enter(HF1, 2, 2);
@@ -105,8 +105,9 @@ describe('B4 Korrektur eines beendeten K.-o.-Spiels', () => {
     await done;
   });
 
-  it.fails('@EK-018 [App] Befund C-KORREKTUR-KO-REMIS-OHNE-ENTSCHEIDUNG: derselbe Dialog bietet stattdessen an, Halbfinale 1 wieder zu öffnen (Taste „Wieder öffnen“ neben der Strafstoß-Abfrage)', () => {
-    renderUi(<ScheduleResultEntryPrompt prompt={{ kind: 'shootout', matchNumber: 11, score: '2:2', homeName: 'FC Nord', awayName: 'SG Mitte' }} answerPrompt={vi.fn()} />);
+  // Eingabeform ergänzt (`korrektur`): im Direkteintrag darf die Taste nicht erscheinen, sie gehört nur zur Abfrage der Korrektur; die Aussage bleibt.
+  it('@EK-018 [App] Befund C-KORREKTUR-KO-REMIS-OHNE-ENTSCHEIDUNG: derselbe Dialog bietet stattdessen an, Halbfinale 1 wieder zu öffnen (Taste „Wieder öffnen“ neben der Strafstoß-Abfrage)', () => {
+    renderUi(<ScheduleResultEntryPrompt prompt={{ kind: 'shootout', matchNumber: 11, score: '2:2', homeName: 'FC Nord', awayName: 'SG Mitte', korrektur: { regel: 'shootout', wiederOeffnenErlaubt: true } }} answerPrompt={vi.fn()} />);
     expect(screen.getByRole('button', { name: /wieder öffnen/i })).toBeInTheDocument();
   });
 
@@ -121,33 +122,6 @@ describe('B4 Korrektur eines beendeten K.-o.-Spiels', () => {
     await done;
   });
 
-  // T3a (Zwischenschutz, strenger als @EK-018, kein Widerspruch): bis das Strafstoßergebnis in der Korrektur kommt, geht ein
-  // K.-o.-Remis nicht durch -- nichts gesendet, Hinweis statt Dialog. Der rote @EK-018-Test oben bleibt rot, bis der Dialog das Strafstoßergebnis fragt.
-  it('@EK-018 [App] Zwischenschutz: Halbfinale 1 2:1 → 2:2 wird im Gerät abgewiesen, nichts gesendet, Hinweis nennt den Sieger-Zwang', async () => {
-    const tournament = cup();
-    const { hook, enter, showWarning } = await mitZweiEinsBeendet(h, tournament);
-    const done = enter(HF1, 2, 2);
-    await act(async () => { await settle(); });
-    expect(await done).toBe(false);
-    expect(hook.result.current.prompt).toBeNull();
-    expect(sentTypes(h)).toEqual([]);
-    expect(String(showWarning.mock.calls.at(-1)?.[0])).toMatch(/K\.-o\.-Spiel braucht einen Sieger/);
-  });
-
-  it('@EK-018 [App] Zwischenschutz im Dialog (Cockpit, „Ergebnis korrigieren“): der Hinweis kommt über onStale, der Dialog bleibt offen (Stand unverändert 2:1), kein Toast, nichts gesendet', async () => {
-    const tournament = cup();
-    const { hook, answer, showWarning } = await mitZweiEinsBeendet(h, tournament);
-    const onStale = vi.fn();
-    let done: Promise<boolean> = Promise.resolve(true);
-    act(() => { done = hook.result.current.enterScore(HF1, 2, 2, { a: 2, b: 1 }, onStale); });
-    await act(async () => { await settle(); });
-    expect(await done).toBe(false);
-    await answer(null);
-    expect(onStale).toHaveBeenCalledWith({ message: expect.stringMatching(/K\.-o\.-Spiel braucht einen Sieger/), now: { a: 2, b: 1 }, eingabe: { a: 2, b: 2 } });
-    expect(showWarning).not.toHaveBeenCalled();
-    expect(sentTypes(h)).toEqual([]);
-  });
-
   // @EK-015 / @TM-070: nicht angepfiffene Folgespiele nennt der Dialog nicht (die Marke „neu besetzt“ folgt nach dem Speichern)
   it('@EK-015 @TM-070 [App] Der Sieger kippt (2:1 → 2:3), Finale und Spiel um Platz 3 sind nicht angepfiffen: der Dialog nennt keine Folgen', async () => {
     const tournament = cup('scheduled');
@@ -158,22 +132,6 @@ describe('B4 Korrektur eines beendeten K.-o.-Spiels', () => {
     expect(hook.result.current.prompt).not.toHaveProperty('folgen');
     await answer('input_error');
     await done;
-    expect(sentTypes(h)).toEqual([['CORRECTION']]);
-  });
-
-  it('@EK-018 [App] Zwischenschutz: die Sperre gilt nur im K.-o. -- ein Gruppenspiel 2:1 → 2:2 fragt weiter den Grund und wird korrigiert', async () => {
-    const view = setup(h, gruppeAAbgeschlossen('scheduled'));
-    const eintrag = view.enter(SPIEL_7, 2, 1);
-    await act(async () => { await settle(); });
-    if (view.hook.result.current.prompt?.kind === 'future') { await view.answer('yes'); }
-    await eintrag;
-    h.api.mockClear();
-    const korrektur = view.enter(SPIEL_7, 2, 2);
-    await act(async () => { await settle(); });
-    expect(view.hook.result.current.prompt?.kind).toBe('reason');
-    await view.answer('input_error');
-    await korrektur;
-    await settle();
     expect(sentTypes(h)).toEqual([['CORRECTION']]);
   });
 
