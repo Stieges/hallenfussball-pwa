@@ -4,6 +4,8 @@
  * per zod geprüft. Nur die Turnierleitung bekommt Zeilen (@TM-113, @W2A-071, @W2A-072), Name nie die E-Mail.
  *
  * Fehlerpolitik: Der Verlauf ist Zusatzwissen (wer, wann) und darf das Laden des Turniers nie verhindern.
+ * Eine Zeile mit einer Art, die diese Fassung nicht kennt (@TM-226), wird übersprungen und je Art einmal je Sitzung gemeldet;
+ * eine kaputte Zeile einer bekannten Art verwirft die Antwort weiter.
  * Netz, Zeitlimit, fehlendes Recht (`42501`, z. B. ohne Anmeldung) → `undefined`, keine Meldung; Unerwartetes (etwa die
  * Funktion fehlt vor dem Einspielen, `PGRST202`/`42883`) → `undefined` + eine Meldung je Sitzung.
  */
@@ -13,6 +15,7 @@ import type { Database } from '../../types/supabase';
 import type { BracketLogEntry, BracketLogKind } from '../../types/tournament';
 import { captureFeatureError } from '../../lib/sentry';
 import { isCloudReadTimeout, withCloudReadTimeout } from './cloudAdoption';
+import { markReportedOnce } from './reportOnce';
 
 const KINDS = [
   'complete_group', 'reopen_group', 'standing_decision', 'standing_withdraw', 'auto_advance', 'auto_reassign', 'release',
@@ -32,6 +35,26 @@ const RowSchema = z.object({
 });
 
 export type BracketLogRow = z.infer<typeof RowSchema>;
+
+/** Zeile mit einer Art, die diese Fassung nicht kennt. */
+const UnknownKindRowSchema = z.object({ kind: z.string() }).refine((row) => !(KINDS as readonly string[]).includes(row.kind));
+
+/** Trennt Zeilen unbekannter Art ab und meldet jede Art einmal je Sitzung (@TM-226). */
+function skipUnknownKinds(data: unknown, tournamentId: string): unknown {
+  if (!Array.isArray(data)) {
+    return data;
+  }
+  return data.filter((row) => {
+    const unknown = UnknownKindRowSchema.safeParse(row);
+    if (!unknown.success) {
+      return true;
+    }
+    if (markReportedOnce('bracketLogKind', unknown.data.kind)) {
+      captureFeatureError(new Error(`Verlaufseintrag mit unbekannter Art „${unknown.data.kind}“ übersprungen`), 'sync', 'readBracketLog', { tournamentId });
+    }
+    return false;
+  });
+}
 
 /** Zeile von `bracket_log_read` → Eintrag am Turnier (`null` heißt fehlend). */
 export function mapBracketLogRow(row: BracketLogRow): BracketLogEntry {
@@ -92,7 +115,7 @@ export async function readBracketLog(client: SupabaseClient<Database> | null, to
     }
     return undefined;
   }
-  const parsed = z.array(RowSchema).safeParse(response.data);
+  const parsed = z.array(RowSchema).safeParse(skipUnknownKinds(response.data, tournamentId));
   if (!parsed.success) {
     reportOnce(new Error('bracket_log_read: unerwartete Antwort'), tournamentId);
     return undefined;

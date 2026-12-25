@@ -17,6 +17,8 @@ const SZENEN = [
   { id: 'zwei-eintraege', sichtbar: 'offene-punkte-ansicht', text: /Einträge klären/ },
   { id: 'zwei-eintraege-aufgeklappt', sichtbar: 'offene-punkte-ansicht', text: /Einträge klären/ },
   { id: 'kopf-zwei-eintraege', sichtbar: 'offene-punkte-knopf', text: /Offene Punkte\s*4/ },
+  { id: 'unbekannt', sichtbar: 'offene-punkte-ansicht', text: /den diese App-Version nicht kennt/ },
+  { id: 'unbekannt-gemischt', sichtbar: 'offene-punkte-ansicht', text: /den diese App-Version nicht kennt/ },
   { id: 'leer-cockpit', sichtbar: 'cockpit-slim-header', text: /Hallencup Nord/ },
   { id: 'leer-kopf', sichtbar: 'offene-punkte-knopf', text: /Offene Punkte/ },
   { id: 'leer-offen', sichtbar: 'offene-punkte-ansicht', text: /Nichts offen/ },

@@ -17,6 +17,8 @@ export const REVIEW_POLL_MS = 15_000;
 export interface MatchReviewsState {
   enabled: boolean;
   reviews: MatchReview[];
+  /** Offene Einträge, die diese Fassung nicht anzeigen kann, aber mitzählen (@TM-183). */
+  unbekanntOffen?: number;
   refresh: () => Promise<void>;
 }
 
@@ -31,6 +33,7 @@ export function useMatchReviewsFor(tournamentId: string, lead: boolean): MatchRe
   const enabled = lead && cloud;
   const { isOnline } = useOnlineStatus();
   const [reviews, setReviews] = useState<MatchReview[]>([]);
+  const [unbekanntOffen, setUnbekanntOffen] = useState(0);
   const alive = useRef(true);
 
   const refresh = useCallback(async () => {
@@ -40,6 +43,7 @@ export function useMatchReviewsFor(tournamentId: string, lead: boolean): MatchRe
     const result = await readMatchReviews(supabase, tournamentId);
     if (alive.current && result.ok) {
       setReviews(result.reviews);
+      setUnbekanntOffen(result.unbekanntOffen ?? 0);
     }
   }, [enabled, isOnline, tournamentId]);
 
@@ -47,6 +51,7 @@ export function useMatchReviewsFor(tournamentId: string, lead: boolean): MatchRe
     alive.current = true;
     if (!enabled) {
       setReviews([]);
+      setUnbekanntOffen(0);
       return () => { alive.current = false; };
     }
     void refresh();
@@ -64,5 +69,5 @@ export function useMatchReviewsFor(tournamentId: string, lead: boolean): MatchRe
     };
   }, [enabled, isOnline, refresh]);
 
-  return { enabled, reviews, refresh };
+  return { enabled, reviews, unbekanntOffen, refresh };
 }

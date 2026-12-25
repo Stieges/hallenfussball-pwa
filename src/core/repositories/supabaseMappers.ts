@@ -29,10 +29,10 @@ import { completeMatchCockpitSettings } from '../../types/tournament';
 import type { MatchUpdate as DomainMatchUpdate } from '../models/types';
 import { RepositoryError } from '../errors';
 import { parseStoredLifecycle } from '../services/lifecycle';
-import { SlotSourceSchema, TeamIdSchema, type MatchSlot, type SlotSource } from '../models/schemas/MatchSlotSchema';
+import { SlotSourceSchema, TeamIdSchema, sourceToStored, type MatchSlot, type SlotSource } from '../models/schemas/MatchSlotSchema';
 import { isAutoResolvedSlot, pendingSlot, slotSource, slotTeamId, teamSlot } from '../models/matchSlot';
 import { ensureMatchNumbers, sortByMatchNumber } from '../models/matchNumbers';
-import { originFromRow, originToColumns, type MatchOriginColumns } from './matchOriginColumns';
+import { originFromRow, originToColumns, type MatchOriginColumns, reportUnknownSource } from './matchOriginColumns';
 import { kitDecisionFromRow, kitFromRow } from './matchKitRow';
 import { bibColorFromConfig, bibColorToConfig } from './tournamentBibColor';
 import { spectatorDisplayFromConfig, spectatorDisplayToConfig } from './tournamentSpectatorDisplay';
@@ -149,6 +149,7 @@ function slotFromRow(matchId: string, side: Side, teamId: string | null, source:
       throw new RepositoryError('mapMatch', `Spiel ${matchId}, Seite ${side}: Herkunft ungültig (${JSON.stringify(source)})`);
     }
     origin = parsed.data;
+    reportUnknownSource('mapMatchSlot', matchId, side, origin);
   }
   if (teamId !== null) {
     if (!TeamIdSchema.safeParse(teamId).success) {
@@ -273,7 +274,9 @@ function requireSlot(match: Pick<Match, 'id' | 'slotA' | 'slotB'>, side: Side): 
 
 /** Spalten einer Seite: Team-ID (offen → NULL) und Herkunft (direkt besetzt → NULL). */
 function slotColumns(slot: MatchSlot): { teamId: string | null; source: Json | null } {
-  return { teamId: slotTeamId(slot) ?? null, source: slotSource(slot) ?? null };
+  const source = slotSource(slot);
+  // @TM-183: eine unbekannte Art geht unverändert zurück, nie als „unknown“
+  return { teamId: slotTeamId(slot) ?? null, source: source === undefined ? null : (sourceToStored(source) as Json) };
 }
 
 /** C2 (@TM-027): lokal offene Seite (keine Team-ID) + in der Cloud besetzt → die Cloud-Seite bleibt. */

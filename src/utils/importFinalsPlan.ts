@@ -59,8 +59,10 @@ export function parseFileSource(
     const parsed = SlotSourceSchema.safeParse({ kind: 'matchResult', matchId: target, role: raw.role });
     return parsed.success ? parsed.data : invalid();
   }
-  const parsed = SlotSourceSchema.safeParse(raw.kind === 'groupRank' ? { kind: 'groupRank', group: raw.group, rank: raw.rank } : raw);
-  return parsed.success && parsed.data.kind === 'groupRank' ? parsed.data : invalid();
+  // In einer Datei bleibt jede andere Art ein Fehler – das nachsichtige Lesen (@TM-183) gilt nur für gespeicherte Turniere.
+  if (raw.kind !== 'groupRank') { return invalid(); }
+  const parsed = SlotSourceSchema.safeParse({ kind: 'groupRank', group: raw.group, rank: raw.rank });
+  return parsed.success ? parsed.data : invalid();
 }
 
 /**

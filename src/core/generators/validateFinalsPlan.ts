@@ -74,11 +74,15 @@ function phaseOf(match: FinalsPlanMatch): FinalsPlanPhase {
   return declared === 'roundOf16' || declared === 'quarterfinal' || declared === 'semifinal' ? declared : 'final';
 }
 
-function sourceOfSide(match: FinalsPlanMatch, side: Side): SlotSource | undefined {
-  return side === 'A' ? (match.originA ?? slotSource(match.slotA)) : (match.originB ?? slotSource(match.slotB));
+/** Nur die Arten, die diese Fassung prüfen kann: eine unbekannte Herkunft wird übersprungen (@TM-183). */
+type CheckableSource = Exclude<SlotSource, { kind: 'unknown' }>;
+
+function sourceOfSide(match: FinalsPlanMatch, side: Side): CheckableSource | undefined {
+  const source = side === 'A' ? (match.originA ?? slotSource(match.slotA)) : (match.originB ?? slotSource(match.slotB));
+  return source?.kind === 'unknown' ? undefined : source;
 }
 
-const sourceKey = (source: SlotSource): string =>
+const sourceKey = (source: CheckableSource): string =>
   source.kind === 'groupRank' ? `g:${source.group}:${source.rank}` : `m:${source.matchId}:${source.role}`;
 
 interface Named { phase: FinalsPlanPhase; name: string }
@@ -97,7 +101,7 @@ function nameMatches(matches: readonly FinalsPlanMatch[]): Map<string, Named> {
   }));
 }
 
-function describeSource(source: SlotSource, names: ReadonlyMap<string, Named>): string {
+function describeSource(source: CheckableSource, names: ReadonlyMap<string, Named>): string {
   if (source.kind === 'groupRank') {
     return `${RANK_WORD[source.rank] ?? `Platz ${source.rank}`} Gruppe ${source.group}`;
   }

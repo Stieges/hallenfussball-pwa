@@ -1,7 +1,8 @@
 /**
  * @RE-007 (Beispielzeile 3): Ein Spiel trägt in der Datenbank einen Wert, den dieser App-Stand nicht kennt. Die Zeile wird bei
  * JEDEM Cloud-Lesen wieder gelesen (Turnier, Zuschauer-Seite, Monitor) – gemeldet wird genau einmal je Spiel und Angabe und Sitzung.
- * Verhalten bleibt: das Spiel bleibt stehen, die Angabe fehlt (Rückgabewert unverändert).
+ * Verhalten bleibt: das Spiel bleibt stehen, die Angabe fehlt. Ausnahme seit @TM-183: eine Herkunft unbekannter Art
+ * bleibt erhalten (sie wird unverändert zurückgeschrieben); gemeldet wird sie weiterhin.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -39,8 +40,20 @@ describe('@RE-007 Datenfehler je Spielzeile werden einmal je Sitzung gemeldet', 
     expect(calls('mapMatchKitDecision')).toHaveLength(1);
   });
 
-  it('@RE-007 unbekannte Herkunft, hundertmal gelesen: genau 1 Bericht je Seite, die Herkunft fehlt weiter', () => {
+  it('@RE-007 unbekannte Herkunft, hundertmal gelesen: genau 1 Bericht je Seite, die Herkunft bleibt (@TM-183)', () => {
     const r = row(302, { origin_a: { kind: 'bogus' } });
+    read(r, 100);
+    expect(calls('mapMatchOrigin')).toHaveLength(1);
+    expect(mapMatchFromSupabase(r, '2026-01-15').originA).toEqual({ kind: 'unknown', raw: { kind: 'bogus' } });
+  });
+
+  it('@RE-007 @TM-183 unbekannte Art in slot_a_source, hundertmal gelesen: genau 1 Bericht je Spiel und Seite', () => {
+    read(row(308, { slot_a_source: { kind: 'bogus' } }), 100);
+    expect(calls('mapMatchSlot')).toHaveLength(1);
+  });
+
+  it('@RE-007 kaputte bekannte Herkunft des Platzes: 1 Bericht, die Herkunft fehlt weiter', () => {
+    const r = row(309, { origin_a: { kind: 'groupRank', rank: 1 } });
     read(r, 100);
     expect(calls('mapMatchOrigin')).toHaveLength(1);
     expect(mapMatchFromSupabase(r, '2026-01-15')).not.toHaveProperty('originA');

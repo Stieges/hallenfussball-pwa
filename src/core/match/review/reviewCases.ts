@@ -11,7 +11,7 @@
 import { REVIEW_COPY_TYPES } from '../handlers/reviewCopy';
 import { isOpenReview, type MatchReview } from './matchReviewTypes';
 
-export type ReviewReasonKey = 'afterTakeover' | 'beforeTakeover' | 'rightsRevoked' | 'afterEnd' | 'beforeReset';
+export type ReviewReasonKey = 'afterTakeover' | 'beforeTakeover' | 'rightsRevoked' | 'afterEnd' | 'beforeReset' | 'unknown';
 
 export interface ReviewUnit {
   /** Schlüssel des Häkchens: Event-ID des ersten Eintrags. */
@@ -54,6 +54,8 @@ export function reasonKeyOf(review: MatchReview): ReviewReasonKey {
       return 'afterEnd';
     case 'BEFORE_RESET':
       return 'beforeReset';
+    case 'UNKNOWN':
+      return 'unknown'; // @TM-183: allgemeiner Satz
     default:
       return review.detail.timing === 'before' ? 'beforeTakeover' : 'afterTakeover';
   }

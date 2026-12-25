@@ -7,7 +7,7 @@
  */
 import type { Json } from '../../types/supabase';
 import { matchOrigins, type MatchOrigins } from '../models/matchOrigin';
-import { SlotSourceSchema, type SlotSource } from '../models/schemas/MatchSlotSchema';
+import { SlotSourceSchema, sourceToStored, type SlotSource } from '../models/schemas/MatchSlotSchema';
 import { captureFeatureError } from '../../lib/sentry';
 import { markReportedOnce } from './reportOnce';
 
@@ -23,14 +23,26 @@ export interface MatchOriginColumns {
 /** Insert-Spalten: nur gesetzte Herkunft (Gruppenspiel → `{}`, die Spalte bleibt NULL). */
 export function originToColumns(match: MatchOrigins): MatchOriginColumns {
   return {
-    ...(match.originA !== undefined && { origin_a: match.originA }),
-    ...(match.originB !== undefined && { origin_b: match.originB }),
+    ...(match.originA !== undefined && { origin_a: sourceToStored(match.originA) as Json }),
+    ...(match.originB !== undefined && { origin_b: sourceToStored(match.originB) as Json }),
   };
+}
+
+/**
+ * @RE-007: eine Art, die diese Fassung nicht kennt, ist ein Wert, den der App-Stand nicht kennt – gemeldet einmal je
+ * Sitzung, Spiel und Angabe. Die Herkunft selbst bleibt erhalten (@TM-183).
+ */
+export function reportUnknownSource(feature: 'mapMatchOrigin' | 'mapMatchSlot', matchId: string, side: 'A' | 'B', source: SlotSource): void {
+  if (source.kind !== 'unknown' || !markReportedOnce(feature, `${matchId}:${side}`)) {
+    return;
+  }
+  captureFeatureError(new Error(`Spiel ${matchId}, Seite ${side}: Art der Herkunft unbekannt`), 'sync', feature, { matchId, side });
 }
 
 /**
  * Lesen aus der Cloud-Zeile. Fehlerpolitik (Brief A-36a Schritt 3): ungültige Form → Herkunft fehlt,
  * Meldung über `captureFeatureError` (Bereich sync); das Spiel bleibt stehen, kein Ablehnen des Turniers.
+ * Eine unbekannte Art ist nicht ungültig (@TM-183): sie bleibt und wird gemeldet.
  */
 export function originFromRow(row: { id: string } & MatchOriginColumns): MatchOrigins {
   return matchOrigins({ originA: parseOrigin(row.id, 'A', row.origin_a), originB: parseOrigin(row.id, 'B', row.origin_b) });
@@ -42,10 +54,11 @@ function parseOrigin(matchId: string, side: 'A' | 'B', raw: Json | null | undefi
   }
   const parsed = SlotSourceSchema.safeParse(raw);
   if (parsed.success) {
+    reportUnknownSource('mapMatchOrigin', matchId, side, parsed.data);
     return parsed.data;
   }
   // @RE-007: derselbe Datenfehler kehrt bei jedem Cloud-Lesen wieder – einmal je Sitzung, Spiel und Seite
-  if (!markReportedOnce('matchOrigin', `${matchId}:${side}`)) {
+  if (!markReportedOnce('mapMatchOrigin', `${matchId}:${side}`)) {
     return undefined;
   }
   captureFeatureError(new Error(`Spiel ${matchId}, Seite ${side}: Herkunft des Platzes ungültig`), 'sync', 'mapMatchOrigin', {

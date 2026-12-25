@@ -47,13 +47,13 @@ export function FinishTournamentSection({ tournament, onReload, placement = 'ove
   const { tournamentRepository } = useRepositories();
   // Ruling #394 H-1: nach dem Abschluss ist `manageLifecycle` gesperrt – dieser Bereich liest nur und bleibt offen
   const canManage = useCan('manageLifecycle', tournament.id, { openAfterClose: true });
-  const { reviews } = useMatchReviews(tournament.id);
+  const { reviews, unbekanntOffen = 0 } = useMatchReviews(tournament.id);
   const [open, setOpen] = useState(false);
   // nur bei geöffnetem Dialog lesen: der Kopf (ManagementChrome) fragt dieselben Hinweise schon, im Spielplan-Tab also nicht doppelt (N10)
   const folgen = useFolgenHinweise(tournament.id, { aktiv: open });
   const [now] = useState(() => new Date());
   const lifecycle = lifecycleOf(tournament);
-  const openReviews = openReviewCount(reviews);
+  const openReviews = openReviewCount(reviews) + unbekanntOffen; // @TM-183
   const loadRaw = useCallback(() => tournamentRepository.get(tournament.id, { fresh: true }), [tournamentRepository, tournament.id]);
   const reloadFresh = useCallback(async () => { await onReload(); }, [onReload]);
   const finish = useFinishTournament(tournament, { reload: reloadFresh, loadRaw });

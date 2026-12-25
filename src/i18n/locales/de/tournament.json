@@ -1844,6 +1844,8 @@
     "spielOhneFeld": "Spiel {{number}}",
     "unbekannt": "einem Gerät",
     "fall": {
+      "unknown_one": "1 Eintrag von {{author}} zum Klären",
+      "unknown_other": "{{count}} Einträge von {{author}} zum Klären",
       "afterTakeover_one": "1 Eintrag von {{author}} nach Übernahme",
       "afterTakeover_other": "{{count}} Einträge von {{author}} nach Übernahme",
       "beforeTakeover_one": "1 Eintrag von {{author}} vor Übernahme",

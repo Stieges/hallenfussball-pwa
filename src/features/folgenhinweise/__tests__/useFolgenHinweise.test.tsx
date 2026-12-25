@@ -45,6 +45,14 @@ describe('useFolgenHinweise: wer liest, wann (Review H5)', () => {
     expect(read).toHaveBeenCalledWith({}, 'folgen-cup');
   });
 
+  it('@TM-183 offene Zeilen unbekannter Art kommen als Zahl mit, die bekannten bleiben', async () => {
+    const { result } = lauf();
+    read.mockResolvedValue(Object.assign([offen], { unbekanntOffen: 2 }));
+    await act(async () => { await result.current.refresh(); });
+    await waitFor(() => expect(result.current.unbekanntOffen).toBe(2));
+    expect(result.current.offen).toEqual([offen]);
+  });
+
   it('alle 15 Sekunden bei sichtbarem Fenster wird neu gelesen', async () => {
     lauf();
     await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
