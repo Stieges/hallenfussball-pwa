@@ -35,7 +35,7 @@ async function rechtstexte({ browser }: StepContext): Promise<void> {
     const gast = await ohneAnmeldung.newPage();
     await gast.goto(`/#/live/${E2E_TURNIERTAG_SHARE_CODE}`);
     await expectPageAnchor(gast.getByRole('heading', { level: 1 }).first(), 'Zuschauer-Seite');
-    await expect(gast.getByText('Adler').first(), 'sofort der Spielplan').toBeVisible({ timeout: SOLL_TIMEOUT_MS });
+    await expect(gast.getByText('Adler').filter({ visible: true }).first(), 'sofort der Spielplan').toBeVisible({ timeout: SOLL_TIMEOUT_MS });
     await expect(gast.locator('[role="dialog"], [aria-modal="true"]'), 'kein Dialog über der Seite').toHaveCount(0);
     await linksOeffnen(gast, 'footer', 'Zuschauer-Seite');
 

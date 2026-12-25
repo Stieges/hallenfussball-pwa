@@ -4,7 +4,8 @@
  * werden gewählt (kleine Suche über Reihenfolge, Sieger und Ergebnis).
  *
  * Bedingung je Gruppe: kein Teampaar ist in Punkten, Tordifferenz und Toren gleich – dann gibt es nach keiner Reihenfolge-Regel einen
- * Gleichstand („Gleichstand – Entscheidung nötig“ entfällt). Bevorzugt (erste Stufe) zusätzlich: Platz 1, 2 und 3 haben verschiedene Punkte
+ * Gleichstand („Gleichstand – Entscheidung nötig“ entfällt) – auch nicht nach der späteren Korrektur aus D12, sonst lehnt D11 den
+ * Abschluss ab. Bevorzugt (erste Stufe) zusätzlich: Platz 1, 2 und 3 haben verschiedene Punkte
  * (Platz 1 und 2 stehen ohne jede Reihenfolge-Regel fest, `oben` ist gesetzt) und die spätere Korrektur aus D12 ändert daran nichts.
  * Dazu Tore mit Rückennummer für den Endstand (D10b, @ET-032): die Sieger der ersten drei gewählten Spiele schießen #7 (5 Tore), #10 (4 Tore)
  * und #7 (3 Tore) – drei verschiedene Teams, also zwei getrennte Einträge „#7“.
@@ -121,11 +122,11 @@ export function planeGruppenErgebnisse(fest: readonly FesterStand[], offen: read
   let ersatz: GeplantesErgebnis[] | null = null;
   for (const ergebnisse of kandidaten(offen)) {
     const heute = [...fest, ...ergebnisse];
-    if (!gruppen.every((g) => ohneGleichstand(heute, g))) {
+    const spaeter = korrektur ? heute.map((s) => (s.id === korrektur.id ? { ...s, goalsA: korrektur.goalsA, goalsB: korrektur.goalsB } : s)) : heute;
+    if (!gruppen.every((g) => ohneGleichstand(heute, g) && ohneGleichstand(spaeter, g))) {
       continue;
     }
     ersatz ??= ergebnisse;
-    const spaeter = korrektur ? heute.map((s) => (s.id === korrektur.id ? { ...s, goalsA: korrektur.goalsA, goalsB: korrektur.goalsB } : s)) : heute;
     const oben: Record<string, [string, string]> = {};
     for (const g of gruppen) {
       const jetzt = obenNachPunkten(heute, g);

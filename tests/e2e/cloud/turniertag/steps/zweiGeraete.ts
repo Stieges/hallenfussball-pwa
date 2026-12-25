@@ -42,8 +42,11 @@ export async function zweiGeraeteAufKopie(browser: Browser, zweck: string): Prom
   };
   try {
     await openCockpit(heiko.page, kopie.id, spiel.id);
+    // Erst wenn Heikos Gerät weiß, dass es steuert, tragen seine Einträge die Steuer-Epoche (Abfrage alle 5 s).
+    const steuert = heiko.page.waitForResponse(async (antwort) => antwort.url().includes('/rpc/field_control_state') && antwort.ok() && /"isMine"\s*:\s*true/.test(await antwort.text()), { timeout: 30_000 });
     await heiko.page.getByTestId('match-start-button').click();
     await expectEngineMatchRunningUi(heiko.page);
+    await steuert;
   } catch (error) {
     await ende();
     throw error;
