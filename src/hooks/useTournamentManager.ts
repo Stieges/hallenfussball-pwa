@@ -174,6 +174,10 @@ export function useTournamentManager(tournamentId: string) {
     useEffect(() => tournamentRepository instanceof OfflineRepository
         ? tournamentRepository.subscribeCloudCopyAdopted(tournamentId, () => { void loadFreshRef.current(); })
         : undefined, [tournamentRepository, tournamentId]);
+    // @TM-168: nach bestätigtem Voll-Speichern einmal frisch lesen (die Meldung des Servers kam ggf. zu früh); liest nur, speichert nie
+    useEffect(() => tournamentRepository instanceof OfflineRepository
+        ? tournamentRepository.subscribeSaveConfirmed(tournamentId, () => { pushCoalescer.trigger(); })
+        : undefined, [tournamentRepository, tournamentId, pushCoalescer]);
 
     // @FU-102: Ein Wiederverbinden des Turnier-Kanals (Netzwechsel, Rückkehr in den Vordergrund) liest genau einmal nach, denn ein
     // Ergebnis aus der Lücke kommt über den neuen Kanal nicht mehr als Push. Das ERSTE Verbinden nach dem Öffnen liest nicht nach.

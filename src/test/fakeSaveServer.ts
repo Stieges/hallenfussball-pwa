@@ -68,6 +68,7 @@ function newMatch(date: string, row: Row): Match {
 interface Query { table: string; op: 'select' | 'update' | 'upsert' | 'delete'; payload?: unknown; filters: Row }
 
 export function createFakeSaveClient(store: FakeSaveServerStore, initial: Tournament, options: { rpcMissing?: boolean } = {}) {
+  let applied: { fingerprint: unknown; version: number } | undefined;
   const ok = (data: unknown) => ({ data, error: null });
 
   function run({ table, op, payload, filters }: Query) {
@@ -116,6 +117,8 @@ export function createFakeSaveClient(store: FakeSaveServerStore, initial: Tourna
       store.write({ ...initial, version: 1, matches: fresh.map((row) => newMatch(initial.date, row)) });
       return ok({ status: 'ok', version: 1 });
     }
+    // wie der Server: dieselbe Kennung eines schon übernommenen Aufrufs ändert nichts (Antwort ging verloren)
+    if (applied?.fingerprint === args.p_fingerprint && applied?.version === current.version) { return ok({ status: 'already_applied', version: current.version }); }
     if (args.p_expected_version !== current.version) { return ok({ status: 'conflict', version: current.version }); }
     const schedule = new Map((args.p_matches_schedule as Row[]).map((row) => [row.id, row]));
     const version = (current.version ?? 0) + 1;
@@ -130,6 +133,7 @@ export function createFakeSaveClient(store: FakeSaveServerStore, initial: Tourna
         ...fresh.map((row) => newMatch(current.date, row)),
       ],
     });
+    applied = { fingerprint: args.p_fingerprint, version };
     return ok({ status: 'ok', version });
   }
 
