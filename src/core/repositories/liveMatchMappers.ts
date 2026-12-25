@@ -20,6 +20,7 @@ import type {
 import type { TeamLogo, TeamColors } from '../../types/tournament';
 import { reduceMatch, type EngineEvent } from '../match';
 import { rowToEngineEvent } from '../match/client/catchUp';
+import { toShootoutKicks } from '../match/client/viewAdapters';
 
 // ============================================================================
 // TYPE ALIASES
@@ -170,12 +171,7 @@ export function shootoutKicksFromRows(
       teamAId: ctx.teamAId.toLowerCase(),
       teamBId: ctx.teamBId.toLowerCase(),
     }).state;
-    return state.shootoutKicks.map((kick) => ({
-      id: kick.id,
-      teamId: kick.teamId,
-      scored: kick.scored,
-      ...(kick.shooterNumber !== undefined ? { shooterNumber: kick.shooterNumber } : {}),
-    }));
+    return toShootoutKicks(state);
   } catch {
     return [];
   }

@@ -178,4 +178,6 @@ export interface ShootoutKickEntry {
   teamId: string;
   scored: boolean;
   shooterNumber?: number;
+  /** @EK-053: das Schießen ist durch eine Korrektur abgelöst; der Schuss zählt nicht und steht als zurückgenommen. */
+  retracted?: true;
 }

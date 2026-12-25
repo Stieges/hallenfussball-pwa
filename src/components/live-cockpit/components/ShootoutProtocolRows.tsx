@@ -2,6 +2,7 @@
  * ShootoutProtocolRows (@SL-280): die Schüsse des Strafstoßschießens in der Ereignisliste (Sidebar und Handy-Blatt) – unter der Zeile
  * „Strafstoßschießen“, nach den Einträgen der Spielzeit, in Reihenfolge der Erfassung. Jeder Schuss nennt Ergebnis, Team und Nummer in
  * Worten („Treffer FC Nord, #7“); das Zeichen (Haken/Kreuz) steht nur dazu, Farbe allein trägt nichts. Reine Anzeige: kein Bearbeiten.
+ * Schüsse eines durch Korrektur abgelösten Schießens stehen als „zurückgenommen“ (@EK-053).
  */
 import type { CSSProperties, ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -10,6 +11,7 @@ import type { ShootoutKickEntry } from '../../../core/models/LiveMatch';
 import { useSportTerms } from '../../../hooks/useSportTerms';
 import { PenaltyMark } from './Tiebreaker/PenaltyMark';
 import { bindTrailingNumber } from './protocolText';
+import { retractedMarkStyle, retractedRowStyle } from './protocolEntries';
 
 export interface ShootoutProtocolRowsProps {
   kicks: readonly ShootoutKickEntry[];
@@ -49,9 +51,14 @@ export function ShootoutProtocolRows({ kicks, homeTeamId, homeTeamName, awayTeam
         const key = kick.scored ? (mitNummer ? 'trefferNr' : 'treffer') : (mitNummer ? 'fehlschussNr' : 'fehlschuss');
         const text = bindTrailingNumber(t(`strafstoss.eintrag.${key}`, { team, nummer: kick.shooterNumber }));
         return (
-          <div key={kick.id} style={zeileStil} data-testid="event-shootout-kick" data-scored={kick.scored}>
+          <div
+            key={kick.id} style={{ ...zeileStil, ...(kick.retracted ? { ...retractedRowStyle, textDecoration: 'none' } : {}) }} data-testid="event-shootout-kick" data-scored={kick.scored}
+            aria-label={kick.retracted ? t('sidebar.retractedAria', { description: text }) : undefined}
+          >
             <span aria-hidden="true" style={{ display: 'inline-flex' }}><PenaltyMark state={kick.scored ? 'scored' : 'missed'} label="" size={cssVars.iconSizes.md} /></span>
-            <span style={textStil}>{text}</span>
+            {/* durchgestrichen ist nur der Schuss: die Zeile ist eine Flex-Zeile, ihr Strich liefe auch durch das Wort „zurückgenommen“ */}
+            <span style={kick.retracted ? { ...textStil, textDecoration: retractedRowStyle.textDecoration } : textStil}>{text}</span>
+            {kick.retracted && <span style={{ ...retractedMarkStyle, fontSize: textStil.fontSize }} data-testid="event-retracted-mark">{t('sidebar.retractedMark')}</span>}
           </div>
         );
       })}

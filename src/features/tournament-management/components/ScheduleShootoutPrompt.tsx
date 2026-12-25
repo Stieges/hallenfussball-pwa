@@ -2,6 +2,10 @@
  * ScheduleShootoutPrompt (A-25a, @FU-094): Abfrage des Strafstoßergebnisses, wenn die Turnierleitung im Spielplan ein
  * Unentschieden für ein K.-o.-Spiel einträgt. Zwei Zahlen (Heim/Gast); „Ergebnis speichern“ bleibt gesperrt, solange
  * eine Angabe fehlt oder beide gleich sind – der Hinweis nennt den Grund. Abbruch speichert nichts.
+ * In der Korrektur (`prompt.korrektur`, @EK-018, @EK-065, @EK-066): Die Frage setzt nicht voraus, dass schon geschossen wurde –
+ * „Es fehlt ein Sieger“ mit dem Weg dorthin („Wieder öffnen“ bzw. nachholen); mit bisherigem Ergebnis ist es vorbelegt und wird
+ * nur bestätigt. Satz zur Verlängerung bzw. zum Golden Goal mit „Endstand ändern“, „Wieder öffnen“ nur wo erlaubt; „Weiter“ führt
+ * zum Grund.
  * Fläche `DialogSurface`, Fuß `DialogActions` (Haupttaste ≥ touchTargets.primary), Eingaben über `Input` (Schrift ≥ 16 px).
  */
 import { useState, type CSSProperties } from 'react';
@@ -11,6 +15,7 @@ import { DialogActions } from '../../../components/ui/molecules/DialogActions';
 import { DialogSurface } from '../../../components/ui/molecules/DialogSurface';
 import { cssVars, dialogWidths } from '../../../design-tokens';
 import type { ResultEntryPrompt } from '../hooks/useScheduleResultEntry';
+import { ANTWORT_WIEDER_OEFFNEN, ANTWORT_ZURUECK } from '../hooks/scheduleCorrection';
 
 export interface ScheduleShootoutPromptProps {
   prompt: Extract<ResultEntryPrompt, { kind: 'shootout' }>;
@@ -22,31 +27,53 @@ const titleStyle: CSSProperties = { margin: 0, fontSize: cssVars.fontSizes.lg, f
 const textStyle: CSSProperties = { margin: 0, fontSize: cssVars.fontSizes.lg, color: cssVars.colors.textPrimary };
 const rowStyle: CSSProperties = { display: 'flex', flexWrap: 'wrap', gap: cssVars.spacing.md };
 const fieldStyle: CSSProperties = { flex: '1 1 0', minWidth: 0 };
+const ruleStyle: CSSProperties = { margin: 0, color: cssVars.colors.textPrimary, fontSize: cssVars.fontSizes.md };
 const hintStyle: CSSProperties = { margin: 0, color: cssVars.colors.textSecondary, fontSize: cssVars.fontSizes.md };
 
 const asCount = (value: string): number | null => (/^\d+$/.test(value.trim()) ? Number(value.trim()) : null);
 
 export function ScheduleShootoutPrompt({ prompt, answerPrompt }: ScheduleShootoutPromptProps) {
   const { t } = useTranslation('tournament');
-  const [home, setHome] = useState('');
-  const [away, setAway] = useState('');
+  const { korrektur } = prompt;
+  // @EK-065: bei einer Korrektur steht das bisherige Ergebnis schon in den Feldern
+  const [home, setHome] = useState(korrektur?.vorbelegt === undefined ? '' : String(korrektur.vorbelegt.home));
+  const [away, setAway] = useState(korrektur?.vorbelegt === undefined ? '' : String(korrektur.vorbelegt.away));
   const homeCount = asCount(home);
   const awayCount = asCount(away);
-  const hint =
-    homeCount === null || awayCount === null
-      ? t('schedule.resultEntry.shootoutMissing')
-      : homeCount === awayCount
-        ? t('schedule.resultEntry.shootoutTie')
-        : null;
+  const fehlt = homeCount === null || awayCount === null;
+  const gleich = !fehlt && homeCount === awayCount;
+  // In der Korrektur sagt schon der Satz darüber, dass ein Ergebnis fehlt; unter den Feldern steht dann nur der Gleichstand-Fehler.
+  const hint = gleich ? t('schedule.resultEntry.shootoutTie') : fehlt && korrektur === undefined ? t('schedule.resultEntry.shootoutMissing') : null;
 
-  // Die Taste ist gesperrt, solange `hint` gesetzt ist -- dann sind beide Zahlen gültig und verschieden.
+  // Gesperrt, bis beide Zahlen gültig und verschieden sind.
+  const stand = { number: prompt.matchNumber, score: prompt.score };
+  const bekannt = korrektur?.vorbelegt !== undefined;
+  const titel = korrektur !== undefined && !bekannt ? t('schedule.resultEntry.shootoutTitleMissing') : t('schedule.resultEntry.shootoutTitle');
+  const frage = korrektur === undefined
+    ? t('schedule.resultEntry.shootoutQuestion', stand)
+    : t(bekannt ? 'schedule.resultEntry.shootoutStillValid' : 'schedule.resultEntry.shootoutStands', stand);
   const save = () => answerPrompt(`${homeCount}:${awayCount}`);
+
+  const zusatz = [
+    ...(korrektur?.wiederOeffnenErlaubt ? [{ label: t('schedule.resultEntry.shootoutReopen'), onClick: () => answerPrompt(ANTWORT_WIEDER_OEFFNEN), 'data-testid': 'result-entry-shootout-reopen' }] : []),
+    ...(korrektur?.zurueckMoeglich ? [{ label: t('schedule.resultEntry.shootoutBack'), onClick: () => answerPrompt(ANTWORT_ZURUECK), 'data-testid': 'result-entry-shootout-back' }] : []),
+  ];
 
   return (
     <DialogSurface isOpen onClose={() => answerPrompt(null)} maxWidth={dialogWidths.md} accent={cssVars.colors.warning} labelledBy="result-entry-shootout-title">
       <div style={bodyStyle} data-testid="result-entry-shootout-dialog">
-        <h2 id="result-entry-shootout-title" style={titleStyle}>{t('schedule.resultEntry.shootoutTitle')}</h2>
-        <p style={textStyle}>{t('schedule.resultEntry.shootoutQuestion', { number: prompt.matchNumber, score: prompt.score })}</p>
+        <h2 id="result-entry-shootout-title" style={titleStyle}>{titel}</h2>
+        <p style={textStyle}>{frage}</p>
+        {korrektur !== undefined && !bekannt && (
+          <p style={ruleStyle} data-testid="result-entry-shootout-not-shot">
+            {t(korrektur.wiederOeffnenErlaubt ? 'schedule.resultEntry.shootoutNotShotReopen' : 'schedule.resultEntry.shootoutNotShotCatchUp')}
+          </p>
+        )}
+        {korrektur !== undefined && korrektur.regel !== 'shootout' && (
+          <p style={ruleStyle} data-testid="result-entry-shootout-rule">
+            {t(korrektur.regel === 'goldenGoal' ? 'schedule.resultEntry.shootoutRuleGoldenGoal' : 'schedule.resultEntry.shootoutRuleOvertime')}
+          </p>
+        )}
         <div style={rowStyle}>
           <div style={fieldStyle}>
             <Input label={prompt.homeName} type="number" min={0} step={1} value={home} onChange={setHome} data-testid="result-entry-shootout-home" />
@@ -57,8 +84,9 @@ export function ScheduleShootoutPrompt({ prompt, answerPrompt }: ScheduleShootou
         </div>
         {hint !== null && <p role="status" data-testid="result-entry-shootout-hint" style={hintStyle}>{hint}</p>}
         <DialogActions
-          secondary={[{ label: t('schedule.resultEntry.cancel'), onClick: () => answerPrompt(null), 'data-testid': 'result-entry-shootout-cancel' }]}
-          primary={{ label: t('schedule.resultEntry.shootoutSave'), onClick: save, disabled: hint !== null, 'data-testid': 'result-entry-shootout-save' }}
+          primaryOwnRow={zusatz.length > 0}
+          secondary={[{ label: t('schedule.resultEntry.cancel'), onClick: () => answerPrompt(null), 'data-testid': 'result-entry-shootout-cancel' }, ...zusatz]}
+          primary={{ label: t(korrektur === undefined ? 'schedule.resultEntry.shootoutSave' : 'correctionDialog.next'), onClick: save, disabled: fehlt || gleich, 'data-testid': 'result-entry-shootout-save' }}
         />
       </div>
     </DialogSurface>

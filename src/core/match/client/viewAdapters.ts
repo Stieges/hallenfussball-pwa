@@ -95,13 +95,17 @@ export function toLiveMatchView(
   };
 }
 
-/** @SL-280: wirksame Schüsse (zurückgenommene stehen nicht mehr in `state.shootoutKicks`) in Erfassungsreihenfolge. */
-function toShootoutKicks(state: MatchState): ShootoutKickEntry[] {
+/**
+ * @SL-280: die Schüsse in Erfassungsreihenfolge. Einzeln zurückgenommene stehen nicht mehr in `state.shootoutKicks`; die eines
+ * durch Korrektur abgelösten Schießens stehen dort weiter und tragen `retracted` (@EK-053).
+ */
+export function toShootoutKicks(state: MatchState): ShootoutKickEntry[] {
   return state.shootoutKicks.map((kick) => ({
     id: kick.id,
     teamId: kick.teamId,
     scored: kick.scored,
     ...(kick.shooterNumber !== undefined ? { shooterNumber: kick.shooterNumber } : {}),
+    ...(state.retracted.includes(kick.id) ? { retracted: true as const } : {}),
   }));
 }
 

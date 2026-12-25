@@ -12,6 +12,7 @@ vi.unmock('react-i18next');
 
 import { initRealDeI18n } from '../../../../test/realDeI18n';
 import { ScheduleResultEntryPrompt } from '../ScheduleResultEntryPrompt';
+import type { ResultEntryPrompt } from '../../hooks/useScheduleResultEntry';
 import { cssVars } from '../../../../design-tokens';
 
 await initRealDeI18n();
@@ -81,5 +82,68 @@ describe('ScheduleResultEntryPrompt – Strafstoßschießen (@FU-094)', () => {
     expect(save.style.minHeight).toBe(cssVars.touchTargets.primary);
     expect((view.getByTestId('result-entry-shootout-home') as HTMLInputElement).style.fontSize).toBe(cssVars.fontSizes.lg);
     expect((view.getByTestId('result-entry-shootout-away') as HTMLInputElement).style.fontSize).toBe(cssVars.fontSizes.lg);
+  });
+});
+
+/**
+ * @EK-018 in der Korrektur: Die Abfrage setzt nicht voraus, dass schon geschossen wurde. Wortlaut je Fall: Wieder öffnen möglich /
+ * nicht möglich / Ergebnis schon vorhanden / Regel mit Verlängerung oder Golden Goal.
+ */
+describe('Strafstoß-Abfrage in der Korrektur (@EK-018)', () => {
+  type Korrektur = NonNullable<Extract<ResultEntryPrompt, { kind: 'shootout' }>['korrektur']>;
+  const korrigiere = (korrektur: Partial<Korrektur>) => render(
+    <ScheduleResultEntryPrompt
+      prompt={{ ...shootoutPrompt, matchNumber: 1, korrektur: { regel: 'shootout', wiederOeffnenErlaubt: false, zurueckMoeglich: false, ...korrektur } }}
+      answerPrompt={vi.fn()}
+    />,
+  );
+  const oeffnenSatz = 'Noch nicht geschossen? Öffne das Spiel wieder und lass schießen.';
+  const nachholenSatz = 'Noch nicht geschossen? Hol das Strafstoßschießen nach und trag das Ergebnis dann hier ein.';
+  const ohneSieger = (view: ReturnType<typeof render>) => {
+    expect(view.getByRole('dialog', { name: 'Es fehlt ein Sieger' })).toBeTruthy();
+    expect(view.getByText('Spiel 1 steht jetzt 2:2. Trag das Ergebnis des Strafstoßschießens ein.')).toBeTruthy();
+    expect(view.queryByText(/wer hat das/)).toBeNull();
+    expect(view.queryByTestId('result-entry-shootout-hint')).toBeNull();
+    expect((view.getByTestId('result-entry-shootout-save') as HTMLButtonElement).disabled).toBe(true);
+  };
+
+  it('@EK-018 „Wieder öffnen“ angeboten: „Es fehlt ein Sieger“ und der Hinweis, das Spiel wieder zu öffnen', () => {
+    const view = korrigiere({ wiederOeffnenErlaubt: true });
+    ohneSieger(view);
+    expect(view.getByText(oeffnenSatz)).toBeTruthy();
+    expect(view.queryByText(nachholenSatz)).toBeNull();
+    expect(view.queryByTestId('result-entry-shootout-rule')).toBeNull();
+  });
+
+  it('@EK-018 „Wieder öffnen“ nicht angeboten: Strafstoßschießen nachholen und hier eintragen', () => {
+    const view = korrigiere({});
+    ohneSieger(view);
+    expect(view.getByText(nachholenSatz)).toBeTruthy();
+    expect(view.queryByText(oeffnenSatz)).toBeNull();
+  });
+
+  it('@EK-065 Ergebnis schon vorhanden: fragt, ob es noch stimmt, ohne „Noch nicht geschossen?“', () => {
+    const view = korrigiere({ vorbelegt: { home: 4, away: 3 }, wiederOeffnenErlaubt: true });
+    expect(view.getByRole('dialog', { name: 'Ergebnis des Strafstoßschießens' })).toBeTruthy();
+    expect(view.getByText('Spiel 1 steht jetzt 2:2. Stimmt das Ergebnis des Strafstoßschießens noch?')).toBeTruthy();
+    expect(view.queryByText(/Noch nicht geschossen/)).toBeNull();
+    expect((view.getByTestId('result-entry-shootout-save') as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it.each([
+    ['overtime-then-shootout', 'Fiel in der Verlängerung ein Tor, ändere den Endstand.'],
+    ['goldenGoal', 'Fiel ein Golden Goal, ändere den Endstand.'],
+  ] as const)('@EK-018 Regel %s: kurzer Hinweis auf den Endstand, „Noch nicht geschossen?“ genauso', (regel, satz) => {
+    const view = korrigiere({ regel });
+    ohneSieger(view);
+    expect(view.getByTestId('result-entry-shootout-rule').textContent).toBe(satz);
+    expect(view.getByText(nachholenSatz)).toBeTruthy();
+  });
+
+  it('@EK-018 Gegenbeispiel: gleiches Strafstoßergebnis in der Korrektur → Fehlertext bleibt', () => {
+    const view = korrigiere({});
+    fireEvent.change(view.getByTestId('result-entry-shootout-home'), { target: { value: '3' } });
+    fireEvent.change(view.getByTestId('result-entry-shootout-away'), { target: { value: '3' } });
+    expect(view.getByTestId('result-entry-shootout-hint').textContent).toBe('Das Strafstoßschießen braucht einen Sieger – bitte ungleiches Ergebnis eintragen.');
   });
 });

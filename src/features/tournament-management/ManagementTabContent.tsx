@@ -98,6 +98,7 @@ export const ManagementTabContent = ({
         onLocalTournamentUpdate={applyRemote}
         initialMatchId={initialMatchId}
         onInitialMatchConsumed={onInitialMatchConsumed}
+        onNavigateToCockpit={onNavigateToCockpit}
       />
     )}
     {activeTab === 'teams' && (
