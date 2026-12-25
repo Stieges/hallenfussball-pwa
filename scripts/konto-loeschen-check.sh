@@ -42,7 +42,8 @@ BEFORE=(); AFTER=(); SEEN=0
 # Spaetere Migrationen, die nichts von 20261219_001 voraussetzen und Funktionen aendern: sie gehoeren zum Stand "vorher", sonst
 # stuenden sie nach dem Rueckweg als Schema-Unterschied da (Kategorie H).
 #   20261223_001_korrektur_strafstoss.sql (match_engine.*, append_match_events) -> scripts/korrektur-strafstoss-check.sh
-UNABHAENGIG_SPAETER=" 20261223_001_korrektur_strafstoss.sql "
+#   20261225_001_ko_fortsetzen_zurueckdrehen.sql (match_engine.advance_knockout, Trigger an matches) -> scripts/ko-fortsetzen-check.sh
+UNABHAENGIG_SPAETER=" 20261223_001_korrektur_strafstoss.sql 20261225_001_ko_fortsetzen_zurueckdrehen.sql "
 while IFS= read -r line; do
   [[ -z "$line" ]] && continue
   if [[ "$(basename "$line")" == "$TARGET_NAME" ]]; then SEEN=1
