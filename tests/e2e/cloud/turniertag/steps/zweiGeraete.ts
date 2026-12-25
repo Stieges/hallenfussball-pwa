@@ -2,6 +2,9 @@
  * Zwei Geräte an einem Spiel einer Wegwerf-Kopie des Turniertag-Cups (D4b, D5c): Heikos Gerät (Helfer) pfeift an und steuert
  * das Feld, Ollis Gerät (Turnierleitung) übernimmt über die Oberfläche (@FU-027). Jedes Gerät hat eine eigene Geräte-ID.
  * Der Turniertag-Cup selbst bleibt unberührt; `ende` schließt beide Geräte und löscht die Kopie.
+ *
+ * `standBleibtAus` (D5e, hf-l4sb): `field_control_state` kommt nach dem Öffnen nicht mehr an; Heikos Gerät kennt seine Steuerung
+ * nur aus der Antwort auf den Anpfiff und kann direkt danach das Netz verlieren.
  */
 import { expect, type Browser, type Page } from '@playwright/test';
 import { expectEngineMatchRunningUi, fetchUserIdByEmail, openCockpit } from '../../engineHelpers';
@@ -22,7 +25,7 @@ export interface ZweiGeraete {
   ende: () => Promise<void>;
 }
 
-export async function zweiGeraeteAufKopie(browser: Browser, zweck: string): Promise<ZweiGeraete> {
+export async function zweiGeraeteAufKopie(browser: Browser, zweck: string, { standBleibtAus = false } = {}): Promise<ZweiGeraete> {
   // Datum heute (Vorschlag der App wäre morgen): angepfiffen wird am Turniertag.
   const kopie = await legeKopieMitDatumAn(browser, zweck, new Date().toISOString().slice(0, 10));
   const spiele = await getRows<TurniertagMatch>(`matches?tournament_id=eq.${kopie.id}&phase=eq.groupStage&order=slot.asc,field.asc&select=id,field,team_a_id,team_b_id`, 'Spiele der Kopie');
@@ -42,11 +45,19 @@ export async function zweiGeraeteAufKopie(browser: Browser, zweck: string): Prom
   };
   try {
     await openCockpit(heiko.page, kopie.id, spiel.id);
-    // Erst wenn Heikos Gerät weiß, dass es steuert, tragen seine Einträge die Steuer-Epoche (Abfrage alle 5 s).
-    const steuert = heiko.page.waitForResponse(async (antwort) => antwort.url().includes('/rpc/field_control_state') && antwort.ok() && /"isMine"\s*:\s*true/.test(await antwort.text()), { timeout: 30_000 });
+    // Heikos Gerät weiß, dass es steuert: aus dem gelesenen Stand (Abfrage alle 5 s) bzw. schon aus der Antwort auf den Anpfiff.
+    const quelle = standBleibtAus ? '/rpc/append_match_events' : '/rpc/field_control_state';
+    if (standBleibtAus) {
+      await heiko.page.route('**/rpc/field_control_state*', (route) => route.abort());
+    }
+    const steuert = heiko.page.waitForResponse(async (antwort) => antwort.url().includes(quelle) && antwort.ok() && /"isMine"\s*:\s*true/.test(await antwort.text()), { timeout: 30_000 });
     await heiko.page.getByTestId('match-start-button').click();
     await expectEngineMatchRunningUi(heiko.page);
     await steuert;
+    if (standBleibtAus) {
+      // Erst wenn die App die Antwort verarbeitet hat (Nummer gemerkt), darf das Netz weg.
+      await heiko.page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith('field-epochs-')), undefined, { timeout: 15_000 });
+    }
   } catch (error) {
     await ende();
     throw error;

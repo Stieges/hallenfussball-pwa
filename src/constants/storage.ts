@@ -31,6 +31,9 @@ export const STORAGE_KEYS = {
    * Turnier-ID, nie im Turnier-Objekt und nie in `TOURNAMENTS`: so kennt kein Mapper und kein Abgleich mit der Cloud ihn.
    */
   tournamentGraphics: (tournamentId: string) => `tournament-graphics-${tournamentId}`,
+
+  /** Eigene Steuer-Epochen je Feld (hf-l4sb, `controlEpochs.ts`), nur zum Stempeln der Einträge. */
+  fieldEpochs: (accountId: string, tournamentId: string) => `field-epochs-${accountId}-${tournamentId}`,
 } as const;
 
 /**
