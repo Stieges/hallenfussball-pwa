@@ -37,7 +37,7 @@ export type TurnierSpielKopie = { id: string; matchStatus?: string; actualStart?
 
 /** Rein: die Spiele des Felds, wie dieses Gerät sie kennt (Engine-Sicht, Spielstatus und Anpfiff der Turnierkopie) – Grundlage für Regel D und „hängend“ (@SL-264). */
 export function feldSpieleOf(
-  fieldMatches: readonly ScheduledMatch[],
+  fieldMatches: readonly Pick<ScheduledMatch, 'id'>[],
   liveMatches: ReadonlyMap<string, Pick<LiveMatch, 'status'>>,
   engine: Pick<MatchEngine, 'view'> | null,
   turnierSpiele: readonly TurnierSpielKopie[] = [],
@@ -58,7 +58,7 @@ export function feldSpieleOf(
 /** Rein: `folgespielAmFeld` für das gezeigte Spiel aus dem, was das Gerät über die Spiele des Felds kennt. */
 export function folgespielAmFeldOf(
   gezeigteId: string | null,
-  fieldMatches: readonly ScheduledMatch[],
+  fieldMatches: readonly Pick<ScheduledMatch, 'id'>[],
   liveMatches: ReadonlyMap<string, Pick<LiveMatch, 'status'>>,
   engine: Pick<MatchEngine, 'view'> | null,
   turnierSpiele: readonly TurnierSpielKopie[] = [],

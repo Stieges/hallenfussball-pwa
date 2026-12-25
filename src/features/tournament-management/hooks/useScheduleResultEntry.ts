@@ -1,6 +1,6 @@
 /**
  * useScheduleResultEntry (A-08f3e2): Schnelleingabe im Spielplan über Server-Einträge.
- * `ensureMatch` → `catchUp` → Status aus der Engine-Ansicht DANACH (N-4) → Weiche:
+ * `ensureMatch` → `catchUp` (@FU-146: höchstens `NACHLESE_GRENZE_MS`) → Status aus der Engine-Ansicht DANACH (N-4) → Weiche:
  * geplant → `enterResult`; beendet → Grund-Auswahl → `correct` (Grundpflicht); abgesetzt → Rückfrage →
  * `unskipAndEnterResult` (ein Stapel); laufend → Hinweis. A-25a (@FU-094): K.-o.-Unentschieden → Abfrage des
  * Strafstoßergebnisses, ohne Angabe nichts gespeichert; A-08f3e4 Teil K (@FU-097): im abgesetzten K.-o.-Spiel ebenso,
@@ -28,6 +28,7 @@ import { useMatchEngineContextOptional } from '../../match-engine/useMatchEngine
 import { useActorRole } from '../../../hooks/useActorRole';
 import { serverRulesFor } from '../../../hooks/engineServerRules';
 import { buildValidMatches, type ValidMatchEntry } from '../../../hooks/engineMatchModel';
+import { NACHLESE_GRENZE_MS } from '../../../core/utils/serverGrenze';
 import { rejectionMessageKey } from '../../../hooks/engineCommandWiringHelpers';
 import { routeForStatus } from './scoreChangeHelpers';
 import { useResultEntryAck } from './useResultEntryAck';
@@ -38,15 +39,16 @@ import type { ToastOptions } from '../../../components/ui/Toast';
 import { readForeignFieldHolder } from '../../../core/repositories/fieldControlStateRpc';
 import { getDeviceId } from '../../../core/device/deviceId';
 import { fieldHolderText } from '../../match-engine/fieldHolderText';
-import { endMatchFromSchedule, type EndPrompt } from './scheduleEndMatch';
-import { correctFromSchedule, type KnownScore, type ReasonPromptData, type StaleInfo } from './scheduleCorrection';
+import { abgleichBeantwortet, endMatchFromSchedule, type EndPrompt } from './scheduleEndMatch';
+import { correctFromSchedule, leseNach, shootoutOf, type KnownScore, type ReasonPromptData, type ShootoutPromptData, type StaleInfo } from './scheduleCorrection';
+import { reopenAllowedOf, type ReopenAllowedInput } from '../../../components/schedule/actionMenu/reopenAllowed';
 
 export type ResultEntryPrompt =
   | ReasonPromptData
   | { kind: 'unskip'; matchNumber: number }
   /** @SL-195: der geplante Anstoß liegt (nach Serverzeit) noch in der Zukunft */
   | { kind: 'future'; matchNumber: number; time: string }
-  | { kind: 'shootout'; matchNumber: number; score: string; homeName: string; awayName: string }
+  | ShootoutPromptData
   | EndPrompt;
 
 export type { KnownScore, StaleInfo };
@@ -80,17 +82,19 @@ export interface UseScheduleResultEntryOptions {
    * „Spielleitung übernehmen“ (`useScheduleTakeover`); `true` = erledigt, sonst der Hinweis „Spiel läuft“.
    */
   offerTakeover?: (matchId: string, field: number | null) => Promise<boolean>;
+  /**
+   * @EK-066: ins Cockpit des Spiels führen, wo „Wieder öffnen“ der Leitung steht. Ohne Angabe bietet die Strafstoß-Abfrage der
+   * Korrektur das nicht an.
+   */
+  onWiederOeffnen?: (matchId: string) => void;
+  /** Laufende Spiele, wie der Bildschirm sie kennt (Regel D) */
+  liveMatches?: ReopenAllowedInput['liveMatches'];
 }
 
 const score = (a: number, b: number): string => `${a}:${b}`;
-/** Antwort der Strafstoß-Abfrage `'4:3'` → Stand je Team (Heim = Team A). */
-const shootoutOf = (answer: string, teamAId: string, teamBId: string): Record<string, number> => {
-  const [home, away] = answer.split(':').map(Number);
-  return { [teamAId]: home, [teamBId]: away };
-};
 
 export function useScheduleResultEntry(options: UseScheduleResultEntryOptions): ScheduleResultEntry {
-  const { tournament, showWarning, lockFinishedResults, offerTakeover } = options;
+  const { tournament, showWarning, lockFinishedResults, offerTakeover, onWiederOeffnen, liveMatches } = options;
   const { t } = useTranslation('tournament');
   const { t: tCockpit } = useTranslation('cockpit');
   const { t: tCommon } = useTranslation('common');
@@ -217,10 +221,24 @@ export function useScheduleResultEntry(options: UseScheduleResultEntryOptions): 
       await engine.ensureMatch(id, entry.ctx, tournament.id);
       // Stand, den die Turnierleitung kannte -- Grundlage der Korrektur (@FU-082: veraltet → STALE_BASE).
       const basedOn = engine.view(id)?.result.state.lastScoreEventId ?? null;
-      await engine.catchUp(id);
+      // @FU-146: ein hängendes Netz hält den Eintrag nicht auf -- dann gilt der lokal bekannte Stand, der Server prüft ihn beim Senden
+      const abgleich = engine.catchUp(id);
+      let nachgelesen = await abgleichBeantwortet(engine, id, abgleich, NACHLESE_GRENZE_MS);
+      const vorab = engine.view(id)?.result.state;
+      // @FU-152: „Beenden“ hat keinen Ausweg mit altem Stand -- denselben Abgleich weiter abwarten (je Anfrage 8 s)
+      if (!nachgelesen && vorab && routeForStatus(vorab.status) === 'end') {
+        nachgelesen = await abgleichBeantwortet(engine, id, abgleich);
+      }
       const state = engine.view(id)?.result.state;
       if (!state) {
         showWarning(t('schedule.resultEntry.unavailable'));
+        return false;
+      }
+      // @FU-146/@EK-004: die Kopie kennt das Spiel nur als „geplant“, das Turnier schon gespielt oder laufend, und der Server antwortet
+      // nicht -- ein Ersteintrag ginge an Grund-Abfrage und „Beenden“ vorbei. Ganz ohne Netz bleibt es beim Eintragen aus der Kopie.
+      const turnierKenntMehr = (entry.matchStatus ?? 'scheduled') !== 'scheduled' || entry.hasExistingResult || knownScore !== undefined;
+      if (!nachgelesen && state.status === 'scheduled' && turnierKenntMehr && (typeof navigator === 'undefined' || navigator.onLine)) {
+        showWarning(endWarning('offline'));
         return false;
       }
       const route = routeForStatus(state.status);
@@ -241,6 +259,11 @@ export function useScheduleResultEntry(options: UseScheduleResultEntryOptions): 
         return false;
       }
       if (route === 'end') {
+        // @FU-112/@FU-117: „Beenden“ braucht den Server -- antwortet er nicht, gar nicht erst fragen
+        if (!nachgelesen) {
+          showWarning(endWarning('offline'));
+          return false;
+        }
         const { homeTeam, awayTeam } = entry.meta;
         eventId = await endMatchFromSchedule({
           engine, commands, sender: context.sender, guest: context.accountId === 'guest',
@@ -301,7 +324,19 @@ export function useScheduleResultEntry(options: UseScheduleResultEntryOptions): 
       } else {
         const corrected = await correctFromSchedule({
           tournament, entry, state, commands, actor, scores, entered: { home: scoreA, away: scoreB }, knockout, lockFinishedResults, knownScore, basedOn, onStale,
-          ask: (reasonPrompt) => ask(reasonPrompt), warn: showWarning, staleText, t,
+          ask, warn: showWarning, staleText, t,
+          refresh: async () => {
+            await leseNach(() => engine.catchUp(id));
+            return engine.view(id)?.result.state;
+          },
+          regel: state.tiebreakMode ?? serverRulesFor(tournament, match).tiebreak ?? 'shootout',
+          wiederOeffnen: onWiederOeffnen === undefined ? undefined : {
+            erlaubt: () => reopenAllowedOf(matchId, {
+              matches: tournament.matches, liveMatches: liveMatches ?? new Map(), turnierSpiele: tournament.matches,
+              engine: { view: (other) => engine.view(other.toLowerCase()), serverNow: () => engine.serverNow() },
+            }),
+            oeffne: () => onWiederOeffnen(matchId),
+          },
         });
         if (corrected === null) {
           return false;
@@ -324,7 +359,7 @@ export function useScheduleResultEntry(options: UseScheduleResultEntryOptions): 
       }
       return false;
     }
-  }, [tournament, context, commands, actor, lockFinishedResults, showWarning, t, ask, trackAck, rejectionText, staleText, endWarning, updateAction, offerTakeover]);
+  }, [tournament, context, commands, actor, lockFinishedResults, showWarning, t, ask, trackAck, rejectionText, staleText, endWarning, updateAction, offerTakeover, onWiederOeffnen, liveMatches]);
 
   return { enterScore, prompt, answerPrompt, changeAuthor };
 }

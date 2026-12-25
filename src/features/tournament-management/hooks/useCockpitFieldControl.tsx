@@ -10,13 +10,14 @@
  *   Feld ein anderes Spiel zeigt. Übernahme kurz nach dem Abpfiff: der Rest der 30 Sekunden Endstand kommt aus `finishedAt`
  *   (`useEndstandHalten`, @SL-116), hier nichts Eigenes.
  * - Feldwahl: je Feld der Halter (@HE-049 „Feld 2: Tom (Handy)“, eigenes Gerät „dieses Gerät“).
- * - Steuert dieses Gerät das Feld, tragen die Einträge des aktuellen Spiels die Epoche (`controlEpochs`, Brief A-34 L7).
+ * - Die Einträge des aktuellen Spiels tragen die eigene Epoche seines Felds (`controlEpochs`, Brief A-34 L7) – auch ohne
+ *   gelesenen Stand (Neuladen ohne Netz, hf-l4sb). Die Anzeige hier folgt allein dem gelesenen Stand.
  * Ohne bekannten Stand (Gast, ohne Netz seit dem Öffnen) sperrt nichts; der Server lehnt fremde Einträge ab (NOT_CONTROLLER).
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fieldControlView, mayControlField, type FieldControlView } from '../../../core/fieldControl/fieldControlView';
-import { setControlEpoch } from '../../../core/fieldControl/controlEpochs';
+import { bindMatchToField } from '../../../core/fieldControl/controlEpochs';
 import type { LiveMatch } from '../../../components/live-cockpit/types';
 import type { LiveCockpitLeisteProps } from '../../../components/live-cockpit/typesLeiste';
 import { fieldHolderText } from '../../match-engine/fieldHolderText';
@@ -82,7 +83,9 @@ export function useCockpitFieldControl(input: CockpitFieldControlInput): Cockpit
   const fc = useFieldControl(tournamentId);
   const view = fieldControlView(fc.list, feld);
   const { open: openTakeover, dialog } = useTakeoverDialog(fc.takeOver);
-  const engine = useMatchEngineContextOptional()?.engine ?? null;
+  const context = useMatchEngineContextOptional();
+  const engine = context?.engine ?? null;
+  const accountId = context?.accountId ?? 'guest';
 
   // „Die Spielleitung hat jetzt Olli“: dieses Gerät steuerte das Feld, jetzt ein anderes (gleiche Epoche wie beim Verlust)
   const [spur, setSpur] = useState<Spur>({ tournamentId, feld, kind: view.kind, verlorenEpoch: null });
@@ -95,14 +98,14 @@ export function useCockpitFieldControl(input: CockpitFieldControlInput): Cockpit
 
   const [uebernahme, setUebernahme] = useState<{ matchId: string; name: string } | null>(null);
 
-  // Brief A-34 L7: Einträge dieses Spiels tragen die Epoche, solange dieses Gerät das Feld steuert (sonst null)
+  // Brief A-34 L7: Einträge dieses Spiels tragen die eigene Epoche dieses Felds (welche, weiß `controlEpochs`)
   const matchId = currentMatch?.id ?? null;
   const eigeneEpoche = view.kind === 'mine' ? view.epoch : null;
   useEffect(() => {
-    if (matchId === null) { return undefined; }
-    setControlEpoch(matchId, eigeneEpoche);
-    return () => { setControlEpoch(matchId, null); };
-  }, [matchId, eigeneEpoche]);
+    if (matchId === null || accountId === 'guest') { return undefined; }
+    bindMatchToField(matchId, { accountId, tournamentId, field: feld });
+    return () => { bindMatchToField(matchId, null); };
+  }, [matchId, accountId, tournamentId, feld]);
 
   const steuerung = useMemo<LiveCockpitLeisteProps['steuerung']>(() => {
     if (view.kind !== 'foreign') {

@@ -54,6 +54,7 @@ function ReasonPrompt({ prompt, answerPrompt }: { prompt: Extract<ResultEntryPro
     }
     answerPrompt(reason === 'other' ? `other: ${note.trim()}` : reason);
   };
+  const stand = (ergebnis: string, strafstoss: string | undefined) => (strafstoss === undefined ? ergebnis : `${ergebnis} (${strafstoss} ${t('matchResult.penaltyShort')})`);
   const options = [
     { value: '', label: t('schedule.resultEntry.reasonPlaceholder') },
     ...REASONS.map((key) => ({ value: key, label: t(`schedule.resultEntry.reasons.${key}`) })),
@@ -63,7 +64,7 @@ function ReasonPrompt({ prompt, answerPrompt }: { prompt: Extract<ResultEntryPro
     <DialogSurface isOpen onClose={() => answerPrompt(null)} maxWidth={dialogWidths.md} accent={cssVars.colors.warning} labelledBy="result-entry-reason-title">
       <div style={bodyStyle} data-testid="result-entry-reason-dialog">
         <h2 id="result-entry-reason-title" style={titleStyle}>{t('schedule.resultEntry.reasonTitle', { number: prompt.matchNumber })}</h2>
-        <p style={textStyle}>{t('schedule.resultEntry.beforeAfter', { before: prompt.before, after: prompt.after })}</p>
+        <p style={textStyle}>{t('schedule.resultEntry.beforeAfter', { before: stand(prompt.before, prompt.beforeShootout), after: stand(prompt.after, prompt.afterShootout) })}</p>
         {prompt.folgen !== undefined && <KorrekturFolgenWarnung folgen={prompt.folgen} />}
         <Select
           label={t('schedule.resultEntry.reasonLabel')}
@@ -98,7 +99,7 @@ export function ScheduleResultEntryPrompt({ prompt, answerPrompt }: ScheduleResu
     return null;
   }
   if (prompt.kind === 'reason') {
-    return <ReasonPrompt key={`${prompt.matchNumber}-${prompt.after}`} prompt={prompt} answerPrompt={answerPrompt} />;
+    return <ReasonPrompt key={`${prompt.matchNumber}-${prompt.after}-${prompt.afterShootout ?? ''}`} prompt={prompt} answerPrompt={answerPrompt} />;
   }
   if (prompt.kind === 'end') {
     return <ScheduleEndPrompt prompt={prompt} answerPrompt={answerPrompt} />;

@@ -168,6 +168,7 @@
       "ALREADY_RETRACTED": "Die Eingabe wurde schon zurückgenommen.",
       "STALE_BASE": "Der Spielstand wurde inzwischen an einem anderen Gerät geändert.",
       "INVALID_PAYLOAD": "Die Eingabe war unvollständig oder fehlerhaft.",
+      "SHOOTOUT_REQUIRED": "Ein K.-o.-Spiel auf Unentschieden braucht das Ergebnis des $t(sport:events.penaltyShootout). Bitte korrigiere das Spiel noch einmal.",
       "MATCH_FINISHED": "Das Spiel war zu diesem Zeitpunkt schon beendet.",
       "NO_WINNER": "Das Strafstoßschießen hat noch keinen Sieger.",
       "DEPENDS_ON_REJECTED": "Eine vorherige Eingabe wurde nicht übernommen, daher auch diese nicht.",

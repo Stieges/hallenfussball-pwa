@@ -168,6 +168,7 @@
       "ALREADY_RETRACTED": "The entry was already withdrawn.",
       "STALE_BASE": "The score was changed on another device in the meantime.",
       "INVALID_PAYLOAD": "The entry was incomplete or invalid.",
+      "SHOOTOUT_REQUIRED": "A level knockout match needs the $t(sport:events.penaltyShootout) result. Please correct the match again.",
       "MATCH_FINISHED": "The game had already ended at that point.",
       "NO_WINNER": "The penalty shootout does not have a winner yet.",
       "DEPENDS_ON_REJECTED": "A previous related entry was not accepted, so this one was not either.",

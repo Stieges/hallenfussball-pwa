@@ -10,6 +10,7 @@
  * exakt der Vertrag aus 003:490-503, RPC-Antwort bleibt per zod (`rowToEngineEvent`) geprueft.
  */
 import type { Database } from '../../types/supabase';
+import { withCloudReadTimeout } from '../../core/repositories/cloudAdoption';
 import { rowToEngineEvent, type ConfirmedRow, type EngineEventWithSeq } from '../../core/match/client';
 
 type MatchEventsRow = Database['public']['Tables']['match_events']['Row'];
@@ -70,7 +71,8 @@ export function makeFetchConfirmed(
     let currentWatermark = watermarkSeq;
     let hasMore = true;
     while (hasMore) {
-      const result = await client
+      // Grenze je Seite: eine hängende Anfrage blockierte sonst jedes weitere Nachladen dieses Spiels (`MatchEngine.catchUp` teilt sie)
+      const result = await withCloudReadTimeout(Promise.resolve(client
         .from('match_events')
         .select('*')
         .eq('match_id', matchId)
@@ -78,7 +80,7 @@ export function makeFetchConfirmed(
         .is('review_state', null)
         .gt('seq', currentWatermark)
         .order('seq', { ascending: true })
-        .limit(PAGE_SIZE);
+        .limit(PAGE_SIZE)));
       if (result.error) {
         throw result.error;
       }

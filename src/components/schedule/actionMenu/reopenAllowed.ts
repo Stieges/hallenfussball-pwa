@@ -13,8 +13,8 @@ import { wiederOeffnenMoeglich } from '../../live-cockpit/model/wiederOeffnen';
 
 export interface ReopenAllowedInput {
   /** Alle Spiele des Spielplans (mit Feld). */
-  matches: readonly ScheduledMatch[];
-  liveMatches: ReadonlyMap<string, LiveMatch>;
+  matches: readonly Pick<ScheduledMatch, 'id' | 'field'>[];
+  liveMatches: ReadonlyMap<string, Pick<LiveMatch, 'status'> & { number?: number }>;
   engine: Pick<MatchEngine, 'view' | 'serverNow'> | null;
   turnierSpiele: readonly TurnierSpielKopie[];
 }

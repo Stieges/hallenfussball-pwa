@@ -153,6 +153,33 @@ describe('SupabaseLiveMatchRepository.appendMatchEvents (B3b)', () => {
     expect(result).toEqual(body.data);
   });
 
+  const control = {
+    field: 1, epoch: 2, holderName: 'Tom', holderRole: 'helper', holderDeviceLabel: null, isMine: true, claimedAt: 1,
+  };
+
+  it('hf-l4sb @FU-037: liefert den Stand des Felds (`control`) mit', async () => {
+    rpcMock.mockResolvedValue({ data: { results: [], state: null, serverTime: 1, control }, error: null });
+
+    const result = await new SupabaseLiveMatchRepository().appendMatchEvents(MATCH_ID, [goal], { clientFormat: 2 });
+
+    expect(result).toMatchObject({ control });
+  });
+
+  it.each([
+    ['ohne control', {}],
+    ['control null', { control: null }],
+    ['control unbrauchbar', { control: { field: 'eins' } }],
+    ['control als Text', { control: 'mine' }],
+  ])('hf-l4sb @FU-004: %s – der Versand gelingt trotzdem, ohne Stand', async (_name, zusatz) => {
+    const results = [{ id: EVENT_ID, status: 'accepted' }];
+    rpcMock.mockResolvedValue({ data: { results, state: null, serverTime: 1, ...zusatz }, error: null });
+
+    const result = await new SupabaseLiveMatchRepository().appendMatchEvents(MATCH_ID, [goal], { clientFormat: 2 });
+
+    expect(result).toMatchObject({ results, serverTime: 1 });
+    expect('control' in result ? result.control : undefined).toBeUndefined();
+  });
+
   it('liefert CLIENT_OUTDATED als eigenes Ergebnis statt als Fehler', async () => {
     rpcMock.mockResolvedValue({
       data: { error: 'CLIENT_OUTDATED', minClientFormat: 2, serverTime: 7 },

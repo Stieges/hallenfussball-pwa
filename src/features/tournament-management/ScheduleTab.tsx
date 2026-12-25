@@ -201,12 +201,13 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({
   const takeover = useScheduleTakeover({ tournamentId: tournament.id, showWarning, onTaken: onNavigateToCockpit });
 
   // Ergebnis-Eingabe (Schnelleingabe); Tauschen/Schiri/Feld stehen in useScheduleEditActions
+  const liveSpiele = useMemo(() => new Map([...liveMatchIds].map((id) => [id, { status: 'RUNNING' as const }])), [liveMatchIds]);
   const { handleScoreChange, resultEntry } = useScheduleTabActions({
     tournament,
     showWarning,
     // Korrektur beendeter Spiele: Grund-Auswahl statt Sperre (@EK-063, @EK-004); der Einstieg ist „Ergebnis korrigieren“ (useSpielplanKorrektur).
-    lockFinishedResults: false,
-    offerTakeover: takeover.offerTakeover,
+    lockFinishedResults: false, offerTakeover: takeover.offerTakeover,
+    onWiederOeffnen: onNavigateToCockpit ? handleNavigateToCockpit : undefined, liveMatches: liveSpiele,
   });
 
   // „Ergebnis korrigieren“ (@EK-063): derselbe Dialog und derselbe Weg wie im Cockpit

@@ -102,6 +102,10 @@ export function rejectionReasonKey(code: string, detail?: unknown): string {
   if (code === 'INVALID_TRANSITION' && typeof detail === 'object' && detail !== null && 'reason' in detail && detail.reason === 'ALREADY_CONTINUED') {
     return 'outbox.rejection.ALREADY_CONTINUED';
   }
+  // @EK-064: Korrektur auf K.-o.-Gleichstand ohne Strafstoßergebnis (älterer, noch wartender Eintrag): sagen, was fehlt
+  if (code === 'INVALID_PAYLOAD' && typeof detail === 'object' && detail !== null && 'reason' in detail && detail.reason === 'SHOOTOUT_REQUIRED') {
+    return 'outbox.rejection.SHOOTOUT_REQUIRED';
+  }
   return REASON_KEYS[code] ?? UNKNOWN_REASON_KEY;
 }
 

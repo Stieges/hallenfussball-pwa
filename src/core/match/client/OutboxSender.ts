@@ -5,6 +5,7 @@
  * Der Sender aendert `watermarkSeq`/`confirmed` nie -- nach angenommenen Eintraegen
  * ruft er nur `requestCatchUp(matchId)` auf (das Nachladen verdrahtet C3).
  */
+import { learnOwnEpoch } from '../../fieldControl/controlEpochs';
 import { isClientOutdated } from '../../repositories/appendMatchEventsRpc';
 import type { AppendableEvent, AppendResult } from '../../repositories/appendMatchEventsRpc';
 import { REQUEST_TIMEOUT_MS, withRequestTimeout } from '../../utils/syncRetryTiming';
@@ -294,6 +295,11 @@ export class OutboxSender {
         await this.refresh();
       }
       return 'halt';
+    }
+    // hf-l4sb (@FU-037, @FU-038): die Antwort nennt die eigene Steuer-Epoche schon – die nächsten Einträge tragen sie, ohne auf
+    // das nächste Lesen von `field_control_state` zu warten (das Netz kann vorher ausfallen).
+    if (isCurrent && result.control && copy.tournamentId !== undefined) {
+      learnOwnEpoch(queue.accountId, copy.tournamentId, result.control);
     }
     // Zuordnung ueber den Index (id nur zur Kontrolle), alles in einer Transaktion.
     const { resolution, idMismatches } = buildResolution(batch, result.results, this.now());

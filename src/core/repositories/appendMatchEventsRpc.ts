@@ -13,6 +13,7 @@ import { z } from 'zod';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database, Json } from '../../types/supabase';
 import { RepositoryError } from '../errors';
+import { FieldControlInfoSchema, type FieldControlInfo } from './fieldControlRpc';
 import {
   DecidedBySchema,
   MatchStatusSchema,
@@ -67,6 +68,9 @@ const AppendAcceptedResponseSchema = z.object({
   // null, wenn der Aufrufer für dieses Turnier kein Schreibrecht hat (alle FORBIDDEN_ACTOR).
   state: ServerMatchStateSchema.nullable(),
   serverTime: z.number(),
+  // Stand des Felds aus Sicht dieses Geräts (A-34). Nur Zusatzwissen: fehlt es oder passt es nicht, gilt der Versand trotzdem
+  // (ein Wurf hielte alle Einträge auf).
+  control: FieldControlInfoSchema.optional().catch(undefined),
 });
 
 const ClientOutdatedResponseSchema = z.object({
@@ -79,6 +83,7 @@ export interface AppendSuccess {
   results: AppendEventResult[];
   state: ServerMatchState | null;
   serverTime: number;
+  control?: FieldControlInfo;
 }
 export type AppendClientOutdated = z.infer<typeof ClientOutdatedResponseSchema>;
 export type AppendResult = AppendSuccess | AppendClientOutdated;

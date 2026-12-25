@@ -15,6 +15,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getDeviceId } from '../../core/device/deviceId';
 import { deviceLabel } from '../../core/device/deviceLabel';
+import { learnOwnEpoch, noteFieldControlState } from '../../core/fieldControl/controlEpochs';
 import { ownFieldsWithoutLabel } from '../../core/fieldControl/fieldControlView';
 import { noteFieldControlList } from '../../core/fieldControl/ownFields';
 import { readFieldControlState, takeFieldControl, type FieldControlInfo, type TakeFieldControlResult } from '../../core/repositories/fieldControlRpc';
@@ -51,6 +52,7 @@ export function useFieldControl(tournamentId: string, options: { poll?: boolean 
   const poll = options.poll ?? true;
   const context = useMatchEngineContextOptional();
   const active = isSupabaseConfigured && supabase !== null && context !== null && context.accountId !== 'guest';
+  const accountId = context?.accountId ?? 'guest';
   const deviceId = useMemo(() => getDeviceId(), []);
   const [stand, setStand] = useState<{ tournamentId: string; list: FieldControlInfo[] } | null>(null);
   const list = active && stand?.tournamentId === tournamentId ? stand.list : null;
@@ -67,8 +69,9 @@ export function useFieldControl(tournamentId: string, options: { poll?: boolean 
     }
     setStand({ tournamentId, list: next });
     noteFieldControlList(tournamentId, next); // R3-2a: Feld für die Geräte-Meldung (useOutboxReport)
+    noteFieldControlState(accountId, tournamentId, next); // hf-l4sb: eigene Epoche zum Stempeln merken bzw. löschen
     return next;
-  }, [active, tournamentId, deviceId]);
+  }, [active, accountId, tournamentId, deviceId]);
 
   // Lesen beim Öffnen und alle 5 Sekunden (sichtbar, mit Netz); bei Rückkehr ins Netz bzw. in den Vordergrund sofort
   useEffect(() => {
@@ -131,6 +134,9 @@ export function useFieldControl(tournamentId: string, options: { poll?: boolean 
       return { kind: 'offline' };
     }
     const result = await takeFieldControl(supabase, { tournamentId, field, deviceId, deviceLabel: currentDeviceLabel(), expectedEpoch });
+    if (result.kind === 'taken' || result.kind === 'unchanged') {
+      learnOwnEpoch(accountId, tournamentId, result.control); // auch wenn das Neulesen gleich danach scheitert
+    }
     if (result.kind !== 'offline') {
       await refresh();
     }
@@ -138,7 +144,7 @@ export function useFieldControl(tournamentId: string, options: { poll?: boolean 
       void sender.kick();
     }
     return result;
-  }, [active, tournamentId, deviceId, refresh, sender]);
+  }, [active, accountId, tournamentId, deviceId, refresh, sender]);
 
   return { list, active, deviceId, refresh, takeOver };
 }
