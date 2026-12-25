@@ -1,0 +1,581 @@
+/**
+ * Turnier-Sicherung (Record `2026-10-03_turnier-exportieren`, @TE-001 bis @TE-014): echte Spiel-Engine, echter
+ * Gerätespeicher, echte Rechte (`useCan`); nachgebildet ist nur der Server (Einträge, Klärungsliste, Endstand).
+ */
+import 'fake-indexeddb/auto';
+import { IDBFactory } from 'fake-indexeddb';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+
+const sitzung = vi.hoisted(() => ({ role: 'owner' }));
+vi.mock('../../../../auth/hooks/useMyTournamentRole', () => ({
+  useMyTournamentRole: () => ({ role: sitzung.role, isLoading: false }),
+}));
+
+const server = vi.hoisted(() => ({
+  events: new Map<string, { id: string; seq: number }[]>(),
+  reviews: [] as Record<string, unknown>[],
+  standings: null as null | { snapshot: unknown; finished_at: string },
+  standingsError: false,
+  idsError: null as null | { message: string; code: string },
+  idsHang: false,
+  reviewsError: false,
+  calls: 0,
+}));
+
+vi.mock('../../../../../lib/supabase', () => {
+  const idsQuery = {
+    select: () => idsQuery,
+    not: () => idsQuery,
+    in: (_column: string, ids: string[]) => ({
+      order: () => ({
+        range: () => {
+          server.calls += 1;
+          if (server.idsHang) { return new Promise(() => undefined); }
+          if (server.idsError) { return Promise.resolve({ data: null, error: server.idsError }); }
+          const withEntries = ids.filter((id) => (server.events.get(id)?.length ?? 0) > 0 || server.reviews.some((row) => row.matchId === id));
+          return Promise.resolve({ data: withEntries.map((id) => ({ match_id: id })), error: null });
+        },
+      }),
+    }),
+  };
+  const standingsQuery = {
+    select: () => standingsQuery,
+    eq: () => standingsQuery,
+    maybeSingle: () => {
+      server.calls += 1;
+      return Promise.resolve(server.standingsError ? { data: null, error: { message: 'kaputt', code: 'XX000' } } : { data: server.standings, error: null });
+    },
+  };
+  return {
+    isSupabaseConfigured: true,
+    supabase: {
+      from: (table: string) => (table === 'match_events' ? idsQuery : standingsQuery),
+      rpc: () => {
+        server.calls += 1;
+        return Promise.resolve(server.reviewsError ? { data: null, error: { message: 'kaputt', code: 'XX000' } } : { data: server.reviews, error: null });
+      },
+    },
+  };
+});
+
+import { act, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import userEvent from '@testing-library/user-event';
+
+vi.unmock('i18next');
+vi.unmock('react-i18next');
+
+import { initRealDeI18n } from '../../../../../test/realDeI18n';
+import { ToastProvider } from '../../../../../components/ui/Toast';
+import { MatchEngineContext } from '../../../../match-engine/matchEngineContextInstance';
+import { RepositoryContext } from '../../../../../core/contexts/RepositoryContext';
+import { makeScheduleEngine, scheduleTournament, settle, type ScheduleEngine } from '../../../../../test/scheduleEngineHarness';
+import { testUuid, vs } from '../../../../../test/matchSlotFixtures';
+import { FC_NORD, SV_SUED, HEIM, GAST } from '../../../../../test/scheduleEngineHarness';
+import { MatchCommands, type EngineEventWithSeq } from '../../../../../core/match/client';
+import { acceptAll, networkError } from '../../../../../core/match/client/__tests__/outboxHarness';
+import { RULES } from '../../../../../core/match/client/__tests__/fixtures';
+import type { MatchContext, MatchRules } from '../../../../../core/match';
+import type { Match, Tournament } from '../../../../../types/tournament';
+import type { BackupFile } from '../backup/buildBackup';
+import { ExportsCategory } from '../index';
+
+await initRealDeI18n();
+
+const SPIEL_8 = testUuid(88);
+const SPIEL_9 = testUuid(89);
+const FINALE = testUuid(91);
+const CTX_8: MatchContext = { matchId: SPIEL_8, teamAId: FC_NORD, teamBId: SV_SUED };
+const CTX_9: MatchContext = { matchId: SPIEL_9, teamAId: SV_SUED, teamBId: FC_NORD };
+const CTX_FINALE: MatchContext = { matchId: FINALE, teamAId: HEIM, teamBId: GAST };
+const KO_RULES: MatchRules = { ...RULES, sections: 1, knockout: true, tiebreak: 'shootout' };
+
+const STANDINGS = {
+  finished_at: '2026-10-03T17:00:00.000Z',
+  snapshot: {
+    format: 1,
+    ranking: [{ place: 1, teamId: FC_NORD, teamName: 'FC Nord', origin: { kind: 'groupPlace', group: 'A', place: 1 } }],
+    scorers: [],
+    appVersion: '1.0.0',
+    computedAt: '2026-10-03T17:00:00.000Z',
+  },
+};
+
+/** Hallencup Ost: Spiel 8, Spiel 9, Finale; Stände wie nach den Einträgen. */
+function cup(overrides: Record<string, Partial<Match>> = {}, extra: Partial<Tournament> = {}): Tournament {
+  const base = scheduleTournament();
+  const [a, b, c] = base.matches;
+  const matches: Match[] = [
+    { ...a, id: SPIEL_8, matchNumber: 8, ...vs(FC_NORD, SV_SUED) },
+    { ...b, id: SPIEL_9, matchNumber: 9, ...vs(SV_SUED, FC_NORD) },
+    { ...c, id: FINALE, matchNumber: 11 },
+  ].map((match) => ({ ...match, ...overrides[match.id] }));
+  return { ...base, title: 'Hallencup Ost', matches, ...extra };
+}
+
+const GESPIELT: Record<string, Partial<Match>> = {
+  [SPIEL_8]: { scoreA: 2, scoreB: 1, matchStatus: 'finished' },
+  [SPIEL_9]: { scoreA: 2, scoreB: 0, matchStatus: 'finished' },
+};
+
+let h: ScheduleEngine;
+let commands: MatchCommands;
+let downloads: { name: string; file: BackupFile }[];
+const blobs: Blob[] = [];
+
+/** Nachgebildeter Server: nimmt an, was der Sender schickt, und liefert es beim Nachladen aus. */
+function connectServer(engine: ScheduleEngine): void {
+  let seq = 0;
+  engine.api.mockImplementation(async (matchId, events) => {
+    const copy = await engine.store.load(engine.value.accountId, matchId);
+    const list = server.events.get(matchId) ?? [];
+    for (const sent of events) {
+      const event = copy?.pending.find((candidate) => candidate.id === sent.id);
+      if (event) { list.push({ ...event, seq: (seq += 1) }); }
+    }
+    server.events.set(matchId, list);
+    return acceptAll(events);
+  });
+  engine.fetchConfirmed.mockImplementation(async (matchId, watermark) => {
+    const events = ((server.events.get(matchId) ?? []) as EngineEventWithSeq[]).filter((event) => event.seq > watermark);
+    return { events, newWatermark: events.at(-1)?.seq ?? watermark };
+  });
+}
+
+async function engineFor(accountId?: string): Promise<void> {
+  h = await makeScheduleEngine(accountId);
+  connectServer(h);
+  commands = new MatchCommands({ engine: h.engine, store: h.store, sender: h.value.sender, accountId: h.value.accountId });
+}
+
+async function open(ctx: MatchContext): Promise<void> {
+  await h.engine.ensureMatch(ctx.matchId, ctx, 'T');
+}
+
+/** Spiel 8: drei Tore (2:1). Spiel 9: 1:0, danach auf 2:0 korrigiert. */
+async function spieleSpielen(): Promise<void> {
+  await open(CTX_8);
+  await commands.start(SPIEL_8, CTX_8, 'leitung', RULES);
+  await commands.goal(SPIEL_8, CTX_8, 'leitung', FC_NORD, false);
+  await commands.goal(SPIEL_8, CTX_8, 'leitung', FC_NORD, false);
+  await commands.goal(SPIEL_8, CTX_8, 'leitung', SV_SUED, false);
+  await commands.finish(SPIEL_8, CTX_8, 'leitung');
+  await open(CTX_9);
+  await commands.start(SPIEL_9, CTX_9, 'leitung', RULES);
+  await commands.goal(SPIEL_9, CTX_9, 'leitung', SV_SUED, false);
+  await commands.finish(SPIEL_9, CTX_9, 'leitung');
+  await commands.correct(SPIEL_9, CTX_9, 'leitung', { [SV_SUED]: 2, [FC_NORD]: 0 }, 'Tor übersehen', h.engine.view(SPIEL_9)?.result.state.lastScoreEventId ?? null, { knockout: false });
+  await settle();
+}
+
+const onTournamentUpdate = vi.fn();
+
+function zeigen(tournament: Tournament, repository?: { get: (id: string) => Promise<Tournament | null> }) {
+  const exports = <ExportsCategory tournamentId="T" tournament={tournament} onTournamentUpdate={onTournamentUpdate} />;
+  return render(
+    <ToastProvider>
+      <MatchEngineContext.Provider value={h.value}>
+        {repository
+          ? <RepositoryContext.Provider value={{ tournamentRepository: repository } as never}>{exports}</RepositoryContext.Provider>
+          : exports}
+      </MatchEngineContext.Provider>
+    </ToastProvider>, { wrapper: MemoryRouter },
+  );
+}
+
+const taste = () => screen.getByTestId('backup-download');
+
+/** Ein Klick auf die Sicherung; wartet, bis der Lauf fertig ist (Taste wieder bedienbar). */
+async function sichern(user = userEvent.setup()): Promise<void> {
+  await user.click(taste());
+  await vi.waitFor(() => expect(taste()).toBeEnabled());
+}
+
+async function datei(): Promise<BackupFile> {
+  expect(downloads).toHaveLength(1);
+  return downloads[0].file;
+}
+
+const entriesOf = (file: BackupFile, matchId: string) => file.matchEntries.find((match) => match.matchId === matchId)?.entries ?? [];
+const typesOf = (file: BackupFile, matchId: string) => entriesOf(file, matchId).map((entry) => entry.type);
+
+beforeEach(async () => {
+  vi.stubGlobal('indexedDB', new IDBFactory());
+  Object.assign(server, { events: new Map(), reviews: [], standings: null, standingsError: false, idsError: null, idsHang: false, reviewsError: false, calls: 0 });
+  sitzung.role = 'owner';
+  localStorage.clear();
+  downloads = [];
+  blobs.length = 0;
+  URL.createObjectURL = vi.fn((blob: Blob) => { blobs.push(blob); return 'blob:mock'; });
+  URL.revokeObjectURL = vi.fn();
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+    const name = this.download;
+    const blob = blobs.at(-1);
+    if (blob) { void blob.text().then((text) => downloads.push({ name, file: JSON.parse(text) as BackupFile })); }
+  });
+  onTournamentUpdate.mockReset();
+  await engineFor();
+});
+
+afterEach(() => {
+  h.engine.stop();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+const ohneNetz = () => vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+const fertig = () => vi.waitFor(() => expect(downloads).toHaveLength(1));
+
+describe('@TE-001 Sicherung vor dem Turniertag', () => {
+  it('Datei mit Stammdaten, Teams, Spielplan, Einstellungen und Monitoren, mit Turnier und Zeitpunkt', async () => {
+    const tournament = cup({}, { monitors: [{ id: 'mon-1', name: 'Halle' }] as never });
+    zeigen(tournament);
+    await sichern();
+    await fertig();
+
+    const file = await datei();
+    expect(file.tournament).toEqual(JSON.parse(JSON.stringify(tournament))); // unverändert unter demselben Schlüssel
+    expect(file.counts).toEqual({ matches: 3, teams: 4, entries: 0, events: 0 });
+    expect(Number.isNaN(Date.parse(file.exportedAt))).toBe(false);
+    expect(downloads[0].name).toContain('Hallencup_Ost');
+  });
+});
+
+describe('@TE-002 nach dem Abschluss: alle Ereignisse, Korrekturen und der Endstand', () => {
+  it('alle Spiele mit Ereignissen, die Korrektur, der gespeicherte Endstand; die Zahlen stimmen', async () => {
+    await spieleSpielen();
+    server.standings = STANDINGS;
+    zeigen(cup(GESPIELT, { lifecycleStatus: 'finished' }));
+    await sichern();
+    await fertig();
+
+    const file = await datei();
+    expect(file.source).toBe('server');
+    expect(file.version).toBe('2.0');
+    expect(typesOf(file, SPIEL_8)).toEqual(['MATCH_START', 'GOAL', 'GOAL', 'GOAL', 'MATCH_END']);
+    expect(typesOf(file, SPIEL_9)).toEqual(['MATCH_START', 'GOAL', 'MATCH_END', 'CORRECTION']);
+    expect(file.finalStandings).toEqual({ snapshot: STANDINGS.snapshot, finishedAt: STANDINGS.finished_at });
+    expect(file.counts).toEqual({ matches: 3, teams: 4, entries: 9, events: 4 });
+  });
+
+  it('auch Einträge, die nur der Server kennt (anderes Gerät), stehen in der Datei', async () => {
+    await spieleSpielen();
+    const vomServer = new Map(server.events);
+    h.engine.stop();
+    vi.stubGlobal('indexedDB', new IDBFactory()); // Ollis anderes Gerät: leerer Speicher
+    await engineFor();
+    server.events = vomServer;
+    zeigen(cup(GESPIELT));
+    await sichern();
+    await fertig();
+
+    expect(entriesOf(await datei(), SPIEL_8)).toHaveLength(5);
+  });
+
+  it('Abpfiff, Strafstoßschuss und zurückgenommenes Tor stehen in der Datei', async () => {
+    await open(CTX_FINALE);
+    await commands.start(FINALE, CTX_FINALE, 'leitung', KO_RULES);
+    await commands.goal(FINALE, CTX_FINALE, 'leitung', HEIM, false);
+    const tor = h.engine.view(FINALE)?.log.at(-1)?.id ?? '';
+    await commands.retract(FINALE, CTX_FINALE, 'leitung', tor);
+    await commands.finish(FINALE, CTX_FINALE, 'leitung');
+    await commands.recordShot(FINALE, CTX_FINALE, 'leitung', HEIM, true, 7);
+    await settle();
+    zeigen(cup({ [FINALE]: { scoreA: 0, scoreB: 0, matchStatus: 'running' } }));
+    await sichern();
+    await fertig();
+
+    const file = await datei();
+    expect(typesOf(file, FINALE)).toEqual(['MATCH_START', 'GOAL', 'RETRACT', 'MATCH_END', 'SHOOTOUT_KICK']);
+    expect(file.counts.events).toBe(0); // das zurückgenommene Tor zählt nicht
+  });
+});
+
+describe('@TE-010 vor dem Abschluss', () => {
+  it('alle Spiele und die 3 Tore von Spiel 8, kein Endstand', async () => {
+    await spieleSpielen();
+    server.standings = STANDINGS; // selbst wenn eine alte Zeile da wäre
+    zeigen(cup(GESPIELT));
+    await sichern();
+    await fertig();
+
+    const file = await datei();
+    expect(typesOf(file, SPIEL_8).filter((type) => type === 'GOAL')).toHaveLength(3);
+    expect(file.matchEntries).toHaveLength(3);
+    expect(file).not.toHaveProperty('finalStandings');
+  });
+});
+
+describe('@TE-005 keine halbe Datei', () => {
+  const UNVOLLSTAENDIG = /Die Sicherung ist nicht vollständig, deshalb wurde keine Datei gespeichert\./;
+
+  async function erwarteAbbruch(): Promise<void> {
+    await sichern();
+    expect(await screen.findByText(UNVOLLSTAENDIG)).toBeInTheDocument();
+    expect(downloads).toHaveLength(0);
+    expect(screen.queryByTestId('backup-from-device')).not.toBeInTheDocument(); // Server antwortet (@TE-013, Gegenbeispiel)
+    expect(taste()).toBeEnabled();
+  }
+
+  it('Server liefert die Ereignisse von Spiel 8 nicht → Meldung, keine Datei; zweiter Tipp gelingt', async () => {
+    await spieleSpielen();
+    const liefern = h.fetchConfirmed.getMockImplementation();
+    h.fetchConfirmed.mockImplementation((matchId, watermark) => (matchId === SPIEL_8 ? Promise.reject(new Error('500')) : liefern!(matchId, watermark)));
+    zeigen(cup(GESPIELT));
+    await erwarteAbbruch();
+
+    h.fetchConfirmed.mockImplementation(liefern!);
+    await sichern();
+    await fertig();
+    expect(entriesOf(await datei(), SPIEL_8)).toHaveLength(5);
+    expect(screen.queryByText(UNVOLLSTAENDIG)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['nicht lesbar', () => { server.standingsError = true; }],
+    ['nicht vorhanden', () => { server.standings = null; }],
+  ])('abgeschlossen und Endstand %s → keine Datei', async (_name, vorbereiten) => {
+    await spieleSpielen();
+    vorbereiten();
+    zeigen(cup(GESPIELT, { lifecycleStatus: 'finished' }));
+    await erwarteAbbruch();
+  });
+
+  it('Klärungsliste nicht lesbar → keine Datei', async () => {
+    server.reviewsError = true;
+    zeigen(cup());
+    await erwarteAbbruch();
+  });
+
+  it('Server kennt Einträge zu einem Spiel, das der Lauf nicht laden kann → keine Datei', async () => {
+    await spieleSpielen();
+    zeigen({ ...cup(GESPIELT), teams: cup().teams.filter((team) => team.id !== FC_NORD) });
+    await erwarteAbbruch();
+  });
+
+  it('ein Spiel weicht dauerhaft vom Server ab → keine Datei', async () => {
+    await spieleSpielen();
+    vi.spyOn(h.engine, 'status').mockReturnValue({ lastError: null, divergent: true });
+    zeigen(cup(GESPIELT));
+    await erwarteAbbruch();
+  });
+
+  it('Turnierobjekt älter als die Einträge und kein frisches da → keine Datei', async () => {
+    await spieleSpielen();
+    zeigen(cup());
+    await sichern();
+    expect(await screen.findByText(/Der Spielstand hat sich gerade geändert/)).toBeInTheDocument();
+    expect(downloads).toHaveLength(0);
+  });
+
+  it('Turnierobjekt älter als die Einträge → frisch geladen, die Datei trägt den neuen Stand', async () => {
+    await spieleSpielen();
+    zeigen(cup(), { get: () => Promise.resolve(cup(GESPIELT)) });
+    await sichern();
+    await fertig();
+    expect((await datei()).tournament.matches[0]).toMatchObject({ scoreA: 2, scoreB: 1 });
+  });
+});
+
+describe('@TE-004 wartende Einträge', () => {
+  it('2 wartende Tore stehen in der Datei und sind markiert, bestätigte nicht', async () => {
+    await open(CTX_8);
+    await commands.start(SPIEL_8, CTX_8, 'leitung', RULES);
+    await settle();
+    h.api.mockImplementation(() => Promise.reject(networkError()));
+    await commands.goal(SPIEL_8, CTX_8, 'leitung', FC_NORD, false);
+    await commands.goal(SPIEL_8, CTX_8, 'leitung', FC_NORD, false);
+    await settle();
+    zeigen(cup({ [SPIEL_8]: { scoreA: 0, scoreB: 0, matchStatus: 'running' } }));
+    await sichern();
+    await fertig();
+
+    const file = await datei();
+    expect(entriesOf(file, SPIEL_8).map((entry) => [entry.type, entry.pending])).toEqual([['MATCH_START', false], ['GOAL', true], ['GOAL', true]]);
+  });
+});
+
+describe('@TE-003 / @TE-011 / @TE-012 ohne Netz', () => {
+  it('@TE-003 Datei aus dem Gerät, Hinweis „Stand vom Gerät“, derselbe Vermerk in der Datei, kein Server-Zugriff', async () => {
+    await spieleSpielen();
+    ohneNetz();
+    zeigen(cup(GESPIELT));
+    await sichern();
+    await fertig();
+
+    const file = await datei();
+    expect(file.source).toBe('device');
+    expect(entriesOf(file, SPIEL_8)).toHaveLength(5);
+    const hinweis = screen.getByTestId('backup-device-notice');
+    expect(hinweis).toHaveTextContent('Stand vom Gerät');
+    expect(file.hints?.[0]).toBe('Stand vom Gerät');
+    for (const zeile of file.hints ?? []) { expect(hinweis).toHaveTextContent(zeile); }
+    expect(server.calls).toBe(0);
+    expect(h.fetchConfirmed).not.toHaveBeenCalled();
+  });
+
+  it('@TE-011 nach dem Abschluss fehlt der Endstand, Olli liest es und die Datei nennt es', async () => {
+    await spieleSpielen();
+    server.standings = STANDINGS;
+    ohneNetz();
+    zeigen(cup(GESPIELT, { lifecycleStatus: 'finished' }));
+    await sichern();
+    await fertig();
+
+    const file = await datei();
+    const satz = 'Der Endstand fehlt. Sichere mit Netz noch einmal.';
+    expect(file).not.toHaveProperty('finalStandings');
+    expect(file.hints).toContain(satz);
+    expect(screen.getByTestId('backup-device-notice')).toHaveTextContent(satz);
+  });
+
+  it('@TE-012 Spiel 8 beendet ohne Einträge auf dem Gerät: Anzahl sichtbar, Spiel in der Datei gekennzeichnet', async () => {
+    ohneNetz();
+    zeigen(cup({ [SPIEL_8]: { scoreA: 2, scoreB: 1, matchStatus: 'finished' } }));
+    await sichern();
+    await fertig();
+
+    const file = await datei();
+    expect(screen.getByTestId('backup-device-notice')).toHaveTextContent('Zu 1 Spiel fehlen die Einträge (Tore, Karten) auf diesem Gerät.');
+    expect(file.matchEntries.filter((match) => match.missingOnDevice).map((match) => match.matchId)).toEqual([SPIEL_8]);
+  });
+
+  it('Gegenbeispiel: mit Netz kein Hinweis und kein Vermerk', async () => {
+    zeigen(cup());
+    await sichern();
+    await fertig();
+    expect(screen.queryByTestId('backup-device-notice')).not.toBeInTheDocument();
+    expect(await datei()).not.toHaveProperty('hints');
+  });
+});
+
+describe('@TE-013 Server im Hallen-WLAN nicht erreichbar', () => {
+  async function erwarteAngebot(): Promise<void> {
+    expect(await screen.findByTestId('backup-unreachable')).toHaveTextContent('Der Server ist nicht erreichbar.');
+    expect(downloads).toHaveLength(0);
+  }
+
+  it('Netzfehler → keine Datei, ein Tipp sichert den Stand vom Gerät', async () => {
+    server.idsError = { message: 'TypeError: Failed to fetch', code: '' };
+    const user = userEvent.setup();
+    zeigen(cup());
+    await sichern(user);
+    await erwarteAngebot();
+
+    await user.click(screen.getByTestId('backup-from-device'));
+    await fertig();
+    expect((await datei()).source).toBe('device');
+    expect(screen.queryByTestId('backup-unreachable')).not.toBeInTheDocument();
+  });
+
+  it('gar keine Antwort → nach der Zeitgrenze dieselbe Meldung statt endlos warten', async () => {
+    server.idsHang = true;
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime.bind(vi) });
+    zeigen(cup());
+    await user.click(taste());
+    await vi.waitFor(() => expect(server.calls).toBe(1));
+    await act(() => vi.advanceTimersByTimeAsync(8000));
+    await erwarteAngebot();
+  });
+});
+
+describe('@TE-014 Einträge in der Klärung', () => {
+  it('Tor vom Server-Klärungsstapel steht als „in Klärung“ in der Datei und zählt nicht', async () => {
+    await spieleSpielen();
+    server.reviews = [{
+      eventId: testUuid(95), matchId: SPIEL_8, matchNumber: 8, field: 1, kind: 'review', reason: 'CONTROL_LOST', detail: {},
+      receivedAt: 1_790_000_000_000, author: 'Tom', deviceLabel: null, decision: null,
+      entry: { type: 'GOAL', teamId: FC_NORD, section: 1, clockMs: 1000, payload: {}, targetId: null, deviceAt: 1_790_000_000_000 },
+    }];
+    zeigen(cup(GESPIELT));
+    await sichern();
+    await fertig();
+
+    const file = await datei();
+    expect(entriesOf(file, SPIEL_8).find((entry) => entry.id === testUuid(95))).toMatchObject({ type: 'GOAL', inReview: true });
+    expect(file.counts.events).toBe(4); // 3 Tore Spiel 8, 1 Tor Spiel 9
+    expect(file.tournament.matches[0]).toMatchObject({ scoreA: 2, scoreB: 1 });
+  });
+
+  it('ohne Netz: vom Gerät übergebener Eintrag ebenso „in Klärung“', async () => {
+    await open(CTX_8);
+    await commands.start(SPIEL_8, CTX_8, 'leitung', RULES);
+    await settle();
+    h.api.mockImplementation(async (_matchId, events) => ({
+      serverTime: 1, results: events.map((event) => ({ id: event.id, status: 'review' as const, code: 'CONTROL_LOST' })),
+    }));
+    await commands.goal(SPIEL_8, CTX_8, 'leitung', FC_NORD, false);
+    await settle();
+    ohneNetz();
+    zeigen(cup({ [SPIEL_8]: { scoreA: 0, scoreB: 0, matchStatus: 'running' } }));
+    await sichern();
+    await fertig();
+
+    const file = await datei();
+    expect(entriesOf(file, SPIEL_8).filter((entry) => entry.inReview)).toEqual([expect.objectContaining({ type: 'GOAL', pending: false })]);
+    expect(file.counts.events).toBe(0);
+  });
+});
+
+describe('@TE-006 lesbar, Version, Name', () => {
+  it.each([
+    ['Hallencup Ost', 'Hallencup_Ost_backup_2026-10-03_18-30.json'],
+    ['Jürgens Fußball-Cup Öst', 'Juergens_Fussball_Cup_Oest_backup_2026-10-03_18-30.json'],
+  ])('%s → %s', async (title, name) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 9, 3, 18, 30));
+    zeigen(cup({}, { title }));
+    await sichern();
+    await fertig();
+    expect(downloads[0].name).toBe(name);
+    expect(downloads[0].file.version).toBe('2.0');
+  });
+});
+
+describe('@TE-007 / @TE-008 Recht', () => {
+  it.each(['owner', 'co-admin'])('@TE-007 %s lädt die Sicherung, auch nach dem Abschluss', async (role) => {
+    sitzung.role = role;
+    server.standings = STANDINGS;
+    zeigen(cup({}, { lifecycleStatus: 'finished' }));
+    await sichern();
+    await fertig();
+  });
+
+  it.each(['helper', 'collaborator', 'viewer'])('@TE-008 %s findet keine Sicherung (auch beim direkten Aufruf)', (role) => {
+    sitzung.role = role;
+    zeigen(cup());
+    expect(screen.queryByTestId('backup-download')).not.toBeInTheDocument();
+    expect(screen.queryByText('Backup herunterladen')).not.toBeInTheDocument();
+  });
+
+  it('Gast auf eigenem Gerät behält sie, ohne Server-Zugriff', async () => {
+    h.engine.stop();
+    await engineFor('guest');
+    zeigen(cup());
+    await sichern();
+    await fertig();
+    expect((await datei()).source).toBe('device');
+    expect(server.calls).toBe(0);
+  });
+});
+
+describe('Wiederherstellen aus 2.0 (Bestand @FU-091)', () => {
+  it('speichert nur das Turnier, die Zusatzfelder nicht', async () => {
+    await spieleSpielen();
+    server.standings = STANDINGS;
+    const user = userEvent.setup();
+    const { container } = zeigen(cup(GESPIELT));
+    await sichern(user);
+    await fertig();
+    const file = await datei();
+
+    const input = container.querySelector<HTMLInputElement>('input[type="file"]');
+    await user.upload(input!, new File([JSON.stringify(file)], 'backup.json', { type: 'application/json' }));
+    await vi.waitFor(() => expect(onTournamentUpdate).toHaveBeenCalledTimes(1));
+    const restored = onTournamentUpdate.mock.calls[0][0] as Record<string, unknown>;
+    expect(restored.title).toBe('Hallencup Ost');
+    expect(restored).not.toHaveProperty('matchEntries');
+  });
+});
