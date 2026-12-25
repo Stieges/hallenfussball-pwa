@@ -28,8 +28,7 @@ import { useMatchEngineContextOptional } from '../../match-engine/useMatchEngine
 import { useActorRole } from '../../../hooks/useActorRole';
 import { serverRulesFor } from '../../../hooks/engineServerRules';
 import { buildValidMatches, type ValidMatchEntry } from '../../../hooks/engineMatchModel';
-import { binnenGrenze, NACHLESE_GRENZE_MS } from '../../../core/utils/serverGrenze';
-import { CLOUD_READ_TIMEOUT_MS } from '../../../core/repositories/cloudAdoption';
+import { NACHLESE_GRENZE_MS } from '../../../core/utils/serverGrenze';
 import { rejectionMessageKey } from '../../../hooks/engineCommandWiringHelpers';
 import { routeForStatus } from './scoreChangeHelpers';
 import { useResultEntryAck } from './useResultEntryAck';
@@ -40,7 +39,7 @@ import type { ToastOptions } from '../../../components/ui/Toast';
 import { readForeignFieldHolder } from '../../../core/repositories/fieldControlStateRpc';
 import { getDeviceId } from '../../../core/device/deviceId';
 import { fieldHolderText } from '../../match-engine/fieldHolderText';
-import { endMatchFromSchedule, type EndPrompt } from './scheduleEndMatch';
+import { abgleichBeantwortet, endMatchFromSchedule, type EndPrompt } from './scheduleEndMatch';
 import { correctFromSchedule, leseNach, shootoutOf, type KnownScore, type ReasonPromptData, type ShootoutPromptData, type StaleInfo } from './scheduleCorrection';
 import { reopenAllowedOf, type ReopenAllowedInput } from '../../../components/schedule/actionMenu/reopenAllowed';
 
@@ -224,11 +223,11 @@ export function useScheduleResultEntry(options: UseScheduleResultEntryOptions): 
       const basedOn = engine.view(id)?.result.state.lastScoreEventId ?? null;
       // @FU-146: ein hängendes Netz hält den Eintrag nicht auf -- dann gilt der lokal bekannte Stand, der Server prüft ihn beim Senden
       const abgleich = engine.catchUp(id);
-      let nachgelesen = await binnenGrenze(abgleich);
+      let nachgelesen = await abgleichBeantwortet(engine, id, abgleich, NACHLESE_GRENZE_MS);
       const vorab = engine.view(id)?.result.state;
-      // @FU-152: „Beenden“ hat keinen Ausweg mit altem Stand -- dieselbe Anfrage bis zur Lese-Grenze weiter abwarten
-      if (nachgelesen === null && vorab && routeForStatus(vorab.status) === 'end') {
-        nachgelesen = await binnenGrenze(abgleich, CLOUD_READ_TIMEOUT_MS - NACHLESE_GRENZE_MS);
+      // @FU-152: „Beenden“ hat keinen Ausweg mit altem Stand -- denselben Abgleich weiter abwarten (je Anfrage 8 s)
+      if (!nachgelesen && vorab && routeForStatus(vorab.status) === 'end') {
+        nachgelesen = await abgleichBeantwortet(engine, id, abgleich);
       }
       const state = engine.view(id)?.result.state;
       if (!state) {
@@ -238,7 +237,7 @@ export function useScheduleResultEntry(options: UseScheduleResultEntryOptions): 
       // @FU-146/@EK-004: die Kopie kennt das Spiel nur als „geplant“, das Turnier schon gespielt oder laufend, und der Server antwortet
       // nicht -- ein Ersteintrag ginge an Grund-Abfrage und „Beenden“ vorbei. Ganz ohne Netz bleibt es beim Eintragen aus der Kopie.
       const turnierKenntMehr = (entry.matchStatus ?? 'scheduled') !== 'scheduled' || entry.hasExistingResult || knownScore !== undefined;
-      if (nachgelesen === null && state.status === 'scheduled' && turnierKenntMehr && (typeof navigator === 'undefined' || navigator.onLine)) {
+      if (!nachgelesen && state.status === 'scheduled' && turnierKenntMehr && (typeof navigator === 'undefined' || navigator.onLine)) {
         showWarning(endWarning('offline'));
         return false;
       }
@@ -261,7 +260,7 @@ export function useScheduleResultEntry(options: UseScheduleResultEntryOptions): 
       }
       if (route === 'end') {
         // @FU-112/@FU-117: „Beenden“ braucht den Server -- antwortet er nicht, gar nicht erst fragen
-        if (nachgelesen === null) {
+        if (!nachgelesen) {
           showWarning(endWarning('offline'));
           return false;
         }

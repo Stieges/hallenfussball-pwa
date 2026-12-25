@@ -51,6 +51,8 @@ const ZWEI_SEKUNDEN = 2000;
 const SPIEL_8 = 'spiel-8';
 const nie = <T,>(): Promise<T> => new Promise<T>(() => undefined);
 type Nachlesen = Awaited<ReturnType<ScheduleEngine['fetchConfirmed']>>;
+/** Wie `makeFetchConfirmed`: eine Anfrage ohne Antwort bricht an der Lese-Grenze (8 s) selbst ab. */
+const ohneAntwort = (): Promise<Nachlesen> => withCloudReadTimeout(nie<Nachlesen>());
 
 const anpfiff: EngineEvent = { id: 'start', type: 'MATCH_START', actor: 'helper', at: NOW - 120_000, section: 1, clockMs: 0, teamId: null, payload: { rules: RULES } };
 const fremdErgebnis: EngineEvent = { id: 'fremd', type: 'RESULT_ENTRY', actor: 'leitung', at: NOW - 60_000, section: null, clockMs: null, teamId: null, payload: { scores: { [SV_SUED]: 2, [FC_NORD]: 1 } } };
@@ -397,9 +399,33 @@ describe('@FU-146 Eintragen wartet nicht auf ein hängendes Netz', () => {
       expect(gesendet(h, SPIEL_9)).toEqual([['GOAL'], ['RESULT_ENTRY']]);
     });
 
-    it('@FU-152 Server antwortet beim Nachlesen nicht: „Geht nur mit Netz“ erst nach 8 Sekunden, keine Rückfrage, Taste wieder bedienbar', async () => {
+    it('@FU-152 eigenes Tor im Ausgang, jede Antwort 5 Sekunden, der Sender stößt den Abgleich an: beendet, kein Netz-Hinweis', async () => {
+      h.engine.stop();
+      h = await makeScheduleEngine(undefined, { senderGleichtAb: true });
+      const view = await spielLaeuft();
+      await vorgemerktesTor();
+      h.fetchConfirmed.mockImplementation((_matchId, watermark) => nach(5000, () => ({ events: [], newWatermark: watermark })));
+      h.api.mockImplementation((_matchId, events) => nach(5000, () => acceptAll(events)));
+      const done = view.enter(SPIEL_9, 1, 0);
+      expect(await rueckfrage(view.prompt, 12_000)).toBe(true);
+      view.answer('yes');
+      expect(await binnen(done, 30_000)).toBe(true);
+      expect(view.warnungen()).toEqual([]);
+      expect(gesendet(h, SPIEL_9)).toEqual([['GOAL'], ['RESULT_ENTRY']]);
+    });
+
+    it('@FU-152 es gibt immer ein Ende: bricht die Anfrage selbst nie ab, kommt der Hinweis nach der weiten Obergrenze', async () => {
       const view = await spielLaeuft();
       h.fetchConfirmed.mockImplementation(() => nie<Nachlesen>());
+      const done = view.enter(SPIEL_9, 3, 1);
+      expect(await binnen(done, 40_000)).toBe(false);
+      expect(view.warnungen()).toEqual([OHNE_NETZ]);
+      await nichtsGespeichert();
+    });
+
+    it('@FU-152 Server antwortet beim Nachlesen nicht: „Geht nur mit Netz“ erst nach 8 Sekunden, keine Rückfrage, Taste wieder bedienbar', async () => {
+      const view = await spielLaeuft();
+      h.fetchConfirmed.mockImplementation(ohneAntwort);
       for (let versuch = 1; versuch <= 2; versuch += 1) {
         const done = view.enter(SPIEL_9, 3, 1);
         expect(await binnen(done, 7800)).toBe('haengt');
@@ -415,7 +441,7 @@ describe('@FU-146 Eintragen wartet nicht auf ein hängendes Netz', () => {
       const view = await spielLaeuft();
       const done = view.enter(SPIEL_9, 3, 1);
       expect(await rueckfrage(view.prompt)).toBe(true);
-      h.fetchConfirmed.mockImplementation(() => nie<Nachlesen>());
+      h.fetchConfirmed.mockImplementation(ohneAntwort);
       view.answer('yes');
       expect(await binnen(done, 7800)).toBe('haengt');
       expect(await binnen(done, 400)).toBe(false);
@@ -468,7 +494,7 @@ describe('@FU-146 Eintragen wartet nicht auf ein hängendes Netz', () => {
     it('@FU-152 Senden ohne Antwort und der Abgleich hängt: „Nicht gesendet“ erst nach weiteren 8 Sekunden, Taste wieder bedienbar', async () => {
       const { view, done } = await sendenOhneAntwort();
       h.fetchConfirmed.mockImplementation((_matchId, watermark) => (
-        h.api.mock.calls.length > 0 ? nie<Nachlesen>() : Promise.resolve({ events: [], newWatermark: watermark })
+        h.api.mock.calls.length > 0 ? ohneAntwort() : Promise.resolve({ events: [], newWatermark: watermark })
       ));
       view.answer('yes');
       expect(await binnen(done, 15_000 + 7800)).toBe('haengt');
