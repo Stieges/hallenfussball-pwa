@@ -7,11 +7,12 @@ import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import type { ReactNode } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, fireEvent, render as renderUi, renderHook, screen, cleanup } from '@testing-library/react';
+import { act, fireEvent, render as renderUi, renderHook, screen, cleanup, waitFor } from '@testing-library/react';
 
 vi.unmock('i18next');
 vi.unmock('react-i18next');
 vi.mock('../../../../hooks/useActorRole', () => ({ useActorRole: () => 'leitung' }));
+vi.mock('../../../../components/ui/Toast', () => ({ useToast: () => ({ showWarning: vi.fn(), showError: vi.fn(), showSuccess: vi.fn(), showInfo: vi.fn() }) }));
 
 import { initRealDeI18n } from '../../../../test/realDeI18n';
 import { MatchEngineContext } from '../../../match-engine/matchEngineContextInstance';
@@ -21,13 +22,16 @@ import { toShootoutKicks } from '../../../../core/match/client/viewAdapters';
 import { buildValidMatches } from '../../../../hooks/engineMatchModel';
 import { serverRulesFor } from '../../../../hooks/engineServerRules';
 import { createMockMatch } from '../../../../test/factories';
+import { makeLiveMatch } from '../../../../components/live-cockpit/__tests__/cockpitFixtures';
 import { resultOf, slots, testUuid, vs } from '../../../../test/matchSlotFixtures';
 import { teamSlot } from '../../../../core/models/matchSlot';
-import { FC_NORD, HEIM, GAST, SPIEL_7, SV_SUED, makeScheduleEngine, scheduleTournament, settle, type ScheduleEngine } from '../../../../test/scheduleEngineHarness';
+import { FC_NORD, HEIM, GAST, NOW, SPIEL_7, SV_SUED, makeScheduleEngine, scheduleTournament, settle, type ScheduleEngine } from '../../../../test/scheduleEngineHarness';
 import type { Match, Tournament } from '../../../../types/tournament';
 import { ShootoutProtocolRows } from '../../../../components/live-cockpit/components/ShootoutProtocolRows';
 import { rejectionReasonKey } from '../../../collaboration/outbox/rejectionText';
 import { ScheduleResultEntryPrompt } from '../../components/ScheduleResultEntryPrompt';
+import { NACHLESE_GRENZE_MS } from '../scheduleCorrection';
+import { useCockpitKorrektur } from '../useCockpitKorrektur';
 import { useScheduleResultEntry, type UseScheduleResultEntryOptions } from '../useScheduleResultEntry';
 
 await initRealDeI18n();
@@ -102,6 +106,21 @@ async function spiele(h: ScheduleEngine, tournament: Tournament, tore: [number, 
   h.api.mockClear();
 }
 
+/**
+ * Was der Server beim Nachlesen liefert, wenn inzwischen ein anderes Gerät auf `tore` korrigiert hat: alle schon angenommenen
+ * Einträge des Spiels und danach die fremde Korrektur (Grundlage: der jetzige Stand).
+ */
+async function serverMitFremderKorrektur(h: ScheduleEngine, tournament: Tournament, tore: [number, number]) {
+  const { ctx, matchId } = entryOf(tournament, HF1);
+  const copy = await h.store.load(h.value.accountId, matchId);
+  const bisher = [...(copy?.confirmed ?? []), ...(copy?.acked ?? [])].map((event, i) => ({ ...event, seq: i + 1 }));
+  const fremd = {
+    id: testUuid(900), type: 'CORRECTION' as const, actor: 'leitung' as const, at: NOW + 1, section: null, clockMs: null, teamId: null, targetId: null,
+    payload: { scores: { [ctx.teamAId]: tore[0], [ctx.teamBId]: tore[1] }, reason: 'input_error', basedOn: stateOf(h, tournament, HF1).lastScoreEventId }, seq: bisher.length + 1,
+  };
+  return { events: [...bisher, fremd], newWatermark: fremd.seq };
+}
+
 const zeige = (view: ReturnType<typeof setup>) => renderUi(<ScheduleResultEntryPrompt prompt={view.prompt()} answerPrompt={vi.fn()} />);
 
 describe('Strafstoß-Abfrage in der Korrektur', () => {
@@ -128,9 +147,10 @@ describe('Strafstoß-Abfrage in der Korrektur', () => {
       return { view, done };
     }
 
-    it('@EK-018 Zeile „Strafstoßschießen“: Ergebnis des Strafstoßschießens, „Wieder öffnen“ daneben, kein Satz zur Verlängerung', async () => {
+    it('@EK-018 Zeile „Strafstoßschießen“: „Es fehlt ein Sieger“, „Wieder öffnen“ daneben, kein Satz zur Verlängerung', async () => {
       const { view, done } = await aufZweiZwei('shootout');
-      expect(screen.getByText('Ergebnis des Strafstoßschießens')).toBeInTheDocument();
+      expect(screen.getByRole('dialog', { name: 'Es fehlt ein Sieger' })).toBeInTheDocument();
+      expect(screen.getByText(/Öffne das Spiel wieder und lass schießen/)).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Wieder öffnen' })).toBeInTheDocument();
       expect(screen.queryByTestId('result-entry-shootout-rule')).toBeNull();
       expect(screen.queryByRole('button', { name: 'Endstand ändern' })).toBeNull();
@@ -142,9 +162,7 @@ describe('Strafstoß-Abfrage in der Korrektur', () => {
     it('@EK-018 Zeile „Verlängerung, dann Strafstoßschießen“: Satz zur Verlängerung, Weg zurück zum Endstand, Strafstoßergebnis, „Wieder öffnen“', async () => {
       const { view, done } = await aufZweiZwei('overtime-then-shootout');
       const satz = screen.getByTestId('result-entry-shootout-rule');
-      expect(satz).toHaveTextContent('Verlängerung, dann Strafstoßschießen');
-      expect(satz).toHaveTextContent('ändere den Endstand und trag das Tor mit ein');
-      expect(satz).toHaveTextContent('Stand es auch danach gleich');
+      expect(satz).toHaveTextContent('Fiel in der Verlängerung ein Tor, ändere den Endstand.');
       expect(screen.getByRole('button', { name: 'Endstand ändern' })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Wieder öffnen' })).toBeInTheDocument();
       await view.answer('zurueck');
@@ -156,8 +174,7 @@ describe('Strafstoß-Abfrage in der Korrektur', () => {
     it('@EK-018 Zeile „Golden Goal“: Satz zum Golden Goal, Weg zurück zum Endstand, Strafstoßergebnis (auch nach dem Golden Goal möglich)', async () => {
       const { view, done } = await aufZweiZwei('goldenGoal');
       const satz = screen.getByTestId('result-entry-shootout-rule');
-      expect(satz).toHaveTextContent('Golden Goal');
-      expect(satz).toHaveTextContent('Stand es auch danach gleich');
+      expect(satz).toHaveTextContent('Fiel ein Golden Goal, ändere den Endstand.');
       expect(screen.getByRole('button', { name: 'Endstand ändern' })).toBeInTheDocument();
       expect(screen.getByTestId('result-entry-shootout-home')).toBeInTheDocument();
       await view.answer(null);
@@ -199,10 +216,12 @@ describe('Strafstoß-Abfrage in der Korrektur', () => {
       const eintrag = await view.enter(SPIEL_7, 2, 1);
       if (view.prompt()?.kind === 'future') { await view.answer('yes'); }
       await eintrag.done;
+      h.api.mockClear();
       const { done } = await view.enter(SPIEL_7, 2, 2);
       expect(view.prompt()?.kind).toBe('reason');
       await view.answer('input_error');
-      await done;
+      expect(await done).toBe(true);
+      expect(gesendet(h).map((e) => e.type)).toEqual(['CORRECTION']);
     });
   });
 
@@ -268,6 +287,15 @@ describe('Strafstoß-Abfrage in der Korrektur', () => {
       expect(kicks.length).toBeGreaterThan(0);
       expect(kicks.every((kick) => kick.retracted)).toBe(true);
       renderUi(<ShootoutProtocolRows kicks={kicks} homeTeamId={HEIM} homeTeamName="FC Nord" awayTeamName="SG Mitte" variant="sheet" />);
+      // durchgestrichen ist nur der Schuss, nicht die Zeile und nicht das Wort; das Wort ist so groß wie der Eintrag
+      for (const marke of screen.getAllByTestId('event-retracted-mark')) {
+        const zeile = marke.closest<HTMLElement>('[data-testid="event-shootout-kick"]');
+        const text = marke.previousElementSibling as HTMLElement;
+        expect(zeile?.style.textDecoration ?? '').not.toContain('line-through');
+        expect(marke.style.textDecoration).not.toContain('line-through');
+        expect(text.style.textDecoration).toBe('line-through');
+        expect(marke.style.fontSize).toBe(text.style.fontSize);
+      }
       expect(screen.getAllByTestId('event-retracted-mark')).toHaveLength(kicks.length);
       expect(screen.getAllByTestId('event-retracted-mark')[0]).toHaveTextContent('zurückgenommen');
     });
@@ -391,6 +419,137 @@ describe('Strafstoß-Abfrage in der Korrektur', () => {
       await view.answer('input_error');
       expect(await done).toBe(false);
       expect(view.onStale).toHaveBeenCalledWith(expect.objectContaining({ now: { a: 3, b: 1 } }));
+      expect(gesendet(h)).toEqual([]);
+    });
+  });
+
+  describe('@EK-015 die Folgenwarnung kennt auch die am Feld geschossenen Strafstöße', () => {
+    it('@EK-015 1:1 mit 4:3 am Feld, Korrektur auf 1:2: das laufende Finale bekäme das Auswärtsteam statt des Heimteams', async () => {
+      const tournament = cup({ finale: 'running' });
+      await spiele(h, tournament, [1, 1], [4, 3]);
+      const view = setup(h, tournament);
+      const { done } = await view.enter(HF1, 1, 2);
+      const prompt = view.prompt();
+      expect(prompt?.kind === 'reason' ? prompt.folgen : undefined).toEqual([expect.objectContaining({ neu: 'Auswärtsteam', bisher: 'Heimteam', status: 'running' })]);
+      await view.answer(null);
+      await done;
+    });
+  });
+
+  describe('@EK-032 die fremde Änderung liegt nur beim Server', () => {
+    it.each([['Strafstoß-Abfrage', false], ['Grund-Abfrage', true]])('@EK-032 nachgelesen nach der %s: nichts gespeichert, der Stand des Servers 3:1 wird gezeigt', async (_wann, beimGrund) => {
+      const tournament = cup();
+      await spiele(h, tournament, [2, 1]);
+      const view = setup(h, tournament);
+      const { done } = await view.enter(HF1, 2, 2);
+      if (beimGrund) { await view.answer('4:3'); }
+      const antwort = await serverMitFremderKorrektur(h, tournament, [3, 1]);
+      h.fetchConfirmed.mockResolvedValue(antwort);
+      await view.answer(beimGrund ? 'input_error' : '4:3');
+      expect(await done).toBe(false);
+      expect(view.onStale).toHaveBeenCalledWith(expect.objectContaining({ now: { a: 3, b: 1 } }));
+      expect(view.prompt()).toBeNull();
+      expect(gesendet(h)).toEqual([]);
+    });
+  });
+
+  describe('@EK-033 eine Korrektur wartet nach „Speichern“ nicht auf das Netz', () => {
+    /** Netz hängt: weder Nachlesen noch Senden kommt je zurück. */
+    function netzHaengt() {
+      h.fetchConfirmed.mockImplementation(() => new Promise<never>(() => undefined));
+      h.api.mockImplementation(() => new Promise<never>(() => undefined));
+    }
+    const inWarteschlange = async (tournament: Tournament, matchId: string) =>
+      ((await h.store.load(h.value.accountId, entryOf(tournament, matchId).matchId))?.pending ?? []).map((e) => e.type);
+    /** Beantwortet die Abfragen nacheinander und wartet höchstens 4 s auf das Speichern; 'haengt' = bis dahin nicht gespeichert. */
+    async function speichern(view: ReturnType<typeof setup>, done: Promise<boolean>, antworten: ('4:3' | 'input_error')[]) {
+      for (const antwort of antworten) {
+        const art = antwort === '4:3' ? 'shootout' : 'reason';
+        // außerhalb von `act`: die nächste Abfrage kommt erst nach der Zeitgrenze, `waitFor` zeichnet dazwischen neu
+        await waitFor(() => { expect(view.prompt()?.kind).toBe(art); }, { timeout: 4000 });
+        act(() => { view.hook.result.current.answerPrompt(antwort); });
+      }
+      let ergebnis: boolean | 'haengt' = 'haengt';
+      await act(async () => {
+        ergebnis = await Promise.race([done, new Promise<'haengt'>((r) => setTimeout(() => r('haengt'), 4000))]);
+        await settle();
+      });
+      return ergebnis;
+    }
+
+    it('@EK-033 Gruppenspiel: Netz hängt nach dem Grund → die Korrektur ist auf dem Gerät gespeichert und wartet auf das Senden', async () => {
+      const tournament = cup();
+      const view = setup(h, tournament);
+      const eintrag = await view.enter(SPIEL_7, 2, 1);
+      if (view.prompt()?.kind === 'future') { await view.answer('yes'); }
+      await eintrag.done;
+      const { done } = await view.enter(SPIEL_7, 3, 1);
+      netzHaengt();
+      expect(await speichern(view, done, ['input_error'])).toBe(true);
+      expect(await inWarteschlange(tournament, SPIEL_7)).toEqual(['CORRECTION']);
+      expect(cacheColumns(stateOf(h, tournament, SPIEL_7), entryOf(tournament, SPIEL_7).ctx)).toMatchObject({ score_a: 3, score_b: 1 });
+    }, 15_000);
+
+    it('@EK-033 K.-o.-Spiel: Netz hängt ab der Strafstoß-Abfrage → Grund-Abfrage kommt, die Korrektur ist gespeichert', async () => {
+      const tournament = cup();
+      await spiele(h, tournament, [2, 1]);
+      const view = setup(h, tournament);
+      const { done } = await view.enter(HF1, 2, 2);
+      netzHaengt();
+      expect(await speichern(view, done, ['4:3', 'input_error'])).toBe(true);
+      expect(await inWarteschlange(tournament, HF1)).toEqual(['CORRECTION']);
+      expect(cacheColumns(stateOf(h, tournament, HF1), entryOf(tournament, HF1).ctx)).toMatchObject({ score_a: 2, penalty_score_a: 4, penalty_score_b: 3 });
+    }, 15_000);
+
+    it('@EK-033 ohne Netz wird gar nicht nachgelesen: sofort gespeichert', async () => {
+      const tournament = cup();
+      await spiele(h, tournament, [2, 1]);
+      const view = setup(h, tournament);
+      const { done } = await view.enter(HF1, 3, 1);
+      netzHaengt();
+      h.fetchConfirmed.mockClear();
+      vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+      const start = Date.now();
+      expect(await speichern(view, done, ['input_error'])).toBe(true);
+      expect(Date.now() - start).toBeLessThan(NACHLESE_GRENZE_MS);
+      expect(h.fetchConfirmed).not.toHaveBeenCalled();
+      expect(await inWarteschlange(tournament, HF1)).toEqual(['CORRECTION']);
+    }, 15_000);
+
+    it('@EK-033 kommt das Nachlesen erst nach der Grenze (mit fremder Änderung), bleibt es bei genau einer Korrektur ohne Fehler', async () => {
+      const tournament = cup();
+      await spiele(h, tournament, [2, 1]);
+      const view = setup(h, tournament);
+      const { done } = await view.enter(HF1, 3, 1);
+      const spaet = await serverMitFremderKorrektur(h, tournament, [4, 1]);
+      let liefern: () => void = () => undefined;
+      h.fetchConfirmed.mockImplementation(() => new Promise((resolve) => { liefern = () => resolve(spaet); }));
+      expect(await speichern(view, done, ['input_error'])).toBe(true);
+      await act(async () => { liefern(); await settle(); });
+      expect(gesendet(h).filter((e) => e.type === 'CORRECTION')).toHaveLength(1);
+      expect(view.onStale).not.toHaveBeenCalled();
+      expect(view.showWarning).not.toHaveBeenCalled();
+      expect(view.prompt()).toBeNull();
+    }, 15_000);
+  });
+
+  describe('@EK-066 „Wieder öffnen“ aus dem Cockpit', () => {
+    it('@EK-066 Korrektur im Cockpit auf 2:2: „Wieder öffnen“ führt ins Cockpit von Halbfinale 1, nichts gespeichert', async () => {
+      const tournament = cup();
+      await spiele(h, tournament, [2, 1]);
+      const oeffnen = vi.fn();
+      const liveMatches = new Map([[HF1, makeLiveMatch({ id: HF1, number: 11, status: 'FINISHED', homeScore: 2, awayScore: 1, homeTeam: { id: HEIM, name: 'Heimteam' }, awayTeam: { id: GAST, name: 'Auswärtsteam' } })]]);
+      function Cockpit() {
+        const korrektur = useCockpitKorrektur(tournament, liveMatches, true, {}, oeffnen);
+        return <><button type="button" onClick={() => { korrektur.onKorrigieren?.(HF1); }}>Korrigieren</button>{korrektur.dialoge}</>;
+      }
+      renderUi(<MatchEngineContext.Provider value={h.value}><Cockpit /></MatchEngineContext.Provider>);
+      fireEvent.click(screen.getByRole('button', { name: 'Korrigieren' }));
+      fireEvent.change(screen.getByTestId('cockpit-korrektur-home'), { target: { value: '2' } });
+      fireEvent.change(screen.getByTestId('cockpit-korrektur-away'), { target: { value: '2' } });
+      await act(async () => { fireEvent.click(screen.getByTestId('cockpit-korrektur-weiter')); await settle(); });
+      await act(async () => { fireEvent.click(await screen.findByTestId('result-entry-shootout-reopen')); await settle(); });
+      expect(oeffnen).toHaveBeenCalledExactlyOnceWith(HF1);
       expect(gesendet(h)).toEqual([]);
     });
   });

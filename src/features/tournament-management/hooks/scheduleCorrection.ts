@@ -106,7 +106,7 @@ export interface CorrectionInput {
   /** Stand beim Absenden vor dem Abgleich (für die Prüfung ohne `knownScore`) */
   basedOn: string | null;
   ask: (prompt: ReasonPromptData | ShootoutPromptData) => Promise<string | null>;
-  /** Neuer Abgleich nach einer Rückfrage: der aktuelle Zustand (@EK-032) */
+  /** Neuer Abgleich nach einer Rückfrage: der aktuelle Zustand (@EK-032), höchstens `NACHLESE_GRENZE_MS` lang (`leseNach`) */
   refresh: () => Promise<MatchState | undefined>;
   /** Entscheidungsart des Spiels laut Turnierregel */
   regel: TiebreakMode;
@@ -116,6 +116,24 @@ export interface CorrectionInput {
   staleText: (entry: ValidMatchEntry, now: string) => Promise<string>;
   onStale?: (info: StaleInfo) => void;
   t: TFunction<'tournament'>;
+}
+
+/** @EK-033: so lange wartet eine Korrektur nach einer Rückfrage höchstens auf das Nachlesen beim Server. */
+export const NACHLESE_GRENZE_MS = 1500;
+
+/**
+ * @EK-033 / @EK-032: nach einer Rückfrage beim Server nachlesen, ohne die Korrektur daran zu hängen. Ohne Netz gar nicht, mit Netz
+ * höchstens `NACHLESE_GRENZE_MS`; danach gilt der lokal bekannte Stand (eine veraltete Korrektur weist der Server über `basedOn` ab).
+ * Eine spätere Antwort oder ein später Fehler bleibt ohne Folgen.
+ */
+export async function leseNach(nachlesen: () => Promise<void>): Promise<void> {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    return;
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const grenze = new Promise<void>((resolve) => { timer = setTimeout(resolve, NACHLESE_GRENZE_MS); });
+  await Promise.race([nachlesen().catch(() => undefined), grenze]);
+  clearTimeout(timer);
 }
 
 const score = (a: number, b: number): string => `${a}:${b}`;

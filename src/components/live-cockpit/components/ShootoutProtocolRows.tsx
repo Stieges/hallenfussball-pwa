@@ -52,12 +52,13 @@ export function ShootoutProtocolRows({ kicks, homeTeamId, homeTeamName, awayTeam
         const text = bindTrailingNumber(t(`strafstoss.eintrag.${key}`, { team, nummer: kick.shooterNumber }));
         return (
           <div
-            key={kick.id} style={{ ...zeileStil, ...(kick.retracted ? retractedRowStyle : {}) }} data-testid="event-shootout-kick" data-scored={kick.scored}
+            key={kick.id} style={{ ...zeileStil, ...(kick.retracted ? { ...retractedRowStyle, textDecoration: 'none' } : {}) }} data-testid="event-shootout-kick" data-scored={kick.scored}
             aria-label={kick.retracted ? t('sidebar.retractedAria', { description: text }) : undefined}
           >
             <span aria-hidden="true" style={{ display: 'inline-flex' }}><PenaltyMark state={kick.scored ? 'scored' : 'missed'} label="" size={cssVars.iconSizes.md} /></span>
-            <span style={textStil}>{text}</span>
-            {kick.retracted && <span style={retractedMarkStyle} data-testid="event-retracted-mark">{t('sidebar.retractedMark')}</span>}
+            {/* durchgestrichen ist nur der Schuss: die Zeile ist eine Flex-Zeile, ihr Strich liefe auch durch das Wort „zurückgenommen“ */}
+            <span style={kick.retracted ? { ...textStil, textDecoration: retractedRowStyle.textDecoration } : textStil}>{text}</span>
+            {kick.retracted && <span style={{ ...retractedMarkStyle, fontSize: textStil.fontSize }} data-testid="event-retracted-mark">{t('sidebar.retractedMark')}</span>}
           </div>
         );
       })}

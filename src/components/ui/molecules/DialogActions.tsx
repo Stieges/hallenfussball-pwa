@@ -8,6 +8,8 @@
  * Dann ist der Text zu kürzen (Übersetzung), die Überlauf-Messung (`ueberlauf.element`) fängt das. (2) Bei drei oder mehr Tasten
  * entsteht je nach Platz eine Mischform (z. B. zwei Nebentasten nebeneinander, die Haupttaste allein darunter); die Haupttaste
  * steht immer zuletzt, also unten bzw. rechts. Ob Mischform oder „alle oder keine“ gilt, ist als Regelfrage offen (@OB-061 nennt zwei Tasten).
+ * `primaryOwnRow` (nur für Dialoge mit mehreren Nebentasten): Die Haupttaste steht immer allein über die volle Breite unten, die
+ * Nebentasten teilen sich die Zeile(n) darüber mit engerem Innenabstand – sonst stünde am Handy die erste Nebentaste breit allein.
  * Der Baustein setzt keinen Außenabstand: Im Dialog steht er im Fuß-Slot von `DialogSurface`/`Dialog` (S1, @OB-062), der den Abstand trägt.
  * Haupttaste mindestens `touchTargets.primary` (@OB-022), Nebentasten mindestens `touchTargets.minimum`.
  */
@@ -35,6 +37,8 @@ export interface DialogActionsProps {
   secondary?: DialogAction[];
   /** Engere Tasten (Innenabstand `md` statt `xl`): zwei Beschriftungen wie „Abbrechen“ und „Ergebnis speichern“ passen auch am Handy nebeneinander, beide Tasten in Haupttastenhöhe */
   compact?: boolean;
+  /** Haupttaste allein in der letzten Zeile, Nebentasten nebeneinander darüber (drei und mehr Tasten). */
+  primaryOwnRow?: boolean;
   'data-testid'?: string;
 }
 
@@ -51,14 +55,17 @@ const secondaryStyle: CSSProperties = { ...buttonBase, minHeight: cssVars.touchT
 // compact: engerer Innenabstand, beide Tasten gleich hoch (Haupttastenhöhe) wie im Mockup Runde 4
 const compactStyle: CSSProperties = { padding: `${cssVars.spacing.sm} ${cssVars.spacing.md}`, minHeight: cssVars.touchTargets.primary };
 
-export const DialogActions = ({ primary, primaryVariant = 'primary', secondary = [], compact = false, 'data-testid': testId = 'dialog-actions' }: DialogActionsProps) => (
+const ownRowPrimary: CSSProperties = { flexBasis: '100%' };
+const ownRowSecondary: CSSProperties = { padding: `${cssVars.spacing.sm} ${cssVars.spacing.md}` };
+
+export const DialogActions = ({ primary, primaryVariant = 'primary', secondary = [], compact = false, primaryOwnRow = false, 'data-testid': testId = 'dialog-actions' }: DialogActionsProps) => (
   <div style={row} data-testid={testId} data-dialog-actions>
     {secondary.map((a, i) => (
-      <Button key={a['data-testid'] ?? i} ref={a.buttonRef} variant="secondary" size="lg" style={compact ? { ...secondaryStyle, ...compactStyle } : secondaryStyle} onClick={a.onClick} disabled={a.disabled} data-testid={a['data-testid']}>
+      <Button key={a['data-testid'] ?? i} ref={a.buttonRef} variant="secondary" size="lg" style={{ ...secondaryStyle, ...(compact ? compactStyle : {}), ...(primaryOwnRow ? ownRowSecondary : {}) }} onClick={a.onClick} disabled={a.disabled} data-testid={a['data-testid']}>
         {a.label}
       </Button>
     ))}
-    <Button ref={primary.buttonRef} variant={primaryVariant} size="lg" style={compact ? { ...primaryStyle, ...compactStyle } : primaryStyle} onClick={primary.onClick} disabled={primary.disabled} loading={primary.loading} data-testid={primary['data-testid']} data-primary>
+    <Button ref={primary.buttonRef} variant={primaryVariant} size="lg" style={{ ...primaryStyle, ...(compact ? compactStyle : {}), ...(primaryOwnRow ? ownRowPrimary : {}) }} onClick={primary.onClick} disabled={primary.disabled} loading={primary.loading} data-testid={primary['data-testid']} data-primary>
       {primary.label}
     </Button>
   </div>

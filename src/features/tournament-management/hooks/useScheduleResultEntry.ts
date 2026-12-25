@@ -39,7 +39,7 @@ import { readForeignFieldHolder } from '../../../core/repositories/fieldControlS
 import { getDeviceId } from '../../../core/device/deviceId';
 import { fieldHolderText } from '../../match-engine/fieldHolderText';
 import { endMatchFromSchedule, type EndPrompt } from './scheduleEndMatch';
-import { correctFromSchedule, shootoutOf, type KnownScore, type ReasonPromptData, type ShootoutPromptData, type StaleInfo } from './scheduleCorrection';
+import { correctFromSchedule, leseNach, shootoutOf, type KnownScore, type ReasonPromptData, type ShootoutPromptData, type StaleInfo } from './scheduleCorrection';
 import { reopenAllowedOf, type ReopenAllowedInput } from '../../../components/schedule/actionMenu/reopenAllowed';
 
 export type ResultEntryPrompt =
@@ -306,7 +306,7 @@ export function useScheduleResultEntry(options: UseScheduleResultEntryOptions): 
           tournament, entry, state, commands, actor, scores, entered: { home: scoreA, away: scoreB }, knockout, lockFinishedResults, knownScore, basedOn, onStale,
           ask, warn: showWarning, staleText, t,
           refresh: async () => {
-            await engine.catchUp(id);
+            await leseNach(() => engine.catchUp(id));
             return engine.view(id)?.result.state;
           },
           regel: state.tiebreakMode ?? serverRulesFor(tournament, match).tiebreak ?? 'shootout',

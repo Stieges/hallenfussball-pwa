@@ -239,6 +239,29 @@ async function messe(page: Page, art: string): Promise<string[]> {
   return hartBefunde(page, art);
 }
 
+/** Tasten-Fuß am Handy: „Weiter“ allein über die volle Breite unten, die Nebentasten darüber; kein Umbruch im Tastentext, Tippflächen nach Regel. */
+async function pruefeTastenfuss(page: Page): Promise<void> {
+  const fuss = page.getByTestId('result-entry-shootout-dialog').getByTestId('dialog-actions');
+  const masse = await fuss.evaluate((el) => ({
+    breite: el.getBoundingClientRect().width,
+    tasten: [...el.querySelectorAll('button')].map((b) => {
+      const r = b.getBoundingClientRect();
+      return { haupt: b.hasAttribute('data-primary'), top: r.top, breite: r.width, hoehe: r.height, ueberlauf: b.scrollWidth > b.clientWidth + 1 };
+    }),
+  }));
+  const haupt = masse.tasten.filter((t) => t.haupt);
+  const neben = masse.tasten.filter((t) => !t.haupt);
+  expect(haupt).toHaveLength(1);
+  expect(Math.abs(haupt[0].breite - masse.breite)).toBeLessThanOrEqual(1);
+  expect(haupt[0].hoehe).toBeGreaterThanOrEqual(56);
+  for (const taste of neben) {
+    expect(taste.top).toBeLessThan(haupt[0].top);
+    expect(taste.hoehe).toBeGreaterThanOrEqual(44);
+    expect(taste.ueberlauf).toBe(false);
+  }
+  if (neben.length === 2) { expect(neben[0].top).toBe(neben[1].top); }
+}
+
 const GERAETE = [
   { name: 'handy', width: 390, height: 844, art: 'handy' },
   { name: 'tablet', width: 820, height: 1180, art: 'tablet' },
@@ -248,6 +271,47 @@ const GERAETE = [
 test.describe('Korrektur eines K.-o.-Spiels: Messung und Bilder', () => {
   test.beforeEach(({ browserName: _ }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop', 'Setzt die Fenstergröße selbst');
+  });
+
+  test('@EK-018 @EK-066 Tasten am Handy (360 und 390 px): „Weiter“ allein unten, auch mit „Wieder öffnen“ und „Endstand ändern“ zusammen', async ({ page, seedIndexedDB }) => {
+    test.setTimeout(60_000);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await seedIndexedDB({ tournaments: [turnier('overtime-then-shootout')] });
+    await spieleAmFeld(page, '2:1');
+    await korrigiereImSpielplan(page, 2, 2);
+    await expect(page.getByTestId('result-entry-shootout-reopen')).toBeVisible();
+    await expect(page.getByTestId('result-entry-shootout-back')).toBeVisible();
+    const ordner = process.env.KORREKTUR_BILDER;
+    for (const [breite, hoehe] of [[360, 740], [390, 844]] as const) {
+      for (const schema of ['light', 'dark'] as const) {
+        await page.emulateMedia({ colorScheme: schema });
+        await page.setViewportSize({ width: breite, height: hoehe });
+        expect(await messe(page, 'handy')).toEqual([]);
+        await pruefeTastenfuss(page);
+        if (ordner) { await page.screenshot({ path: `${ordner}/6-vier-tasten-${breite}-${schema}.png`, animations: 'disabled' }); }
+      }
+    }
+  });
+
+  test('@EK-018 am Feld 2:1, Finale läuft schon: „Es fehlt ein Sieger“, ohne „Wieder öffnen“ – Strafstoßschießen nachholen', async ({ page, seedIndexedDB }) => {
+    test.setTimeout(60_000);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await seedIndexedDB({ tournaments: [turnier('shootout', 'running')] });
+    await spieleAmFeld(page, '2:1');
+    await korrigiereImSpielplan(page, 2, 2);
+    await expect(page.getByRole('dialog', { name: 'Es fehlt ein Sieger' })).toBeVisible();
+    await expect(page.getByTestId('result-entry-shootout-not-shot')).toContainText('Hol das Strafstoßschießen nach');
+    await expect(page.getByTestId('result-entry-shootout-reopen')).toHaveCount(0);
+    await expect(page.getByTestId('result-entry-shootout-save')).toBeDisabled();
+    const ordner = process.env.KORREKTUR_BILDER;
+    for (const geraet of GERAETE) {
+      for (const schema of ['light', 'dark'] as const) {
+        await page.emulateMedia({ colorScheme: schema });
+        await page.setViewportSize({ width: geraet.width, height: geraet.height });
+        expect(await messe(page, geraet.art)).toEqual([]);
+        if (ordner) { await page.screenshot({ path: `${ordner}/7-nachholen-${geraet.name}-${schema}.png`, animations: 'disabled' }); }
+      }
+    }
   });
 
   test('@EK-018 Golden Goal: der Regel-Satz nennt das Golden Goal', async ({ page, seedIndexedDB }) => {
@@ -282,6 +346,13 @@ test.describe('Korrektur eines K.-o.-Spiels: Messung und Bilder', () => {
         await trageEin(page);
         await korrigiereImSpielplan(page, 2, 2);
         await expect(page.getByTestId('result-entry-shootout-rule')).toContainText('Verlängerung');
+        if (geraet.name === 'handy') {
+          for (const breite of [360, 390]) {
+            await page.setViewportSize({ width: breite, height: geraet.height });
+            expect(await messe(page, 'handy')).toEqual([]);
+            await pruefeTastenfuss(page);
+          }
+        }
         expect(await messe(page, geraet.art)).toEqual([]);
         await bild('1-abfrage-verlaengerung');
         await page.getByTestId('result-entry-shootout-home').fill('3');

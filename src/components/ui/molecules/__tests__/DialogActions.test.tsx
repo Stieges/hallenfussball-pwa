@@ -5,7 +5,7 @@
  * tests/e2e/dialog-actions.spec.ts am PDF-Dialog.
  */
 import { describe, it, expect, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DialogActions } from '../DialogActions';
@@ -38,6 +38,17 @@ describe('DialogActions', () => {
       />,
     );
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Eins', 'Zwei', 'Haupt']);
+  });
+
+  it('primaryOwnRow: Haupttaste füllt ihre eigene Zeile, Nebentasten teilen sich die Zeile darüber – ohne die Angabe wie bisher', () => {
+    renderPdf({ primaryOwnRow: true });
+    expect(screen.getByTestId('save').style.flexBasis).toBe('100%');
+    expect(screen.getByTestId('cancel').style.flexBasis).toBe('auto');
+    expect(screen.getByTestId('cancel').style.padding).toBe('var(--spacing-sm) var(--spacing-md)');
+    cleanup();
+    renderPdf();
+    expect(screen.getByTestId('save').style.flexBasis).toBe('auto');
+    expect(screen.getByTestId('cancel').style.padding).not.toBe('var(--spacing-sm) var(--spacing-md)');
   });
 
   it('nebeneinander bei Platz, untereinander bei Platzmangel: umbrechende Zeile, Tasten füllen die Zeile, Beschriftung einzeilig', () => {
