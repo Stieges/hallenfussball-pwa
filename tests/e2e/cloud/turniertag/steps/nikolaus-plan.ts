@@ -8,7 +8,8 @@
  */
 import { expect, type Page } from '@playwright/test';
 import { E2E_NIKOLAUS_CUPS, E2E_NIKOLAUS_HOST_TEAM_NAMES } from '../../testData';
-import { expectPageAnchor, expectSollMarker, vorbedingung } from './shared';
+import { berlinZeit, stelleMonitorUhr, stelleServerZeit } from './monitorUhr';
+import { expectPageAnchor, expectSollMarker, getRows, vorbedingung } from './shared';
 import { openCockpit } from '../../engineHelpers';
 import { fetchNikolausSpiele, handyKontext, ladeSpielplan, NIKOLAUS, openNikolausPath, paarung, spielnummer, type NikolausMatch } from './nikolaus-shared';
 import type { StepContext, TurniertagStep } from './types';
@@ -132,7 +133,9 @@ async function markierungImAssistenten({ asRole }: StepContext): Promise<void> {
 /**
  * N5: vor dem ersten Anpfiff (Zwilling des Turniers, kein Spiel angepfiffen) zieht die Turnierleitung den ganzen Zeitplan um 15 Minuten vor.
  * Zuschauer-Seite, Hallenmonitor und Toms Helfer-Handy liegen offen: sie zeigen es ohne Neuladen innerhalb von 10 Sekunden, Spiel 1 mit „ursprünglich 16:30“,
- * Spiel 2 um 16:25; Toms Helfer-Handy zeigt Spiel 1 um 16:15 und lässt es anpfeifen (@ZP-089, @ZP-090). Die Warnung „Spiel 1 beginnt in 5 Minuten“ hängt an der Uhrzeit 16:10 und ist nicht Teil dieses Schritts.
+ * Spiel 2 um 16:25; Toms Helfer-Handy zeigt Spiel 1 um 16:15 und lässt es anpfeifen (@ZP-089, @ZP-090).
+ * Uhrzeit: Turnierleitung und Monitor rechnen mit der Serverzeit; sie wird auf den Turniertag gestellt (Turnierleitung kurz nach
+ * 16:09, damit „in 5 Minuten“ gilt; Monitor 16:12, damit 16:15 innerhalb seiner Vorlaufzeit liegt).
  */
 async function zeitplanVorziehen({ asRole, browser }: StepContext): Promise<void> {
   const spiele = await vorbedingung('Zwilling laden, kein Spiel angepfiffen', async () => {
@@ -140,17 +143,20 @@ async function zeitplanVorziehen({ asRole, browser }: StepContext): Promise<void
     expect(geladen.map((s) => s.actual_start), 'im Zwilling ist noch kein Spiel angepfiffen').toEqual(geladen.map(() => null));
     return geladen;
   });
+  const [turnier] = await getRows<{ date: string }>(`tournaments?id=eq.${ZWILLING.tournamentId}&select=date`, 'Turniertag des Zwillings');
   const zuschauerKontext = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const zuschauer = await zuschauerKontext.newPage();
   await zuschauer.goto(`/#/live/${ZWILLING.shareCode}`);
   await expectPageAnchor(zuschauer.getByRole('heading', { level: 1 }).first(), 'Zuschauer-Seite des Zwillings');
   const monitor = await (await browser.newContext({ viewport: { width: 1920, height: 1080 } })).newPage();
+  await stelleMonitorUhr(monitor, berlinZeit(turnier.date, '16:12'));
   await monitor.goto(`/#/display/${ZWILLING.tournamentId}/${ZWILLING.monitorId}`);
   const { page: tom } = await handyKontext(browser, 'helper');
   await openCockpit(tom, ZWILLING.tournamentId, spiele[0].id);
   await expectPageAnchor(tom.getByTestId('team-name-home'), 'Cockpit von Spiel 1 auf Toms Helfer-Handy');
 
   const ownerPage = await asRole('owner');
+  await stelleServerZeit(ownerPage, berlinZeit(turnier.date, '16:09') + 5000);
   await openNikolausPath(ownerPage, '/schedule', ZWILLING);
   await expectPageAnchor(ownerPage.getByRole('button', { name: 'Spielplan bearbeiten' }), 'Spielplan der Turnierleitung');
   await expectSollMarker(ownerPage, 'schedule-shift-button');
@@ -161,16 +167,21 @@ async function zeitplanVorziehen({ asRole, browser }: StepContext): Promise<void
   await ownerPage.getByTestId('time-shift-direction-earlier').click();
   await ownerPage.getByTestId('time-shift-quick-15').click();
   await expect(ownerPage.getByTestId('time-shift-summary')).toContainText('Spiel 1 beginnt um 16:15 statt 16:30 · 15 Spiele rücken 15 Minuten vor · neues Ende 18:45', { timeout: 5000 });
+  await expect(ownerPage.getByTestId('time-shift-warning').filter({ hasText: 'beginnt in' }), 'Warnung, ohne zu sperren').toContainText('Spiel 1 beginnt in 5 Minuten – Teams wissen es evtl. noch nicht');
   await ownerPage.getByRole('button', { name: 'Übernehmen' }).click();
   await expect.poll(async () => (await fetchNikolausSpiele(ZWILLING)).map((s) => s.scheduled_start), { timeout: 10000 }).toEqual(
     spiele.map((_, i) => `${String(16 + Math.floor((15 + i * 10) / 60)).padStart(2, '0')}:${String((15 + i * 10) % 60).padStart(2, '0')}:00`)
   );
+  await expect(ownerPage.getByTestId('time-shift-strip'), 'Hinweis nach dem Übernehmen').toContainText('Ausdrucke sind veraltet');
+  await expect(ownerPage.getByTestId('time-shift-reprint')).toHaveText('Neu drucken');
   // ohne Neuladen innerhalb von 10 Sekunden (@ZP-090)
   const zeile1 = zuschauer.locator('[aria-label="Spiel 1: TSV Waging 1 gegen TSV 1921 Fridolfing"]:visible');
   const zeile2 = zuschauer.locator('[aria-label="Spiel 2: DJK Otting gegen TSV Petting"]:visible');
   await expect(zeile1, 'Zuschauer-Seite: Spiel 1 um 16:15, (war 16:30)').toContainText(/16:15[\s\S]*\(war 16:30\)/, { timeout: 10000 });
   await expect(zeile2, 'Zuschauer-Seite: Spiel 2 um 16:25').toContainText('16:25', { timeout: 10000 });
-  await expect(monitor.locator('body'), 'Hallenmonitor: Nächstes Spiel 16:15').toContainText(/Nächstes Spiel[\s\S]*16:15/, { timeout: 10000 });
+  const naechstes = monitor.getByTestId('next-slide-area');
+  await expect(naechstes, 'Hallenmonitor: Nächstes Spiel').toContainText('Nächstes Spiel', { timeout: 10000 });
+  await expect(naechstes, 'Hallenmonitor: 16:15').toContainText('16:15');
   await expect(tom.getByTestId('scoreboard'), 'Toms Helfer-Handy: Spiel 1 um 16:15').toContainText('16:15', { timeout: 10000 });
   await expect(tom.getByTestId('match-start-button'), 'Spiel 1 lässt sich anpfeifen').toBeEnabled();
 }
@@ -181,5 +192,5 @@ export const steps: readonly TurniertagStep[] = [
   { id: 'N1c', title: 'Spielplan: Abstand zwischen zwei Spielen eines Teams wie im DFB-Schlüssel', scenarios: ['@W4-031'], owner: 'Runden-Spielplan (gebaut, #290)', expectedFail: false, run: abstand },
   { id: 'N2a', title: 'Eröffnung: Waging als Heim gegen Gast, Vereinsduell in Runde 2', scenarios: ['@W4-027', '@W4-033'], owner: 'Runden-Spielplan (gebaut, #290)', expectedFail: false, run: eroeffnungWaging },
   { id: 'N2b', title: 'Assistent: Mannschaft des Veranstalters markieren', scenarios: ['@W4-034', '@W4-033'], owner: 'Assistent Veranstalter-Markierung (gebaut, #547)', expectedFail: false, run: markierungImAssistenten },
-  { id: 'N5', title: 'Zeitplan vor dem ersten Anpfiff um 15 Minuten vorziehen, Zuschauer und Monitor ohne Neuladen', scenarios: ['@ZP-089', '@ZP-090'], befunde: ['C-MONITOR-OHNE-NAECHSTES-SPIEL'], owner: 'B-26 / B-27', expectedFail: true, run: zeitplanVorziehen },
+  { id: 'N5', title: 'Zeitplan vor dem ersten Anpfiff um 15 Minuten vorziehen, Zuschauer und Monitor ohne Neuladen', scenarios: ['@ZP-089', '@ZP-090'], befunde: ['C-MONITOR-OHNE-NAECHSTES-SPIEL'], owner: 'B-26 / B-27', expectedFail: false, run: zeitplanVorziehen },
 ];

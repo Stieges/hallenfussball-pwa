@@ -1,6 +1,6 @@
 /**
- * D5b-D5d, D6b: Netz, Klärungsliste, Schnelleingabe und Update während eines Spiels (Plan (b)).
- * D5b und D5d sind grün (#281, #278); die übrigen sind expectedFail, jeder mit einer Soll-Wirkung, die der Besitzer baut.
+ * D5b, D5d, D6b: Netz, Schnelleingabe und Update während eines Spiels (Plan (b)); D5c (Klärungsliste) steht in `d05c-klaerungsliste.ts`.
+ * D5b und D5d sind grün (#281, #278); D6b ist expectedFail mit der Soll-Wirkung, die der Besitzer baut.
  */
 import { expect, type Page } from '@playwright/test';
 import { expectPageAnchor, expectSollMarker, fetchTurniertagBracket, getRows, openSpielplanFinalrunde, openTurniertagPath, TURNIERTAG_ID, type TurniertagMatch } from './shared';
@@ -58,18 +58,6 @@ async function netzwechsel({ browser }: StepContext): Promise<void> {
     await kopie.entfernen();
   }
   expect(await momentaufnahme(), 'Turniertag-Cup unverändert').toEqual(vorher);
-}
-
-/**
- * D5c: widersprüchliche Offline-Einträge zweier Geräte landen in der Klärungsliste (Besitzer A-35/B-50). Ohne Kennung (V1, 09.11.): der Schritt prüft nur den Marker
- * `review-list`, den es nicht gibt; die gebaute Klärungsliste (`klaerungsliste-*`) belegen für @FU-037 und @FU-038 `scripts/klaerungsliste-check.sh` und die
- * Bestandstests (`reviewCases.test.ts`). Ein Ablauf mit zwei Geräten bekommt die Kennungen erst, wenn er sie wirklich prüft.
- */
-async function klaerungsliste({ asRole }: StepContext): Promise<void> {
-  const ownerPage = await asRole('owner');
-  await openTurniertagPath(ownerPage, '/admin/dashboard');
-  await expectPageAnchor(ownerPage.getByText('Dashboard', { exact: true }).first(), 'Admin-Kategorie Dashboard');
-  await expectSollMarker(ownerPage, 'review-list');
 }
 
 /**
@@ -160,7 +148,6 @@ async function updateImSpiel({ asRole }: StepContext): Promise<void> {
 
 export const steps: readonly TurniertagStep[] = [
   { id: 'D5b', title: 'Netzwechsel in der Halle: Änderung kommt ohne Neuladen an, kein Fehler', scenarios: ['@FU-025', '@FU-102'], befunde: ['C-REALTIME-RESUBSCRIBE-WIRFT'], owner: 'Paket RS (Realtime-Neuabo, #281 geliefert)', expectedFail: false, run: netzwechsel },
-  { id: 'D5c', title: 'Widersprüchliche Offline-Einträge zweier Geräte: Klärungsliste', scenarios: [], befunde: ['C-KLAERUNGSLISTE-OHNE-PAKET'], owner: 'A-35/B-50', expectedFail: true, run: klaerungsliste },
   { id: 'D5d', title: 'Schnelleingabe in der Finalrunden-Tabelle: zweistelliges Ergebnis 10:2', scenarios: ['@FU-101'], befunde: ['C-SCHNELLEINGABE-TASTENDRUCK'], owner: 'H-Rest Kleinfix (Schnelleingabe, #278 gebaut)', expectedFail: false, run: schnelleingabe },
 ];
 
