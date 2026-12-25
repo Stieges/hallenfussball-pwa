@@ -67,6 +67,7 @@ command -v curl >/dev/null 2>&1 || { echo "::error::curl wird benoetigt." >&2; e
 [[ -f "$TARGET_FILE" ]] || { echo "::error::$TARGET_NAME fehlt." >&2; exit 1; }
 
 source "$REPO_ROOT/scripts/lib/migrations-since-baseline.sh"
+bash "$REPO_ROOT/scripts/lib/docker-abbild.sh" "$POSTGRES_IMAGE" "$POSTGREST_IMAGE" || exit 1
 BEFORE=()
 AFTER=()
 SEEN=0

@@ -89,6 +89,7 @@ command -v curl >/dev/null 2>&1 || { echo "::error::curl wird benoetigt." >&2; e
 [[ -f "$GRANT_FILE" && -f "$GRANT_ROLLBACK_FILE" ]] || { echo "::error::$GRANT_NAME oder sein Rueckweg fehlt." >&2; exit 1; }
 
 source "$REPO_ROOT/scripts/lib/migrations-since-baseline.sh"
+bash "$REPO_ROOT/scripts/lib/docker-abbild.sh" "$POSTGRES_IMAGE" "$POSTGREST_IMAGE" || exit 1
 # Spaetere Migration mit eigenem Harness (hallenton-check.sh): sie aendert hall_speaker_heartbeat und stuende nach dem Rueckweg als
 # Unterschied zu "vorher" da (Pruefung R "Schema wie vorher"); hier ohne Belang, weil sie die Zaehlung nicht beruehrt.
 # 20261219_001_konto_loeschen.sql (Regeln an Fremdschluesseln, Vorpruefung) laeuft in scripts/konto-loeschen-check.sh und beruehrt die Zaehlung nicht.

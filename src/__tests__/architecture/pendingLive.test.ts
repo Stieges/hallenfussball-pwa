@@ -65,6 +65,8 @@ describe('A-11 A6: Fristprüfung im Drift-Check (L3)', () => {
       mkdirSync(join(dir, 'scripts/lib'), { recursive: true });
       cpSync(DRIFT, join(dir, 'scripts/db-drift-check.sh'));
       cpSync(join(ROOT, 'scripts/lib/migrations-since-baseline.sh'), join(dir, 'scripts/lib/migrations-since-baseline.sh'));
+      // @TA-045: Abbild bereitstellen ist hier nicht Gegenstand (geprüft in scripts/__tests__/dockerAbbild.test.ts).
+      writeFileSync(join(dir, 'scripts/lib/docker-abbild.sh'), 'exit 0\n');
       cpSync(join(ROOT, 'supabase/migrations'), join(dir, 'supabase/migrations'), { recursive: true });
       writeFileSync(join(dir, 'supabase/migrations/PENDING-LIVE.txt'), `${LISTED} ${due} ${'a'.repeat(40)}\n`);
       const bin = join(dir, 'bin');
