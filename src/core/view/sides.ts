@@ -6,11 +6,14 @@
  * - Besetzt: Teamname, auch bei ausgeschalteten Tabellen (@ZM-102); klein darunter die Herkunft (@BM-014) nur,
  *   wenn sie für DIESES Team wahr ist: automatisch besetzt, „Weiterkommen festlegen“ oder Ersatzteam (@W5-010) –
  *   nie nach „Neu besetzen“ (F1). Ohne Merkmal gilt „neu besetzt“ (keine Zusatzzeile, sicher).
+ * - Gruppenrang-Herkunft entfällt für die Leitung, wenn das Team nicht auf diesem Rang des geltenden Abschlusses steht
+ *   (Nachrücker oder feste Seite nach einer Korrektur, Plan Finalrunde § 3.11). Zuschauer/Monitor kennen den Abschluss nicht.
  * - Spielplan ohne Ergebnisse (Vorlage): in der Finalrunde immer die Herkunft des PLATZES (`originA/B`), nie ein
  *   Teamname (@DR-005); für die Leitung steht die Paarung auch bei ausgeschalteten Tabellen (@DR-018, Korrektur Daniel
  *   15.10.). Zuschauer/Monitor verraten auch in der Vorlage keinen Gruppenrang (@ZM-102, Review A-36b K4).
  */
-import type { Match } from '../../types/tournament';
+import type { Match, Tournament } from '../../types/tournament';
+import { activeCompletion } from '../standings/groupCompletions';
 import type { MatchSlot, SlotSource } from '../models/schemas/MatchSlotSchema';
 import { describeOrigin, describeSlot, originText, type SlotLabelContext } from './originText';
 import type { SideView, ViewAudience, ViewEdition, ViewLocale, ViewRules } from './types';
@@ -21,6 +24,8 @@ export interface SideContext {
   locale: ViewLocale;
   rules: Pick<ViewRules, 'groupOrigin'>;
   edition: ViewEdition;
+  /** Nur für die Leitung gesetzt: Abschlüsse der Gruppen. */
+  completions?: Tournament['groupCompletions'];
 }
 
 const UNDECIDED = { key: 'tournament:slot.undecided', vars: {} } as const;
@@ -40,6 +45,15 @@ function originTrueForTeam(slot: Extract<MatchSlot, { kind: 'team' }>): boolean 
     return true;
   }
   return slot.assignedBy === undefined && slot.resolvedFrom !== undefined;
+}
+
+/** Der geltende Abschluss sieht auf diesem Rang ein anderes Team (oder der Rang ist offen): die Herkunft stimmt nicht mehr. */
+function rankContradicts(source: SlotSource, slot: Extract<MatchSlot, { kind: 'team' }>, ctx: SideContext): boolean {
+  if (source.kind !== 'groupRank' || slot.assignedBy !== undefined) {
+    return false;
+  }
+  const completion = activeCompletion({ groupCompletions: ctx.completions }, source.group);
+  return completion !== undefined && (completion.openRanks.includes(source.rank) || completion.ranking[source.rank - 1] !== slot.teamId);
 }
 
 function blankSide(origin: SlotSource | undefined, ctx: SideContext): SideView {
@@ -67,7 +81,7 @@ export function sideView(match: Pick<Match, 'slotA' | 'slotB' | 'originA' | 'ori
   const place = origin ?? slot.resolvedFrom;
   const subLabel =
     // @TM-183: eine unbekannte Herkunft steht nie als „noch offen“ unter einem Teamnamen
-    place !== undefined && place.kind !== 'unknown' && originTrueForTeam(slot) && originVisible(place, ctx)
+    place !== undefined && place.kind !== 'unknown' && originTrueForTeam(slot) && originVisible(place, ctx) && !rankContradicts(place, slot, ctx)
       ? { subLabel: placeText(place, ctx) }
       : {};
   return { pending: false, ...team, ...originField, label, ...subLabel };

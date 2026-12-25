@@ -17,6 +17,7 @@ import type { OpenTieBlock } from '../standings/tieViews';
 import {
   everCompleted, groupState, prepareGroupCompletion, prepareRecompletion, type CompletionTournament, type RecompletionTrigger,
 } from './GroupCompletionService';
+import { planMatchSides } from './followUpPlacement';
 
 /** Eine Seite der Finalrunde, die der Abschluss besetzt (oder neu besetzt). */
 export interface CompletionEffectEntry {
@@ -24,25 +25,30 @@ export interface CompletionEffectEntry {
   /** Spielbezeichnung wie im Spiel gespeichert (z. B. „1. Halbfinale“); fehlt sie, bleibt sie leer. */
   label: string;
   side: 'A' | 'B';
-  /** Platz in der Gruppe (Herkunft). */
+  /** Platz in der Gruppe (Herkunft des Platzes; das Team kann ein Nachrücker sein). */
   rank: number;
   teamId: string;
 }
 
-/** Seiten der Finalrunde mit Herkunft `groupId`, die mit der Rangfolge besetzt werden; offene Plätze (`openRanks`) bleiben offen. */
+/**
+ * Seiten der Finalrunde mit Herkunft `groupId`, wie sie nach dem Abschluss besetzt sind – dieselbe Rechnung wie das Setzen
+ * (`planMatchSides`), also auch mit Nachrücker und mit dem Team, das auf einer festen Seite stehen bleibt. Offene Seiten
+ * fehlen.
+ */
 export function completionEffect(
   tournament: Pick<Tournament, 'matches'>,
   groupId: string,
   ranking: readonly string[],
   openRanks: readonly number[] = [],
 ): CompletionEffectEntry[] {
+  const teams = new Map(planMatchSides(tournament.matches, groupId, ranking, openRanks).map((p) => [`${p.matchId}:${p.side}`, p.team]));
   const entry = (match: Match, side: 'A' | 'B'): CompletionEffectEntry[] => {
-    const source = slotSource(side === 'A' ? match.slotA : match.slotB);
-    if (source?.kind !== 'groupRank' || source.group !== groupId || openRanks.includes(source.rank)) {
+    const teamId = teams.get(`${match.id}:${side}`);
+    const source = (side === 'A' ? match.originA : match.originB) ?? slotSource(side === 'A' ? match.slotA : match.slotB);
+    if (teamId === null || teamId === undefined || source?.kind !== 'groupRank') {
       return [];
     }
-    const teamId = ranking[source.rank - 1];
-    return teamId === undefined ? [] : [{ matchId: match.id, label: match.label ?? '', side, rank: source.rank, teamId }];
+    return [{ matchId: match.id, label: match.label ?? '', side, rank: source.rank, teamId }];
   };
   return tournament.matches.filter((m) => m.isFinal === true).flatMap((m) => [...entry(m, 'A'), ...entry(m, 'B')]);
 }

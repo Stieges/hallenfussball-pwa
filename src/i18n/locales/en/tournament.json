@@ -2256,6 +2256,7 @@
     "fehler": "That did not work. Please try again.",
     "satz": {
       "neutral": "A correction changes who plays in a follow-up game.",
+      "nachgerueckt": "{{neu}} is already playing in this round, {{aktuell}} moves up.",
       "startedNeu": {
         "laeuft": "After the correction, {{neu}} would play; {{im}} it is {{aktuell}}. The game is already running and would have to be rescheduled.",
         "beendet": "After the correction, {{neu}} would play; {{im}} it is {{aktuell}}. The game has already been played and would have to be rescheduled."

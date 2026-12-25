@@ -65,13 +65,13 @@ describe('placeFollowUps beim erneuten Abschluss (@TM-071, Gast-Zwilling)', () =
     expect(matchLabelled(tournament, '1. Halbfinale').slotA).toMatchObject({ resolvedFrom: { kind: 'groupRank', group: 'A', rank: 1 } });
   });
 
-  it('@TM-099 Gegenbeispiel: Halbfinale 1 schon angepfiffen → seine Heimseite bleibt SV Süd, Halbfinale 2 wird neu besetzt', () => {
+  it('@TM-217 @TM-218 Halbfinale 1 schon angepfiffen → seine Heimseite bleibt SV Süd, in Halbfinale 2 rückt FC Nord nach (nicht zweimal SV Süd)', () => {
     const start = abgeschlossen();
     const hf1 = matchLabelled(start, '1. Halbfinale');
     const angepfiffen = { ...start, matches: start.matches.map((m) => (m.id === hf1.id ? { ...m, matchStatus: 'running' as const } : m)) };
     const { tournament } = placeFollowUps(angepfiffen, 'A', RANG);
     expect(seite(tournament, '1. Halbfinale', 'slotA')).toBe(HC.sued);
-    expect(seite(tournament, '2. Halbfinale', 'slotB')).toBe(HC.sued);
+    expect(seite(tournament, '2. Halbfinale', 'slotB')).toBe(HC.nord);
   });
 
   it('@TM-145 Platz 2 offen: Halbfinale 2 Gast geht zurück auf „Zweiter Gruppe A“ (Herkunft), Halbfinale 1 neu besetzt', () => {

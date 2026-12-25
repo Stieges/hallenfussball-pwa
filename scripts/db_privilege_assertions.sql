@@ -2130,4 +2130,23 @@ SELECT 'ko-fortsetzen-zurueckdrehen',
    AND EXISTS (SELECT 1 FROM pg_trigger t
                 WHERE t.tgrelid = to_regclass('public.matches') AND t.tgname = 'matches_advance_knockout'
                   AND position('running' IN pg_get_triggerdef(t.oid)) > 0 AND position('paused' IN pg_get_triggerdef(t.oid)) > 0)
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- M1 (20261226_001_runde_und_achtelfinale.sql, @TM-217 bis @TM-221, @TM-187): Verhalten in scripts/nachruecken-check.sh.
+-- Vor dem Live-Einspielen "f" (vom Drift-Check bis dahin ausgelassen).
+-- ---------------------------------------------------------------------------------------------------------------
+UNION ALL
+SELECT 'nachruecken-runde-achtelfinale',
+       coalesce((SELECT position('match_engine.plan_group_sides' IN p.prosrc) > 0 AND p.prosecdef
+                        AND p.proconfig @> ARRAY['search_path=public, pg_temp']
+                        AND NOT has_function_privilege('anon', p.oid, 'EXECUTE')
+                        AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
+                   FROM pg_proc p
+                  WHERE p.oid = to_regprocedure('public.complete_group(uuid,text,uuid[],integer[],jsonb,text[],jsonb,boolean)')), false)
+   AND coalesce((SELECT NOT has_function_privilege('anon', p.oid, 'EXECUTE')
+                        AND NOT has_function_privilege('authenticated', p.oid, 'EXECUTE')
+                   FROM pg_proc p WHERE p.oid = to_regprocedure('match_engine.plan_group_sides(jsonb,text,uuid[],integer[])')), false)
+   AND EXISTS (SELECT 1 FROM pg_constraint c
+                WHERE c.conrelid = to_regclass('public.matches') AND c.conname = 'matches_phase_check'
+                  AND position('roundOf16' IN pg_get_constraintdef(c.oid)) > 0)
 ;

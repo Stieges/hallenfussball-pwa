@@ -182,7 +182,8 @@ export function buildTournamentView(input: TournamentViewInput, options: ViewOpt
     ...(input.groups === undefined ? {} : { groups: input.groups }),
     locale: options.locale,
   };
-  const sides: SideContext = { audience: options.audience, labels, locale: options.locale, rules, edition };
+  const completions = options.audience === 'organizer' ? input.groupCompletions : undefined;
+  const sides: SideContext = { audience: options.audience, labels, locale: options.locale, rules, edition, completions };
   const display = parseSpectatorDisplay(input.spectatorDisplay);
   const matches = input.matches.map((match) => matchView(match, input, options, rules, sides, display));
   return {

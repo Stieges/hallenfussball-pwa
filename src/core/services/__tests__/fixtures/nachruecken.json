@@ -1,0 +1,6225 @@
+{
+ "note": "Gemeinsame Prueffaelle Geraet <-> Server: planGroupSides (followUpPlacement.ts) und match_engine.plan_group_sides. Tabellen aus Plan Finalrunde 3.11; \"zufall\" = feste Auswahl aus dem Eigenschaftstest.",
+ "cases": [
+  {
+   "name": "3.11 Zeile 1: Ufer wird 1B, HF1 laeuft",
+   "groupId": "B",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000007",
+    "00000000-0000-4000-8000-000000000006",
+    "00000000-0000-4000-8000-000000000008",
+    "00000000-0000-4000-8000-000000000009"
+   ],
+   "openRanks": [],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000007",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000006",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000007",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000006",
+      "current": "00000000-0000-4000-8000-000000000007"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000006",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000007",
+      "current": "00000000-0000-4000-8000-000000000006"
+     },
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "3.11 Zeile 2: ebenso, HF2 laeuft",
+   "groupId": "B",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000007",
+    "00000000-0000-4000-8000-000000000006",
+    "00000000-0000-4000-8000-000000000008",
+    "00000000-0000-4000-8000-000000000009"
+   ],
+   "openRanks": [],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000007",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "A",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000006",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000007",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000006",
+      "current": "00000000-0000-4000-8000-000000000007"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000006",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000007",
+      "current": "00000000-0000-4000-8000-000000000006"
+     },
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "3.11 Zeile 3: ebenso, nichts angepfiffen",
+   "groupId": "B",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000007",
+    "00000000-0000-4000-8000-000000000006",
+    "00000000-0000-4000-8000-000000000008",
+    "00000000-0000-4000-8000-000000000009"
+   ],
+   "openRanks": [],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000007",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000006",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000006",
+     "notice": null,
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000007",
+     "notice": null,
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "3.11 N1: HF1 laeuft, West rueckt auf Zwei",
+   "groupId": "A",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000004"
+   ],
+   "openRanks": [],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000007",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000006",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "notice": null,
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000003",
+     "notice": null,
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "3.11 N2a: HF1 laeuft, 1B und 2B gleich",
+   "groupId": "B",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000007",
+    "00000000-0000-4000-8000-000000000006",
+    "00000000-0000-4000-8000-000000000008",
+    "00000000-0000-4000-8000-000000000009"
+   ],
+   "openRanks": [
+    1,
+    2
+   ],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000007",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000006",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000007",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": null,
+      "current": "00000000-0000-4000-8000-000000000007"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "A",
+     "team": null,
+     "notice": {
+      "kind": "released",
+      "origin": null,
+      "current": "00000000-0000-4000-8000-000000000006"
+     },
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "3.11 N2b: danach gewinnt Ufer das Strafstossschiessen",
+   "groupId": "B",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000007",
+    "00000000-0000-4000-8000-000000000006",
+    "00000000-0000-4000-8000-000000000008",
+    "00000000-0000-4000-8000-000000000009"
+   ],
+   "openRanks": [],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000007",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": null,
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000007",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000006",
+      "current": "00000000-0000-4000-8000-000000000007"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000006",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000007",
+      "current": "00000000-0000-4000-8000-000000000006"
+     },
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "3.11: HF1 laeuft, Gruppe A 1. Tal, 2. West, 3. Sued",
+   "groupId": "A",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000005",
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   "openRanks": [],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000007",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000006",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000005",
+      "current": "00000000-0000-4000-8000-000000000001"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000003",
+     "notice": null,
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "3.11: HF2-Gast von Hand (Ost), neuer Erster West",
+   "groupId": "A",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000004"
+   ],
+   "openRanks": [],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000007",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000006",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000004",
+     "hand": true,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000003",
+     "notice": null,
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000004",
+     "notice": {
+      "kind": "manual_kept",
+      "origin": "00000000-0000-4000-8000-000000000001",
+      "current": "00000000-0000-4000-8000-000000000004"
+     },
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "3.11: HF1 laeuft, 2A und 3A gleich",
+   "groupId": "A",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000004"
+   ],
+   "openRanks": [
+    2,
+    3
+   ],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000007",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000006",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "notice": null,
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "team": null,
+     "notice": {
+      "kind": "released",
+      "origin": null,
+      "current": "00000000-0000-4000-8000-000000000002"
+     },
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "3.11: danach Sued Erster, Nord Zweiter",
+   "groupId": "A",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000004"
+   ],
+   "openRanks": [],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000007",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000006",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": null,
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000002",
+      "current": "00000000-0000-4000-8000-000000000001"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000001",
+      "current": "00000000-0000-4000-8000-000000000002"
+     },
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "3.11 vier Gruppen: VF1 laeuft",
+   "groupId": "A",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000004"
+   ],
+   "openRanks": [],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000007",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000005",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "C",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000011",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "D",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000006",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000104",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000012",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "D",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000104",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000013",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "C",
+      "rank": 2
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000002",
+      "current": "00000000-0000-4000-8000-000000000001"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000001",
+      "current": "00000000-0000-4000-8000-000000000002"
+     },
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "3.11 vier Gruppen: nur VF2 laeuft",
+   "groupId": "A",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000004"
+   ],
+   "openRanks": [],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000007",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "A",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000005",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "C",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000011",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "D",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000006",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000104",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000012",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "D",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000104",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000013",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "C",
+      "rank": 2
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "notice": null,
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "notice": null,
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "3.11 vier Gruppen: nichts angepfiffen",
+   "groupId": "A",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000004"
+   ],
+   "openRanks": [],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000007",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000005",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "C",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000011",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "D",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000006",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000104",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000012",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "D",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000104",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000013",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "C",
+      "rank": 2
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "notice": null,
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "notice": null,
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "@TM-221: Platz 7 laeuft, Ost wird Zweiter",
+   "groupId": "A",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000004",
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000003"
+   ],
+   "openRanks": [],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000007",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000006",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000003",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 3
+     },
+     "finalType": "fifthSixth"
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000008",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 3
+     },
+     "finalType": "fifthSixth"
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000104",
+     "side": "A",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000004",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 4
+     },
+     "finalType": "seventhEighth"
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000104",
+     "side": "B",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000009",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 4
+     },
+     "finalType": "seventhEighth"
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "notice": null,
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000004",
+     "notice": null,
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "notice": null,
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000104",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000004",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000003",
+      "current": "00000000-0000-4000-8000-000000000004"
+     },
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "L26: HF1 laeuft, beide Teams der Gruppe scheiden aus",
+   "groupId": "A",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000004",
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000002"
+   ],
+   "openRanks": [],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000007",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000006",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000003",
+      "current": "00000000-0000-4000-8000-000000000001"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000004",
+     "notice": null,
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "L30: neuer Erster steht im laufenden Spiel um Platz 5",
+   "groupId": "A",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000004",
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000002"
+   ],
+   "openRanks": [],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000007",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000006",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "A",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000003",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 3
+     },
+     "finalType": "fifthSixth"
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "B",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000008",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 3
+     },
+     "finalType": "fifthSixth"
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000104",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000004",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 4
+     },
+     "finalType": "seventhEighth"
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000104",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000009",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 4
+     },
+     "finalType": "seventhEighth"
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000003",
+      "current": "00000000-0000-4000-8000-000000000001"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000004",
+     "notice": null,
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000003",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000001",
+      "current": "00000000-0000-4000-8000-000000000003"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000104",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "notice": null,
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "Platz 5: Platzteam spielt schon fest im Halbfinale",
+   "groupId": "A",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000004"
+   ],
+   "openRanks": [],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000007",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "A",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000006",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000003",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 3
+     },
+     "finalType": "fifthSixth"
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000008",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 3
+     },
+     "finalType": "fifthSixth"
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000104",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000004",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 4
+     },
+     "finalType": "seventhEighth"
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000104",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000009",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 4
+     },
+     "finalType": "seventhEighth"
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "notice": null,
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000003",
+      "current": "00000000-0000-4000-8000-000000000002"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000003",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000002",
+      "current": "00000000-0000-4000-8000-000000000003"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000104",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000004",
+     "notice": null,
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "L29: Dritter von Hand auf Platz 2B wird Zweiter A",
+   "groupId": "A",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000004"
+   ],
+   "openRanks": [],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000003",
+     "hand": true,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000006",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "notice": null,
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000003",
+      "current": "00000000-0000-4000-8000-000000000002"
+     },
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "Nachruecker steht auf offenem Platz: Seite bleibt offen",
+   "groupId": "A",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000004"
+   ],
+   "openRanks": [
+    1
+   ],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000007",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000006",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": null,
+      "current": "00000000-0000-4000-8000-000000000001"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "team": null,
+     "notice": {
+      "kind": "released",
+      "origin": null,
+      "current": "00000000-0000-4000-8000-000000000002"
+     },
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "Kein freies Team: Seiten bleiben leer mit Hinweis",
+   "groupId": "A",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000002"
+   ],
+   "openRanks": [],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000003",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": true,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "hand": true,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": null,
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "team": null,
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000001",
+      "current": null
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "team": null,
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000002",
+      "current": null
+     },
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "Offener Platz, Seite war schon offen: Hinweis bleibt stehen",
+   "groupId": "A",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000004"
+   ],
+   "openRanks": [
+    2,
+    3
+   ],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000007",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000006",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": null,
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "notice": null,
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "team": null,
+     "notice": null,
+     "keepReleased": true
+    }
+   ]
+  },
+  {
+   "name": "zufall eine Lauf 0 Schritt 3",
+   "groupId": "A",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000004",
+    "00000000-0000-4000-8000-000000000003"
+   ],
+   "openRanks": [],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000004",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000003",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 4
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "hand": true,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 3
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000004",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000002",
+      "current": "00000000-0000-4000-8000-000000000004"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000003",
+     "notice": null,
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "notice": null,
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "notice": {
+      "kind": "manual_kept",
+      "origin": "00000000-0000-4000-8000-000000000004",
+      "current": "00000000-0000-4000-8000-000000000002"
+     },
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "zufall eine Lauf 0 Schritt 7",
+   "groupId": "A",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000004",
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000003"
+   ],
+   "openRanks": [
+    2,
+    3,
+    4
+   ],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000003",
+     "hand": true,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000004",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 4
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "hand": true,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 3
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000003",
+     "notice": {
+      "kind": "manual_kept",
+      "origin": "00000000-0000-4000-8000-000000000002",
+      "current": "00000000-0000-4000-8000-000000000003"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "B",
+     "team": null,
+     "notice": {
+      "kind": "released",
+      "origin": null,
+      "current": "00000000-0000-4000-8000-000000000004"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "team": null,
+     "notice": {
+      "kind": "released",
+      "origin": null,
+      "current": "00000000-0000-4000-8000-000000000001"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "notice": {
+      "kind": "manual_kept",
+      "origin": null,
+      "current": "00000000-0000-4000-8000-000000000002"
+     },
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "zufall eine Lauf 0 Schritt 10",
+   "groupId": "A",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000004"
+   ],
+   "openRanks": [],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000003",
+     "hand": true,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 4
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000004",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "hand": true,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 3
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000003",
+     "notice": {
+      "kind": "manual_kept",
+      "origin": "00000000-0000-4000-8000-000000000001",
+      "current": "00000000-0000-4000-8000-000000000003"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000004",
+      "current": "00000000-0000-4000-8000-000000000001"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000004",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000002",
+      "current": "00000000-0000-4000-8000-000000000004"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "notice": {
+      "kind": "manual_kept",
+      "origin": "00000000-0000-4000-8000-000000000003",
+      "current": "00000000-0000-4000-8000-000000000002"
+     },
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "zufall eine Lauf 0 Schritt 12",
+   "groupId": "A",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000004",
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   "openRanks": [
+    1,
+    2
+   ],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000003",
+     "hand": true,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 4
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000004",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "hand": true,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 3
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000003",
+     "notice": {
+      "kind": "manual_kept",
+      "origin": null,
+      "current": "00000000-0000-4000-8000-000000000003"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "notice": null,
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000004",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": null,
+      "current": "00000000-0000-4000-8000-000000000004"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "notice": null,
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "zufall eine Lauf 1 Schritt 2",
+   "groupId": "A",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000004",
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000002"
+   ],
+   "openRanks": [],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "isFinal": true,
+     "status": "paused",
+     "team": "00000000-0000-4000-8000-000000000003",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "B",
+     "isFinal": true,
+     "status": "paused",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 4
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000004",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 3
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000003",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000004",
+      "current": "00000000-0000-4000-8000-000000000003"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "notice": null,
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "notice": null,
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000004",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000003",
+      "current": "00000000-0000-4000-8000-000000000004"
+     },
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "zufall eine Lauf 1 Schritt 6",
+   "groupId": "A",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000004",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   "openRanks": [
+    3,
+    4
+   ],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "isFinal": true,
+     "status": "finished",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "B",
+     "isFinal": true,
+     "status": "finished",
+     "team": "00000000-0000-4000-8000-000000000003",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 4
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000004",
+     "hand": true,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 3
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000002",
+      "current": "00000000-0000-4000-8000-000000000001"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000003",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": null,
+      "current": "00000000-0000-4000-8000-000000000003"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000003",
+      "current": "00000000-0000-4000-8000-000000000002"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000004",
+     "notice": {
+      "kind": "manual_kept",
+      "origin": null,
+      "current": "00000000-0000-4000-8000-000000000004"
+     },
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "zufall eine Lauf 1 Schritt 10",
+   "groupId": "A",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000004"
+   ],
+   "openRanks": [
+    3,
+    4
+   ],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000003",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 4
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "hand": true,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000004",
+     "hand": true,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 3
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000003",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000002",
+      "current": "00000000-0000-4000-8000-000000000003"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "B",
+     "team": null,
+     "notice": {
+      "kind": "released",
+      "origin": null,
+      "current": "00000000-0000-4000-8000-000000000003"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "notice": {
+      "kind": "manual_kept",
+      "origin": "00000000-0000-4000-8000-000000000003",
+      "current": "00000000-0000-4000-8000-000000000002"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000004",
+     "notice": {
+      "kind": "manual_kept",
+      "origin": null,
+      "current": "00000000-0000-4000-8000-000000000004"
+     },
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "zufall eine Lauf 2 Schritt 3",
+   "groupId": "A",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000004"
+   ],
+   "openRanks": [
+    1,
+    2
+   ],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "isFinal": true,
+     "status": "finished",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "B",
+     "isFinal": true,
+     "status": "finished",
+     "team": "00000000-0000-4000-8000-000000000003",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 4
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000004",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 3
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": null,
+      "current": "00000000-0000-4000-8000-000000000002"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000003",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000004",
+      "current": "00000000-0000-4000-8000-000000000003"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "team": null,
+     "notice": {
+      "kind": "released",
+      "origin": null,
+      "current": "00000000-0000-4000-8000-000000000001"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "team": null,
+     "notice": {
+      "kind": "released",
+      "origin": null,
+      "current": "00000000-0000-4000-8000-000000000004"
+     },
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "zufall zwei Lauf 0 Schritt 2",
+   "groupId": "A",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000004",
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000002"
+   ],
+   "openRanks": [],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000013",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "paused",
+     "team": "00000000-0000-4000-8000-000000000011",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "isFinal": true,
+     "status": "paused",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000003",
+     "notice": null,
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000004",
+      "current": "00000000-0000-4000-8000-000000000001"
+     },
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "zufall zwei Lauf 0 Schritt 3",
+   "groupId": "A",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000004",
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000003"
+   ],
+   "openRanks": [],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000003",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000013",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "paused",
+     "team": "00000000-0000-4000-8000-000000000011",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "isFinal": true,
+     "status": "paused",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000004",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000001",
+      "current": "00000000-0000-4000-8000-000000000004"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000004",
+      "current": "00000000-0000-4000-8000-000000000001"
+     },
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "zufall zwei Lauf 0 Schritt 4",
+   "groupId": "B",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000014",
+    "00000000-0000-4000-8000-000000000012",
+    "00000000-0000-4000-8000-000000000013",
+    "00000000-0000-4000-8000-000000000011"
+   ],
+   "openRanks": [],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000004",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000011",
+     "hand": true,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "paused",
+     "team": "00000000-0000-4000-8000-000000000011",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "isFinal": true,
+     "status": "paused",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000011",
+     "notice": {
+      "kind": "manual_kept",
+      "origin": "00000000-0000-4000-8000-000000000012",
+      "current": "00000000-0000-4000-8000-000000000011"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000011",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000014",
+      "current": "00000000-0000-4000-8000-000000000011"
+     },
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "zufall zwei Lauf 0 Schritt 6",
+   "groupId": "B",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000012",
+    "00000000-0000-4000-8000-000000000011",
+    "00000000-0000-4000-8000-000000000014",
+    "00000000-0000-4000-8000-000000000013"
+   ],
+   "openRanks": [
+    2,
+    3
+   ],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "isFinal": true,
+     "status": "paused",
+     "team": "00000000-0000-4000-8000-000000000004",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "B",
+     "isFinal": true,
+     "status": "paused",
+     "team": "00000000-0000-4000-8000-000000000011",
+     "hand": true,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000011",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000011",
+     "notice": {
+      "kind": "manual_kept",
+      "origin": null,
+      "current": "00000000-0000-4000-8000-000000000011"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000011",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000012",
+      "current": "00000000-0000-4000-8000-000000000011"
+     },
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "zufall zwei Lauf 0 Schritt 9",
+   "groupId": "B",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000011",
+    "00000000-0000-4000-8000-000000000012",
+    "00000000-0000-4000-8000-000000000013",
+    "00000000-0000-4000-8000-000000000014"
+   ],
+   "openRanks": [],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000004",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "B",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000011",
+     "hand": true,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "finished",
+     "team": "00000000-0000-4000-8000-000000000011",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "isFinal": true,
+     "status": "finished",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000011",
+     "notice": {
+      "kind": "manual_kept",
+      "origin": "00000000-0000-4000-8000-000000000012",
+      "current": "00000000-0000-4000-8000-000000000011"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000011",
+     "notice": null,
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "zufall zwei Lauf 0 Schritt 11",
+   "groupId": "A",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000004",
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   "openRanks": [
+    1,
+    2
+   ],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000004",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "B",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000011",
+     "hand": true,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "finished",
+     "team": "00000000-0000-4000-8000-000000000011",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "isFinal": true,
+     "status": "finished",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000004",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": null,
+      "current": "00000000-0000-4000-8000-000000000004"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": null,
+      "current": "00000000-0000-4000-8000-000000000001"
+     },
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "zufall zwei Lauf 1 Schritt 8",
+   "groupId": "A",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000004",
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000002"
+   ],
+   "openRanks": [
+    1,
+    2
+   ],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000004",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000012",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000011",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "team": null,
+     "notice": {
+      "kind": "released",
+      "origin": null,
+      "current": "00000000-0000-4000-8000-000000000004"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": null,
+      "current": "00000000-0000-4000-8000-000000000002"
+     },
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "zufall zwei Lauf 1 Schritt 13",
+   "groupId": "A",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000004",
+    "00000000-0000-4000-8000-000000000002"
+   ],
+   "openRanks": [
+    3,
+    4
+   ],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": null,
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000013",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000011",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000003",
+     "notice": null,
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000001",
+      "current": "00000000-0000-4000-8000-000000000002"
+     },
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "zufall zweiMitPlaetzen Lauf 0 Schritt 2",
+   "groupId": "A",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000004",
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000002"
+   ],
+   "openRanks": [],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000013",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000011",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "A",
+     "isFinal": true,
+     "finalType": "fifthSixth",
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000004",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 3
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "isFinal": true,
+     "finalType": "fifthSixth",
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000014",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 3
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "A",
+     "isFinal": true,
+     "finalType": "seventhEighth",
+     "status": "paused",
+     "team": "00000000-0000-4000-8000-000000000003",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 4
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "B",
+     "isFinal": true,
+     "finalType": "seventhEighth",
+     "status": "paused",
+     "team": "00000000-0000-4000-8000-000000000012",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 4
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000003",
+     "notice": null,
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000004",
+     "notice": null,
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "notice": null,
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000003",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000002",
+      "current": "00000000-0000-4000-8000-000000000003"
+     },
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "zufall zweiMitPlaetzen Lauf 0 Schritt 5",
+   "groupId": "A",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000004"
+   ],
+   "openRanks": [],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "isFinal": true,
+     "status": "paused",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "B",
+     "isFinal": true,
+     "status": "paused",
+     "team": "00000000-0000-4000-8000-000000000012",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "paused",
+     "team": "00000000-0000-4000-8000-000000000014",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "isFinal": true,
+     "status": "paused",
+     "team": "00000000-0000-4000-8000-000000000011",
+     "hand": true,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "A",
+     "isFinal": true,
+     "finalType": "fifthSixth",
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 3
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "isFinal": true,
+     "finalType": "fifthSixth",
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000013",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 3
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "A",
+     "isFinal": true,
+     "finalType": "seventhEighth",
+     "status": "paused",
+     "team": "00000000-0000-4000-8000-000000000003",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 4
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "B",
+     "isFinal": true,
+     "finalType": "seventhEighth",
+     "status": "paused",
+     "team": "00000000-0000-4000-8000-000000000012",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 4
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000003",
+      "current": "00000000-0000-4000-8000-000000000001"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000011",
+     "notice": {
+      "kind": "manual_kept",
+      "origin": "00000000-0000-4000-8000-000000000001",
+      "current": "00000000-0000-4000-8000-000000000011"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "notice": null,
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000003",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000004",
+      "current": "00000000-0000-4000-8000-000000000003"
+     },
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "zufall zweiMitPlaetzen Lauf 0 Schritt 6",
+   "groupId": "B",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000012",
+    "00000000-0000-4000-8000-000000000011",
+    "00000000-0000-4000-8000-000000000014",
+    "00000000-0000-4000-8000-000000000013"
+   ],
+   "openRanks": [
+    2,
+    3
+   ],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "isFinal": true,
+     "status": "paused",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "B",
+     "isFinal": true,
+     "status": "paused",
+     "team": "00000000-0000-4000-8000-000000000012",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "paused",
+     "team": "00000000-0000-4000-8000-000000000014",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "isFinal": true,
+     "status": "paused",
+     "team": "00000000-0000-4000-8000-000000000011",
+     "hand": true,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "A",
+     "isFinal": true,
+     "finalType": "fifthSixth",
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 3
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "isFinal": true,
+     "finalType": "fifthSixth",
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000013",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 3
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "A",
+     "isFinal": true,
+     "finalType": "seventhEighth",
+     "status": "paused",
+     "team": "00000000-0000-4000-8000-000000000003",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 4
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "B",
+     "isFinal": true,
+     "finalType": "seventhEighth",
+     "status": "paused",
+     "team": "00000000-0000-4000-8000-000000000012",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 4
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000012",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": null,
+      "current": "00000000-0000-4000-8000-000000000012"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000014",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000012",
+      "current": "00000000-0000-4000-8000-000000000014"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000013",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": null,
+      "current": "00000000-0000-4000-8000-000000000013"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000012",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000013",
+      "current": "00000000-0000-4000-8000-000000000012"
+     },
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "zufall zweiMitPlaetzen Lauf 0 Schritt 8",
+   "groupId": "B",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000012",
+    "00000000-0000-4000-8000-000000000011",
+    "00000000-0000-4000-8000-000000000014",
+    "00000000-0000-4000-8000-000000000013"
+   ],
+   "openRanks": [],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "B",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000012",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "paused",
+     "team": "00000000-0000-4000-8000-000000000014",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "isFinal": true,
+     "status": "paused",
+     "team": "00000000-0000-4000-8000-000000000011",
+     "hand": true,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "A",
+     "isFinal": true,
+     "finalType": "fifthSixth",
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 3
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "isFinal": true,
+     "finalType": "fifthSixth",
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000013",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 3
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "A",
+     "isFinal": true,
+     "finalType": "seventhEighth",
+     "status": "paused",
+     "team": "00000000-0000-4000-8000-000000000003",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 4
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "B",
+     "isFinal": true,
+     "finalType": "seventhEighth",
+     "status": "paused",
+     "team": "00000000-0000-4000-8000-000000000012",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 4
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000012",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000011",
+      "current": "00000000-0000-4000-8000-000000000012"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000014",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000012",
+      "current": "00000000-0000-4000-8000-000000000014"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000013",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000014",
+      "current": "00000000-0000-4000-8000-000000000013"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000012",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000013",
+      "current": "00000000-0000-4000-8000-000000000012"
+     },
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "zufall zweiMitPlaetzen Lauf 0 Schritt 11",
+   "groupId": "A",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000004",
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   "openRanks": [
+    1,
+    2
+   ],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "B",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000012",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "paused",
+     "team": "00000000-0000-4000-8000-000000000014",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "isFinal": true,
+     "status": "paused",
+     "team": "00000000-0000-4000-8000-000000000011",
+     "hand": true,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "A",
+     "isFinal": true,
+     "finalType": "fifthSixth",
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 3
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "isFinal": true,
+     "finalType": "fifthSixth",
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000013",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 3
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "A",
+     "isFinal": true,
+     "finalType": "seventhEighth",
+     "status": "finished",
+     "team": "00000000-0000-4000-8000-000000000003",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 4
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "B",
+     "isFinal": true,
+     "finalType": "seventhEighth",
+     "status": "finished",
+     "team": "00000000-0000-4000-8000-000000000012",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 4
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": null,
+      "current": "00000000-0000-4000-8000-000000000001"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000011",
+     "notice": {
+      "kind": "manual_kept",
+      "origin": null,
+      "current": "00000000-0000-4000-8000-000000000011"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "notice": null,
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000003",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000001",
+      "current": "00000000-0000-4000-8000-000000000003"
+     },
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "zufall zweiMitPlaetzen Lauf 1 Schritt 8",
+   "groupId": "A",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000004",
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000002"
+   ],
+   "openRanks": [
+    1,
+    2
+   ],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000004",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000012",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000013",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "A",
+     "isFinal": true,
+     "finalType": "fifthSixth",
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000003",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 3
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "isFinal": true,
+     "finalType": "fifthSixth",
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000011",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 3
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "A",
+     "isFinal": true,
+     "finalType": "seventhEighth",
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 4
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "B",
+     "isFinal": true,
+     "finalType": "seventhEighth",
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000014",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 4
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "team": null,
+     "notice": {
+      "kind": "released",
+      "origin": null,
+      "current": "00000000-0000-4000-8000-000000000004"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "team": null,
+     "notice": {
+      "kind": "released",
+      "origin": null,
+      "current": "00000000-0000-4000-8000-000000000002"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000003",
+     "notice": null,
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000002",
+      "current": "00000000-0000-4000-8000-000000000001"
+     },
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "zufall zweiMitPlaetzen Lauf 1 Schritt 13",
+   "groupId": "A",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000004",
+    "00000000-0000-4000-8000-000000000002"
+   ],
+   "openRanks": [
+    3,
+    4
+   ],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "B",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000012",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000014",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": null,
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "A",
+     "isFinal": true,
+     "finalType": "fifthSixth",
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 3
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "isFinal": true,
+     "finalType": "fifthSixth",
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000013",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 3
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "A",
+     "isFinal": true,
+     "finalType": "seventhEighth",
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 4
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "B",
+     "isFinal": true,
+     "finalType": "seventhEighth",
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000014",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 4
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000003",
+      "current": "00000000-0000-4000-8000-000000000001"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000003",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000001",
+      "current": "00000000-0000-4000-8000-000000000003"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "A",
+     "team": null,
+     "notice": {
+      "kind": "released",
+      "origin": null,
+      "current": "00000000-0000-4000-8000-000000000002"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": null,
+      "current": "00000000-0000-4000-8000-000000000001"
+     },
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "zufall zweiMitPlaetzen Lauf 2 Schritt 9",
+   "groupId": "A",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000004"
+   ],
+   "openRanks": [
+    2,
+    3
+   ],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000004",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000012",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "finished",
+     "team": "00000000-0000-4000-8000-000000000011",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "isFinal": true,
+     "status": "finished",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "A",
+     "isFinal": true,
+     "finalType": "fifthSixth",
+     "status": "finished",
+     "team": "00000000-0000-4000-8000-000000000003",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 3
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "isFinal": true,
+     "finalType": "fifthSixth",
+     "status": "finished",
+     "team": "00000000-0000-4000-8000-000000000014",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 3
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "A",
+     "isFinal": true,
+     "finalType": "seventhEighth",
+     "status": "finished",
+     "team": "00000000-0000-4000-8000-000000000004",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 4
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "B",
+     "isFinal": true,
+     "finalType": "seventhEighth",
+     "status": "finished",
+     "team": "00000000-0000-4000-8000-000000000013",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 4
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000003",
+     "notice": null,
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": null,
+      "current": "00000000-0000-4000-8000-000000000001"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000003",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": null,
+      "current": "00000000-0000-4000-8000-000000000003"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000004",
+     "notice": null,
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "zufall vier Lauf 0 Schritt 3",
+   "groupId": "C",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000021",
+    "00000000-0000-4000-8000-000000000023",
+    "00000000-0000-4000-8000-000000000024",
+    "00000000-0000-4000-8000-000000000022"
+   ],
+   "openRanks": [
+    2,
+    3,
+    4
+   ],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": null,
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000023",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "C",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": null,
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "D",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": null,
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": null,
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "D",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000021",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "C",
+      "rank": 2
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000021",
+     "notice": null,
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "B",
+     "team": null,
+     "notice": {
+      "kind": "released",
+      "origin": null,
+      "current": "00000000-0000-4000-8000-000000000021"
+     },
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "zufall vier Lauf 0 Schritt 5",
+   "groupId": "A",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000004",
+    "00000000-0000-4000-8000-000000000002"
+   ],
+   "openRanks": [],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": null,
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000021",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "C",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000032",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "D",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": null,
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "hand": true,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000034",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "D",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": null,
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "C",
+      "rank": 2
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "notice": null,
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "notice": {
+      "kind": "manual_kept",
+      "origin": "00000000-0000-4000-8000-000000000003",
+      "current": "00000000-0000-4000-8000-000000000002"
+     },
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "zufall vier Lauf 0 Schritt 13",
+   "groupId": "A",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000004",
+    "00000000-0000-4000-8000-000000000003"
+   ],
+   "openRanks": [],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": null,
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000021",
+     "hand": true,
+     "source": {
+      "kind": "groupRank",
+      "group": "C",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000031",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "D",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": null,
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "hand": true,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000034",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "D",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000023",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "C",
+      "rank": 2
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000002",
+      "current": "00000000-0000-4000-8000-000000000001"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "notice": {
+      "kind": "manual_kept",
+      "origin": "00000000-0000-4000-8000-000000000001",
+      "current": "00000000-0000-4000-8000-000000000002"
+     },
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "zufall vier Lauf 1 Schritt 8",
+   "groupId": "A",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000004",
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000002"
+   ],
+   "openRanks": [
+    1,
+    2
+   ],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000012",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000021",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "C",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000032",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "D",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000014",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000003",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "A",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000033",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "D",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "B",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000022",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "C",
+      "rank": 2
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "team": null,
+     "notice": {
+      "kind": "released",
+      "origin": null,
+      "current": "00000000-0000-4000-8000-000000000001"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "team": null,
+     "notice": {
+      "kind": "released",
+      "origin": null,
+      "current": "00000000-0000-4000-8000-000000000003"
+     },
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "zufall vier Lauf 1 Schritt 10",
+   "groupId": "C",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000021",
+    "00000000-0000-4000-8000-000000000024",
+    "00000000-0000-4000-8000-000000000022",
+    "00000000-0000-4000-8000-000000000023"
+   ],
+   "openRanks": [],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "B",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000012",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "finished",
+     "team": "00000000-0000-4000-8000-000000000021",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "C",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "isFinal": true,
+     "status": "finished",
+     "team": "00000000-0000-4000-8000-000000000032",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "D",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000014",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000004",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "A",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000033",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "D",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "B",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000022",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "C",
+      "rank": 2
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000021",
+     "notice": null,
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000022",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000024",
+      "current": "00000000-0000-4000-8000-000000000022"
+     },
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "zufall vier Lauf 1 Schritt 11",
+   "groupId": "A",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000004"
+   ],
+   "openRanks": [
+    1,
+    2
+   ],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "B",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000012",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000021",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "C",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000032",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "D",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000014",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000004",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "A",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000033",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "D",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "B",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000022",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "C",
+      "rank": 2
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": null,
+      "current": "00000000-0000-4000-8000-000000000001"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "team": null,
+     "notice": {
+      "kind": "released",
+      "origin": null,
+      "current": "00000000-0000-4000-8000-000000000004"
+     },
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "zufall vier Lauf 1 Schritt 12",
+   "groupId": "D",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000034",
+    "00000000-0000-4000-8000-000000000033",
+    "00000000-0000-4000-8000-000000000032",
+    "00000000-0000-4000-8000-000000000031"
+   ],
+   "openRanks": [],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "B",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000012",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000021",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "C",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000032",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "D",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000014",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": null,
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "A",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000033",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "D",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "B",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000022",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "C",
+      "rank": 2
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000034",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000033",
+      "current": "00000000-0000-4000-8000-000000000034"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000033",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000034",
+      "current": "00000000-0000-4000-8000-000000000033"
+     },
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "zufall vier Lauf 1 Schritt 13",
+   "groupId": "A",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000004",
+    "00000000-0000-4000-8000-000000000002"
+   ],
+   "openRanks": [
+    3,
+    4
+   ],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "B",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000012",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000021",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "C",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000034",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "D",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000014",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "B",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": null,
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "A",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000033",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "D",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "B",
+     "isFinal": true,
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000022",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "C",
+      "rank": 2
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000100",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000003",
+      "current": "00000000-0000-4000-8000-000000000001"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000003",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000001",
+      "current": "00000000-0000-4000-8000-000000000003"
+     },
+     "keepReleased": false
+    }
+   ]
+  }
+ ]
+}

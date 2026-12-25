@@ -1,0 +1,53 @@
+name: Nachruecken
+
+# Finalrunde B1.3a (supabase/migrations/20261226_001_runde_und_achtelfinale.sql): Nachruecken statt doppelter Teams nach
+# einer Korrektur. scripts/nachruecken-check.sh spielt Baseline + alle neueren Migrationen in einen eigenen
+# Wegwerf-Container und prueft @TM-217 bis @TM-221, @TM-099, @TM-145, @TM-187 (Datenbank-Teil), den Gleichlauf mit der
+# Geraete-Rechnung, alt gegen neu, eine Verklemmungs-Probe, zweites Einspielen, Rueckweg und Fail-fast. Die Gegenprobe
+# beweist, dass der Check Fehler erkennt.
+
+# push: main (@TA-022): wie ko-fortsetzen.yml.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/**'
+      - 'supabase/rollbacks/20261226_001_runde_und_achtelfinale_rollback.sql'
+      - 'scripts/nachruecken-check.sh'
+      - 'scripts/db_privilege_assertions.sql'
+      - 'scripts/lib/group-completion-harness.sql'
+      - 'scripts/lib/migrations-since-baseline.sh'
+      - 'src/core/services/__tests__/fixtures/nachruecken.json'
+      - 'src/core/standings/__fixtures__/group-state.json'
+      - '.github/workflows/nachruecken.yml'
+  pull_request:
+    paths:
+      - 'supabase/migrations/**'
+      - 'supabase/rollbacks/20261226_001_runde_und_achtelfinale_rollback.sql'
+      - 'scripts/nachruecken-check.sh'
+      - 'scripts/db_privilege_assertions.sql'
+      - 'scripts/lib/group-completion-harness.sql'
+      - 'scripts/lib/migrations-since-baseline.sh'
+      - 'src/core/services/__tests__/fixtures/nachruecken.json'
+      - 'src/core/standings/__fixtures__/group-state.json'
+      - '.github/workflows/nachruecken.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  nachruecken:
+    name: Nachruecken (Finalrunde nach Korrektur, Postgres-Wegwerfcontainer)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Nachruecken pruefen
+        # Exit 1 bei jeder Abweichung. Der Container wird per trap entfernt.
+        run: bash scripts/nachruecken-check.sh
+
+      - name: Gegenprobe (je Mutation M1-M3 muss die erwartete Pruefung ROT sein)
+        run: bash scripts/nachruecken-check.sh --gegenprobe
