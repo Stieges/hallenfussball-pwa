@@ -24,6 +24,10 @@
 #      komplett gespielt; mit und ohne die Migration identischer Inhalt; das Einspielen aendert keine Zeile.
 #   W  zweites Einspielen (idempotent). X  Rueckweg (Datei supabase/rollbacks/...), danach erneut einspielbar.
 #
+# Hinweis: spaetere Migrationen laufen hier erst am Schluss (W-2). Die @TM-160-Pruefungen zeigen deshalb das Verhalten von
+# 20261130_001 (Besetzung bleibt, bis das Spiel erneut endet). Seit 20261225_001 wird beim Fortsetzen geleert:
+# Beweis in scripts/ko-fortsetzen-check.sh.
+#
 # Aufruf:
 #   bash scripts/ko-weiterrueck-check.sh                 normaler Lauf, Exit 0 nur ohne Abweichung
 #   bash scripts/ko-weiterrueck-check.sh --gegenprobe    ohne Migration (OHNE) und je Mutation M1 ... M15, MB1, MB2 (ohne M4); Exit 0 NUR, wenn

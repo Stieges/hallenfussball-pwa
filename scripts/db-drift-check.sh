@@ -322,6 +322,11 @@ pending_assertions_for() {
     20261223_001_korrektur_strafstoss.sql)
       echo "korrektur-strafstoss-engine"
       ;;
+    # A7-1 (@AP-015, @SL-266, @TM-157): CREATE OR REPLACE von advance_knockout und neuer Ausloeser-Bedingung; Verhalten in
+    # scripts/ko-fortsetzen-check.sh
+    20261225_001_ko_fortsetzen_zurueckdrehen.sql)
+      echo "ko-fortsetzen-zurueckdrehen"
+      ;;
     *)
       return 1
       ;;
@@ -939,6 +944,8 @@ PRIVILEGE_ASSERTION_NAMES=(
   "konto-loeschen-fk-rules"
   "konto-loeschen-check-function-service-role-only"
   "korrektur-strafstoss-engine"
+  # A7-1 (20261225_001_ko_fortsetzen_zurueckdrehen.sql, @AP-015, @SL-266): gleicher Block am Ende von db_privilege_assertions.sql
+  "ko-fortsetzen-zurueckdrehen"
 )
 
 if [[ -n "${SUPABASE_DB_READONLY_URL:-}" ]]; then
