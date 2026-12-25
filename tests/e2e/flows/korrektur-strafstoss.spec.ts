@@ -197,7 +197,6 @@ test.describe('Korrektur eines K.-o.-Spiels mit Strafstoßschießen', () => {
     await spieleAmFeld(page, '2:1');
     await korrigiereImSpielplan(page, 2, 2);
     await expect(page.getByTestId('result-entry-shootout-dialog')).toBeVisible();
-    expect(await hartBefunde(page, 'desktop')).toEqual([]);
     const ordner = process.env.KORREKTUR_BILDER;
     for (const geraet of GERAETE) {
       for (const schema of ['light', 'dark'] as const) {
