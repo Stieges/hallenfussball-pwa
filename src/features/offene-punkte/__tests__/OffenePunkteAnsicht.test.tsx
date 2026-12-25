@@ -18,7 +18,11 @@ import type { MatchReviewsState } from '../../klaerungsliste/useMatchReviews';
 
 let breite = 360;
 vi.mock('../../../hooks/useBreakpoint', () => ({ useBreakpoint: () => ({ isMobile: breite < 768 }) }));
-vi.mock('../../klaerungsliste/KlaerungslisteInhalt', () => ({ KlaerungslisteInhalt: () => <div data-testid="klaerungsliste" /> }));
+vi.mock('../../klaerungsliste/KlaerungslisteInhalt', () => ({
+  KlaerungslisteInhalt: ({ unbekanntOffen = 0 }: { unbekanntOffen?: number }) => (
+    <div data-testid="klaerungsliste">{unbekanntOffen > 0 && <span data-testid="klaerungsliste-unbekannt" />}</div>
+  ),
+}));
 vi.mock('../../folgenhinweise/FolgenHinweisInhalt', () => ({
   FolgenHinweisInhalt: ({ hervorgehoben }: { hervorgehoben?: number }) => <div data-testid="folgenhinweise-liste" data-hervorgehoben={String(hervorgehoben ?? '')} />,
 }));
@@ -220,6 +224,8 @@ describe('@TM-227 Anleitung ohne Karte entfällt', () => {
     expect(screen.getByRole('heading', { name: 'Folgen von Korrekturen (1)' })).toBeInTheDocument();
     expect(screen.queryByTestId('offene-punkte-anleitung-klaeren')).not.toBeInTheDocument();
     expect(screen.queryByTestId('offene-punkte-anleitung-folgen')).not.toBeInTheDocument();
+    // die Ansicht reicht die Zahl an die Liste weiter, sonst bliebe der Satz aus
+    expect(screen.getByTestId('klaerungsliste-unbekannt')).toBeInTheDocument();
   });
 
   it('@TM-227 daneben bekannte Punkte: die Anleitung bleibt', () => {
