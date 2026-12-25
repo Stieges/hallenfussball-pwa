@@ -22,6 +22,7 @@ const migration = readMigration(MIGRATION_NAME);
 const rollback = readFileSync(resolve(ROOT, `supabase/rollbacks/${MIGRATION_NAME.replace('.sql', '_rollback.sql')}`), 'utf8');
 const drift = readFileSync(resolve(ROOT, 'scripts/db-drift-check.sh'), 'utf8');
 const assertions = readFileSync(resolve(ROOT, 'scripts/db_privilege_assertions.sql'), 'utf8');
+const pending = readFileSync(resolve(ROOT, 'supabase/migrations/PENDING-LIVE.txt'), 'utf8');
 
 /** Funktionskörper wie `pg_proc.prosrc`. */
 function prosrc(text: string): string {
@@ -78,5 +79,10 @@ describe('20261225_001: Diff-Wächter', () => {
     expect(mapping?.[1]).toBe(ASSERTION);
     expect(assertions).toContain(`SELECT '${ASSERTION}',`);
     expect(drift).toContain(`  "${ASSERTION}"`);
+  });
+
+  it('keine PENDING-LIVE-Zeile: 20261225_001 ist vor dem Merge eingespielt – sonst ließe der Drift-Check die Assertion aus', () => {
+    const lines = pending.split('\n').map((l) => l.replace(/#.*/, '').trim()).filter(Boolean);
+    expect(lines.filter((l) => l.startsWith(`${MIGRATION_NAME} `))).toHaveLength(0);
   });
 });
