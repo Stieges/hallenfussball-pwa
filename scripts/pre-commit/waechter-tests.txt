@@ -1,0 +1,6 @@
+# Handliste der Wächter-Tests (@TA-044): Die Wächter erkennt der Haken beim Lauf selbst (lesen Dateien oder starten
+# Programme). Hier stehen nur Tests, die die Erkennung nicht sieht, weil sie über ein Paket lesen. Ein Eintrag je Zeile.
+# liest eslint.config.js über das Paket „eslint“
+src/lib/pdf/surface/__tests__/lintGrenze.test.ts
+# die eingebundene .cjs-Datei lädt die ESLint-Regel per require; die liest das Glossar
+src/i18n/__tests__/eslintSportTerms.test.ts
