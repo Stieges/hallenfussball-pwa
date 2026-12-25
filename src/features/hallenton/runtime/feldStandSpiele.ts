@@ -46,6 +46,12 @@ function statusAus(zeile: SpielplanZeile): FeldSpielStatus | undefined {
   return zeile.score_a !== null && zeile.score_b !== null ? 'FINISHED' : status;
 }
 
+/** Anpfiff laut Server als Zeit in ms; `null` = unbekannt. */
+export function anpfiffAus(zeitstempel: string | null | undefined): number | null {
+  const ms = zeitstempel ? Date.parse(zeitstempel) : Number.NaN;
+  return Number.isNaN(ms) ? null : ms;
+}
+
 export function planSpielAus(zeile: SpielplanZeile, datum: string): PlanSpiel {
   return {
     id: zeile.id.toLowerCase(),
@@ -54,6 +60,8 @@ export function planSpielAus(zeile: SpielplanZeile, datum: string): PlanSpiel {
     matchNumber: zeile.match_number ?? zeile.round,
     startTime: anstoss(datum, zeile.scheduled_start),
     status: statusAus(zeile),
+    actualStart: anpfiffAus(zeile.actual_start),
+    ausgefallen: zeile.match_status === 'skipped',
     ctx: ctxAus(zeile),
   };
 }
@@ -80,7 +88,8 @@ export const HALTEN_NACH_WECHSEL_MS = 10_000;
 /**
  * Aktuelles Spiel je Feld (`aktuellesSpielJeFeld`) mit Halten: Geht ein Spiel vom Feld, ohne dass ein anderes angepfiffen
  * ist (z. B. der Spielplan meldet „beendet“ vor dem Ende im Stand), bleibt es 10 s das aktuelle, damit sein Ende (von Hand,
- * @HT-007) noch ankommt und tönt. Ein angepfiffenes Spiel übernimmt das Feld sofort.
+ * @HT-007) noch ankommt und tönt. Ein angepfiffenes Spiel übernimmt das Feld sofort. Ein laut Spielplan noch angepfiffenes
+ * Spiel wird nie gehalten: vom Feld geht es nur, wenn es hängt, und dann darf es nicht mehr tönen (@HT-062).
  */
 export function erzeugeFeldWahl(): (spiele: readonly PlanSpiel[], felder: readonly number[], now: number) => Map<FeldKennung, PlanSpiel> {
   const gehalten = new Map<FeldKennung, { matchId: string; bis: number }>();
@@ -100,7 +109,7 @@ export function erzeugeFeldWahl(): (spiele: readonly PlanSpiel[], felder: readon
       let spiel = wahl.get(kennung) ?? null;
       const vorher = vorige.get(kennung);
       const vorherSpiel = spiele.find((s) => s.id === vorher);
-      if (vorherSpiel && spiel?.id !== vorher && !istAngepfiffen(spiel?.status) && !gehalten.has(kennung)) {
+      if (vorherSpiel && !istAngepfiffen(vorherSpiel.status) && spiel?.id !== vorher && !istAngepfiffen(spiel?.status) && !gehalten.has(kennung)) {
         gehalten.set(kennung, { matchId: vorherSpiel.id, bis: now + HALTEN_NACH_WECHSEL_MS });
         spiel = vorherSpiel;
       }
