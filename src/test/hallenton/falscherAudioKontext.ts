@@ -18,8 +18,12 @@ export interface FalscheQuelle {
   onended: ((ereignis: Event) => unknown) | null;
 }
 
+/** Aufruf der Lautstärke-Automatik (`setValueAtTime` bzw. `linearRampToValueAtTime`) mit Audiozeit. */
+export interface FalscheRampe { art: 'set' | 'linear'; wert: number; um: number }
+
 export interface FalscherGain {
-  gain: { value: number };
+  gain: { value: number; setValueAtTime(wert: number, um: number): void; linearRampToValueAtTime(wert: number, um: number): void };
+  rampen: FalscheRampe[];
   ziele: AudioZiel[];
   getrennt: boolean;
 }
@@ -135,7 +139,17 @@ export class FalscherAudioKontext implements AudioKontext {
   }
 
   createGain() {
-    const gain: FalscherGain = { gain: { value: 1 }, ziele: [], getrennt: false };
+    const rampen: FalscheRampe[] = [];
+    const gain: FalscherGain = {
+      gain: {
+        value: 1,
+        setValueAtTime: (wert: number, um: number) => { rampen.push({ art: 'set', wert, um }); },
+        linearRampToValueAtTime: (wert: number, um: number) => { rampen.push({ art: 'linear', wert, um }); },
+      },
+      rampen,
+      ziele: [],
+      getrennt: false,
+    };
     this.gains.push(gain);
     return {
       gain: gain.gain,

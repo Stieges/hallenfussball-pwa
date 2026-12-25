@@ -13,6 +13,14 @@ export type TonWahl = HupenId | { eigeneUrl: string };
 export type LadeStand = 'geladen' | 'rueckfall' | 'fehlt';
 
 export const HART_STOPP_SEK = 5;
+/**
+ * „Hupe 1“ als Halbzeit-Ton (@HT-003, @HT-025): So lang klingt sie dann. Kürzer als jede mitgelieferte Hupe (8,04 s, 1,85 s,
+ * 2,45 s), also hörbar „der kürzere Ton“. Gilt immer, wenn zur Halbzeit „Hupe 1“ erklingt: Der Server unterscheidet „nicht
+ * gewählt“ nicht von „Hupe 1 gewählt“. Auch beim Rückfall von einem eigenen Ton (@HT-028).
+ */
+export const HALBZEIT_HUPE1_SEK = 1.5;
+/** Ausblendung am Ende eines gekürzten Tons (kein Knacken). */
+export const AUSBLENDEN_SEK = 0.1;
 const HUPEN_URL: Record<HupenId, string> = { 'horn-1': '/sounds/horn-1.mp3', 'horn-2': '/sounds/horn-2.mp3', 'horn-3': '/sounds/horn-3.mp3' };
 const ARTEN: readonly TonArt[] = ['abpfiff', 'halbzeit'];
 
@@ -21,6 +29,8 @@ export interface Geladen {
   puffer: Record<TonArt, AudioPuffer | null>;
   eigenerTonFehlt: Record<TonArt, boolean>;
   stand: Record<TonArt, LadeStand>;
+  /** Kürzung je Art in Sekunden; `null` = ungekürzt (harter Stopp nach 5 s). */
+  kuerzung: Record<TonArt, number | null>;
 }
 
 export interface HallTonLader {
@@ -74,6 +84,7 @@ export function erzeugeHallTonLader({ kontext, ladeDaten }: HallTonLaderDeps): H
       const puffer: Record<TonArt, AudioPuffer | null> = { abpfiff: null, halbzeit: null };
       const eigenerTonFehlt: Record<TonArt, boolean> = { abpfiff: false, halbzeit: false };
       const stand: Record<TonArt, LadeStand> = { abpfiff: 'fehlt', halbzeit: 'fehlt' };
+      const kuerzung: Record<TonArt, number | null> = { abpfiff: null, halbzeit: null };
       for (const art of ARTEN) {
         const wahl = toene[art];
         const geladen = typeof wahl === 'string' ? await hupe(wahl) : await eigenerTon(wahl.eigeneUrl);
@@ -85,8 +96,11 @@ export function erzeugeHallTonLader({ kontext, ladeDaten }: HallTonLaderDeps): H
           puffer[art] = rueckfall;
           stand[art] = rueckfall ? 'rueckfall' : 'fehlt';
         }
+        if (art === 'halbzeit' && puffer[art] !== null && puffer[art] === rueckfall) {
+          kuerzung[art] = HALBZEIT_HUPE1_SEK;
+        }
       }
-      return { puffer, eigenerTonFehlt, stand };
+      return { puffer, eigenerTonFehlt, stand, kuerzung };
     },
   };
 }

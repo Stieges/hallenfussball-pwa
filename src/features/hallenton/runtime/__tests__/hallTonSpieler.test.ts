@@ -158,7 +158,7 @@ describe('hallTonSpieler', () => {
     expect(spieler.jetztSpielen('halbzeit')).toBe(true);
     expect(kontext.quellen[0]?.buffer).toEqual({ duration: 2 });
     expect(kontext.quellen[0]?.starts).toEqual([7]);
-    expect(kontext.gains[0]?.gain.value).toBe(0.5);
+    expect(kontext.gains.at(-1)?.gain.value).toBe(0.5); // davor die Blende des gekürzten Halbzeit-Tons (@HT-025)
   });
 
   it('@HT-023 Abpfiff 80 %, Halbzeit 50 %: Töne in der eingestellten Lautstärke, auf diesem Gerät gespeichert', async () => {
@@ -168,7 +168,7 @@ describe('hallTonSpieler', () => {
     spieler.setzeLautstaerke('halbzeit', 50);
     spieler.planen('a', 'abpfiff', 1);
     spieler.planen('h', 'halbzeit', 2);
-    expect(kontext.gains.map((g) => g.gain.value)).toEqual([0.8, 0.5]);
+    expect(kontext.gains.filter((g) => g.rampen.length === 0).map((g) => g.gain.value)).toEqual([0.8, 0.5]); // ohne Blenden (@HT-025)
     // @HT-023 seit 07.11. mit eigenem Regler für die Torhymne (Vorbelegung 100 %)
     expect(JSON.parse(lokal.daten['hallenton:lautstaerke'] ?? '{}')).toEqual({ abpfiff: 80, halbzeit: 50, tor: 100 });
   });

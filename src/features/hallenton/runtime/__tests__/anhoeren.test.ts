@@ -156,7 +156,7 @@ describe('@HT-023 Anhören der Hupen folgt derselben Regel', () => {
     expect(letzterStop(vorschau)).toBe(101); // ohne die Kürzung liefe sie bis 103
     const echter = kontext.quellen[kontext.quellen.length - 2];
     expect(echter?.starts).toEqual([101]);
-    expect(letzterStop(echter)).toBe(106); // der echte Ton wird nicht verkürzt
+    expect(letzterStop(echter)).toBe(102.5); // die Vorschau verkürzt ihn nicht: Halbzeit „Hupe 1“ endet nach 1,5 s (@HT-025)
   });
 
   it('Anhören der Hupe: 0 % → false (kein „belegt“); der Regler wirkt auf ein laufendes Anhören', async () => {

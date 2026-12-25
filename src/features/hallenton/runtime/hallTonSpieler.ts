@@ -6,7 +6,8 @@
  * - `laden()`: Töne der Tonwahl über `hallTonLader.ts` (Hupen, eigener Ton, Rückfall auf „Hupe 1“, @HT-028 Zeile 4); bei einem
  *   eigenen Ton, der nicht ladbar oder länger als 5 s ist, Zustand `custom_sound_failed`.
  * - `planen(id, art, t)`: `AudioBufferSourceNode.start(t)` → Lautstärke (`GainNode`) → Begrenzer (`DynamicsCompressorNode`)
- *   → Ausgang, harter Stopp nach 5 s. Dieselbe Kennung ersetzt den alten Ton.
+ *   → Ausgang, harter Stopp nach 5 s. Dieselbe Kennung ersetzt den alten Ton. „Hupe 1“ als Halbzeit-Ton endet schon nach
+ *   1,5 s mit Ausblendung (`hallTonBlende.ts`, @HT-003, @HT-025), auch beim „Anhören“.
  * - Lautstärke je Ton (auch Torhymne, Regler `tor`) je Gerät in `localStorage` (`hallenton:lautstaerke`),
  *   nicht turnierweit (@HT-023). Abpfiff-Ton auf 0 % → Zustand `volume_zero` (@HT-039).
  * - H4-6: Ausgang (`ausgang/ausgangSenke.ts`): `output_lost` / `output_unconfirmed` stehen vor `not_activated`, halten die Sperre,
@@ -15,6 +16,7 @@
  */
 import type { AudioKontext, AudioPuffer, GainKnoten, KompressorKnoten, QuellKnoten } from './webAudioTypen';
 import { browserSpeicher, gespeicherteLautstaerke, schreib, vergissAltenStummWert, LAUTSTAERKE_SCHLUESSEL, type TonArt } from './tonEinstellungen';
+import { erzeugeBlende } from './hallTonBlende';
 import { erzeugeHallTonLader, HART_STOPP_SEK, type LadeStand, type TonWahl } from './hallTonLader';
 import { istAusgangsZustand, type HallTonSpieler, type HallTonSpielerAbhaengigkeiten, type SpielerZustand } from './hallTonSpielerTypen';
 import { erzeugeSenke } from './ausgang/ausgangSenke';
@@ -29,8 +31,8 @@ export { HART_STOPP_SEK, type HupenId, type LadeStand, type TonWahl } from './ha
 export type { AnhoerenErgebnis } from './hallTonVorschau';
 export type { HallTonSpieler, HallTonSpielerAbhaengigkeiten, SpielerZustand } from './hallTonSpielerTypen';
 
-/** `startAt`/`endetUm`: Audiozeit von Beginn und hartem Ende (für die Torhymne). */
-interface Geplant { quelle: QuellKnoten; gain: GainKnoten; art: TonArt; startAt: number; endetUm: number }
+/** `startAt`/`endetUm`: Audiozeit von Beginn und Ende (für die Torhymne); `blende` nur bei einem gekürzten Ton. */
+interface Geplant { quelle: QuellKnoten; gain: GainKnoten; blende: GainKnoten | null; art: TonArt; startAt: number; endetUm: number }
 
 export function erzeugeHallTonSpieler({ erzeugeKontext, ladeDaten, speicher, ausgang = null }: HallTonSpielerAbhaengigkeiten): HallTonSpieler {
   let kontextWert: AudioKontext | null = null;
@@ -40,6 +42,7 @@ export function erzeugeHallTonSpieler({ erzeugeKontext, ladeDaten, speicher, aus
   vergissAltenStummWert(speicher); // „Stumm“ gibt es nicht mehr (H4-10): ein alter Wert gilt nie
   let puffer: Record<TonArt, AudioPuffer | null> = { abpfiff: null, halbzeit: null };
   let eigenerTonFehlt: Record<TonArt, boolean> = { abpfiff: false, halbzeit: false };
+  let kuerzung: Record<TonArt, number | null> = { abpfiff: null, halbzeit: null };
   let letzteWahl: Record<TonArt, TonWahl> | null = null;
   let ladeRunde = 0;
   let jetztZaehler = 0;
@@ -103,6 +106,7 @@ export function erzeugeHallTonSpieler({ erzeugeKontext, ladeDaten, speicher, aus
   const trennen = (eintrag: Geplant): void => {
     eintrag.quelle.disconnect();
     eintrag.gain.disconnect();
+    eintrag.blende?.disconnect();
   };
 
   const lader = erzeugeHallTonLader({ kontext, ladeDaten });
@@ -157,12 +161,18 @@ export function erzeugeHallTonSpieler({ erzeugeKontext, ladeDaten, speicher, aus
     vorschau.beendenUm(startAtAudioSec); // ein echter Ton beendet jedes Anhören zu seinem Beginn
     const k = kontext();
     const quelle = k.createBufferSource();
+    const kurz = kuerzung[art];
+    // ein gekürzter Ton zählt ab seinem wirklichen Beginn: verspätet übergeben, klänge er sonst kürzer oder gar nicht
+    const startAt = kurz === null ? startAtAudioSec : Math.max(startAtAudioSec, k.currentTime);
+    const maxSek = kurz ?? HART_STOPP_SEK;
+    const endetUm = startAt + Math.min(ton.duration, maxSek);
+    const blende = kurz === null ? null : erzeugeBlende(k, begrenzer(), endetUm);
     const gain = k.createGain();
     quelle.buffer = ton;
     gain.gain.value = lautstaerke[art] / 100;
     quelle.connect(gain);
-    gain.connect(begrenzer());
-    const eintrag: Geplant = { quelle, gain, art, startAt: startAtAudioSec, endetUm: startAtAudioSec + Math.min(ton.duration, HART_STOPP_SEK) };
+    gain.connect(blende ?? begrenzer());
+    const eintrag: Geplant = { quelle, gain, blende, art, startAt, endetUm };
     quelle.onended = () => {
       if (geplant.get(id) === eintrag) {
         geplant.delete(id);
@@ -171,7 +181,7 @@ export function erzeugeHallTonSpieler({ erzeugeKontext, ladeDaten, speicher, aus
       trennen(eintrag);
     };
     quelle.start(startAtAudioSec);
-    quelle.stop(startAtAudioSec + HART_STOPP_SEK);
+    quelle.stop(startAt + maxSek);
     geplant.set(id, eintrag);
     hymnen.toeneGeaendert(); // jeder Ton beendet eine laufende Hymne genau zu seinem Beginn (@HT-024)
     return true;
@@ -180,10 +190,11 @@ export function erzeugeHallTonSpieler({ erzeugeKontext, ladeDaten, speicher, aus
   const laden = async (toene: Record<TonArt, TonWahl>): Promise<Record<TonArt, LadeStand>> => {
     letzteWahl = toene;
     const runde = ++ladeRunde;
-    const { puffer: neuePuffer, eigenerTonFehlt: neuFehlt, stand } = await lader.ladeWahl(toene);
+    const { puffer: neuePuffer, eigenerTonFehlt: neuFehlt, stand, kuerzung: neuKuerzung } = await lader.ladeWahl(toene);
     if (runde === ladeRunde) {
       puffer = neuePuffer;
       eigenerTonFehlt = neuFehlt;
+      kuerzung = neuKuerzung;
       bewerten();
     }
     return stand;
@@ -222,7 +233,7 @@ export function erzeugeHallTonSpieler({ erzeugeKontext, ladeDaten, speicher, aus
         return 'belegt';
       }
       hymnen.anhoerenStoppen();
-      vorschau.spielen(art, ton, lautstaerke[art], HART_STOPP_SEK);
+      vorschau.spielen(art, ton, lautstaerke[art], kuerzung[art] ?? HART_STOPP_SEK, kuerzung[art] !== null);
       // ein schon geplanter End-Ton beendet das Anhören zu seinem Beginn (wie bei der Torhymne)
       const jetzt = kontext().currentTime;
       const naechster = Math.min(...[...geplant.values()].filter((e) => e.startAt > jetzt).map((e) => e.startAt));

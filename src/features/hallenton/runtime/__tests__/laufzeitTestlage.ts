@@ -244,6 +244,7 @@ export class Tab {
 
   /** Erklungene End-Töne mit Serverzeit (ms) und Art; ein vor dem Start abgebrochener Ton erklingt nicht (ohne Torhymnen). */
   toene(): Array<{ at: number; art: HallTonArt; gain: number }> {
+    const lautstaerken = this.kontext.gains.filter((g) => g.rampen.length === 0); // je Quelle einer; Blenden zählen nicht
     return this.kontext.quellen.flatMap((quelle, i) => {
       if (HYMNEN_DAUERN.has(quelle.buffer?.duration ?? -1)) {
         return [];
@@ -251,7 +252,7 @@ export class Tab {
       const start = quelle.starts[0];
       const erklungen = start !== undefined && quelle.stops.every((stop) => stop === undefined || stop > start);
       const art = ART_JE_DAUER[quelle.buffer?.duration ?? 0] ?? 'abpfiff';
-      return erklungen ? [{ at: Math.round(this.t0 + start * 1000), art, gain: this.kontext.gains[i]?.gain.value ?? 0 }] : [];
+      return erklungen ? [{ at: Math.round(this.t0 + start * 1000), art, gain: lautstaerken[i]?.gain.value ?? 0 }] : [];
     });
   }
 
@@ -261,6 +262,7 @@ export class Tab {
    */
   hymnen(): Array<{ hymne: string; at: number; bis: number; gain: number }> {
     const name = (dauer: number): string => Object.entries(HYMNE).find(([, url]) => HYMNEN_DAUER_SEK[url] === dauer)?.[0] ?? '?';
+    const lautstaerken = this.kontext.gains.filter((g) => g.rampen.length === 0);
     return this.kontext.quellen.flatMap((quelle, i) => {
       const dauer = quelle.buffer?.duration ?? -1;
       const start = quelle.starts[0];
@@ -269,7 +271,7 @@ export class Tab {
       }
       const stop = quelle.stops.length > 0 ? quelle.stops[quelle.stops.length - 1] ?? start + dauer : start + dauer;
       const bis = Math.min(start + dauer, stop);
-      return [{ hymne: name(dauer), at: Math.round(this.t0 + start * 1000), bis: Math.round(this.t0 + bis * 1000), gain: this.kontext.gains[i]?.gain.value ?? 0 }];
+      return [{ hymne: name(dauer), at: Math.round(this.t0 + start * 1000), bis: Math.round(this.t0 + bis * 1000), gain: lautstaerken[i]?.gain.value ?? 0 }];
     });
   }
 
