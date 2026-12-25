@@ -190,6 +190,7 @@ FOLGE_FILE=""
 FRIST_FILE=""
 GG_FILE=""
 WEICHEN_FILE=""
+KORR_FILE=""
 # 20261119_001 (A1 Veranstaltung): fasst tournaments_guard_lifecycle (c_free + gathering_id) und public_view.public_payload
 # neu -- das erneute 20261113_003 in der Idempotenz-Kette stellte den Waechter ohne gathering_id wieder her (Assertion
 # gatherings-guards), deshalb danach wieder einspielen. Setzt 20261113_003 und 20261117_104 voraus.
@@ -281,6 +282,11 @@ while IFS= read -r line; do
   if [[ "$(basename "$line")" == "20261213_001_fortsetzen_weichen.sql" ]]; then
     [[ "$MODE" == "without-sw" ]] && continue
     WEICHEN_FILE="$line"
+  fi
+  # 20261223_001 (Korrektur-Paket PR C: Strafstoss bei Korrekturen) setzt 20261213_001 voraus (Fail-fast) -- ohne SW faellt sie weg.
+  if [[ "$(basename "$line")" == "20261223_001_korrektur_strafstoss.sql" ]]; then
+    [[ "$MODE" == "without-sw" ]] && continue
+    KORR_FILE="$line"
   fi
   if [[ "$(basename "$line")" == "20261119_001_gatherings.sql" ]]; then
     [[ "$MODE" == "without-sw" ]] && continue
@@ -387,6 +393,9 @@ if [[ "$MODE" != "without-migration" ]]; then
   if [[ -n "$GG_FILE" && "$MODE" != "without-sw" ]]; then psql_stdin < "$GG_FILE"; fi
   # 20261213_001: juengste Fassung von append_match_events (Weichen beim Fortsetzen); ersetzt die Fassung aus 20261212_001.
   if [[ -n "$WEICHEN_FILE" && "$MODE" != "without-sw" ]]; then psql_stdin < "$WEICHEN_FILE"; fi
+  # 20261223_001: juengste Fassung von apply_effect, apply_correction, apply_retract, payload_valid, cache_columns und
+  # append_match_events; die erneuten aelteren Dateien oben stellen sonst die Fassungen ohne Strafstoss-Korrektur wieder her.
+  if [[ -n "$KORR_FILE" && "$MODE" != "without-sw" ]]; then psql_stdin < "$KORR_FILE"; fi
   # R8: 20261028_005 oben setzt matches_bump_change_revision auf die Fassung ohne original_start zurueck.
   if [[ -n "$R8_FILE" ]]; then psql_stdin < "$R8_FILE"; fi
   # M1: 20261028_001 oben setzt server_rules auf die Fassung mit 120 s/5 Schuetzen zurueck.
@@ -425,6 +434,8 @@ if [[ "$MODE" == "gegenprobe" ]]; then
   [[ -n "$GG_FILE" ]] && NEWEST_APPEND_FILE="$GG_FILE"
   # 20261213_001: seit dort steht die juengste Fassung (Weichen beim Fortsetzen) -- diese Datei wird mutiert (falls vorhanden).
   [[ -n "$WEICHEN_FILE" ]] && NEWEST_APPEND_FILE="$WEICHEN_FILE"
+  # 20261223_001: seit dort steht die juengste Fassung (Strafstoss bei Korrekturen) -- diese Datei wird mutiert (falls vorhanden).
+  [[ -n "$KORR_FILE" ]] && NEWEST_APPEND_FILE="$KORR_FILE"
   HITS="$(grep -c "has_tournament_permission(v_tournament_id, 'leadMatches')" "$NEWEST_APPEND_FILE" || true)"
   if [[ "$HITS" -ne 1 ]]; then
     echo "::error::Gegenprobe: Akteurszeile nicht genau einmal gefunden ($HITS)." >&2
@@ -701,6 +712,13 @@ for f in "$FIXTURES_DIR"/*.json; do
         match: ($fx + "-0000-4000-a000-000000000001"),
         team_a: $m[$f.ctx.teamAId], team_b: $m[$f.ctx.teamBId],
         not_derivable: (if $not_derivable != null then $not_derivable
+                        # 20261223_001 (@EK-064): eine Korrektur, die im Vorlauf ein K.-o.-Spiel ohne Strafstossergebnis auf
+                        # unentschieden setzt, lehnt der Server ab -- der Vorlauf ist ueber den Schreibweg nicht mehr
+                        # herstellbar. Server-Abdeckung derselben Regeln: Fixture 30b; Rechenfunktion: match-engine-parity.sh.
+                        elif $r != null and $r.knockout
+                             and ([($mf.prior // [])[] | select(.type == "CORRECTION" and (.payload | has("shootout") | not)
+                                     and ([.payload.scores[]] | unique | length) == 1)] | length) > 0
+                        then "Vorlauf mit K.-o.-Korrektur auf unentschieden ohne Strafstoss: am Server nicht mehr herstellbar"
                         # A-35: Entscheidungen REVIEW_* brauchen einen echten Klaerungseintrag (match_reviews), die Kopie
                         # eines uebernommenen Eintrags (Typ mit targetId) legt nur der Server selbst an -- beides ist
                         # ueber append_match_events nicht aus der Fixture herstellbar. Schreibweg: klaerungsliste-check.sh
@@ -860,8 +878,8 @@ if [[ "${#SKIPPED[@]}" -gt 0 ]]; then
   printf '    %s\n' "${SKIPPED[@]}"
   # Nur S14 und die A-35-Klaerungs-Fixtures (genau 71a-71e, Schreibweg in klaerungsliste-check.sh) sind erlaubte
   # Gruende -- jeder andere Ausfall zaehlt als Abweichung.
-  OTHER_SKIPS="$(printf '%s\n' "${SKIPPED[@]}" | grep -v ': S14: ' | grep -vcE '^71[a-e]-[a-z0-9-]+\.json: Klaerungs-Fixture ' || true)"
-  check Fixtures "uebersprungen nur aus Grund S14 oder Klaerungs-Fixture 71a-71e (andere: $OTHER_SKIPS)" '. == 0' "$OTHER_SKIPS"
+  OTHER_SKIPS="$(printf '%s\n' "${SKIPPED[@]}" | grep -v ': S14: ' | grep -vE '^30-shootout-only-kicks-retractable\.json: Vorlauf mit K\.-o\.-Korrektur ' | grep -vcE '^71[a-e]-[a-z0-9-]+\.json: Klaerungs-Fixture ' || true)"
+  check Fixtures "uebersprungen nur aus Grund S14, Fixture 30 (Vorlauf am Server nicht herstellbar) oder Klaerungs-Fixture 71a-71e (andere: $OTHER_SKIPS)" '. == 0' "$OTHER_SKIPS"
 else
   echo "Alle $FIXTURE_COUNT Fixtures ueber die Konfiguration herstellbar (keine uebersprungen)."
 fi

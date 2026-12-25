@@ -16,7 +16,7 @@ import { ERROR_CODES, type Actor, type EngineEvent, type ErrorCode, type MatchCo
 import type { MatchEngineView } from './MatchEngine';
 import { definedFields, splitFirstTap, timingClock } from './matchCommandStamp';
 import { buildEvents, skipSpec, storeEvents, UNSKIP_SPEC } from './matchCommandsSkip';
-import { forfeitEntrySpec, resultEntryCommand } from '../resultEntryShootout';
+import { correctionCommand, forfeitEntrySpec, resultEntryCommand } from '../resultEntryShootout';
 import type {
   AmendFields,
   CardOptions,
@@ -221,6 +221,7 @@ export class MatchCommands {
     return built.ok ? this.submit(matchId, ctx, actor, UNSKIP_SPEC, built.spec) : Promise.reject(new MatchCommandRejectedError(built.code, built.detail));
   }
 
+  /** Korrektur eines beendeten Spiels. @EK-018/@EK-064: Strafstoßergebnis und K.-o.-Regel wie am Server (`correctionCommand`). */
   correct(
     matchId: string,
     ctx: MatchContext,
@@ -228,12 +229,10 @@ export class MatchCommands {
     scores: TeamScores,
     reason: string,
     basedOn: string | null,
+    rule: { knockout: boolean; shootout?: TeamScores; doubleForfeit?: boolean },
   ): CommandResult {
-    return this.submit(matchId, ctx, actor, {
-      type: 'CORRECTION',
-      teamId: null,
-      payload: { scores: { ...scores }, reason, basedOn },
-    });
+    const built = correctionCommand(rule.knockout, scores, reason, basedOn, rule.shootout, rule.doubleForfeit);
+    return built.ok ? this.submit(matchId, ctx, actor, built.spec) : Promise.reject(new MatchCommandRejectedError(built.code, built.detail));
   }
 
   /** PC14: nur `+1` (Rueckgaengig/Minus -> RETRACT, `retract`, C3b-1). `own`: Eigentor (OWN_GOAL, K5/K-Regeln). */

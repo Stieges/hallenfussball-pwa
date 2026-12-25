@@ -16,6 +16,15 @@ export type EnteredShootoutStatus =
   | { kind: 'counts'; shootout: Record<string, number>; reopened: boolean }
   | { kind: 'stale'; shootout: Record<string, number>; finalScores: Record<string, number> };
 
+/**
+ * @EK-053, @SL-075: zählt das am Feld geleitete Strafstoßschießen? Nur in Phase `shootout` und solange keine danach gemachte
+ * Korrektur es abgelöst hat (alle solchen Korrekturen tragen `afterShootout`, sie liegen oben auf dem Stapel). Die Rücknahme
+ * der letzten dieser Korrekturen macht es wieder gültig. SQL-Zwilling: `cache_columns` und `apply_effect` (REOPEN).
+ */
+export function shootoutCounts(state: MatchState): boolean {
+  return state.phase === 'shootout' && state.overrides[state.overrides.length - 1]?.afterShootout !== true;
+}
+
 /** Steht nach der Überschreibung `overrideId` ein angenommenes REOPEN (Einfügereihenfolge = Log-Reihenfolge, RC16)? */
 function reopenedAfter(state: MatchState, overrideId: string): boolean {
   const ids = Object.keys(state.accepted);

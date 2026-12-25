@@ -1,6 +1,6 @@
 /**
- * A-25a (@FU-094, Ruling R-A25a-1): Regel „ein K.-o.-Unentschieden braucht beim Direkteintrag ein
- * Strafstoßergebnis, ein Gruppenspiel darf keins haben“. Die Rechenfunktion prüft nur die Form
+ * A-25a (@FU-094, Ruling R-A25a-1), @EK-018/@EK-064: Regel „ein K.-o.-Unentschieden braucht beim Direkteintrag und bei der
+ * Korrektur ein Strafstoßergebnis, ein Gruppenspiel darf keins haben“. Die Rechenfunktion prüft nur die Form
  * (payloadValidation.ts); ob ein Spiel K.-o. ist, weiß sie bei einem Direkteintrag ohne Anpfiff nicht.
  * Deshalb prüfen zwei Stellen aus derselben Quelle (`knockout` aus `serverRules`/`server_rules`, also
  * `matches.phase`): der Server in `append_match_events` (SQL-Zwilling, Migration 20261028_003) und
@@ -8,7 +8,7 @@
  * A-25n (R-A25b-2, Migration 20261110_005): eine Nichtantritt-Wertung (`forfeit`) ist von SHOOTOUT_REQUIRED ausgenommen
  * („beide fehlen“ im K.-o. ist 0:0 ohne Sieger, @TM-062 legt das Weiterkommen später fest).
  */
-import { ERROR_CODES } from './types';
+import { ERROR_CODES, effectiveScoreFor, type MatchContext, type MatchState } from './types';
 import type { CommandSpec } from './client/matchCommandTypes';
 
 export type ShootoutRuleViolation = 'SHOOTOUT_REQUIRED' | 'SHOOTOUT_NOT_ALLOWED';
@@ -41,6 +41,35 @@ export function resultEntryCommand(knockout: boolean, scores: Record<string, num
   }
   const payload = shootout === undefined ? { scores: { ...scores } } : { scores: { ...scores }, shootout: { ...shootout } };
   return { ok: true, spec: { type: 'RESULT_ENTRY', teamId: null, payload } };
+}
+
+/**
+ * R9: steht das Spiel 0:0, weil beide nicht angetreten sind (Wertung, ggf. danach ohne Standänderung korrigiert), verlangt
+ * die Korrektur auf 0:0 kein Strafstoßergebnis -- wie der Eintrag der Wertung selbst (A-25n). SQL-Zwilling: Block e3 in
+ * `append_match_events`.
+ */
+export function doubleForfeitStands(state: MatchState, ctx: MatchContext): boolean {
+  const entered = [...state.overrides].reverse().find((override) => override.kind !== 'correction');
+  return entered?.kind === 'forfeit' && entered.absent === 'both'
+    && effectiveScoreFor(state, ctx.teamAId) === 0 && effectiveScoreFor(state, ctx.teamBId) === 0;
+}
+
+/** @EK-018/@EK-064: Befehl für `MatchCommands.correct` -- Regel lokal wie am Server, sonst die Korrektur. */
+export function correctionCommand(
+  knockout: boolean,
+  scores: Record<string, number>,
+  reason: string,
+  basedOn: string | null,
+  shootout?: Record<string, number>,
+  doubleForfeit = false,
+): ResultEntryCommand {
+  const goalless = Object.values(scores).every((value) => value === 0);
+  const violation = shootoutRuleViolation(knockout, { scores, shootout, ...(doubleForfeit && goalless ? { forfeit: { absent: 'both' as const } } : {}) });
+  if (violation !== null) {
+    return { ok: false, code: ERROR_CODES.INVALID_PAYLOAD, detail: { reason: violation } };
+  }
+  const payload = { scores: { ...scores }, reason, basedOn, ...(shootout === undefined ? {} : { shootout: { ...shootout } }) };
+  return { ok: true, spec: { type: 'CORRECTION', teamId: null, payload } };
 }
 
 /**

@@ -39,10 +39,15 @@ WORK="$(mktemp -d "${TMPDIR:-/tmp}/konto-loeschen-check.XXXXXX")"
 [[ -f "$TARGET_FILE" && -f "$ROLLBACK_FILE" ]] || { echo "::error::$TARGET_NAME oder sein Rueckweg fehlt." >&2; exit 1; }
 source "$REPO_ROOT/scripts/lib/migrations-since-baseline.sh"
 BEFORE=(); AFTER=(); SEEN=0
+# Spaetere Migrationen, die nichts von 20261219_001 voraussetzen und Funktionen aendern: sie gehoeren zum Stand "vorher", sonst
+# stuenden sie nach dem Rueckweg als Schema-Unterschied da (Kategorie H).
+#   20261223_001_korrektur_strafstoss.sql (match_engine.*, append_match_events) -> scripts/korrektur-strafstoss-check.sh
+UNABHAENGIG_SPAETER=" 20261223_001_korrektur_strafstoss.sql "
 while IFS= read -r line; do
   [[ -z "$line" ]] && continue
   if [[ "$(basename "$line")" == "$TARGET_NAME" ]]; then SEEN=1
   elif [[ "$SEEN" -eq 0 ]]; then BEFORE+=("$line")
+  elif [[ "$UNABHAENGIG_SPAETER" == *" $(basename "$line") "* ]]; then BEFORE+=("$line")
   else AFTER+=("$line"); fi
 done <<< "$(migrations_newer_than_baseline "$MIGRATIONS_DIR" "$BASELINE_FILE")"
 [[ "$SEEN" -eq 1 ]] || { echo "::error::$TARGET_NAME nicht in der Liste 'neuer als Baseline'." >&2; exit 1; }

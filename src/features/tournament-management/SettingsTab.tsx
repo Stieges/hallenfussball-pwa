@@ -13,7 +13,7 @@
  * - Kommuniziert Dirty-State an Parent für Tab-Wechsel-Warnung
  */
 
-import { useState, useEffect, useMemo, useCallback, useRef, CSSProperties } from 'react';
+import { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef, CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Card, Input } from '../../components/ui';
 import { Tournament } from '../../types/tournament';
@@ -94,7 +94,9 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   const formSync = useRef({ id: tournament.id, base: metaFormOf(tournament), version: versionOf(tournament), saveBase: null as VersionBase | null });
   const formDataRef = useRef(formData);
   formDataRef.current = formData;
-  useEffect(() => {
+  // Layout-Effekt, kein `useEffect`: der lief erst nach dem Zeichnen, eine Eingabe dazwischen stand noch nicht in
+  // `formDataRef` und wurde überschrieben (@FU-134).
+  useLayoutEffect(() => {
     const sync = formSync.current;
     const incoming = metaFormOf(tournament);
     const { base, version } = sync;
