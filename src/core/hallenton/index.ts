@@ -11,7 +11,7 @@ export type {
   PlanErgebnis,
   TonGedaechtnis,
 } from './types';
-export { endeSchluessel, feldEndeOf, type EndeKennung, type FeldEnde } from './enden';
+export { endeSchluessel, feldEndeOf, restBisGrenzeMs, type EndeKennung, type FeldEnde } from './enden';
 export {
   ANTWORT_MAX_ALTER_MS,
   ENGE_ABFRAGE_AB_MS,

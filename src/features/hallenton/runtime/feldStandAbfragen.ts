@@ -36,6 +36,8 @@ export interface SpielplanZeile {
   team_b_id: string | null;
   /** Anpfiff laut Server; setzt nur der Server, beim Zurücknehmen des Anpfiffs wieder `null`. */
   actual_start: string | null;
+  /** Abpfiff eines beendeten Spiels, Zeit am Gerät; sonst `null`. */
+  actual_end: string | null;
 }
 
 export interface Spielplan {
@@ -45,7 +47,7 @@ export interface Spielplan {
   spiele: SpielplanZeile[];
 }
 
-const SPIELPLAN_SPALTEN = 'id, field, slot, match_number, round, scheduled_start, match_status, score_a, score_b, team_a_id, team_b_id, actual_start';
+const SPIELPLAN_SPALTEN = 'id, field, slot, match_number, round, scheduled_start, match_status, score_a, score_b, team_a_id, team_b_id, actual_start, actual_end';
 const EREIGNIS_SPALTEN =
   'id, match_id, type, client_time, recorded_at, section, clock_ms, team_id, target_event_id, payload, seq, event_format, review_state';
 

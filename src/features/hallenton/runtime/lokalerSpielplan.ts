@@ -21,7 +21,7 @@ export function planAusTurnier(turnier: Tournament): PlanSpiel[] {
       matchNumber: match.matchNumber ?? match.round,
       startTime: match.scheduledTime ? new Date(match.scheduledTime) : undefined,
       status: mitErgebnis ? 'FINISHED' : status,
-      actualStart: anpfiffAus(match.actualStart),
+      actualStart: anpfiffAus(match.actualStart, match.finishedAt),
       ausgefallen: match.matchStatus === 'skipped',
       ctx: ctxAus({ id: match.id, team_a_id: matchSideTeamId(match, 'A') ?? null, team_b_id: matchSideTeamId(match, 'B') ?? null }),
     };

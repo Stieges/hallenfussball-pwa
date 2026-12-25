@@ -46,10 +46,14 @@ function statusAus(zeile: SpielplanZeile): FeldSpielStatus | undefined {
   return zeile.score_a !== null && zeile.score_b !== null ? 'FINISHED' : status;
 }
 
-/** Anpfiff laut Server als Zeit in ms; `null` = unbekannt. */
-export function anpfiffAus(zeitstempel: string | null | undefined): number | null {
-  const ms = zeitstempel ? Date.parse(zeitstempel) : Number.NaN;
-  return Number.isNaN(ms) ? null : ms;
+/**
+ * Anpfiff laut Server als Zeit in ms; `null` = unbekannt. `actual_start` ist die Ankunftszeit am Server, `actual_end` die Zeit
+ * des Abpfiffs am Gerät. Liegt der Abpfiff vor dem Anpfiff, kamen beide verspätet an (Netzausfall); dann sagt der Anpfiff
+ * nichts über die Reihenfolge der Spiele und gilt als unbekannt (@HT-003).
+ */
+export function anpfiffAus(anpfiff: string | null | undefined, abpfiff: string | null | undefined): number | null {
+  const ms = anpfiff ? Date.parse(anpfiff) : Number.NaN;
+  return Number.isNaN(ms) || (abpfiff && Date.parse(abpfiff) < ms) ? null : ms;
 }
 
 export function planSpielAus(zeile: SpielplanZeile, datum: string): PlanSpiel {
@@ -60,7 +64,7 @@ export function planSpielAus(zeile: SpielplanZeile, datum: string): PlanSpiel {
     matchNumber: zeile.match_number ?? zeile.round,
     startTime: anstoss(datum, zeile.scheduled_start),
     status: statusAus(zeile),
-    actualStart: anpfiffAus(zeile.actual_start),
+    actualStart: anpfiffAus(zeile.actual_start, zeile.actual_end),
     ausgefallen: zeile.match_status === 'skipped',
     ctx: ctxAus(zeile),
   };
