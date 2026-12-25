@@ -69,6 +69,8 @@ async function hallenton({ browser }: StepContext): Promise<void> {
     await warteAufToene(seite, 1, 60_000);
     const abpfiff = (await tonBeginne(seite))[0];
     expect(klingtUm(abpfiff) - eingetragen, 'der Ton kommt erst mit dem Ablauf').toBeGreaterThan(REST_MS - 5000);
+    // Der Spion zählt den Ton schon beim Einplanen, ein paar Sekunden vor dem Ablauf. Ein Abpfiff von Hand davor bräche ihn ab.
+    await expect.poll(() => Date.now(), { timeout: 30_000, message: 'der Abpfiff-Ton klingt' }).toBeGreaterThan(klingtUm(abpfiff) + 500);
     const ende = [eventOf('MATCH_END', Date.now(), Date.now() - 2 * ABSCHNITT_MS, { section: 2 })];
     expect((await appendOwner(erstes.id, ende)).results.map((r) => r.status)).toEqual(['accepted']);
 
