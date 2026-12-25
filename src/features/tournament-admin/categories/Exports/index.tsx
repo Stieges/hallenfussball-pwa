@@ -862,6 +862,7 @@ export function ExportsCategory({
             <p style={{ color: cssVars.colors.textSecondary, marginBottom: cssVars.spacing.md }}>
               {t('exports.backupDescription')}
             </p>
+            <p style={{ color: cssVars.colors.textSecondary, marginBottom: cssVars.spacing.md }}>{t('exports.backupNotIncluded')}</p>
             <button
               type="button"
               data-testid="backup-download"

@@ -52,7 +52,11 @@ test.describe('Turnier-Sicherung', () => {
     await expect(hinweis).toContainText('Stand vom Gerät');
     await expect(hinweis).toContainText('Der Endstand fehlt.');
     await expect(hinweis).toContainText('Zu 1 Spiel fehlen die Einträge');
-    for (const zeile of inhalt.hints as string[]) { await expect(hinweis).toContainText(zeile); }
+    const hints = inhalt.hints as string[];
+    const nichtEnthalten = hints.at(-1) ?? '';
+    expect(nichtEnthalten).toContain('Nicht enthalten:');
+    for (const zeile of hints.slice(0, -1)) { await expect(hinweis).toContainText(zeile); }
+    await expect(page.getByText(nichtEnthalten)).toBeVisible(); // der Satz steht bei der Taste
     const box = await page.getByTestId('backup-download').boundingBox();
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
   });

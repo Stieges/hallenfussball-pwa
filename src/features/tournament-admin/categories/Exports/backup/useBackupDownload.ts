@@ -1,6 +1,7 @@
 /** Auslösen der Sicherung: ein frischer Lauf je Klick (`collectBackup`), Datei speichern, Hinweise für die Oberfläche. */
 import { useCallback, useContext, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { ITournamentRepository } from '../../../../../core/repositories/ITournamentRepository';
 import { RepositoryContext } from '../../../../../core/contexts/RepositoryContext';
 import { isSupabaseConfigured, supabase } from '../../../../../lib/supabase';
 import { captureFeatureError } from '../../../../../lib/sentry';
@@ -20,10 +21,27 @@ export interface BackupFeedback {
   onSuccess: (message: string) => void;
 }
 
+/** Frisches Turnier; der stille Rückfall auf die lokale Kopie zählt als „nicht erreichbar“ (@TE-013). */
+async function loadFresh(repository: ITournamentRepository | undefined, tournamentId: string): Promise<Tournament> {
+  const outcome = { fellBack: false, timedOut: false };
+  const fresh = await repository?.get(tournamentId, {
+    fresh: true,
+    onLocalFallback: () => { outcome.fellBack = true; },
+    onServerOutcome: (result) => { outcome.timedOut = result === 'abgelaufen'; },
+  });
+  if (outcome.fellBack || outcome.timedOut) {
+    throw new BackupError('unreachable', 'Turnier nicht frisch geladen');
+  }
+  if (!fresh) {
+    throw new BackupError('incomplete', 'Turnier nicht lesbar');
+  }
+  return fresh;
+}
+
 export function useBackupDownload(tournament: Tournament, { onError, onSuccess }: BackupFeedback) {
   const { t } = useTranslation('admin');
   const context = useMatchEngineContextOptional();
-  // Ohne Provider (Prüfstand) gibt es kein frisches Turnier; ein abweichender Stand bricht dann ab.
+  // Ohne Provider (Prüfstand) gibt es kein frisches Turnier; mit Netz entsteht dann keine Datei.
   const repository = useContext(RepositoryContext)?.tournamentRepository;
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<BackupNotice | null>(null);
@@ -50,13 +68,12 @@ export function useBackupDownload(tournament: Tournament, { onError, onSuccess }
         client: isSupabaseConfigured ? supabase : null,
         online: typeof navigator === 'undefined' || navigator.onLine,
         fromDevice,
-        loadFreshTournament: async () => (await repository?.get(tournament.id, { fresh: true })) ?? null,
+        loadFreshTournament: () => loadFresh(repository, tournament.id),
       });
       const device = file.source === 'device' ? deviceNotice(file) : null;
-      if (device) {
-        // @TE-003, @TE-011: in der Datei steht derselbe Vermerk, den die Turnierleitung liest.
-        file = { ...file, hints: [t('exports.backupDeviceTitle'), ...device.lines] };
-      }
+      // @TE-003, @TE-011: in der Datei steht derselbe Vermerk, den die Turnierleitung liest; was nie enthalten ist, immer.
+      const hints = device ? [t('exports.backupDeviceTitle'), ...device.lines] : [];
+      file = { ...file, hints: [...hints, t('exports.backupNotIncluded')] };
       downloadJson(backupFileName(tournament.title, new Date(file.exportedAt)), file);
       if (device) {
         setNotice({ kind: 'device', ...device });

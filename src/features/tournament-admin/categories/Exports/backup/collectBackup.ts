@@ -1,9 +1,10 @@
 /**
  * Sammelt, was in die Sicherung gehört, und baut die Datei (@TE-002 bis @TE-005, @TE-013). Fehlerpolitik: nie eine halbe
- * Datei. Angemeldet mit Netz bricht JEDER Fehler ab (`BackupError`):
+ * Datei. Angemeldet mit Netz wird zuerst das Turnier frisch geladen; alles kommt aus diesem einen Objekt. Ändert sich der
+ * Stand während des Laufs, wird genau einmal wiederholt. JEDER Fehler bricht ab (`BackupError`):
  * - `unreachable`: keine Antwort vom Server (Netzfehler oder Zeitgrenze) – die Oberfläche bietet den Stand vom Gerät an.
  * - `incomplete`: der Server antwortet, aber etwas fehlt (Einträge, Klärungsliste, Endstand, abweichender Stand).
- * - `stale`: das Turnierobjekt passt auch frisch geladen nicht zu den Einträgen.
+ * - `stale`: auch beim zweiten Lauf hat sich der Stand geändert oder passt nicht zu den Einträgen.
  * Gast, ohne Netz oder bewusst „Stand vom Gerät“: nur Gerätespeicher, kein Server-Zugriff.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -36,8 +37,8 @@ export interface CollectDeps {
   online: boolean;
   /** Die Turnierleitung hat „Stand vom Gerät sichern“ gewählt (@TE-013). */
   fromDevice: boolean;
-  /** Frisches Turnier, falls das übergebene älter ist als die Einträge (C-EXPORT-STAND). */
-  loadFreshTournament: () => Promise<Tournament | null>;
+  /** Das Turnier mit Server-Stand; wirft `BackupError`, wenn er nicht kam (C-EXPORT-STAND). */
+  loadFreshTournament: () => Promise<Tournament>;
 }
 
 async function loadCopies(tournament: Tournament, { store, accountId }: MatchEngineContextValue): Promise<Map<string, MatchCopy>> {
@@ -52,6 +53,18 @@ async function loadCopies(tournament: Tournament, { store, accountId }: MatchEng
   return copies;
 }
 
+/** Der Server führt Pause, Halbzeit und Strafstoßschießen als `paused`, die Einträge ergeben `running` – dasselbe laufende Spiel. */
+const comparableStatus = (status = 'scheduled'): string => (status === 'paused' ? 'running' : status);
+
+/** Was sich während eines Laufs nicht ändern darf. */
+function fingerprint({ lifecycleStatus, teams, matches }: Tournament): string {
+  return JSON.stringify([
+    lifecycleStatus,
+    teams.map((team) => [team.id, team.name]),
+    matches.map((m) => [m.id, m.slotA, m.slotB, m.scoreA, m.scoreB, comparableStatus(m.matchStatus), m.scheduledTime, m.field]),
+  ]);
+}
+
 /** Spiele, deren vom Server bestätigte Einträge ein anderes Ergebnis ergeben als das Turnierobjekt trägt. */
 function outdatedMatches(tournament: Tournament, copies: ReadonlyMap<string, MatchCopy>): string[] {
   return tournament.matches.flatMap((match) => {
@@ -60,7 +73,7 @@ function outdatedMatches(tournament: Tournament, copies: ReadonlyMap<string, Mat
       return [];
     }
     const server = engineOverlayFields(viewOfCopy(copy), copy.ctx);
-    const same = server.scoreA === match.scoreA && server.scoreB === match.scoreB && server.matchStatus === (match.matchStatus ?? 'scheduled');
+    const same = server.scoreA === match.scoreA && server.scoreB === match.scoreB && comparableStatus(server.matchStatus) === comparableStatus(match.matchStatus);
     return same ? [] : [match.id];
   });
 }
@@ -106,13 +119,19 @@ async function withProgressTimeout(run: (progress: () => void) => Promise<void>)
   }
 }
 
-async function collectFromServer(tournament: Tournament, deps: CollectDeps, client: SupabaseClient<Database>): Promise<BackupFile> {
+async function fetchServerIds(client: SupabaseClient<Database>, tournament: Tournament): Promise<Set<string>> {
+  const ids = tournament.matches.map((match) => match.id.toLowerCase()).filter(isUuid);
+  const query: unknown = client;
+  return withCloudReadTimeout(fetchEngineMatchIds(query as EngineMatchIdsQueryClient, ids));
+}
+
+/** Ein Lauf; `null`, wenn sich der Stand währenddessen geändert hat oder nicht zu den Einträgen passt. */
+async function collectOnce(deps: CollectDeps, client: SupabaseClient<Database>): Promise<BackupFile | null> {
   const { context } = deps;
   const { engine } = context;
+  const tournament = await withCloudReadTimeout(deps.loadFreshTournament());
   // Sammelabfrage über ALLE Spiel-IDs, auch solche, die der Lauf nicht laden kann.
-  const allIds = tournament.matches.map((match) => match.id.toLowerCase()).filter(isUuid);
-  const query: unknown = client;
-  const serverIds = await withCloudReadTimeout(fetchEngineMatchIds(query as EngineMatchIdsQueryClient, allIds));
+  const serverIds = await fetchServerIds(client, tournament);
   const validMatches = buildValidMatches(tournament);
   for (const entry of validMatches) {
     await engine.ensureMatch(entry.matchId, entry.ctx, tournament.id);
@@ -133,15 +152,24 @@ async function collectFromServer(tournament: Tournament, deps: CollectDeps, clie
     }
   }
   const finalStandings = await readFinalStandings(client, tournament);
-  let current = tournament;
-  if (outdatedMatches(current, copies).length > 0) {
-    const fresh = await withCloudReadTimeout(deps.loadFreshTournament());
-    if (!fresh || outdatedMatches(fresh, copies).length > 0) {
-      throw new BackupError('stale', 'Turnierstand passt nicht zu den Einträgen');
-    }
-    current = fresh;
+  if (outdatedMatches(tournament, copies).length > 0) {
+    return null;
   }
-  return buildBackup({ tournament: current, source: 'server', exportedAt: new Date(), copies, reviews, ...(finalStandings ? { finalStandings } : {}) });
+  // Ein Spiel kann nach der Sammelabfrage begonnen haben, das Turnier auf einem anderen Gerät geändert worden sein.
+  const after = await withCloudReadTimeout(deps.loadFreshTournament());
+  const idsAfter = await fetchServerIds(client, after);
+  if (fingerprint(after) !== fingerprint(tournament) || [...idsAfter].some((id) => !serverIds.has(id))) {
+    return null;
+  }
+  return buildBackup({ tournament, source: 'server', exportedAt: new Date(), copies, reviews, ...(finalStandings ? { finalStandings } : {}) });
+}
+
+async function collectFromServer(deps: CollectDeps, client: SupabaseClient<Database>): Promise<BackupFile> {
+  const file = (await collectOnce(deps, client)) ?? (await collectOnce(deps, client));
+  if (!file) {
+    throw new BackupError('stale', 'Turnierstand hat sich während des Laufs geändert');
+  }
+  return file;
 }
 
 export async function collectBackup(tournament: Tournament, deps: CollectDeps): Promise<BackupFile> {
@@ -151,7 +179,7 @@ export async function collectBackup(tournament: Tournament, deps: CollectDeps): 
     return buildBackup({ tournament, source: 'device', exportedAt: new Date(), copies, reviews: [] });
   }
   try {
-    return await collectFromServer(tournament, deps, client);
+    return await collectFromServer(deps, client);
   } catch (error) {
     if (error instanceof BackupError) {
       throw error;

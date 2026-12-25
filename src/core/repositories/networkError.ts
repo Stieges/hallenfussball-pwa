@@ -37,6 +37,7 @@ function layers(error: unknown): object[] {
 export function isPureNetworkError(error: unknown): boolean {
     if (isAbortError(error) || isCloudReadTimeout(error) || error instanceof NetworkError) { return true; }
     const chain = layers(error) as { name?: unknown; message?: unknown; code?: unknown }[];
+    if (chain.some(isCloudReadTimeout)) { return true; } // eigene Zeitgrenze, als `cause` weitergereicht (@TE-013)
     const hasServerCode = chain.some((layer) => typeof layer.code === 'string' && layer.code !== '');
     if (hasServerCode) { return false; }
     return chain.some((layer) => layer.name === 'TimeoutError' || (typeof layer.message === 'string' && (NETWORK_MESSAGE.test(layer.message) || layer.message.startsWith(TIMEOUT_PREFIX))));

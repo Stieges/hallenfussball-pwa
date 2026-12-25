@@ -19,6 +19,7 @@ const server = vi.hoisted(() => ({
   standingsNetz: null as null | { message: string; code: string },
   idsError: null as null | { message: string; code: string },
   idsHang: false,
+  nachSammelabfrage: null as null | (() => void),
   reviewsError: false,
   calls: 0,
 }));
@@ -34,6 +35,9 @@ vi.mock('../../../../../lib/supabase', () => {
           if (server.idsHang) { return new Promise(() => undefined); }
           if (server.idsError) { return Promise.resolve({ data: null, error: server.idsError }); }
           const withEntries = ids.filter((id) => (server.events.get(id)?.length ?? 0) > 0 || server.reviews.some((row) => row.matchId === id));
+          const spaeter = server.nachSammelabfrage;
+          server.nachSammelabfrage = null;
+          spaeter?.();
           return Promise.resolve({ data: withEntries.map((id) => ({ match_id: id })), error: null });
         },
       }),
@@ -79,10 +83,14 @@ import { RULES } from '../../../../../core/match/client/__tests__/fixtures';
 import type { MatchContext, MatchRules } from '../../../../../core/match';
 import type { Match, Tournament } from '../../../../../types/tournament';
 import type { BackupFile } from '../backup/buildBackup';
+import { withCloudReadTimeout } from '../../../../../core/repositories/cloudAdoption';
+import enAdmin from '../../../../../i18n/locales/en/admin.json';
 import { ExportsCategory } from '../index';
 
 await initRealDeI18n();
 
+const NICHT_ENTHALTEN = 'Nicht enthalten: nicht übernommene Einträge, Einträge nach dem Abschluss und Einträge, die unter einem anderen Konto auf diesem Gerät warten.';
+const NOT_INCLUDED = 'Not included: entries that were not accepted, entries made after the tournament was finished, and entries waiting under a different account on this device.';
 const SPIEL_8 = testUuid(88);
 const SPIEL_9 = testUuid(89);
 const FINALE = testUuid(91);
@@ -171,14 +179,15 @@ async function spieleSpielen(): Promise<void> {
 
 const onTournamentUpdate = vi.fn();
 
-function zeigen(tournament: Tournament, repository?: { get: (id: string) => Promise<Tournament | null> }) {
+type Repo = { get: (id: string, options?: { onLocalFallback?: () => void }) => Promise<Tournament | null> };
+
+/** Ohne eigene Angabe liefert das frische Laden genau das angezeigte Turnier. */
+function zeigen(tournament: Tournament, repository: Repo = { get: () => Promise.resolve(tournament) }) {
   const exports = <ExportsCategory tournamentId="T" tournament={tournament} onTournamentUpdate={onTournamentUpdate} />;
   return render(
     <ToastProvider>
       <MatchEngineContext.Provider value={h.value}>
-        {repository
-          ? <RepositoryContext.Provider value={{ tournamentRepository: repository } as never}>{exports}</RepositoryContext.Provider>
-          : exports}
+        <RepositoryContext.Provider value={{ tournamentRepository: repository } as never}>{exports}</RepositoryContext.Provider>
       </MatchEngineContext.Provider>
     </ToastProvider>, { wrapper: MemoryRouter },
   );
@@ -202,7 +211,7 @@ const typesOf = (file: BackupFile, matchId: string) => entriesOf(file, matchId).
 
 beforeEach(async () => {
   vi.stubGlobal('indexedDB', new IDBFactory());
-  Object.assign(server, { events: new Map(), reviews: [], standings: null, standingsError: false, standingsNetz: null, idsError: null, idsHang: false, reviewsError: false, calls: 0 });
+  Object.assign(server, { events: new Map(), reviews: [], standings: null, standingsError: false, standingsNetz: null, idsError: null, idsHang: false, nachSammelabfrage: null, reviewsError: false, calls: 0 });
   sitzung.role = 'owner';
   localStorage.clear();
   downloads = [];
@@ -411,7 +420,9 @@ describe('@TE-003 / @TE-011 / @TE-012 ohne Netz', () => {
     const hinweis = screen.getByTestId('backup-device-notice');
     expect(hinweis).toHaveTextContent('Stand vom Gerät');
     expect(file.hints?.[0]).toBe('Stand vom Gerät');
-    for (const zeile of file.hints ?? []) { expect(hinweis).toHaveTextContent(zeile); }
+    expect(file.hints?.at(-1)).toBe(NICHT_ENTHALTEN); // steht bei der Taste, nicht im Geräte-Hinweis
+    for (const zeile of file.hints?.slice(0, -1) ?? []) { expect(hinweis).toHaveTextContent(zeile); }
+    expect(screen.getByText(NICHT_ENTHALTEN)).toBeInTheDocument();
     expect(server.calls).toBe(0);
     expect(h.fetchConfirmed).not.toHaveBeenCalled();
   });
@@ -442,12 +453,12 @@ describe('@TE-003 / @TE-011 / @TE-012 ohne Netz', () => {
     expect(file.matchEntries.filter((match) => match.missingOnDevice).map((match) => match.matchId)).toEqual([SPIEL_8]);
   });
 
-  it('Gegenbeispiel: mit Netz kein Hinweis und kein Vermerk', async () => {
+  it('Gegenbeispiel: mit Netz kein Geräte-Hinweis; in der Datei nur, was nie enthalten ist', async () => {
     zeigen(cup());
     await sichern();
     await fertig();
     expect(screen.queryByTestId('backup-device-notice')).not.toBeInTheDocument();
-    expect(await datei()).not.toHaveProperty('hints');
+    expect((await datei()).hints).toEqual([NICHT_ENTHALTEN]);
   });
 });
 
@@ -648,5 +659,162 @@ describe('@TE-013 Netzfehler mitten im Lauf, langsames WLAN', () => {
     zeigen(cup(GESPIELT));
     await tippenUndWarten();
     await angebot();
+  });
+});
+
+/** Frisches Gerät: die Einträge liegen nur noch auf dem Server. */
+async function leeresGeraet(): Promise<void> {
+  h.engine.stop();
+  vi.stubGlobal('indexedDB', new IDBFactory());
+  await engineFor();
+}
+
+const abgeschlossen = (matches: Record<string, Partial<Match>> = GESPIELT) => cup(matches, { lifecycleStatus: 'finished' });
+
+describe('@TE-002 @TE-005 alles aus einem frisch geladenen Turnier', () => {
+  it('auf einem anderen Gerät abgeschlossen → die Datei trägt „abgeschlossen“ samt Endstand', async () => {
+    await spieleSpielen();
+    server.standings = STANDINGS;
+    zeigen(cup(GESPIELT), { get: () => Promise.resolve(abgeschlossen()) });
+    await sichern();
+    await fertig();
+    const file = await datei();
+    expect(file.tournament.lifecycleStatus).toBe('finished');
+    expect(file.finalStandings?.finishedAt).toBe(STANDINGS.finished_at);
+  });
+
+  it('dort abgeschlossen, Endstand nicht vorhanden → keine Datei', async () => {
+    await spieleSpielen();
+    zeigen(cup(GESPIELT), { get: () => Promise.resolve(abgeschlossen()) });
+    await sichern();
+    expect(await screen.findByText(/Die Sicherung ist nicht vollständig/)).toBeInTheDocument();
+    expect(downloads).toHaveLength(0);
+  });
+
+  it('nur Teams und Spielplan veraltet → die Datei trägt den frischen Stand', async () => {
+    await spieleSpielen();
+    const frisch = cup({ ...GESPIELT, [FINALE]: { field: 7 } });
+    frisch.teams = frisch.teams.map((team, index) => (index === 0 ? { ...team, name: 'FC Nord II' } : team));
+    zeigen(cup(GESPIELT), { get: () => Promise.resolve(frisch) });
+    await sichern();
+    await fertig();
+    const file = await datei();
+    expect(file.tournament.teams[0].name).toBe('FC Nord II');
+    expect(file.tournament.matches[2].field).toBe(7);
+  });
+
+  it('ein Spiel, das erst das frische Turnier kennt, hat seine Einträge', async () => {
+    await spieleSpielen();
+    await leeresGeraet();
+    const alt = cup(GESPIELT);
+    zeigen({ ...alt, matches: alt.matches.filter((match) => match.id !== SPIEL_9) }, { get: () => Promise.resolve(cup(GESPIELT)) });
+    await sichern();
+    await fertig();
+    expect(typesOf(await datei(), SPIEL_9)).toContain('GOAL');
+  });
+
+  it('ein Spiel beginnt nach der Sammelabfrage → der Lauf wird wiederholt, seine Einträge sind dabei', async () => {
+    await spieleSpielen();
+    const spaeter = server.events.get(SPIEL_9);
+    server.events.delete(SPIEL_9);
+    await leeresGeraet();
+    let stand = cup({ [SPIEL_8]: GESPIELT[SPIEL_8] });
+    server.nachSammelabfrage = () => {
+      server.events.set(SPIEL_9, spaeter ?? []);
+      stand = cup(GESPIELT);
+    };
+    zeigen(cup(), { get: () => Promise.resolve(stand) });
+    await sichern();
+    await fertig();
+    const file = await datei();
+    expect(typesOf(file, SPIEL_9)).toContain('GOAL');
+    expect(file.tournament.matches[1]).toMatchObject({ scoreA: 2, scoreB: 0 });
+  });
+
+  it('der Stand ändert sich in jedem Lauf → genau eine Wiederholung, dann die Meldung', async () => {
+    let feld = 0;
+    const get = vi.fn(() => Promise.resolve(cup({ [FINALE]: { field: (feld += 1) } })));
+    zeigen(cup(), { get });
+    await sichern();
+    expect(await screen.findByText(/Der Spielstand hat sich gerade geändert/)).toBeInTheDocument();
+    expect(downloads).toHaveLength(0);
+    expect(get).toHaveBeenCalledTimes(4); // je Lauf vorher und nachher
+  });
+
+  it('frisches Laden fällt auf die lokale Kopie zurück → „nicht erreichbar“ mit Taste (@TE-013)', async () => {
+    zeigen(cup(), { get: (_id, options) => { options?.onLocalFallback?.(); return Promise.resolve(cup()); } });
+    await sichern();
+    expect(await screen.findByTestId('backup-unreachable')).toBeInTheDocument();
+    expect(downloads).toHaveLength(0);
+  });
+});
+
+describe('@TE-013 Zeitgrenze je Anfrage wie im Betrieb', () => {
+  it('eine Seite läuft in die Grenze, andere Spiele kommen voran → Meldung mit der Taste', async () => {
+    await spieleSpielen();
+    const liefern = h.fetchConfirmed.getMockImplementation()!;
+    h.fetchConfirmed.mockImplementation((matchId, watermark) => (matchId === SPIEL_8
+      ? withCloudReadTimeout(new Promise<never>(() => undefined))
+      : new Promise((resolve, reject) => { setTimeout(() => { void liefern(matchId, watermark).then(resolve, reject); }, 3000); })));
+    zeigen(cup(GESPIELT));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    fireEvent.click(taste());
+    for (let i = 0; i < 400 && downloads.length === 0 && !screen.queryByTestId('backup-unreachable') && !screen.queryByText(/nicht vollständig/); i += 1) {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(250);
+        await new Promise((resolve) => { setImmediate(resolve); });
+      });
+    }
+    vi.useRealTimers();
+    expect(screen.getByTestId('backup-unreachable')).toBeInTheDocument();
+    expect(screen.getByTestId('backup-from-device')).toBeInTheDocument();
+  });
+});
+
+describe('@TE-002 @TE-007 Sichern während einer Pause, leeres Gerät', () => {
+  it('Halbzeit', async () => {
+    await open(CTX_8);
+    await commands.start(SPIEL_8, CTX_8, 'leitung', RULES);
+    await commands.goal(SPIEL_8, CTX_8, 'leitung', FC_NORD, false);
+    await commands.endSection(SPIEL_8, CTX_8, 'leitung');
+    await settle();
+    expect(h.engine.view(SPIEL_8)?.result.state.status).toBe('section_break'); // der Server führt das als „paused“
+    await leeresGeraet();
+    zeigen(cup({ [SPIEL_8]: { scoreA: 1, scoreB: 0, matchStatus: 'paused' } }));
+    await sichern();
+    await fertig();
+    expect(typesOf(await datei(), SPIEL_8)).toContain('GOAL');
+  });
+
+  it('Strafstoßschießen', async () => {
+    await open(CTX_FINALE);
+    await commands.start(FINALE, CTX_FINALE, 'leitung', KO_RULES);
+    await commands.finish(FINALE, CTX_FINALE, 'leitung');
+    await commands.recordShot(FINALE, CTX_FINALE, 'leitung', HEIM, true, 7);
+    await settle();
+    await leeresGeraet();
+    zeigen(cup({ [FINALE]: { scoreA: 0, scoreB: 0, matchStatus: 'paused' } }));
+    await sichern();
+    await fertig();
+    expect(typesOf(await datei(), FINALE)).toContain('SHOOTOUT_KICK');
+  });
+});
+
+describe('@TE-002 was nie in der Datei steht, wird gesagt', () => {
+  it('bei der Taste steht der Satz, die Beschreibung verspricht nicht „alle“', () => {
+    zeigen(cup());
+    expect(screen.getByText(NICHT_ENTHALTEN)).toBeInTheDocument();
+    expect(screen.getByText(/^Speichert eine Datei/)).not.toHaveTextContent(/\ballen?\b/);
+    expect(enAdmin.exports.backupNotIncluded).toBe(NOT_INCLUDED);
+    expect(enAdmin.exports.backupDescription).not.toMatch(/\ball\b/);
+  });
+
+  it('der Vermerk steht auch beim Stand vom Gerät in der Datei, der Hinweis beginnt mit „gespeichert“', async () => {
+    ohneNetz();
+    zeigen(cup());
+    await sichern();
+    await fertig();
+    expect((await datei()).hints).toContain(NICHT_ENTHALTEN);
+    expect(screen.getByTestId('backup-device-notice')).toHaveTextContent(/Stand vom Gerät\s*Die Datei wurde gespeichert\./);
   });
 });
