@@ -1,6 +1,6 @@
 /**
  * useEntryCommands (Aufgabe 3.4): die Befehle der Eintrags-Abläufe aus den Rückrufen des Aufrufers.
- * Szenarien: @SL-019 (Tor liefert die ID), @SL-022 (Eigentor: Tor zurück, dann OWN_GOAL des Gegners mit der Spielzeit des ersten Tipps),
+ * Szenarien: @SL-019 (Tor liefert die ID), @SL-022 (Eigentor: ein Befehl für Tor zurück und OWN_GOAL des Gegners mit der Spielzeit des ersten Tipps),
  * @SL-084 (Spielzeit des ersten Tipps), @SL-029 (keine Dauer gesendet). Spiel 11, FC Nord – SV Süd.
  */
 import { describe, it, expect, vi } from 'vitest';
@@ -10,8 +10,8 @@ import type { LiveCockpitProps } from '../../types';
 import type { FreshEntryCommands } from '../useFreshEntryCommands';
 import { useEntryCommands } from '../useEntryCommands';
 
-function setup(props: Partial<LiveCockpitProps> = {}) {
-  const frisch: FreshEntryCommands = { nummer: vi.fn().mockResolvedValue(undefined), zuruecknehmen: vi.fn().mockResolvedValue(undefined) };
+function setup(props: Partial<LiveCockpitProps> = {}, eigentor: FreshEntryCommands['eigentor'] = null) {
+  const frisch: FreshEntryCommands = { nummer: vi.fn().mockResolvedValue(undefined), zuruecknehmen: vi.fn().mockResolvedValue(undefined), eigentor };
   const p = makeProps(makeLiveMatch(), props);
   const hook = renderHook(() => useEntryCommands(p, frisch));
   return { commands: hook.result.current, frisch, p };
@@ -36,15 +36,27 @@ describe('useEntryCommands', () => {
     expect(frisch.nummer).toHaveBeenCalledWith('goal-1', 7);
   });
 
-  it('@SL-022 Eigentor der Gegner-Mannschaft: erst das Tor zurücknehmen, dann OWN_GOAL für SV Süd mit der Spielzeit des ersten Tipps', async () => {
-    const reihenfolge: string[] = [];
-    const onGoal = vi.fn().mockImplementation(() => { reihenfolge.push('onGoal'); return Promise.resolve('own-1'); });
-    const { commands, frisch } = setup({ onGoal });
-    (frisch.zuruecknehmen as ReturnType<typeof vi.fn>).mockImplementation(() => { reihenfolge.push('zurueck'); return Promise.resolve(); });
-    expect(await commands.eigentor({ torEventId: 'goal-1', gegnerTeamId: 'sv-sued', clockMs: 340_000 })).toBe('own-1');
-    expect(frisch.zuruecknehmen).toHaveBeenCalledWith('goal-1');
+  it('@SL-022 Eigentor der Gegner-Mannschaft: ein Befehl mit dem gezählten Tor, SV Süd und der Spielzeit des ersten Tipps', async () => {
+    const onGoal = vi.fn();
+    const eigentor = vi.fn().mockResolvedValue('own-1');
+    const { commands, frisch } = setup({ onGoal }, eigentor);
+    const args = { torEventId: 'goal-1', gegnerTeamId: 'sv-sued', clockMs: 340_000 };
+    expect(await commands.eigentor(args)).toBe('own-1');
+    expect(eigentor).toHaveBeenCalledWith(args);
+    expect(onGoal).not.toHaveBeenCalled();
+    expect(frisch.zuruecknehmen).not.toHaveBeenCalled();
+  });
+
+  it('@SL-022 ein gescheitertes Eigentor wirft, statt `null` zu liefern', async () => {
+    const { commands } = setup({}, vi.fn().mockRejectedValue(new Error('Speicher voll')));
+    await expect(commands.eigentor({ torEventId: 'goal-1', gegnerTeamId: 'sv-sued', clockMs: 340_000 })).rejects.toThrow('Speicher voll');
+  });
+
+  it('Gegenbeispiel: ohne Engine-Weg geht das Eigentor wie bisher an onGoal', async () => {
+    const onGoal = vi.fn().mockResolvedValue(null);
+    const { commands } = setup({ onGoal });
+    expect(await commands.eigentor({ torEventId: 'goal-1', gegnerTeamId: 'sv-sued', clockMs: 340_000 })).toBeNull();
     expect(onGoal).toHaveBeenCalledWith('match-11', 'sv-sued', 1, { own: true, clockMs: 340_000 });
-    expect(reihenfolge).toEqual(['zurueck', 'onGoal']);
   });
 
   it('Foul: onFoul mit dem Team', async () => {

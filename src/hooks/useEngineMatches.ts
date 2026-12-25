@@ -126,16 +126,25 @@ export function useEngineMatches(
     let cancelled = false;
     let pause: ReturnType<typeof setTimeout> | undefined;
     // @FU-152 (V7): brach das Laden an der Lese-Grenze ab, wiederholt es sich selbst -- sonst bliebe ein laufendes Spiel bei
-    // stehendem Realtime-Kanal ohne seine Einträge. Eine Anfrage zur Zeit, jeweils nach einer Pause, bis die Ansicht geht.
-    const abgebrochen = () => validMatchesRef.current.filter((entry) => engine.status(entry.matchId).lastError === CLOUD_READ_TIMEOUT_MESSAGE);
+    // stehendem Realtime-Kanal ohne seine Einträge. Eine Anfrage zur Zeit, bis die Ansicht geht.
+    // @FU-153: das laufende (auch angehaltene) Spiel zuerst
+    const laeuft = (entry: ValidMatchEntry) => entry.matchStatus === 'running' || entry.matchStatus === 'paused';
+    const abgebrochen = () => validMatchesRef.current
+      .filter((entry) => engine.status(entry.matchId).lastError === CLOUD_READ_TIMEOUT_MESSAGE)
+      .sort((a, b) => Number(laeuft(b)) - Number(laeuft(a)));
     async function ladeNach(): Promise<void> {
+      // Pause, solange der Server nicht antwortet; nach einem Erfolg folgt die nächste Anfrage sofort, nach jedem Fehler wieder mit Pause.
+      let mitPause = true;
       for (let offen = abgebrochen(); offen.length > 0 && !cancelled; offen = abgebrochen()) {
         for (const entry of offen) {
-          await new Promise<void>((resolve) => { pause = setTimeout(resolve, ENGINE_LIVE_FALLBACK_INTERVAL_MS); });
+          if (mitPause) {
+            await new Promise<void>((resolve) => { pause = setTimeout(resolve, ENGINE_LIVE_FALLBACK_INTERVAL_MS); });
+          }
           if (cancelled) {
             return;
           }
           await engine.catchUp(entry.matchId);
+          mitPause = engine.status(entry.matchId).lastError !== null;
         }
       }
     }

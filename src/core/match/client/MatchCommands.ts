@@ -240,6 +240,18 @@ export class MatchCommands {
     return this.submit(matchId, ctx, actor, { type: own ? 'OWN_GOAL' : 'GOAL', teamId, ...splitFirstTap(options) });
   }
 
+  /**
+   * @SL-022: aus dem gezählten Tor wird ein Eigentor -- Rücknahme und OWN_GOAL als EIN Stapel (R12): scheitert einer, ist
+   * nichts gespeichert. `teamId` ist das Team, das das Eigentor schoss; OWN_GOAL folgt unmittelbar auf RETRACT (@SL-191).
+   */
+  replaceWithOwnGoal(matchId: string, ctx: MatchContext, actor: Actor, targetId: string, teamId: string, options?: GoalOptions): CommandResult {
+    return this.submit(
+      matchId, ctx, actor,
+      { type: 'RETRACT', teamId: null, payload: {}, targetId },
+      { type: 'OWN_GOAL', teamId, ...splitFirstTap(options) },
+    );
+  }
+
   card(
     matchId: string,
     ctx: MatchContext,

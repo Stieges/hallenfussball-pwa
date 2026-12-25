@@ -5,7 +5,8 @@
  * Nachtrag an DASSELBE Tor (Ereignis-ID aus dem ersten Tipp, RF3), auch wenn sie erst nach dem Speichern oder gar nicht
  * gewählt wird (@SL-020). Ein zweiter Tipp im selben Durchlauf zählt kein zweites Tor (Wache per `useRef`, RF1, @SL-021).
  * Eigentor: das gezählte Tor wird zurückgenommen und als OWN_GOAL des Gegners mit der Spielzeit des ersten Tipps neu erfasst
- * (@SL-022, @SL-084). Reset NUR an der Spiel-ID (C1, RC13/PC20).
+ * (@SL-022, @SL-084). Scheitert das, steht das Tor: die Auswahl gehört wieder ihm (außer es kam ein neues Tor oder ein
+ * Spielwechsel dazwischen); eine währenddessen getippte Nummer gehörte zum Gegner und wird verworfen. Reset NUR an der Spiel-ID (C1, RC13/PC20).
  *
  * Aufgabe 3.5: Foul zählt mit einem Tipp. Karte (Art, dann Nummer) und Zeitstrafe (Nummer) tragen die Spielzeit des ersten
  * Tipps (@SL-084); die Zeitstrafe wählt keine Dauer (@SL-029). Eine zweite Gelbe für dieselbe Nummer fragt vorher nach
@@ -107,12 +108,22 @@ export function useEntryFlows(p: EntryFlowsParams): UseEntryFlowsReturn {
     const tor = torRef.current;
     if (!tor || eigentorWache.current) { return; }
     eigentorWache.current = true;
-    const torEventId = await tor.id;
-    if (!torEventId) { eigentorWache.current = false; return; }
     const gegner = teamVon(tor.seite === 'home' ? 'away' : 'home');
-    const eigentorId = Promise.resolve(commandsRef.current.eigentor({ torEventId, gegnerTeamId: gegner.id, clockMs: tor.ersterTippMs })).catch(() => null);
-    torRef.current = { ...tor, id: eigentorId };
+    const commands = commandsRef.current; // die des Spiels, in dem getippt wurde
+    const versuch = tor.id.then((torEventId) => {
+      if (!torEventId) { throw new Error('Eigentor ohne gespeichertes Tor'); } // den Grund hat das Tor schon gemeldet
+      return commands.eigentor({ torEventId, gegnerTeamId: gegner.id, clockMs: tor.ersterTippMs });
+    });
+    // Sofort umstellen: eine ab jetzt getippte Nummer gehört zum Eigentor, nie zum zurückgenommenen Tor
+    const laufend = { ...tor, id: versuch.catch(() => null) };
+    torRef.current = laufend;
     setOffen((o) => (o ? { ...o, eigentor: true } : o));
+    const gescheitert = await versuch.then(() => false, () => true);
+    if (gescheitert && torRef.current === laufend) {
+      torRef.current = tor;
+      eigentorWache.current = false;
+      setOffen((o) => (o ? { ...o, eigentor: false } : o));
+    }
   }, []);
 
   const tippeFoul = useCallback((seite: Side) => {

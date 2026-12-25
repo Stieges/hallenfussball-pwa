@@ -1,5 +1,5 @@
 /**
- * useFreshEntryCommands – Nachtrag der Rückennummer (AMEND) und Zurücknehmen (RETRACT) gegen den JEDERZEIT frischen Stand
+ * useFreshEntryCommands – Nachtrag der Rückennummer (AMEND), Zurücknehmen (RETRACT) und Eigentor gegen den JEDERZEIT frischen Stand
  * der Engine (Aufgabe 3.4, RF3). Die Nummer kommt, wenn das Tor schon gespeichert ist, aber ein neues Rendern die Engine-
  * Ansicht vielleicht noch nicht übernommen hat; deshalb hängt dieser Weg nicht am Render (`useEngineEventEditing`), sondern
  * liest den Stand erst beim Senden (`MatchCommands.submitNow`). Fehler werden gemeldet (Stufe 2), nie still verschluckt.
@@ -17,6 +17,11 @@ import type { NoticeStufe } from './useCockpitNotices';
 export interface FreshEntryCommands {
   nummer: (eventId: string, nummer: number) => Promise<void>;
   zuruecknehmen: (eventId: string) => Promise<void>;
+  /**
+   * @SL-022: Tor zurück und OWN_GOAL in einem Speichervorgang. Ein Fehlschlag wird gemeldet UND geworfen (nichts gespeichert).
+   * `null`: kein Engine-Weg (Altspiel).
+   */
+  eigentor: ((args: { torEventId: string; gegnerTeamId: string; clockMs: number }) => Promise<string | null>) | null;
 }
 
 export interface FreshEntryParams {
@@ -33,14 +38,18 @@ export function useFreshEntryCommands({ tournamentId, matchId, teamAId, teamBId,
   const actor = useActorRole(tournamentId);
   const commands = useMemo(() => (context ? sharedMatchCommands(context) : null), [context]);
 
+  const meldeFehler = useCallback((error: unknown): void => {
+    melde(2, t(error instanceof LocalStoreFullError ? 'engine.storeFull' : 'engine.invalid'));
+  }, [melde, t]);
+
   const sende = useCallback(async (job: (c: MatchCommands, ctx: MatchContext) => Promise<unknown>): Promise<void> => {
     if (!commands || !matchId) { return; }
     try {
       await job(commands, { matchId: matchId.toLowerCase(), teamAId, teamBId });
     } catch (error) {
-      melde(2, t(error instanceof LocalStoreFullError ? 'engine.storeFull' : 'engine.invalid'));
+      meldeFehler(error);
     }
-  }, [commands, matchId, teamAId, teamBId, melde, t]);
+  }, [commands, matchId, teamAId, teamBId, meldeFehler]);
 
   const nummer = useCallback(
     (eventId: string, n: number) => sende((c, ctx) => c.amend(ctx.matchId, ctx, actor, eventId, { playerNumber: n }, [])),
@@ -50,5 +59,17 @@ export function useFreshEntryCommands({ tournamentId, matchId, teamAId, teamBId,
     (eventId: string) => sende((c, ctx) => c.retract(ctx.matchId, ctx, actor, eventId)),
     [sende, actor],
   );
-  return useMemo(() => ({ nummer, zuruecknehmen }), [nummer, zuruecknehmen]);
+  const eigentor = useMemo((): FreshEntryCommands['eigentor'] => {
+    if (!commands || !matchId) { return null; }
+    const ctx: MatchContext = { matchId: matchId.toLowerCase(), teamAId, teamBId };
+    return async ({ torEventId, gegnerTeamId, clockMs }) => {
+      try {
+        return await commands.replaceWithOwnGoal(ctx.matchId, ctx, actor, torEventId, gegnerTeamId.toLowerCase(), { clockMs });
+      } catch (error) {
+        meldeFehler(error);
+        throw error;
+      }
+    };
+  }, [commands, matchId, teamAId, teamBId, actor, meldeFehler]);
+  return useMemo(() => ({ nummer, zuruecknehmen, eigentor }), [nummer, zuruecknehmen, eigentor]);
 }

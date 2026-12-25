@@ -49,4 +49,18 @@ describe('useFreshEntryCommands', () => {
     await act(async () => { await result.current.nummer('x', 7); });
     expect(melde).not.toHaveBeenCalled();
   });
+
+  it('@SL-022 wird das Eigentor abgelehnt, bleibt auch die Rücknahme ungespeichert: eine Meldung, der Fehler kommt beim Aufrufer an', async () => {
+    const { value, commands, ctx } = await laufendesEngineSpiel();
+    const melde = vi.fn();
+    const { result } = renderHook(() => useFreshEntryCommands({ tournamentId: 'tour-1', matchId: MATCH_ID, teamAId: ctx.teamAId, teamBId: ctx.teamBId, melde, t }), { wrapper: engineWrapper(value) });
+    const torId = await commands.goal(MATCH_ID, ctx, 'leitung', ctx.teamAId, false);
+    await act(async () => {
+      await expect(result.current.eigentor!({ torEventId: torId!, gegnerTeamId: 'fremdes-team', clockMs: 0 })).rejects.toThrow();
+    });
+    const log = value.engine.view(MATCH_ID)?.log ?? [];
+    expect(log.map((e) => e.type)).toEqual(['MATCH_START', 'GOAL']);
+    expect(melde).toHaveBeenCalledTimes(1);
+    expect(melde).toHaveBeenCalledWith(2, 'Diese Aktion ist gerade nicht möglich.');
+  });
 });
