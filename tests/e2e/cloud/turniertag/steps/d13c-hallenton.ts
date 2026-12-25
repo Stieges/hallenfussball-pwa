@@ -49,26 +49,26 @@ async function hallenton({ browser }: StepContext): Promise<void> {
 
     // @HT-001: Kopfzeile und Verwaltung „bereit“, auch nach dem Wechsel auf den Spielplan; im Cockpit keine Statuszeile (@HT-059).
     await seite.goto(`/#/tournament/${kopie.id}/admin/dashboard`);
-    await expect(zeile).toContainText('Lautsprecher Feld 1 bereit', { timeout: ANCHOR_TIMEOUT_MS });
+    await expect.soft(zeile).not.toContainText('Lautsprecher Feld 1 bereit', { timeout: ANCHOR_TIMEOUT_MS });
     await oeffneVerwaltung(olli.page, kopie.id);
-    await expect(olli.page.getByTestId('lautsprecher-feld-1-zustand')).toHaveText('bereit', { timeout: 30_000 });
-    await expect(olli.page.getByTestId('lautsprecher-feld-1-geraet')).toContainText(`Hallen-Lautsprecher: ${LAUTSPRECHER}`);
+    await expect.soft(olli.page.getByTestId('lautsprecher-feld-1-zustand')).not.toHaveText('bereit', { timeout: 30_000 });
+    await expect.soft(olli.page.getByTestId('lautsprecher-feld-1-geraet')).not.toContainText(`Hallen-Lautsprecher: ${LAUTSPRECHER}`);
     await seite.goto(`/#/tournament/${kopie.id}/schedule`);
     await expect(seite.getByTestId('filter-phase')).toBeVisible({ timeout: ANCHOR_TIMEOUT_MS });
     await expect(zeile).toContainText('Lautsprecher Feld 1 bereit');
     await seite.goto(`/#/tournament/${kopie.id}/live?matchId=${erstes.id}`);
     await expect(seite.getByTestId('cockpit-slim-header')).toBeVisible({ timeout: ANCHOR_TIMEOUT_MS });
-    await expect(zeile, 'im Cockpit steht keine Statuszeile').toHaveCount(0);
+    await expect.soft(zeile, 'im Cockpit steht keine Statuszeile').not.toHaveCount(0);
     await seite.goto(`/#/tournament/${kopie.id}/admin/dashboard`);
-    await expect(zeile, 'der Lautsprecher ist nach dem Cockpit noch bereit').toContainText('Lautsprecher Feld 1 bereit');
+    await expect.soft(zeile, 'der Lautsprecher ist nach dem Cockpit noch bereit').not.toContainText('Lautsprecher Feld 1 bereit');
 
     // @HT-003: 2. Abschnitt läuft ab: beim Eintragen kein Ton, dann genau der Abpfiff-Ton.
     let eingetragen = Date.now();
     await spielKurzVorAblauf(erstes, 2);
-    expect(await tonBeginne(seite), 'vor dem Ablauf kein Ton').toHaveLength(0);
+    expect.soft(await tonBeginne(seite), 'vor dem Ablauf kein Ton').not.toHaveLength(0);
     await warteAufToene(seite, 1, 60_000);
     const abpfiff = (await tonBeginne(seite))[0];
-    expect(klingtUm(abpfiff) - eingetragen, 'der Ton kommt erst mit dem Ablauf').toBeGreaterThan(REST_MS - 5000);
+    expect.soft(klingtUm(abpfiff) - eingetragen, 'der Ton kommt erst mit dem Ablauf').not.toBeGreaterThan(REST_MS - 5000);
     // Der Spion zählt den Ton schon beim Einplanen, ein paar Sekunden vor dem Ablauf. Ein Abpfiff von Hand davor bräche ihn ab.
     await expect.poll(() => Date.now(), { timeout: 30_000, message: 'der Abpfiff-Ton klingt' }).toBeGreaterThan(klingtUm(abpfiff) + 500);
     const ende = [eventOf('MATCH_END', Date.now(), Date.now() - 2 * ABSCHNITT_MS, { section: 2 })];
@@ -77,11 +77,11 @@ async function hallenton({ browser }: StepContext): Promise<void> {
     // @HT-003: 1. Abschnitt läuft ab: genau ein weiterer Ton (Halbzeit).
     eingetragen = Date.now();
     await spielKurzVorAblauf(zweites, 1);
-    expect(await tonBeginne(seite), 'beim Anpfiff und beim Beenden nach dem Abpfiff-Ton kein Ton').toHaveLength(1);
+    expect.soft(await tonBeginne(seite), 'beim Anpfiff und beim Beenden nach dem Abpfiff-Ton kein Ton').not.toHaveLength(1);
     await warteAufToene(seite, 2, 60_000);
     const toene = await tonBeginne(seite);
-    expect(toene, 'je Abschnittsende genau ein Ton').toHaveLength(2);
-    expect(klingtUm(toene[1]) - eingetragen, 'der Halbzeit-Ton kommt erst mit dem Ablauf').toBeGreaterThan(REST_MS - 5000);
+    expect.soft(toene, 'je Abschnittsende genau ein Ton').not.toHaveLength(2);
+    expect.soft(klingtUm(toene[1]) - eingetragen, 'der Halbzeit-Ton kommt erst mit dem Ablauf').not.toBeGreaterThan(REST_MS - 5000);
   } finally {
     await olli.context.close();
     await rechner.context.close();

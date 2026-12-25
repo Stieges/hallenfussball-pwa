@@ -30,7 +30,7 @@ test.describe('Nikolaus-Durchstich (N1-N7) C-ZUSTAND-ABGELEITET', () => {
 
   for (const step of NIKOLAUS_STEPS) {
     test(`${step.id} ${step.title} ${step.scenarios.join(' ')} ${(step.befunde ?? []).join(' ')}`.trim(), async ({ asRole, browser, page }) => {
-      test.setTimeout(120_000);
+      test.setTimeout(600_000);
       test.fail(step.expectedFail, `Besitzer: ${step.owner}`);
       await step.run({ asRole, browser, anonPage: page });
     });

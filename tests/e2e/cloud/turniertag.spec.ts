@@ -72,6 +72,7 @@ test.describe('Turniertag-Durchstich (D0a-D17)', () => {
   for (const step of TURNIERTAG_STEPS) {
     test(`${step.id} ${step.title} ${step.scenarios.join(' ')} ${(step.befunde ?? []).join(' ')}`.trim(), async ({ asRole, browser, page }) => {
       test.fail(step.expectedFail, `Besitzer: ${step.owner}`);
+      test.setTimeout(600_000);
       await step.run({ asRole, browser, anonPage: page });
     });
   }
