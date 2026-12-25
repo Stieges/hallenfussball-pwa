@@ -12,8 +12,9 @@ import { Team, Match, Tournament } from '../../types/tournament';
 import { generateGroupPhaseScheduleWithReport } from './fairScheduler'
 import { effectiveRoundCount, repeatRounds } from './repeatRounds'
 import { effectiveHostTeamIds } from '../models/hostTeams'
-import { generatePlayoffSchedule } from './playoffScheduler'
+import { generatePlayoffSchedule, type PlayoffMatchDefinition } from './playoffScheduler'
 import { legacyFinalsPreset } from './playoffGenerator'
+import { legacyFinalsConfig, legacyFinalsDefinitions } from './legacyPlayoffMatches'
 import { assertValidFinalsPlan, buildFinalsTemplate, isFinalsPlanError } from './finalsTemplates'
 import { getUniqueGroups } from '../../utils/groupHelpers'
 import { assignReferees } from './refereeAssigner'
@@ -175,6 +176,7 @@ export function generateFullSchedule(
       // A-12a: Lesepfad (Public View, Export, Turnier-Manager) – eine nicht erzeugbare Vorlage (ab 3 Gruppen, fehlende
       // Gruppenzahl, fehlerhafte Herkunft) zeigt die gespeicherten Spiele statt abzustürzen. Sichtbar gemeldet wird der
       // Fehler beim Erzeugen bzw. Anlegen (Zweig „GENERATE MATCHES“).
+      // @TM-180/@TM-181: die Vorlage ist hier eingefroren (`legacyPlayoffMatches`) – alte Turniere bekommen nie etwas anderes.
       const generatedFinals = finalMatchesOrNone(tournament, groupStageMatches, startTime)
 
 
@@ -345,19 +347,35 @@ function generateGroupStageMatches(tournament: Tournament, startTime: Date): Ret
   return { ...firstRound, matches }
 }
 
+/** Herkunfts-Plan der Finalrunde: Erzeugen-Pfad oder die eingefrorene Fassung des Lesepfads. */
+type FinalsDefinitions = (tournament: Tournament, teamsPerGroup: number[]) => PlayoffMatchDefinition[]
+
+// Strenger Eingang beim Erzeugen: fehlende Gruppenzahl, ab 3 Gruppen, unbekannte Plätze → sichtbarer Fehler
+const currentFinalsDefinitions: FinalsDefinitions = (tournament, teamsPerGroup) =>
+  buildFinalsTemplate(
+    tournament.numberOfGroups,
+    teamsPerGroup,
+    tournament.finalsConfig ?? { preset: legacyFinalsPreset(tournament.finals) }
+  )
+
+const storedFinalsDefinitions: FinalsDefinitions = (tournament, teamsPerGroup) =>
+  legacyFinalsDefinitions(
+    tournament.numberOfGroups,
+    teamsPerGroup,
+    tournament.finalsConfig ?? legacyFinalsConfig(tournament.finals)
+  )
+
 function generateFinalMatches(
   tournament: Tournament,
   groupStageMatches: Match[],
-  startTime: Date
+  startTime: Date,
+  finalsDefinitions: FinalsDefinitions = currentFinalsDefinitions
 ): Match[] {
   // A-12a: echte Gruppen des Turniers (wie die Gruppenphase, `generateGroupStageMatches`) – die Vorlage nennt sie über
   // ihren Platz („erste Gruppe“), die Herkunft trägt die echte Gruppe (C-GENERATOR-HERKUNFT-GRUPPENNAMEN).
   const groupIds = getUniqueGroups(tournament.teams)
   const teamsPerGroup = groupIds.map((id) => tournament.teams.filter((t) => t.group === id).length)
-  const finalsConfig = tournament.finalsConfig ?? { preset: legacyFinalsPreset(tournament.finals) }
-
-  // Strenger Eingang: fehlende Gruppenzahl, ab 3 Gruppen, unbekannte Plätze → sichtbarer Fehler (kein `?? 2` mehr)
-  const playoffDefinitions = buildFinalsTemplate(tournament.numberOfGroups, teamsPerGroup, finalsConfig)
+  const playoffDefinitions = finalsDefinitions(tournament, teamsPerGroup)
 
   // Calculate start slot
   const lastGroupSlot =
@@ -398,7 +416,7 @@ function generateFinalMatches(
  */
 function finalMatchesOrNone(tournament: Tournament, groupStageMatches: Match[], startTime: Date): Match[] {
   try {
-    return generateFinalMatches(tournament, groupStageMatches, startTime)
+    return generateFinalMatches(tournament, groupStageMatches, startTime, storedFinalsDefinitions)
   } catch (error) {
     if (isFinalsPlanError(error)) {
       return []
