@@ -25,16 +25,16 @@ async function klaerungsliste({ browser }: StepContext): Promise<void> {
     // Am Server zählt genau das Tor von vor der Übernahme (@FU-037), das spätere wartet (@FU-038).
     const tore = async (): Promise<unknown[]> => (await fetchCountedEngineRows(spiel.id)).filter((z) => z.type === 'GOAL');
     await expect.poll(async () => (await fetchReviewRows(spiel.id)).map((r) => r.kind).sort(), { timeout: 30_000, message: 'ein Hinweis und ein Klärungsfall' }).toEqual(['notice', 'review']);
-    expect.soft(await tore(), 'genau das Tor von vor der Übernahme zählt').not.toHaveLength(1);
-    await expect.soft(heiko.getByTestId('outbox-notice'), 'Heikos Gerät zeigt „wird geprüft“').not.toContainText('wird geprüft', { timeout: ANCHOR_TIMEOUT_MS });
+    expect(await tore(), 'genau das Tor von vor der Übernahme zählt').toHaveLength(1);
+    await expect(heiko.getByTestId('outbox-notice'), 'Heikos Gerät zeigt „wird geprüft“').toContainText('wird geprüft', { timeout: ANCHOR_TIMEOUT_MS });
 
     await olli.goto(`/#/tournament/${kopieId}/schedule`);
     await olli.getByTestId('offene-punkte-knopf').click();
     const liste = olli.getByTestId('klaerungsliste');
-    await expect.soft(liste).not.toContainText('1 Eintrag von Heiko Helfer nach Übernahme', { timeout: ANCHOR_TIMEOUT_MS });
-    await expect.soft(liste.getByRole('button', { name: 'Übernehmen', exact: true })).not.toBeVisible();
-    await expect.soft(liste.getByRole('button', { name: 'Verwerfen', exact: true })).not.toBeVisible();
-    await expect.soft(liste.getByTestId('klaerungsliste-hinweis')).not.toContainText(`1 Tor von Heiko Helfer (Feld ${spiel.field}) nachträglich eingefügt`);
+    await expect(liste).toContainText('1 Eintrag von Heiko Helfer nach Übernahme', { timeout: ANCHOR_TIMEOUT_MS });
+    await expect(liste.getByRole('button', { name: 'Übernehmen', exact: true })).toBeVisible();
+    await expect(liste.getByRole('button', { name: 'Verwerfen', exact: true })).toBeVisible();
+    await expect(liste.getByTestId('klaerungsliste-hinweis')).toContainText(`1 Tor von Heiko Helfer (Feld ${spiel.field}) nachträglich eingefügt`);
   } finally {
     await zwei.ende();
   }

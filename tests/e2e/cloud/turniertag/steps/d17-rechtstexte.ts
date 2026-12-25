@@ -20,9 +20,9 @@ const RECHTSSEITEN = [['impressum', 'Impressum'], ['datenschutz', 'Datenschutzer
 async function linksOeffnen(page: Page, vorsatz: 'footer' | 'auth', wo: string): Promise<void> {
   for (const [teil, titel] of RECHTSSEITEN) {
     await page.getByTestId(`${vorsatz}-${teil}-link`).click({ timeout: SOLL_TIMEOUT_MS });
-    await expect.soft(page.getByRole('heading', { level: 1, name: titel }), `${wo}: ${titel} öffnet sich`).not.toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: titel }), `${wo}: ${titel} öffnet sich`).toBeVisible();
     for (const angabe of [LEGAL_CONFIG.name, LEGAL_CONFIG.street, LEGAL_CONFIG.city, LEGAL_CONFIG.email]) {
-      await expect.soft(page.locator('body'), `${titel} zeigt die Angaben des Betreibers`).not.toContainText(angabe);
+      await expect(page.locator('body'), `${titel} zeigt die Angaben des Betreibers`).toContainText(angabe);
     }
     await page.goBack();
   }
@@ -35,13 +35,13 @@ async function rechtstexte({ browser }: StepContext): Promise<void> {
     const gast = await ohneAnmeldung.newPage();
     await gast.goto(`/#/live/${E2E_TURNIERTAG_SHARE_CODE}`);
     await expectPageAnchor(gast.getByRole('heading', { level: 1 }).first(), 'Zuschauer-Seite');
-    await expect.soft(gast.getByText('Adler').filter({ visible: true }).first(), 'sofort der Spielplan').not.toBeVisible({ timeout: SOLL_TIMEOUT_MS });
-    await expect.soft(gast.locator('[role="dialog"], [aria-modal="true"]'), 'kein Dialog über der Seite').not.toHaveCount(0);
+    await expect(gast.getByText('Adler').filter({ visible: true }).first(), 'sofort der Spielplan').toBeVisible({ timeout: SOLL_TIMEOUT_MS });
+    await expect(gast.locator('[role="dialog"], [aria-modal="true"]'), 'kein Dialog über der Seite').toHaveCount(0);
     await linksOeffnen(gast, 'footer', 'Zuschauer-Seite');
 
     await gast.goto('/#/join/ABCD2345');
     await expectPageAnchor(gast.getByTestId('join-screen'), 'Helfer-Einstieg');
-    await expect.soft(gast.locator('[role="dialog"], [aria-modal="true"]')).not.toHaveCount(0);
+    await expect(gast.locator('[role="dialog"], [aria-modal="true"]')).toHaveCount(0);
     await linksOeffnen(gast, 'footer', 'Helfer-Einstieg');
 
     await gast.goto('/#/login');

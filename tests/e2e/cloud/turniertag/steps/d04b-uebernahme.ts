@@ -28,15 +28,15 @@ async function uebernahmeMitZeitstrafe({ browser }: StepContext): Promise<void> 
       await expect.poll(async () => (await fetchEngineRows(zwei.spiel.id)).map((z) => z.type), { timeout: 15_000 }).toContain('TIME_PENALTY');
     });
     await olliUebernimmt(zwei);
-    await expect.soft(karte(zwei.olli, 'titel'), 'laufende Zeitstrafe auf dem übernehmenden Gerät').not.toContainText(zwei.gastName, { timeout: 5000 });
+    await expect(karte(zwei.olli, 'titel'), 'laufende Zeitstrafe auf dem übernehmenden Gerät').toContainText(zwei.gastName, { timeout: 5000 });
     const [alt, neu] = await Promise.all([restSekunden(zwei.heiko), restSekunden(zwei.olli)]);
     expect(neu, 'Restzeit läuft (unter 2 Minuten, noch nicht abgelaufen)').toBeGreaterThan(30);
     expect(neu).toBeLessThanOrEqual(120);
-    expect.soft(Math.abs(neu - alt), `beide Geräte zeigen dieselbe Restzeit (Heiko ${alt} s, Olli ${neu} s)`).not.toBeLessThanOrEqual(3);
+    expect(Math.abs(neu - alt), `beide Geräte zeigen dieselbe Restzeit (Heiko ${alt} s, Olli ${neu} s)`).toBeLessThanOrEqual(3);
     // @FU-027: Heikos Gerät erfährt die Übernahme und kann nicht mehr eintragen.
-    await expect.soft(zwei.heiko.getByTestId('leiste-leitet')).not.toContainText('Die Spielleitung hat jetzt Olli', { timeout: 15_000 });
-    await expect.soft(zwei.heiko.getByTestId('match-pause-button')).not.toHaveCount(0);
-    await expect.soft(zwei.heiko.getByTestId('goal-button-home')).not.toHaveCount(0);
+    await expect(zwei.heiko.getByTestId('leiste-leitet')).toContainText('Die Spielleitung hat jetzt Olli', { timeout: 15_000 });
+    await expect(zwei.heiko.getByTestId('match-pause-button')).toHaveCount(0);
+    await expect(zwei.heiko.getByTestId('goal-button-home')).toHaveCount(0);
   } finally {
     await zwei.ende();
   }

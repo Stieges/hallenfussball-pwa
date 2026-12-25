@@ -31,7 +31,7 @@ async function codeVorAbschluss(): Promise<void> {
   const code = antwort.json as { result: string; code: string; validUntil: string };
   expect(code.result).toBe('OK');
   // Der Code gilt bis zum Ende des Turniertags (Berlin); kurz vor Mitternacht kann er schon abgelaufen sein.
-  expect.soft(await codeZustand(code.code), 'vor dem Abschluss ist der Code nicht „closed“').not.toBe(Date.now() < Date.parse(code.validUntil) ? 'open' : 'expired');
+  expect(await codeZustand(code.code), 'vor dem Abschluss ist der Code nicht „closed“').toBe(Date.now() < Date.parse(code.validUntil) ? 'open' : 'expired');
 }
 
 /**
@@ -45,11 +45,11 @@ async function nachAbschluss({ anonPage }: StepContext): Promise<void> {
     expect(zeilen).toHaveLength(1);
     return zeilen[0].code;
   });
-  expect.soft(await codeZustand(code), 'der QR ist nach dem Abschluss ungültig').not.toBe('closed');
+  expect(await codeZustand(code), 'der QR ist nach dem Abschluss ungültig').toBe('closed');
   await anonPage.goto(`/#/join/${code}`);
   await expectPageAnchor(anonPage.getByTestId('join-screen'), 'Beitritts-Seite');
-  await expect.soft(anonPage.getByTestId('join-end-state')).not.toContainText('Das Turnier ist abgeschlossen – ein Beitritt ist nicht mehr möglich', { timeout: ANCHOR_TIMEOUT_MS });
-  await expect.soft(anonPage.getByTestId('join-name'), 'kein Namensfeld, kein Beitritt').not.toHaveCount(0);
+  await expect(anonPage.getByTestId('join-end-state')).toContainText('Das Turnier ist abgeschlossen – ein Beitritt ist nicht mehr möglich', { timeout: ANCHOR_TIMEOUT_MS });
+  await expect(anonPage.getByTestId('join-name'), 'kein Namensfeld, kein Beitritt').toHaveCount(0);
 }
 
 /** Uhrzeit `hh:mm` plus `minuten` (Tageszeit, ohne Datum). */
