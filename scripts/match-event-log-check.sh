@@ -65,6 +65,7 @@ TARGET_MIGRATION="20260928_001_match_event_log.sql"
 CONTAINER_NAME="match-event-log-check-$$"
 
 source "$REPO_ROOT/scripts/lib/migrations-since-baseline.sh"
+bash "$REPO_ROOT/scripts/lib/docker-abbild.sh" "$POSTGRES_IMAGE" || exit 1
 NEWER_MIGRATIONS_RAW="$(migrations_newer_than_baseline "$MIGRATIONS_DIR" "$BASELINE_FILE")" || exit 1
 NEWER_MIGRATIONS=()
 if [[ -n "$NEWER_MIGRATIONS_RAW" ]]; then

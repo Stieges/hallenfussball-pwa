@@ -477,6 +477,7 @@ else
 fi
 
 # --- 2. Vergleichs-Container starten (exakt die Live-Postgres-Version) --------------------
+bash "$REPO_ROOT/scripts/lib/docker-abbild.sh" "$POSTGRES_IMAGE" || exit 1
 docker run -d --name "$CONTAINER_NAME" \
   -e POSTGRES_PASSWORD=postgres \
   -p 5432 \

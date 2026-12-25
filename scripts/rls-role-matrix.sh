@@ -216,6 +216,7 @@ BASELINE_FILE="$MIGRATIONS_DIR/00000000000000_baseline_live_schema.sql"
 # Skripts (WITH_HARDENING, WITH_R6, ...) bleibt eigenständig — das ist Testszenario, keine
 # Dateiliste.
 source "$REPO_ROOT/scripts/lib/migrations-since-baseline.sh"
+bash "$REPO_ROOT/scripts/lib/docker-abbild.sh" "$POSTGRES_IMAGE" || exit 1
 ALL_NEWER_MIGRATIONS_RAW="$(migrations_newer_than_baseline "$MIGRATIONS_DIR" "$BASELINE_FILE")" || exit 1
 ALL_NEWER_MIGRATIONS=()
 if [[ -n "$ALL_NEWER_MIGRATIONS_RAW" ]]; then

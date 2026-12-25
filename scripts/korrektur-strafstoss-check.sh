@@ -36,6 +36,7 @@ command -v jq >/dev/null 2>&1 || { echo "::error::jq wird benoetigt." >&2; exit 
 [[ -f "$TARGET_FILE" && -f "$ROLLBACK_FILE" ]] || { echo "::error::Migration oder Rueckweg fehlt." >&2; exit 1; }
 
 source "$REPO_ROOT/scripts/lib/migrations-since-baseline.sh"
+bash "$REPO_ROOT/scripts/lib/docker-abbild.sh" "$POSTGRES_IMAGE" || exit 1
 NEWER_RAW="$(migrations_newer_than_baseline "$MIGRATIONS_DIR" "$BASELINE_FILE")" || exit 1
 BEFORE=()
 AFTER=()

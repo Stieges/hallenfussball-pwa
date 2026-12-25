@@ -32,6 +32,7 @@ NAME="hallenton-client-check-$$"
 cleanup() { docker rm -f "$NAME" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
 
+bash "$REPO_ROOT/scripts/lib/docker-abbild.sh" "$POSTGRES_IMAGE" || exit 1
 docker run -d --name "$NAME" -p "127.0.0.1:$PORT:5432" -e POSTGRES_PASSWORD=postgres "$POSTGRES_IMAGE" >/dev/null
 for _ in $(seq 1 120); do
   [[ "$(docker logs "$NAME" 2>&1 | grep -c "database system is ready to accept connections" || true)" -ge 2 ]] && break

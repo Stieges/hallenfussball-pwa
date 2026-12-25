@@ -63,6 +63,7 @@ BASELINE_FILE="$MIGRATIONS_DIR/00000000000000_baseline_live_schema.sql"
 CONTAINER_NAME="protect-deleted-at-check-$$"
 
 source "$REPO_ROOT/scripts/lib/migrations-since-baseline.sh"
+bash "$REPO_ROOT/scripts/lib/docker-abbild.sh" "$POSTGRES_IMAGE" || exit 1
 # bash 3.2 (macOS-Standard) kennt kein mapfile — portable while-read-Schleife, wie
 # protect-matches-with-events-check.sh es an derselben Stelle macht.
 NEWER_MIGRATIONS_RAW="$(migrations_newer_than_baseline "$MIGRATIONS_DIR" "$BASELINE_FILE")" || exit 1
