@@ -7,7 +7,7 @@
  * nur die Angaben nach, die die Person NICHT angefasst hat. Überschneidet sich eine Eingabe mit der fremden Änderung
  * (@FU-108), beruht das Speichern weiter auf dem alten Stand (`saveBase`), der Server lehnt ab statt still zu überschreiben.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { Tournament } from '../../../../types/tournament';
 import { metaFormConflicts, metaFormOf, rebaseMetaForm, sameMetaForm, sameMetaValue, type MetaForm } from '../../../tournament-management/utils/metaFormRebase';
 import type { TournamentMetaErrors } from '../../../../core/services/tournamentMetaValidation';
@@ -26,7 +26,9 @@ export function useMetaFormSync(tournament: Tournament) {
   const notesRef = useRef(notes);
   notesRef.current = notes;
 
-  useEffect(() => {
+  // Layout-Effekt, kein `useEffect`: der lief erst nach dem Zeichnen, eine Eingabe dazwischen stand noch nicht in
+  // `formDataRef` und wurde überschrieben (@FU-134).
+  useLayoutEffect(() => {
     const state = sync.current;
     const incoming = metaFormOf(tournament);
     const incomingNotes = notesOf(tournament);
