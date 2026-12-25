@@ -1,7 +1,7 @@
 /**
  * Prüfstand „Offene Punkte“ (@TM-110, @FU-131, @FU-132): ECHTE Komponenten (Einstieg, Ansicht mit Seitenrahmen, Klärungsliste, Folgen-Hinweise, Cockpit-Kopf),
  * echte Tokens, echte i18n, Hell/Dunkel über den echten ThemeProvider; ersetzt ist nur der Zustand (fest, ohne Server). Nur Testumgebung, nicht Teil des Builds.
- * Adresse: `?szene=kopf-verwaltung|kopf-cockpit|offen|offen-folgen|zwei-eintraege|kopf-zwei-eintraege|unbekannt|unbekannt-gemischt|leer-verwaltung|leer-cockpit|leer-offen` (`&sprache=en`). Die Daten entsprechen dem Mockup
+ * Adresse: `?szene=kopf-verwaltung|kopf-cockpit|offen|offen-folgen|zwei-eintraege|kopf-zwei-eintraege|unbekannt|unbekannt-gemischt|leer-verwaltung|leer-cockpit|leer-offen|nachruecken` (`&sprache=en`). Die Daten entsprechen dem Mockup
  * „Offene Punkte“ (Hallencup Nord): 2 offene Fälle der Klärungsliste (Spiel 12 Feld 2, Spiel 14 Feld 1), 1 offener Folgen-Hinweis zum Finale (läuft schon),
  * 1 erledigter zum Spiel um Platz 3; `leer-*` = alles erledigt. Abweichung vom Mockup: Fall 1 hat hier EINEN Eintrag (die App zählt Einträge, das Mockup zählte Fälle).
  * Der Hintergrund der Ansicht ist ein Ersatz der Verwaltung bzw. des Cockpits (Kopf mit dem echten Einstieg bzw. `CockpitSlimHeader`).
@@ -22,13 +22,16 @@ import { OffenePunkteEinstiegAnzeige } from '../../../src/features/offene-punkte
 import { berechneZahlen, type OffenePunkteState } from '../../../src/features/offene-punkte/useOffenePunkte';
 import { review } from '../../../src/core/match/review/__tests__/reviewFixtures';
 import { folgenTurnier, hinweis, SPIEL, TEAM } from '../../../src/features/folgenhinweise/__tests__/folgenKit';
+import { nachrueckenHinweise, nachrueckenTurnier } from './nachrueckenDaten';
 
 const query = new URLSearchParams(window.location.search);
 const szene = query.get('szene') ?? 'kopf-verwaltung';
 const leer = szene.startsWith('leer-');
 void i18n.changeLanguage(query.get('sprache') === 'en' ? 'en' : 'de');
 
-const turnier: Tournament = { ...folgenTurnier({ finale: 'running', platz3: 'finished' }), title: 'Hallencup Nord' };
+// Szene `nachruecken` (@TM-217): Halbfinale 1 läuft, nach der Korrektur ist in Halbfinale 2 ein Team nachgerückt
+const nachruecken = szene === 'nachruecken';
+const turnier: Tournament = nachruecken ? nachrueckenTurnier() : { ...folgenTurnier({ finale: 'running', platz3: 'finished' }), title: 'Hallencup Nord' };
 
 const geraetUm = (stunde: number, minute: number): number => new Date(2026, 11, 18, stunde, minute).getTime();
 const entscheidung = { type: 'REVIEW_DISCARD', eventId: 'd', at: geraetUm(12, 30), by: 'Olli' } as const;
@@ -45,8 +48,8 @@ const zweiterEintrag = review({ eventId: 'fall-12-karte', matchId: 'm12', matchN
 // Szenen `unbekannt` (nur Punkte, die diese Fassung nicht kennt) und `unbekannt-gemischt` (dazu die bekannten Karten), @TM-227
 const nurUnbekannt = szene === 'unbekannt';
 const unbekannt = szene.startsWith('unbekannt') ? { unbekanntOffen: 1 } : {};
-const klaeren = { enabled: true, reviews: nurUnbekannt ? [] : szene.includes('zwei-eintraege') ? [reviews[0], zweiterEintrag, reviews[1]] : reviews, refresh: () => Promise.resolve(), ...unbekannt };
-const hinweise = nurUnbekannt ? [] : alle;
+const klaeren = { enabled: true, reviews: nurUnbekannt || nachruecken ? [] : szene.includes('zwei-eintraege') ? [reviews[0], zweiterEintrag, reviews[1]] : reviews, refresh: () => Promise.resolve(), ...unbekannt };
+const hinweise = nachruecken ? nachrueckenHinweise : nurUnbekannt ? [] : alle;
 const folgen = {
   ...unbekannt,
   enabled: true, online: true, alle: hinweise, offen: hinweise.filter((h) => h.resolvedAt === undefined), erledigt: hinweise.filter((h) => h.resolvedAt !== undefined),
@@ -107,7 +110,7 @@ function Cockpit(): ReactNode {
 }
 
 const imCockpit = szene === 'kopf-cockpit' || szene === 'leer-cockpit';
-const offenParam = szene === 'offen' || szene.startsWith('unbekannt') || szene.startsWith('zwei-eintraege') || szene === 'leer-offen' ? '?offen=1' : szene === 'offen-folgen' ? '?offen=1&abschnitt=folgen' : '';
+const offenParam = szene === 'offen' || szene.startsWith('unbekannt') || szene.startsWith('zwei-eintraege') || szene === 'leer-offen' ? '?offen=1' : szene === 'offen-folgen' || nachruecken ? '?offen=1&abschnitt=folgen' : '';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <ThemeProvider>

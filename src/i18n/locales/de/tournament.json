@@ -2264,6 +2264,7 @@
     "fehler": "Das hat nicht geklappt. Bitte noch einmal versuchen.",
     "satz": {
       "neutral": "Eine Korrektur ändert, wer in einem Folgespiel antritt.",
+      "nachgerueckt": "{{neu}} spielt in dieser Runde schon, {{aktuell}} rückt nach.",
       "startedNeu": {
         "laeuft": "Nach der Korrektur käme {{neu}}, {{im}} steht {{aktuell}}. Das Spiel läuft bereits und müsste neu angesetzt werden.",
         "beendet": "Nach der Korrektur käme {{neu}}, {{im}} steht {{aktuell}}. Das Spiel ist schon gespielt und müsste neu angesetzt werden."

@@ -60,3 +60,31 @@ describe('@BM-014 Zusatzzeile „Erster Gruppe A“ unter dem Team', () => {
     expect(sideView(legacy, 'A', { ...ctx(true), edition: 'blank' }).label).toBe('noch offen');
   });
 });
+
+describe('@TM-217 @TM-099 Herkunftszeile entfällt, wenn das Team nicht auf dem Rang des geltenden Abschlusses steht', () => {
+  const NORD = '00000000-0000-4000-8000-000000000001';
+  const abschluss = (ranking: string[], over: { openRanks?: number[]; reopenedAt?: string } = {}) => ({
+    ...ctx(true), completions: [{ groupId: 'A', ranking, openRanks: [], stale: false, ...over }],
+  });
+  const zeile = (c: SideContext) => sideView(semi(resolveSlot(A1, WEST)), 'A', c).subLabel;
+
+  it('Team steht auf dem Rang: Zeile bleibt', () => {
+    expect(zeile(abschluss([WEST, NORD]))).toBe('Erster Gruppe A');
+  });
+
+  it('Nachrücker oder feste Seite (anderes Team auf Rang 1): keine Zeile, Herkunft bleibt gespeichert', () => {
+    const side = sideView(semi(resolveSlot(A1, WEST)), 'A', abschluss([NORD, WEST]));
+    expect(side.subLabel).toBeUndefined();
+    expect(side).toMatchObject({ teamName: 'TSV West', origin: A1 });
+  });
+
+  it('@TM-219 offener Rang: keine Zeile', () => {
+    expect(zeile(abschluss([WEST, NORD], { openRanks: [1, 2] }))).toBeUndefined();
+  });
+
+  it('Gegenbeispiele: wieder geöffnet, anderer Gruppe Abschluss oder ohne Abschlüsse bleibt die Zeile', () => {
+    expect(zeile(abschluss([NORD, WEST], { reopenedAt: '2026-12-25T10:00:00Z' }))).toBe('Erster Gruppe A');
+    expect(zeile({ ...ctx(true), completions: [{ groupId: 'B', ranking: [NORD], openRanks: [], stale: false }] })).toBe('Erster Gruppe A');
+    expect(zeile(ctx(true))).toBe('Erster Gruppe A');
+  });
+});

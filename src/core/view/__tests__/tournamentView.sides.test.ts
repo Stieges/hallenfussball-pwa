@@ -141,3 +141,18 @@ describe('@TM-015 Gegenbeispiel: kein Anzeigetext enthält Rohschlüssel oder K�
     }
   });
 });
+
+describe('@TM-217 Herkunftszeile gegen den geltenden Abschluss (nur Leitung)', () => {
+  it('anderes Team auf Rang 1: die Leitung sieht keine Zeile, Zuschauer und Monitor wie bisher', async () => {
+    const cup = await variant('F-HF');
+    const zweiter = cup.tournament.teams.map((team) => team.id);
+    const origin = cup.tournament.matches[GAME.HF1].originA;
+    if (origin?.kind !== 'groupRank') { throw new Error('Halbfinale ohne Gruppenherkunft'); }
+    const fremd = { ...cup.tournament, groupCompletions: [{ groupId: origin.group, ranking: ['fremd', ...zweiter], openRanks: [], stale: false }] };
+    const zeile = (audience: ViewAudience) =>
+      buildTournamentView(fremd, { audience, medium: 'app', locale: 'de' }).byId.get(fremd.matches[GAME.HF1].id)?.home.subLabel;
+    expect(zeile('organizer')).toBeUndefined();
+    expect(zeile('viewer')).toBe(EXPECTED_PLAN['F-HF'].hf1Home.subLabel?.de);
+    expect(zeile('screen')).toBe(EXPECTED_PLAN['F-HF'].hf1Home.subLabel?.de);
+  });
+});

@@ -46,17 +46,63 @@ export function folgenImSpiel(match: Pick<Match, 'finalType' | 'label' | 'matchN
   return t(art || match === undefined ? 'tournament:folgenhinweis.im' : 'tournament:folgenhinweis.imOhneArtikel', { spiel });
 }
 
+const NOT_STARTED: ReadonlySet<string> = new Set(['scheduled', 'waiting']);
+const PLACEMENT: ReadonlySet<string> = new Set(['thirdPlace', 'fifthSixth', 'seventhEighth']);
+
+const isStarted = (match: Match): boolean => !NOT_STARTED.has(match.matchStatus ?? 'scheduled');
+
+/** Spiel der ersten K.-o.-Runde: Finalrunde ohne Herkunft aus einem Spielergebnis. */
+const isFirstRound = (match: Match): boolean =>
+  match.isFinal === true && sourceOf(match, 'A')?.kind !== 'matchResult' && sourceOf(match, 'B')?.kind !== 'matchResult';
+
+/**
+ * Nachrücker-Hinweis (@TM-217 bis @TM-221, Plan Finalrunde § 3.11): Das Team des Platzes spielt in dieser Runde schon
+ * anderswo, deshalb steht hier ein anderes. `ja` nur, wenn der Turnierstand das sicher hergibt; `unklar`, wenn das Spiel
+ * angepfiffen ist und niemand weiß, ob vor oder nach dem Hinweis. Eine Seite, deren Spiel beim Hinweis schon lief, ist die
+ * feste, abweichende (`nein`).
+ */
+function nachruecker(hinweis: FolgenHinweis, match: Match, tournament: TournamentForHinweis): 'ja' | 'nein' | 'unklar' {
+  const origin = hinweis.originTeamId?.toLowerCase();
+  if (hinweis.kind !== 'started_follow_up' || origin === undefined || hinweis.currentTeamId === undefined) {
+    return 'nein';
+  }
+  if (!isFirstRound(match) || sourceOf(match, hinweis.side)?.kind !== 'groupRank') {
+    return 'nein';
+  }
+  // Wo steht das Team des Platzes? Vergeben macht es ein festes Spiel, für Platzierungsspiele auch jedes Hauptspiel.
+  const platzierung = PLACEMENT.has(match.finalType ?? '');
+  const vergeben = tournament.matches.some((other) => other.id !== match.id && isFirstRound(other)
+    && (['A', 'B'] as const).some((side) => {
+      const slot = side === 'A' ? other.slotA : other.slotB;
+      if (slot.kind !== 'team' || slot.teamId.toLowerCase() !== origin) {
+        return false;
+      }
+      return isStarted(other) || slot.resolvedFrom === undefined || (platzierung && !PLACEMENT.has(other.finalType ?? ''));
+    }));
+  if (!vergeben) {
+    return 'nein';
+  }
+  if (!isStarted(match)) {
+    return 'ja';
+  }
+  if (match.actualStart === undefined) {
+    return 'unklar';
+  }
+  return Date.parse(match.actualStart) > Date.parse(hinweis.createdAt) ? 'ja' : 'nein';
+}
+
 /**
  * Zeile im Abschluss (@LZ-029): „DJK Berg statt FC Nord im Finale“ – was die Herkunft jetzt ergibt statt dessen, was dort steht.
  * Nur bildbar, wenn beide Teams bekannt sind; sonst `null` (der Aufrufer nimmt den neutralen Satz). Das frühere Herkunftsteam
- * speichert `bracket_notices` nicht (Planreview K1).
+ * speichert `bracket_notices` nicht (Planreview K1). Beim Nachrücker wäre „A statt B“ irreführend (A spielt schon), dort
+ * ebenfalls `null`.
  */
 export function abschlussTeamsSatz(hinweis: FolgenHinweis, tournament: TournamentForHinweis, t: HinweisT): string | null {
   const find = (teamId: string | undefined) => (teamId === undefined ? undefined : tournament.teams.find((team) => team.id.toLowerCase() === teamId.toLowerCase()));
   const neu = find(hinweis.originTeamId);
   const aktuell = find(hinweis.currentTeamId);
   const match = tournament.matches.find((candidate) => candidate.id.toLowerCase() === hinweis.matchId.toLowerCase());
-  if (neu === undefined || aktuell === undefined || match === undefined) {
+  if (neu === undefined || aktuell === undefined || match === undefined || nachruecker(hinweis, match, tournament) !== 'nein') {
     return null;
   }
   return t('tournament:finish.item.noticeOpenTeams', { neu: neu.name, aktuell: aktuell.name, im: folgenImSpiel(match, t) });
@@ -94,6 +140,10 @@ export function describeFolgenHinweis(hinweis: FolgenHinweis, tournament: Tourna
   const keinSieger = hinweis.originTeamId === undefined;
   // „läuft bereits“ nur bei laufendem/pausiertem, „gespielt“ nur bei beendetem Folgespiel; sonst (z. B. zurückgesetzt) neutral
   const stand = match.matchStatus === 'finished' ? 'beendet' : match.matchStatus === 'running' || match.matchStatus === 'paused' ? 'laeuft' : null;
+  const rueckt = nachruecker(hinweis, match, tournament);
+  if (rueckt !== 'nein') {
+    return rueckt === 'ja' ? { spiel, seite, satz: t('tournament:folgenhinweis.satz.nachgerueckt', werte) } : neutral;
+  }
   let key: string;
   switch (hinweis.kind) {
     case 'started_follow_up':

@@ -327,6 +327,11 @@ pending_assertions_for() {
     20261225_001_ko_fortsetzen_zurueckdrehen.sql)
       echo "ko-fortsetzen-zurueckdrehen"
       ;;
+    # M1 (@TM-217 bis @TM-221, @TM-187): CREATE OR REPLACE von complete_group, neue Rechnung, Phase Achtelfinale; Verhalten in
+    # scripts/nachruecken-check.sh
+    20261226_001_runde_und_achtelfinale.sql)
+      echo "nachruecken-runde-achtelfinale"
+      ;;
     *)
       return 1
       ;;
@@ -947,6 +952,8 @@ PRIVILEGE_ASSERTION_NAMES=(
   "korrektur-strafstoss-engine"
   # A7-1 (20261225_001_ko_fortsetzen_zurueckdrehen.sql, @AP-015, @SL-266): gleicher Block am Ende von db_privilege_assertions.sql
   "ko-fortsetzen-zurueckdrehen"
+  # M1 (20261226_001_runde_und_achtelfinale.sql, @TM-217 bis @TM-221): gleicher Block am Ende von db_privilege_assertions.sql
+  "nachruecken-runde-achtelfinale"
 )
 
 if [[ -n "${SUPABASE_DB_READONLY_URL:-}" ]]; then
