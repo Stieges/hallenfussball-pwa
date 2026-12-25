@@ -2,6 +2,12 @@
 
 const TESTDATEI = /^(src\/|scripts\/|tests\/e2e\/cloud\/__tests__\/).*\.(test|spec)\.[cm]?[tj]sx?$/
 const istDoku = (pfad) => pfad.startsWith('docs/') || pfad.endsWith('.md')
+
+// Vitest führt diese Dateien nicht aus und kein Test importiert sie; wer sie liest, ist ein Wächter.
+const PLAYWRIGHT = /^tests\/e2e\/.*\.(spec\.ts|png)$/
+const nurWaechter = (pfad) =>
+  (PLAYWRIGHT.test(pfad) && !pfad.startsWith('tests/e2e/cloud/__tests__/')) ||
+  pfad === 'public/THIRD_PARTY_NOTICES.txt' || pfad.startsWith('public/lizenzen/') || pfad === 'scripts/visual-metrics/ansichten.json'
 const KONFIG = /(^|\/)(package(-lock)?\.json|tsconfig[^/]*\.json|[^/]+\.config\.[cm]?[tj]s)$/
 const HELFER = /^src\/test(-data)?\/|(^|\/)__(tests|fixtures|mocks)__\/|(fixtures?|testutils|testhelpers|testkit|testsupport)\.[cm]?[tj]sx?$/i
 
@@ -28,6 +34,7 @@ function grundFuerVoll({ status, pfad, alt }) {
   if (pfad.startsWith('supabase/')) return `Datenbank: ${pfad}`
   if (istDoku(pfad) && (alt === undefined || istDoku(alt))) return null
   if (status === 'D' || status === 'R') return `gelöscht oder umbenannt außerhalb der Doku: ${alt ?? pfad}`
+  if (nurWaechter(pfad)) return null
   if (KONFIG.test(pfad)) return `Konfiguration oder Abhängigkeiten: ${pfad}`
   if (TESTDATEI.test(pfad)) return null
   if (HELFER.test(pfad)) return `gemeinsame Testvorlage oder Testhelfer: ${pfad}`
@@ -44,9 +51,9 @@ export function waehleLauf(dateien, { merge = false } = {}) {
     const grund = grundFuerVoll(datei)
     if (grund) return { voll: true, grund }
   }
-  const code = dateien.map((d) => d.pfad).filter((p) => !istDoku(p))
+  const code = dateien.map((d) => d.pfad).filter((p) => !istDoku(p) && !nurWaechter(p))
   const tests = code.filter((p) => TESTDATEI.test(p))
   const quellen = code.filter((p) => !TESTDATEI.test(p))
-  const grund = code.length === 0 ? 'nur Doku geändert' : `${quellen.length} Quelldatei(en), ${tests.length} Testdatei(en) vorgemerkt`
+  const grund = code.length === 0 ? 'nur Doku, Playwright-Dateien, Lizenzhinweise oder Ansichten-Liste' : `${quellen.length} Quelldatei(en), ${tests.length} Testdatei(en) vorgemerkt`
   return { voll: false, grund, quellen, tests }
 }

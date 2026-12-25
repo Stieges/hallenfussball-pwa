@@ -1,5 +1,6 @@
 // Wächter-Tests (@TA-044): Tests, die Dateien direkt lesen oder Programme starten. Der Importbaum verbindet sie nicht mit
-// dem, was sie prüfen; sie laufen deshalb bei jedem Commit mit.
+// dem, was sie prüfen; sie laufen deshalb bei jedem Commit mit. Erkannt wird beim Lauf; was die Erkennung nicht sieht
+// (Lesen über ein Paket), steht in der Handliste.
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 
@@ -48,8 +49,5 @@ export function liestDateien(wurzel, test) {
 export const leseListe = (wurzel) =>
   readFileSync(join(wurzel, LISTE), 'utf8').split('\n').map((z) => z.trim()).filter((z) => z && !z.startsWith('#'))
 
-/** fehlt: liest Dateien und steht nicht auf der Liste. tot: steht auf der Liste und ist keine Testdatei (mehr). */
-export const vergleicheListe = (liste, lesende, vorhanden) => ({
-  fehlt: lesende.filter((t) => !liste.includes(t)),
-  tot: liste.filter((t) => !vorhanden.includes(t)),
-})
+/** Einträge der Handliste, die keine Testdatei (mehr) sind. */
+export const toteEintraege = (liste, vorhanden) => liste.filter((t) => !vorhanden.includes(t))

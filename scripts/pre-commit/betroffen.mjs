@@ -4,7 +4,9 @@ import { join, relative } from 'node:path'
 import { createVitest } from 'vitest/node'
 
 async function mitVitest(wurzel, arbeit) {
-  const vitest = await createVitest({ root: wurzel, watch: false, run: true })
+  // Ohne den Zwischenspeicher für umgewandelte Module: sein Schlüssel merkt nicht, ob ein Import auflösbar war. Eine
+  // Datei, die einmal fehlte, blieb für die Auswahl „fehlend“, und ein roter Commit ging grün durch (Review #756 B1).
+  const vitest = await createVitest({ root: wurzel, watch: false, run: true, fsModuleCache: false })
   try {
     const pfade = (specs) => [...new Set(specs.map((s) => relative(wurzel, s.moduleId)))].sort()
     return await arbeit({

@@ -2,12 +2,14 @@
 // tests: erst die Auswahl als reine Funktion (je Beispielzeile ein Fall), dann der echte Ablauf in einem Wegwerf-Repo mit
 // echtem git-Haken und echtem Vitest (Importbaum, Abbruch bei rotem Test).
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs'
+import { mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 // @ts-expect-error -- ESM-Hilfsmodul ohne Typen
 import { leseVorgemerkte, waehleLauf } from '../pre-commit/auswahl.mjs'
+// @ts-expect-error -- ESM-Hilfsmodul ohne Typen
+import { plane } from '../pre-commit/test-lauf.mjs'
 import { git, sauberEnv, schreibe } from './skriptHilfen'
 
 const REPO = resolve(__dirname, '..', '..')
@@ -39,7 +41,10 @@ describe('@TA-043 Auswahl des Testlaufs', () => {
     ['Testvorlage', 'src/test-data/mockTournament.ts'], ['Testvorlage', 'src/a/matchFixtures.ts'],
     ['unbekannt außerhalb src', 'index.html'], ['unbekannt außerhalb src', 'public/favicon.svg'], ['unbekannt außerhalb src', '.husky/pre-commit'],
     ['unbekannt außerhalb src', '.github/workflows/ci.yml'], ['unbekannt außerhalb src', 'scripts/pre-commit/auswahl.mjs'],
-    ['unbekannt außerhalb src', 'tests/e2e/flows/smoke.spec.ts'], ['unbekannt außerhalb src', 'tests/meta/mvp-kennungen.json'],
+    ['unbekannt außerhalb src', 'tests/meta/mvp-kennungen.json'],
+    ['Hilfsdatei der Playwright-Tests', 'tests/e2e/cloud/testData.ts'], ['Hilfsdatei der Playwright-Tests', 'tests/e2e/helpers/test-fixtures.ts'],
+    ['Hilfsdatei der Playwright-Tests', 'tests/e2e/cloud/turniertag/steps/d1.ts'], ['unter cloud/__tests__', 'tests/e2e/cloud/__tests__/bild.png'],
+    ['Skript', 'scripts/visual-metrics/messen.mjs'], ['andere Datei unter public', 'public/THIRD_PARTY_NOTICES.html'],
   ])('@TA-043 %s (%s): voller Lauf', (_art, pfad) => {
     const lauf = waehleLauf([m('src/features/a/b.tsx'), m(pfad)])
     expect(lauf.voll).toBe(true)
@@ -59,6 +64,16 @@ describe('@TA-043 Auswahl des Testlaufs', () => {
   it('@TA-043 Gegenbeispiel: nur Doku geändert, die Wächter genügen', () => {
     expect(waehleLauf([m('docs/x.png', 'A'), m('README.md'), m('.claude/conventions/LAYERING.md'), m('docs/alt.md', 'D'), m('src/design-tokens/README.md')])).toMatchObject({ voll: false, quellen: [], tests: [] })
   })
+  it.each([
+    'tests/e2e/flows/smoke.spec.ts', 'tests/e2e/cockpit.spec.ts', 'tests/e2e/visual/__screenshots__/visual-desktop/a.spec.ts/admin.png',
+    'public/THIRD_PARTY_NOTICES.txt', 'public/lizenzen/ISC-Lucide.txt', 'scripts/visual-metrics/ansichten.json',
+  ])('@TA-043 %s neu oder geändert: die Wächter genügen; gelöscht oder umbenannt: voller Lauf', (pfad) => {
+    for (const status of ['A', 'M']) expect(waehleLauf([m(pfad, status)]), status).toMatchObject({ voll: false, quellen: [], tests: [] })
+    expect(waehleLauf([m(pfad, 'D')]).voll).toBe(true)
+    expect(waehleLauf([m(pfad, 'R', `${pfad}.alt`)]).voll).toBe(true)
+    // neben einer Quelldatei bleibt es bei deren Tests
+    expect(waehleLauf([m(pfad), m('src/a/b.ts')])).toMatchObject({ voll: false, quellen: ['src/a/b.ts'], tests: [] })
+  })
   it('@TA-043 die Dateiliste aus git -z: Umbenennung, Leerzeichen, Umlaute, eckige Klammern', () => {
     expect(leseVorgemerkte('M\0src/a b/ü [x].ts\0R087\0src/alt.ts\0src/neu.ts\0D\0docs/z.md\0')).toEqual([
       { status: 'M', pfad: 'src/a b/ü [x].ts' }, { status: 'R', pfad: 'src/neu.ts', alt: 'src/alt.ts' }, { status: 'D', pfad: 'docs/z.md' },
@@ -69,9 +84,15 @@ describe('@TA-043 Auswahl des Testlaufs', () => {
 const ordner: string[] = []
 afterEach(() => { for (const o of ordner.splice(0)) rmSync(o, { recursive: true, force: true }) })
 
+const HANDLISTE = 'scripts/pre-commit/waechter-tests.txt'
+/** Test, der eine Datei vom Datenträger liest (Wächter ohne Eintrag). */
+const leser = (name: string, datei: string, inhalt: string) =>
+  `import { expect, it } from 'vitest'\nimport { readFileSync } from 'node:fs'\nit('${name}', () => expect(readFileSync('${datei}', 'utf8')).toContain('${inhalt}'))\n`
+
 /** Wegwerf-Repo mit zwei Quellen, je einem Test, einem Wächter und dem echten Haken-Skript als pre-commit. */
 function aufbau() {
-  const wurzel = mkdtempSync(join(tmpdir(), 'precommit ü-'))
+  // aufgelöst wie process.cwd() im Haken (macOS: /var → /private/var)
+  const wurzel = realpathSync(mkdtempSync(join(tmpdir(), 'precommit ü-')))
   ordner.push(wurzel)
   git(wurzel, 'init', '-q', '-b', 'main')
   symlinkSync(join(REPO, 'node_modules'), join(wurzel, 'node_modules'))
@@ -86,8 +107,10 @@ function aufbau() {
   schreibe(wurzel, 'src/mitte.ts', "export const wert = (await import('./a')).wert\n")
   schreibe(wurzel, 'src/a.test.ts', test('a', './mitte'))
   schreibe(wurzel, 'src/b [x].test.ts', test('b', './b'))
-  schreibe(wurzel, 'src/waechter.test.ts', "import { expect, it } from 'vitest'\nit('wache', () => expect(1).toBe(1))\n")
-  schreibe(wurzel, 'scripts/pre-commit/waechter-tests.txt', '# Kommentar\nsrc/waechter.test.ts\n')
+  schreibe(wurzel, 'docs/x.md', 'ok\n')
+  schreibe(wurzel, 'src/waechter.test.ts', leser('wache', 'docs/x.md', 'ok'))
+  schreibe(wurzel, 'src/hand.test.ts', "import { expect, it } from 'vitest'\nit('hand', () => expect(1).toBe(1))\n")
+  schreibe(wurzel, HANDLISTE, '# Kommentar\nsrc/hand.test.ts\n')
   git(wurzel, 'add', '-A')
   git(wurzel, 'commit', '-q', '-m', 'grund')
   schreibe(wurzel, 'haken/pre-commit', `#!/bin/sh\nexec node "${START}"\n`)
@@ -99,7 +122,7 @@ function aufbau() {
 /** git commit mit Haken; ohne die Variablen des äußeren Testlaufs. */
 function commit(wurzel: string) {
   const env = Object.fromEntries(Object.entries(sauberEnv(wurzel)).filter(([k]) => !k.startsWith('VITEST')))
-  git(wurzel, 'add', '-A', '--', 'src')
+  git(wurzel, 'add', '-A', '--', 'src', 'docs')
   const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'x'], { cwd: wurzel, encoding: 'utf8', env })
   return { status: r.status, text: r.stdout + r.stderr }
 }
@@ -112,7 +135,7 @@ describe('@TA-043 Ablauf beim Einchecken', () => {
     const r = commit(w)
     expect(r.status, r.text).toBe(0)
     expect(r.text).toContain('betroffene Tests')
-    expect(r.text).toContain('2 Testdateien')
+    expect(r.text).toContain('3 Testdateien')
     expect(r.text).not.toContain('b [x].test.ts')
   }, LAUF_MS)
 
@@ -133,16 +156,83 @@ describe('@TA-043 Ablauf beim Einchecken', () => {
     expect(r.status, r.text).toBe(0)
     expect(r.text).toContain('voller Testlauf')
     expect(r.text).toContain('src/ohneTest.ts')
-    expect(r.text).toContain('3 Testdateien')
+    expect(r.text).toContain('4 Testdateien')
   }, LAUF_MS)
 
   it('@TA-043 scheitert die Auswahl, läuft der volle Lauf und ein roter Test darin lehnt den Commit ab', () => {
     const w = aufbau()
-    rmSync(join(w, 'scripts/pre-commit/waechter-tests.txt'))
+    rmSync(join(w, HANDLISTE))
     schreibe(w, 'src/b.ts', 'export const wert = 2\n')
     const r = commit(w)
     expect(r.status, r.text).not.toBe(0)
     expect(r.text).toContain('voller Testlauf')
+  }, LAUF_MS)
+})
+
+describe('@TA-043 Ablauf: nicht bestimmbar und Zwischenspeicher', () => {
+  it('@TA-043 eine Datei, die beim ersten Versuch fehlte, gilt danach nicht als weiter fehlend (Zwischenspeicher)', () => {
+    const w = aufbau()
+    schreibe(w, 'src/dyn.test.ts', "import { expect, it } from 'vitest'\nit('spaet', async () => { const m = await import('./spaet'); expect(m.wert).toBe(1) })\n")
+    schreibe(w, 'src/b.ts', 'export const wert = 1 // neu\n')
+    const erster = commit(w)
+    expect(erster.status, erster.text).not.toBe(0)
+    schreibe(w, 'src/spaet.ts', 'export const wert = 1\nexport const name = "n"\n')
+    schreibe(w, 'src/name.test.ts', "import { expect, it } from 'vitest'\nimport { name } from './spaet'\nit('name', () => expect(name).toBe('n'))\n")
+    const zweiter = commit(w)
+    expect(zweiter.status, zweiter.text).toBe(0)
+    const vorher = kopf(w)
+    schreibe(w, 'src/spaet.ts', 'export const wert = 2\nexport const name = "n"\n')
+    const dritter = commit(w)
+    expect(dritter.status, dritter.text).not.toBe(0)
+    expect(kopf(w)).toBe(vorher)
+    expect(dritter.text).toContain('dyn.test.ts')
+  }, LAUF_MS)
+
+  it('@TA-043 lässt sich die Auswahl gar nicht bestimmen, nennt die Ausgabe keine erfundene Anzahl', () => {
+    const w = aufbau()
+    schreibe(w, 'vitest.config.mjs', 'export default {\n')
+    schreibe(w, 'src/b.ts', 'export const wert = 1 // neu\n')
+    const r = commit(w)
+    expect(r.status, r.text).not.toBe(0)
+    expect(r.text).toContain('Auswahl gescheitert')
+    expect(r.text).not.toContain('unbekannt')
+  }, LAUF_MS)
+})
+
+describe('@TA-044 Wächter beim Lauf erkennen', () => {
+  const nurDoku = [m('docs/x.md')]
+
+  it('@TA-044 ein neuer Test, der Dateien liest, läuft ohne Eintrag bei jedem Einchecken mit', () => {
+    const w = aufbau()
+    schreibe(w, 'src/neu.test.ts', leser('neu', 'docs/y.md', 'ok'))
+    schreibe(w, 'docs/y.md', 'ok\n')
+    expect(commit(w).status).toBe(0)
+    schreibe(w, 'docs/y.md', 'kaputt\n')
+    const r = commit(w)
+    expect(r.status, r.text).not.toBe(0)
+    expect(r.text).toContain('neu.test.ts')
+    expect(r.text).toContain('betroffene Tests')
+  }, LAUF_MS)
+
+  it('@TA-044 erkannte Wächter und Handliste laufen zusammen', async () => {
+    const lauf = await plane(aufbau(), nurDoku)
+    expect(lauf).toMatchObject({ voll: false, dateien: ['src/hand.test.ts', 'src/waechter.test.ts'], anzahl: 2 })
+  }, LAUF_MS)
+
+  it('@TA-044 toter Eintrag auf der Handliste: voller Lauf, der ihn nennt', async () => {
+    const w = aufbau()
+    schreibe(w, HANDLISTE, 'src/weg.test.ts\n')
+    const lauf = await plane(w, nurDoku)
+    expect(lauf).toMatchObject({ voll: true, anzahl: 4 })
+    expect(lauf.grund).toContain('src/weg.test.ts')
+  }, LAUF_MS)
+
+  it('@TA-044 die Erkennung findet keinen Wächter oder bricht ab: voller Lauf mit Anzahl', async () => {
+    const w = aufbau()
+    expect(await plane(w, nurDoku, { erkenne: () => false })).toMatchObject({ voll: true, anzahl: 4 })
+    const abbruch = await plane(w, nurDoku, { erkenne: () => { throw new Error('Lesefehler') } })
+    expect(abbruch).toMatchObject({ voll: true, anzahl: 4 })
+    expect(abbruch.grund).toContain('Lesefehler')
   }, LAUF_MS)
 })
 
