@@ -6269,7 +6269,7 @@
      "source": {
       "kind": "matchResult",
       "matchId": "00000000-0000-4000-8000-000000000101",
-      "result": "winner"
+      "role": "winner"
      }
     },
     {
@@ -6283,7 +6283,7 @@
      "source": {
       "kind": "matchResult",
       "matchId": "00000000-0000-4000-8000-000000000102",
-      "result": "winner"
+      "role": "winner"
      }
     }
    ],
@@ -6305,7 +6305,7 @@
    ]
   },
   {
-   "name": "Spiel um Platz 3 aus Gruppenplaetzen: Sued laeuft im Finale, Nord rueckt ins Spiel um Platz 3",
+   "name": "Spiel um Platz 3 aus Gruppenplaetzen: laeuft mit Nord und haelt Nord nicht aus dem Finale",
    "groupId": "A",
    "ranking": [
     "00000000-0000-4000-8000-000000000001",
@@ -6320,7 +6320,7 @@
      "side": "A",
      "isFinal": true,
      "finalType": "final",
-     "status": "running",
+     "status": "scheduled",
      "team": "00000000-0000-4000-8000-000000000002",
      "hand": false,
      "source": {
@@ -6334,7 +6334,7 @@
      "side": "A",
      "isFinal": true,
      "finalType": "thirdPlace",
-     "status": "scheduled",
+     "status": "running",
      "team": "00000000-0000-4000-8000-000000000001",
      "hand": false,
      "source": {
@@ -6348,12 +6348,8 @@
     {
      "matchId": "00000000-0000-4000-8000-000000000101",
      "side": "A",
-     "team": "00000000-0000-4000-8000-000000000002",
-     "notice": {
-      "kind": "started_follow_up",
-      "origin": "00000000-0000-4000-8000-000000000001",
-      "current": "00000000-0000-4000-8000-000000000002"
-     },
+     "team": "00000000-0000-4000-8000-000000000001",
+     "notice": null,
      "keepReleased": false
     },
     {
