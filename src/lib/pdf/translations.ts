@@ -68,6 +68,8 @@ export interface PdfTexts {
   /** Beschriftung der kleinen Felder in K.-o.-Spielen (@DR-019). */
   afterOvertime: string;
   shootout: string;
+  /** Zeile der eingeschobenen Mindestpause in der Finalrunde (@W4-010). */
+  restPause: (from: string, to: string) => string;
   pos: string;
   team: string;
   played: string;
@@ -264,6 +266,7 @@ export function buildPdfTexts(translate: PdfTranslator, locale: PdfLocale): PdfT
     awarded: s('awarded'),
     afterOvertime: s('afterOvertime'),
     shootout: s('shootout'),
+    restPause: (from, to) => translate('pdf.restPause', { from, to }),
     pos: head('rank'),
     team: s('team'),
     played: head('played'),

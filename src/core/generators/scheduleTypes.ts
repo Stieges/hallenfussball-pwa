@@ -4,6 +4,7 @@
 
 import { RefereeConfig, LocationDetails, ContactInfo, Standing, TournamentGroup, TournamentField, RuntimeMatchEvent } from '../../types/tournament'
 import type { MatchSlot, SlotSource } from '../models/schemas/MatchSlotSchema'
+import type { RestPause } from './knockoutRestGaps'
 
 // ============================================================================
 // SCHEDULED MATCH
@@ -47,6 +48,8 @@ export interface ScheduledMatch {
   label?: string
   /** Spielbeginn als Date-Objekt */
   startTime: Date
+  /** Anstoß vor „Zeiten verschieben“ (B-26); nur beim Lesen gespeicherter Spiele */
+  originalStart?: Date
   /** Spielende als Date-Objekt */
   endTime: Date
   /** Dauer in Minuten */
@@ -157,6 +160,9 @@ export interface GeneratedSchedule {
 
   /** Schiedsrichter-Konfiguration */
   refereeConfig?: RefereeConfig
+
+  /** Eingeschobene Mindestpausen der Finalrunde (@W4-010), aus dem Plan abgeleitet, nicht gespeichert */
+  restPauses?: RestPause[]
 
   /** Meldungen des Generators zur Gruppenphase (@W4-039); leer, wenn es nichts zu melden gibt. */
   scheduleNotices: ScheduleNotice[]

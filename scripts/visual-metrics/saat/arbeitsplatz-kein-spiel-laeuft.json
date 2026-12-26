@@ -450,7 +450,7 @@
                 "id": "0000000d-0004-4000-9000-000000000415",
                 "round": 8,
                 "field": 1,
-                "slot": 8,
+                "slot": 9,
                 "slotA": {
                   "kind": "pending",
                   "source": {
@@ -488,7 +488,7 @@
                 "id": "0000000d-0004-4000-9000-000000000416",
                 "round": 8,
                 "field": 1,
-                "slot": 9,
+                "slot": 10,
                 "slotA": {
                   "kind": "pending",
                   "source": {

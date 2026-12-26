@@ -514,7 +514,7 @@
                 "id": "0000000e-0014-4000-9000-000000000015",
                 "round": 8,
                 "field": 2,
-                "slot": 8,
+                "slot": 9,
                 "slotA": {
                   "kind": "team",
                   "teamId": "0000000e-0013-4000-8000-000000000005",
@@ -547,7 +547,7 @@
                 "phase": "final",
                 "finalType": "thirdPlace",
                 "label": "Spiel um Platz 3",
-                "scheduledTime": "2026-12-13T09:27:00.000Z",
+                "scheduledTime": "2026-12-13T09:39:00.000Z",
                 "matchNumber": 15,
                 "scoreA": 1,
                 "scoreB": 0,
@@ -580,7 +580,7 @@
                 "id": "0000000e-0014-4000-9000-000000000016",
                 "round": 8,
                 "field": 1,
-                "slot": 9,
+                "slot": 10,
                 "slotA": {
                   "kind": "team",
                   "teamId": "0000000e-0013-4000-8000-000000000001",
@@ -613,7 +613,7 @@
                 "phase": "final",
                 "finalType": "final",
                 "label": "Finale",
-                "scheduledTime": "2026-12-13T09:39:00.000Z",
+                "scheduledTime": "2026-12-13T09:51:00.000Z",
                 "matchNumber": 16
               }
             ],

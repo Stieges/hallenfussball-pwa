@@ -139,6 +139,8 @@ export interface ScheduleMatchesOptions {
   locale: 'de' | 'en'
   startMatchNumber: number
   groups?: TournamentGroup[]
+  /** Leere Zeitfenster zwischen dem ersten und dem letzten belegten zählen als Zeit; führende nie. */
+  keepEmptySlots?: boolean
 }
 
 /**
@@ -156,6 +158,7 @@ export function scheduleMatches(options: ScheduleMatchesOptions): ScheduledMatch
     locale,
     startMatchNumber,
     groups,
+    keepEmptySlots = false,
   } = options
   const labelContext = { teams, matches, groups, locale }
 
@@ -181,8 +184,12 @@ export function scheduleMatches(options: ScheduleMatchesOptions): ScheduledMatch
     slots[slot].push(match)
   })
 
-  // Scheduliere jeden Slot
-  slots.forEach((slotMatches) => {
+  // Scheduliere jeden Slot; ohne keepEmptySlots fallen leere Fenster weg
+  const first = slots.findIndex((slot) => slot !== undefined)
+  const timeline: Match[][] = keepEmptySlots && first >= 0
+    ? Array.from({ length: slots.length - first }, (_, i) => slots[first + i] ?? [])
+    : Object.values(slots)
+  timeline.forEach((slotMatches) => {
     slotMatches.forEach((match) => {
       const totalMatchDuration = calculateTotalMatchDuration(gameDuration, gamePeriods, halftimeBreak)
 

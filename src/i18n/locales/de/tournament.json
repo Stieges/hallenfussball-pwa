@@ -9,6 +9,8 @@
   "finals": {
     "title": "Finalrunde",
     "noMatches": "Keine Spiele vorhanden",
+    "restPause": "Pause {{from}}–{{to}} · Mindestpause",
+    "restPausePlain": "Pause {{from}}–{{to}}",
     "field": "Feld",
     "columns": {
       "referee": "Schiedsrichter",
@@ -1222,6 +1224,7 @@
     }
   },
   "pdf": {
+    "restPause": "Pause {{from}}–{{to}}",
     "statistics": {
       "title": "Statistik-Bericht",
       "fileSuffix": "Statistik",

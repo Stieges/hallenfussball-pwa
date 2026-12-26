@@ -121,10 +121,18 @@ export function layoutDigest(pages: LayoutPage[]): string {
  * 1d611a6018d5, 61ea25f8d534, EN d959b7fbf43b.
  * Nachgezogen 21.12. (Review #729): die Summe nimmt den Schriftschnitt auf (Kennung der fetten Schrift); ohne ihn blieb „Fußzeile fett“ unbemerkt. Vorher:
  * 48f1a97caa45, 1278a10b583d, EN e6b16893fbf0. Auf jsPDF und PDFKit gleich.
+ * Neu aufgenommen 26.12. (@TM-174, @W4-010, Mindestpause zwischen K.-o.-Spielen): der Generator plant das Spiel um Platz 3 ein
+ * Zeitfenster später, der PDF-Code ist unverändert. Text-für-Text verglichen (Planer mit und ohne Pause): nur „Ende ca.“ und die
+ * Anstöße von Platz 3 und Finale (je +10 min); ohne Pause im Planer gelten die alten Summen. Stände davor: d7e3a187f6b1,
+ * 8b7988f2b737, EN 50c528b3d763.
+ * Dazu 26.12. die Pausenzeile im Finalblock (@W4-010): Text-für-Text genau eine neue Zeile „Pause … · Mindestpause“ / „Break … ·
+ * minimum rest“ je Muster.
+ * Nochmals 26.12. (@W4-010, Grund nur für die Turnierleitung): im PDF steht nur „Pause HH:MM–HH:MM“ / „Break …“. Text-für-Text
+ * ändert sich genau diese Zeile je Muster, Zeiten und alles andere bleiben. Stände davor: 223a66a29b72, f9fbde09f962, EN 729757ba3580.
  */
 const VORHER: Record<string, string> = {
-  '12 Spiele, hoch': 'd7e3a187f6b1',
-  '20 Spiele, hoch': '8b7988f2b737',
+  '12 Spiele, hoch': '78e977b90320',
+  '20 Spiele, hoch': 'c3990d830010',
 };
 
 describe('@DR-001 Naht: Spielplan-Muster vorher = nachher', () => {
@@ -139,7 +147,7 @@ describe('@DR-022 Naht EN: Spielplan englisch (Änderungsmelder, Kopfwörter ung
   it('12 Spiele, hoch, englisch: Prüfsumme des Layouts', async () => {
     const { pages } = await layoutOf({ locale: 'en', translate: translatorFor('en'), now: STAND }, hallencupSchedule());
 
-    expect(layoutDigest(pages)).toBe('50c528b3d763');
+    expect(layoutDigest(pages)).toBe('15b23b28fa15');
   });
 });
 

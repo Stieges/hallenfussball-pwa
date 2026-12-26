@@ -34,7 +34,9 @@ import {
   formatTime,
   scheduleMatches,
   createInitialStandings,
+  calculateTotalMatchDuration,
 } from './scheduleHelpers'
+import { knockoutRestGaps, type RestPause } from './knockoutRestGaps'
 
 // ============================================================================
 // MAIN FUNCTION
@@ -272,7 +274,20 @@ export function generateFullSchedule(
     refereeConfig: tournament.refereeConfig,
     scheduleNotices,
     roundsPlan,
+    restPauses: finalsRestPauses(tournament, allMatches),
   }
+}
+
+/** @W4-010: die Pausen der Finalrunde; das Zeitfenster ist die Gesamtdauer eines Finalspiels plus Wechsel. */
+function finalsRestPauses(tournament: Tournament, allMatches: ScheduledMatch[]): RestPause[] {
+  const playing = calculateTotalMatchDuration(
+    tournament.finalRoundGameDuration ?? tournament.groupPhaseGameDuration,
+    tournament.gamePeriods ?? 1,
+    tournament.halftimeBreak ?? 0
+  )
+  const changeover = tournament.finalRoundBreakDuration ?? tournament.groupPhaseBreakDuration ?? 0
+  const untimed = new Set(tournament.matches.filter((m) => !m.scheduledTime).map((m) => m.id))
+  return knockoutRestGaps(allMatches.filter((m) => m.phase !== 'groupStage'), playing + changeover, tournament.minRestSlots ?? 1, untimed)
 }
 
 // ============================================================================
@@ -400,7 +415,8 @@ function generateFinalMatches(
     slotDurationMinutes: tournament.finalRoundGameDuration ?? tournament.groupPhaseGameDuration,
     breakBetweenSlotsMinutes:
       tournament.finalRoundBreakDuration ?? tournament.groupPhaseBreakDuration ?? 0,
-    minRestSlotsPerTeam: tournament.minRestSlots ?? 1,
+    // @TM-181: die Mindestpause wirkt nur beim Erzeugen – beim Öffnen entsteht derselbe Plan wie vorher
+    minRestSlotsPerTeam: generated ? tournament.minRestSlots ?? 1 : 0,
     startSlot: playoffStartSlot,
     startTime: playoffStartTime,
     breakBetweenPhases: tournament.breakBetweenPhases,
@@ -462,6 +478,7 @@ function scheduleFinalMatches(
     locale,
     startMatchNumber,
     groups: tournament.groups,
+    keepEmptySlots: true, // @W4-010: leere Zeitfenster der Finalrunde sind die eingeschobene Pause
   })
 }
 

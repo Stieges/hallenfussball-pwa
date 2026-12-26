@@ -308,3 +308,24 @@ describe('scheduleMatches', () => {
     expect(result[0].awayTeam).toBe('Team B');
   });
 });
+
+describe('@W4-010:teil scheduleMatches – leere Zeitfenster als Pause', () => {
+  const match = (n: number, slot: number): Match => ({
+    id: testUuid(600 + n), round: slot + 1, slot, field: 1, isFinal: true,
+    ...slots(groupRank('A', n), groupRank('B', n)),
+  });
+  // 2 Abschnitte zu zusammen 10 min, 3 min Halbzeit, 2 min Wechsel = 15 min je Zeitfenster
+  const times = (keepEmptySlots?: boolean): string[] => scheduleMatches({
+    matches: [match(1, 2), match(2, 5)], startTime: new Date(2026, 10, 14, 12, 0), numberOfFields: 1, gameDuration: 10,
+    breakDuration: 2, gamePeriods: 2, halftimeBreak: 3, phase: 'final', teams: [], locale: 'de', startMatchNumber: 1,
+    ...(keepEmptySlots === undefined ? {} : { keepEmptySlots }),
+  }).map((m) => m.time);
+
+  it('leere Fenster zwischen belegten zählen mit Halbzeiten und Wechsel, führende nie', () => {
+    expect(times(true)).toEqual(['12:00', '12:45']);
+  });
+
+  it('ohne die Option fallen leere Fenster weg wie bisher', () => {
+    expect(times()).toEqual(['12:00', '12:15']);
+  });
+});

@@ -327,7 +327,7 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({
                 currentStandings={currentStandings}
                 currentMatches={draft.draftTournament.matches}
                 tournamentTeams={tournament.teams}
-                editable={!closed}
+                editable={!closed} showRestReason={canEndRunning}
                 showTournamentHeader={false}
                 participantsCollapsed
                 showListHead

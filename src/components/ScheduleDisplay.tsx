@@ -86,6 +86,7 @@ interface ScheduleDisplayProps {
   contactInfo?: ContactInfo;
   /** Allow editing referees */
   editable?: boolean;
+  showRestReason?: boolean; // @W4-010: Grund der Pause nennen (nur Turnierleitung)
   /** Is the schedule currently being edited (edit mode active) */
   editingSchedule?: boolean;
   /** Pending changes during edit mode (not yet saved) */
@@ -142,7 +143,7 @@ export const ScheduleDisplay: React.FC<ScheduleDisplayProps> = ({
   qrCodeUrl,
   logoUrl,
   contactInfo,
-  editable = false,
+  editable = false, showRestReason,
   editingSchedule = false,
   pendingChanges,
   onRefereeChange,
@@ -307,7 +308,7 @@ export const ScheduleDisplay: React.FC<ScheduleDisplayProps> = ({
       {filteredFinalPhaseMatches.length > 0 && (
         <FinalStageSchedule
           liveMatches={liveMatches}
-          matches={filteredFinalPhaseMatches}
+          matches={filteredFinalPhaseMatches} restPauses={schedule.restPauses} showRestReason={showRestReason}
           refereeConfig={schedule.refereeConfig}
           numberOfFields={schedule.numberOfFields}
           editable={editable}
