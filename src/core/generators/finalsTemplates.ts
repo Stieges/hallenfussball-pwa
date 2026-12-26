@@ -8,16 +8,20 @@
  *
  * Sichtbare Fehler statt stiller Annahmen (`FinalsTemplateError`):
  *  - fehlende oder unpassende Gruppenzahl (C-GENERATOR-GRUPPENZAHL-DEFAULT, früher still `?? 2`),
- *  - ab 3 Gruppen (Plan GA4 v2, Daniel E6 15.10.: MVP = 1 und 2 Gruppen). Der Text kündigt nichts an (@OB-003), er
- *    nennt, was geht,
  *  - Platzierungsspiele, die es nicht gibt (nur 3, 5, 7), ohne Halbfinale, Platz 5/7 ohne zweite Gruppe oder mit zu
  *    kleinen Gruppen.
- * `generatePlayoffMatches` selbst bleibt nachsichtig: der Assistent zählt damit Spiele auch für 3 und mehr Gruppen.
+ *
+ * Schalter `FINALS_NEW_TEMPLATES_ENABLED` (bis B1.5 aus): ab 3 Gruppen keine Finalrunde („nur für 1 oder 2 Gruppen“),
+ * 2 Gruppen mit gespeichertem „top-8“/„top-16“ spielen wie bisher das Halbfinale über Kreuz. An: die Vorlagen der
+ * Setzregel; was das Angebot (`finalsOffers`) nicht hergibt, ist ein Fehler mit Grund.
+ * `generatePlayoffMatches` beschreibt nur die Struktur und ist nachsichtig (leere Liste statt Fehler).
  *
  * `assertValidFinalsPlan` prüft die fertig geplante Finalrunde mit `validateFinalsPlan` (A-12b). Beides gilt nur beim
  * Erzeugen bzw. Anlegen; Lesepfade fangen den Fehler ab (siehe `generateFullSchedule`).
  */
 import type { FinalsConfig } from '../../types/tournament';
+import { finalsOffers, type OfferReason } from './finalsOffer';
+import { FINALS_NEW_TEMPLATES_ENABLED } from './finalsSwitches';
 import type { GroupSizeInfo } from './playoffGenerator';
 import { generatePlayoffDefinitions, type PlayoffMatchDefinition } from './playoffScheduler';
 import { formatFinalsPlanError, validateFinalsPlan, type FinalsPlanError, type FinalsPlanGroup, type FinalsPlanMatch } from './validateFinalsPlan';
@@ -58,7 +62,7 @@ export class FinalsPlanInvalidError extends Error {
 /** Plätze, die als Platzierungsspiel wählbar sind (@TM-004). */
 export const SELECTABLE_PLACEMENTS: readonly number[] = [3, 5, 7];
 
-/** Höchste Gruppenzahl, für die es heute eine Vorlage gibt (MVP: 1 und 2 Gruppen). */
+/** Höchste Gruppenzahl, solange der Schalter der neuen Vorlagen aus ist (MVP: 1 und 2 Gruppen). */
 const MAX_TEMPLATE_GROUPS = 2;
 
 /** Teams je Gruppe, die ein Spiel um Platz 5 bzw. 7 braucht (Dritte bzw. Vierte beider Gruppen). */
@@ -74,16 +78,58 @@ function checkGroupCount(groupCount: number | undefined, teamsPerGroup: readonly
       `Die Gruppenzahl (${groupCount}) passt nicht zu den Gruppen der Teams (${teamsPerGroup.length}).`,
     );
   }
+  return groupCount;
+}
+
+/** Heutiger Stand, solange die neuen Vorlagen gesperrt sind: höchstens 2 Gruppen, „top-8“/„top-16“ bei 2 Gruppen = „top-4“. */
+function lockedConfig(config: FinalsConfig, groupCount: number): FinalsConfig {
   if (groupCount > MAX_TEMPLATE_GROUPS) {
     throw new FinalsTemplateError(
       'GROUPS_NOT_SUPPORTED',
       `Eine Finalrunde gibt es nur für 1 oder 2 Gruppen (eingestellt: ${groupCount}).`,
     );
   }
-  return groupCount;
+  return groupCount === 2 && (config.preset === 'top-8' || config.preset === 'top-16') ? { ...config, preset: 'top-4' } : config;
 }
 
-function checkPlacements(config: FinalsConfig, groupCount: number, teamsPerGroup: readonly number[]): void {
+/** Warum eine Wahl nicht angeboten wird (`finalsOffers`), als Fehler für Menschen. */
+function offerError(reason: OfferReason, teams: number): FinalsTemplateError {
+  switch (reason) {
+    case 'notYetAvailable':
+      return new FinalsTemplateError('GROUPS_NOT_SUPPORTED', teams === 16 ? 'Das Achtelfinale folgt.' : 'Die Finalrunde für diese Gruppenzahl folgt.');
+    case 'winnerMissing':
+      return new FinalsTemplateError('GROUPS_NOT_SUPPORTED', 'Nicht jeder Gruppensieger hätte einen Platz.');
+    case 'tooManyPerGroup':
+      return new FinalsTemplateError('GROUPS_NOT_SUPPORTED', 'Aus jeder Gruppe kommen höchstens die ersten zwei weiter.');
+    case 'tooManyGroups':
+      return new FinalsTemplateError('GROUPS_NOT_SUPPORTED', 'So viele Gruppen haben noch keine Finalrunde.');
+    case 'moreThanTeams':
+    case 'fillerGroupsTooSmall':
+    case 'noGroupEliminates':
+      return new FinalsTemplateError('GROUP_TOO_SMALL', 'Die Gruppen sind für so viele Teams in der Finalrunde zu klein.');
+  }
+}
+
+/**
+ * Ab 2 Gruppen: nur, was das Angebot hergibt. „Alle Plätze“ (Feld 4) gibt es nur bei 2 Gruppen. Bedingung (e)
+ * („jede Gruppe lässt ein Team zurück“) gilt nur für neue Turniere und sperrt bei 2 Gruppen „Nur Finale“, „Top 4“ und
+ * „Alle Plätze“ nicht; zu kleine Gruppen meldet dort `validateFinalsPlan`.
+ */
+function checkOffer(config: FinalsConfig, teamsPerGroup: readonly number[]): void {
+  const allPlaces = config.preset === 'all-places';
+  if (allPlaces && teamsPerGroup.length !== 2) {
+    throw new FinalsTemplateError('GROUPS_NOT_SUPPORTED', 'Alle Plätze werden nur bei 2 Gruppen ausgespielt.');
+  }
+  const preset = allPlaces ? 'top-4' : config.preset;
+  const offer = finalsOffers(teamsPerGroup).offers.find((candidate) => candidate.preset === preset);
+  if (offer?.reason === undefined) { return; }
+  if (offer.reason === 'noGroupEliminates' && teamsPerGroup.length === 2 && offer.teams <= 4) { return; }
+  throw offerError(offer.reason, offer.teams);
+}
+
+function checkPlacements(
+  config: FinalsConfig, groupCount: number, teamsPerGroup: readonly number[], onlyAfterSemifinals: boolean,
+): void {
   const placements = config.placements;
   if (placements === undefined || placements.length === 0) {
     return;
@@ -100,6 +146,12 @@ function checkPlacements(config: FinalsConfig, groupCount: number, teamsPerGroup
     if (!placements.includes(place)) { continue; }
     if (groupCount !== 2) {
       throw new FinalsTemplateError('PLACEMENT_NEEDS_TWO_GROUPS', `Ein Spiel um Platz ${place} gibt es nur bei 2 Gruppen.`);
+    }
+    if (onlyAfterSemifinals && config.preset !== 'top-4' && config.preset !== 'all-places') {
+      throw new FinalsTemplateError(
+        'PLACEMENT_NEEDS_SEMIFINALS',
+        `Spiel um Platz ${place}: nur nach einem Halbfinale mit 4 Teams.`,
+      );
     }
     if (smallest < MIN_TEAMS_FOR_PLACE[place]) {
       throw new FinalsTemplateError(
@@ -123,13 +175,23 @@ export function buildFinalsTemplate(
     return [];
   }
   const groups = checkGroupCount(groupCount, teamsPerGroup);
-  checkPlacements(config, groups, teamsPerGroup);
+  const effective = FINALS_NEW_TEMPLATES_ENABLED ? config : lockedConfig(config, groups);
+  checkPlacements(effective, groups, teamsPerGroup, FINALS_NEW_TEMPLATES_ENABLED);
   // @TM-142: „Top 4“ mit einer Gruppe braucht vier Teams (C-TOP4-ZU-WENIG-TEAMS)
-  if (groups === 1 && config.preset === 'top-4' && teamsPerGroup[0] < 4) {
+  if (groups === 1 && effective.preset === 'top-4' && teamsPerGroup[0] < 4) {
     throw new FinalsTemplateError('GROUP_TOO_SMALL', `Top 4 mit einer Gruppe braucht mindestens 4 Teams (die Gruppe hat ${teamsPerGroup[0]}).`);
   }
   const sizes: GroupSizeInfo = Object.fromEntries(teamsPerGroup.map((size, index) => [getGroupLabel(index), size]));
-  return generatePlayoffDefinitions(groups, config, sizes);
+  const seeded = FINALS_NEW_TEMPLATES_ENABLED && groups >= 2;
+  if (seeded) {
+    checkOffer(effective, teamsPerGroup);
+  }
+  const definitions = generatePlayoffDefinitions(groups, effective, sizes);
+  // Nie still ein Turnier ohne die gewählte Finalrunde
+  if (seeded && definitions.length === 0) {
+    throw new FinalsTemplateError('GROUPS_NOT_SUPPORTED', 'Die Finalrunde für diese Gruppenzahl folgt.');
+  }
+  return definitions;
 }
 
 /** Fehler einer nicht erzeugbaren Finalrunde (Einstellung oder Herkunft) – nur diese fängt der Lesepfad ab. */
@@ -138,8 +200,10 @@ export function isFinalsPlanError(error: unknown): error is FinalsTemplateError 
 }
 
 /** Prüft die geplante Finalrunde (A-12b `validateFinalsPlan`); wirft `FinalsPlanInvalidError` mit allen Stellen. */
-export function assertValidFinalsPlan(matches: readonly FinalsPlanMatch[], groups: readonly FinalsPlanGroup[]): void {
-  const result = validateFinalsPlan(matches, groups);
+export function assertValidFinalsPlan(
+  matches: readonly FinalsPlanMatch[], groups: readonly FinalsPlanGroup[], options?: { generated?: boolean },
+): void {
+  const result = validateFinalsPlan(matches, groups, options);
   if (!result.ok) {
     throw new FinalsPlanInvalidError(result.errors);
   }

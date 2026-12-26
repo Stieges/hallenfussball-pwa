@@ -304,7 +304,7 @@ function generateMatches(
       Object.values(tournament.finals).some(Boolean))
 
   if (shouldGeneratePlayoffs) {
-    finalMatches = generateFinalMatches(tournament, groupStageMatches, startTime)
+    finalMatches = generateFinalMatches(tournament, groupStageMatches, startTime, currentFinalsDefinitions, true)
   }
 
   return { groupStageMatches, finalMatches, notices, roundsPlan }
@@ -369,7 +369,9 @@ function generateFinalMatches(
   tournament: Tournament,
   groupStageMatches: Match[],
   startTime: Date,
-  finalsDefinitions: FinalsDefinitions = currentFinalsDefinitions
+  finalsDefinitions: FinalsDefinitions,
+  // Neu erzeugte Pläne prüft `validateFinalsPlan` strenger; gespeicherte Turniere (Lesepfad) nie
+  generated: boolean
 ): Match[] {
   // A-12a: echte Gruppen des Turniers (wie die Gruppenphase, `generateGroupStageMatches`) – die Vorlage nennt sie über
   // ihren Platz („erste Gruppe“), die Herkunft trägt die echte Gruppe (C-GENERATOR-HERKUNFT-GRUPPENNAMEN).
@@ -406,7 +408,7 @@ function generateFinalMatches(
   })
 
   // A-12b-Prüfung auf dem fertigen Plan (@TM-013, @TM-002): jede Herkunft zeigt auf eine echte Gruppe mit genug Teams
-  assertValidFinalsPlan(finalMatches, groupIds.map((id, index) => ({ id, teamCount: teamsPerGroup[index] })))
+  assertValidFinalsPlan(finalMatches, groupIds.map((id, index) => ({ id, teamCount: teamsPerGroup[index] })), { generated })
   return finalMatches
 }
 
@@ -416,7 +418,7 @@ function generateFinalMatches(
  */
 function finalMatchesOrNone(tournament: Tournament, groupStageMatches: Match[], startTime: Date): Match[] {
   try {
-    return generateFinalMatches(tournament, groupStageMatches, startTime, storedFinalsDefinitions)
+    return generateFinalMatches(tournament, groupStageMatches, startTime, storedFinalsDefinitions, false)
   } catch (error) {
     if (isFinalsPlanError(error)) {
       return []

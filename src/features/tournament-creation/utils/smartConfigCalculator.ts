@@ -4,7 +4,6 @@
  */
 
 import type { FinalsPreset } from '../../../types/tournament';
-import { generatePlayoffMatches, type GroupSizeInfo } from '../../../core/generators/playoffGenerator';
 import i18next from 'i18next';
 
 const STORAGE_KEY = 'smartConfig';
@@ -75,7 +74,7 @@ export interface MatchStructure {
 
 /**
  * Finalrunde, die der Generator bei dieser Gruppenzahl tatsächlich spielt (@W4-021).
- * Spiegelt die Rückfälle in core/generators/playoffGenerator.ts.
+ * Spiegelt die Rückfälle, mit denen die Finalrunde heute entsteht (Sperre der neuen Vorlagen).
  */
 export function effectiveFinalsPreset(groupCount: number, preset: FinalsPreset): FinalsPreset {
   switch (preset) {
@@ -89,6 +88,21 @@ export function effectiveFinalsPreset(groupCount: number, preset: FinalsPreset):
       return groupCount >= 4 ? 'top-8' : 'top-4';
     default:
       return preset;
+  }
+}
+
+/**
+ * Zahl der Finalspiele je wirksamer Wahl. Zählt wie vor B1.4; B1.5 stellt mit dem Öffnen auf den Plan um.
+ * „Alle Plätze“ (nur 2 Gruppen): Platz 5 ab 3, Platz 7 ab 4 Teams in der kleinsten Gruppe.
+ */
+function finalsMatchCount(preset: FinalsPreset, smallestGroup: number): number {
+  switch (preset) {
+    case 'final-only': return 1;
+    case 'top-4': return 4;
+    case 'top-8': return 10;
+    case 'top-16': return 16;
+    case 'all-places': return 4 + Number(smallestGroup >= 3) + Number(smallestGroup >= 4);
+    default: return 0;
   }
 }
 
@@ -115,15 +129,11 @@ export function countTournamentMatches(teams: number, structure: MatchStructure 
   const baseSize = Math.floor(teams / groupCount);
   const largerGroups = teams % groupCount;
   let groupGames = 0;
-  // Gruppengrößen für den Generator: „Alle Plätze“ hängt bei 2 Gruppen von der kleinsten Gruppe ab
-  const groupSizes: GroupSizeInfo = {};
   for (let index = 0; index < groupCount; index++) {
     const size = index < largerGroups ? baseSize + 1 : baseSize;
     groupGames += (size * (size - 1)) / 2;
-    groupSizes[String.fromCharCode(65 + index)] = size;
   }
-  const finalsMatches = generatePlayoffMatches(groupCount, { preset: finalsPlan }, groupSizes);
-  return groupGames + finalsMatches.length;
+  return groupGames + finalsMatchCount(effectiveFinalsPreset(groupCount, finalsPlan), baseSize);
 }
 
 // Storage functions
