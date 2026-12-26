@@ -30,7 +30,7 @@ export function storedMatches(tournament: Tournament): Match[] {
     numberOfFields: tournament.numberOfFields,
     slotDurationMinutes: tournament.finalRoundGameDuration ?? tournament.groupPhaseGameDuration,
     breakBetweenSlotsMinutes: tournament.finalRoundBreakDuration ?? tournament.groupPhaseBreakDuration ?? 0,
-    minRestSlotsPerTeam: 1,
+    minRestSlotsPerTeam: 0,
     startSlot: 0,
     startTime: new Date(last.endTime.getTime() + (tournament.breakBetweenPhases ?? slotMinutes) * 60000),
     groupIds,

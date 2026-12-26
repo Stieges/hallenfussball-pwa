@@ -73,6 +73,14 @@ interface PlannedPlayoffMatch {
 const GROUP_RANK_REF = /^group-([a-z])-([1-9][0-9]?)(?:st|nd|rd|th)$/;
 const MATCH_RESULT_REF = /^(.+)-(winner|loser)$/;
 
+/** Spiele, aus denen ein Team dieses Spiels kommt (nicht die reinen Reihenfolge-Abhängigkeiten). */
+function feederIds(def: PlayoffMatchDefinition): string[] {
+  return [def.teamASource, def.teamBSource].flatMap((ref) => {
+    const match = GROUP_RANK_REF.test(ref) ? null : MATCH_RESULT_REF.exec(ref);
+    return match ? [match[1]] : [];
+  });
+}
+
 /**
  * Übersetzt eine Platzhalter-Referenz der Playoff-Definition in eine strukturierte Herkunft (@TM-015).
  * `group-a-1st` → Gruppenrang; `<defId>-winner|loser` → Ergebnis des ECHTEN Spiels (UUID, nicht `'semi1'`).
@@ -182,6 +190,7 @@ export function generatePlayoffSchedule(options: PlayoffScheduleOptions): Match[
     numberOfFields,
     slotDurationMinutes,
     breakBetweenSlotsMinutes,
+    minRestSlotsPerTeam,
     startSlot,
     startTime,
     groupIds,
@@ -201,6 +210,13 @@ export function generatePlayoffSchedule(options: PlayoffScheduleOptions): Match[
   const sortedDefinitions = topologicalSort(playoffDefinitions);
 
   let currentSlot = startSlot;
+
+  // @TM-174/@W4-010: wer aus einem Spiel weiterkommt, hat davor `minRestSlotsPerTeam` freie Zeitfenster
+  const earliestSlot = (def: PlayoffMatchDefinition): number => Math.max(startSlot, ...feederIds(def).map((id) => {
+    const feeder = planned.find((p) => p.definition.id === id);
+    return feeder === undefined ? startSlot : feeder.slot + 1 + minRestSlotsPerTeam;
+  }));
+  const hasFeeders = (def: PlayoffMatchDefinition): boolean => feederIds(def).length > 0;
 
   // Schedule each wave of matches
   while (planned.length < sortedDefinitions.length) {
@@ -227,6 +243,7 @@ export function generatePlayoffSchedule(options: PlayoffScheduleOptions): Match[
     // Schedule sequential matches first (one per slot)
     for (const def of sequentialMatches) {
       const field = 1; // Always use field 1 for sequential matches
+      currentSlot = Math.max(currentSlot, earliestSlot(def)); // übersprungene Fenster sind die Pause
       const scheduledTime = startTime ? new Date(startTime.getTime() + currentSlot * (slotDurationMinutes + breakBetweenSlotsMinutes) * 60000) : undefined;
 
       planned.push({ definition: def, id: generateFinalsMatchId(), slot: currentSlot, field, scheduledTime });
@@ -239,7 +256,17 @@ export function generatePlayoffSchedule(options: PlayoffScheduleOptions): Match[
     if (parallelMatches.length > 0) {
       let field = 1;
 
-      for (const def of parallelMatches) {
+      for (const [index, def] of parallelMatches.entries()) {
+        // Ein angefangenes Fenster, für das es zu früh ist, bleibt wie es ist
+        if (field > 1 && currentSlot < earliestSlot(def)) {
+          field = 1;
+          currentSlot++;
+        }
+        // Neues Fenster: so lange warten, bis alle Spiele mit Zuführern, die gleichzeitig laufen, beginnen dürfen
+        if (field === 1 && hasFeeders(def)) {
+          const together = parallelMatches.slice(index).filter(hasFeeders).slice(0, numberOfFields);
+          currentSlot = Math.max(currentSlot, ...together.map(earliestSlot));
+        }
         const scheduledTime = startTime ? new Date(startTime.getTime() + currentSlot * (slotDurationMinutes + breakBetweenSlotsMinutes) * 60000) : undefined;
 
         planned.push({ definition: def, id: generateFinalsMatchId(), slot: currentSlot, field, scheduledTime });

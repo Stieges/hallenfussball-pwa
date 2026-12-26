@@ -400,7 +400,8 @@ function generateFinalMatches(
     slotDurationMinutes: tournament.finalRoundGameDuration ?? tournament.groupPhaseGameDuration,
     breakBetweenSlotsMinutes:
       tournament.finalRoundBreakDuration ?? tournament.groupPhaseBreakDuration ?? 0,
-    minRestSlotsPerTeam: tournament.minRestSlots ?? 1,
+    // @TM-181: die Mindestpause wirkt nur beim Erzeugen – beim Öffnen entsteht derselbe Plan wie vorher
+    minRestSlotsPerTeam: generated ? tournament.minRestSlots ?? 1 : 0,
     startSlot: playoffStartSlot,
     startTime: playoffStartTime,
     breakBetweenPhases: tournament.breakBetweenPhases,
@@ -462,6 +463,7 @@ function scheduleFinalMatches(
     locale,
     startMatchNumber,
     groups: tournament.groups,
+    keepEmptySlots: true, // @W4-010: leere Zeitfenster der Finalrunde sind die eingeschobene Pause
   })
 }
 

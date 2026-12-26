@@ -262,3 +262,34 @@ describe('@TM-181 Lesepfad: weitere gespeicherte Einstellungen', () => {
     expect(generateFullSchedule(tournament).allMatches.map((m) => m.id)).toEqual(tournament.matches.map((m) => m.id));
   });
 });
+
+/**
+ * B2.1 – Öffnen rechnet ohne Mindestpause: gespeicherte Gruppenspiele ohne Finalspiele bekommen dieselben Fenster
+ * und Zeiten wie vor dem Bau, gleich welche Mindestpause gespeichert ist. Die Zeilen (Nummer/Zeitfenster/Zeit/Feld)
+ * wurden am unveränderten Stand 48ea77aa erzeugt.
+ */
+describe('@TM-181 Lesepfad: die Mindestpause ändert beim Öffnen nichts', () => {
+  const inSlots = (tournament: Tournament): string => generateFullSchedule(tournament).allMatches
+    .filter((m) => m.phase !== 'groupStage')
+    .map((m) => `${String(m.matchNumber)}/${String(m.slot)}/${m.time}-${formatTime(m.endTime)}/F${String(m.field)}`)
+    .join(' ');
+
+  it.each<[string, Stored, number, string]>([
+    ['4 Teams Finalrunde, Felder: 1', { finalsConfig: { preset: 'top-4' } }, 1,
+      '13/7/10:02-10:09/F1 14/8/10:12-10:19/F1 15/9/10:22-10:29/F1 16/10/10:32-10:39/F1'],
+    ['4 Teams Finalrunde, Felder: 2', { finalsConfig: { preset: 'top-4' } }, 2,
+      '13/7/10:02-10:09/F1 14/7/10:02-10:09/F2 15/8/10:12-10:19/F1 16/9/10:22-10:29/F1'],
+    ['alle Plätze, Felder: 1', { finalsConfig: { preset: 'all-places' } }, 1,
+      '13/7/10:02-10:09/F1 14/8/10:12-10:19/F1 15/9/10:22-10:29/F1 16/10/10:32-10:39/F1 17/11/10:42-10:49/F1 18/12/10:52-10:59/F1'],
+    ['alle Plätze, Felder: 2', { finalsConfig: { preset: 'all-places' } }, 2,
+      '13/7/10:02-10:09/F1 14/7/10:02-10:09/F2 15/8/10:12-10:19/F1 16/8/10:12-10:19/F2 17/9/10:22-10:29/F1 18/10/10:32-10:39/F1'],
+    ['1 Gruppe, Felder: 1', { groups: 1, perGroup: 5, finalsConfig: { preset: 'top-4' } }, 1,
+      '11/11/10:42-10:49/F1 12/12/10:52-10:59/F1 13/13/11:02-11:09/F1 14/14/11:12-11:19/F1'],
+    ['1 Gruppe, Felder: 2', { groups: 1, perGroup: 5, finalsConfig: { preset: 'top-4' } }, 2,
+      '11/11/10:42-10:49/F1 12/11/10:42-10:49/F2 13/12/10:52-10:59/F1 14/13/11:02-11:09/F1'],
+  ])('@TM-181 %s', (_name, input, numberOfFields, expected) => {
+    for (const minRestSlots of [0, 1, 3]) {
+      expect(inSlots({ ...stored(input), numberOfFields, minRestSlots })).toBe(expected);
+    }
+  });
+});

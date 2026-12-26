@@ -234,7 +234,8 @@ describe('playoffScheduler – Randfälle', () => {
 
   it('ein Feld: alle Spiele nacheinander, Verweise zeigen trotzdem auf die geplanten Spiele', () => {
     const matches = generatePlayoffSchedule({ ...base, playoffDefinitions: generatePlayoffDefinitions(2, { preset: 'top-4' }) });
-    expect(matches.map((m) => m.slot)).toEqual([0, 1, 2, 3]);
+    // @TM-174: eine freie Zeitspanne vor dem Spiel um Platz 3 (zweites Halbfinale direkt davor)
+    expect(matches.map((m) => m.slot)).toEqual([0, 1, 3, 4]);
     expect(matches.every((m) => m.scheduledTime === undefined)).toBe(true);
     const ids = new Set(matches.map((m) => m.id));
     const refs = matches.flatMap((m) => slotsOf(m)).flatMap((s) => (s.kind === 'pending' && s.source.kind === 'matchResult' ? [s.source.matchId] : []));
