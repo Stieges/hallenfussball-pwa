@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef, useContext, lazy, Suspense } from 'react';
+import { useState, useEffect, useCallback, useRef, useContext } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Button, Icons } from '../components/ui';
@@ -12,7 +12,10 @@ import type { ReplanSession } from '../features/tournament-creation/utils/replan
 import { useGuardedReplan } from '../features/tournament-creation/hooks/useGuardedReplan';
 import { useTournamentStartState } from '../hooks/useTournamentStartState';
 import { Step5_Overview as Step5_OverviewDirect } from '../features/tournament-creation/Step5_Overview';
-import { parseStepParam, buildWizardStepPath, type WizardStep } from '../features/tournament-creation';
+import {
+  Step1_SportAndType, Step2_ModeAndSystem, Step3_Metadata, Step4_Teams, Step_GroupsAndFields,
+  parseStepParam, buildWizardStepPath, type WizardStep,
+} from '../features/tournament-creation';
 import { Tournament } from '../types/tournament';
 import { useTournaments } from '../hooks/useTournaments';
 import { useTournamentWizard } from '../hooks/useTournamentWizard';
@@ -31,49 +34,6 @@ import { shareAfterFirstRelease } from '../core/services/shareAfterFirstRelease'
 import { publishSharesByLink } from '../features/tournament-creation/utils/publishNotice';
 import { AuthSection } from '../components/layout/AuthSection';
 import { hasStructuralChanges } from '../features/tournament-creation/utils/structuralChanges';
-
-// Lazy load step components for better performance
-const Step1_SportAndType = lazy(() =>
-  import('../features/tournament-creation').then(module => ({ default: module.Step1_SportAndType }))
-);
-const Step2_ModeAndSystem = lazy(() =>
-  import('../features/tournament-creation').then(module => ({ default: module.Step2_ModeAndSystem }))
-);
-const Step3_Metadata = lazy(() =>
-  import('../features/tournament-creation').then(module => ({ default: module.Step3_Metadata }))
-);
-const Step4_Teams = lazy(() =>
-  import('../features/tournament-creation').then(module => ({ default: module.Step4_Teams }))
-);
-// Step5_Overview is imported directly above (not lazy-loaded) to avoid rendering issues
-// US-GROUPS-AND-FIELDS: Neuer Step für Gruppen- und Feldkonfiguration
-const Step_GroupsAndFields = lazy(() =>
-  import('../features/tournament-creation').then(module => ({ default: module.Step_GroupsAndFields }))
-);
-
-// Loading fallback component
-const StepLoadingFallback: React.FC = () => (
-  <div style={{
-    display: 'flex',
-    justifyContent: 'center',
-    alignItems: 'center',
-    minHeight: '200px',
-    color: cssVars.colors.textSecondary,
-  }}>
-    <div style={{ textAlign: 'center' }}>
-      <div style={{
-        width: '40px',
-        height: '40px',
-        border: `3px solid ${cssVars.colors.border}`,
-        borderTopColor: cssVars.colors.primary,
-        borderRadius: '50%',
-        animation: 'spin 1s linear infinite',
-        margin: '0 auto 12px',
-      }} />
-      <span>Lade...</span>
-    </div>
-  </div>
-);
 
 interface TournamentCreationScreenProps {
   onBack: () => void;
@@ -595,144 +555,142 @@ export const TournamentCreationScreen: React.FC<TournamentCreationScreenProps> =
         />
       )}
 
-      {/* Steps with lazy loading and error boundary */}
+      {/* Schritte direkt eingebunden (@W1-046): ein Lade-Platzhalter ließe „Weiter“ wegspringen und den Klick verpuffen */}
       <ErrorBoundary>
-        <Suspense fallback={<StepLoadingFallback />}>
-          <div
-            className="step-content"
-            data-slide={slideDirection}
-            style={{ willChange: slideDirection ? 'transform, opacity' : 'auto' }}
-          >
-            {step === 1 && <Step3_Metadata formData={formData} onUpdate={updateForm} />}
+        <div
+          className="step-content"
+          data-slide={slideDirection}
+          style={{ willChange: slideDirection ? 'transform, opacity' : 'auto' }}
+        >
+          {step === 1 && <Step3_Metadata formData={formData} onUpdate={updateForm} />}
 
-            {step === 2 && (
-              <Step1_SportAndType
-                formData={formData}
-                onUpdate={updateForm}
-                onTournamentTypeChange={handleTournamentTypeChange}
-              />
-            )}
+          {step === 2 && (
+            <Step1_SportAndType
+              formData={formData}
+              onUpdate={updateForm}
+              onTournamentTypeChange={handleTournamentTypeChange}
+            />
+          )}
 
-            {step === 3 && (
-              <Step2_ModeAndSystem
-                formData={formData}
-                onUpdate={updateForm}
-                onMovePlacementLogic={movePlacementLogic}
-                onTogglePlacementLogic={togglePlacementLogic}
-                onReorderPlacementLogic={reorderPlacementLogic}
-                hasResults={hasResults}
-                onResetTournament={handleResetTournament}
-              />
-            )}
+          {step === 3 && (
+            <Step2_ModeAndSystem
+              formData={formData}
+              onUpdate={updateForm}
+              onMovePlacementLogic={movePlacementLogic}
+              onTogglePlacementLogic={togglePlacementLogic}
+              onReorderPlacementLogic={reorderPlacementLogic}
+              hasResults={hasResults}
+              onResetTournament={handleResetTournament}
+            />
+          )}
 
-            {/* US-GROUPS-AND-FIELDS: Neuer Step 4 */}
-            {step === 4 && (
-              <Step_GroupsAndFields
-                formData={formData}
-                onUpdate={updateForm}
-              />
-            )}
+          {/* US-GROUPS-AND-FIELDS: Neuer Step 4 */}
+          {step === 4 && (
+            <Step_GroupsAndFields
+              formData={formData}
+              onUpdate={updateForm}
+            />
+          )}
 
-            {step === 5 && (
-              <Step4_Teams
-                formData={formData}
-                onUpdate={updateForm}
-                onAddTeam={addTeam}
-                onRemoveTeam={removeTeam}
-                onUpdateTeam={updateTeam}
-              />
-            )}
+          {step === 5 && (
+            <Step4_Teams
+              formData={formData}
+              onUpdate={updateForm}
+              onAddTeam={addTeam}
+              onRemoveTeam={removeTeam}
+              onUpdateTeam={updateTeam}
+            />
+          )}
 
-            {step === 6 && !generatedSchedule && (
-              <>
-                {scheduleError && (
-                  <div
-                    style={{
-                      marginBottom: '24px',
-                      padding: '16px',
-                      background: 'rgba(239, 68, 68, 0.1)',
-                      border: '2px solid rgba(239, 68, 68, 0.3)',
-                      borderRadius: cssVars.borderRadius.md,
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
-                      <div style={{ color: cssVars.colors.error, fontSize: fontSizesMd3.headlineMedium, flexShrink: 0 }}>
-                        ⚠️
-                      </div>
-                      <div style={{ flex: 1 }}>
-                        <h3
-                          style={{
-                            margin: '0 0 8px 0',
-                            fontSize: cssVars.fontSizes.lg,
-                            fontWeight: cssVars.fontWeights.semibold,
-                            color: cssVars.colors.error,
-                          }}
-                        >
-                          Spielplan konnte nicht erstellt werden
-                        </h3>
-                        <p
-                          style={{
-                            margin: '0 0 12px 0',
-                            fontSize: cssVars.fontSizes.md,
-                            color: cssVars.colors.textPrimary,
-                            lineHeight: '1.5',
-                          }}
-                        >
-                          {scheduleError}
-                        </p>
-                        <button
-                          onClick={() => setScheduleError(null)}
-                          style={{
-                            padding: `${cssVars.spacing.xs} ${cssVars.spacing.sm}`,
-                            background: 'rgba(239, 68, 68, 0.2)',
-                            border: '1px solid rgba(239, 68, 68, 0.4)',
-                            borderRadius: cssVars.borderRadius.sm,
-                            color: cssVars.colors.textPrimary,
-                            fontSize: cssVars.fontSizes.sm,
-                            fontWeight: cssVars.fontWeights.medium,
-                            cursor: 'pointer',
-                          }}
-                        >
-                          Zurück zur Bearbeitung
-                        </button>
-                      </div>
+          {step === 6 && !generatedSchedule && (
+            <>
+              {scheduleError && (
+                <div
+                  style={{
+                    marginBottom: '24px',
+                    padding: '16px',
+                    background: 'rgba(239, 68, 68, 0.1)',
+                    border: '2px solid rgba(239, 68, 68, 0.3)',
+                    borderRadius: cssVars.borderRadius.md,
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
+                    <div style={{ color: cssVars.colors.error, fontSize: fontSizesMd3.headlineMedium, flexShrink: 0 }}>
+                      ⚠️
+                    </div>
+                    <div style={{ flex: 1 }}>
+                      <h3
+                        style={{
+                          margin: '0 0 8px 0',
+                          fontSize: cssVars.fontSizes.lg,
+                          fontWeight: cssVars.fontWeights.semibold,
+                          color: cssVars.colors.error,
+                        }}
+                      >
+                        Spielplan konnte nicht erstellt werden
+                      </h3>
+                      <p
+                        style={{
+                          margin: '0 0 12px 0',
+                          fontSize: cssVars.fontSizes.md,
+                          color: cssVars.colors.textPrimary,
+                          lineHeight: '1.5',
+                        }}
+                      >
+                        {scheduleError}
+                      </p>
+                      <button
+                        onClick={() => setScheduleError(null)}
+                        style={{
+                          padding: `${cssVars.spacing.xs} ${cssVars.spacing.sm}`,
+                          background: 'rgba(239, 68, 68, 0.2)',
+                          border: '1px solid rgba(239, 68, 68, 0.4)',
+                          borderRadius: cssVars.borderRadius.sm,
+                          color: cssVars.colors.textPrimary,
+                          fontSize: cssVars.fontSizes.sm,
+                          fontWeight: cssVars.fontWeights.medium,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Zurück zur Bearbeitung
+                      </button>
                     </div>
                   </div>
-                )}
-                <Step5_OverviewDirect formData={formData} onSave={handlePreview} createDraft={createDraftTournament} />
-              </>
-            )}
-            {step === 6 && generatedSchedule && (
-              <>
-                {scheduleError && (
-                  <PublishErrorNotice
-                    title={t('publish.failedTitle')}
-                    message={scheduleError}
-                    closeLabel={tCommon('actions.close')}
-                    onRetry={() => void handlePublish(lastPublishOverrideRef.current)}
-                    onClose={() => setScheduleError(null)}
-                    retrying={isPublishing}
-                  />
-                )}
-                <TournamentPreview
-                  tournament={createDraftTournament()}
-                  schedule={generatedSchedule}
-                  onEdit={handleBackToEdit}
-                  onPublish={() => void handlePublish()}
-                  isPublishing={isPublishing}
-                  onTournamentChange={(updatedTournament) => {
-                    // Update formData with the modified playoff config and referee config
-                    setFormData((prev) => ({
-                      ...prev,
-                      playoffConfig: updatedTournament.playoffConfig,
-                      refereeConfig: updatedTournament.refereeConfig,
-                    }));
-                  }}
+                </div>
+              )}
+              <Step5_OverviewDirect formData={formData} onSave={handlePreview} createDraft={createDraftTournament} />
+            </>
+          )}
+          {step === 6 && generatedSchedule && (
+            <>
+              {scheduleError && (
+                <PublishErrorNotice
+                  title={t('publish.failedTitle')}
+                  message={scheduleError}
+                  closeLabel={tCommon('actions.close')}
+                  onRetry={() => void handlePublish(lastPublishOverrideRef.current)}
+                  onClose={() => setScheduleError(null)}
+                  retrying={isPublishing}
                 />
-              </>
-            )}
-          </div>
-        </Suspense>
+              )}
+              <TournamentPreview
+                tournament={createDraftTournament()}
+                schedule={generatedSchedule}
+                onEdit={handleBackToEdit}
+                onPublish={() => void handlePublish()}
+                isPublishing={isPublishing}
+                onTournamentChange={(updatedTournament) => {
+                  // Update formData with the modified playoff config and referee config
+                  setFormData((prev) => ({
+                    ...prev,
+                    playoffConfig: updatedTournament.playoffConfig,
+                    refereeConfig: updatedTournament.refereeConfig,
+                  }));
+                }}
+              />
+            </>
+          )}
+        </div>
       </ErrorBoundary>
 
       {/* Navigation - ausblenden wenn Step 6 (Preview hat eigene Navigation) */}
