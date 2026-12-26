@@ -241,24 +241,3 @@ export function getFinalsOptions(numberOfGroups: number): FinalsOption[] {
 
   return options;
 }
-
-/**
- * Gibt die empfohlene (default) Finalrunden-Option zurück
- */
-export function getRecommendedFinalsPreset(numberOfGroups: number): FinalsPreset {
-  if (numberOfGroups === 2) {return 'top-4';}
-  if (numberOfGroups === 3) {return 'top-4';}
-  if (numberOfGroups === 4) {return 'top-8';}
-  if (numberOfGroups >= 5 && numberOfGroups < 8) {return 'top-8';}
-  if (numberOfGroups >= 8) {return 'top-16';}
-  return 'none';
-}
-
-/**
- * Prüft ob eine Finalrunden-Variante für die Gruppenanzahl empfohlen ist
- */
-export function isRecommendedOption(preset: FinalsPreset, numberOfGroups: number): boolean {
-  const options = getFinalsOptions(numberOfGroups);
-  const option = options.find(opt => opt.preset === preset);
-  return option?.category === 'recommended';
-}

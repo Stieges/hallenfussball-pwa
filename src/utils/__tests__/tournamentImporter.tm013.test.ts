@@ -54,6 +54,17 @@ describe('@TM-013 Import: eine fehlerhafte Herkunft wird nicht übernommen', () 
     },
   );
 
+  it('@TM-013 Gegenbeispiel: eine Gruppe ohne Weg in die Finalrunde → Import gelingt (Prüfung nur für neu erzeugte Pläne)', () => {
+    const fixtureCase = VALID_CASES[0];
+    const withThirdGroup: FixtureCase = { ...fixtureCase, groups: [...fixtureCase.groups, { id: 'Z', teamCount: 4 }] };
+
+    const result = validateAndParseTournamentImport(importFileOf(withThirdGroup), 'json');
+
+    expect(result.errors).toEqual([]);
+    expect(result.isValid).toBe(true);
+    expect(result.tournament?.matches).toHaveLength(planOf(fixtureCase).length);
+  });
+
   it.each(pairs(VALID_CASES))(
     '@TM-013 Gegenbeispiel: %s → Import gelingt, Herkunft der Plätze bleibt erhalten',
     (_name, fixtureCase) => {
