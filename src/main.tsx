@@ -10,6 +10,8 @@ import '@fontsource-variable/inter';
 // Font: Bebas Neue (Anzeigeschrift, selbst ausgeliefert statt von Google Fonts, @RE-003; Lizenz OFL-1.1)
 import '@fontsource/bebas-neue/400.css';
 
+// @OB-095: meldet seinen popstate-Lauscher an, bevor der Router seinen anmeldet.
+import './hooks/zurueckOhneWechselverlust';
 import App from './App';
 import './styles/tailwind.css';
 import './styles/global.css';

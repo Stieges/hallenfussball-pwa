@@ -5,6 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useState } from 'react';
+import { HashRouter, Link, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useFocusTrap } from '../useFocusTrap';
 
@@ -154,5 +155,192 @@ describe('useFocusTrap: Nachfolger-Dialog bei verspätetem popstate (@OB-093)', 
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+/** Cockpit („/live“) mit Dialog und Spielplan („/schedule“) hinter einem echten HashRouter. */
+function Seiten() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [, setSearchParams] = useSearchParams();
+  const [dialog, setDialog] = useState<'a' | 'b' | 'keiner'>('a');
+  const [neu, setNeu] = useState(false);
+  return (
+    <div>
+      <span data-testid="adresse">{location.pathname + location.search}</span>
+      <Routes>
+        <Route
+          path="/live"
+          element={
+            <div>
+              <button type="button" data-testid="zum-spielplan" onClick={() => void navigate('/schedule')}>Zurück</button>
+              <Link data-testid="link-spielplan" to="/schedule">Spielplan</Link>
+              <button type="button" data-testid="filter" onClick={() => setSearchParams({ f: '2' }, { replace: true })}>Feld 2</button>
+              <button type="button" data-testid="b-oeffnen" onClick={() => setDialog('b')}>B</button>
+              {dialog === 'a' ? <Trap key="a" testId="trap-a" onClose={() => setDialog('keiner')} /> : null}
+              {dialog === 'b' ? <Trap key="b" testId="trap-b" onClose={() => setDialog('keiner')} /> : null}
+            </div>
+          }
+        />
+        <Route
+          path="/schedule"
+          element={
+            <div data-testid="spielplan">
+              <button type="button" data-testid="neu-oeffnen" onClick={() => setNeu(true)}>Neu</button>
+              {neu ? <Trap testId="trap-neu" onClose={() => setNeu(false)} /> : null}
+            </div>
+          }
+        />
+        <Route path="*" element={<div data-testid="start" />} />
+      </Routes>
+    </div>
+  );
+}
+
+describe('useFocusTrap: Seitenwechsel, während das back() des Dialogs unterwegs ist (@OB-095)', () => {
+  const adresse = () => screen.getByTestId('adresse').textContent;
+
+  async function zurueck() {
+    await act(async () => {
+      window.history.back();
+    });
+    await wartenMs(VERZOEGERUNG_MS * 3);
+  }
+
+  /** Verlauf: Start → Cockpit (mit offenem Dialog A). */
+  function renderCockpit() {
+    window.history.replaceState(null, '', '#/start');
+    window.history.pushState(null, '', '#/live');
+    render(
+      <HashRouter>
+        <Seiten />
+      </HashRouter>,
+    );
+    expect(screen.getByTestId('trap-a')).toBeTruthy();
+  }
+
+  async function schliesseA() {
+    fireEvent.click(screen.getByTestId('trap-a-close'));
+    await wartenMs(10); // back() ist unterwegs
+  }
+
+  async function erwarteSpielplanUndRueckweg() {
+    await wartenMs(VERZOEGERUNG_MS * 4);
+    expect(adresse()).toBe('/schedule');
+    expect(window.location.hash).toBe('#/schedule');
+    await zurueck();
+    expect(adresse()).toBe('/live');
+    expect(screen.queryByTestId('trap-a')).toBeNull();
+    expect(screen.queryByTestId('trap-b')).toBeNull();
+    await zurueck(); // kein Geister-Eintrag: schon die zweite Zurück-Taste verlässt das Cockpit
+    expect(adresse()).toBe('/start');
+  }
+
+  beforeEach(() => {
+    const original = window.history.back.bind(window.history);
+    vi.spyOn(window.history, 'back').mockImplementation(() => {
+      setTimeout(() => original(), VERZOEGERUNG_MS);
+    });
+  });
+
+  afterEach(async () => {
+    cleanup();
+    await wartenMs(VERZOEGERUNG_MS * 2);
+    vi.restoreAllMocks();
+    window.history.replaceState(null, '', '#/');
+  });
+
+  it('@OB-095 Wechsel per navigate: der Spielplan bleibt, Zurück führt ins Cockpit ohne Dialog', async () => {
+    renderCockpit();
+    await schliesseA();
+    fireEvent.click(screen.getByTestId('zum-spielplan'));
+    await erwarteSpielplanUndRueckweg();
+  });
+
+  it('@OB-095 Wechsel per Link: der Spielplan bleibt', async () => {
+    renderCockpit();
+    await schliesseA();
+    fireEvent.click(screen.getByTestId('link-spielplan'));
+    await erwarteSpielplanUndRueckweg();
+  });
+
+  it('@OB-095 Wechsel über die Adresszeile (nur Fragment): der Spielplan bleibt', async () => {
+    renderCockpit();
+    await schliesseA();
+    await act(async () => {
+      window.location.hash = '#/schedule';
+    });
+    await wartenMs(VERZOEGERUNG_MS * 4);
+    expect(adresse()).toBe('/schedule');
+  });
+
+  it('@OB-095 zwei ausstehende back(): der Spielplan bleibt', async () => {
+    renderCockpit();
+    await schliesseA();
+    fireEvent.click(screen.getByTestId('b-oeffnen'));
+    fireEvent.click(screen.getByTestId('trap-b-close'));
+    await wartenMs(10);
+    expect(window.history.back).toHaveBeenCalledTimes(2);
+    fireEvent.click(screen.getByTestId('zum-spielplan'));
+    await wartenMs(VERZOEGERUNG_MS * 4);
+    expect(adresse()).toBe('/schedule');
+    await zurueck();
+    expect(adresse()).toBe('/live');
+    expect(screen.queryByTestId('trap-b')).toBeNull();
+  });
+
+  it('@OB-095 Filterwechsel mit replace bleibt erhalten, Zurück führt zur vorigen Seite', async () => {
+    renderCockpit();
+    await schliesseA();
+    fireEvent.click(screen.getByTestId('filter'));
+    await wartenMs(VERZOEGERUNG_MS * 4);
+    expect(adresse()).toBe('/live?f=2');
+    await zurueck();
+    expect(adresse()).toBe('/start');
+  });
+
+  it('@OB-095 @OB-093: ein Dialog auf der neuen Seite bleibt offen und Zurück schließt nur ihn', async () => {
+    renderCockpit();
+    await schliesseA();
+    fireEvent.click(screen.getByTestId('zum-spielplan'));
+    fireEvent.click(screen.getByTestId('neu-oeffnen')); // noch vor dem popstate
+    await wartenMs(VERZOEGERUNG_MS * 4);
+    expect(adresse()).toBe('/schedule');
+    expect(screen.getByTestId('trap-neu')).toBeTruthy();
+    await zurueck();
+    expect(screen.queryByTestId('trap-neu')).toBeNull();
+    expect(adresse()).toBe('/schedule');
+    await zurueck();
+    expect(adresse()).toBe('/live');
+  });
+
+  it('@OB-013 Gegenprobe: ohne Seitenwechsel bleibt das Cockpit, eine Zurück-Taste führt zur vorigen Seite', async () => {
+    renderCockpit();
+    await schliesseA();
+    await wartenMs(VERZOEGERUNG_MS * 4);
+    expect(adresse()).toBe('/live');
+    await zurueck();
+    expect(adresse()).toBe('/start');
+  });
+
+  it('nach dem popstate hängt nichts mehr im Verlauf', async () => {
+    const { pushState, replaceState } = window.history;
+    renderCockpit();
+    await schliesseA();
+    await wartenMs(VERZOEGERUNG_MS * 4);
+    expect(window.history.pushState).toBe(pushState);
+    expect(window.history.replaceState).toBe(replaceState);
+  });
+
+  it('kommt das popstate nie, hängt nach Ablauf nichts mehr im Verlauf und ein späteres Zurück stellt nichts um', async () => {
+    const { pushState, replaceState } = window.history;
+    vi.mocked(window.history.back).mockImplementation(() => undefined);
+    renderCockpit();
+    await schliesseA();
+    fireEvent.click(screen.getByTestId('zum-spielplan'));
+    await wartenMs(1100);
+    expect(window.history.pushState).toBe(pushState);
+    expect(window.history.replaceState).toBe(replaceState);
+    expect(adresse()).toBe('/schedule');
   });
 });

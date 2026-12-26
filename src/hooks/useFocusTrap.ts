@@ -11,6 +11,7 @@
  */
 
 import { useEffect, useRef, type RefObject } from 'react';
+import { zurueckOhneWechselverlust } from './zurueckOhneWechselverlust';
 
 interface UseFocusTrapOptions {
   /** Whether the trap is active */
@@ -230,7 +231,7 @@ export function useFocusTrap<T extends HTMLElement = HTMLDivElement>(
                   detach();
                 }
               }, BACK_IN_FLIGHT_TIMEOUT_MS);
-              window.history.back();
+              zurueckOhneWechselverlust(BACK_IN_FLIGHT_TIMEOUT_MS);
               return;
             }
             // App-Navigation inzwischen: kein back(), nur Aufräumung.
