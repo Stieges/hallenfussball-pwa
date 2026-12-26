@@ -125,10 +125,12 @@ export function layoutDigest(pages: LayoutPage[]): string {
  * Zeitfenster später, der PDF-Code ist unverändert. Text-für-Text verglichen (Planer mit und ohne Pause): nur „Ende ca.“ und die
  * Anstöße von Platz 3 und Finale (je +10 min); ohne Pause im Planer gelten die alten Summen. Stände davor: d7e3a187f6b1,
  * 8b7988f2b737, EN 50c528b3d763.
+ * Dazu 26.12. die Pausenzeile im Finalblock (@W4-010): Text-für-Text genau eine neue Zeile „Pause … · Mindestpause“ / „Break … ·
+ * minimum rest“ je Muster.
  */
 const VORHER: Record<string, string> = {
-  '12 Spiele, hoch': '9b58ddf6c563',
-  '20 Spiele, hoch': '7b2e8af918a8',
+  '12 Spiele, hoch': '223a66a29b72',
+  '20 Spiele, hoch': 'f9fbde09f962',
 };
 
 describe('@DR-001 Naht: Spielplan-Muster vorher = nachher', () => {
@@ -143,7 +145,7 @@ describe('@DR-022 Naht EN: Spielplan englisch (Änderungsmelder, Kopfwörter ung
   it('12 Spiele, hoch, englisch: Prüfsumme des Layouts', async () => {
     const { pages } = await layoutOf({ locale: 'en', translate: translatorFor('en'), now: STAND }, hallencupSchedule());
 
-    expect(layoutDigest(pages)).toBe('c4715e1fb1ea');
+    expect(layoutDigest(pages)).toBe('729757ba3580');
   });
 });
 

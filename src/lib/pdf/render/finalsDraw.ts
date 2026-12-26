@@ -4,7 +4,7 @@
  * ein Textblock (`P`). Die Finalrunde ist eine `Table`; der Rundenname steht als Kopfzelle (scope Zeile) in einer eigenen `TR`.
  */
 import type { PdfSurface } from '../surface/types';
-import type { FinalsBlock, TextBlock } from '../model/types';
+import type { FinalsBlock, TextBlock, TextRun } from '../model/types';
 import type { PdfA11yTexts } from '../a11yTexts';
 import type { PdfAccent } from '../pdfOptions';
 import { drawHead, drawRow } from './matchRowsDraw';
@@ -18,14 +18,21 @@ export function drawText(surface: PdfSurface, block: TextBlock): void {
 export function drawFinals(surface: PdfSurface, block: FinalsBlock, accent: PdfAccent, a11y: PdfA11yTexts): void {
   surface.tagged('Table', {}, () => {
     drawHead(surface, block.head, accent, a11y);
+    const drawPause = (runs: TextRun[] | undefined): void => {
+      if (runs) {
+        surface.tagged('TR', {}, () => drawCell(surface, 'TD', runs, { colSpan: block.head.columns.length }));
+      }
+    };
     for (const round of block.rounds) {
+      drawPause(round.pauseBefore);
       if (round.rule) {
         drawRule(surface, round.rule, accent);
       }
       surface.tagged('TR', {}, () => drawCell(surface, 'TH', round.title, { scope: 'Row', colSpan: block.head.columns.length }));
-      for (const row of round.rows) {
+      round.rows.forEach((row, index) => {
+        drawPause(round.rowPauses?.[index]);
         drawRow(surface, row, accent, block.head.columns);
-      }
+      });
     }
   });
 }

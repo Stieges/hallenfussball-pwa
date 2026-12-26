@@ -5,7 +5,9 @@
  * US-SCHEDULE-EDITOR: Now supports Drag & Drop for match swapping in edit mode
  */
 
-import { CSSProperties, useMemo } from 'react';
+import { CSSProperties, Fragment, useMemo } from 'react';
+import type { RestPause } from '../../core/generators/knockoutRestGaps';
+import { RestPauseCard } from './RestPauseRow';
 import { useTranslation } from 'react-i18next';
 import { FinalDragPreview } from './FinalDragPreview';
 import { DndContext, DragOverlay, closestCenter } from '@dnd-kit/core';
@@ -38,6 +40,7 @@ interface PendingChanges {
 
 interface FinalStageScheduleProps {
   matches: ScheduledMatch[];
+  restPauses?: readonly RestPause[]; // @W4-010: eingeschobene Mindestpausen
   refereeConfig?: RefereeConfig;
   numberOfFields?: number;
   onRefereeChange?: (matchId: string, refereeNumber: number | null) => void;
@@ -75,6 +78,7 @@ interface FinalStageScheduleProps {
 
 export const FinalStageSchedule: React.FC<FinalStageScheduleProps> = ({
   matches,
+  restPauses,
   refereeConfig,
   numberOfFields = 1,
   onRefereeChange,
@@ -137,7 +141,7 @@ export const FinalStageSchedule: React.FC<FinalStageScheduleProps> = ({
       editingSchedule={editingSchedule} editable={editable} canEndRunning={canEndRunning} canSwap={onMatchSwap !== undefined}
       pendingChanges={pendingChanges} refereeChoiceList={refereeChoiceList} fieldOptions={fieldOptions} openMenu={openMenu}
       inlineForfeit={inlineForfeit} onScoreChange={onScoreChange} onRefereeChange={onRefereeChange} onFieldChange={onFieldChange}
-      changeAuthorOf={changeAuthorOf}
+      changeAuthorOf={changeAuthorOf} restPauses={restPauses}
     />
   );
 
@@ -216,7 +220,7 @@ export const FinalStageSchedule: React.FC<FinalStageScheduleProps> = ({
 
       {/* Mobile Card View: Tore je Zeile (@OB-064), Eingabe je Feld (C-FINALRUNDE-MOBIL-EINGABE) */}
       <div className="mobile-view">
-        {sortedMatches.map((match) => {
+        {sortedMatches.map((match, index) => {
           const status = statusOf(match);
           const isFinished = status === 'finished';
           const matchView = matchViewOf(sides, match.id);
@@ -226,41 +230,43 @@ export const FinalStageSchedule: React.FC<FinalStageScheduleProps> = ({
           const hasPendingField = pendingChanges?.fieldAssignments[match.id] !== undefined;
 
           return (
-            <FinalStageMobileCard
-              key={match.id}
-              match={match}
-              label={finalMatchLabel(match, sides, t)}
-              homeName={home.name}
-              awayName={away.name}
-              homePending={home.pending}
-              awayPending={away.pending}
-              result={resultFigures(matchView?.score, status)}
-              isRunning={status === 'running'}
-              badge={matchView?.badge}
-              clock={clockOf?.(match.id) ?? null}
-              viewStatus={matchView?.status}
-              isFinished={isFinished}
-              canEditScore={editable && onScoreChange !== undefined && !isFinished && !hasOpenSide(match, sides) && (status !== 'running' || canEndRunning)}
-              onScoreChange={onScoreChange}
-              onOpenActions={openMenu}
-              changeAuthorOf={changeAuthorOf}
-              showReferees={!!showReferees}
-              showFields={showFields}
-              editingSchedule={editingSchedule}
-              displayedRef={hasPendingRef ? pendingChanges.refereeAssignments[match.id] : match.referee}
-              displayedField={hasPendingField ? pendingChanges.fieldAssignments[match.id] : match.field}
-              hasPendingRef={hasPendingRef}
-              hasPendingField={hasPendingField}
-              refereeOptions={refereeChoiceList}
-              fieldOptions={fieldOptions}
-              onRefereeChange={onRefereeChange}
-              onFieldChange={onFieldChange}
-              kasten={sides.view?.rules.results === true && matchView !== undefined && ((status === 'running' && sides.view.rules.liveScore) || isFinished) ? matchView.boxes : undefined}
-              extraAction={<>
-                <MatchForfeitAction matchId={match.id} viewStatus={matchView?.status} forfeit={hasOpenSide(match, sides) ? undefined : inlineForfeit} />
-                {editingSchedule && <SwapWithButton matchId={match.id} locked={status === 'running' || isFinished} />}
-              </>}
-            />
+            <Fragment key={match.id}>
+              <RestPauseCard matches={sortedMatches} index={index} pauses={restPauses} />
+              <FinalStageMobileCard
+                match={match}
+                label={finalMatchLabel(match, sides, t)}
+                homeName={home.name}
+                awayName={away.name}
+                homePending={home.pending}
+                awayPending={away.pending}
+                result={resultFigures(matchView?.score, status)}
+                isRunning={status === 'running'}
+                badge={matchView?.badge}
+                clock={clockOf?.(match.id) ?? null}
+                viewStatus={matchView?.status}
+                isFinished={isFinished}
+                canEditScore={editable && onScoreChange !== undefined && !isFinished && !hasOpenSide(match, sides) && (status !== 'running' || canEndRunning)}
+                onScoreChange={onScoreChange}
+                onOpenActions={openMenu}
+                changeAuthorOf={changeAuthorOf}
+                showReferees={!!showReferees}
+                showFields={showFields}
+                editingSchedule={editingSchedule}
+                displayedRef={hasPendingRef ? pendingChanges.refereeAssignments[match.id] : match.referee}
+                displayedField={hasPendingField ? pendingChanges.fieldAssignments[match.id] : match.field}
+                hasPendingRef={hasPendingRef}
+                hasPendingField={hasPendingField}
+                refereeOptions={refereeChoiceList}
+                fieldOptions={fieldOptions}
+                onRefereeChange={onRefereeChange}
+                onFieldChange={onFieldChange}
+                kasten={sides.view?.rules.results === true && matchView !== undefined && ((status === 'running' && sides.view.rules.liveScore) || isFinished) ? matchView.boxes : undefined}
+                extraAction={<>
+                  <MatchForfeitAction matchId={match.id} viewStatus={matchView?.status} forfeit={hasOpenSide(match, sides) ? undefined : inlineForfeit} />
+                  {editingSchedule && <SwapWithButton matchId={match.id} locked={status === 'running' || isFinished} />}
+                </>}
+              />
+            </Fragment>
           );
         })}
       </div>

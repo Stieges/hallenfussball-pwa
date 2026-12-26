@@ -307,7 +307,7 @@ export const ScheduleDisplay: React.FC<ScheduleDisplayProps> = ({
       {filteredFinalPhaseMatches.length > 0 && (
         <FinalStageSchedule
           liveMatches={liveMatches}
-          matches={filteredFinalPhaseMatches}
+          matches={filteredFinalPhaseMatches} restPauses={schedule.restPauses}
           refereeConfig={schedule.refereeConfig}
           numberOfFields={schedule.numberOfFields}
           editable={editable}

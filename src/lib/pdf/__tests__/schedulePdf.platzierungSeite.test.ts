@@ -57,7 +57,8 @@ describe('@DR-009 Platzierung unter der Tabelle', () => {
   });
 
   it('@DR-002 mit Finalrunde: Finalrunde und Platzierung folgen auf der Seite der Tabellen, wenn sie dort ganz Platz haben (ein Feld)', async () => {
-    const tournament = hallencupTournament({ numberOfFields: 1 });
+    // minRestSlots 0: mit der Pausenzeile (@W4-010) passen Finalrunde und Platzierung hier nicht mehr auf die Seite der Tabellen; der Fall prüft das Passen.
+    const tournament = hallencupTournament({ numberOfFields: 1, minRestSlots: 0 });
     const { pages } = await kopfPdf({}, tournament, generateFullSchedule(tournament, 'de'));
     const finale = pageOf(pages, 'Halbfinale');
 

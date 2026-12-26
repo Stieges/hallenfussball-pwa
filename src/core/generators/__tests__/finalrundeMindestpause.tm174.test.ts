@@ -159,6 +159,7 @@ describe('@TM-181 @TM-228 gespeicherte Finalspiele: Zeiten bleiben, gleich welch
       const schedule = generateFullSchedule({ ...before, minRestSlots });
 
       expect(finalTimes(schedule)).toEqual(before.matches.filter((m) => m.isFinal).map((m) => m.scheduledTime?.getTime()));
+      expect(schedule.restPauses).toEqual([]);
     }
   });
 });

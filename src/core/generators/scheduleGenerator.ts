@@ -34,7 +34,9 @@ import {
   formatTime,
   scheduleMatches,
   createInitialStandings,
+  calculateTotalMatchDuration,
 } from './scheduleHelpers'
+import { knockoutRestGaps, type RestPause } from './knockoutRestGaps'
 
 // ============================================================================
 // MAIN FUNCTION
@@ -272,7 +274,19 @@ export function generateFullSchedule(
     refereeConfig: tournament.refereeConfig,
     scheduleNotices,
     roundsPlan,
+    restPauses: finalsRestPauses(tournament, allMatches),
   }
+}
+
+/** @W4-010: die Pausen der Finalrunde; das Zeitfenster ist die Gesamtdauer eines Finalspiels plus Wechsel. */
+function finalsRestPauses(tournament: Tournament, allMatches: ScheduledMatch[]): RestPause[] {
+  const playing = calculateTotalMatchDuration(
+    tournament.finalRoundGameDuration ?? tournament.groupPhaseGameDuration,
+    tournament.gamePeriods ?? 1,
+    tournament.halftimeBreak ?? 0
+  )
+  const changeover = tournament.finalRoundBreakDuration ?? tournament.groupPhaseBreakDuration ?? 0
+  return knockoutRestGaps(allMatches.filter((m) => m.phase !== 'groupStage'), playing + changeover, tournament.minRestSlots ?? 1)
 }
 
 // ============================================================================

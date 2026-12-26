@@ -162,7 +162,15 @@ export interface MatchRowsBlock extends BlockBase {
  * Eine Runde der Finalrunde: Rundenname als eigene Zeile, darüber der Rundentrenner in Akzent (nicht vor der ersten Runde,
  * dort steht die Linie des Spaltenkopfs), darunter ihre Spiele.
  */
-export interface FinalsRoundModel { title: TextRun[]; rule?: RuleLine; rows: MatchRowModel[] }
+export interface FinalsRoundModel {
+  title: TextRun[];
+  rule?: RuleLine;
+  rows: MatchRowModel[];
+  /** Eingeschobene Mindestpause (@W4-010) vor der Überschrift … */
+  pauseBefore?: TextRun[];
+  /** … oder vor einer Zeile der Runde (Schlüssel = Index in `rows`). */
+  rowPauses?: Record<number, TextRun[]>;
+}
 
 /** Finalrunde (@DR-019, @DR-037); die K.-o.-Regel steht als `TextBlock` davor (@DR-006, @DR-015). */
 export interface FinalsBlock extends BlockBase {

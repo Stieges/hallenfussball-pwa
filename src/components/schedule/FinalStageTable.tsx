@@ -3,7 +3,9 @@
  * Zeile je Spiel mit Ziehen/Tauschen (@ZP-100), Aktionsauswahl (@SL-193) und Eingabe im Ergebnisfeld.
  * Ist eine Seite der Paarung noch offen, gibt es weder Tor-Felder noch „Nicht angetreten“ (@TM-154).
  */
-import { CSSProperties } from 'react';
+import { CSSProperties, Fragment } from 'react';
+import type { RestPause } from '../../core/generators/knockoutRestGaps';
+import { RestPauseTableRow } from './RestPauseRow';
 import { useTranslation } from 'react-i18next';
 import { cssVars } from '../../design-tokens';
 import type { ScheduledMatch } from '../../core/generators';
@@ -42,11 +44,13 @@ export interface FinalStageTableProps {
   onRefereeChange?: (matchId: string, refereeNumber: number | null) => void;
   onFieldChange?: (matchId: string, fieldNumber: number) => void;
   changeAuthorOf?: (matchId: string) => Promise<string | null>;
+  /** Eingeschobene Mindestpausen (@W4-010) */
+  restPauses?: readonly RestPause[];
 }
 
 export const FinalStageTable: React.FC<FinalStageTableProps> = ({
   sortedMatches, sides, statusOf, showReferees, showFields, editingSchedule, editable, canEndRunning, canSwap, pendingChanges,
-  refereeChoiceList, fieldOptions, openMenu, inlineForfeit, onScoreChange, onRefereeChange, onFieldChange, changeAuthorOf,
+  refereeChoiceList, fieldOptions, openMenu, inlineForfeit, onScoreChange, onRefereeChange, onFieldChange, changeAuthorOf, restPauses,
 }) => {
   const { t } = useTranslation('tournament');
   const tableStyle: CSSProperties = {
@@ -105,7 +109,7 @@ export const FinalStageTable: React.FC<FinalStageTableProps> = ({
         </tr>
       </thead>
       <tbody>
-        {sortedMatches.map((match) => {
+        {sortedMatches.map((match, index) => {
           const status = statusOf(match);
           const isRunning = status === 'running';
           const rowView = matchViewOf(sides, match.id);
@@ -113,112 +117,115 @@ export const FinalStageTable: React.FC<FinalStageTableProps> = ({
           const openSide = hasOpenSide(match, sides); // @TM-154: ohne beide Teams keine Eingabe
 
           return (
-            <FinalSortableRow
-              key={match.id}
-              matchId={match.id}
-              isRunning={isRunning}
-              isFinished={status === 'finished'}
-              editingSchedule={editingSchedule}
-              canSwap={canSwap}
-              onActivate={openMenu}
-            >
-              {({ attributes, listeners, canDrag, isDragging }) => (
-                <>
-                  {editingSchedule && (
-                    <td
-                      style={{
-                        ...tdStyle,
-                        textAlign: 'center',
-                        width: '30px',
-                        cursor: canDrag ? (isDragging ? 'grabbing' : 'grab') : 'default',
-                        color: canDrag ? cssVars.colors.accent : cssVars.colors.textMuted,
-                        touchAction: 'none',
-                      }}
-                      {...(canDrag ? { ...attributes, ...listeners } : {})}
-                    >
-                      {canDrag ? '⋮⋮' : '🔒'}
+            <Fragment key={match.id}>
+              <RestPauseTableRow matches={sortedMatches} index={index} pauses={restPauses}
+                columns={6 + Number(editingSchedule) + Number(showReferees) + Number(showFields)} />
+              <FinalSortableRow
+                matchId={match.id}
+                isRunning={isRunning}
+                isFinished={status === 'finished'}
+                editingSchedule={editingSchedule}
+                canSwap={canSwap}
+                onActivate={openMenu}
+              >
+                {({ attributes, listeners, canDrag, isDragging }) => (
+                  <>
+                    {editingSchedule && (
+                      <td
+                        style={{
+                          ...tdStyle,
+                          textAlign: 'center',
+                          width: '30px',
+                          cursor: canDrag ? (isDragging ? 'grabbing' : 'grab') : 'default',
+                          color: canDrag ? cssVars.colors.accent : cssVars.colors.textMuted,
+                          touchAction: 'none',
+                        }}
+                        {...(canDrag ? { ...attributes, ...listeners } : {})}
+                      >
+                        {canDrag ? '⋮⋮' : '🔒'}
+                      </td>
+                    )}
+                    <td style={{ ...tdStyle, fontWeight: cssVars.fontWeights.semibold }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: cssVars.spacing.sm }}>
+                        {openMenu ? <MatchActionTrigger matchId={match.id} matchNumber={match.matchNumber} onOpen={openMenu}>{match.matchNumber}</MatchActionTrigger> : <span>{match.matchNumber}</span>}
+                        {rowView?.badge.kind === 'badge' && <MatchStatusBadge model={rowView.badge} size="row" testId={isRunning ? `final-row-live-${match.id}` : undefined} />}
+                        {editingSchedule && <SwapWithButton matchId={match.id} locked={status === 'running' || status === 'finished'} />}
+                      </div>
                     </td>
-                  )}
-                  <td style={{ ...tdStyle, fontWeight: cssVars.fontWeights.semibold }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: cssVars.spacing.sm }}>
-                      {openMenu ? <MatchActionTrigger matchId={match.id} matchNumber={match.matchNumber} onOpen={openMenu}>{match.matchNumber}</MatchActionTrigger> : <span>{match.matchNumber}</span>}
-                      {rowView?.badge.kind === 'badge' && <MatchStatusBadge model={rowView.badge} size="row" testId={isRunning ? `final-row-live-${match.id}` : undefined} />}
-                      {editingSchedule && <SwapWithButton matchId={match.id} locked={status === 'running' || status === 'finished'} />}
-                    </div>
-                  </td>
-                  {showReferees && (() => {
-                    const hasPendingRef = pendingChanges?.refereeAssignments[match.id] !== undefined;
-                    const displayedRef = hasPendingRef ? pendingChanges.refereeAssignments[match.id] : match.referee;
-                    const isPendingChange = hasPendingRef;
-                    return (
-                      <td style={{ ...tdStyle, textAlign: 'center', padding: editingSchedule ? cssVars.spacing.xs : cssVars.spacing.sm, backgroundColor: isPendingChange ? cssVars.colors.editorDragActiveBg : undefined }}>
-                        {editingSchedule && onRefereeChange ? (
-                          <select disabled={(status === 'running' || status === 'finished')} value={displayedRef ?? ''} onChange={(e) => onRefereeChange(match.id, e.target.value ? parseInt(e.target.value) : null)} style={{ width: '100%', padding: cssVars.spacing.xs, border: `1px solid ${isPendingChange ? cssVars.colors.primary : cssVars.colors.borderControl}`, borderRadius: cssVars.borderRadius.sm, fontSize: cssVars.fontSizes.sm, fontWeight: cssVars.fontWeights.semibold, textAlign: 'center', cursor: 'pointer', backgroundColor: cssVars.colors.background, color: cssVars.colors.textPrimary }}>
-                            <option value="">-</option>
-                            {refereeChoiceList.map(opt => (<option key={opt.value} value={opt.value}>{opt.label}</option>))}
-                          </select>
-                        ) : (<span style={{ fontWeight: cssVars.fontWeights.semibold }}>{displayedRef ?? '-'}</span>)}
-                      </td>
-                    );
-                  })()}
-                  <td style={{
-                    ...tdStyle,
-                    color: isDragging ? cssVars.colors.textMuted : undefined,
-                    fontStyle: isDragging ? 'italic' : undefined,
-                  }}>
-                    {isDragging ? '↕️' : match.time}
-                    {!isDragging && <OriginalTimeNote matchId={match.id} />}
-                    {!isDragging && !editingSchedule && <MatchMenuSlot matchId={match.id} />}
-                  </td>
-                  <td style={{ ...tdStyle, ...matchLabelCellStyle }}>{finalMatchLabel(match, sides, t)}<MatchNeuBesetztSlot matchId={match.id} /></td>
-                  <td style={{
-                    ...teamCellStyle,
-                    ...winnerCellStyle(result, 'a'),
-                    ...(sideDisplay(match, 'A', sides).pending ? { color: cssVars.colors.textPlaceholder, fontStyle: 'italic' } : {})
-                  }} data-teamname>
-                    <SlashBreaks text={sideName(match, 'A', sides)} />
-                  </td>
-                  <td style={resultCellStyle}>
-                    <MatchScoreCell
-                      matchId={match.id}
-                      scoreA={match.scoreA}
-                      scoreB={match.scoreB}
-                      editable={editable && onScoreChange !== undefined && !openSide && (!isRunning || canEndRunning)}
-                      isFinished={status === 'finished'}
-                      isRunning={isRunning}
-                      result={result}
-                      viewStatus={matchViewOf(sides, match.id)?.status}
-                      nameA={sideName(match, 'A', sides)}
-                      nameB={sideName(match, 'B', sides)}
-                      onScoreChange={(scoreA, scoreB) => onScoreChange?.(match.id, scoreA, scoreB)}
-                      changeAuthorOf={changeAuthorOf}
-                    />
-                    <MatchForfeitAction matchId={match.id} viewStatus={rowView?.status} forfeit={openSide ? undefined : inlineForfeit} />
-                  </td>
-                  <td style={{
-                    ...teamCellStyle,
-                    ...winnerCellStyle(result, 'b'),
-                    ...(sideDisplay(match, 'B', sides).pending ? { color: cssVars.colors.textPlaceholder, fontStyle: 'italic' } : {})
-                  }} data-teamname>
-                    <SlashBreaks text={sideName(match, 'B', sides)} />
-                  </td>
-                  {showFields && (() => {
-                    const hasPendingField = pendingChanges?.fieldAssignments[match.id] !== undefined;
-                    const displayedField = hasPendingField ? pendingChanges.fieldAssignments[match.id] : match.field;
-                    const isPendingChange = hasPendingField;
-                    return (
-                      <td style={{ ...tdStyle, textAlign: 'center', padding: editingSchedule ? cssVars.spacing.xs : cssVars.spacing.sm, backgroundColor: isPendingChange ? cssVars.colors.editorDragActiveBg : undefined }}>
-                        {editingSchedule && onFieldChange ? (
-                          <select disabled={(status === 'running' || status === 'finished')} value={displayedField || 1} onChange={(e) => { const fieldNum = parseInt(e.target.value); onFieldChange(match.id, fieldNum); }} style={{ width: '100%', padding: cssVars.spacing.xs, border: `1px solid ${isPendingChange ? cssVars.colors.primary : cssVars.colors.borderControl}`, borderRadius: cssVars.borderRadius.sm, fontSize: cssVars.fontSizes.sm, fontWeight: cssVars.fontWeights.semibold, textAlign: 'center', cursor: 'pointer', backgroundColor: cssVars.colors.background, color: cssVars.colors.textPrimary }}>
-                            {fieldOptions.map(opt => (<option key={opt.value} value={opt.value}>{opt.label}</option>))}
-                          </select>
-                        ) : (<span style={{ fontWeight: cssVars.fontWeights.semibold }}>{displayedField || '-'}</span>)}
-                      </td>
-                    );
-                  })()}
-                </>
-              )}
-            </FinalSortableRow>
+                    {showReferees && (() => {
+                      const hasPendingRef = pendingChanges?.refereeAssignments[match.id] !== undefined;
+                      const displayedRef = hasPendingRef ? pendingChanges.refereeAssignments[match.id] : match.referee;
+                      const isPendingChange = hasPendingRef;
+                      return (
+                        <td style={{ ...tdStyle, textAlign: 'center', padding: editingSchedule ? cssVars.spacing.xs : cssVars.spacing.sm, backgroundColor: isPendingChange ? cssVars.colors.editorDragActiveBg : undefined }}>
+                          {editingSchedule && onRefereeChange ? (
+                            <select disabled={(status === 'running' || status === 'finished')} value={displayedRef ?? ''} onChange={(e) => onRefereeChange(match.id, e.target.value ? parseInt(e.target.value) : null)} style={{ width: '100%', padding: cssVars.spacing.xs, border: `1px solid ${isPendingChange ? cssVars.colors.primary : cssVars.colors.borderControl}`, borderRadius: cssVars.borderRadius.sm, fontSize: cssVars.fontSizes.sm, fontWeight: cssVars.fontWeights.semibold, textAlign: 'center', cursor: 'pointer', backgroundColor: cssVars.colors.background, color: cssVars.colors.textPrimary }}>
+                              <option value="">-</option>
+                              {refereeChoiceList.map(opt => (<option key={opt.value} value={opt.value}>{opt.label}</option>))}
+                            </select>
+                          ) : (<span style={{ fontWeight: cssVars.fontWeights.semibold }}>{displayedRef ?? '-'}</span>)}
+                        </td>
+                      );
+                    })()}
+                    <td style={{
+                      ...tdStyle,
+                      color: isDragging ? cssVars.colors.textMuted : undefined,
+                      fontStyle: isDragging ? 'italic' : undefined,
+                    }}>
+                      {isDragging ? '↕️' : match.time}
+                      {!isDragging && <OriginalTimeNote matchId={match.id} />}
+                      {!isDragging && !editingSchedule && <MatchMenuSlot matchId={match.id} />}
+                    </td>
+                    <td style={{ ...tdStyle, ...matchLabelCellStyle }}>{finalMatchLabel(match, sides, t)}<MatchNeuBesetztSlot matchId={match.id} /></td>
+                    <td style={{
+                      ...teamCellStyle,
+                      ...winnerCellStyle(result, 'a'),
+                      ...(sideDisplay(match, 'A', sides).pending ? { color: cssVars.colors.textPlaceholder, fontStyle: 'italic' } : {})
+                    }} data-teamname>
+                      <SlashBreaks text={sideName(match, 'A', sides)} />
+                    </td>
+                    <td style={resultCellStyle}>
+                      <MatchScoreCell
+                        matchId={match.id}
+                        scoreA={match.scoreA}
+                        scoreB={match.scoreB}
+                        editable={editable && onScoreChange !== undefined && !openSide && (!isRunning || canEndRunning)}
+                        isFinished={status === 'finished'}
+                        isRunning={isRunning}
+                        result={result}
+                        viewStatus={matchViewOf(sides, match.id)?.status}
+                        nameA={sideName(match, 'A', sides)}
+                        nameB={sideName(match, 'B', sides)}
+                        onScoreChange={(scoreA, scoreB) => onScoreChange?.(match.id, scoreA, scoreB)}
+                        changeAuthorOf={changeAuthorOf}
+                      />
+                      <MatchForfeitAction matchId={match.id} viewStatus={rowView?.status} forfeit={openSide ? undefined : inlineForfeit} />
+                    </td>
+                    <td style={{
+                      ...teamCellStyle,
+                      ...winnerCellStyle(result, 'b'),
+                      ...(sideDisplay(match, 'B', sides).pending ? { color: cssVars.colors.textPlaceholder, fontStyle: 'italic' } : {})
+                    }} data-teamname>
+                      <SlashBreaks text={sideName(match, 'B', sides)} />
+                    </td>
+                    {showFields && (() => {
+                      const hasPendingField = pendingChanges?.fieldAssignments[match.id] !== undefined;
+                      const displayedField = hasPendingField ? pendingChanges.fieldAssignments[match.id] : match.field;
+                      const isPendingChange = hasPendingField;
+                      return (
+                        <td style={{ ...tdStyle, textAlign: 'center', padding: editingSchedule ? cssVars.spacing.xs : cssVars.spacing.sm, backgroundColor: isPendingChange ? cssVars.colors.editorDragActiveBg : undefined }}>
+                          {editingSchedule && onFieldChange ? (
+                            <select disabled={(status === 'running' || status === 'finished')} value={displayedField || 1} onChange={(e) => { const fieldNum = parseInt(e.target.value); onFieldChange(match.id, fieldNum); }} style={{ width: '100%', padding: cssVars.spacing.xs, border: `1px solid ${isPendingChange ? cssVars.colors.primary : cssVars.colors.borderControl}`, borderRadius: cssVars.borderRadius.sm, fontSize: cssVars.fontSizes.sm, fontWeight: cssVars.fontWeights.semibold, textAlign: 'center', cursor: 'pointer', backgroundColor: cssVars.colors.background, color: cssVars.colors.textPrimary }}>
+                              {fieldOptions.map(opt => (<option key={opt.value} value={opt.value}>{opt.label}</option>))}
+                            </select>
+                          ) : (<span style={{ fontWeight: cssVars.fontWeights.semibold }}>{displayedField || '-'}</span>)}
+                        </td>
+                      );
+                    })()}
+                  </>
+                )}
+              </FinalSortableRow>
+            </Fragment>
           );
         })}
       </tbody>

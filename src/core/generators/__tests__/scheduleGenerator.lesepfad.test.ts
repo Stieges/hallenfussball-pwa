@@ -290,6 +290,7 @@ describe('@TM-181 Lesepfad: die Mindestpause ändert beim Öffnen nichts', () =>
   ])('@TM-181 %s', (_name, input, numberOfFields, expected) => {
     for (const minRestSlots of [0, 1, 3]) {
       expect(inSlots({ ...stored(input), numberOfFields, minRestSlots })).toBe(expected);
+      expect(generateFullSchedule({ ...stored(input), numberOfFields, minRestSlots }).restPauses).toEqual([]);
     }
   });
 });
