@@ -4,6 +4,7 @@
  * beendet sie zu ihrem Beginn, und sie wird nie gespielt, solange ein echter Ton klingt (Ergebnis `'belegt'`).
  * Alle Zeiten Audiozeit (s).
  */
+import { erzeugeBlende } from './hallTonBlende';
 import type { TonArt } from './tonEinstellungen';
 import type { AudioKontext, AudioPuffer, GainKnoten, KompressorKnoten, QuellKnoten } from './webAudioTypen';
 
@@ -11,8 +12,8 @@ import type { AudioKontext, AudioPuffer, GainKnoten, KompressorKnoten, QuellKnot
 export type AnhoerenErgebnis = boolean | 'belegt';
 
 export interface HupenVorschau {
-  /** Sofort spielen (höchstens `maxSek` lang); eine laufende Vorschau wird ersetzt. */
-  spielen(art: TonArt, ton: AudioPuffer, prozent: number, maxSek: number): void;
+  /** Sofort spielen (höchstens `maxSek` lang, `ausblenden` bei gekürztem Ton); eine laufende Vorschau wird ersetzt. */
+  spielen(art: TonArt, ton: AudioPuffer, prozent: number, maxSek: number, ausblenden: boolean): void;
   /** Ein echter Ton beginnt bei `wann`: die Vorschau endet spätestens dann (liegt `wann` in der Vergangenheit: sofort). */
   beendenUm(wann: number): void;
   beenden(): void;
@@ -35,22 +36,25 @@ export function erzeugeHupenVorschau(d: { kontext: () => AudioKontext; begrenzer
   };
 
   return {
-    spielen(art, ton, prozent, maxSek) {
+    spielen(art, ton, prozent, maxSek, ausblenden) {
       this.beenden();
       const k = d.kontext();
       const quelle = k.createBufferSource();
+      const endeAt = k.currentTime + Math.min(ton.duration, maxSek);
+      const blende = ausblenden ? erzeugeBlende(k, d.begrenzer(), endeAt) : null;
       const gain = k.createGain();
       quelle.buffer = ton;
       gain.gain.value = prozent / 100;
       quelle.connect(gain);
-      gain.connect(d.begrenzer());
-      const eintrag: Laufend = { art, quelle, gain, endeAt: k.currentTime + Math.min(ton.duration, maxSek) };
+      gain.connect(blende ?? d.begrenzer());
+      const eintrag: Laufend = { art, quelle, gain, endeAt };
       quelle.onended = () => {
         if (laufend === eintrag) {
           laufend = null;
         }
         quelle.disconnect();
         gain.disconnect();
+        blende?.disconnect();
       };
       laufend = eintrag;
       quelle.start(k.currentTime);

@@ -2,7 +2,7 @@
  * Feldstand des Hallen-Lautsprechers (H3b-2a/2b, Plan „H3b – Einbau“, Einbau-Vertrag des Planers): was das Gerät je Feld
  * sicher weiß, als `FeldStand` für `planeHallToene`. Ohne React, alle Abhängigkeiten injiziert.
  *
- * - Spielplan alle 10 s und sofort, wenn das aktuelle Spiel eines Felds endet; das aktuelle Spiel je Feld wie das Cockpit.
+ * - Spielplan alle 10 s (in den letzten 15 s vor einem Ende bei laufender Uhr alle 2 s) und sofort, wenn das aktuelle Spiel eines Felds endet; das aktuelle Spiel je Feld wie das Cockpit.
  *   Ein Spiel, das vom Feld geht, bleibt 10 s gehalten, damit sein Ende (z. B. von Hand, @HT-007) noch ankommt.
  * - Eine Sammelabfrage der Ereignisse je Takt für alle aktuellen Spiele (Wasserstand je Spiel), Stand mit `reduceMatch` nur
  *   im Speicher. Eine unlesbare Zeile betrifft nur ihr Spiel: seine Antwort altert, die übrigen bleiben frisch.
@@ -23,7 +23,7 @@
  */
 import { reduceMatch, type MatchContext, type MatchState } from '../../../core/match';
 import type { EngineEventWithSeq } from '../../../core/match/client';
-import type { FeldStand } from '../../../core/hallenton';
+import { ENGE_ABFRAGE_AB_MS, restBisGrenzeMs, type FeldStand } from '../../../core/hallenton';
 import type { FeldKennung } from './aktuellesSpielJeFeld';
 import { ladeEreignisse, ladeSpielplan, pruefeEchtesKonto, type AbfrageErgebnis, type FeldStandClient } from './feldStandAbfragen';
 import { erzeugeBekanntSeitMerker } from './feldStandMerker';
@@ -36,6 +36,14 @@ export const TAKT_RUHE_MS = 5000;
 export { HALTEN_NACH_WECHSEL_MS } from './feldStandSpiele';
 /** Ist der Spielplan sofort fällig, frühestens 1 s nach dem letzten Versuch erneut lesen (kein Nachfragen im 250-ms-Takt). */
 const SPIELPLAN_WIEDERHOLEN_MS = 1000;
+/**
+ * In den letzten 15 s vor einem Ende (laufende Uhr) ist der Spielplan höchstens so alt: Wird auf dem Feld gerade das nächste Spiel
+ * angepfiffen, ohne dass das alte beendet ist, muss dessen eingeplanter Ton noch wegfallen (@HT-062). Die Ereignisse warten dann
+ * höchstens 250 ms auf ihn (@HT-003). Bei angehaltener oder abgelaufener Uhr gilt wieder der normale Takt.
+ */
+export const SPIELPLAN_VOR_ENDE_MS = 2000;
+/** So lange warten die Ereignisse vor einem Ende höchstens auf den gerade begonnenen Spielplan (ein Schritt des Takts). */
+const PLAN_ABWARTEN_MS = 250;
 /** Kleinster Abstand zweier Sammelabfragen, wenn ein Signal sie auslöst (wie `MIN_FETCH_GAP_MS` des Monitors). */
 export const SIGNAL_MIN_ABSTAND_MS = 250;
 
@@ -95,6 +103,7 @@ export function erzeugeFeldStand(deps: FeldStandDeps): FeldStandQuelle {
   let letzteAntwortAt: number | null = null;
   let ereignisVersuchAt: number | null = null;
   let laeuft: Promise<void> | null = null;
+  let planLaeuft: Promise<void> | null = null;
   let kontoVersuchAt: number | null = null;
   let gescheitert = false;
   let sofort = false;
@@ -169,16 +178,31 @@ export function erzeugeFeldStand(deps: FeldStandDeps): FeldStandQuelle {
     return planerTaktMs === null ? takt : Math.min(takt, planerTaktMs);
   }
 
-  async function ladePlan(client: FeldStandClient, now: number): Promise<void> {
+  /** Der Planer verlangt den engen Takt (15 s vor einem Ende) und dort läuft die Uhr noch. */
+  function endeNah(now: number, planerTaktMs: number | null): boolean {
+    return planerTaktMs !== null && [...letzteWahl.values()].some((spiel) => {
+      const server = serverSpiele.get(spiel.id);
+      if (server?.state.status !== 'running') {
+        return false;
+      }
+      const rest = restBisGrenzeMs(server.state, server.ctx, now);
+      return rest !== null && rest > 0 && rest <= ENGE_ABFRAGE_AB_MS;
+    });
+  }
+
+  async function ladePlan(client: FeldStandClient, now: number, planerTaktMs: number | null): Promise<void> {
     const faellig = spielplanVersuchAt === null
-      || now - spielplanVersuchAt >= SPIELPLAN_TAKT_MS
+      || now - spielplanVersuchAt >= (endeNah(now, planerTaktMs) ? SPIELPLAN_VOR_ENDE_MS : SPIELPLAN_TAKT_MS)
       || (spielplanFaellig && now - spielplanVersuchAt >= SPIELPLAN_WIEDERHOLEN_MS);
     if (!faellig) {
       return;
     }
     spielplanVersuchAt = now;
+    const warFaellig = spielplanFaellig;
+    spielplanFaellig = false; // vor der Abfrage: endet währenddessen ein Spiel, bleibt der nächste Spielplan vorgemerkt
     const ergebnis = await ladeSpielplan(client, deps.turnierId, zeitgeber);
     if (!ergebnis.ok) {
+      spielplanFaellig ||= warFaellig;
       fehlschlag(ergebnis, false);
       return;
     }
@@ -186,7 +210,6 @@ export function erzeugeFeldStand(deps: FeldStandDeps): FeldStandQuelle {
       beenden();
       return;
     }
-    spielplanFaellig = false;
     plan = ergebnis.wert.spiele.map((zeile) => planSpielAus(zeile, ergebnis.wert.datum));
   }
 
@@ -247,6 +270,22 @@ export function erzeugeFeldStand(deps: FeldStandDeps): FeldStandQuelle {
     }
   }
 
+  /** Kurz vor einem Ende läuft der Spielplan neben den Ereignissen her: eine langsame Antwort hält sie nicht auf. */
+  async function ladePlanNebenher(client: FeldStandClient, now: number, planerTaktMs: number | null): Promise<void> {
+    if (planLaeuft !== null) {
+      return;
+    }
+    planLaeuft = ladePlan(client, now, planerTaktMs).finally(() => {
+      planLaeuft = null;
+    });
+    let stoppeUhr: () => void = () => undefined;
+    const frist = new Promise<void>((resolve) => {
+      stoppeUhr = zeitgeber.spaeter(resolve, PLAN_ABWARTEN_MS);
+    });
+    await Promise.race([planLaeuft, frist]);
+    stoppeUhr();
+  }
+
   async function runde(now: number, planerTaktMs: number | null): Promise<void> {
     const client = deps.client;
     if (!client || verfuegbar === 'nichtVerfuegbar' || verfuegbar === 'turnierBeendet') {
@@ -268,7 +307,12 @@ export function erzeugeFeldStand(deps: FeldStandDeps): FeldStandQuelle {
         return;
       }
     }
-    await ladePlan(client, now);
+    if (plan !== null && endeNah(now, planerTaktMs)) {
+      await ladePlanNebenher(client, now, planerTaktMs);
+    } else {
+      // nur ein Spielplan gleichzeitig: läuft noch einer nebenher, auf ihn warten
+      await (planLaeuft ?? ladePlan(client, now, planerTaktMs));
+    }
     if (verfuegbar === 'verfuegbar') {
       // Befund 5: die Zeit nach dem Spielplan neu lesen (er kann bis zu 3 s hängen)
       await ladeStaende(client, deps.serverNow(), planerTaktMs);

@@ -77,11 +77,6 @@ test.describe('Turniertag-Durchstich (D0a-D17)', () => {
   }
 });
 
-// @HT-003 „kürzerer Halbzeit-Ton“ bleibt sichtbar offen: beide Töne sind heute gleich lang (Vorbelegung „Hupe 1“ für beide).
-test.fixme('@HT-003 Halbzeit-Ton kürzer als der Abpfiff-Ton: offen, Vorbelegung „Hupe 1“ gilt für beide', () => {
-  // bewusst ohne Prüfung: erst Befund bzw. Klärung der Anforderung
-});
-
 // @HT-004 bleibt sichtbar offen: D13c belegt die Töne, nicht den Gleichlauf mit Cockpit und Monitor auf höchstens 1 s.
 test.fixme('@HT-004 Abpfiff-Ton höchstens 1 s neben Cockpit-Ton und Monitor 00:00: offen, Messung in der Halle', () => {
   // bewusst ohne Prüfung: Messung in der Halle (hf-qmu)

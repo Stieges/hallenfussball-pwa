@@ -3,11 +3,11 @@
  * die Verwaltung zeigen „bereit“, im Cockpit steht keine Statuszeile (@HT-059). Läuft ein Abschnitt ab, kommt genau ein Ton,
  * beim Anpfiff keiner. Der Ton wird nicht gehört, sondern beobachtet.
  * Läuft auf einer Wegwerf-Kopie des Turniertag-Cups (2 Abschnitte zu 30 Minuten): die Anpfiffe liegen so weit zurück, dass der
- * Abschnitt wenige Sekunden nach dem Eintragen abläuft. Nicht geprüft: „kürzerer“ Halbzeit-Ton und @HT-004 (beide test.fixme
- * in turniertag.spec.ts).
+ * Abschnitt wenige Sekunden nach dem Eintragen abläuft. Der „kürzere“ Halbzeit-Ton wird am geplanten Stopp des Tons gemessen
+ * („Hupe 1“ endet zur Halbzeit nach 1,5 s, @HT-025). Nicht geprüft: @HT-004 (test.fixme in turniertag.spec.ts).
  */
 import { expect, test } from '@playwright/test';
-import { richteLautsprecherEin, installiereTonSpion, klingtUm, neuesGeraet, oeffneVerwaltung, tonBeginne, warteAufToene } from '../../hallentonHelfer';
+import { richteLautsprecherEin, installiereTonSpion, klingtSekunden, klingtUm, neuesGeraet, oeffneVerwaltung, tonBeginne, warteAufToene } from '../../hallentonHelfer';
 import { appendOwner, eventOf } from './playViaRpc';
 import { ANCHOR_TIMEOUT_MS, getRows, vorbedingung, type TurniertagMatch } from './shared';
 import type { StepContext, TurniertagStep } from './types';
@@ -82,6 +82,10 @@ async function hallenton({ browser }: StepContext): Promise<void> {
     const toene = await tonBeginne(seite);
     expect(toene, 'je Abschnittsende genau ein Ton').toHaveLength(2);
     expect(klingtUm(toene[1]) - eingetragen, 'der Halbzeit-Ton kommt erst mit dem Ablauf').toBeGreaterThan(REST_MS - 5000);
+    // @HT-003: der Halbzeit-Ton ist kürzer als der Abpfiff-Ton.
+    const halbzeitSek = await klingtSekunden(seite, toene[1]);
+    expect(halbzeitSek, '„Hupe 1“ klingt zur Halbzeit 1,5 s').toBeCloseTo(1.5, 1);
+    expect(halbzeitSek, 'kürzer als der Abpfiff-Ton').toBeLessThan(await klingtSekunden(seite, toene[0]));
   } finally {
     await olli.context.close();
     await rechner.context.close();

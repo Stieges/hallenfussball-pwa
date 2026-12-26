@@ -13,7 +13,12 @@ export interface QuellKnoten {
   start(wann?: number): void;
   stop(wann?: number): void;
 }
-export interface GainKnoten { readonly gain: AudioWert; connect(ziel: AudioZiel): unknown; disconnect(): void }
+/** Lautstärke mit Automatik (Ausblenden). */
+interface AudioRampe extends AudioWert {
+  setValueAtTime(wert: number, um: number): unknown;
+  linearRampToValueAtTime(wert: number, um: number): unknown;
+}
+export interface GainKnoten { readonly gain: AudioRampe; connect(ziel: AudioZiel): unknown; disconnect(): void }
 export interface KompressorKnoten {
   readonly threshold: AudioWert; readonly knee: AudioWert; readonly ratio: AudioWert;
   readonly attack: AudioWert; readonly release: AudioWert;

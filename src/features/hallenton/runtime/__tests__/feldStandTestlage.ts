@@ -16,7 +16,7 @@ export const TID = '22222222-2222-4222-8222-222222222222';
 export function spielZeile(ctx: MatchContext, field: number, matchNumber: number, start: string, extra: Record<string, unknown> = {}) {
   return {
     id: ctx.matchId, tournament_id: TID, field, slot: null, match_number: matchNumber, round: 1, scheduled_start: start,
-    match_status: 'scheduled', score_a: null, score_b: null, team_a_id: ctx.teamAId, team_b_id: ctx.teamBId, ...extra,
+    match_status: 'scheduled', score_a: null, score_b: null, team_a_id: ctx.teamAId, team_b_id: ctx.teamBId, actual_start: null, actual_end: null, ...extra,
   };
 }
 

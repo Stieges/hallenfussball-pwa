@@ -6,7 +6,7 @@
 import { matchSideTeamId } from '../../../core/models/matchSlot';
 import type { Tournament } from '../../../types/tournament';
 import type { FeldSpielStatus } from './aktuellesSpielJeFeld';
-import { ctxAus, type PlanSpiel } from './feldStandSpiele';
+import { anpfiffAus, ctxAus, type PlanSpiel } from './feldStandSpiele';
 
 const STATUS: Readonly<Record<string, FeldSpielStatus>> = { running: 'RUNNING', paused: 'PAUSED', finished: 'FINISHED', skipped: 'FINISHED' };
 
@@ -21,6 +21,8 @@ export function planAusTurnier(turnier: Tournament): PlanSpiel[] {
       matchNumber: match.matchNumber ?? match.round,
       startTime: match.scheduledTime ? new Date(match.scheduledTime) : undefined,
       status: mitErgebnis ? 'FINISHED' : status,
+      actualStart: anpfiffAus(match.actualStart, match.finishedAt),
+      ausgefallen: match.matchStatus === 'skipped',
       ctx: ctxAus({ id: match.id, team_a_id: matchSideTeamId(match, 'A') ?? null, team_b_id: matchSideTeamId(match, 'B') ?? null }),
     };
   });

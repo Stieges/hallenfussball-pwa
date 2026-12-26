@@ -31,7 +31,7 @@ export interface TonBeginn {
   ctxTime: number;
   /** Zustand des Audio-Kontexts beim Aufruf (`running`, wenn er ausgibt). */
   ctxState: string;
-  /** Länge des abgespielten Puffers in Sekunden (der Abpfiff-Ton und der Testton sind derselbe Puffer, der Halbzeit-Ton ist kürzer). */
+  /** Länge des abgespielten Puffers in Sekunden (der Abpfiff-Ton und der Testton sind derselbe Puffer). */
   dauer: number;
 }
 
@@ -77,6 +77,12 @@ export async function installiereTonSpion(context: BrowserContext): Promise<void
 export async function tonBeginne(page: Page): Promise<TonBeginn[]> {
   const roh = await page.evaluate(() => window.__tonSpion ?? { starts: [], stops: [], medienPlay: 0 });
   return roh.starts.filter((st) => st.ctxState === 'running' && st.dauer > 0 && !roh.stops.some((sp) => sp.id === st.id && sp.when <= st.when && sp.ctxTime <= st.when));
+}
+
+/** So lange klingt der Ton: Pufferlänge, höchstens bis zum geplanten Stopp (der Halbzeit-Ton „Hupe 1“ endet nach 1,5 s, @HT-025). */
+export async function klingtSekunden(page: Page, ton: TonBeginn): Promise<number> {
+  const stopps = await page.evaluate((id) => (window.__tonSpion?.stops ?? []).filter((s) => s.id === id).map((s) => s.when), ton.id);
+  return Math.min(ton.dauer, ...stopps.map((when) => when - Math.max(ton.when, ton.ctxTime)));
 }
 
 /** Wie oft hat dieses Gerät ein Medienelement (`Audio`) gestartet? (Cockpit-Ton, „Hier anhören“ am Rechner, nicht der Hallenton). */
