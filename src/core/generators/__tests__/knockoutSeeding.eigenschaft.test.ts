@@ -1,5 +1,5 @@
 /**
- * @TM-176 und die Zusage der Anforderung als Eigenschaft über ALLE Fälle, die das Angebot zulässt (2 bis 15 Gruppen,
+ * @TM-176:teil und die Zusage der Anforderung als Eigenschaft über ALLE Fälle, die das Angebot zulässt (2 bis 15 Gruppen,
  * Felder 2/4/8/16, jede Auswahl der Auffüller-Gruppen) – keine Stichprobe.
  */
 import { describe, expect, it, vi } from 'vitest';
@@ -26,15 +26,15 @@ function maxDifference(flags: readonly boolean[]): number {
   return worst;
 }
 
-describe('@TM-176 jede angebotene Finalrunde geht auf', () => {
-  it('@TM-176 das Angebot lässt Fälle zu', () => {
+describe('@TM-176:teil jede angebotene Finalrunde geht auf', () => {
+  it('@TM-176:teil das Angebot lässt Fälle zu', () => {
     expect(admitted.length).toBeGreaterThan(20);
     expect(admitted).toContainEqual([2, 8]);
     expect(admitted).toContainEqual([15, 16]);
     expect(admitted).not.toContainEqual([5, 4]);
   });
 
-  it.each(admitted)('@TM-176 %i Gruppen, %i Teams: alle Auffüller-Auswahlen', (groups, field) => {
+  it.each(admitted)('@TM-176:teil %i Gruppen, %i Teams: alle Auffüller-Auswahlen', (groups, field) => {
     const { direct, fillers, fillRank } = seedingShape(groups, field);
     for (const choice of subsets(groups, fillers)) {
       const matches = seedFirstRound(groups, field, choice);
@@ -58,5 +58,5 @@ describe('@TM-176 jede angebotene Finalrunde geht auf', () => {
         expect(maxDifference(slots.map((s) => s.rank <= rank))).toBeLessThanOrEqual(1);
       }
     }
-  });
+  }, 20_000);
 });

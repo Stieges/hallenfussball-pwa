@@ -6220,6 +6220,441 @@
      "keepReleased": false
     }
    ]
+  },
+  {
+   "name": "Sieger-Seite zaehlt nicht: Nord laeuft im Finale und wird trotzdem auf 1A gesetzt",
+   "groupId": "A",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000004"
+   ],
+   "openRanks": [],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "A",
+     "isFinal": true,
+     "finalType": "final",
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "matchResult",
+      "matchId": "00000000-0000-4000-8000-000000000101",
+      "role": "winner"
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000103",
+     "side": "B",
+     "isFinal": true,
+     "finalType": "final",
+     "status": "running",
+     "team": null,
+     "hand": false,
+     "source": {
+      "kind": "matchResult",
+      "matchId": "00000000-0000-4000-8000-000000000102",
+      "role": "winner"
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "notice": null,
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "notice": null,
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "Spiel um Platz 3 aus Gruppenplaetzen: laeuft mit Nord und haelt Nord nicht aus dem Finale",
+   "groupId": "A",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000004"
+   ],
+   "openRanks": [],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "finalType": "final",
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "A",
+     "isFinal": true,
+     "finalType": "thirdPlace",
+     "status": "running",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "notice": null,
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000002",
+      "current": "00000000-0000-4000-8000-000000000001"
+     },
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "Seite ohne Herkunft: von Hand mit Nord besetzt, 1A bekommt den Nachruecker West",
+   "groupId": "A",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000004"
+   ],
+   "openRanks": [],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": true,
+     "source": null
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000003",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000001",
+      "current": "00000000-0000-4000-8000-000000000003"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "notice": null,
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "waiting gilt als nicht angepfiffen: beide Seiten werden umbesetzt",
+   "groupId": "A",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000004"
+   ],
+   "openRanks": [],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "waiting",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "notice": null,
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "notice": null,
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "skipped gilt als angepfiffen: Seite bleibt, 2A bekommt den Nachruecker Nord",
+   "groupId": "A",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000004"
+   ],
+   "openRanks": [],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "skipped",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000001",
+      "current": "00000000-0000-4000-8000-000000000002"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000002",
+      "current": "00000000-0000-4000-8000-000000000001"
+     },
+     "keepReleased": false
+    }
+   ]
+  },
+  {
+   "name": "Hand-Seite im Spiel um Platz 5: Ost bleibt auf 3A, 4A bekommt den Nachruecker West",
+   "groupId": "A",
+   "ranking": [
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000004"
+   ],
+   "openRanks": [],
+   "sides": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 1
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "isFinal": true,
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 2
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000105",
+     "side": "A",
+     "isFinal": true,
+     "finalType": "fifthSixth",
+     "status": "scheduled",
+     "team": "00000000-0000-4000-8000-000000000004",
+     "hand": true,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 3
+     }
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000105",
+     "side": "B",
+     "isFinal": true,
+     "finalType": "fifthSixth",
+     "status": "scheduled",
+     "team": null,
+     "hand": false,
+     "source": {
+      "kind": "groupRank",
+      "group": "A",
+      "rank": 4
+     }
+    }
+   ],
+   "expected": [
+    {
+     "matchId": "00000000-0000-4000-8000-000000000101",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000001",
+     "notice": null,
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000102",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000002",
+     "notice": null,
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000105",
+     "side": "A",
+     "team": "00000000-0000-4000-8000-000000000004",
+     "notice": {
+      "kind": "manual_kept",
+      "origin": "00000000-0000-4000-8000-000000000003",
+      "current": "00000000-0000-4000-8000-000000000004"
+     },
+     "keepReleased": false
+    },
+    {
+     "matchId": "00000000-0000-4000-8000-000000000105",
+     "side": "B",
+     "team": "00000000-0000-4000-8000-000000000003",
+     "notice": {
+      "kind": "started_follow_up",
+      "origin": "00000000-0000-4000-8000-000000000004",
+      "current": "00000000-0000-4000-8000-000000000003"
+     },
+     "keepReleased": false
+    }
+   ]
   }
  ]
 }
