@@ -185,6 +185,10 @@ async function zeitplanVorziehen({ asRole, browser }: StepContext): Promise<void
   await expect(naechstes, 'Hallenmonitor: 16:15').toContainText('16:15');
   await expect(tom.getByTestId('scoreboard'), 'Toms Helfer-Handy: Spiel 1 um 16:15').toContainText('16:15', { timeout: 10000 });
   await expect(tom.getByTestId('match-start-button'), 'Spiel 1 lässt sich anpfeifen').toBeEnabled();
+  // Die offenen Seiten fragen weiter ab: die Uhr-Route des Monitors erst lösen (wartet auf die laufende Abfrage), dann schließen.
+  await monitor.unrouteAll({ behavior: 'wait' });
+  await monitor.context().close();
+  await zuschauerKontext.close();
 }
 
 export const steps: readonly TurniertagStep[] = [
