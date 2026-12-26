@@ -1,5 +1,6 @@
 /**
- * @W4-010 / @TM-174: Der Spielplan zeigt die eingeschobene Pause mit Grund – in der Tabelle und zwischen den Karten.
+ * @W4-010 / @TM-174: Der Spielplan zeigt die eingeschobene Pause – in der Tabelle und zwischen den Karten; den Grund nur, wenn
+ * der Aufrufer ihn verlangt (Turnierleitung).
  */
 import { describe, expect, it, vi } from 'vitest';
 import { render } from '@testing-library/react';
@@ -22,7 +23,7 @@ vi.mock('../../../hooks/useLiveMatches', () => ({ useLiveMatches: () => ({ liveM
 const TEXT = 'Pause 11:27–11:39 · Mindestpause';
 const FOLLOWING = Node.DOCUMENT_POSITION_FOLLOWING;
 
-function plan(minRestSlots: number, visible?: (numbers: string) => boolean, language?: I18nInstance) {
+function plan(minRestSlots: number, visible?: (numbers: string) => boolean, language?: I18nInstance, showRestReason: boolean | undefined = true) {
   const tournament = asStored(cupNord({ minRestSlots }));
   const schedule = generateFullSchedule(tournament);
   const finals = finalsOf(schedule);
@@ -31,7 +32,7 @@ function plan(minRestSlots: number, visible?: (numbers: string) => boolean, lang
   const visibleMatchIds = visible === undefined ? undefined : new Set(finals.filter((_, i) => visible(names[i])).map((m) => m.id));
   const display = (
     <ScheduleDisplay schedule={schedule} currentMatches={tournament.matches} view={viewOf(tournament.matches, tournament.teams)}
-      visibleMatchIds={visibleMatchIds} />
+      visibleMatchIds={visibleMatchIds} showRestReason={showRestReason} />
   );
   const { container } = render(language === undefined ? display : <I18nextProvider i18n={language}>{display}</I18nextProvider>);
   return { container, semi1, semi2, third, final };
@@ -54,6 +55,15 @@ describe('@W4-010:teil Spielplan zeigt die eingeschobene Pause mit Grund', () =>
 
     expect(rows(container, kind).map((el) => el.textContent)).toEqual([TEXT]);
     expect(between(container, kind, semi2.id, third.id)).toBe(true);
+  });
+
+  it.each(['row', 'card'] as const)('ohne Angabe (%s): nur die Zeiten, kein Grund, auch nicht für Vorleseprogramme', (kind) => {
+    const { container } = plan(1, undefined, undefined, false);
+    const found = rows(container, kind);
+
+    expect(found.map((el) => el.textContent)).toEqual(['Pause 11:27–11:39']);
+    expect(found[0].querySelector('[aria-label]')).toBeNull();
+    expect(found[0].getAttribute('aria-label')).toBeNull();
   });
 
   it('ohne Mindestpause keine Zeile', () => {
@@ -80,5 +90,11 @@ describe('@W4-010:teil Spielplan zeigt die eingeschobene Pause mit Grund', () =>
     const { container } = plan(1, undefined, await createRealI18n('en'));
 
     expect(rows(container, kind).map((el) => el.textContent)).toEqual(['Break 11:27–11:39 · minimum rest']);
+  });
+
+  it.each(['row', 'card'] as const)('englisch ohne Grund (%s)', async (kind) => {
+    const { container } = plan(1, undefined, await createRealI18n('en'), false);
+
+    expect(rows(container, kind).map((el) => el.textContent)).toEqual(['Break 11:27–11:39']);
   });
 });

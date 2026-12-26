@@ -1,6 +1,6 @@
 /**
- * @W4-010 / @TM-174: Der gedruckte Spielplan zeigt die eingeschobene Pause mit Grund; sie bleibt beim Spiel, vor dem
- * sie steht, und zählt zur Höhe.
+ * @W4-010 / @TM-174: Der gedruckte Spielplan zeigt die eingeschobene Pause nur mit ihren Zeiten (den Grund sieht nur die
+ * Turnierleitung am Gerät); sie bleibt beim Spiel, vor dem sie steht, und zählt zur Höhe.
  */
 import { describe, expect, it, vi } from 'vitest';
 
@@ -33,28 +33,32 @@ async function textOf(locale: 'de' | 'en', tournament = asStored(cupNord())): Pr
 
 const indexOf = (texts: string[], pattern: RegExp): number => texts.findIndex((s) => pattern.test(s));
 
+const PAUSE_ROW = /^Pause \d\d:\d\d–\d\d:\d\d/;
+
 describe('@W4-010:teil PDF Spielplan', () => {
   it.each([
-    ['de', /^Pause 11:27–11:39 · Mindestpause$/, /^Spiel um Platz 3$/i],
-    ['en', /^Break 11:27–11:39 · minimum rest$/, /^(Match for )?3rd place( match)?$/i],
+    ['de', /^Pause 11:27–11:39$/, /^Spiel um Platz 3$/i],
+    ['en', /^Break 11:27–11:39$/, /^(Match for )?3rd place( match)?$/i],
   ] as const)('%s: die Zeile steht vor dem Spiel um Platz 3', async (locale, row, heading) => {
     const texts = await textOf(locale);
 
     expect(texts.filter((s) => row.test(s))).toHaveLength(1);
     expect(indexOf(texts, row)).toBeLessThan(indexOf(texts, heading));
     expect(indexOf(texts, row)).toBeGreaterThan(-1);
+    expect(texts.join(' ')).not.toMatch(/Mindestpause|minimum rest/);
   });
 
   it('ohne Mindestpause keine Zeile', async () => {
     const texts = await textOf('de', asStored(cupNord({ minRestSlots: 0 })));
 
-    expect(texts.filter((s) => s.includes('Mindestpause'))).toEqual([]);
+    expect(texts.filter((s) => PAUSE_ROW.test(s))).toEqual([]);
   });
 
   it('Viertelfinale: vor Halbfinale 1, zwischen den Halbfinals und vor Platz 3', async () => {
     const texts = await textOf('de', cup());
 
-    expect(texts.filter((s) => s.includes('Mindestpause'))).toHaveLength(3);
+    expect(texts.filter((s) => PAUSE_ROW.test(s))).toHaveLength(3);
+    expect(texts.join(' ')).not.toContain('Mindestpause');
   });
 
   it('die Pausen zählen zur Höhe, und jede steht auf der Seite ihres Spiels – auch bei Seitenumbrüchen', () => {

@@ -46,11 +46,12 @@ export interface FinalStageTableProps {
   changeAuthorOf?: (matchId: string) => Promise<string | null>;
   /** Eingeschobene Mindestpausen (@W4-010) */
   restPauses?: readonly RestPause[];
+  showRestReason?: boolean;
 }
 
 export const FinalStageTable: React.FC<FinalStageTableProps> = ({
   sortedMatches, sides, statusOf, showReferees, showFields, editingSchedule, editable, canEndRunning, canSwap, pendingChanges,
-  refereeChoiceList, fieldOptions, openMenu, inlineForfeit, onScoreChange, onRefereeChange, onFieldChange, changeAuthorOf, restPauses,
+  refereeChoiceList, fieldOptions, openMenu, inlineForfeit, onScoreChange, onRefereeChange, onFieldChange, changeAuthorOf, restPauses, showRestReason,
 }) => {
   const { t } = useTranslation('tournament');
   const tableStyle: CSSProperties = {
@@ -118,7 +119,7 @@ export const FinalStageTable: React.FC<FinalStageTableProps> = ({
 
           return (
             <Fragment key={match.id}>
-              <RestPauseTableRow matches={sortedMatches} index={index} pauses={restPauses}
+              <RestPauseTableRow matches={sortedMatches} index={index} pauses={restPauses} withReason={showRestReason}
                 columns={6 + Number(editingSchedule) + Number(showReferees) + Number(showFields)} />
               <FinalSortableRow
                 matchId={match.id}

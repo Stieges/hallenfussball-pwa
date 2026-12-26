@@ -127,10 +127,12 @@ export function layoutDigest(pages: LayoutPage[]): string {
  * 8b7988f2b737, EN 50c528b3d763.
  * Dazu 26.12. die Pausenzeile im Finalblock (@W4-010): Text-für-Text genau eine neue Zeile „Pause … · Mindestpause“ / „Break … ·
  * minimum rest“ je Muster.
+ * Nochmals 26.12. (@W4-010, Grund nur für die Turnierleitung): im PDF steht nur „Pause HH:MM–HH:MM“ / „Break …“. Text-für-Text
+ * ändert sich genau diese Zeile je Muster, Zeiten und alles andere bleiben. Stände davor: 223a66a29b72, f9fbde09f962, EN 729757ba3580.
  */
 const VORHER: Record<string, string> = {
-  '12 Spiele, hoch': '223a66a29b72',
-  '20 Spiele, hoch': 'f9fbde09f962',
+  '12 Spiele, hoch': '78e977b90320',
+  '20 Spiele, hoch': 'c3990d830010',
 };
 
 describe('@DR-001 Naht: Spielplan-Muster vorher = nachher', () => {
@@ -145,7 +147,7 @@ describe('@DR-022 Naht EN: Spielplan englisch (Änderungsmelder, Kopfwörter ung
   it('12 Spiele, hoch, englisch: Prüfsumme des Layouts', async () => {
     const { pages } = await layoutOf({ locale: 'en', translate: translatorFor('en'), now: STAND }, hallencupSchedule());
 
-    expect(layoutDigest(pages)).toBe('729757ba3580');
+    expect(layoutDigest(pages)).toBe('15b23b28fa15');
   });
 });
 

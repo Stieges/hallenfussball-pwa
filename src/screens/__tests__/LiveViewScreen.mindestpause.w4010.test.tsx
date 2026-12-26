@@ -1,5 +1,5 @@
 /**
- * @W4-010 / @TM-174: Auch die Zuschauer-Seite zeigt die eingeschobene Pause mit Grund.
+ * @W4-010 / @TM-174: Die Zuschauer-Seite zeigt die eingeschobene Pause nur mit ihren Zeiten – den Grund sieht nur die Turnierleitung.
  */
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
@@ -26,7 +26,7 @@ vi.unmock('i18next'); vi.unmock('react-i18next');
 await (await import('../../test/realDeI18n')).initRealDeI18n();
 
 describe('@W4-010:teil Zuschauer-Seite', () => {
-  it('nennt die Pause zwischen Halbfinale und Spiel um Platz 3 mit Grund', async () => {
+  it('nennt die Pause zwischen Halbfinale und Spiel um Platz 3 ohne Grund', async () => {
     const tournament = asStored(cupNord({ isPublic: true, shareCode: 'NORD28' }));
     supabaseGet.mockResolvedValue(tournament);
     const { container } = render(
@@ -39,6 +39,8 @@ describe('@W4-010:teil Zuschauer-Seite', () => {
     await screen.findAllByRole('heading', { level: 1, name: tournament.title });
 
     const rows = [...container.querySelectorAll('[data-testid^="rest-pause-row-"]')];
-    expect(rows.map((el) => el.textContent)).toEqual(['Pause 11:27–11:39 · Mindestpause']);
+    expect(rows.map((el) => el.textContent)).toEqual(['Pause 11:27–11:39']);
+    expect(rows[0].querySelector('[aria-label]')).toBeNull();
+    expect(container.textContent).not.toContain('Mindestpause');
   });
 });

@@ -397,7 +397,7 @@ export const TournamentPreview: React.FC<TournamentPreviewProps> = ({
         <ScheduleDisplay
           schedule={schedule}
           tournamentTeams={currentTournament.teams}
-          editable={false}
+          editable={false} showRestReason
           onRefereeChange={handleRefereeAssignment}
           onFieldChange={handleFieldChange}
         />

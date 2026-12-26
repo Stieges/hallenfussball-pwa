@@ -41,6 +41,7 @@ interface PendingChanges {
 interface FinalStageScheduleProps {
   matches: ScheduledMatch[];
   restPauses?: readonly RestPause[]; // @W4-010: eingeschobene Mindestpausen
+  showRestReason?: boolean; // Grund nur für die Turnierleitung
   refereeConfig?: RefereeConfig;
   numberOfFields?: number;
   onRefereeChange?: (matchId: string, refereeNumber: number | null) => void;
@@ -78,7 +79,7 @@ interface FinalStageScheduleProps {
 
 export const FinalStageSchedule: React.FC<FinalStageScheduleProps> = ({
   matches,
-  restPauses,
+  restPauses, showRestReason,
   refereeConfig,
   numberOfFields = 1,
   onRefereeChange,
@@ -141,7 +142,7 @@ export const FinalStageSchedule: React.FC<FinalStageScheduleProps> = ({
       editingSchedule={editingSchedule} editable={editable} canEndRunning={canEndRunning} canSwap={onMatchSwap !== undefined}
       pendingChanges={pendingChanges} refereeChoiceList={refereeChoiceList} fieldOptions={fieldOptions} openMenu={openMenu}
       inlineForfeit={inlineForfeit} onScoreChange={onScoreChange} onRefereeChange={onRefereeChange} onFieldChange={onFieldChange}
-      changeAuthorOf={changeAuthorOf} restPauses={restPauses}
+      changeAuthorOf={changeAuthorOf} restPauses={restPauses} showRestReason={showRestReason}
     />
   );
 
@@ -231,7 +232,7 @@ export const FinalStageSchedule: React.FC<FinalStageScheduleProps> = ({
 
           return (
             <Fragment key={match.id}>
-              <RestPauseCard matches={sortedMatches} index={index} pauses={restPauses} />
+              <RestPauseCard matches={sortedMatches} index={index} pauses={restPauses} withReason={showRestReason} />
               <FinalStageMobileCard
                 match={match}
                 label={finalMatchLabel(match, sides, t)}

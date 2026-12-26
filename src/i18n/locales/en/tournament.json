@@ -10,6 +10,7 @@
     "title": "Final Round",
     "noMatches": "No matches available",
     "restPause": "Break {{from}}–{{to}} · minimum rest",
+    "restPausePlain": "Break {{from}}–{{to}}",
     "field": "Field",
     "columns": {
       "referee": "Referee",
@@ -1221,7 +1222,7 @@
     }
   },
   "pdf": {
-    "restPause": "Break {{from}}–{{to}} · minimum rest",
+    "restPause": "Break {{from}}–{{to}}",
     "statistics": {
       "title": "Statistics report",
       "fileSuffix": "Statistics",
