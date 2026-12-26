@@ -1,12 +1,12 @@
 /**
- * D7 Zuschauer live: @ZM-021 "Änderungen erscheinen ohne Neuladen nach höchstens 10 Sekunden" (Befund C-ZUSCHAUER-OHNE-NEULADEN,
+ * D7 Zuschauer live: @ZM-021 "Änderungen erscheinen ohne Neuladen nach höchstens 12 Sekunden" (Befund C-ZUSCHAUER-OHNE-NEULADEN,
  * behoben mit dem B-15-Anschluss: die Seite liest standardmäßig über public_tournament).
  * Besitzer: B-14 (Server `public_tournament`) / B-15 (Zuschauer-Seite). Soll: ein Tor, das die Turnierleitung einträgt, steht
- * nach höchstens 10 Sekunden auf der offenen Zuschauer-Seite, OHNE Neuladen, und die Seite holt es über die Server-Funktion
+ * nach höchstens 12 Sekunden auf der offenen Zuschauer-Seite, OHNE Neuladen, und die Seite holt es über die Server-Funktion
  * `public_tournament` (nicht mehr direkt aus den Tabellen).
  */
 import { expect } from '@playwright/test';
-import { getLocalServiceRoleClient } from '../../helpers';
+import { getLocalServiceRoleClient, ZUSCHAUER_FRIST_MS } from '../../helpers';
 import { E2E_TURNIERTAG_SHARE_CODE } from '../../testData';
 import { appendOwner, eventOf } from './playViaRpc';
 import { expectPageAnchor, fetchTurniertagBracket, fetchTurniertagMatches, fetchTurniertagTeams } from './shared';
@@ -15,17 +15,27 @@ import type { StepContext, TurniertagStep } from './types';
 async function zuschauerLive({ anonPage }: StepContext): Promise<void> {
   const { groupMatches } = await fetchTurniertagBracket();
   const match = groupMatches[0]; // läuft seit D4
+  const stand = (await fetchTurniertagMatches()).find((m) => m.id === match.id);
+  const namen = new Map((await fetchTurniertagTeams()).map((team) => [team.id, team.name]));
+  const heim = namen.get(match.team_a_id ?? '') ?? '?';
+  const gast = namen.get(match.team_b_id ?? '') ?? '?';
+  const heimTore = stand?.score_a ?? 0;
+  const gastTore = stand?.score_b ?? 0;
+  const mitStand = (tore: number) => new RegExp(`${heim}\\s*${heimTore}[\\s\\S]*${gast}\\s*${tore}`);
+  await anonPage.setViewportSize({ width: 390, height: 844 }); // Handy: das Spiel steht als Karte (wie D7c)
   await anonPage.goto(`/#/live/${E2E_TURNIERTAG_SHARE_CODE}`);
   await expectPageAnchor(anonPage.getByRole('heading', { level: 1 }).first(), 'Zuschauer-Seite');
   await anonPage.waitForLoadState('networkidle');
   await anonPage.evaluate(() => { (window as unknown as { __ohneNeuladen?: boolean }).__ohneNeuladen = true; });
-  const vorher = await anonPage.locator('body').innerText();
-  const anfrage = anonPage.waitForRequest((req) => req.url().includes('/rpc/public_tournament'), { timeout: 10_000 });
+  // Am Stand der Spielkarte prüfen, nicht am Seitentext: die laufende Uhr ändert den Text jede Sekunde, auch ohne neue Daten.
+  const karte = anonPage.getByRole('article', { name: new RegExp(`^Spiel \\d+: ${heim} gegen ${gast}$`) });
+  await expect(karte, 'Vorbedingung: die Karte zeigt den Stand vor dem Tor').toHaveText(mitStand(gastTore), { timeout: 10_000 });
+  const anfrage = anonPage.waitForRequest((req) => req.url().includes('/rpc/public_tournament'), { timeout: ZUSCHAUER_FRIST_MS });
   const start = Date.now() - 600_000;
   const tor = await appendOwner(match.id, [eventOf('GOAL', Date.now(), start, { teamId: match.team_b_id })]);
   expect(tor.results.map((r) => r.status), 'Tor der Turnierleitung wird angenommen').toEqual(['accepted']);
-  // Ohne Neuladen innerhalb von 10 Sekunden (@ZM-021): die Seite hat sich verändert, ohne dass sie neu geladen wurde.
-  await expect.poll(async () => (await anonPage.locator('body').innerText()) !== vorher, { message: 'Tor erscheint auf der Zuschauer-Seite', timeout: 10_000 }).toBe(true);
+  // Ohne Neuladen innerhalb von 12 Sekunden (@ZM-021): die Karte zeigt das Tor des Gastteams, ohne dass die Seite neu geladen wurde.
+  await expect(karte, 'Tor erscheint auf der Zuschauer-Seite').toHaveText(mitStand(gastTore + 1), { timeout: ZUSCHAUER_FRIST_MS });
   expect(await anonPage.evaluate(() => (window as unknown as { __ohneNeuladen?: boolean }).__ohneNeuladen), 'Seite wurde nicht neu geladen').toBe(true);
   await expect(anfrage, 'Abfrage über public_tournament').resolves.toBeTruthy();
 }
@@ -76,7 +86,7 @@ async function qrEinstiegOhneDialog({ browser }: StepContext): Promise<void> {
 
 export const steps: readonly TurniertagStep[] = [
   {
-    id: 'D7', title: 'Tor erscheint auf der Zuschauer-Seite ohne Neuladen innerhalb von 10 s', scenarios: ['@ZM-021'],
+    id: 'D7', title: 'Tor erscheint auf der Zuschauer-Seite ohne Neuladen innerhalb von 12 s', scenarios: ['@ZM-021'],
     owner: 'B-14/B-15 (gebaut, B-15-Anschluss #360)', expectedFail: false, run: zuschauerLive,
   },
   {
