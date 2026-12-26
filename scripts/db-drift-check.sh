@@ -332,6 +332,11 @@ pending_assertions_for() {
     20261226_001_runde_und_achtelfinale.sql)
       echo "nachruecken-runde-achtelfinale"
       ;;
+    # hf-gi8h (@FU-147 bis @FU-151): CREATE OR REPLACE von review_route und review_store; Verhalten in
+    # scripts/klaerung-ruecknahme-check.sh
+    20261227_001_klaerung_ruecknahme_ende.sql)
+      echo "klaerung-ruecknahme-ende"
+      ;;
     *)
       return 1
       ;;
@@ -954,6 +959,8 @@ PRIVILEGE_ASSERTION_NAMES=(
   "ko-fortsetzen-zurueckdrehen"
   # M1 (20261226_001_runde_und_achtelfinale.sql, @TM-217 bis @TM-221): gleicher Block am Ende von db_privilege_assertions.sql
   "nachruecken-runde-achtelfinale"
+  # hf-gi8h (20261227_001_klaerung_ruecknahme_ende.sql, @FU-147 bis @FU-151): gleicher Block am Ende von db_privilege_assertions.sql
+  "klaerung-ruecknahme-ende"
 )
 
 if [[ -n "${SUPABASE_DB_READONLY_URL:-}" ]]; then

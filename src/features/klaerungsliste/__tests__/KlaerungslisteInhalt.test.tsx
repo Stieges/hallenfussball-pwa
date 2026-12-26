@@ -315,6 +315,29 @@ describe('@FU-037 Eindeutiger Offline-Eintrag wird automatisch einsortiert – H
   });
 });
 
+describe('@FU-037 @FU-148 @FU-149 Hinweistext nach Rücknahme und Rückennummer (hf-gi8h)', () => {
+  const tor = () => review({ eventId: 'tor', kind: 'notice', detail: { timing: 'before' }, receivedAt: 10_000 });
+  const ruecknahme = () => review({ eventId: 'weg', kind: 'notice', detail: { timing: 'before' }, receivedAt: 10_000,
+    entry: { type: 'RETRACT', teamId: null, targetId: 'tor' } });
+  const nummer = () => review({ eventId: 'nr', kind: 'notice', detail: { timing: 'before' }, receivedAt: 10_000,
+    entry: { type: 'AMEND', teamId: null, targetId: 'tor', payload: { playerNumber: 9 } } });
+
+  it('Tor und Nummer: „1 Tor von Tom (Feld 2) nachträglich eingefügt“', () => {
+    show([tor(), nummer()]);
+    expect(screen.getByTestId('klaerungsliste-hinweise')).toHaveTextContent('1 Tor von Tom (Feld 2) nachträglich eingefügt');
+  });
+
+  it('Tor und Rücknahme: kein Hinweis', () => {
+    show([tor(), ruecknahme()]);
+    expect(screen.queryByTestId('klaerungsliste-hinweise')).toBeNull();
+  });
+
+  it('nur die Rücknahme: „1 Eintrag von Tom (Feld 2) nachträglich eingefügt“', () => {
+    show([ruecknahme()]);
+    expect(screen.getByTestId('klaerungsliste-hinweise')).toHaveTextContent('1 Eintrag von Tom (Feld 2) nachträglich eingefügt');
+  });
+});
+
 /** Echter Zustand (Review M1): `refresh` ersetzt die Liste wie der Server danach – der Fall fällt heraus. */
 function Live({ initial, after }: { initial: MatchReview[]; after: MatchReview[] }) {
   const [reviews, setReviews] = useState(initial);

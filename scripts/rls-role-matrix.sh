@@ -813,6 +813,9 @@ if [[ "$WITH_A21AS" -eq 1 && "$WITH_SB" -eq 1 && "$WITH_A16" -eq 1 && "$WITH_A35
   echo "Migration einspielen: $(basename "$A35_FILE")" >&2
   psql_stdin < "$A35_FILE"
   MODE_LABEL="$MODE_LABEL + A-35 (20261117_005)"
+  # hf-gi8h (20261227_001): ersetzt review_route/review_store aus 20261117_005 (Fail-fast) -- nur zusammen mit A-35.
+  psql_stdin < "$(find_migration 20261227_001)"
+  MODE_LABEL="$MODE_LABEL + 20261227_001"
 elif [[ "$WITH_A21AS" -eq 1 ]]; then
   MODE_LABEL="$MODE_LABEL, A-35-Gegenprobe (ohne 20261117_005)"
 fi

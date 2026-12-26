@@ -116,3 +116,40 @@ describe('Antwort von list_match_reviews lesen', () => {
     expect(parseMatchReviews([review(), { eventId: 'kaputt' }])).toHaveLength(1);
   });
 });
+
+describe('@FU-037 @FU-148 @FU-149 Zählung des Hinweises „nachträglich eingefügt“ (hf-gi8h)', () => {
+  const hinweis = (over: Parameters<typeof review>[0] = {}) => review({ kind: 'notice', detail: { timing: 'before' }, ...over });
+  const tor = (receivedAt = 10_000) => hinweis({ eventId: 'tor', receivedAt });
+  const ruecknahme = (receivedAt = 10_000, target = 'tor') =>
+    hinweis({ eventId: 'weg', receivedAt, entry: { type: 'RETRACT', teamId: null, targetId: target } });
+  const nummer = () => hinweis({ eventId: 'nr', receivedAt: 10_000, entry: { type: 'AMEND', teamId: null, targetId: 'tor', payload: { playerNumber: 9 } } });
+  const eigentor = () => hinweis({ eventId: 'eigen', receivedAt: 10_000, entry: { type: 'OWN_GOAL', teamId: SUED } });
+  const zaehlung = (reviews: ReturnType<typeof review>[]) =>
+    buildReviewNotices(reviews).map((n) => ({ count: n.count, onlyGoals: n.onlyGoals }));
+
+  it('Tor und dazu die Rückennummer: „1 Tor“', () => {
+    expect(zaehlung([tor(), nummer()])).toEqual([{ count: 1, onlyGoals: true }]);
+  });
+
+  it('Tor und seine Rücknahme, zusammen angekommen: kein Hinweis', () => {
+    expect(zaehlung([tor(), ruecknahme()])).toEqual([]);
+    expect(zaehlung([tor(), ruecknahme(20_000)])).toEqual([]); // genau 10 Sekunden
+  });
+
+  it('Gegenbeispiel: Tor und Rücknahme eine Minute auseinander: „2 Einträge“ (Olli kann das Tor gesehen haben)', () => {
+    expect(zaehlung([tor(), ruecknahme(70_000)])).toEqual([{ count: 2, onlyGoals: false }]);
+  });
+
+  it('Tor, Rücknahme und Eigentor, zusammen angekommen: „1 Tor“', () => {
+    expect(zaehlung([tor(), ruecknahme(), eigentor()])).toEqual([{ count: 1, onlyGoals: true }]);
+  });
+
+  it('nur die Rücknahme (das Tor war schon sichtbar): „1 Eintrag“', () => {
+    expect(zaehlung([ruecknahme()])).toEqual([{ count: 1, onlyGoals: false }]);
+  });
+
+  it('Gegenbeispiel: zwei Tore bleiben „2 Tore“; eine Nummer zu einem älteren Tor allein zählt als „1 Eintrag“', () => {
+    expect(zaehlung([tor(), hinweis({ eventId: 'tor-2' })])).toEqual([{ count: 2, onlyGoals: true }]);
+    expect(zaehlung([nummer()])).toEqual([{ count: 1, onlyGoals: false }]);
+  });
+});
