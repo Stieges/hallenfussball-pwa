@@ -11,6 +11,7 @@ import { E2E_NIKOLAUS_CUPS, E2E_NIKOLAUS_HOST_TEAM_NAMES } from '../../testData'
 import { berlinZeit, stelleMonitorUhr, stelleServerZeit } from './monitorUhr';
 import { expectPageAnchor, expectSollMarker, getRows, vorbedingung } from './shared';
 import { openCockpit } from '../../engineHelpers';
+import { ZUSCHAUER_FRIST_MS } from '../../helpers';
 import { fetchNikolausSpiele, handyKontext, ladeSpielplan, NIKOLAUS, openNikolausPath, paarung, spielnummer, type NikolausMatch } from './nikolaus-shared';
 import type { StepContext, TurniertagStep } from './types';
 
@@ -132,7 +133,7 @@ async function markierungImAssistenten({ asRole }: StepContext): Promise<void> {
 
 /**
  * N5: vor dem ersten Anpfiff (Zwilling des Turniers, kein Spiel angepfiffen) zieht die Turnierleitung den ganzen Zeitplan um 15 Minuten vor.
- * Zuschauer-Seite, Hallenmonitor und Toms Helfer-Handy liegen offen: sie zeigen es ohne Neuladen innerhalb von 10 Sekunden, Spiel 1 mit „ursprünglich 16:30“,
+ * Zuschauer-Seite, Hallenmonitor und Toms Helfer-Handy liegen offen: die Zuschauer-Seite zeigt es ohne Neuladen innerhalb von 12 Sekunden (`ZUSCHAUER_FRIST_MS`), Spiel 1 mit „(war 16:30)“,
  * Spiel 2 um 16:25; Toms Helfer-Handy zeigt Spiel 1 um 16:15 und lässt es anpfeifen (@ZP-089, @ZP-090).
  * Uhrzeit: Turnierleitung und Monitor rechnen mit der Serverzeit; sie wird auf den Turniertag gestellt (Turnierleitung kurz nach
  * 16:09, damit „in 5 Minuten“ gilt; Monitor 16:12, damit 16:15 innerhalb seiner Vorlaufzeit liegt).
@@ -174,16 +175,20 @@ async function zeitplanVorziehen({ asRole, browser }: StepContext): Promise<void
   );
   await expect(ownerPage.getByTestId('time-shift-strip'), 'Hinweis nach dem Übernehmen').toContainText('Ausdrucke sind veraltet');
   await expect(ownerPage.getByTestId('time-shift-reprint')).toHaveText('Neu drucken');
-  // ohne Neuladen innerhalb von 10 Sekunden (@ZP-090)
+  // ohne Neuladen (@ZP-090): Zuschauer-Seite innerhalb von 12 Sekunden, Monitor und Helfer-Handy unverändert innerhalb von 10 Sekunden
   const zeile1 = zuschauer.locator('[aria-label="Spiel 1: TSV Waging 1 gegen TSV 1921 Fridolfing"]:visible');
   const zeile2 = zuschauer.locator('[aria-label="Spiel 2: DJK Otting gegen TSV Petting"]:visible');
-  await expect(zeile1, 'Zuschauer-Seite: Spiel 1 um 16:15, (war 16:30)').toContainText(/16:15[\s\S]*\(war 16:30\)/, { timeout: 10000 });
-  await expect(zeile2, 'Zuschauer-Seite: Spiel 2 um 16:25').toContainText('16:25', { timeout: 10000 });
+  await expect(zeile1, 'Zuschauer-Seite: Spiel 1 um 16:15, (war 16:30)').toContainText(/16:15[\s\S]*\(war 16:30\)/, { timeout: ZUSCHAUER_FRIST_MS });
+  await expect(zeile2, 'Zuschauer-Seite: Spiel 2 um 16:25').toContainText('16:25', { timeout: ZUSCHAUER_FRIST_MS });
   const naechstes = monitor.getByTestId('next-slide-area');
   await expect(naechstes, 'Hallenmonitor: Nächstes Spiel').toContainText('Nächstes Spiel', { timeout: 10000 });
   await expect(naechstes, 'Hallenmonitor: 16:15').toContainText('16:15');
   await expect(tom.getByTestId('scoreboard'), 'Toms Helfer-Handy: Spiel 1 um 16:15').toContainText('16:15', { timeout: 10000 });
   await expect(tom.getByTestId('match-start-button'), 'Spiel 1 lässt sich anpfeifen').toBeEnabled();
+  // Die offenen Seiten fragen weiter ab: die Uhr-Route des Monitors erst lösen (wartet auf die laufende Abfrage), dann schließen.
+  await monitor.unrouteAll({ behavior: 'wait' });
+  await monitor.context().close();
+  await zuschauerKontext.close();
 }
 
 export const steps: readonly TurniertagStep[] = [

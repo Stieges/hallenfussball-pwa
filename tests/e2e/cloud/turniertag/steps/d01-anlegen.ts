@@ -95,6 +95,8 @@ async function halbfinaleHerkunft(view: (typeof TM015_VIEWS)[number], { asRole, 
     // Heim links, Gast rechts: beide Seiten einzeln, damit eine vertauschte Reihenfolge rot wird.
     await expect(naechstes.getByTestId('live-name-home'), 'Halbfinale 1, erste Seite').toHaveText('Erster Gruppe A', { timeout: 5000 });
     await expect(naechstes.getByTestId('live-name-away'), 'Halbfinale 1, zweite Seite').toHaveText('Zweiter Gruppe B', { timeout: 5000 });
+    // Der Monitor fragt weiter ab: die Uhr-Route lösen (wartet auf die laufende Abfrage), bevor der Test die Seite schließt.
+    await anonPage.unrouteAll({ behavior: 'wait' });
   } else {
     await anonPage.goto(`/#/live/${E2E_TURNIERTAG_SHARE_CODE}`);
     await anonPage.waitForLoadState('networkidle');

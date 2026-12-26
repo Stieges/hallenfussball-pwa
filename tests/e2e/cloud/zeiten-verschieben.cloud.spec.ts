@@ -22,6 +22,7 @@ import { randomUUID } from 'node:crypto';
 import { test, expect } from './fixtures';
 import { appendAsRole, newRoleContext } from './engineHelpers';
 import { deleteCup } from './coadminEinsatz';
+import { ZUSCHAUER_FRIST_MS } from './helpers';
 import { kopie, plus, zeilen, zuschauerZeile } from './zeitenKopie';
 import { schreibwegArmieren } from './schreibwegSteuern';
 import { neuLaden } from '../helpers/neuLaden';
@@ -56,9 +57,9 @@ test.describe('Zeiten verschieben kommt über den Server bei den Zuschauern an (
         message: 'die Verschiebung steht in der Datenbank', timeout: 20_000,
       }).toEqual(vorher.map((z) => [plus(z.scheduled_start!, -15), null]));
 
-      // Zuschauer-Seite ohne Neuladen (@ZP-090: innerhalb von 10 Sekunden), ohne „(war …)“ (@ZP-091)
+      // Zuschauer-Seite ohne Neuladen (@ZP-090: innerhalb von 12 Sekunden), ohne „(war …)“ (@ZP-091)
       const zeile = await zuschauerZeile(petra, 1);
-      await expect(zeile, 'Zuschauer-Seite: neue Uhrzeit von Spiel 1').toContainText(plus(spiel1.scheduled_start!, -15).slice(0, 5), { timeout: 10_000 });
+      await expect(zeile, 'Zuschauer-Seite: neue Uhrzeit von Spiel 1').toContainText(plus(spiel1.scheduled_start!, -15).slice(0, 5), { timeout: ZUSCHAUER_FRIST_MS });
       await expect(petra.locator('[data-testid^="match-original-"]'), 'kein „(war …)“ bei Planung').toHaveCount(0);
     } finally {
       await olli.context.close();

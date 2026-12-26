@@ -7,7 +7,7 @@
  * Gegeben Olli hat die Zeiten um 10 Minuten nach hinten verschoben und bestätigt, die Übertragung zum Server hat begonnen,
  * ist aber noch nicht fertig. Wenn sie mittendrin abreißt (je ein Testfall je Beispielzeile des Szenarios), und Ollis Gerät
  * danach mit Netz wieder bereit ist, dann
- *   1. zeigt die Zuschauer-Seite (offen, ohne Neuladen) das verschobene Spiel nach höchstens 10 Sekunden groß mit der neuen
+ *   1. zeigt die Zuschauer-Seite (offen, ohne Neuladen) das verschobene Spiel nach höchstens 12 Sekunden groß mit der neuen
  *      Uhrzeit und klein „(war hh:mm)“,
  *   2. zeigt der Hallenmonitor es nach höchstens 3 Sekunden ebenso,
  *   3. zeigt Ollis Gerät weder „auf einem anderen Gerät geändert“ noch „nicht übernommen“,
@@ -25,7 +25,7 @@
  * und Läufe, die die Vorbedingung absichtlich verfehlen.
  *
  * Fristen: „bereit“ = Ollis Gerät hat Netz und die App ist wieder offen. Bis dahin Neuversuche der Warteschlange: das
- * Szenario nennt dafür keine Frist, der Test gibt 30 s bis zum Eintreffen am Server. 10 s (Zuschauer, @FU-002) und 3 s (Monitor,
+ * Szenario nennt dafür keine Frist, der Test gibt 30 s bis zum Eintreffen am Server. 12 s (Zuschauer, @FU-140, `ZUSCHAUER_FRIST_MS`) und 3 s (Monitor,
  * @ZP-003) laufen ab dem Moment, in dem die Spielzeiten am Server stehen.
  *
  * Alle Prüfungen eines Falls laufen weiter, auch wenn eine fehlschlägt (`expect.soft`), damit das Bild vollständig ist.
@@ -35,7 +35,7 @@ import type { Browser, BrowserContext, Page, TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { appendAsRole, fetchUserIdByEmail, newRoleContext } from './engineHelpers';
 import { deleteCup, svc } from './coadminEinsatz';
-import { fetchFailedMutationTypes, fetchQueuedMutationTypes, queueKeys, safeCleanup } from './helpers';
+import { fetchFailedMutationTypes, fetchQueuedMutationTypes, queueKeys, safeCleanup, ZUSCHAUER_FRIST_MS } from './helpers';
 import { E2E_USERS } from './testData';
 import { kopie, plus, zeilen, zuschauerZeile, type Zeile } from './zeitenKopie';
 import { schreibwegArmieren, SCHREIBZIEL, type Betriebsart, type Schreibweg } from './schreibwegSteuern';
@@ -45,7 +45,6 @@ import { randomUUID } from 'node:crypto';
 
 const KONFLIKT_TEXT = 'Turnier wurde inzwischen auf einem anderen Gerät geändert';
 const SERVER_FRIST_MS = 30_000;
-const ZUSCHAUER_FRIST_MS = 10_000;
 const MONITOR_FRIST_MS = 3_000;
 const AUSFALL_MS = 5_000;
 

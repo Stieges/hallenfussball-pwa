@@ -18,9 +18,15 @@ export function berlinZeit(datum: string, uhrzeit: string): number {
 export async function stelleMonitorUhr(page: Page, startMs: number): Promise<void> {
   const gestellt = Date.now();
   await page.route('**/rest/v1/rpc/display_tournament*', async (route) => {
-    const antwort = await route.fetch();
-    const inhalt = (await antwort.json()) as Record<string, unknown>;
-    await route.fulfill({ response: antwort, json: 'server_now' in inhalt ? { ...inhalt, server_now: startMs + (Date.now() - gestellt) } : inhalt });
+    try {
+      const antwort = await route.fetch();
+      const inhalt = (await antwort.json()) as Record<string, unknown>;
+      await route.fulfill({ response: antwort, json: 'server_now' in inhalt ? { ...inhalt, server_now: startMs + (Date.now() - gestellt) } : inhalt });
+    } catch (fehler) {
+      // Der Monitor fragt dauernd ab: schließen Seite oder Kontext währenddessen, gibt es niemanden mehr zu beantworten
+      // (C-TEST-MONITORUHR-ROUTE-NACH-SCHLUSS). Beides prüfen: je nach Zeitpunkt meldet nur eines schon „geschlossen“.
+      if (!page.isClosed() && !page.context().isClosed()) { throw fehler; }
+    }
   });
 }
 
