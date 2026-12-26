@@ -1,18 +1,15 @@
 /**
- * Playoff/Finals Generator - Preset-based System
+ * Struktur der Finalrunde je Preset und Gruppenzahl (Spiele, Herkunft je Seite, Abhängigkeiten).
  *
- * Generiert Finalrunden-Spiele basierend auf Presets:
- * - none: Keine Finalrunde
- * - final-only: Nur Finale (direkt)
- * - top-4: Halbfinale + Spiel um Platz 3 + Finale
- * - top-8: Viertelfinale + alles darüber + Platzierungen 5-8
- * - top-16: Achtelfinale + Viertelfinale + Halbfinale + Finale (8+ Gruppen)
- * - all-places: Alle Plätze ausspielen
+ * Feld (Teams der ersten K.-o.-Runde): „Nur Finale“ 2, „Top 4“ 4, „Top 8“ 8, „Top 16“ 16, „Alle Plätze“ 4.
+ * Ab 2 Gruppen kommt die erste Runde aus der Setzregel (`knockoutSeeding.ts`), die Folgerunden sind immer gleich
+ * (Sieger gegen Sieger benachbarter Spiele). 1 Gruppe gibt es nur als „Top 4“.
  *
- * Inspiriert von Blitzcup und MeinTurnierplan
+ * Die Datei beschreibt nur die Struktur; ob eine Wahl angeboten wird, prüft `buildFinalsTemplate`.
  */
 
 import { FinalsPreset, FinalsConfig } from '../../types/tournament';
+import { firstRoundTemplate, followUpRound, seedingShape, type FinalsField, type TemplateSide } from './knockoutSeeding';
 
 export interface PlayoffMatch {
   id: string;
@@ -42,41 +39,36 @@ export function generatePlayoffMatches(
   groupSizes?: GroupSizeInfo
 ): PlayoffMatch[] {
   const { preset } = config;
-
-  if (preset === 'none') {
-    return [];
-  }
+  const field = fieldOf(preset);
   // Top 4 mit einer Gruppe (@TM-142, Vorlage „Top 4“): die einzige Vorlage ohne zweite Gruppe.
-  if (numberOfGroups < 1 || (numberOfGroups < 2 && preset !== 'top-4')) {
+  if (field === undefined || numberOfGroups < 1 || (numberOfGroups < 2 && preset !== 'top-4')) {
     return [];
   }
 
-  const matches: PlayoffMatch[] = [];
-  const places = placementsOf(config, groupSizes);
-
-  switch (preset) {
-    case 'final-only':
-      matches.push(...generateFinalOnly(numberOfGroups));
-      break;
-
-    case 'top-4':
-      matches.push(...generateTop4(numberOfGroups, places, groupSizes));
-      break;
-
-    case 'top-8':
-      matches.push(...generateTop8(numberOfGroups, places));
-      break;
-
-    case 'top-16':
-      matches.push(...generateTop16(numberOfGroups, places));
-      break;
-
-    case 'all-places':
-      matches.push(...generateAllPlaces(numberOfGroups, places));
-      break;
+  let round = numberOfGroups === 1 ? singleGroupSemifinals(groupSizes) : seededRound(numberOfGroups, preset, field);
+  if (round.length === 0) {
+    return [];
+  }
+  const matches = [...round];
+  while (round.length > 1) {
+    round = nextRound(round);
+    matches.push(...round);
   }
 
-  return withFinalLast(matches);
+  const places = placementsOf(config, groupSizes);
+  return withFinalLast(withPlacements(matches, places, field, numberOfGroups === 2));
+}
+
+/** Teams der ersten K.-o.-Runde; `undefined` ohne Finalrunde („none“ und unbekannte gespeicherte Werte). */
+function fieldOf(preset: FinalsPreset): FinalsField | undefined {
+  switch (preset) {
+    case 'final-only': return 2;
+    case 'top-4':
+    case 'all-places': return 4;
+    case 'top-8': return 8;
+    case 'top-16': return 16;
+    default: return undefined;
+  }
 }
 
 /** Plätze, die eine Vorlage ohne eigene Auswahl ausspielt (@TM-004: „Top 4“ → 3, „Alle Plätze“ → 3, 5, 7). */
@@ -105,28 +97,6 @@ function placementsOf(config: FinalsConfig, groupSizes?: GroupSizeInfo): Readonl
 }
 
 /**
- * Halbfinale plus gewählte Platzierungsspiele plus Finale (1 und 2 Gruppen). Reihenfolge nach @TM-144: Platz 7, 5, 3,
- * dann das Finale. Platz 5/7 gibt es nur bei 2 Gruppen (Dritte bzw. Vierte gegeneinander), Platz 3 = Verlierer HF1
- * gegen Verlierer HF2 (@TM-005).
- */
-function semifinalsWithPlacements(semis: PlayoffMatch[], places: ReadonlySet<number>, twoGroups: boolean): PlayoffMatch[] {
-  const matches = [...semis];
-  const afterSemis = ['semi1', 'semi2'];
-  if (twoGroups && places.has(7)) {
-    matches.push({ id: 'place78-direct', label: 'Spiel um Platz 7', home: 'group-a-4th', away: 'group-b-4th', rank: [7, 8], dependsOn: afterSemis });
-  }
-  if (twoGroups && places.has(5)) {
-    matches.push({ id: 'place56-direct', label: 'Spiel um Platz 5', home: 'group-a-3rd', away: 'group-b-3rd', rank: [5, 6], dependsOn: afterSemis });
-  }
-  if (places.has(3)) {
-    matches.push({ id: 'third-place', label: 'Spiel um Platz 3', home: 'semi1-loser', away: 'semi2-loser', rank: 3, dependsOn: afterSemis });
-  }
-  // Finale zuletzt (withFinalLast, @TM-144)
-  matches.push({ id: 'final', label: 'Finale', home: 'semi1-winner', away: 'semi2-winner', rank: 1, dependsOn: afterSemis });
-  return matches;
-}
-
-/**
  * @TM-144: Das Finale ist das letzte Spiel des Turniers – es hängt an allen anderen Spielen der Finalrunde, damit
  * der Scheduler jedes Platzierungsspiel (Platz 7, 5, 3 …) vorher ansetzt, auch bei mehreren Feldern.
  */
@@ -136,166 +106,94 @@ function withFinalLast(matches: PlayoffMatch[]): PlayoffMatch[] {
 }
 
 // ============================================================================
-// PRESET GENERATORS
+// ROUNDS
 // ============================================================================
 
-/**
- * Nur Finale (direkt, ohne Halbfinale)
- * Bei 2 Gruppen: 1A vs 1B
- */
-function generateFinalOnly(numberOfGroups: number): PlayoffMatch[] {
-  if (numberOfGroups === 2) {
-    return [
-      {
-        id: 'final',
-        label: 'Finale',
-        home: 'group-a-1st',
-        away: 'group-b-1st',
-        rank: 1,
-      },
-    ];
+/** Kennung und Bezeichnung des n-ten Spiels einer Runde mit `size` Spielen. */
+function roundMatch(size: number, n: number): Pick<PlayoffMatch, 'id' | 'label' | 'rank'> {
+  switch (size) {
+    case 8: return { id: `r16-${String(n)}`, label: `Achtelfinale ${String(n)}` };
+    case 4: return { id: `qf${String(n)}`, label: `Viertelfinale ${String(n)}` };
+    case 2: return { id: `semi${String(n)}`, label: `${String(n)}. Halbfinale` };
+    default: return { id: 'final', label: 'Finale', rank: 1 };
   }
+}
 
-  // Bei mehr Gruppen: Beste 2 Teams ermitteln (vereinfacht)
+const ORDINALS = ['1st', '2nd', '3rd', '4th'];
+
+/** Seite der ersten Runde als Platzhalter („group-a-1st“). */
+function placeholderOf(side: TemplateSide): string {
+  if (side.kind !== 'fixed') {
+    throw new Error('Zuteilplätze gibt es in dieser Fassung nicht');
+  }
+  return `group-${String.fromCharCode('a'.charCodeAt(0) + side.place.group)}-${ORDINALS[side.place.rank - 1]}`;
+}
+
+/**
+ * @TM-142: eine Gruppe – Erster gegen Vierter, Zweiter gegen Dritter. Braucht vier Teams in der Gruppe; ist die Größe
+ * bekannt und kleiner, bricht die Erzeugung sichtbar ab statt Herkünfte ins Leere zu setzen.
+ */
+function singleGroupSemifinals(groupSizes?: GroupSizeInfo): PlayoffMatch[] {
+  const size = groupSizes?.['A'];
+  if (size !== undefined && size < 4) {
+    throw new Error(`Top 4 mit einer Gruppe braucht mindestens 4 Teams (Gruppe A hat ${String(size)})`);
+  }
   return [
-    {
-      id: 'final',
-      label: 'Finale',
-      home: 'group-a-1st',
-      away: 'group-b-1st',
-      rank: 1,
-    },
+    { ...roundMatch(2, 1), home: 'group-a-1st', away: 'group-a-4th', dependsOn: [] },
+    { ...roundMatch(2, 2), home: 'group-a-2nd', away: 'group-a-3rd', dependsOn: [] },
   ];
 }
 
 /**
- * Top 4: Halbfinale + gewählte Platzierungsspiele (Vorbelegung Platz 3) + Finale
- * Standard bei 2 Gruppen
+ * Erste K.-o.-Runde ab 2 Gruppen nach der Setzregel. Leer, wo es (noch) keine gibt: mehr Gruppen als Plätze,
+ * beste n-te (Zuteilplätze), mehr als zwei je Gruppe (außer 2 Gruppen mit 8 Teams), „Alle Plätze“ ohne 2 Gruppen.
  */
-function generateTop4(numberOfGroups: number, places: ReadonlySet<number>, groupSizes?: GroupSizeInfo): PlayoffMatch[] {
-  if (numberOfGroups === 1) {
-    // @TM-142: eine Gruppe – Erster gegen Vierter, Zweiter gegen Dritter. Braucht vier Teams in der Gruppe;
-    // ist die Größe bekannt und kleiner, bricht die Erzeugung sichtbar ab statt Herkünfte ins Leere zu setzen.
-    const size = groupSizes?.['A'];
-    if (size !== undefined && size < 4) {
-      throw new Error(`Top 4 mit einer Gruppe braucht mindestens 4 Teams (Gruppe A hat ${size})`);
-    }
-    return semifinalsWithPlacements([
-      { id: 'semi1', label: '1. Halbfinale', home: 'group-a-1st', away: 'group-a-4th', dependsOn: [] },
-      { id: 'semi2', label: '2. Halbfinale', home: 'group-a-2nd', away: 'group-a-3rd', dependsOn: [] },
-    ], places, false);
+function seededRound(numberOfGroups: number, preset: FinalsPreset, field: FinalsField): PlayoffMatch[] {
+  if (numberOfGroups > field || (preset === 'all-places' && numberOfGroups !== 2)) {
+    return [];
   }
-  // Halbfinale über Kreuz (@TM-015, @TM-142, Vorlage „Top 4“): HF1 = Erster A gegen Zweiter B, HF2 = Erster B gegen
-  // Zweiter A. Ab 3 Gruppen (nur noch Zähl-Helfer des Assistenten, A-12a) dieselbe Paarung.
-  return semifinalsWithPlacements([
-    { id: 'semi1', label: '1. Halbfinale', home: 'group-a-1st', away: 'group-b-2nd', dependsOn: [] },
-    { id: 'semi2', label: '2. Halbfinale', home: 'group-b-1st', away: 'group-a-2nd', dependsOn: [] },
-  ], places, numberOfGroups === 2);
+  const { direct, fillers } = seedingShape(numberOfGroups, field);
+  if (fillers > 0 || (direct > 2 && !(numberOfGroups === 2 && field === 8))) {
+    return [];
+  }
+  return firstRoundTemplate(numberOfGroups, field).map((sides, index) => ({
+    ...roundMatch(field / 2, index + 1), home: placeholderOf(sides.home), away: placeholderOf(sides.away), dependsOn: [],
+  }));
+}
+
+/** Folgerunde: Sieger gegen Sieger benachbarter Spiele (VF1 = AF1/AF2, HF1 = VF1/VF2, Finale = HF1/HF2). */
+function nextRound(previous: readonly PlayoffMatch[]): PlayoffMatch[] {
+  const size = previous.length / 2;
+  return followUpRound(previous.length).map(({ home, away }, index) => ({
+    ...roundMatch(size, index + 1),
+    home: `${previous[home].id}-winner`,
+    away: `${previous[away].id}-winner`,
+    dependsOn: [previous[home].id, previous[away].id],
+  }));
 }
 
 /**
- * Top 8: Viertelfinale + Halbfinale + Finale + Platzierungen 5-8
+ * Gewählte Platzierungsspiele vor dem Finale, Reihenfolge nach @TM-144: Platz 7, 5, 3. Platz 3 ab 4 Teams
+ * (Verlierer HF1 gegen Verlierer HF2, @TM-005); Platz 5/7 nur bei 2 Gruppen mit Halbfinale als erster Runde.
  */
-function generateTop8(numberOfGroups: number, places: ReadonlySet<number>): PlayoffMatch[] {
-  const matches: PlayoffMatch[] = [];
-
-  // Viertelfinale
-  if (numberOfGroups === 2) {
-    // Bei 2 Gruppen: Nur Top 4 möglich (kein echtes Top 8)
-    // Verwende einfach Top 4 Logik
-    return generateTop4(numberOfGroups, places);
-  } else if (numberOfGroups >= 4) {
-    // Bei 4+ Gruppen: klassische Paarungen
-    matches.push(
-      { id: 'qf1', label: 'Viertelfinale 1', home: 'group-a-1st', away: 'group-d-2nd', dependsOn: [] },
-      { id: 'qf2', label: 'Viertelfinale 2', home: 'group-b-1st', away: 'group-c-2nd', dependsOn: [] },
-      { id: 'qf3', label: 'Viertelfinale 3', home: 'group-c-1st', away: 'group-b-2nd', dependsOn: [] },
-      { id: 'qf4', label: 'Viertelfinale 4', home: 'group-d-1st', away: 'group-a-2nd', dependsOn: [] }
-    );
+function withPlacements(
+  matches: readonly PlayoffMatch[], places: ReadonlySet<number>, field: FinalsField, twoGroups: boolean,
+): PlayoffMatch[] {
+  if (field < 4) {
+    return [...matches];
   }
-
-  // Halbfinale
-  matches.push(
-    { id: 'semi1', label: '1. Halbfinale', home: 'qf1-winner', away: 'qf4-winner', dependsOn: ['qf1', 'qf4'] },
-    { id: 'semi2', label: '2. Halbfinale', home: 'qf2-winner', away: 'qf3-winner', dependsOn: ['qf2', 'qf3'] }
-  );
-
-  // Platz 5-8 (nur wenn genug Viertelfinale)
-  if (matches.filter(m => m.id.startsWith('qf')).length >= 4) {
-    // @TM-144: aufsteigend vor dem Finale – Platz 7 vor Platz 5
-    matches.push(
-      { id: 'place78', label: 'Spiel um Platz 7', home: 'qf3-loser', away: 'qf4-loser', rank: [7, 8], dependsOn: ['qf3', 'qf4'] },
-      { id: 'place56', label: 'Spiel um Platz 5', home: 'qf1-loser', away: 'qf2-loser', rank: [5, 6], dependsOn: ['qf1', 'qf2'] }
-    );
+  const afterSemis = ['semi1', 'semi2'];
+  const games: PlayoffMatch[] = [];
+  if (twoGroups && field === 4 && places.has(7)) {
+    games.push({ id: 'place78-direct', label: 'Spiel um Platz 7', home: 'group-a-4th', away: 'group-b-4th', rank: [7, 8], dependsOn: afterSemis });
   }
-
-  // Platz 3, dann Finale (Finale zuletzt: withFinalLast, @TM-144)
-  matches.push(
-    { id: 'third-place', label: 'Spiel um Platz 3', home: 'semi1-loser', away: 'semi2-loser', rank: 3, dependsOn: ['semi1', 'semi2'] },
-    { id: 'final', label: 'Finale', home: 'semi1-winner', away: 'semi2-winner', rank: 1, dependsOn: ['semi1', 'semi2'] }
-  );
-
-  return matches;
-}
-
-/**
- * Top 16: Achtelfinale + Viertelfinale + Halbfinale + Finale
- * Bei 8+ Gruppen: Top 2 pro Gruppe = 16 Teams
- */
-function generateTop16(numberOfGroups: number, places: ReadonlySet<number>): PlayoffMatch[] {
-  const matches: PlayoffMatch[] = [];
-
-  // Bei weniger als 8 Gruppen: Fallback auf Top-8
-  if (numberOfGroups < 8) {
-    return generateTop8(numberOfGroups, places);
+  if (twoGroups && field === 4 && places.has(5)) {
+    games.push({ id: 'place56-direct', label: 'Spiel um Platz 5', home: 'group-a-3rd', away: 'group-b-3rd', rank: [5, 6], dependsOn: afterSemis });
   }
-
-  // Achtelfinale (Round of 16)
-  // Klassische Paarungen: 1A-2H, 1B-2G, 1C-2F, 1D-2E, 1E-2D, 1F-2C, 1G-2B, 1H-2A
-  matches.push(
-    { id: 'r16-1', label: 'Achtelfinale 1', home: 'group-a-1st', away: 'group-h-2nd', dependsOn: [] },
-    { id: 'r16-2', label: 'Achtelfinale 2', home: 'group-b-1st', away: 'group-g-2nd', dependsOn: [] },
-    { id: 'r16-3', label: 'Achtelfinale 3', home: 'group-c-1st', away: 'group-f-2nd', dependsOn: [] },
-    { id: 'r16-4', label: 'Achtelfinale 4', home: 'group-d-1st', away: 'group-e-2nd', dependsOn: [] },
-    { id: 'r16-5', label: 'Achtelfinale 5', home: 'group-e-1st', away: 'group-d-2nd', dependsOn: [] },
-    { id: 'r16-6', label: 'Achtelfinale 6', home: 'group-f-1st', away: 'group-c-2nd', dependsOn: [] },
-    { id: 'r16-7', label: 'Achtelfinale 7', home: 'group-g-1st', away: 'group-b-2nd', dependsOn: [] },
-    { id: 'r16-8', label: 'Achtelfinale 8', home: 'group-h-1st', away: 'group-a-2nd', dependsOn: [] }
-  );
-
-  // Viertelfinale
-  matches.push(
-    { id: 'qf1', label: 'Viertelfinale 1', home: 'r16-1-winner', away: 'r16-8-winner', dependsOn: ['r16-1', 'r16-8'] },
-    { id: 'qf2', label: 'Viertelfinale 2', home: 'r16-2-winner', away: 'r16-7-winner', dependsOn: ['r16-2', 'r16-7'] },
-    { id: 'qf3', label: 'Viertelfinale 3', home: 'r16-3-winner', away: 'r16-6-winner', dependsOn: ['r16-3', 'r16-6'] },
-    { id: 'qf4', label: 'Viertelfinale 4', home: 'r16-4-winner', away: 'r16-5-winner', dependsOn: ['r16-4', 'r16-5'] }
-  );
-
-  // Halbfinale
-  matches.push(
-    { id: 'semi1', label: '1. Halbfinale', home: 'qf1-winner', away: 'qf4-winner', dependsOn: ['qf1', 'qf4'] },
-    { id: 'semi2', label: '2. Halbfinale', home: 'qf2-winner', away: 'qf3-winner', dependsOn: ['qf2', 'qf3'] }
-  );
-
-  // Platz 3, dann Finale (Finale zuletzt: withFinalLast, @TM-144)
-  matches.push(
-    { id: 'third-place', label: 'Spiel um Platz 3', home: 'semi1-loser', away: 'semi2-loser', rank: 3, dependsOn: ['semi1', 'semi2'] },
-    { id: 'final', label: 'Finale', home: 'semi1-winner', away: 'semi2-winner', rank: 1, dependsOn: ['semi1', 'semi2'] }
-  );
-
-  return matches;
-}
-
-/**
- * Alle Plätze: Halbfinale + Platz 7, 5, 3 + Finale (Vorbelegung, @TM-004); bei 2 Gruppen wie „Top 4“ mit allen Plätzen.
- * Reihenfolge: Halbfinale → Platz 7 → Platz 5 → Platz 3 → Finale
- */
-function generateAllPlaces(numberOfGroups: number, places: ReadonlySet<number>): PlayoffMatch[] {
-  if (numberOfGroups >= 4) {
-    // Bei 4+ Gruppen: Verwende Top-8 als Basis (nur noch Zähl-Helfer des Assistenten, A-12a)
-    return generateTop8(numberOfGroups, places);
+  if (places.has(3)) {
+    games.push({ id: 'third-place', label: 'Spiel um Platz 3', home: 'semi1-loser', away: 'semi2-loser', rank: 3, dependsOn: afterSemis });
   }
-  return generateTop4(numberOfGroups, places);
+  return [...matches.slice(0, -1), ...games, ...matches.slice(-1)];
 }
 
 /** Runde eines Finalspiels (Spalte `matches.phase`). */

@@ -8,6 +8,10 @@
  *  - `CYCLE`                   die Herkunft führt über Sieger/Verlierer im Kreis zurück auf das Spiel selbst,
  *  - `MORE_PLACES_THAN_TEAMS`  eine Phase hat mehr Plätze als das Turnier Teams (z. B. Achtelfinale mit 16 Plätzen bei 8 Teams),
  *  - `UNKNOWN_MATCH`           der Verweis zeigt auf ein Spiel, das es im Plan nicht gibt.
+ * Nur für neu erzeugte Pläne (`generated: true`), nie für Lesepfad und Import:
+ *  - `GROUP_WITHOUT_PATH`      eine Gruppe steht in keinem Spiel der ersten K.-o.-Runde,
+ *  - `SIDE_WITHOUT_SOURCE`     eine Seite hat keine Herkunft,
+ *  - `SAME_GROUP_FIRST_ROUND`  ein Spiel der ersten K.-o.-Runde paart zwei Teams derselben Gruppe.
  * Jeder Fehler nennt Spiel, Seite und die Stelle als Text („Halbfinale 2, Gastseite“); `formatFinalsPlanError` macht die
  * Meldung für Menschen daraus. Framework-frei (core). Dieselben Fehlerfälle prüft die Fixture `finals-plan-errors.json`
  * ab A-15a auch gegen `set_slot_source` (Server-Zwilling).
@@ -26,12 +30,15 @@ export type FinalsPlanErrorCode =
   | 'RANK_EXCEEDS_GROUP'
   | 'CYCLE'
   | 'MORE_PLACES_THAN_TEAMS'
-  | 'UNKNOWN_MATCH';
+  | 'UNKNOWN_MATCH'
+  | 'GROUP_WITHOUT_PATH'
+  | 'SIDE_WITHOUT_SOURCE'
+  | 'SAME_GROUP_FIRST_ROUND';
 
 export type FinalsPlanPhase = 'roundOf16' | 'quarterfinal' | 'semifinal' | 'final';
 
 /** Was die Prüfung von einem Spiel der Finalrunde braucht (auch `Match` und `ScheduledMatch` passen). */
-export type FinalsPlanMatch = Pick<Match, 'id' | 'slotA' | 'slotB' | 'originA' | 'originB' | 'label' | 'phase'>;
+export type FinalsPlanMatch = Pick<Match, 'id' | 'slotA' | 'slotB' | 'originA' | 'originB' | 'label' | 'phase' | 'finalType'>;
 
 export interface FinalsPlanGroup {
   id: string;
@@ -167,8 +174,62 @@ function cycleSides(matches: readonly FinalsPlanMatch[], names: ReadonlyMap<stri
   return new Set((forward.length > 0 ? forward : edges).map((edge) => edge.key));
 }
 
+const PLACEMENT_TYPES: ReadonlySet<string> = new Set(['thirdPlace', 'fifthSixth', 'seventhEighth']);
+
+/** Hat die Seite überhaupt eine Herkunft? Eine unbekannte Art zählt (@TM-183). */
+const hasSource = (match: FinalsPlanMatch, side: Side): boolean =>
+  (side === 'A' ? (match.originA ?? slotSource(match.slotA)) : (match.originB ?? slotSource(match.slotB))) !== undefined;
+
+/** Erste K.-o.-Runde: keine Seite aus einem Spielergebnis, kein Platzierungsspiel. */
+const isFirstRound = (match: FinalsPlanMatch): boolean =>
+  !PLACEMENT_TYPES.has(match.finalType ?? '') && SIDES.every((side) => sourceOfSide(match, side)?.kind !== 'matchResult');
+
+/** Die Prüfungen nur für neu erzeugte Pläne (Record Turniermodi, @TM-002 und „Zusage“). Leere Finalrunde: keine. */
+function generatedPlanErrors(
+  matches: readonly FinalsPlanMatch[], groups: readonly FinalsPlanGroup[], names: ReadonlyMap<string, Named>,
+): FinalsPlanError[] {
+  if (matches.length === 0) { return []; }
+  const errors: FinalsPlanError[] = [];
+  const named = (match: FinalsPlanMatch): Named => names.get(match.id) ?? { phase: 'final', name: match.id };
+  const stelle = (match: FinalsPlanMatch, side: Side) => ({
+    matchId: match.id, side, phase: named(match).phase,
+    position: `${named(match).name}, ${side === 'A' ? 'Heimseite' : 'Gastseite'}`,
+  });
+
+  for (const match of matches) {
+    for (const side of SIDES) {
+      if (!hasSource(match, side)) {
+        errors.push({ code: 'SIDE_WITHOUT_SOURCE', ...stelle(match, side) });
+      }
+    }
+  }
+
+  const firstRound = matches.filter(isFirstRound);
+  const represented = new Set<string>();
+  for (const match of firstRound) {
+    const [home, away] = SIDES.map((side) => sourceOfSide(match, side));
+    for (const source of [home, away]) {
+      if (source?.kind === 'groupRank') { represented.add(source.group); }
+    }
+    if (groups.length > 1 && home?.kind === 'groupRank' && away?.kind === 'groupRank' && home.group === away.group) {
+      errors.push({ code: 'SAME_GROUP_FIRST_ROUND', ...stelle(match, 'B'), group: home.group });
+    }
+  }
+
+  const anchor = firstRound[0] ?? matches[0];
+  const { phase } = named(anchor);
+  for (const group of groups) {
+    if (!represented.has(group.id)) {
+      errors.push({ code: 'GROUP_WITHOUT_PATH', matchId: anchor.id, phase, position: PHASE_NAME[phase], group: group.id });
+    }
+  }
+  return errors;
+}
+
 /** Prüft die Herkunft aller Plätze der Finalrunde. `groups`: alle Gruppen des Turniers mit ihrer Teamzahl. */
-export function validateFinalsPlan(matches: readonly FinalsPlanMatch[], groups: readonly FinalsPlanGroup[]): FinalsPlanResult {
+export function validateFinalsPlan(
+  matches: readonly FinalsPlanMatch[], groups: readonly FinalsPlanGroup[], options: { generated?: boolean } = {},
+): FinalsPlanResult {
   const names = nameMatches(matches);
   const cycles = cycleSides(matches, names);
   const totalTeams = groups.reduce((sum, group) => sum + group.teamCount, 0);
@@ -212,6 +273,9 @@ export function validateFinalsPlan(matches: readonly FinalsPlanMatch[], groups: 
       });
     }
   }
+  if (options.generated === true) {
+    errors.push(...generatedPlanErrors(matches, groups, names));
+  }
   return errors.length === 0 ? { ok: true } : { ok: false, errors };
 }
 
@@ -225,6 +289,9 @@ function reasonOf(error: FinalsPlanError): string {
     case 'CYCLE': return `${source} hängt vom eigenen Ergebnis ab (Herkunft im Kreis)`;
     case 'MORE_PLACES_THAN_TEAMS': return `${error.places ?? 0} Plätze, aber nur ${error.teams ?? 0} Teams`;
     case 'UNKNOWN_MATCH': return `${source}: das Vorgängerspiel gibt es nicht`;
+    case 'GROUP_WITHOUT_PATH': return `Gruppe ${error.group ?? ''} kommt nicht vor`;
+    case 'SIDE_WITHOUT_SOURCE': return 'ohne Herkunft';
+    case 'SAME_GROUP_FIRST_ROUND': return `beide Teams kommen aus Gruppe ${error.group ?? ''}`;
   }
 }
 

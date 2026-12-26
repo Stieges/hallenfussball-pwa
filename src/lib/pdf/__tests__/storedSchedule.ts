@@ -1,11 +1,12 @@
 /**
  * Testhilfe (A-12a): Spielplan eines GESPEICHERTEN Turniers mit 3 und mehr Gruppen (Top 8, Top 16).
  *
- * Seit A-12a erzeugt der Generator beim Anlegen eine Finalrunde nur für 1 und 2 Gruppen (Plan GA4 v2, Daniel E6);
- * größere Turniere liegen nur noch als gespeicherte Daten vor (Altbestand bzw. nach dem MVP). Gedruckt werden sie über
- * den Lesepfad von `generateFullSchedule` (vorhandene Spiele). Diese Hilfe baut solche Spiele wie früher: Gruppenspiele
- * aus dem Generator, Finalrunde aus den Bausteinen der Vorlage (`generatePlayoffDefinitions` → `generatePlayoffSchedule`
- * mit den echten Gruppen) – ohne die Sperre des Anlegens. Reine Testdaten.
+ * Beim Anlegen entsteht eine Finalrunde nur für 1 und 2 Gruppen (Sperre bis B1.5); größere Turniere liegen als
+ * gespeicherte Daten vor. Gedruckt werden sie über den Lesepfad von `generateFullSchedule` (vorhandene Spiele). Diese
+ * Hilfe baut solche Spiele mit dem HEUTIGEN Generator: Gruppenspiele aus `generateFullSchedule`, Finalrunde aus den
+ * Bausteinen der Vorlage (`generatePlayoffDefinitions` → `generatePlayoffSchedule` mit den echten Gruppen) – ohne die
+ * Sperre des Anlegens. Sie bildet also nicht die alte Bauart ab (die prüft `schedulePdf.bestand.b14.test.ts`).
+ * Reine Testdaten.
  */
 import { generateFullSchedule, generatePlayoffDefinitions, generatePlayoffSchedule, type GeneratedSchedule } from '../../../core/generators';
 import type { Match, Tournament } from '../../../types/tournament';

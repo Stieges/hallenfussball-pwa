@@ -217,3 +217,48 @@ describe('@TM-180 gespeichertes Turnier mit 3 und mehr Gruppen bekommt keine Fin
     expect(all.map((m) => m.id)).toEqual(tournament.matches.map((m) => m.id));
   });
 });
+
+/**
+ * B1.4 (#763 V3) – weitere Fälle des Lesepfads: nur Platz 5 bzw. 7, ungleich große Gruppen, Bezeichnungen der Spiele
+ * und eine als `null` gespeicherte Platzwahl. Die Zeilen oben bleiben unverändert.
+ */
+describe('@TM-181 Lesepfad: weitere gespeicherte Einstellungen', () => {
+  const SEMIS_8 = [
+    '#13 | 10:02-10:09 | Feld 1 | semifinal | - | 1A / 2B',
+    '#14 | 10:02-10:09 | Feld 2 | semifinal | - | 1B / 2A',
+  ];
+  const lastTwo = (place: string): string[] => [
+    `#15 | 10:12-10:19 | Feld 1 | final | ${place}`,
+    '#16 | 10:22-10:29 | Feld 1 | final | final | winner#13 / winner#14',
+  ];
+
+  it.each<[string, Stored, string[]]>([
+    ['alte Schalter: nur Platz 5', { finals: { final: true, thirdPlace: true, fifthSixth: true, seventhEighth: false }, finalsConfig: { preset: 'all-places', placements: [5] } },
+      [...SEMIS_8, ...lastTwo('fifthSixth | 3A / 3B')]],
+    ['alte Schalter: nur Platz 7', { finalsConfig: { preset: 'all-places', placements: [7] } },
+      [...SEMIS_8, ...lastTwo('seventhEighth | 4A / 4B')]],
+  ])('@TM-181 %s', (_name, input, lines) => {
+    expect(finalLines(stored(input))).toEqual(lines);
+  });
+
+  it('@TM-181 ungleich große Gruppen (4 und 3), Vorbelegung „alle Plätze“: ohne Spiel um Platz 7', () => {
+    const labels = generateFullSchedule(stored({ teamsInB: 3, finalsConfig: { preset: 'all-places' } })).allMatches
+      .filter((m) => m.phase !== 'groupStage').map((m) => m.label);
+
+    expect(labels).toEqual(['1. Halbfinale', '2. Halbfinale', 'Spiel um Platz 5', 'Spiel um Platz 3', 'Finale']);
+  });
+
+  it('@TM-181 Bezeichnungen der nachträglich erzeugten Spiele', () => {
+    const labels = generateFullSchedule(stored({ finalsConfig: { preset: 'all-places' } })).allMatches
+      .filter((m) => m.phase !== 'groupStage').map((m) => m.label);
+
+    expect(labels).toEqual(['1. Halbfinale', '2. Halbfinale', 'Spiel um Platz 7', 'Spiel um Platz 5', 'Spiel um Platz 3', 'Finale']);
+  });
+
+  it('@TM-180 3 Gruppen mit als `null` gespeicherter Platzwahl: dieselben Spiele, kein Absturz', () => {
+    const finalsConfig = { preset: 'top-4', placements: null } as unknown as FinalsConfig;
+    const tournament = stored({ groups: 3, finalsConfig });
+
+    expect(generateFullSchedule(tournament).allMatches.map((m) => m.id)).toEqual(tournament.matches.map((m) => m.id));
+  });
+});

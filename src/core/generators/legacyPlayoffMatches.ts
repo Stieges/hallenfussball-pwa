@@ -29,6 +29,10 @@ export function legacyFinalsDefinitions(
   teamsPerGroup: readonly number[],
   config: FinalsConfig,
 ): PlayoffMatchDefinition[] {
+  // Zuerst die Gruppengrenze: ab 3 Gruppen entsteht nichts, gleich was sonst gespeichert ist (#763 V1)
+  if ((groupCount ?? 0) > 2) {
+    return [];
+  }
   if (config.preset === 'none' || groupCount === undefined || groupCount !== teamsPerGroup.length) {
     return [];
   }

@@ -4,13 +4,15 @@
  * erzeugten Plan (Fixliste B-28a3-3a, Punkt 1), nicht aus der Voreinstellung.
  */
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_MATCH_COCKPIT_SETTINGS, type PlacementCriterion, type Team, type Tournament } from '../../../types/tournament';
+import { DEFAULT_MATCH_COCKPIT_SETTINGS, type Match, type PlacementCriterion, type Team, type Tournament } from '../../../types/tournament';
 import { koLines, pdfRuleLines, pdfRulesFrom, type PdfRules } from '../rules';
 import { buildPdfTexts } from '../translations';
 import { hallencupSchedule, hallencupTournament } from './pdfFixture';
 import { translatorFor } from './pdfText';
 import { testUuid } from '../../../test/testIds';
-import { storedSchedule } from './storedSchedule';
+import { storedMatches } from './storedSchedule';
+import { generateFullSchedule } from '../../../core/generators';
+import { pendingSlot } from '../../../core/models/matchSlot';
 
 const de = buildPdfTexts(translatorFor('de'), 'de');
 const en = buildPdfTexts(translatorFor('en'), 'en');
@@ -173,8 +175,19 @@ describe('Regeln folgen dem erzeugten Plan, nicht der Voreinstellung (Fixliste 1
       placementLogic: PLACEMENT,
       finalsConfig: { preset: 'top-16', tiebreaker: 'goldenGoal', tiebreakerByRound: { semifinal: 'shootout' } },
     });
-    // 4 Gruppen: seit A-12a nur noch als gespeichertes Turnier (Lesepfad), der Generator legt es nicht mehr an
-    const rules = { ...pdfRulesFrom(tournament, storedSchedule(tournament)), rulebook: undefined };
+    // 4 Gruppen: nur noch als gespeichertes Turnier (Lesepfad). Die alte Bauart hat auch Spiele um Platz 5 und 7 aus den
+    // Viertelfinal-Verlierern; die erzeugt der Generator seit B1.4 nicht mehr, deshalb stehen sie hier von Hand.
+    const matches = storedMatches({ ...tournament, finalsConfig: { preset: 'top-8' } });
+    const quarter = matches.filter((m) => m.phase === 'quarterfinal');
+    const placement = (finalType: 'fifthSixth' | 'seventhEighth', from: number, label: string): Match => {
+      const [a, b] = [quarter[from], quarter[from + 1]].map((q) => ({ kind: 'matchResult' as const, matchId: q.id, role: 'loser' as const }));
+      return { id: testUuid(990 + from), round: 90 + from, field: 1, label, finalType, isFinal: true, phase: 'final',
+        matchNumber: 90 + from, slotA: pendingSlot(a), slotB: pendingSlot(b), originA: a, originB: b };
+    };
+    const stored = { ...tournament, matches: [
+      ...matches, placement('seventhEighth', 2, 'Spiel um Platz 7'), placement('fifthSixth', 0, 'Spiel um Platz 5'),
+    ] };
+    const rules = { ...pdfRulesFrom(stored, generateFullSchedule(stored)), rulebook: undefined };
     expect(koLines(rules, de)).toEqual([
       'Viertelfinale, Platzierungsspiele und Finale: bei Gleichstand Golden Goal',
       'Halbfinale: bei Gleichstand Strafstoßschießen, 5 Schützen je Team',

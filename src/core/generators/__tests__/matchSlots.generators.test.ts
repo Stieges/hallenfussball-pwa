@@ -147,11 +147,19 @@ describe('Finalrunde (playoffScheduler) – Herkunft strukturiert, Verweis auf e
     expect(sources.some((s) => s?.kind === 'matchResult' && s.matchId === 'semi1')).toBe(false);
   });
 
+  // B1.4 (Setzregel): nur diese Kombinationen haben eine Struktur; sonst bräuchte es beste n-te (Zuteilplätze),
+  // mehr als zwei je Gruppe oder es gäbe mehr Gruppen als Plätze.
+  const WITH_MATCHES: Readonly<Record<string, readonly number[]>> = {
+    'final-only': [2], 'top-4': [2, 4], 'top-8': [2, 4, 8], 'top-16': [8], 'all-places': [2],
+  };
   const presets: FinalsPreset[] = ['final-only', 'top-4', 'top-8', 'top-16', 'all-places'];
   const combos = presets.flatMap((preset) => [2, 3, 4, 5, 6, 7, 8].map((groups) => [preset, groups] as const));
-  // top-8/top-16 mit 3 Gruppen: siehe Bestandstest C-PLAYOFF-3GROUPS unten (keine Anforderung).
-  const knownEmpty = new Set(['top-8:3', 'top-16:3']);
-  const tm015Combos = combos.filter(([preset, groups]) => !knownEmpty.has(`${preset}:${groups}`));
+  const tm015Combos = combos.filter(([preset, groups]) => WITH_MATCHES[preset].includes(groups));
+  const emptyCombos = combos.filter(([preset, groups]) => !WITH_MATCHES[preset].includes(groups));
+
+  it.each(emptyCombos)('B1.4 %s mit %i Gruppen: keine Finalrunde (nie eine halbe)', (preset, groups) => {
+    expect(playoffs(groups, preset)).toHaveLength(0);
+  });
 
   it.each(tm015Combos)('@TM-015 %s mit %i Gruppen: jeder Finalrunden-Slot offen, gültig und verweist auf ein Spiel im Turnier', (preset, groups) => {
     const matches = playoffs(groups, preset);

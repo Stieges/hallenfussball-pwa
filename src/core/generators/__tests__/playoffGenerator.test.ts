@@ -70,10 +70,8 @@ describe('generatePlayoffMatches preset=final-only', () => {
     expect(matches[0].rank).toBe(1);
   });
 
-  it('generates 1 final match for 4 groups (simplified)', () => {
-    const matches = generatePlayoffMatches(4, { preset: 'final-only' });
-    expect(matches).toHaveLength(1);
-    expect(matches[0].id).toBe('final');
+  it('mehr Gruppen als Plätze (4 Gruppen, 2 Plätze): kein Finale nur aus Gruppe A und B (B1.4)', () => {
+    expect(generatePlayoffMatches(4, { preset: 'final-only' })).toEqual([]);
   });
 });
 
@@ -134,30 +132,17 @@ describe('generatePlayoffMatches preset=top-4', () => {
 // =============================================================================
 
 describe('generatePlayoffMatches preset=top-8', () => {
-  it('falls back to top-4 for 2 groups', () => {
+  it('2 Gruppen: in der Struktur ein Viertelfinale der ersten vier (ob es angeboten wird, prüft die Vorlage)', () => {
     const matches = generatePlayoffMatches(2, { preset: 'top-8' });
-    // Same as top-4
-    expect(matches).toHaveLength(4);
-    expect(getMatchIds(matches)).toContain('semi1');
-    expect(getMatchIds(matches)).not.toContain('qf1');
+
+    expect(getMatchIds(matches)).toEqual(['qf1', 'qf2', 'qf3', 'qf4', 'semi1', 'semi2', 'third-place', 'final']);
   });
 
-  it('generates quarterfinals + semis + placements for 4 groups', () => {
+  it('4 Gruppen: Viertelfinale, Halbfinale, Platz 3 und Finale – keine Spiele aus Viertelfinal-Verlierern', () => {
     const matches = generatePlayoffMatches(4, { preset: 'top-8' });
 
-    const ids = getMatchIds(matches);
-    // 4 QF + 2 SF + place56 + place78 + third + final = 10
-    expect(ids).toContain('qf1');
-    expect(ids).toContain('qf2');
-    expect(ids).toContain('qf3');
-    expect(ids).toContain('qf4');
-    expect(ids).toContain('semi1');
-    expect(ids).toContain('semi2');
-    expect(ids).toContain('place56');
-    expect(ids).toContain('place78');
-    expect(ids).toContain('third-place');
-    expect(ids).toContain('final');
-    expect(matches).toHaveLength(10);
+    expect(getMatchIds(matches)).toEqual(['qf1', 'qf2', 'qf3', 'qf4', 'semi1', 'semi2', 'third-place', 'final']);
+    expect(matches.flatMap((m) => [m.home, m.away]).filter((ref) => /^qf\d-loser$/.test(ref))).toEqual([]);
   });
 
   it('cross-seeds quarterfinals for 4 groups', () => {
@@ -165,32 +150,22 @@ describe('generatePlayoffMatches preset=top-8', () => {
     const qf1 = matches.find(m => m.id === 'qf1')!;
     const qf4 = matches.find(m => m.id === 'qf4')!;
 
-    expect(qf1.home).toBe('group-a-1st');
-    expect(qf1.away).toBe('group-d-2nd');
-    expect(qf4.home).toBe('group-d-1st');
-    expect(qf4.away).toBe('group-a-2nd');
+    expect([qf1.home, qf1.away]).toEqual(['group-a-1st', 'group-b-2nd']);
+    expect([qf4.home, qf4.away]).toEqual(['group-d-1st', 'group-c-2nd']);
   });
 
-  it('semifinals depend on quarterfinals', () => {
+  it('semifinals depend on quarterfinals (HF1 = VF1/VF2, HF2 = VF3/VF4)', () => {
     const matches = generatePlayoffMatches(4, { preset: 'top-8' });
     const semi1 = matches.find(m => m.id === 'semi1')!;
-    expect(semi1.dependsOn).toContain('qf1');
-    expect(semi1.dependsOn).toContain('qf4');
-    expect(semi1.home).toBe('qf1-winner');
-    expect(semi1.away).toBe('qf4-winner');
+    const semi2 = matches.find(m => m.id === 'semi2')!;
+
+    expect([semi1.home, semi1.away]).toEqual(['qf1-winner', 'qf2-winner']);
+    expect(semi1.dependsOn).toEqual(['qf1', 'qf2']);
+    expect([semi2.home, semi2.away]).toEqual(['qf3-winner', 'qf4-winner']);
   });
 
-  it('placement matches for places 5-8', () => {
-    const matches = generatePlayoffMatches(4, { preset: 'top-8' });
-    const place56 = matches.find(m => m.id === 'place56')!;
-    const place78 = matches.find(m => m.id === 'place78')!;
-
-    expect(place56.rank).toEqual([5, 6]);
-    expect(place56.home).toBe('qf1-loser');
-    expect(place56.away).toBe('qf2-loser');
-    expect(place78.rank).toEqual([7, 8]);
-    expect(place78.home).toBe('qf3-loser');
-    expect(place78.away).toBe('qf4-loser');
+  it('keine Finalrunde, wo beste Zweite nötig wären (3 Gruppen)', () => {
+    expect(generatePlayoffMatches(3, { preset: 'top-8' })).toEqual([]);
   });
 
   it('has consistent dependsOn references', () => {
@@ -203,16 +178,10 @@ describe('generatePlayoffMatches preset=top-8', () => {
 // =============================================================================
 
 describe('generatePlayoffMatches preset=top-16', () => {
-  it('falls back to top-8 for < 8 groups', () => {
-    const matchesFor4 = generatePlayoffMatches(4, { preset: 'top-16' });
-    const matchesTop8 = generatePlayoffMatches(4, { preset: 'top-8' });
-    expect(matchesFor4).toEqual(matchesTop8);
-  });
-
-  it('falls back to top-4 for 2 groups', () => {
-    const matches = generatePlayoffMatches(2, { preset: 'top-16' });
-    expect(matches).toHaveLength(4);
-    expect(getMatchIds(matches)).toContain('semi1');
+  it('keine Struktur unter 8 Gruppen (beste n-te bzw. mehr als zwei je Gruppe)', () => {
+    for (const groups of [2, 4, 6, 7]) {
+      expect(generatePlayoffMatches(groups, { preset: 'top-16' })).toEqual([]);
+    }
   });
 
   it('generates full R16 bracket for 8 groups', () => {
@@ -229,24 +198,21 @@ describe('generatePlayoffMatches preset=top-16', () => {
     expect(ids).toContain('final');
   });
 
-  it('R16 uses mirror seeding (A1 vs H2, B1 vs G2, ...)', () => {
+  it('Achtelfinale nach der Setzregel: AF1 1A–2B, AF8 1H–2G', () => {
     const matches = generatePlayoffMatches(8, { preset: 'top-16' });
     const r161 = matches.find(m => m.id === 'r16-1')!;
     const r168 = matches.find(m => m.id === 'r16-8')!;
 
-    expect(r161.home).toBe('group-a-1st');
-    expect(r161.away).toBe('group-h-2nd');
-    expect(r168.home).toBe('group-h-1st');
-    expect(r168.away).toBe('group-a-2nd');
+    expect([r161.home, r161.away]).toEqual(['group-a-1st', 'group-b-2nd']);
+    expect([r168.home, r168.away]).toEqual(['group-h-1st', 'group-g-2nd']);
   });
 
-  it('QF depends on R16 matches', () => {
+  it('QF depends on R16 matches (VF1 = AF1/AF2)', () => {
     const matches = generatePlayoffMatches(8, { preset: 'top-16' });
     const qf1 = matches.find(m => m.id === 'qf1')!;
-    expect(qf1.dependsOn).toContain('r16-1');
-    expect(qf1.dependsOn).toContain('r16-8');
-    expect(qf1.home).toBe('r16-1-winner');
-    expect(qf1.away).toBe('r16-8-winner');
+
+    expect(qf1.dependsOn).toEqual(['r16-1', 'r16-2']);
+    expect([qf1.home, qf1.away]).toEqual(['r16-1-winner', 'r16-2-winner']);
   });
 
   it('has consistent dependsOn references', () => {
@@ -346,16 +312,10 @@ describe('generatePlayoffMatches preset=all-places', () => {
     expect(final.dependsOn).toContain('place78-direct');
   });
 
-  it('falls back to top-8 for 4+ groups', () => {
-    const matches = generatePlayoffMatches(4, { preset: 'all-places' });
-    const matchesTop8 = generatePlayoffMatches(4, { preset: 'top-8' });
-    expect(matches).toEqual(matchesTop8);
-  });
-
-  it('falls back to top-4 for 3 groups', () => {
-    const matches = generatePlayoffMatches(3, { preset: 'all-places' });
-    const matchesTop4 = generatePlayoffMatches(3, { preset: 'top-4' });
-    expect(matches).toEqual(matchesTop4);
+  it('„Alle Plätze“ gibt es nur bei 2 Gruppen', () => {
+    for (const groups of [3, 4, 8]) {
+      expect(generatePlayoffMatches(groups, { preset: 'all-places' })).toEqual([]);
+    }
   });
 
   it('has consistent dependsOn references', () => {
@@ -416,8 +376,8 @@ describe('getExpectedMatchCount', () => {
     expect(getExpectedMatchCount('top-4', 2)).toBe(4);
   });
 
-  it('returns 10 for top-8 with 4 groups', () => {
-    expect(getExpectedMatchCount('top-8', 4)).toBe(10);
+  it('returns 8 for top-8 with 4 groups', () => {
+    expect(getExpectedMatchCount('top-8', 4)).toBe(8);
   });
 
   it('returns 16 for top-16 with 8 groups', () => {
