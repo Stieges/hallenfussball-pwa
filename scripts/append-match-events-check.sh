@@ -461,7 +461,12 @@ if [[ "$MODE" == "gegenprobe" ]]; then
     exit 1
   fi
   echo "GEGENPROBE: Akteursermittlung leadMatches -> writeMatchData" >&2
-  sed "s/has_tournament_permission(v_tournament_id, 'leadMatches')/has_tournament_permission(v_tournament_id, 'writeMatchData')/" "$NEWEST_APPEND_FILE" | psql_stdin
+  # 20261228_001 liegt schon oben: der Fail-fast-Block von 20261223_001 kennt dessen cache_columns nicht und braeche hier ab,
+  # bevor die Mutation wirkt (wie match-engine-parity.sh ohne den Block). Danach cache_columns wieder in der juengsten Fassung.
+  sed "s/has_tournament_permission(v_tournament_id, 'leadMatches')/has_tournament_permission(v_tournament_id, 'writeMatchData')/" "$NEWEST_APPEND_FILE" \
+    | python3 -c 'import re,sys; s=sys.stdin.read(); sys.stdout.write(re.sub(r"(?ms)^DO \$\$\n.*?^\$\$;\n", "", s, count=1) if sys.argv[1] == "1" else s)' \
+      "$([[ -n "$SIEGER_FILE" && "$NEWEST_APPEND_FILE" == "$KORR_FILE" ]] && echo 1 || echo 0)" | psql_stdin
+  if [[ -n "$SIEGER_FILE" ]]; then psql_stdin < "$SIEGER_FILE"; fi
 fi
 if [[ "$MODE" == "without-column-guard" ]]; then
   echo "GEGENPROBE C: DROP TRIGGER matches_guard_engine_columns" >&2
