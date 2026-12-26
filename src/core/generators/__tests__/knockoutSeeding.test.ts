@@ -79,7 +79,7 @@ describe('@TM-142 4 Teams in der Finalrunde bei 1 und 2 Gruppen', () => {
   });
 });
 
-describe('@TM-171 @TM-172 4 Gruppen', () => {
+describe('@TM-171 @TM-172:teil 4 Gruppen', () => {
   it('@TM-171 8 Teams: VF1 und VF3 über Kreuz, Erster und Zweiter in verschiedenen Hälften, HF1 = Sieger VF1 gegen VF2', () => {
     const matches = spelled(4, 8, []);
     expect(matches[0]).toBe('VF1 1A – 2B');
@@ -91,7 +91,7 @@ describe('@TM-171 @TM-172 4 Gruppen', () => {
     expect(followUpRound(4)[0]).toEqual({ home: 0, away: 1 });
   });
 
-  it('@TM-172 4 Teams: Halbfinale der Gruppensieger', () => {
+  it('@TM-172:teil 4 Teams: Halbfinale der Gruppensieger', () => {
     expect(spelled(4, 4, [])).toEqual(['HF1 1A – 1B', 'HF2 1C – 1D']);
   });
 });

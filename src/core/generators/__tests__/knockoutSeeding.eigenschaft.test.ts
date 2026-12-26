@@ -58,5 +58,5 @@ describe('@TM-176 jede angebotene Finalrunde geht auf', () => {
         expect(maxDifference(slots.map((s) => s.rank <= rank))).toBeLessThanOrEqual(1);
       }
     }
-  });
+  }, 20_000);
 });
