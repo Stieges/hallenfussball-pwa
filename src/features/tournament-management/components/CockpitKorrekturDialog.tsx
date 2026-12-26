@@ -12,6 +12,7 @@ import { InlineNotice } from '../../../components/ui/molecules/InlineNotice';
 import { DialogActions } from '../../../components/ui/molecules/DialogActions';
 import { DialogSurface } from '../../../components/ui/molecules/DialogSurface';
 import { cssVars, dialogWidths } from '../../../design-tokens';
+import { standText } from '../hooks/scheduleCorrection';
 
 export interface CockpitKorrekturDialogProps {
   matchNumber: number;
@@ -20,6 +21,8 @@ export interface CockpitKorrekturDialogProps {
   /** Das bisher geltende Ergebnis (ohne Strafstoßschießen). */
   scoreHome: number;
   scoreAway: number;
+  /** Das geltende Strafstoßergebnis, wo es eins gibt (@EK-068). */
+  penalty?: { a: number; b: number };
   /** @EK-032: Hinweis „Spiel 7 wurde inzwischen von Olli geändert (jetzt 2:2)“; `scoreHome`/`scoreAway` zeigen dann schon den neuen Stand. */
   staleHint?: string;
   /** Vorbelegung der Felder (Zwischenschutz: die getippte Eingabe bleibt stehen); ohne Angabe das bisherige Ergebnis. */
@@ -38,13 +41,14 @@ const hintStyle: CSSProperties = { margin: 0, color: cssVars.colors.textSecondar
 
 const asCount = (value: string): number | null => (/^\d+$/.test(value.trim()) ? Number(value.trim()) : null);
 
-export function CockpitKorrekturDialog({ matchNumber, homeName, awayName, scoreHome, scoreAway, staleHint, initialHome, initialAway, onWeiter, onAbbrechen }: CockpitKorrekturDialogProps) {
+export function CockpitKorrekturDialog({ matchNumber, homeName, awayName, scoreHome, scoreAway, penalty, staleHint, initialHome, initialAway, onWeiter, onAbbrechen }: CockpitKorrekturDialogProps) {
   const { t } = useTranslation('tournament');
   const [home, setHome] = useState(String(initialHome ?? scoreHome));
   const [away, setAway] = useState(String(initialAway ?? scoreAway));
   const homeCount = asCount(home);
   const awayCount = asCount(away);
-  const unveraendert = homeCount === scoreHome && awayCount === scoreAway;
+  // Mit Strafstoßergebnis darf der Endstand bleiben: danach lässt sich allein das Ergebnis des Schießens ändern (@EK-068)
+  const unveraendert = penalty === undefined && homeCount === scoreHome && awayCount === scoreAway;
   const hint = homeCount === null || awayCount === null ? t('correctionDialog.validation.missing') : unveraendert ? t('correctionDialog.validation.mustDiffer') : null;
 
   return (
@@ -52,7 +56,7 @@ export function CockpitKorrekturDialog({ matchNumber, homeName, awayName, scoreH
       <div style={bodyStyle} data-testid="cockpit-korrektur-dialog">
         <h2 id="cockpit-korrektur-title" style={titleStyle}>{t('correctionDialog.titleMatch', { number: matchNumber })}</h2>
         {staleHint !== undefined && <InlineNotice tone="warn" data-testid="cockpit-korrektur-stale">{staleHint}</InlineNotice>}
-        <p style={textStyle}>{t('correctionDialog.currentResult')}: {homeName} {scoreHome}:{scoreAway} {awayName}</p>
+        <p style={textStyle}>{t('correctionDialog.currentResult')}: {homeName} {standText({ a: scoreHome, b: scoreAway, penalty }, t)} {awayName}</p>
         <div style={rowStyle}>
           <div style={fieldStyle}>
             <Input label={t('correctionDialog.goalsFor', { team: homeName })} type="number" min={0} step={1} value={home} onChange={setHome} data-testid="cockpit-korrektur-home" />

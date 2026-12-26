@@ -327,12 +327,28 @@ probes() {
 # --- Gegenbeispiele nach dem Einspielen (Review V4) -------------------------------------------------------
 hinweis() { q "SELECT ko.hinw('$1', ko.fin('$1', 'final'));"; }
 finale_heim() { q "SELECT harness.side(ko.fin('$1', 'final'), 'A');"; }
+finale_marke() { q "SELECT CASE WHEN reassigned_at IS NULL THEN 'ohne Marke' ELSE 'neu besetzt' END FROM public.matches WHERE id = ko.fin('$1', 'final');"; }
 gruppenzeilen() { # alle Gruppenspiele des Turniers: daraus (und nur daraus) entsteht die Tabelle
   q "SELECT md5(string_agg(concat_ws('|', id, score_a, score_b, coalesce(penalty_score_a, -1), coalesce(penalty_score_b, -1), coalesce(decided_by, '-'), match_status), ';' ORDER BY id))
        FROM public.matches WHERE tournament_id = '$1' AND NOT coalesce(is_final, false);"
 }
 gegenbeispiele() {
   local t m g h vorher
+
+  t="$(newko)"; m="$(hf1 "$t")"; entry "$m" 1 1 "$(so 3 4)" >/dev/null
+  check "V5-1 @EK-068 Vorbedingung: 1:1, 3:4 fuer DJK Berg, Finale nicht angepfiffen und ohne Marke" \
+    "1:1|p=3:4|penalty|DJK Berg|mr|ohne Marke" "$(row "$m")|$(finale_heim "$t")|$(finale_marke "$t")"
+  check "V5-1 @EK-068 nur das Strafstossergebnis 3:4 auf 4:3: Finale Heim FC Nord, als neu besetzt markiert" \
+    "accepted|1:1|p=4:3|penalty|FC Nord|mr|neu besetzt" \
+    "$(corr "$m" 1 1 "$(so 4 3)")|$(row "$m")|$(finale_heim "$t")|$(finale_marke "$t")"
+  t="$(newko)"; m="$(hf1 "$t")"; entry "$m" 1 1 "$(so 3 4)" >/dev/null
+  check "V5-2 @EK-068 Gegenbeispiel 3:4 auf 3:5 (gleicher Sieger): keine Marke, kein Hinweis" \
+    "accepted|1:1|p=3:5|penalty|DJK Berg|mr|ohne Marke|" \
+    "$(corr "$m" 1 1 "$(so 3 5)")|$(row "$m")|$(finale_heim "$t")|$(finale_marke "$t")|$(hinweis "$t")"
+  t="$(newko)"; m="$(hf1 "$t")"; led "$t" "$m"
+  check "V5-3 @EK-068 nach geleitetem Schiessen (3:0) nur das Strafstossergebnis auf 2:4: Finale Heim DJK Berg, markiert" \
+    "accepted|1:1|p=2:4|penalty|DJK Berg|mr|neu besetzt" \
+    "$(corr "$m" 1 1 "$(so 2 4)")|$(row "$m")|$(finale_heim "$t")|$(finale_marke "$t")"
 
   t="$(newko)"; m="$(hf1 "$t")"; entry "$m" 1 1 "$(so 4 3)" >/dev/null
   h="$(q "SELECT harness.hf('$t', 'B1');")"; entry "$h" 2 0 >/dev/null

@@ -24,6 +24,7 @@ import { ERROR_CODES } from '../../../core/match';
 import { kickoffLocal } from '../../../core/view';
 import { tournamentWallClock } from '../../../core/services/scheduleShiftClock';
 import { MatchCommands, MatchCommandRejectedError } from '../../../core/match/client';
+import { countingShootout } from '../../../core/match/client/cacheColumns';
 import { useMatchEngineContextOptional } from '../../match-engine/useMatchEngineContext';
 import { useActorRole } from '../../../hooks/useActorRole';
 import { serverRulesFor } from '../../../hooks/engineServerRules';
@@ -40,7 +41,7 @@ import { readForeignFieldHolder } from '../../../core/repositories/fieldControlS
 import { getDeviceId } from '../../../core/device/deviceId';
 import { fieldHolderText } from '../../match-engine/fieldHolderText';
 import { abgleichBeantwortet, endMatchFromSchedule, type EndPrompt } from './scheduleEndMatch';
-import { correctFromSchedule, leseNach, shootoutOf, type KnownScore, type ReasonPromptData, type ShootoutPromptData, type StaleInfo } from './scheduleCorrection';
+import { correctFromSchedule, leseNach, shootoutOf, standText, type KnownScore, type ReasonPromptData, type ShootoutPromptData, type StaleInfo } from './scheduleCorrection';
 import { reopenAllowedOf, type ReopenAllowedInput } from '../../../components/schedule/actionMenu/reopenAllowed';
 
 export type ResultEntryPrompt =
@@ -185,16 +186,22 @@ export function useScheduleResultEntry(options: UseScheduleResultEntryOptions): 
     },
   }), [tCommon]);
 
+  /** Stand aus der Ablehnung STALE_BASE; das Strafstoßergebnis nennt sie nicht, es kommt aus der Kopie (@EK-032). */
+  const serverStand = useCallback((current: Record<string, number>, entry: ValidMatchEntry): KnownScore => {
+    const state = context?.engine.view(entry.matchId)?.result.state;
+    const penalty = state === undefined ? undefined : countingShootout(state, entry.ctx);
+    return { a: current[entry.ctx.teamAId] ?? 0, b: current[entry.ctx.teamBId] ?? 0, ...(penalty === undefined ? {} : { penalty }) };
+  }, [context]);
   const rejectionText = useCallback(async (error: unknown, entry: ValidMatchEntry): Promise<string> => {
     if (error instanceof MatchCommandRejectedError && error.code === ERROR_CODES.STALE_BASE) {
       const current = (error.detail as { currentScores?: Record<string, number> } | undefined)?.currentScores ?? {};
-      return staleText(entry, score(current[entry.ctx.teamAId] ?? 0, current[entry.ctx.teamBId] ?? 0));
+      return staleText(entry, standText(serverStand(current, entry), t));
     }
     if (error instanceof MatchCommandRejectedError && error.code === ERROR_CODES.FORBIDDEN_ACTOR) {
       return t('schedule.resultEntry.leadOnly');
     }
     return tCockpit(rejectionMessageKey(error));
-  }, [staleText, t, tCockpit]);
+  }, [staleText, serverStand, t, tCockpit]);
 
   const enterScore = useCallback(async (matchId: string, scoreA: number, scoreB: number, knownScore?: KnownScore, onStale?: (info: StaleInfo) => void): Promise<boolean> => {
     if (isTournamentClosedById(tournament.id)) {
@@ -353,13 +360,13 @@ export function useScheduleResultEntry(options: UseScheduleResultEntryOptions): 
         ? (error.detail as { currentScores?: Record<string, number> } | undefined)?.currentScores
         : undefined;
       if (onStale && current) {
-        onStale({ message, now: { a: current[entry.ctx.teamAId] ?? 0, b: current[entry.ctx.teamBId] ?? 0 } }); // @EK-032 (lokal: Fremdänderung während der Grund-Rückfrage, STALE_BASE aus buildEvents)
+        onStale({ message, now: serverStand(current, entry) }); // @EK-032 (lokal: Fremdänderung während der Grund-Rückfrage, STALE_BASE aus buildEvents)
       } else {
         showWarning(message);
       }
       return false;
     }
-  }, [tournament, context, commands, actor, lockFinishedResults, showWarning, t, ask, trackAck, rejectionText, staleText, endWarning, updateAction, offerTakeover, onWiederOeffnen, liveMatches]);
+  }, [tournament, context, commands, actor, lockFinishedResults, showWarning, t, ask, trackAck, rejectionText, staleText, serverStand, endWarning, updateAction, offerTakeover, onWiederOeffnen, liveMatches]);
 
   return { enterScore, prompt, answerPrompt, changeAuthor };
 }

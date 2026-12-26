@@ -95,10 +95,11 @@ test.describe('@FU-094 Spielplan: K.-o.-Unentschieden mit Strafstoßschießen ei
     await page.waitForLoadState('networkidle');
     await trageEin(page, 2, 2);
 
-    // Abfrage: „Ergebnis des Strafstoßschießens“, ohne Angabe gesperrt
+    // Abfrage beim Direkteintrag (@FU-154): „Es fehlt ein Sieger“, ohne Angabe gesperrt
     const dialog = page.getByTestId('result-entry-shootout-dialog');
     await expect(dialog).toBeVisible({ timeout: 5_000 });
-    await expect(dialog.getByRole('heading', { name: 'Ergebnis des Strafstoßschießens' })).toBeVisible();
+    await expect(dialog.getByRole('heading', { name: 'Es fehlt ein Sieger' })).toBeVisible();
+    await expect(dialog).toContainText(/Spiel \d+ endete 2:2\. Trag das Ergebnis des Strafstoßschießens ein\./);
     const save = page.getByTestId('result-entry-shootout-save');
     await expect(save).toBeDisabled();
     await expect(page.getByTestId('result-entry-shootout-hint')).toHaveText('Bitte das Ergebnis des Strafstoßschießens eintragen.');

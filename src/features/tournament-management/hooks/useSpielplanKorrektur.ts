@@ -17,7 +17,7 @@ export function useSpielplanKorrektur(options: {
   const spielOf = useCallback((matchId: string): KorrekturSpiel | null => {
     const match = view.byId.get(matchId);
     if (match?.score === undefined) { return null; }
-    return { number: match.matchNumber ?? 0, homeName: match.home.label, awayName: match.away.label, scoreHome: match.score.a, scoreAway: match.score.b };
+    return { number: match.matchNumber ?? 0, homeName: match.home.label, awayName: match.away.label, scoreHome: match.score.a, scoreAway: match.score.b, penalty: match.score.penalty };
   }, [view]);
   return useKorrekturEinstieg({ enterScore, spielOf, istLeitung });
 }
