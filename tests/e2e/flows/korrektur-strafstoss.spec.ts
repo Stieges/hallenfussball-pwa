@@ -243,6 +243,8 @@ test.describe('Nur das Strafstoßergebnis korrigieren', () => {
     await expect(page.getByTestId('result-entry-shootout-save')).toBeDisabled();
     await expect(page.getByTestId('result-entry-shootout-hint')).toHaveText('Ändere das Ergebnis, um zu speichern.');
     await page.setViewportSize({ width: 360, height: 740 });
+    // Die Anordnung folgt dem Größenwechsel erst mit dem nächsten Zeichnen; pruefeTastenfuss misst nur einmal.
+    await expect(page.getByTestId('result-entry-shootout-save')).toHaveCSS('flex-basis', '100%');
     await pruefeTastenfuss(page); // @FU-154: am Handy auch hier die Haupttaste allein unten
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.getByTestId('result-entry-shootout-home').fill(neu[0]);
