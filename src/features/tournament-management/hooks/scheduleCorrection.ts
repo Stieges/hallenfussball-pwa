@@ -35,11 +35,14 @@ export async function leseNach(nachlesen: () => Promise<void>): Promise<void> {
   await binnenGrenze(nachlesen().catch(() => undefined));
 }
 
-/** Der angezeigte Stand beim Öffnen der Korrektur (Tore Team A : Tore Team B, ohne Strafstoßschießen) */
+/** Der angezeigte Stand beim Öffnen der Korrektur (Tore Team A : Tore Team B, dazu das geltende Strafstoßergebnis) */
 export interface KnownScore {
   a: number;
   b: number;
+  penalty?: { a: number; b: number };
 }
+
+const gleicherStand = (x: KnownScore, y: KnownScore): boolean => x.a === y.a && x.b === y.b && x.penalty?.a === y.penalty?.a && x.penalty?.b === y.penalty?.b;
 
 /**
  * Der Korrekturdialog öffnet wieder: Stand inzwischen geändert (@EK-032, Hinweis mit Namen) oder zurück aus der Strafstoß-Abfrage
@@ -63,6 +66,8 @@ export interface KorrekturStrafstoss {
   zurueckMoeglich?: boolean;
   /** @EK-065: das bisherige Strafstoßergebnis (Heim, Gast) */
   vorbelegt?: { home: number; away: number };
+  /** @EK-069: der Endstand bleibt – gespeichert wird nur ein geändertes Strafstoßergebnis */
+  endstandUnveraendert?: boolean;
 }
 
 export interface ShootoutPromptData {
@@ -135,6 +140,12 @@ export interface CorrectionInput {
 
 const score = (a: number, b: number): string => `${a}:${b}`;
 
+/** „1:1“ bzw. mit Strafstoßergebnis „1:1 (4:3 i. E.)“ -- die Form der Grund-Abfrage. */
+export function standText(stand: KnownScore, t: TFunction<'tournament'>): string {
+  const ergebnis = score(stand.a, stand.b);
+  return stand.penalty === undefined ? ergebnis : `${ergebnis} (${score(stand.penalty.a, stand.penalty.b)} ${t('matchResult.penaltyShort')})`;
+}
+
 const KNOWN_ART = ['final', 'thirdPlace', 'fifthSixth', 'seventhEighth'] as const;
 
 /** Stand samt geltendem Strafstoßergebnis (geleitet oder eingetragen) -- dieselbe Ableitung wie die gespeicherten Spalten. */
@@ -163,8 +174,8 @@ function folgenZeilen(input: CorrectionInput, neu: KoStand): FolgenZeile[] {
 /** Meldet, dass sich das Spiel inzwischen geändert hat: nichts speichern, neuen Stand zeigen (@FU-082, @EK-032). */
 async function meldeVeraltet(input: CorrectionInput, state: MatchState): Promise<null> {
   const { entry, onStale } = input;
-  const now = { a: effectiveScoreFor(state, entry.ctx.teamAId), b: effectiveScoreFor(state, entry.ctx.teamBId) };
-  const message = await input.staleText(entry, score(now.a, now.b));
+  const now = standOf(state, entry);
+  const message = await input.staleText(entry, standText(now, input.t));
   if (onStale) {
     onStale({ message, now }); // @EK-032: der Dialog bleibt offen und zeigt den neuen Stand
   } else {
@@ -192,7 +203,9 @@ async function frage(input: CorrectionInput, prompt: ReasonPromptData | Shootout
  */
 async function strafstossDerKorrektur(input: CorrectionInput): Promise<Record<string, number> | null> {
   const { entry, state, entered, regel, onStale, wiederOeffnen } = input;
-  const bisher = standOf(state, entry).penalty;
+  const stand = standOf(state, entry);
+  const bisher = stand.penalty;
+  const endstandUnveraendert = bisher !== undefined && stand.a === entered.home && stand.b === entered.away;
   const answer = await frage(input, {
     kind: 'shootout', matchNumber: entry.meta.number, score: score(entered.home, entered.away),
     homeName: entry.meta.homeTeam.name, awayName: entry.meta.awayTeam.name,
@@ -201,6 +214,7 @@ async function strafstossDerKorrektur(input: CorrectionInput): Promise<Record<st
       wiederOeffnenErlaubt: wiederOeffnen?.erlaubt() ?? false,
       zurueckMoeglich: regel !== 'shootout' && onStale !== undefined,
       ...(bisher === undefined ? {} : { vorbelegt: { home: bisher.a, away: bisher.b } }),
+      ...(endstandUnveraendert ? { endstandUnveraendert } : {}),
     },
   });
   if (answer === null) {
@@ -211,10 +225,7 @@ async function strafstossDerKorrektur(input: CorrectionInput): Promise<Record<st
     return null;
   }
   if (answer === ANTWORT_ZURUECK) {
-    onStale?.({
-      now: { a: effectiveScoreFor(state, entry.ctx.teamAId), b: effectiveScoreFor(state, entry.ctx.teamBId) },
-      eingabe: { a: entered.home, b: entered.away },
-    });
+    onStale?.({ now: stand, eingabe: { a: entered.home, b: entered.away } });
     return null;
   }
   return shootoutOf(answer, entry.ctx.teamAId, entry.ctx.teamBId);
@@ -227,12 +238,11 @@ export async function correctFromSchedule(input: CorrectionInput): Promise<{ eve
     input.warn(t('actions.matchAlreadyFinished'));
     return null;
   }
-  const currentA = effectiveScoreFor(state, entry.ctx.teamAId);
-  const currentB = effectiveScoreFor(state, entry.ctx.teamBId);
+  const bisher = standOf(state, entry);
   // @FU-082: Maßstab ist der Stand beim Öffnen des Dialogs, den die Turnierleitung sah (`knownScore`, eingefroren) -- weder die beim
   // Absenden angezeigte Zahl noch die lokale Kopie, die frisch geöffnet leer oder alt sein kann (@EK-063, D12).
   const changed = input.knownScore !== undefined
-    ? input.knownScore.a !== currentA || input.knownScore.b !== currentB
+    ? !gleicherStand(input.knownScore, bisher)
     : input.basedOn !== state.lastScoreEventId;
   if (changed) {
     return meldeVeraltet(input, state); // M-1: inzwischen geändert -- keine Rückfrage
@@ -249,7 +259,10 @@ export async function correctFromSchedule(input: CorrectionInput): Promise<{ eve
   }
   const penalty = shootout === undefined ? undefined : { a: shootout[entry.ctx.teamAId], b: shootout[entry.ctx.teamBId] };
   const neu: KoStand = { a: entered.home, b: entered.away, ...(penalty === undefined ? {} : { penalty }) };
-  const bisher = standOf(state, entry);
+  // @EK-068: nach beantworteter Abfrage weder Endstand noch Strafstoßergebnis geändert -- nichts senden
+  if (shootout !== undefined && gleicherStand(neu, bisher)) {
+    return null;
+  }
   const folgen = folgenZeilen(input, neu);
   const reason = await frage(input, {
     kind: 'reason', matchNumber: entry.meta.number, before: score(bisher.a, bisher.b), after: score(neu.a, neu.b),

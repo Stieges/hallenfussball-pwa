@@ -1,7 +1,8 @@
 /**
  * E2E (offline, Gast = Turnierleitung): ein beendetes K.-o.-Spiel wird im Cockpit bzw. im Spielplan korrigiert.
  * @EK-018 (Unentschieden → Strafstoß-Abfrage, Regel-Satz), @EK-053 (Sieger statt Strafstoßschießen; Spielplan und Protokoll),
- * @EK-065 (vorbelegt), @EK-066 („Wieder öffnen“ nur nach Spiel am Feld, führt ins Cockpit).
+ * @EK-065 (vorbelegt), @EK-066 („Wieder öffnen“ nur nach Spiel am Feld, führt ins Cockpit), @EK-068/@EK-069 (nur das
+ * Strafstoßergebnis), @FU-154 (Direkteingabe, Haupttaste am Handy).
  * Bilder nur, wenn KORREKTUR_BILDER gesetzt ist. Messung: dieselbe wie `npm run visual:metrics` (hartBefunde).
  */
 import type { Page } from '@playwright/test';
@@ -227,6 +228,77 @@ test.describe('Korrektur eines K.-o.-Spiels mit Strafstoßschießen', () => {
     await expect(page.getByTestId('cockpit-korrektur-home')).toHaveValue('2');
     await expect(page.getByTestId('cockpit-korrektur-away')).toHaveValue('2');
     await expect(page.getByTestId('cockpit-korrektur-dialog')).toBeVisible();
+  });
+});
+
+test.describe('Nur das Strafstoßergebnis korrigieren', () => {
+  test.beforeEach(async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'Setzt die Fenstergröße selbst');
+    await page.setViewportSize({ width: 1280, height: 900 });
+  });
+
+  /** Ab der Strafstoß-Abfrage mit unverändertem Endstand: gesperrt mit Hinweis, neues Ergebnis, Grund, speichern. */
+  async function aendereNurSchiessen(page: Page, neu: readonly [string, string], vorherNachher: string): Promise<void> {
+    await expect(page.getByTestId('result-entry-shootout-dialog')).toContainText('Ändere hier das Ergebnis des Strafstoßschießens.');
+    await expect(page.getByTestId('result-entry-shootout-save')).toBeDisabled();
+    await expect(page.getByTestId('result-entry-shootout-hint')).toHaveText('Ändere das Ergebnis, um zu speichern.');
+    await page.setViewportSize({ width: 360, height: 740 });
+    await pruefeTastenfuss(page); // @FU-154: am Handy auch hier die Haupttaste allein unten
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.getByTestId('result-entry-shootout-home').fill(neu[0]);
+    await page.getByTestId('result-entry-shootout-away').fill(neu[1]);
+    await page.getByTestId('result-entry-shootout-save').click();
+    await expect(page.getByTestId('result-entry-reason-dialog')).toContainText(vorherNachher);
+    await speichereMitGrund(page);
+    await page.goto(`/#/tournament/${ID}/schedule`);
+    await expect(zeile(page)).toContainText(`(${neu[0]}:${neu[1]} i. E.)`, { timeout: 10_000 });
+  }
+
+  test('@EK-068 @EK-069 Cockpit: am Feld 1:1 (2:0 i. E.), Endstand bleibt, Strafstoßergebnis auf 3:4', async ({ page, seedIndexedDB }) => {
+    test.setTimeout(60_000);
+    await seedIndexedDB({ tournaments: [turnier()] });
+    await spieleAmFeld(page, 'strafstoss');
+    await page.getByTestId('match-correct-button').click();
+    await expect(page.getByTestId('cockpit-korrektur-dialog')).toContainText('FC Nord 1:1 (2:0 i. E.) SC Ost');
+    await page.getByTestId('cockpit-korrektur-weiter').click();
+    await aendereNurSchiessen(page, ['3', '4'], 'bisher 1:1 (2:0 i. E.) – neu 1:1 (3:4 i. E.)');
+  });
+
+  test('@EK-068 @EK-069 Spielplan: direkt 1:1 (4:3 i. E.) eingetragen, Endstand bleibt, Strafstoßergebnis auf 3:4', async ({ page, seedIndexedDB }) => {
+    test.setTimeout(60_000);
+    await seedIndexedDB({ tournaments: [turnier()] });
+    await trageEin(page);
+    await korrigiereImSpielplan(page, 1, 1);
+    await aendereNurSchiessen(page, ['3', '4'], 'bisher 1:1 (4:3 i. E.) – neu 1:1 (3:4 i. E.)');
+  });
+
+  test('@FU-154 Handy (360 und 390 px): Direkteingabe und reine Strafstoß-Korrektur, Haupttaste allein unten', async ({ page, seedIndexedDB }) => {
+    test.setTimeout(60_000);
+    await seedIndexedDB({ tournaments: [turnier()] });
+    const amHandy = async (): Promise<void> => {
+      for (const [breite, hoehe] of [[360, 740], [390, 844]] as const) {
+        await page.setViewportSize({ width: breite, height: hoehe });
+        expect(await messe(page, 'handy')).toEqual([]);
+        await pruefeTastenfuss(page);
+      }
+      await page.setViewportSize({ width: 1280, height: 900 });
+    };
+    await page.goto(`/#/tournament/${ID}/schedule`);
+    await expect(zeile(page)).toHaveCount(1, { timeout: 15_000 });
+    const felder = zeile(page).locator('[data-testid^="match-score-input-"], [data-testid^="final-score-input-"]');
+    await felder.nth(0).fill('2');
+    await felder.nth(1).fill('2');
+    await zeile(page).getByRole('button', { name: 'Ergebnis speichern' }).click();
+    await expect(page.getByRole('dialog', { name: 'Es fehlt ein Sieger' })).toContainText('Spiel 1 endete 2:2. Trag das Ergebnis des Strafstoßschießens ein.');
+    await amHandy();
+    await page.getByTestId('result-entry-shootout-home').fill('4');
+    await page.getByTestId('result-entry-shootout-away').fill('3');
+    await page.getByTestId('result-entry-shootout-save').click();
+    await expect(page.getByTestId('result-entry-shootout-dialog')).toHaveCount(0);
+    await expect(zeile(page)).toContainText(/\(4(:3 i\. E\.)?\)/);
+    await korrigiereImSpielplan(page, 2, 2);
+    await expect(page.getByTestId('result-entry-shootout-hint')).toBeVisible();
+    await amHandy();
   });
 });
 

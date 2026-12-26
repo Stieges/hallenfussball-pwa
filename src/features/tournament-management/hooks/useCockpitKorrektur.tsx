@@ -35,7 +35,7 @@ export function useCockpitKorrektur(
     const match = liveMatches.get(matchId);
     if (!match) { return null; }
     const stand = liveMatchFinalScore(match);
-    return { number: match.number, homeName: match.homeTeam.name, awayName: match.awayTeam.name, scoreHome: stand.a, scoreAway: stand.b };
+    return { number: match.number, homeName: match.homeTeam.name, awayName: match.awayTeam.name, scoreHome: stand.a, scoreAway: stand.b, penalty: stand.penalty };
   }, [liveMatches]);
   const einstieg = useKorrekturEinstieg({ enterScore: resultEntry.enterScore, spielOf, istLeitung, pause });
 

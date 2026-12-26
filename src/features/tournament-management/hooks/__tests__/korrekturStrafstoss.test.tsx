@@ -559,3 +559,192 @@ describe('Strafstoß-Abfrage in der Korrektur', () => {
     expect(rejectionReasonKey('INVALID_PAYLOAD', { reason: 'INVALID_KIT' })).toBe('outbox.rejection.INVALID_PAYLOAD');
   });
 });
+
+/**
+ * @EK-068 „Stimmt der Endstand, lässt sich allein das Ergebnis des Strafstoßschießens korrigieren“: Halbfinale 1 „FC Nord gegen
+ * SG Mitte“ 1:1, 3:4 für SG Mitte, Finale mit SG Mitte als Heimseite nicht angepfiffen. @EK-032: auch eine fremde Änderung nur
+ * am Strafstoßergebnis speichert nichts.
+ */
+describe('@EK-068 nur das Strafstoßergebnis korrigieren', () => {
+  let h: ScheduleEngine;
+
+  beforeEach(async () => {
+    vi.stubGlobal('indexedDB', new IDBFactory());
+    h = await makeScheduleEngine();
+  });
+  afterEach(() => {
+    cleanup();
+    h.engine.stop();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  const spalten = (tournament: Tournament) => cacheColumns(stateOf(h, tournament, HF1), entryOf(tournament, HF1).ctx);
+  const BERICHTIGT = { score_a: 1, score_b: 1, penalty_score_a: 4, penalty_score_b: 3, decided_by: 'penalty' };
+
+  /** HF1 steht 1:1, 3:4 i. E. – direkt eingetragen oder am Feld geschossen. */
+  async function dreiZuVier(amFeld = false, finale?: Match['matchStatus'], regel?: Regel) {
+    const tournament = cup({ finale, regel });
+    if (amFeld) { await spiele(h, tournament, [1, 1], [3, 4]); }
+    const view = setup(h, tournament);
+    if (!amFeld) {
+      const eintrag = await view.enter(HF1, 1, 1);
+      await view.answer('3:4');
+      await eintrag.done;
+      h.api.mockClear();
+    }
+    return { tournament, view };
+  }
+
+  it.each([['direkt eingetragen', false], ['am Feld geschossen', true]])('@EK-068 %s: 1:1 bleibt, 3:4 auf 4:3 → genau eine Korrektur, die Grund-Abfrage zeigt vorher und nachher', async (_art, amFeld) => {
+    const { tournament, view } = await dreiZuVier(amFeld);
+    const { done } = await view.enter(HF1, 1, 1);
+    expect(view.prompt()).toMatchObject({ kind: 'shootout', korrektur: { vorbelegt: { home: 3, away: 4 }, endstandUnveraendert: true } });
+    await view.answer('4:3');
+    expect(view.prompt()).toMatchObject({ kind: 'reason', before: '1:1', beforeShootout: '3:4', after: '1:1', afterShootout: '4:3' });
+    await view.answer('input_error');
+    expect(await done).toBe(true);
+    const { ctx } = entryOf(tournament, HF1);
+    expect(gesendet(h).map((e) => e.type)).toEqual(['CORRECTION']);
+    expect(gesendet(h)[0].payload).toMatchObject({ scores: { [ctx.teamAId]: 1, [ctx.teamBId]: 1 }, shootout: { [ctx.teamAId]: 4, [ctx.teamBId]: 3 }, reason: 'input_error' });
+    expect(spalten(tournament)).toMatchObject(BERICHTIGT);
+    if (amFeld) {
+      expect(toShootoutKicks(stateOf(h, tournament, HF1)).every((kick) => kick.retracted)).toBe(true);
+    }
+  });
+
+  it('@EK-068 wer weder Endstand noch Strafstoßergebnis ändert, sendet nichts', async () => {
+    const { view } = await dreiZuVier();
+    const { done } = await view.enter(HF1, 1, 1);
+    await view.answer('3:4');
+    expect(view.prompt()).toBeNull();
+    expect(await done).toBe(false);
+    expect(gesendet(h)).toEqual([]);
+  });
+
+  it('@EK-068 eine zweite reine Korrektur nach einem geleiteten Schießen gilt (3:4 → 4:3 → 5:3)', async () => {
+    const { tournament, view } = await dreiZuVier(true);
+    for (const neu of ['4:3', '5:3']) {
+      const { done } = await view.enter(HF1, 1, 1);
+      await view.answer(neu);
+      await view.answer('input_error');
+      expect(await done).toBe(true);
+    }
+    expect(spalten(tournament)).toMatchObject({ penalty_score_a: 5, penalty_score_b: 3 });
+  });
+
+  it('@EK-015 läuft das Finale schon, warnt die Grund-Abfrage; speichern bleibt möglich', async () => {
+    const { tournament, view } = await dreiZuVier(false, 'running');
+    const { done } = await view.enter(HF1, 1, 1);
+    await view.answer('4:3');
+    expect(view.prompt()).toMatchObject({ kind: 'reason', folgen: [expect.objectContaining({ neu: 'Heimteam', bisher: 'Auswärtsteam', status: 'running' })] });
+    await view.answer('input_error');
+    expect(await done).toBe(true);
+    expect(spalten(tournament)).toMatchObject(BERICHTIGT);
+  });
+
+  /** Ein anderes Gerät ändert nur das Strafstoßergebnis (bzw. den Endstand); die Änderung liegt in der lokalen Kopie. */
+  async function fremd(tournament: Tournament, view: ReturnType<typeof setup>, tore: [number, number], schuesse?: [number, number]) {
+    const { matchId, ctx } = entryOf(tournament, HF1);
+    await act(async () => {
+      await view.commands.correct(matchId, ctx, 'leitung', { [ctx.teamAId]: tore[0], [ctx.teamBId]: tore[1] }, 'input_error', stateOf(h, tournament, HF1).lastScoreEventId,
+        { knockout: true, ...(schuesse ? { shootout: { [ctx.teamAId]: schuesse[0], [ctx.teamBId]: schuesse[1] } } : {}) });
+      await settle();
+    });
+    h.api.mockClear();
+  }
+  const NEUER_STAND = { a: 1, b: 1, penalty: { a: 4, b: 3 } };
+
+  it.each([['Strafstoß-Abfrage', false], ['Grund-Abfrage', true]])('@EK-032 nur das Strafstoßergebnis ändert sich während der %s: nichts gesendet, „jetzt 1:1 (4:3 i. E.)“', async (_wann, beimGrund) => {
+    const { tournament, view } = await dreiZuVier();
+    const { done } = await view.enter(HF1, 1, 1);
+    if (beimGrund) { await view.answer('5:3'); }
+    await fremd(tournament, view, [1, 1], [4, 3]);
+    await view.answer(beimGrund ? 'input_error' : '5:3');
+    expect(await done).toBe(false);
+    expect(view.onStale).toHaveBeenCalledWith({ message: expect.stringContaining('(jetzt 1:1 (4:3 i. E.))'), now: NEUER_STAND });
+    expect(gesendet(h)).toEqual([]);
+  });
+
+  it('@EK-032 erst beim Senden abgewiesen (veraltete Grundlage): der neue Stand samt Strafstoßergebnis wird gemeldet', async () => {
+    const { tournament, view } = await dreiZuVier();
+    const { matchId, ctx } = entryOf(tournament, HF1);
+     
+    const original = MatchCommands.prototype.correct;
+    vi.spyOn(MatchCommands.prototype, 'correct').mockImplementationOnce(async function (this: MatchCommands, ...args) {
+      await original.call(this, matchId, ctx, 'leitung', { [ctx.teamAId]: 1, [ctx.teamBId]: 1 }, 'input_error', args[5], { knockout: true, shootout: { [ctx.teamAId]: 4, [ctx.teamBId]: 3 } });
+      return original.apply(this, args);
+    });
+    const { done } = await view.enter(HF1, 1, 1);
+    await view.answer('5:3');
+    await view.answer('input_error');
+    expect(await done).toBe(false);
+    expect(view.onStale).toHaveBeenCalledWith({ message: expect.stringContaining('(jetzt 1:1 (4:3 i. E.))'), now: NEUER_STAND });
+    expect(spalten(tournament)).toMatchObject({ penalty_score_a: 4, penalty_score_b: 3 });
+  });
+
+  it('@EK-018 „Endstand ändern“ und zurück: das Strafstoßergebnis bleibt bekannt', async () => {
+    const { view } = await dreiZuVier(false, undefined, 'overtime-then-shootout');
+    const { done } = await view.enter(HF1, 1, 1);
+    await view.answer('zurueck');
+    expect(await done).toBe(false);
+    expect(view.onStale).toHaveBeenCalledWith({ now: { a: 1, b: 1, penalty: { a: 3, b: 4 } }, eingabe: { a: 1, b: 1 } });
+  });
+
+  describe('der Dialog im Cockpit', () => {
+    async function cockpit(tournament: Tournament) {
+      const liveMatches = new Map([[HF1, makeLiveMatch({ id: HF1, number: 11, status: 'FINISHED', homeScore: 1, awayScore: 1, penaltyScoreA: 3, penaltyScoreB: 4, homeTeam: { id: HEIM, name: 'Heimteam' }, awayTeam: { id: GAST, name: 'Auswärtsteam' } })]]);
+      function Cockpit() {
+        const korrektur = useCockpitKorrektur(tournament, liveMatches, true);
+        return <><button type="button" onClick={() => { korrektur.onKorrigieren?.(HF1); }}>Korrigieren</button>{korrektur.dialoge}</>;
+      }
+      renderUi(<MatchEngineContext.Provider value={h.value}><Cockpit /></MatchEngineContext.Provider>);
+      fireEvent.click(screen.getByRole('button', { name: 'Korrigieren' }));
+    }
+    const klick = async (testId: string) => { const taste = await screen.findByTestId(testId); await act(async () => { fireEvent.click(taste); await settle(); }); };
+    const setze = (testId: string, value: string) => { fireEvent.change(screen.getByTestId(testId), { target: { value } }); };
+    const dialogText = () => screen.getByTestId('cockpit-korrektur-dialog').textContent;
+    const grund = async () => { setze('result-entry-reason', 'input_error'); await klick('result-entry-save'); };
+
+    it('@EK-068 Schritt 1 zeigt „1:1 (3:4 i. E.)“, „Weiter“ geht ohne Änderung am Endstand bis zum gespeicherten 4:3', async () => {
+      const { tournament } = await dreiZuVier();
+      await cockpit(tournament);
+      expect(dialogText()).toContain('Heimteam 1:1 (3:4 i. E.) Auswärtsteam');
+      expect(screen.getByTestId('cockpit-korrektur-weiter')).toBeEnabled();
+      expect(screen.queryByTestId('cockpit-korrektur-hint')).toBeNull();
+      await klick('cockpit-korrektur-weiter');
+      setze('result-entry-shootout-home', '4');
+      setze('result-entry-shootout-away', '3');
+      await klick('result-entry-shootout-save');
+      expect(screen.getByTestId('result-entry-reason-dialog').textContent).toContain('bisher 1:1 (3:4 i. E.) – neu 1:1 (4:3 i. E.)');
+      await grund();
+      expect(spalten(tournament)).toMatchObject(BERICHTIGT);
+    });
+
+    it('@EK-032 fremdes 4:3 während Schritt 1: nichts gesendet, der Dialog zeigt 4:3 als bisher; das zweite Speichern gelingt', async () => {
+      const { tournament, view } = await dreiZuVier();
+      await cockpit(tournament);
+      await fremd(tournament, view, [1, 1], [4, 3]);
+      await klick('cockpit-korrektur-weiter');
+      expect(screen.getByTestId('cockpit-korrektur-stale').textContent).toContain('(jetzt 1:1 (4:3 i. E.))');
+      expect(dialogText()).toContain('Heimteam 1:1 (4:3 i. E.) Auswärtsteam');
+      expect(gesendet(h)).toEqual([]);
+      await klick('cockpit-korrektur-weiter');
+      expect(screen.getByTestId('result-entry-shootout-home')).toHaveValue(4);
+      setze('result-entry-shootout-home', '5');
+      await klick('result-entry-shootout-save');
+      await grund();
+      expect(spalten(tournament)).toMatchObject({ penalty_score_a: 5, penalty_score_b: 3 });
+    });
+
+    it('@EK-032 fremde Korrektur auf 2:1 während Schritt 1: kein altes Strafstoßergebnis mehr, „Weiter“ bei 2:1 gesperrt', async () => {
+      const { tournament, view } = await dreiZuVier();
+      await cockpit(tournament);
+      await fremd(tournament, view, [2, 1]);
+      await klick('cockpit-korrektur-weiter');
+      expect(dialogText()).toContain('Heimteam 2:1 Auswärtsteam');
+      expect(dialogText()).not.toContain('i. E.');
+      expect(screen.getByTestId('cockpit-korrektur-weiter')).toBeDisabled();
+    });
+  });
+});

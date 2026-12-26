@@ -227,3 +227,20 @@ describe('@EK-063 ein Dialog für die Korrektur – Spielplan und Cockpit', () =
     expect(screen.getByTestId('cockpit-korrigieren')).toBeDisabled();
   });
 });
+
+describe('@EK-068 der Einstieg im Spielplan kennt das Strafstoßergebnis', () => {
+  it('@EK-068 1:1 mit 3:4: Schritt 1 nennt es, „Weiter“ ohne Änderung gibt es als bekannten Stand mit', async () => {
+    const user = userEvent.setup();
+    const hf1 = { id: 'match-7', matchNumber: 7, score: { a: 1, b: 1, penalty: { a: 3, b: 4 } }, home: { label: 'FC Nord' }, away: { label: 'SG Mitte' } };
+    const mitSchiessen = { byId: new Map([['match-7', hf1]]) } as unknown as TournamentView;
+    function Plan() {
+      const k = useSpielplanKorrektur({ view: mitSchiessen, enterScore: mocks.enterScore, istLeitung: true });
+      return <><button type="button" data-testid="korrigieren" onClick={() => { k.onKorrigieren?.('match-7'); }}>Korrigieren</button>{k.dialog}</>;
+    }
+    render(<Plan />);
+    await user.click(screen.getByTestId('korrigieren'));
+    expect(screen.getByTestId('cockpit-korrektur-dialog')).toHaveTextContent('FC Nord 1:1 (3:4 i. E.) SG Mitte');
+    await user.click(screen.getByTestId('cockpit-korrektur-weiter'));
+    expect(mocks.enterScore).toHaveBeenCalledExactlyOnceWith('match-7', 1, 1, { a: 1, b: 1, penalty: { a: 3, b: 4 } }, expect.any(Function));
+  });
+});

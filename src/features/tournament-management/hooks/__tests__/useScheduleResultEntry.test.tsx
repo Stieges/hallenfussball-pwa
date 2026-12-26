@@ -448,13 +448,14 @@ describe('A-08f3e2 Schnelleingabe über Server-Einträge', () => {
       expect(h.api).not.toHaveBeenCalled();
     });
 
-    it('@FU-082 K.-o.-Spiel 2:2 n. E. 4:3, angezeigt 2:2: Korrektur auf 3:2 ohne Fremdänderung geht durch (Strafstoßtore zählen nicht)', async () => {
+    // @EK-068: zum angezeigten Stand gehört das Strafstoßergebnis (@EK-032 auch bei Änderung nur daran); die Tore zählen es nicht mit.
+    it('@FU-082 K.-o.-Spiel 2:2 n. E. 4:3, angezeigt 2:2 (4:3 i. E.): Korrektur auf 3:2 ohne Fremdänderung geht durch (Strafstoßtore zählen nicht)', async () => {
       const ergebnis = seq({ ...resultEntry('k1', { [HEIM]: 2, [GAST]: 2 }), payload: { scores: { [HEIM]: 2, [GAST]: 2 }, shootout: { [HEIM]: 4, [GAST]: 3 } } }, 1);
       h.fetchConfirmed.mockResolvedValueOnce({ events: [ergebnis], newWatermark: 1 });
       const { hook, answer, showWarning } = render(h);
       const onStale = vi.fn();
       let done: Promise<boolean> = Promise.resolve(false);
-      act(() => { done = hook.result.current.enterScore(HALBFINALE_1, 3, 2, { a: 2, b: 2 }, onStale); });
+      act(() => { done = hook.result.current.enterScore(HALBFINALE_1, 3, 2, { a: 2, b: 2, penalty: { a: 4, b: 3 } }, onStale); });
       await act(async () => { await settle(); });
       expect(hook.result.current.prompt).toMatchObject({ kind: 'reason', before: '2:2', after: '3:2' });
       await answer('input_error');

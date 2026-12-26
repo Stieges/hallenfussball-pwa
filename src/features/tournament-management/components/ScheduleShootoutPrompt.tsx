@@ -4,9 +4,9 @@
  * eine Angabe fehlt oder beide gleich sind – der Hinweis nennt den Grund. Abbruch speichert nichts.
  * In der Korrektur (`prompt.korrektur`, @EK-018, @EK-065, @EK-066): Die Frage setzt nicht voraus, dass schon geschossen wurde –
  * „Es fehlt ein Sieger“ mit dem Weg dorthin („Wieder öffnen“ bzw. nachholen); mit bisherigem Ergebnis ist es vorbelegt und wird
- * nur bestätigt. Satz zur Verlängerung bzw. zum Golden Goal mit „Endstand ändern“, „Wieder öffnen“ nur wo erlaubt; „Weiter“ führt
+ * nur bestätigt. Bleibt der Endstand (@EK-069), muss sich das Strafstoßergebnis ändern. Satz zur Verlängerung bzw. zum Golden Goal mit „Endstand ändern“, „Wieder öffnen“ nur wo erlaubt; „Weiter“ führt
  * zum Grund.
- * Fläche `DialogSurface`, Fuß `DialogActions` (Haupttaste ≥ touchTargets.primary), Eingaben über `Input` (Schrift ≥ 16 px).
+ * Fläche `DialogSurface`, Fuß `DialogActions` (Haupttaste ≥ touchTargets.primary, am Handy allein unten, @FU-154), Eingaben über `Input` (Schrift ≥ 16 px).
  */
 import { useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -14,6 +14,7 @@ import { Input } from '../../../components/ui/Input';
 import { DialogActions } from '../../../components/ui/molecules/DialogActions';
 import { DialogSurface } from '../../../components/ui/molecules/DialogSurface';
 import { cssVars, dialogWidths } from '../../../design-tokens';
+import { useIsMobile } from '../../../hooks/useIsMobile';
 import type { ResultEntryPrompt } from '../hooks/useScheduleResultEntry';
 import { ANTWORT_WIEDER_OEFFNEN, ANTWORT_ZURUECK } from '../hooks/scheduleCorrection';
 
@@ -35,6 +36,7 @@ const asCount = (value: string): number | null => (/^\d+$/.test(value.trim()) ? 
 export function ScheduleShootoutPrompt({ prompt, answerPrompt }: ScheduleShootoutPromptProps) {
   const { t } = useTranslation('tournament');
   const { korrektur } = prompt;
+  const isMobile = useIsMobile();
   // @EK-065: bei einer Korrektur steht das bisherige Ergebnis schon in den Feldern
   const [home, setHome] = useState(korrektur?.vorbelegt === undefined ? '' : String(korrektur.vorbelegt.home));
   const [away, setAway] = useState(korrektur?.vorbelegt === undefined ? '' : String(korrektur.vorbelegt.away));
@@ -42,16 +44,21 @@ export function ScheduleShootoutPrompt({ prompt, answerPrompt }: ScheduleShootou
   const awayCount = asCount(away);
   const fehlt = homeCount === null || awayCount === null;
   const gleich = !fehlt && homeCount === awayCount;
-  // In der Korrektur sagt schon der Satz darüber, dass ein Ergebnis fehlt; unter den Feldern steht dann nur der Gleichstand-Fehler.
-  const hint = gleich ? t('schedule.resultEntry.shootoutTie') : fehlt && korrektur === undefined ? t('schedule.resultEntry.shootoutMissing') : null;
+  const vorbelegt = korrektur?.vorbelegt;
+  const bekannt = vorbelegt !== undefined;
+  const nurSchiessen = bekannt && korrektur?.endstandUnveraendert === true;
+  const unveraendert = nurSchiessen && homeCount === vorbelegt.home && awayCount === vorbelegt.away;
+  // Fehlt in der Korrektur ein Ergebnis ganz, sagt das schon der Satz darüber; unter den Feldern steht dann nur der Gleichstand-Fehler.
+  const hint = gleich ? t('schedule.resultEntry.shootoutTie')
+    : fehlt && (korrektur === undefined || bekannt) ? t('schedule.resultEntry.shootoutMissing')
+      : unveraendert ? t('schedule.resultEntry.shootoutMustDiffer') : null;
 
   // Gesperrt, bis beide Zahlen gültig und verschieden sind.
   const stand = { number: prompt.matchNumber, score: prompt.score };
-  const bekannt = korrektur?.vorbelegt !== undefined;
-  const titel = korrektur !== undefined && !bekannt ? t('schedule.resultEntry.shootoutTitleMissing') : t('schedule.resultEntry.shootoutTitle');
-  const frage = korrektur === undefined
-    ? t('schedule.resultEntry.shootoutQuestion', stand)
-    : t(bekannt ? 'schedule.resultEntry.shootoutStillValid' : 'schedule.resultEntry.shootoutStands', stand);
+  const titel = t(bekannt ? 'schedule.resultEntry.shootoutTitle' : 'schedule.resultEntry.shootoutTitleMissing');
+  const frage = korrektur === undefined ? t('schedule.resultEntry.shootoutEnded', stand)
+    : nurSchiessen ? t('schedule.resultEntry.shootoutChange', stand)
+      : t(bekannt ? 'schedule.resultEntry.shootoutStillValid' : 'schedule.resultEntry.shootoutStands', stand);
   const save = () => answerPrompt(`${homeCount}:${awayCount}`);
 
   const zusatz = [
@@ -84,9 +91,9 @@ export function ScheduleShootoutPrompt({ prompt, answerPrompt }: ScheduleShootou
         </div>
         {hint !== null && <p role="status" data-testid="result-entry-shootout-hint" style={hintStyle}>{hint}</p>}
         <DialogActions
-          primaryOwnRow={zusatz.length > 0}
+          primaryOwnRow={zusatz.length > 0 || isMobile}
           secondary={[{ label: t('schedule.resultEntry.cancel'), onClick: () => answerPrompt(null), 'data-testid': 'result-entry-shootout-cancel' }, ...zusatz]}
-          primary={{ label: t(korrektur === undefined ? 'schedule.resultEntry.shootoutSave' : 'correctionDialog.next'), onClick: save, disabled: fehlt || gleich, 'data-testid': 'result-entry-shootout-save' }}
+          primary={{ label: t(korrektur === undefined ? 'schedule.resultEntry.shootoutSave' : 'correctionDialog.next'), onClick: save, disabled: fehlt || gleich || unveraendert, 'data-testid': 'result-entry-shootout-save' }}
         />
       </div>
     </DialogSurface>
