@@ -29,6 +29,7 @@ import { keepResultsOnRestore } from './restoreKeepingResults';
 import { StatisticsReportView, StatisticsLeadOnly } from './StatisticsReportView';
 import { StatisticsSection } from './StatisticsSection';
 import { useExportEngineEvents } from './useExportEngineEvents';
+import { useZeitgeber } from '../../../../hooks/useZeitgeber';
 import { useStatisticsRoute } from './useStatisticsRoute';
 import i18next from 'i18next';
 import { exportMinute } from './exportMinute';
@@ -194,6 +195,7 @@ export function ExportsCategory({
   const [isExporting, setIsExporting] = useState(false);
   const [exportSuccess, setExportSuccess] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
+  const blendeErfolgAus = useZeitgeber();
   const [isDragOver, setIsDragOver] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -223,8 +225,8 @@ export function ExportsCategory({
 
   const showBackupSuccess = useCallback((message: string) => {
     setExportSuccess(message);
-    setTimeout(() => setExportSuccess(null), 3000);
-  }, []);
+    blendeErfolgAus(() => setExportSuccess(null), 3000);
+  }, [blendeErfolgAus]);
   const backup = useBackupDownload(tournament, { onError: setExportError, onSuccess: showBackupSuccess });
 
   // Restore handler
@@ -269,7 +271,7 @@ export function ExportsCategory({
         if (keptCount > 0) { entryGuard.notify(tTournament('schedule.entriesGuard.restoreKept', { count: keptCount })); }
         if (serverLedCount > 0) { entryGuard.notify(tTournament('schedule.entriesGuard.restoreServerLed')); } // F-c
         setExportSuccess(t('exports.restoreSuccess'));
-        setTimeout(() => setExportSuccess(null), 3000);
+        blendeErfolgAus(() => setExportSuccess(null), 3000);
       } catch (error) {
         console.error('Restore failed:', error);
         setExportError(
@@ -281,7 +283,7 @@ export function ExportsCategory({
         setIsExporting(false);
       }
     },
-    [tournament, onTournamentUpdate, entryGuard, t, tTournament]
+    [tournament, onTournamentUpdate, entryGuard, t, tTournament, blendeErfolgAus]
   );
 
   // File input change handler
@@ -697,8 +699,7 @@ export function ExportsCategory({
 
                 setIsExporting(false);
                 setExportSuccess(t('exports.eventsExportSuccess'));
-                setTimeout(() => setExportSuccess(null), 3000);
-
+                blendeErfolgAus(() => setExportSuccess(null), 3000);
               } catch (e) {
                 console.error(e);
                 setExportError(t('exports.eventsExportError'));
@@ -836,8 +837,7 @@ export function ExportsCategory({
 
               setIsExporting(false);
               setExportSuccess(t('exports.auditExportSuccess'));
-              setTimeout(() => setExportSuccess(null), 3000);
-
+              blendeErfolgAus(() => setExportSuccess(null), 3000);
             } catch (e) {
               console.error(e);
               setExportError(t('exports.auditExportError'));

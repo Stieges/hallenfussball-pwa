@@ -30,6 +30,7 @@ import { LegalLinks, type LegalPath } from '../../../components/layout/LegalLink
 import { AUTH_ERRORS } from '../constants';
 import { RegisterEmailConfirmationDialog, RegisterSuccessDialog } from './RegisterDialogs';
 import { OfflineBanner } from './OfflineBanner';
+import { useZeitgeber } from '../../../hooks/useZeitgeber';
 
 interface RegisterScreenProps {
   /** Called when registration is successful */
@@ -61,6 +62,7 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
 
   const [isLoading, setIsLoading] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
+  const spaeterWeiter = useZeitgeber();
   const [migratedCount, setMigratedCount] = useState(0);
   const [showEmailConfirmation, setShowEmailConfirmation] = useState(false);
 
@@ -144,7 +146,7 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
         } else {
           setShowSuccess(true);
           const delay = (result.migratedCount && result.migratedCount > 0) ? 2500 : 1500;
-          setTimeout(() => {
+          spaeterWeiter(() => {
             onSuccess?.();
           }, delay);
         }

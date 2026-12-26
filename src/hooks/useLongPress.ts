@@ -13,7 +13,7 @@
  * - Works with both touch and mouse events
  */
 
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 interface UseLongPressOptions {
   /** Delay in ms before long press is triggered (default: 500) */
@@ -57,6 +57,9 @@ export function useLongPress({
       timerRef.current = null;
     }
   }, []);
+
+  // Beim Schließen während des Drückens feuert der Zeitgeber nicht mehr
+  useEffect(() => clearTimer, [clearTimer]);
 
   const handlePressStart = useCallback((x: number, y: number) => {
     setIsPressed(true);

@@ -28,6 +28,7 @@ import { VisibilityErrorNotice } from './VisibilityErrorNotice';
 import { AdminCategoryIcon } from '../../components/AdminCategoryIcon';
 import { Icons } from '../../../../components/ui/Icons';
 import { HinweisSymbol } from '../shared/HinweisSymbol';
+import { useZeitgeber } from '../../../../hooks/useZeitgeber';
 
 // =============================================================================
 // PROPS
@@ -71,6 +72,8 @@ export function VisibilityCategory({
 
   const [copied, setCopied] = useState(false);
   const [saved, setSaved] = useState(false);
+  const blendeKopiertAus = useZeitgeber();
+  const blendeGespeichertAus = useZeitgeber();
   const [isPublic, setIsPublic] = useState(tournament.isPublic ?? false);
   const [shareCode, setShareCode] = useState<string | null>(tournament.shareCode ?? null);
   const [isUpdating, setIsUpdating] = useState(false);
@@ -121,7 +124,7 @@ export function VisibilityCategory({
           updatedAt: new Date().toISOString(),
         });
         setSaved(true);
-        setTimeout(() => setSaved(false), 2000);
+        blendeGespeichertAus(() => setSaved(false), 2000);
       }
     } catch (err) {
       console.error('Failed to make tournament public:', err);
@@ -141,7 +144,7 @@ export function VisibilityCategory({
     } finally {
       setIsUpdating(false);
     }
-  }, [tournamentId, tournament, onTournamentUpdate, repository, t, isDraft, showError, failed]);
+  }, [tournamentId, tournament, onTournamentUpdate, repository, t, isDraft, showError, failed, blendeGespeichertAus]);
 
   // Make tournament private (remove share code)
   const handleMakePrivate = useCallback(async () => {
@@ -163,7 +166,7 @@ export function VisibilityCategory({
         updatedAt: new Date().toISOString(),
       });
       setSaved(true);
-      setTimeout(() => setSaved(false), 2000);
+      blendeGespeichertAus(() => setSaved(false), 2000);
     } catch (err) {
       console.error('Failed to make tournament private:', err);
       setError(t('visibility.errorMakingPrivate'));
@@ -171,7 +174,7 @@ export function VisibilityCategory({
     } finally {
       setIsUpdating(false);
     }
-  }, [tournamentId, tournament, onTournamentUpdate, repository, t, failed]);
+  }, [tournamentId, tournament, onTournamentUpdate, repository, t, failed, blendeGespeichertAus]);
 
   // @OB-087: „Erneut versuchen“ wiederholt genau die gescheiterte Änderung; die Sperre fängt einen schnellen Doppeltipp ab
   const { starte: wiederhole, laeuft: wiederholt } = useSperreAktion(() => (failed === 'public' ? handleMakePublic() : handleMakePrivate()));
@@ -194,7 +197,7 @@ export function VisibilityCategory({
           updatedAt: new Date().toISOString(),
         });
         setSaved(true);
-        setTimeout(() => setSaved(false), 2000);
+        blendeGespeichertAus(() => setSaved(false), 2000);
       }
     } catch (err) {
       console.error('Failed to regenerate share code:', err);
@@ -202,7 +205,7 @@ export function VisibilityCategory({
     } finally {
       setIsUpdating(false);
     }
-  }, [tournamentId, tournament, onTournamentUpdate, repository, t]);
+  }, [tournamentId, tournament, onTournamentUpdate, repository, t, blendeGespeichertAus]);
 
   // Handle copy to clipboard
   const handleCopy = async () => {
@@ -213,7 +216,7 @@ export function VisibilityCategory({
     try {
       await navigator.clipboard.writeText(copyUrl);
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      blendeKopiertAus(() => setCopied(false), 2000);
     } catch {
       // Fallback for older browsers
       const textArea = document.createElement('textarea');
@@ -224,7 +227,7 @@ export function VisibilityCategory({
       document.execCommand('copy');
       document.body.removeChild(textArea);
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      blendeKopiertAus(() => setCopied(false), 2000);
     }
   };
 
@@ -236,7 +239,7 @@ export function VisibilityCategory({
       updatedAt: new Date().toISOString(),
     });
     setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
+    blendeGespeichertAus(() => setSaved(false), 2000);
   };
 
   // Handle content visibility changes
@@ -384,7 +387,7 @@ export function VisibilityCategory({
                     navigator.clipboard.writeText(internalUrl)
                       .then(() => {
                         setCopied(true);
-                        setTimeout(() => setCopied(false), 2000);
+                        blendeKopiertAus(() => setCopied(false), 2000);
                       })
                       .catch(() => {
                         // Fallback
@@ -396,7 +399,7 @@ export function VisibilityCategory({
                         document.execCommand('copy');
                         document.body.removeChild(textArea);
                         setCopied(true);
-                        setTimeout(() => setCopied(false), 2000);
+                        blendeKopiertAus(() => setCopied(false), 2000);
                       });
                   }}
                 >
