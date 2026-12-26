@@ -10,6 +10,7 @@
  */
 
 import { useState, useEffect } from 'react';
+import { useZeitgeber } from './useZeitgeber';
 
 export interface OnlineStatus {
   /** Current online status */
@@ -39,6 +40,7 @@ export function useOnlineStatus(): OnlineStatus {
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
   const [wasOffline, setWasOffline] = useState(false);
+  const blendeHinweisAus = useZeitgeber();
 
   useEffect(() => {
     const handleOnline = () => {
@@ -46,12 +48,11 @@ export function useOnlineStatus(): OnlineStatus {
       setWasOffline(true);
 
       // Reset wasOffline after showing "Reconnected" message
-      const timeout = setTimeout(() => setWasOffline(false), 3000);
-
-      return () => clearTimeout(timeout);
+      blendeHinweisAus(() => setWasOffline(false), 3000);
     };
 
     const handleOffline = () => {
+      blendeHinweisAus.abbrechen();
       setIsOnline(false);
       setWasOffline(false);
     };
@@ -63,7 +64,7 @@ export function useOnlineStatus(): OnlineStatus {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
     };
-  }, []);
+  }, [blendeHinweisAus]);
 
   return { isOnline, wasOffline };
 }
