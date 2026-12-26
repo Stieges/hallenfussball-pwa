@@ -17,5 +17,6 @@ describe('@W4-010:teil Neu-Planen', () => {
     if (preview.status !== 'preview') { return; }
     expect(finalsOf(preview.schedule).map((m) => m.time)).toEqual(['11:15', '11:15', '11:39', '11:51']);
     expect(formatTime(preview.endTime)).toBe('12:01');
+    expect((preview.schedule.restPauses ?? []).map((p) => `${formatTime(p.from)}–${formatTime(p.to)}`)).toEqual(['11:27–11:39']);
   });
 });

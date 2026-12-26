@@ -68,6 +68,15 @@ describe('@DR-009 Platzierung unter der Tabelle', () => {
     expect(HALLENCUP_TEAMS.length).toBeGreaterThan(0);
   });
 
+  it('@DR-002 mit der Vorgabe-Mindestpause (8 Teams, ein Feld) passt es nicht mehr: Finalrunde und Platzierung beginnen auf einer neuen Seite', async () => {
+    const tournament = hallencupTournament({ numberOfFields: 1 });
+    const { pages } = await kopfPdf({}, tournament, generateFullSchedule(tournament, 'de'));
+    const finale = pageOf(pages, 'Halbfinale');
+
+    expect(finale).toBeGreaterThan(tabellenSeite(pages));
+    expect(pageOf(pages, 'Platzierung')).toBe(finale);
+  });
+
   it('@DR-002 Gegenbeispiel: haben Finalrunde und Platzierung auf der Seite der Tabellen nicht ganz Platz, beginnen beide auf einer neuen Seite', async () => {
     const teams: Team[] = Array.from({ length: 12 }, (_, i) => ({ id: testUuid(i), name: `Verein ${String.fromCharCode(65 + i)}`, group: i < 6 ? 'A' : 'B' }));
     const tournament = hallencupTournament({ teams, numberOfTeams: 12 });

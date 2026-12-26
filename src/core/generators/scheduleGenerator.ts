@@ -286,7 +286,8 @@ function finalsRestPauses(tournament: Tournament, allMatches: ScheduledMatch[]):
     tournament.halftimeBreak ?? 0
   )
   const changeover = tournament.finalRoundBreakDuration ?? tournament.groupPhaseBreakDuration ?? 0
-  return knockoutRestGaps(allMatches.filter((m) => m.phase !== 'groupStage'), playing + changeover, tournament.minRestSlots ?? 1)
+  const untimed = new Set(tournament.matches.filter((m) => !m.scheduledTime).map((m) => m.id))
+  return knockoutRestGaps(allMatches.filter((m) => m.phase !== 'groupStage'), playing + changeover, tournament.minRestSlots ?? 1, untimed)
 }
 
 // ============================================================================

@@ -72,6 +72,22 @@ describe('@W4-010:teil keine Mindestpause, wo die Lücke nicht vom Planer kommt'
   });
 });
 
+describe('@W4-010:teil keine Mindestpause ohne gespeicherte Anstöße (Import, alter Plan)', () => {
+  // Finalfenster (5 + 1) halb so lang wie das Gruppenfenster (10 + 2): die berechneten Anstöße liegen zwei Finalfenster
+  // auseinander, obwohl nie eine Pause geplant war.
+  const imported = (drop: (m: Match) => boolean): Tournament => {
+    const stored = asStored(cupNord({ minRestSlots: 0, finalRoundGameDuration: 5, finalRoundBreakDuration: 1 }));
+    return { ...stored, minRestSlots: 1, matches: stored.matches.map((m) => (drop(m) ? { ...m, scheduledTime: undefined } : m)) };
+  };
+
+  it.each<[string, (m: Match) => boolean]>([
+    ['kein Spiel trägt einen Anstoß', () => true],
+    ['nur die Finalspiele tragen keinen', (m) => m.isFinal === true],
+  ])('10 + 2 gegen 5 + 1, %s: keine Zeile', (_name, drop) => {
+    expect(pausesOf(imported(drop))).toEqual([]);
+  });
+});
+
 describe('@W4-010:teil nach „Zeiten verschieben“ (nach dem ersten Anpfiff)', () => {
   /** Verschiebt ab dem Spiel `from`; Gruppenphase beendet, auf Wunsch auch die Halbfinals. */
   const shifted = (tournament: Tournament, from: (m: Match) => boolean, minutes: number, semisPlayed: boolean): string[] => {

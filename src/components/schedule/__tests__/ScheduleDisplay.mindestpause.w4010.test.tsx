@@ -3,6 +3,8 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { render } from '@testing-library/react';
+import type { i18n as I18nInstance } from 'i18next';
+import { I18nextProvider } from 'react-i18next';
 
 vi.unmock('i18next');
 vi.unmock('react-i18next');
@@ -11,7 +13,7 @@ await initRealDeI18n();
 
 import { generateFullSchedule } from '../../../core/generators';
 import { asStored, cupNord, finalsOf } from '../../../core/generators/__tests__/finalsMindestpauseKit';
-import en from '../../../i18n/locales/en/tournament.json';
+import { createRealI18n } from '../../../test/realI18n';
 import { ScheduleDisplay } from '../../ScheduleDisplay';
 import { viewOf } from './scheduleViewFixture';
 
@@ -20,17 +22,18 @@ vi.mock('../../../hooks/useLiveMatches', () => ({ useLiveMatches: () => ({ liveM
 const TEXT = 'Pause 11:27–11:39 · Mindestpause';
 const FOLLOWING = Node.DOCUMENT_POSITION_FOLLOWING;
 
-function plan(minRestSlots: number, visible?: (numbers: string) => boolean) {
+function plan(minRestSlots: number, visible?: (numbers: string) => boolean, language?: I18nInstance) {
   const tournament = asStored(cupNord({ minRestSlots }));
   const schedule = generateFullSchedule(tournament);
   const finals = finalsOf(schedule);
   const [semi1, semi2, third, final] = finals;
   const names = ['semi1', 'semi2', 'third', 'final'];
   const visibleMatchIds = visible === undefined ? undefined : new Set(finals.filter((_, i) => visible(names[i])).map((m) => m.id));
-  const { container } = render(
+  const display = (
     <ScheduleDisplay schedule={schedule} currentMatches={tournament.matches} view={viewOf(tournament.matches, tournament.teams)}
-      visibleMatchIds={visibleMatchIds} />,
+      visibleMatchIds={visibleMatchIds} />
   );
+  const { container } = render(language === undefined ? display : <I18nextProvider i18n={language}>{display}</I18nextProvider>);
   return { container, semi1, semi2, third, final };
 }
 
@@ -73,7 +76,9 @@ describe('@W4-010:teil Spielplan zeigt die eingeschobene Pause mit Grund', () =>
     expect(rows(container, 'row').map((el) => el.textContent)).toEqual([TEXT]);
   });
 
-  it('englischer Wortlaut', () => {
-    expect(en.finals.restPause).toBe('Break {{from}}–{{to}} · minimum rest');
+  it.each(['row', 'card'] as const)('englisch angezeigt (%s)', async (kind) => {
+    const { container } = plan(1, undefined, await createRealI18n('en'));
+
+    expect(rows(container, kind).map((el) => el.textContent)).toEqual(['Break 11:27–11:39 · minimum rest']);
   });
 });
