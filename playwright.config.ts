@@ -272,9 +272,9 @@ export default defineConfig({
     {
       // B-17 Fixrunde 2 (Daniel 15.10.): Desktop Safari (WebKit) nur für die Monitor-Spec (und seit T5 die Logo-Upload-Spec: SVG und
       // createImageBitmap verhalten sich in WebKit anders, @W3-030). Die übrige Suite
-      // bleibt bei Chromium. Lokal vorher: `npx playwright install webkit`.
+      // bleibt bei Chromium. Lokal vorher: `npx playwright install webkit`. Dazu @OB-095 (Verlauf: WebKit landet bei `back()` anders).
       name: 'desktop-webkit',
-      testMatch: /(monitor-dauerbetrieb|cockpit-tasten|cockpit-hoehen|cockpit-kopf-schrift|turnierlogo-pdf)\.spec\.ts$/,
+      testMatch: /(monitor-dauerbetrieb|cockpit-tasten|cockpit-hoehen|cockpit-kopf-schrift|turnierlogo-pdf|dialog-seitenwechsel-ob095)\.spec\.ts$/,
       use: {
         ...devices['Desktop Safari'],
         viewport: { width: 1280, height: 720 },

@@ -57,6 +57,12 @@ const openDialogs: string[] = [];
 let dialogIdCounter = 0;
 let consumedPopState: PopStateEvent | null = null;
 
+// @OB-090: Der Dialog-Eintrag behält den Zustand der Seite, vor allem den Zähler `idx` des Routers. Ohne ihn gälte nach
+// einem Wechsel vom Dialog aus „keine vorige Seite“.
+function mitDialog(dialogId: string): Record<string, unknown> {
+  return { ...(window.history.state as Record<string, unknown> | null), dialogId };
+}
+
 // @OB-012 B-1: Aufgeschobenes back() beim Schließen. Wird in derselben Commit-Phase
 // ein neuer Dialog geöffnet, übernimmt er den Eintrag (replaceState) und bricht
 // das ausstehende back() ab – sonst schließt Chromium den neuen Dialog sofort.
@@ -146,9 +152,9 @@ export function useFocusTrap<T extends HTMLElement = HTMLDivElement>(
       clearTimeout(pending.timer);
       pendingRemoval = null;
       pending.detach();
-      window.history.replaceState({ dialogId }, '');
+      window.history.replaceState(mitDialog(dialogId), '');
     } else {
-      window.history.pushState({ dialogId }, '');
+      window.history.pushState(mitDialog(dialogId), '');
     }
 
     let isClosing = false;
@@ -177,7 +183,7 @@ export function useFocusTrap<T extends HTMLElement = HTMLDivElement>(
         const nachfolger = openDialogs[openDialogs.length - 1];
         const aktuell = window.history.state as { dialogId?: string } | null;
         if (nachfolger !== undefined && aktuell?.dialogId === dialogId) {
-          window.history.replaceState({ dialogId: nachfolger }, '');
+          window.history.replaceState(mitDialog(nachfolger), '');
         }
         return;
       }

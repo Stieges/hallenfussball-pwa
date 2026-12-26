@@ -47,9 +47,48 @@ async function bisZumSpeichern(page: Page): Promise<void> {
   await page.getByTestId('result-entry-reason').selectOption('input_error');
 }
 
+const idx = (page: Page): Promise<string> => page.evaluate(() => typeof (window.history.state as { idx?: unknown } | null)?.idx);
+
 test.describe('Seitenwechsel direkt nach dem Schließen eines Dialogs', () => {
+  for (const [wann, sofort] of [['im selben Schritt', true], ['einen Takt später', false]] as const) {
+    test(`@OB-095 @OB-090 ohne Verzögerung, „← Zurück“ ${wann} nach dem back(): Spielplan bleibt, Rückweg Cockpit, dann davor`, async ({ page, seedIndexedDB }, testInfo) => {
+      test.skip(!testInfo.project.name.startsWith('desktop'), 'Gerätebreite spielt keine Rolle');
+      await seedIndexedDB({ tournaments: [turnier()] });
+      await page.goto('/#/');
+      await bisZumSpeichern(page);
+
+      await page.evaluate((gleich) => {
+        const zurueck = window.history.back.bind(window.history);
+        window.history.back = () => {
+          window.history.back = zurueck;
+          zurueck(); // das echte back(), unverzögert
+          const tippe = () => {
+            document.querySelector<HTMLButtonElement>('[data-testid="cockpit-zurueck"]')?.click();
+            document.body.dataset.getippt = 'ja';
+          };
+          if (gleich) { tippe(); } else { setTimeout(tippe, 0); }
+        };
+      }, sofort);
+      await page.getByTestId('result-entry-save').click();
+
+      await expect(page.locator('body')).toHaveAttribute('data-getippt', 'ja');
+      await expect(page).toHaveURL(/\/schedule$/);
+      await expect(page.getByTestId('cockpit-slim-header')).toHaveCount(0);
+      expect(await idx(page), 'der Router zählt weiter').toBe('number');
+
+      await page.goBack();
+      await expect(page).toHaveURL(/\/live$/);
+      await expect(page.getByTestId('cockpit-slim-header')).toBeVisible();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await page.goBack();
+      await expect(page).toHaveURL(/\/schedule$/);
+      await page.goBack();
+      await expect(page).toHaveURL(/\/#\/$/);
+    });
+  }
+
   test('@OB-095 langsames Gerät: „← Zurück“ direkt nach dem Speichern bleibt im Spielplan, die Zurück-Taste führt ins Cockpit', async ({ page, seedIndexedDB }, testInfo) => {
-    test.skip(testInfo.project.name !== 'desktop', 'Gerätebreite spielt keine Rolle');
+    test.skip(!testInfo.project.name.startsWith('desktop'), 'Gerätebreite spielt keine Rolle');
     await seedIndexedDB({ tournaments: [turnier()] });
     await bisZumSpeichern(page);
 

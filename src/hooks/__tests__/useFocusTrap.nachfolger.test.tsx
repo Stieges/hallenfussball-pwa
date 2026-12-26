@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { HashRouter, Link, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useFocusTrap } from '../useFocusTrap';
+import { useBackOrHome } from '../useBackOrHome';
 
 const BASE = { marker: 'base' };
 const VERZOEGERUNG_MS = 60;
@@ -161,6 +162,7 @@ describe('useFocusTrap: Nachfolger-Dialog bei verspätetem popstate (@OB-093)', 
 /** Cockpit („/live“) mit Dialog und Spielplan („/schedule“) hinter einem echten HashRouter. */
 function Seiten() {
   const navigate = useNavigate();
+  const backOrHome = useBackOrHome();
   const location = useLocation();
   const [, setSearchParams] = useSearchParams();
   const [dialog, setDialog] = useState<'a' | 'b' | 'keiner'>('a');
@@ -187,6 +189,7 @@ function Seiten() {
           element={
             <div data-testid="spielplan">
               <button type="button" data-testid="neu-oeffnen" onClick={() => setNeu(true)}>Neu</button>
+              <button type="button" data-testid="app-zurueck" onClick={backOrHome}>Zurück</button>
               {neu ? <Trap testId="trap-neu" onClose={() => setNeu(false)} /> : null}
             </div>
           }
@@ -287,6 +290,58 @@ describe('useFocusTrap: Seitenwechsel, während das back() des Dialogs unterwegs
     await zurueck();
     expect(adresse()).toBe('/live');
     expect(screen.queryByTestId('trap-b')).toBeNull();
+    await zurueck();
+    expect(adresse()).toBe('/start');
+  });
+
+  const idx = () => (window.history.state as { idx?: unknown }).idx;
+
+  it('@OB-095 @OB-090: nach dem Wechsel zählt der Router weiter (idx ist eine Zahl), „Zurück“ der App führt ins Cockpit', async () => {
+    renderCockpit();
+    await schliesseA();
+    fireEvent.click(screen.getByTestId('zum-spielplan'));
+    await wartenMs(VERZOEGERUNG_MS * 4);
+    expect(idx()).toBeTypeOf('number');
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('app-zurueck'));
+    });
+    await wartenMs(VERZOEGERUNG_MS * 4);
+    expect(adresse()).toBe('/live');
+  });
+
+  /**
+   * Unverzögertes `back()` wie im Browser: Das Ziel steht schon beim Aufruf fest (die Seite hinter dem Dialog), auch wenn die
+   * App direkt danach wechselt. jsdom rechnet erst beim Ausführen; deshalb werden die seither angelegten Einträge mitgezählt.
+   */
+  function backMitZielBeimAufruf() {
+    vi.mocked(window.history.back).mockImplementation(() => {
+      const laenge = window.history.length;
+      setTimeout(() => window.history.go(-1 - (window.history.length - laenge)), 5);
+    });
+  }
+
+  it.each([['navigate', 'zum-spielplan'], ['Link', 'link-spielplan']])(
+    '@OB-095 unverzögert, %s: das Cockpit bleibt im Verlauf',
+    async (_weg, taste) => {
+      renderCockpit();
+      backMitZielBeimAufruf();
+      fireEvent.click(screen.getByTestId('trap-a-close'));
+      await wartenMs(1); // back() ist gerufen, noch nicht angekommen
+      fireEvent.click(screen.getByTestId(taste));
+      await erwarteSpielplanUndRueckweg();
+    },
+  );
+
+  it('@OB-095 unverzögert, Filter mit replace: Zurück führt zur vorigen Seite', async () => {
+    renderCockpit();
+    backMitZielBeimAufruf();
+    fireEvent.click(screen.getByTestId('trap-a-close'));
+    await wartenMs(1);
+    fireEvent.click(screen.getByTestId('filter'));
+    await wartenMs(VERZOEGERUNG_MS * 4);
+    expect(adresse()).toBe('/live?f=2');
+    await zurueck();
+    expect(adresse()).toBe('/start');
   });
 
   it('@OB-095 Filterwechsel mit replace bleibt erhalten, Zurück führt zur vorigen Seite', async () => {
@@ -312,6 +367,8 @@ describe('useFocusTrap: Seitenwechsel, während das back() des Dialogs unterwegs
     expect(adresse()).toBe('/schedule');
     await zurueck();
     expect(adresse()).toBe('/live');
+    await zurueck();
+    expect(adresse()).toBe('/start');
   });
 
   it('@OB-013 Gegenprobe: ohne Seitenwechsel bleibt das Cockpit, eine Zurück-Taste führt zur vorigen Seite', async () => {
