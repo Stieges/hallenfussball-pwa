@@ -32,6 +32,8 @@ import { useExportEngineEvents } from './useExportEngineEvents';
 import { useStatisticsRoute } from './useStatisticsRoute';
 import i18next from 'i18next';
 import { exportMinute } from './exportMinute';
+import { useBackupDownload } from './backup/useBackupDownload';
+import { BackupNotices } from './backup/BackupNotices';
 import { minutenRegelnOf } from '../../../../core/view/tournamentView';
 import { AdminCategoryIcon } from '../../components/AdminCategoryIcon';
 import { HinweisSymbol } from '../shared/HinweisSymbol';
@@ -219,41 +221,11 @@ export function ExportsCategory({
     return calculateStandingsPerGroup(tournament);
   }, [tournament]);
 
-  // Backup download handler
-  const handleBackupDownload = useCallback(() => {
-    try {
-      setIsExporting(true);
-      setExportError(null);
-
-      // Create backup data
-      const backupData = {
-        version: '1.0',
-        exportedAt: new Date().toISOString(),
-        tournament: tournament,
-      };
-
-      // Create and download file
-      const blob = new Blob([JSON.stringify(backupData, null, 2)], {
-        type: 'application/json',
-      });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `${tournament.title.replace(/[^a-zA-Z0-9]/g, '_')}_backup_${new Date().toISOString().split('T')[0]}.json`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
-
-      setExportSuccess(t('exports.backupSuccess'));
-      setTimeout(() => setExportSuccess(null), 3000);
-    } catch (error) {
-      console.error('Backup download failed:', error);
-      setExportError(t('exports.backupError'));
-    } finally {
-      setIsExporting(false);
-    }
-  }, [tournament, t]);
+  const showBackupSuccess = useCallback((message: string) => {
+    setExportSuccess(message);
+    setTimeout(() => setExportSuccess(null), 3000);
+  }, []);
+  const backup = useBackupDownload(tournament, { onError: setExportError, onSuccess: showBackupSuccess });
 
   // Restore handler
   const handleRestore = useCallback(
@@ -883,20 +855,30 @@ export function ExportsCategory({
 
       {/* Backup & Restore */}
       <CollapsibleSection title={t('exports.backupTitle')} defaultOpen>
-        <h4 style={{ ...styles.label, marginTop: 0 }}>{t('exports.createBackup')}</h4>
-        <p style={{ color: cssVars.colors.textSecondary, marginBottom: cssVars.spacing.md }}>
-          {t('exports.backupDescription')}
-        </p>
-        <button
-          style={{
-            ...styles.button,
-            ...(isExporting ? styles.buttonDisabled : {}),
-          }}
-          onClick={handleBackupDownload}
-          disabled={isExporting}
-        >
-          {isExporting ? t('exports.exporting') : <><Icons.Download size={iconSizeValues.sm} />{t('exports.downloadBackup')}</>}
-        </button>
+        {/* Sichern nur mit Turniereinstellungen, auch nach dem Abschluss (@TE-007, @TE-008) */}
+        {canNotice && (
+          <>
+            <h4 style={{ ...styles.label, marginTop: 0 }}>{t('exports.createBackup')}</h4>
+            <p style={{ color: cssVars.colors.textSecondary, marginBottom: cssVars.spacing.md }}>
+              {t('exports.backupDescription')}
+            </p>
+            <p style={{ color: cssVars.colors.textSecondary, marginBottom: cssVars.spacing.md }}>{t('exports.backupNotIncluded')}</p>
+            <button
+              type="button"
+              data-testid="backup-download"
+              style={{
+                ...styles.button,
+                minHeight: cssVars.touchTargets.minimum,
+                ...(isExporting || backup.busy ? styles.buttonDisabled : {}),
+              }}
+              onClick={() => void backup.run(false)}
+              disabled={isExporting || backup.busy}
+            >
+              {backup.busy ? t('exports.exporting') : <><Icons.Download size={iconSizeValues.sm} />{t('exports.downloadBackup')}</>}
+            </button>
+            <BackupNotices notice={backup.notice} busy={backup.busy} onFromDevice={() => void backup.run(true)} />
+          </>
+        )}
 
         {exportSuccess && (
           <div style={styles.success}>

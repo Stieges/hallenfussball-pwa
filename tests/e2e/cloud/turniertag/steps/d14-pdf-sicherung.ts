@@ -1,7 +1,7 @@
 /**
  * D14 Sicherung mit Spiel-Einträgen (@TE-002, C-BACKUP-EREIGNISSE). Besitzer: B-34. Das PDF (Record drucken) ist gebaut und hat eigene Tests.
  * Besitzer: B-28a/B-34 -- Soll: die Turnierleitung lädt unter "Exporte" mit „Backup herunterladen“ die Sicherung des
- * Turniers herunter; sie enthält alle Ereignisse (heute nur das Turnierobjekt, daher rot).
+ * Turniers herunter; sie enthält alle Ereignisse.
  */
 import { readFile } from 'node:fs/promises';
 import { expect } from '@playwright/test';
@@ -34,5 +34,5 @@ async function pdfSicherung({ asRole }: StepContext): Promise<void> {
 }
 
 export const steps: readonly TurniertagStep[] = [
-  { id: 'D14', title: 'Turnier sichern: Datei enthält die Spiel-Einträge', scenarios: ['@TE-002'], befunde: ['C-BACKUP-EREIGNISSE'], owner: 'B-34 (Sicherung mit Spiel-Einträgen)', expectedFail: true, run: pdfSicherung },
+  { id: 'D14', title: 'Turnier sichern: Datei enthält die Spiel-Einträge', scenarios: ['@TE-002'], befunde: ['C-BACKUP-EREIGNISSE'], owner: 'B-34 (Sicherung mit Spiel-Einträgen)', expectedFail: false, run: pdfSicherung },
 ];

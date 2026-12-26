@@ -19,7 +19,7 @@
 import type { Tournament, RuntimeMatchEvent } from '../../types/tournament';
 import type { LiveMatch } from '../../core/models/LiveMatch';
 import type { MatchEngineContextValue } from './matchEngineContextInstance';
-import { buildValidMatches, computeLiveMatches } from '../../hooks/engineMatchModel';
+import { buildValidMatches, computeLiveMatches, type ValidMatchEntry } from '../../hooks/engineMatchModel';
 import { fetchEngineMatchIds, type EngineMatchIdsQueryClient } from './fetchEngineMatchIds';
 import { isSupabaseConfigured, supabase } from '../../lib/supabase';
 
@@ -27,8 +27,42 @@ import { isSupabaseConfigured, supabase } from '../../lib/supabase';
  * Engine-Ereignisse haben (die FK-Spalte ist `uuid`), eine ungueltige Eingabe wuerde die ganze
  * Sammelabfrage zum Scheitern bringen. */
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-function isUuid(matchId: string): boolean {
+export function isUuid(matchId: string): boolean {
   return UUID_PATTERN.test(matchId);
+}
+
+/**
+ * Nachlade-Schritt des Laufs (auch für die Sicherung, `Exports/backup/collectBackup.ts`, @TE-005): markiert die Server-
+ * Spiele, lädt nach und wirft, wenn eines der nachgeladenen Spiele einen Fehler meldet. Die Spiele müssen vorher per
+ * `ensureMatch` geladen sein. Der geworfene Fehler trägt den ursprünglichen als `cause` (@TE-013). Mit `onProgress` wird
+ * jedes Spiel einzeln nachgeladen und jedes fertige gemeldet.
+ */
+export async function catchUpExportMatches(
+  { engine }: MatchEngineContextValue,
+  validMatches: readonly ValidMatchEntry[],
+  engineMatchIds: ReadonlySet<string>,
+  onProgress?: () => void,
+): Promise<void> {
+  // Genau die Spiele, die `catchUpLoaded` in DIESEM Lauf nachlaedt (`MatchEngine.qualifiesForCatchUp`):
+  // vom Server gemeldet (`engineMatchIds`) ODER lokal schon Ereignisse (`view.log.length > 0` ist
+  // gleichbedeutend mit "pending/acked/confirmed nicht leer"). Die Menge wird VOR dem Nachladen
+  // bestimmt, denn das Nachladen kann lokale Ereignisse erst erzeugen. Ein alter, tolerierter
+  // `lastError` eines nicht nachgeladenen Spiels (z. B. `useEngineMatchReadiness`) bleibt ohne Wirkung.
+  const caughtUpIds = validMatches
+    .map((entry) => entry.matchId)
+    .filter((matchId) => engineMatchIds.has(matchId) || (engine.view(matchId)?.log.length ?? 0) > 0);
+  engine.markEngineMatches(engineMatchIds);
+  if (onProgress) {
+    await Promise.all(caughtUpIds.map((matchId) => engine.catchUp(matchId).then(onProgress)));
+  } else {
+    await engine.catchUpLoaded();
+  }
+  for (const matchId of caughtUpIds) {
+    const { lastError } = engine.status(matchId);
+    if (lastError !== null) {
+      throw new Error(`Nachladen der Spielereignisse fehlgeschlagen (Spiel ${matchId}): ${lastError}`, { cause: engine.lastErrorCause(matchId) });
+    }
+  }
 }
 
 export async function loadEngineEventsForExport(
@@ -50,22 +84,7 @@ export async function loadEngineEventsForExport(
       client as EngineMatchIdsQueryClient,
       validMatches.map((entry) => entry.matchId).filter(isUuid),
     );
-    // Genau die Spiele, die `catchUpLoaded` in DIESEM Lauf nachlaedt (`MatchEngine.qualifiesForCatchUp`):
-    // vom Server gemeldet (`engineMatchIds`) ODER lokal schon Ereignisse (`view.log.length > 0` ist
-    // gleichbedeutend mit "pending/acked/confirmed nicht leer"). Die Menge wird VOR dem Nachladen
-    // bestimmt, denn das Nachladen kann lokale Ereignisse erst erzeugen. Ein alter, tolerierter
-    // `lastError` eines nicht nachgeladenen Spiels (z. B. `useEngineMatchReadiness`) bleibt ohne Wirkung.
-    const caughtUpIds = validMatches
-      .map((entry) => entry.matchId)
-      .filter((matchId) => engineMatchIds.has(matchId) || (engine.view(matchId)?.log.length ?? 0) > 0);
-    engine.markEngineMatches(engineMatchIds);
-    await engine.catchUpLoaded();
-    for (const matchId of caughtUpIds) {
-      const { lastError } = engine.status(matchId);
-      if (lastError !== null) {
-        throw new Error(`Nachladen der Spielereignisse fehlgeschlagen (Spiel ${matchId}): ${lastError}`);
-      }
-    }
+    await catchUpExportMatches(context, validMatches, engineMatchIds);
   }
 
   const noLocalLiveMatches = new Map<string, LiveMatch>();

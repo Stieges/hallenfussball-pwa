@@ -12,6 +12,7 @@ import { countUnreadableOpenReviews, parseMatchReviews, type MatchReview } from 
 import { captureFeatureError } from '../../lib/sentry';
 import { markReportedOnce } from './reportOnce';
 import { withCloudReadTimeout } from './cloudAdoption';
+import { z } from 'zod';
 
 type UntypedRpc = (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
 
@@ -38,4 +39,30 @@ export async function readMatchReviews(client: SupabaseClient<Database> | null, 
   } catch {
     return { ok: false };
   }
+}
+
+const ReviewRowSchema = z.object({
+  eventId: z.string().min(1),
+  matchId: z.string().min(1),
+  kind: z.string(),
+  reason: z.string(),
+  receivedAt: z.number().nullish(),
+  author: z.string().nullish().transform((value) => value ?? null),
+  deviceLabel: z.string().nullish().transform((value) => value ?? null),
+  entry: z.record(z.string(), z.unknown()),
+  decision: z.looseObject({ type: z.string() }).nullish().transform((value) => value ?? null),
+});
+export type ReviewRow = z.infer<typeof ReviewRowSchema>;
+
+/**
+ * Rohe Zeilen der Klärungsliste für die Turnier-Sicherung (@TE-014): nichts wird übersprungen (auch unbekannte Eintragsarten
+ * und Gründe bleiben erhalten). Wirft bei Netz-/Server-Fehler und bei unlesbarer Antwort – nie eine halbe Liste.
+ */
+export async function readReviewRows(client: SupabaseClient<Database>, tournamentId: string): Promise<ReviewRow[]> {
+  const rpc = client.rpc.bind(client) as unknown as UntypedRpc;
+  const response = await rpc('list_match_reviews', { p_tournament_id: tournamentId });
+  if (response.error) {
+    throw response.error;
+  }
+  return z.array(ReviewRowSchema).parse(response.data);
 }
