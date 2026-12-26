@@ -190,3 +190,44 @@ describe('@FU-132 Im Cockpit-Vollbild erreicht die Turnierleitung die offenen Pu
     expect(screen.queryByTestId('offene-punkte-knopf-cockpit')).toBeNull();
   });
 });
+
+describe('@FU-131 @FU-148 @FU-149 der Knopf zählt wie die Liste (hf-gi8h)', () => {
+  const tor = () => review({ eventId: 'tor', kind: 'notice', receivedAt: 10_000 });
+  const ruecknahme = (receivedAt = 10_000) =>
+    review({ eventId: 'weg', kind: 'notice', receivedAt, entry: { type: 'RETRACT', teamId: null, targetId: 'tor' } });
+  const nummer = () =>
+    review({ eventId: 'nr', kind: 'notice', receivedAt: 10_000, entry: { type: 'AMEND', teamId: null, targetId: 'tor' } });
+
+  it('Tor und Rücknahme, zusammen angekommen: kein Zähler', () => {
+    klaeren.reviews = [tor(), ruecknahme()];
+    zeige();
+    expect(screen.queryByTestId('offene-punkte-zaehler')).toBeNull();
+  });
+
+  it('Tor und Nummer: 1', () => {
+    klaeren.reviews = [tor(), nummer()];
+    zeige();
+    expect(screen.getByTestId('offene-punkte-zaehler')).toHaveTextContent('1');
+  });
+
+  it('nur die Rücknahme: 1', () => {
+    klaeren.reviews = [ruecknahme()];
+    zeige();
+    expect(screen.getByTestId('offene-punkte-zaehler')).toHaveTextContent('1');
+  });
+
+  it('Tor gesehen (0), eine Minute später kommt die Rücknahme: 1, nach dem Öffnen wieder 0', () => {
+    klaeren.reviews = [tor()];
+    zeige('/tournament/folgen-cup/schedule?offen=1').unmount();
+    const gesehen = zeige();
+    expect(screen.queryByTestId('offene-punkte-zaehler')).toBeNull();
+    gesehen.unmount();
+    klaeren.reviews = [tor(), ruecknahme(70_000)];
+    const danach = zeige();
+    expect(screen.getByTestId('offene-punkte-zaehler')).toHaveTextContent('1');
+    danach.unmount();
+    zeige('/tournament/folgen-cup/schedule?offen=1').unmount();
+    zeige();
+    expect(screen.queryByTestId('offene-punkte-zaehler')).toBeNull();
+  });
+});

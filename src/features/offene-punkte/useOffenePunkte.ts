@@ -7,7 +7,7 @@
  *   Der Cockpit-Kopf zählt nur `sperrend` (@FU-132: dort keine Hinweise).
  */
 import { useEffect, useMemo, useState } from 'react';
-import { openReviewCount } from '../../core/match/review/reviewCases';
+import { countableNotices, openReviewCount } from '../../core/match/review/reviewCases';
 import { useMatchReviews, type MatchReviewsState } from '../klaerungsliste/useMatchReviews';
 import { markNoticesSeen, readSeenNotices } from '../klaerungsliste/seenNotices';
 import { useFolgenHinweise, type FolgenHinweiseState } from '../folgenhinweise/useFolgenHinweise';
@@ -44,7 +44,7 @@ export function berechneZahlen(klaeren: MatchReviewsState, folgen: FolgenHinweis
 export function useOffenePunkte(tournamentId: string, istOffen: boolean): OffenePunkteState {
   const klaeren = useMatchReviews(tournamentId);
   const folgen = useFolgenHinweise(tournamentId);
-  const noticeIds = useMemo(() => klaeren.reviews.filter((r) => r.kind === 'notice').map((r) => r.eventId), [klaeren.reviews]);
+  const noticeIds = useMemo(() => countableNotices(klaeren.reviews).map((r) => r.eventId), [klaeren.reviews]);
   const [neueHinweise, setNeueHinweise] = useState(0);
   const [seen, setSeen] = useState(() => readSeenNotices(tournamentId));
   const ungesehen = noticeIds.filter((id) => !seen.has(id)).length;

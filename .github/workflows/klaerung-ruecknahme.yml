@@ -1,0 +1,51 @@
+name: Klaerung Ruecknahme und Ende
+
+# hf-gi8h (supabase/migrations/20261227_001_klaerung_ruecknahme_ende.sql, @FU-147 bis @FU-151).
+# scripts/klaerung-ruecknahme-check.sh spielt Baseline + alle neueren Migrationen in einen eigenen Wegwerf-Container
+# supabase/postgres und prueft Fail-fast, die Faelle ueber append_match_events und take_field_control, Rechte, zweites
+# Einspielen und Rueckweg. Die beiden Gegenproben beweisen, dass der Check Fehler auch erkennt. Pfadfilter wie klaerungsliste.yml.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/core/match/**'
+      - 'supabase/migrations/**'
+      - 'supabase/rollbacks/20261227_001_klaerung_ruecknahme_ende_rollback.sql'
+      - 'scripts/klaerung-ruecknahme-check.sh'
+      - 'scripts/lib/migrations-since-baseline.sh'
+      - 'scripts/db_privilege_assertions.sql'
+      - 'scripts/db-drift-check.sh'
+      - '.github/workflows/klaerung-ruecknahme.yml'
+  pull_request:
+    paths:
+      - 'src/core/match/**'
+      - 'supabase/migrations/**'
+      - 'supabase/rollbacks/20261227_001_klaerung_ruecknahme_ende_rollback.sql'
+      - 'scripts/klaerung-ruecknahme-check.sh'
+      - 'scripts/lib/migrations-since-baseline.sh'
+      - 'scripts/db_privilege_assertions.sql'
+      - 'scripts/db-drift-check.sh'
+      - '.github/workflows/klaerung-ruecknahme.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  klaerung-ruecknahme:
+    name: Klaerung Ruecknahme und Ende (Postgres-Wegwerfcontainer)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Pruefung
+        run: bash scripts/klaerung-ruecknahme-check.sh
+
+      - name: Gegenprobe A (ohne 20261227_001 muss K ROT sein)
+        run: bash scripts/klaerung-ruecknahme-check.sh --without-migration
+
+      - name: Gegenprobe B (jede Mutation muss mindestens eine Pruefung ROT machen)
+        run: bash scripts/klaerung-ruecknahme-check.sh --gegenprobe

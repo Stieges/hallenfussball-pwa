@@ -7,6 +7,7 @@
  *   Rückennummer gleich), ein Tor mit seiner Rücknahme (`targetId`) und ein Gegentor mit der Zeitstrafe, die es
  *   beendet hat (gleicher Abschnitt, Tor gegen das bestrafte Team innerhalb der Strafzeit).
  * - Hinweise (@FU-037, `kind notice`): je Spiel, Name und Feld ein Hinweis „1 Tor von Tom (Feld 2) nachträglich eingefügt“.
+ *   Was gezählt wird, steht in `countableNotices` (auch für den Zähler am Knopf „Offene Punkte“).
  */
 import { REVIEW_COPY_TYPES } from '../handlers/reviewCopy';
 import { isOpenReview, type MatchReview } from './matchReviewTypes';
@@ -157,10 +158,37 @@ export function buildReviewCases(reviews: MatchReview[], defaultPenaltySeconds: 
   });
 }
 
+/** Höchstens so weit auseinander angekommen, zählen ein Eintrag und seine Rücknahme zusammen nicht (@FU-148). */
+const NOTICE_PAIR_MS = 10_000;
+
+/**
+ * Die Hinweise, die gezählt werden: eine Änderung zählt nicht neben ihrem Eintrag (@FU-149); Eintrag und Rücknahme, die
+ * zusammen ankommen, heben sich auf (@FU-147). Liegen sie weiter auseinander, zählen beide: Die Turnierleitung kann den
+ * Eintrag schon gesehen haben, dann muss die Änderung auffallen (@FU-148).
+ */
+export function countableNotices(reviews: MatchReview[]): MatchReview[] {
+  const notices = reviews.filter((candidate) => candidate.kind === 'notice');
+  const byId = new Map(notices.map((notice) => [notice.eventId, notice]));
+  const skipped = new Set<string>();
+  for (const notice of notices) {
+    const { type, targetId } = notice.entry;
+    const target = targetId === null ? undefined : byId.get(targetId);
+    if (!target) {
+      continue;
+    }
+    if (type === 'AMEND') {
+      skipped.add(notice.eventId);
+    } else if (type === 'RETRACT' && Math.abs(notice.receivedAt - target.receivedAt) <= NOTICE_PAIR_MS) {
+      skipped.add(notice.eventId).add(target.eventId);
+    }
+  }
+  return notices.filter((notice) => !skipped.has(notice.eventId));
+}
+
 /** Hinweise „nachträglich eingefügt“ (@FU-037). */
 export function buildReviewNotices(reviews: MatchReview[]): ReviewNotice[] {
   const groups = new Map<string, MatchReview[]>();
-  for (const review of reviews.filter((candidate) => candidate.kind === 'notice')) {
+  for (const review of countableNotices(reviews)) {
     const key = [review.matchId, review.author ?? '', review.field ?? ''].join('|');
     groups.set(key, [...(groups.get(key) ?? []), review]);
   }

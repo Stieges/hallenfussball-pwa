@@ -2150,4 +2150,18 @@ SELECT 'nachruecken-runde-achtelfinale',
    AND EXISTS (SELECT 1 FROM pg_constraint c
                 WHERE c.conrelid = to_regclass('public.matches') AND c.conname = 'matches_phase_check'
                   AND position('roundOf16' IN pg_get_constraintdef(c.oid)) > 0)
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- hf-gi8h (20261227_001_klaerung_ruecknahme_ende.sql, @FU-147 bis @FU-151): Verhalten in scripts/klaerung-ruecknahme-check.sh.
+-- Vor dem Live-Einspielen "f" (vom Drift-Check bis dahin ausgelassen).
+-- ---------------------------------------------------------------------------------------------------------------
+UNION ALL
+SELECT 'klaerung-ruecknahme-ende',
+       coalesce((SELECT count(*) = 2 FROM pg_proc p
+                  WHERE p.oid IN (to_regprocedure('match_engine.review_route(public.matches,integer,jsonb,bigint,uuid,uuid,text,text)'),
+                                  to_regprocedure('match_engine.review_store(public.matches,jsonb,uuid,uuid,text,jsonb,bigint)'))
+                    AND position('20261227_001' IN p.prosrc) > 0
+                    AND p.proconfig @> ARRAY['search_path=public, pg_temp']
+                    AND NOT has_function_privilege('anon', p.oid, 'EXECUTE')
+                    AND NOT has_function_privilege('authenticated', p.oid, 'EXECUTE')), false)
 ;
