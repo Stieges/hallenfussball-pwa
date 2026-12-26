@@ -68,7 +68,7 @@ vi.mock('../../hooks', async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();
   return {
     ...actual,
-    useTournaments: () => ({ saveTournament: vi.fn(() => Promise.resolve()) }),
+    useTournaments: () => ({ tournaments: [], saveTournament: vi.fn(() => Promise.resolve()) }),
     // F-06 (Fixrunde 1): LiveCockpit rendert den Timer — useMatchSound braucht eine
     // AudioContext-Umgebung, die jsdom nicht liefert (gleiches Muster wie
     // LiveCockpit.readOnly.test.tsx).
@@ -92,6 +92,7 @@ vi.mock('../../hooks/useSyncStatus', () => ({
 
 vi.mock('../../hooks/useTournaments', () => ({
   useTournaments: () => ({
+    tournaments: [], // der echte Hook liefert immer eine Liste (Schritt „Stammdaten“ liest sie für Ortsvorschläge)
     saveTournament: vi.fn(() => Promise.resolve()),
     deleteTournament: vi.fn(() => Promise.resolve()),
   }),

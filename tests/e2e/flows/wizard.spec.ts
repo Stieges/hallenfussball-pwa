@@ -25,9 +25,8 @@ const FUTURE_DATE = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
 
 /**
  * Wartet, bis die App den Schritt wirklich zeigt (Fortschrittsleiste: `aria-current="step"`), nicht nur, bis die Adresse ihn nennt.
- * VERMUTUNG, nicht belegt: Ein „Weiter“ zwischen Adresswechsel und Anzeige könnte den alten Schritt treffen und verschluckt werden
- * (einmaliger CI-Fehllauf „step=3 statt 4“, lokal 0 von 15 nachgestellt). Nach dem Code setzen `handleStepChange` Schritt und Adresse im
- * selben Klick-Durchlauf; dann ist dieses Warten wirkungslos, aber unschädlich. Die wahre Ursache ist offen.
+ * Die Ursache des früheren CI-Fehllaufs („step=3 statt 4“) war der Lade-Platzhalter nachgeladener Schritte: „Weiter“ sprang weg und
+ * der Klick verpuffte (C-ASSISTENT-WEITER-KLICK-VERLOREN). Seit die Schritte direkt eingebunden sind (@W1-046), ist dieses Warten nicht mehr nötig, aber unschädlich.
  */
 async function schrittAngezeigt(page: Page, nummer: number): Promise<void> {
   await expect(page.locator('[aria-current="step"]')).toHaveAttribute('aria-label', new RegExp(`^(Schritt|Step) ${String(nummer)}:`));
