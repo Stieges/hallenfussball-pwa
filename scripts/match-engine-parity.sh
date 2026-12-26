@@ -151,6 +151,9 @@ KORR_FILE=""
 # 20261227_001 (hf-gi8h): juengste Fassung von match_engine.review_route/review_store -- nach dem erneuten 005 wieder einspielen.
 KRE_MIGRATION="20261227_001_klaerung_ruecknahme_ende.sql"
 KRE_FILE=""
+# 20261228_001 (hf-q518): juengste Fassung von cache_columns (Strafstoss nach Korrektur) -- nach jedem erneuten 001223 wieder obenauf.
+SIEGER_MIGRATION="20261228_001_sieger_nach_schiessen.sql"
+SIEGER_FILE=""
 # 20261119_001 (A1 Veranstaltung): fasst tournaments_guard_lifecycle (c_free + gathering_id) neu -- nach dem erneuten
 # 20261113_003 wieder einspielen (Assertion gatherings-guards). Optional: fehlt die Datei, entfaellt sie.
 GA_FILE=""
@@ -218,6 +221,7 @@ while IFS= read -r line; do
     20261213_001_fortsetzen_weichen.sql) WEICHEN_FILE="$line" ;;
     "$KORR_MIGRATION") KORR_FILE="$line" ;;
     "$KRE_MIGRATION") KRE_FILE="$line" ;;
+    "$SIEGER_MIGRATION") SIEGER_FILE="$line" ;;
     20261119_001_gatherings.sql) GA_FILE="$line" ;;
     20261207_001_speichern_in_einem_schritt.sql) SV_FILE="$line" ;;
     20261124_002_leibchen_schritt2.sql) K2A_FILE="$line" ;;
@@ -323,6 +327,21 @@ reapply_after_sb() {
   if [[ -n "$WEICHEN_FILE" ]]; then psql_stdin < "$WEICHEN_FILE"; fi
   apply_korr
   if [[ -n "$KRE_FILE" ]]; then psql_stdin < "$KRE_FILE"; fi
+  apply_sieger
+}
+# cache_columns aus 20261228_001; in der Gegenprobe (5) mit derselben Mutation (der Fail-fast-Block entfaellt dann).
+apply_sieger() {
+  [[ -n "$SIEGER_FILE" ]] || return 0
+  if [[ -z "$KORR_MUT" ]]; then
+    psql_stdin < "$SIEGER_FILE"
+    return
+  fi
+  MUT_CACHE="$MUT_CACHE" MUT_CACHE_TO="$MUT_CACHE_TO" python3 -c '
+import os, re, sys
+s = sys.stdin.read()
+assert s.count(os.environ["MUT_CACHE"]) == 1, "Mutationszeile (5) nicht genau einmal in 20261228_001"
+s = s.replace(os.environ["MUT_CACHE"], os.environ["MUT_CACHE_TO"])
+sys.stdout.write(re.sub(r"(?ms)^DO \$pre\$\n.*?^\$pre\$;\n", "", s, count=1))' < "$SIEGER_FILE" | psql_stdin
 }
 # 20261223_001 zuletzt. In der Gegenprobe (5) traegt cache_columns auch hier dieselbe Mutation (sonst stellte diese Datei die
 # unveraenderte Fassung wieder her); der Fail-fast-Block entfaellt dann, weil die mutierte Vorgaengerfassung ihm unbekannt ist.

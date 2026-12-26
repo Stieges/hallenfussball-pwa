@@ -45,6 +45,8 @@ while IFS= read -r line; do
   [[ -z "$line" ]] && continue
   if [[ "$(basename "$line")" == "$TARGET_NAME" ]]; then SEEN_TARGET=1
   elif [[ "$SEEN_TARGET" -eq 0 ]]; then BEFORE+=("$line")
+  elif [[ "$(basename "$line")" == "20261228_001_sieger_nach_schiessen.sql" ]]; then
+    : # ersetzt cache_columns erneut -> S-4/S-6 spielen 20261223_001 ueber dessen Fail-fast wieder ein; eigener Beweis: sieger-nach-schiessen-check.sh
   else AFTER+=("$line"); fi
 done <<< "$NEWER_RAW"
 
