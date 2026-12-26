@@ -217,7 +217,7 @@ test.describe('@OB-064 Spielplan der Verwaltung, Laptop 1280×800: Tabellenzeile
   });
 
   test('offenes Spiel (Platz 3): Heim und Gast haben dieselbe Schriftstärke, nur Sieger beendeter Spiele sind fett', async ({ page }) => {
-    const zeile = page.locator('.final-stage-schedule table tbody tr').nth(PLATZ_3);
+    const zeile = page.locator('.final-stage-schedule table tbody tr:not([data-testid^="rest-pause-row-"])').nth(PLATZ_3); // ohne die Pausenzeile (@W4-010)
     const namen = zeile.locator('td:nth-child(4), td:nth-child(6)');
     const gewichte = await namen.evaluateAll((tds) => tds.map((t) => getComputedStyle(t).fontWeight));
     expect(gewichte).toHaveLength(2);
