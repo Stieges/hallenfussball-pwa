@@ -11,6 +11,7 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cssVars, iconSizeValues } from '../../../../design-tokens';
 import { Icons } from '../../../ui/Icons';
+import { useZeitgeber } from '../../../../hooks/useZeitgeber';
 
 export type ToastType = 'success' | 'info' | 'warning' | 'error';
 
@@ -34,6 +35,7 @@ export function Toast({ toast, onDismiss }: ToastProps) {
   const { t } = useTranslation('common');
   const [isVisible, setIsVisible] = useState(false);
   const [isLeaving, setIsLeaving] = useState(false);
+  const nachAusblenden = useZeitgeber();
 
   const duration = toast.duration ?? 3000;
 
@@ -44,14 +46,14 @@ export function Toast({ toast, onDismiss }: ToastProps) {
     // Auto dismiss
     const timer = setTimeout(() => {
       setIsLeaving(true);
-      setTimeout(() => onDismiss(toast.id), 200);
+      nachAusblenden(() => onDismiss(toast.id), 200);
     }, duration);
 
     return () => {
       cancelAnimationFrame(rafId);
       clearTimeout(timer);
     };
-  }, [toast.id, duration, onDismiss]);
+  }, [toast.id, duration, onDismiss, nachAusblenden]);
 
   const getTypeStyles = (): { bg: string; border: string; icon: ReactNode } => {
     switch (toast.type) {

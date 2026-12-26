@@ -11,6 +11,7 @@
  */
 
 import { useEffect, useState, useRef, useCallback } from 'react';
+import { useZeitgeber } from '../../hooks/useZeitgeber';
 import { GoalEventInfo } from '../../hooks/useLiveMatches';
 import { useSportTerms } from '../../hooks/useSportTerms';
 import { SportId } from '../../config/sports';
@@ -55,6 +56,7 @@ export const GoalAnimation: React.FC<GoalAnimationProps> = ({
   // Queue for multiple goals
   const goalQueue = useRef<GoalEventInfo[]>([]);
   const isAnimating = useRef(false);
+  const spaeter = useZeitgeber();
   const seenTimestamps = useRef<Set<number>>(new Set());
 
   // Ref to hold the processNextGoal function for recursive calls
@@ -78,17 +80,17 @@ export const GoalAnimation: React.FC<GoalAnimationProps> = ({
     setIsVisible(true);
 
     // Auto-hide after animation duration
-    setTimeout(() => {
+    spaeter(() => {
       setIsVisible(false);
       // Short delay before processing next
-      setTimeout(() => {
+      spaeter(() => {
         setCurrentEvent(null);
         onAnimationComplete();
         // Use ref for recursive call to avoid stale closure
         processNextGoalRef.current();
       }, 200);
     }, animationDuration);
-  }, [animationDuration, onAnimationComplete]);
+  }, [animationDuration, onAnimationComplete, spaeter]);
 
   // Keep ref in sync with latest callback
   processNextGoalRef.current = processNextGoal;

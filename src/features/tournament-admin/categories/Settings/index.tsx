@@ -21,6 +21,7 @@ import { FieldManagement } from '../../../tournament-management/FieldManagement'
 import { GameTimesSection } from './GameTimesSection';
 import { useTournaments } from '../../../../hooks';
 import { useCopyTournament } from '../../../../hooks/useCopyTournament';
+import { useZeitgeber } from '../../../../hooks/useZeitgeber';
 import { Input } from '../../../../components/ui/Input';
 import { proposeCopyTitle, proposeProbeDate } from '../../../../core/models/tournamentCopy';
 import type { Tournament } from '../../../../types/tournament';
@@ -122,6 +123,7 @@ export function SettingsCategory({
   const [isDuplicating, setIsDuplicating] = useState(false);
   const [duplicateSuccess, setDuplicateSuccess] = useState<string | null>(null);
   const [duplicateError, setDuplicateError] = useState<string | null>(null);
+  const spaeterOeffnen = useZeitgeber();
 
   const handleTournamentUpdate = async (updatedTournament: Tournament) => {
     onTournamentUpdate(updatedTournament);
@@ -143,7 +145,7 @@ export function SettingsCategory({
       const newId = duplicatedTournament.id;
 
       setDuplicateSuccess(t('settingsSection.duplicateSuccess', { title: duplicatedTournament.title }));
-      setTimeout(() => {
+      spaeterOeffnen(() => {
         // Navigate to the new tournament
         void navigate(`/tournament/${newId}`);
       }, 1500);
@@ -155,7 +157,7 @@ export function SettingsCategory({
     } finally {
       setIsDuplicating(false);
     }
-  }, [tournament, duplicateName, duplicateDate, copyTournament, navigate, t, tCommon]);
+  }, [tournament, duplicateName, duplicateDate, copyTournament, navigate, t, tCommon, spaeterOeffnen]);
 
   return (
     <CategoryPage

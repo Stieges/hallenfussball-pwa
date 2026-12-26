@@ -12,6 +12,7 @@
  */
 
 import { CSSProperties, useEffect, useState, useRef, useCallback } from 'react';
+import { useZeitgeber } from '../../hooks/useZeitgeber';
 import { useTranslation } from 'react-i18next';
 import { cssVars } from '../../design-tokens';
 import { monitorTeamName } from '../../core/models/teamNameAbbrev';
@@ -70,6 +71,7 @@ export const CardAnimation: React.FC<CardAnimationProps> = ({
   // Queue for multiple cards
   const cardQueue = useRef<CardEventInfo[]>([]);
   const isAnimating = useRef(false);
+  const spaeter = useZeitgeber();
   const seenTimestamps = useRef<Set<number>>(new Set());
 
   // Ref to hold the processNextCard function for recursive calls
@@ -93,17 +95,17 @@ export const CardAnimation: React.FC<CardAnimationProps> = ({
     setIsVisible(true);
 
     // Auto-hide after animation duration
-    setTimeout(() => {
+    spaeter(() => {
       setIsVisible(false);
       // Short delay before processing next
-      setTimeout(() => {
+      spaeter(() => {
         setCurrentEvent(null);
         onAnimationComplete();
         // Use ref for recursive call to avoid stale closure
         processNextCardRef.current();
       }, 200);
     }, animationDuration);
-  }, [animationDuration, onAnimationComplete]);
+  }, [animationDuration, onAnimationComplete, spaeter]);
 
   // Keep ref in sync with latest callback
   processNextCardRef.current = processNextCard;

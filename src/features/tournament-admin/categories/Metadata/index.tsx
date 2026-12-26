@@ -29,6 +29,7 @@ import { useMetaFormSync } from './useMetaFormSync';
 import { AdminCategoryIcon } from '../../components/AdminCategoryIcon';
 import { Icons } from '../../../../components/ui/Icons';
 import { HinweisSymbol } from '../shared/HinweisSymbol';
+import { useZeitgeber } from '../../../../hooks/useZeitgeber';
 
 // =============================================================================
 // PROPS
@@ -189,6 +190,7 @@ export function MetadataCategory({
   // Lokaler Formularstand samt privaten Notizen; ein neuer Turnier-Stand lässt angefangene Eingaben stehen (@FU-134)
   const { formData, setFormData, notes, setNotes, metaErrors, setMetaErrors, getSaveBase, resetToTournament } = useMetaFormSync(tournament);
   const [showSaveSuccess, setShowSaveSuccess] = useState(false);
+  const blendeErfolgAus = useZeitgeber();
 
   // Calculate dirty state
   const isDirty = useMemo(() => {
@@ -279,7 +281,7 @@ export function MetadataCategory({
 
     onTournamentUpdate(updatedTournament);
     setShowSaveSuccess(true);
-    setTimeout(() => setShowSaveSuccess(false), 3000);
+    blendeErfolgAus(() => setShowSaveSuccess(false), 3000);
   };
 
   // Reset handler

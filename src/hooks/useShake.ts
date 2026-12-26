@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect } from 'react';
+import { useZeitgeber } from './useZeitgeber';
 import { durationsMs } from '../styles/motion';
 
 interface UseShakeOptions {
@@ -41,6 +42,7 @@ export function useShake(options: UseShakeOptions = {}): UseShakeReturn {
 
   const [isShaking, setIsShaking] = useState(false);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
+  const beendeSpaeter = useZeitgeber();
 
   // Check for reduced motion preference
   useEffect(() => {
@@ -64,8 +66,8 @@ export function useShake(options: UseShakeOptions = {}): UseShakeReturn {
     }
 
     setIsShaking(true);
-    setTimeout(() => setIsShaking(false), duration);
-  }, [duration, prefersReducedMotion]);
+    beendeSpaeter(() => setIsShaking(false), duration);
+  }, [duration, prefersReducedMotion, beendeSpaeter]);
 
   const shakeStyle: React.CSSProperties = isShaking
     ? {
