@@ -173,7 +173,7 @@ describe('A-08f3e2 Schnelleingabe über Server-Einträge', () => {
 
     expect(hook.result.current.prompt).toBeNull();
     expect(enterSpy).not.toHaveBeenCalled();
-    expect(lastWarning(showWarning)).toBe('Spiel 9 wurde inzwischen geändert (jetzt 2:1)');
+    expect(lastWarning(showWarning)).toBe('Spiel 9 wurde inzwischen geändert. Jetzt: 2:1');
     expect((await outbox(h, SPIEL_9))?.pending).toEqual([]);
     expect(h.api).not.toHaveBeenCalled();
   });
@@ -218,32 +218,32 @@ describe('A-08f3e2 Schnelleingabe über Server-Einträge', () => {
       await enter(SPIEL_7, 3, 1);
 
       expect(hook.result.current.prompt).toBeNull();
-      expect(lastWarning(showWarning)).toBe('Spiel 7 wurde inzwischen geändert (jetzt 2:2)');
+      expect(lastWarning(showWarning)).toBe('Spiel 7 wurde inzwischen geändert. Jetzt: 2:2');
       expect((await outbox(h, SPIEL_7))?.pending).toEqual([]);
       expect(scoreOf(h, SPIEL_7, FC_NORD, SV_SUED)).toBe('2:2');
     });
 
     // UR (C-EREIGNIS-OHNE-URHEBER): der Urheber steht am Server (match_event_authors), der Name kommt über die
     // Lesefunktion match_event_author_names -- hier ihre Antwort: Eintrag e2 stammt von Olli.
-    it('@FU-082 Text nennt den Namen: „Spiel 7 wurde inzwischen von Olli geändert (jetzt 2:2)“', async () => {
+    it('@FU-082 Text nennt den Namen: „Spiel 7 wurde inzwischen von Olli geändert. Jetzt: 2:2“', async () => {
       authors.read.mockResolvedValue(new Map([['e2', { name: 'Olli', role: 'owner' }]]));
       await mariaSieht21();
       const row = { id: 'e2', type: 'CORRECTION', client_time: null, recorded_at: new Date(NOW).toISOString(), section: null, clock_ms: null, team_id: null, target_event_id: null, payload: { scores: { [FC_NORD]: 2, [SV_SUED]: 2 }, reason: 'input_error', basedOn: 'e1' }, seq: 2, event_format: 1, review_state: null };
       h.fetchConfirmed.mockResolvedValueOnce({ events: [rowToEngineEvent(row)], newWatermark: 2 });
       const { enter, showWarning } = render(h);
       await enter(SPIEL_7, 3, 1);
-      expect(lastWarning(showWarning)).toBe('Spiel 7 wurde inzwischen von Olli geändert (jetzt 2:2)');
+      expect(lastWarning(showWarning)).toBe('Spiel 7 wurde inzwischen von Olli geändert. Jetzt: 2:2');
       expect(authors.read.mock.calls.map((call) => call[1])).toContain(SPIEL_7);
     });
 
-    it('@FU-082 Gegenbeispiel: Lesefunktion scheitert → „Spiel 7 wurde inzwischen geändert (jetzt 2:2)“, keine Fehlermeldung', async () => {
+    it('@FU-082 Gegenbeispiel: Lesefunktion scheitert → „Spiel 7 wurde inzwischen geändert. Jetzt: 2:2“, keine Fehlermeldung', async () => {
       authors.read.mockRejectedValue(new Error('Zeitlimit'));
       await mariaSieht21();
       h.fetchConfirmed.mockResolvedValueOnce({ events: [seq(correction('e2', { [FC_NORD]: 2, [SV_SUED]: 2 }, 'e1'), 2)], newWatermark: 2 });
       const { enter, showWarning } = render(h);
       await enter(SPIEL_7, 3, 1);
       expect(showWarning).toHaveBeenCalledTimes(1);
-      expect(lastWarning(showWarning)).toBe('Spiel 7 wurde inzwischen geändert (jetzt 2:2)');
+      expect(lastWarning(showWarning)).toBe('Spiel 7 wurde inzwischen geändert. Jetzt: 2:2');
     });
 
     it('@FU-082 Gegenbeispiel: Olli korrigiert vom aktuellen Stand 2:1 auf 2:2 → CORRECTION angenommen', async () => {
@@ -299,7 +299,7 @@ describe('A-08f3e2 Schnelleingabe über Server-Einträge', () => {
 
       expect(saved).toBe(false);
       expect(hook.result.current.prompt).toBeNull();
-      expect(lastWarning(showWarning)).toBe('Spiel 7 wurde inzwischen von Olli geändert (jetzt 2:2)');
+      expect(lastWarning(showWarning)).toBe('Spiel 7 wurde inzwischen von Olli geändert. Jetzt: 2:2');
       expect(h.api).not.toHaveBeenCalled();
       expect((await outbox(h, SPIEL_7))?.pending).toEqual([]);
     });
@@ -313,7 +313,7 @@ describe('A-08f3e2 Schnelleingabe über Server-Einträge', () => {
 
       expect(saved).toBe(false);
       expect(hook.result.current.prompt).toBeNull();
-      expect(lastWarning(showWarning)).toBe('Spiel 7 wurde inzwischen von Olli geändert (jetzt 2:2)');
+      expect(lastWarning(showWarning)).toBe('Spiel 7 wurde inzwischen von Olli geändert. Jetzt: 2:2');
       expect(h.api).not.toHaveBeenCalled();
     });
 
@@ -363,7 +363,7 @@ describe('A-08f3e2 Schnelleingabe über Server-Einträge', () => {
       await act(async () => { saved = await hook.result.current.enterScore(SPIEL_7, 3, 1, bisher21, onStale); });
 
       expect(saved).toBe(false);
-      expect(onStale).toHaveBeenCalledExactlyOnceWith({ message: 'Spiel 7 wurde inzwischen von Olli geändert (jetzt 2:2)', now: { a: 2, b: 2 } });
+      expect(onStale).toHaveBeenCalledExactlyOnceWith({ message: 'Spiel 7 wurde inzwischen von Olli geändert. Jetzt: 2:2', now: { a: 2, b: 2 } });
       expect(showWarning).not.toHaveBeenCalled();
       expect(hook.result.current.prompt).toBeNull();
       expect(h.api).not.toHaveBeenCalled();
@@ -408,7 +408,7 @@ describe('A-08f3e2 Schnelleingabe über Server-Einträge', () => {
       h.fetchConfirmed.mockResolvedValueOnce({ events: [e1(), e2()], newWatermark: 2 });
       const { hook, showWarning } = render(h);
       await act(async () => { await hook.result.current.enterScore(SPIEL_7, 3, 1, bisher21); });
-      expect(lastWarning(showWarning)).toBe('Spiel 7 wurde inzwischen von Olli geändert (jetzt 2:2)');
+      expect(lastWarning(showWarning)).toBe('Spiel 7 wurde inzwischen von Olli geändert. Jetzt: 2:2');
     });
 
     // @EK-032: Maria hat die Grund-Rückfrage schon offen (Dialog bei 2:1 geöffnet, kein Unterschied zum Server), da läuft Ollis Korrektur per Realtime ein.
@@ -430,7 +430,7 @@ describe('A-08f3e2 Schnelleingabe über Server-Einträge', () => {
       await settle();
 
       expect(saved).toBe(false);
-      expect(onStale).toHaveBeenCalledExactlyOnceWith({ message: 'Spiel 7 wurde inzwischen von Olli geändert (jetzt 2:2)', now: { a: 2, b: 2 } });
+      expect(onStale).toHaveBeenCalledExactlyOnceWith({ message: 'Spiel 7 wurde inzwischen von Olli geändert. Jetzt: 2:2', now: { a: 2, b: 2 } });
       expect(showWarning).not.toHaveBeenCalled();
       expect(h.api).not.toHaveBeenCalled();
       expect((await outbox(h, SPIEL_7))?.pending).toEqual([]);

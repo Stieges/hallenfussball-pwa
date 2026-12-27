@@ -30,6 +30,9 @@ export const slotFixed: CSSProperties = { flex: 'none' };
 // Mindesthöhe des Inhalts: ein Bedienelement der Haupttasten-Größe. Reicht der Platz nicht einmal dafür (z. B. 400 % Zoom, 320×256),
 // scrollt die ganze Fläche (WCAG 1.4.10): dann sind Kopf, Inhalt und Fuß erreichbar, statt dass der Inhalt auf 0 schrumpft.
 export const bodyStyle: CSSProperties = { flex: '1 1 auto', minHeight: cssVars.touchTargets.primary, overflowY: 'auto' };
+/** Anker ohne Höhe zwischen Inhalt und Fuß; der Verlauf liegt darüber auf dem Inhalt und fängt keine Zeiger ab. */
+export const moreAnchorStyle: CSSProperties = { flex: 'none', position: 'relative', height: 0 };
+export const moreStyle: CSSProperties = { position: 'absolute', left: 0, right: 0, bottom: 0, height: cssVars.spacing.xl, background: `linear-gradient(to top, ${cssVars.colors.shadowModal}, transparent)`, pointerEvents: 'none' };
 export const footerStyle = (isSheet: boolean): CSSProperties => ({
   flex: 'none',
   borderTop: `${cssVars.borderWidth.thin} solid ${cssVars.colors.border}`,

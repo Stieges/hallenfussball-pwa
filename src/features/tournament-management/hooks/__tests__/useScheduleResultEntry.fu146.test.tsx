@@ -186,7 +186,7 @@ describe('@FU-146 Eintragen wartet nicht auf ein hängendes Netz', () => {
     h.fetchConfirmed.mockResolvedValue(server(fremdErgebnis));
     const view = renderEntry(h);
     await binnen(view.enter(SPIEL_9, 3, 1));
-    expect(view.warnungen()).toEqual(['Spiel 9 wurde inzwischen geändert (jetzt 2:1)']);
+    expect(view.warnungen()).toEqual(['Spiel 9 wurde inzwischen geändert. Jetzt: 2:1']);
     expect(await wartend(h, SPIEL_9)).toEqual([]);
     expect(h.api).not.toHaveBeenCalled();
   });
@@ -238,7 +238,7 @@ describe('@FU-146 Eintragen wartet nicht auf ein hängendes Netz', () => {
     authors.read.mockImplementation(() => nach(3000, () => new Map([['fremd', { name: 'Tom' }]])));
     const view = renderEntry(h);
     await binnen(view.enter(SPIEL_9, 3, 1), 8000);
-    expect(view.warnungen()).toEqual(['Spiel 9 wurde inzwischen von Tom geändert (jetzt 2:1)']);
+    expect(view.warnungen()).toEqual(['Spiel 9 wurde inzwischen von Tom geändert. Jetzt: 2:1']);
   });
 
   it.each([

@@ -18,11 +18,15 @@ vi.unmock('i18next');
 vi.unmock('react-i18next');
 await initRealDeI18n();
 
+const lageGruppe = vi.hoisted(() => {
+  const lage = { knockout: false, regel: 'shootout' as const, beideNichtAngetreten: false };
+  return { lies: () => lage, lade: () => Promise.resolve(lage) };
+});
 const mocks = vi.hoisted(() => ({ enterScore: vi.fn(), prompt: null as ResultEntryPrompt | null, answerPrompt: vi.fn(), lockFinished: [] as boolean[] }));
 vi.mock('../useScheduleResultEntry', () => ({
   useScheduleResultEntry: (options: { lockFinishedResults: boolean }) => {
     mocks.lockFinished.push(options.lockFinishedResults);
-    return { enterScore: mocks.enterScore, prompt: mocks.prompt, answerPrompt: mocks.answerPrompt, changeAuthor: vi.fn() };
+    return { enterScore: mocks.enterScore, prompt: mocks.prompt, answerPrompt: mocks.answerPrompt, changeAuthor: vi.fn(), korrekturLage: lageGruppe };
   },
 }));
 vi.mock('../../../../components/ui/Toast', () => ({ useToast: () => ({ showWarning: vi.fn(), showError: vi.fn(), showSuccess: vi.fn(), showInfo: vi.fn() }) }));
@@ -53,8 +57,8 @@ describe('useCockpitKorrektur', () => {
     await user.click(screen.getByTestId('korrigieren'));
     expect(screen.getByTestId('cockpit-korrektur-dialog')).toHaveTextContent('Ergebnis von Spiel 11 korrigieren');
     expect(screen.getByTestId('cockpit-korrektur-dialog')).toHaveTextContent('FC Nord 2:1 SV Süd');
-    expect(screen.getByTestId('cockpit-korrektur-home')).toHaveValue(2);
-    expect(screen.getByTestId('cockpit-korrektur-away')).toHaveValue(1);
+    expect(screen.getByTestId('cockpit-korrektur-home')).toHaveValue('2');
+    expect(screen.getByTestId('cockpit-korrektur-away')).toHaveValue('1');
   });
 
   it('@SL-159 „Weiter“ mit dem korrigierten Ergebnis 1:1 geht in den Weg der Korrektur (Grund folgt dort), nichts wird hier gespeichert', async () => {
@@ -64,7 +68,7 @@ describe('useCockpitKorrektur', () => {
     await user.clear(screen.getByTestId('cockpit-korrektur-home'));
     await user.type(screen.getByTestId('cockpit-korrektur-home'), '1');
     await user.click(screen.getByTestId('cockpit-korrektur-weiter'));
-    expect(mocks.enterScore).toHaveBeenCalledExactlyOnceWith('match-11', 1, 1, { a: 2, b: 1 }, expect.any(Function)); // der beim Öffnen gezeigte Stand 2:1 (@FU-082)
+    expect(mocks.enterScore).toHaveBeenCalledExactlyOnceWith('match-11', 1, 1, { a: 2, b: 1 }, expect.any(Function), undefined); // der beim Öffnen gezeigte Stand 2:1 (@FU-082)
     expect(screen.queryByTestId('cockpit-korrektur-dialog')).toBeNull();
   });
 

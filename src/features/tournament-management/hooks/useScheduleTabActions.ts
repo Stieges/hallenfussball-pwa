@@ -6,7 +6,7 @@
 
 import { useCallback } from 'react';
 import { Tournament } from '../../../types/tournament';
-import { useScheduleResultEntry, type KnownScore, type ScheduleResultEntry, type StaleInfo, type UseScheduleResultEntryOptions } from './useScheduleResultEntry';
+import { useScheduleResultEntry, type EnterScore, type ScheduleResultEntry, type UseScheduleResultEntryOptions } from './useScheduleResultEntry';
 import type { ToastOptions } from '../../../components/ui/Toast';
 
 interface UseScheduleTabActionsProps {
@@ -21,9 +21,9 @@ interface UseScheduleTabActionsProps {
 }
 
 interface UseScheduleTabActionsResult {
-  handleScoreChange: (matchId: string, scoreA: number, scoreB: number, knownScore?: KnownScore, onStale?: (info: StaleInfo) => void) => Promise<boolean>;
+  handleScoreChange: EnterScore;
   /** A-08f3e2: Rückfrage (Grund bzw. abgesetzt) der Schnelleingabe -- ScheduleTab zeigt sie an. */
-  resultEntry: Pick<ScheduleResultEntry, 'prompt' | 'answerPrompt' | 'changeAuthor'>;
+  resultEntry: Pick<ScheduleResultEntry, 'prompt' | 'answerPrompt' | 'changeAuthor' | 'korrekturLage'>;
 }
 
 export function useScheduleTabActions({
@@ -37,12 +37,12 @@ export function useScheduleTabActions({
   // A-08f3e2: die Schnelleingabe schreibt nur noch Server-Einträge (useScheduleResultEntry), nie den Spielstand selbst.
   const resultEntry = useScheduleResultEntry({ tournament, showWarning, lockFinishedResults, offerTakeover, onWiederOeffnen, liveMatches });
   const { enterScore } = resultEntry;
-  const handleScoreChange = useCallback((matchId: string, scoreA: number, scoreB: number, knownScore?: KnownScore, onStale?: (info: StaleInfo) => void) => {
-    return enterScore(matchId, scoreA, scoreB, knownScore, onStale);
+  const handleScoreChange = useCallback<EnterScore>((matchId, scoreA, scoreB, knownScore, onStale, shootout) => {
+    return enterScore(matchId, scoreA, scoreB, knownScore, onStale, shootout);
   }, [enterScore]);
 
   return {
     handleScoreChange,
-    resultEntry: { prompt: resultEntry.prompt, answerPrompt: resultEntry.answerPrompt, changeAuthor: resultEntry.changeAuthor },
+    resultEntry: { prompt: resultEntry.prompt, answerPrompt: resultEntry.answerPrompt, changeAuthor: resultEntry.changeAuthor, korrekturLage: resultEntry.korrekturLage },
   };
 }

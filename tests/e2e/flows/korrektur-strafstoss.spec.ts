@@ -95,14 +95,21 @@ async function trageEin(page: Page): Promise<void> {
   await expect(zeile(page)).toContainText(/\(4(:3 i\. E\.)?\)/);
 }
 
+/** Korrektur-Dialog aus dem Spielplan öffnen und den Endstand setzen; bei Gleichstand stehen die Strafstoßfelder darunter (@EK-070). */
 async function korrigiereImSpielplan(page: Page, heim: number, gast: number): Promise<void> {
   await page.goto(`/#/tournament/${ID}/schedule`);
   await zeile(page).getByText('FC Nord').first().click();
   await page.getByTestId('match-action-correct').click();
   await page.getByTestId('cockpit-korrektur-home').fill(String(heim));
   await page.getByTestId('cockpit-korrektur-away').fill(String(gast));
-  await page.getByTestId('cockpit-korrektur-weiter').click();
 }
+
+async function tippeSchiessen(page: Page, heim: string, gast: string): Promise<void> {
+  await page.getByTestId('cockpit-korrektur-penalty-home').fill(heim);
+  await page.getByTestId('cockpit-korrektur-penalty-away').fill(gast);
+}
+
+const weiter = (page: Page) => page.getByTestId('cockpit-korrektur-weiter').click();
 
 async function speichereMitGrund(page: Page): Promise<void> {
   await page.getByTestId('result-entry-reason').selectOption('input_error');
@@ -157,37 +164,35 @@ test.describe('Korrektur eines K.-o.-Spiels mit Strafstoßschießen', () => {
     await expect(zeile(page)).not.toContainText('i. E.');
   });
 
-  test('@EK-018 @EK-063 @OB-093 Cockpit: 2:1 → 2:2 fragt nach dem Korrektur-Dialog das Strafstoßergebnis; zurück und wieder vor, dann speichern', async ({ page, seedIndexedDB }) => {
+  test('@EK-018 @EK-063 @EK-070 @OB-093 Cockpit: 2:1 → 2:2 zeigt die Strafstoßfelder im selben Dialog; ohne Gleichstand verschwinden sie, die Zahlen bleiben', async ({ page, seedIndexedDB }) => {
     test.setTimeout(60_000);
     await seedIndexedDB({ tournaments: [turnier('overtime-then-shootout')] });
     await spieleAmFeld(page, '2:1');
     await page.getByTestId('match-correct-button').click();
     await page.getByTestId('cockpit-korrektur-home').fill('2');
     await page.getByTestId('cockpit-korrektur-away').fill('2');
-    await page.getByTestId('cockpit-korrektur-weiter').click();
-    await expect(page.getByTestId('result-entry-shootout-dialog')).toBeVisible();
-    await page.getByTestId('result-entry-shootout-back').click();
-    await expect(page.getByTestId('cockpit-korrektur-home')).toHaveValue('2');
-    await expect(page.getByTestId('cockpit-korrektur-away')).toHaveValue('2');
-    await page.getByTestId('cockpit-korrektur-weiter').click();
-    await page.getByTestId('result-entry-shootout-home').fill('5');
-    await page.getByTestId('result-entry-shootout-away').fill('4');
-    await page.getByTestId('result-entry-shootout-save').click();
+    await tippeSchiessen(page, '5', '4');
+    await page.getByTestId('cockpit-korrektur-away').fill('1');
+    await expect(page.getByTestId('cockpit-korrektur-penalty')).toHaveCount(0);
+    await page.getByTestId('cockpit-korrektur-away').fill('2');
+    await expect(page.getByTestId('cockpit-korrektur-penalty-home')).toHaveValue('5');
+    await weiter(page);
+    await expect(page.getByTestId('result-entry-reason-dialog')).toBeVisible();
+    await expect(page.getByTestId('result-entry-shootout-dialog')).toHaveCount(0);
     await speichereMitGrund(page);
     await page.goto(`/#/tournament/${ID}/schedule`);
     await expect(zeile(page)).toContainText(/2\s?:\s?2 \(5:4 i\. E\.\)/, { timeout: 10_000 });
   });
 
-  test('@EK-065 Spielplan: nach Strafstoßschießen am Feld fragt 2:2 vorbelegt mit 2:0, ohne „Wieder öffnen“; 5:4 wird gespeichert', async ({ page, seedIndexedDB }) => {
+  test('@EK-065 Spielplan: nach Strafstoßschießen am Feld stehen bei 2:2 die Felder mit 2:0, ohne „Wieder öffnen“; 5:4 wird gespeichert', async ({ page, seedIndexedDB }) => {
     await seedIndexedDB({ tournaments: [turnier()] });
     await spieleAmFeld(page, 'strafstoss');
     await korrigiereImSpielplan(page, 2, 2);
-    await expect(page.getByTestId('result-entry-shootout-home')).toHaveValue('2');
-    await expect(page.getByTestId('result-entry-shootout-away')).toHaveValue('0');
-    await expect(page.getByTestId('result-entry-shootout-reopen')).toHaveCount(0);
-    await page.getByTestId('result-entry-shootout-home').fill('5');
-    await page.getByTestId('result-entry-shootout-away').fill('4');
-    await page.getByTestId('result-entry-shootout-save').click();
+    await expect(page.getByTestId('cockpit-korrektur-penalty-home')).toHaveValue('2');
+    await expect(page.getByTestId('cockpit-korrektur-penalty-away')).toHaveValue('0');
+    await expect(page.getByTestId('cockpit-korrektur-reopen')).toHaveCount(0);
+    await tippeSchiessen(page, '5', '4');
+    await weiter(page);
     await speichereMitGrund(page);
     await expect(zeile(page)).toContainText(/\(5(:4 i\. E\.)?\)/, { timeout: 10_000 });
   });
@@ -197,7 +202,7 @@ test.describe('Korrektur eines K.-o.-Spiels mit Strafstoßschießen', () => {
     await seedIndexedDB({ tournaments: [turnier()] });
     await spieleAmFeld(page, '2:1');
     await korrigiereImSpielplan(page, 2, 2);
-    await expect(page.getByTestId('result-entry-shootout-dialog')).toBeVisible();
+    await expect(page.getByTestId('cockpit-korrektur-penalty')).toBeVisible();
     const ordner = process.env.KORREKTUR_BILDER;
     for (const geraet of GERAETE) {
       for (const schema of ['light', 'dark'] as const) {
@@ -207,27 +212,26 @@ test.describe('Korrektur eines K.-o.-Spiels mit Strafstoßschießen', () => {
         if (ordner) { await page.screenshot({ path: `${ordner}/0-abfrage-wieder-oeffnen-${geraet.name}-${schema}.png`, animations: 'disabled' }); }
       }
     }
-    await page.getByTestId('result-entry-shootout-reopen').click();
+    await page.getByTestId('cockpit-korrektur-reopen').click();
     await expect(page).toHaveURL(new RegExp(`/tournament/${ID}/live`)); // das Cockpit ersetzt ?matchId= durch das Feld (?f=1)
-    await expect(page.getByTestId('result-entry-shootout-dialog')).toHaveCount(0);
+    await expect(page.getByTestId('cockpit-korrektur-dialog')).toHaveCount(0);
     await expect(page.getByTestId('scoreboard-score')).toHaveText('2:1');
     await expect(page.getByTestId('match-reopen-button')).toBeVisible({ timeout: 45_000 });
     await page.goto(`/#/tournament/${ID}/schedule`);
     await expect(zeile(page)).toContainText(/2\s?:\s?1/, { timeout: 10_000 });
   });
 
-  test('@EK-066 Gegenbeispiel: direkt eingetragen → kein „Wieder öffnen“; @EK-065 vorbelegt 4:3; @OB-093 zurück zur Eingabe behält die Zahlen', async ({ page, seedIndexedDB }) => {
+  test('@EK-066 Gegenbeispiel: direkt eingetragen → kein „Wieder öffnen“; @EK-065 vorbelegt 4:3; @OB-093 die Zahlen bleiben beim Ändern des Endstands', async ({ page, seedIndexedDB }) => {
     await seedIndexedDB({ tournaments: [turnier('overtime-then-shootout')] });
     await trageEin(page);
     await korrigiereImSpielplan(page, 2, 2);
-    await expect(page.getByTestId('result-entry-shootout-dialog')).toBeVisible();
-    await expect(page.getByTestId('result-entry-shootout-home')).toHaveValue('4');
-    await expect(page.getByTestId('result-entry-shootout-away')).toHaveValue('3');
-    await expect(page.getByTestId('result-entry-shootout-reopen')).toHaveCount(0);
-    await page.getByTestId('result-entry-shootout-back').click();
-    await expect(page.getByTestId('cockpit-korrektur-home')).toHaveValue('2');
-    await expect(page.getByTestId('cockpit-korrektur-away')).toHaveValue('2');
-    await expect(page.getByTestId('cockpit-korrektur-dialog')).toBeVisible();
+    await expect(page.getByTestId('cockpit-korrektur-penalty-home')).toHaveValue('4');
+    await expect(page.getByTestId('cockpit-korrektur-penalty-away')).toHaveValue('3');
+    await expect(page.getByTestId('cockpit-korrektur-reopen')).toHaveCount(0);
+    await page.getByTestId('cockpit-korrektur-away').fill('1');
+    await expect(page.getByTestId('cockpit-korrektur-penalty')).toHaveCount(0);
+    await page.getByTestId('cockpit-korrektur-away').fill('2');
+    await expect(page.getByTestId('cockpit-korrektur-penalty-home')).toHaveValue('4');
   });
 });
 
@@ -237,36 +241,34 @@ test.describe('Nur das Strafstoßergebnis korrigieren', () => {
     await page.setViewportSize({ width: 1280, height: 900 });
   });
 
-  /** Ab der Strafstoß-Abfrage mit unverändertem Endstand: gesperrt mit Hinweis, neues Ergebnis, Grund, speichern. */
+  /** Im Korrektur-Dialog mit unverändertem Endstand: gesperrt mit Hinweis, neues Ergebnis, Grund, speichern. */
   async function aendereNurSchiessen(page: Page, neu: readonly [string, string], vorherNachher: string): Promise<void> {
-    await expect(page.getByTestId('result-entry-shootout-dialog')).toContainText('Ändere hier das Ergebnis des Strafstoßschießens.');
-    await expect(page.getByTestId('result-entry-shootout-save')).toBeDisabled();
-    await expect(page.getByTestId('result-entry-shootout-hint')).toHaveText('Ändere das Ergebnis, um zu speichern.');
+    await expect(page.getByTestId('cockpit-korrektur-weiter')).toBeDisabled();
+    await expect(page.getByTestId('cockpit-korrektur-hint')).toHaveText('Ändere das Ergebnis, um zu speichern.');
     await page.setViewportSize({ width: 360, height: 740 });
     // Die Anordnung folgt dem Größenwechsel erst mit dem nächsten Zeichnen; pruefeTastenfuss misst nur einmal.
-    await expect(page.getByTestId('result-entry-shootout-save')).toHaveCSS('flex-basis', '100%');
+    await expect(page.getByTestId('cockpit-korrektur-weiter')).toHaveCSS('flex-basis', '100%');
     await pruefeTastenfuss(page); // @FU-154: am Handy auch hier die Haupttaste allein unten
     await page.setViewportSize({ width: 1280, height: 900 });
-    await page.getByTestId('result-entry-shootout-home').fill(neu[0]);
-    await page.getByTestId('result-entry-shootout-away').fill(neu[1]);
-    await page.getByTestId('result-entry-shootout-save').click();
+    await tippeSchiessen(page, neu[0], neu[1]);
+    await weiter(page);
     await expect(page.getByTestId('result-entry-reason-dialog')).toContainText(vorherNachher);
+    await expect(page.getByTestId('result-entry-shootout-dialog')).toHaveCount(0);
     await speichereMitGrund(page);
     await page.goto(`/#/tournament/${ID}/schedule`);
     await expect(zeile(page)).toContainText(`(${neu[0]}:${neu[1]} i. E.)`, { timeout: 10_000 });
   }
 
-  test('@EK-068 @EK-069 Cockpit: am Feld 1:1 (2:0 i. E.), Endstand bleibt, Strafstoßergebnis auf 3:4', async ({ page, seedIndexedDB }) => {
+  test('@EK-068 @EK-069 @EK-070 Cockpit: am Feld 1:1 (2:0 i. E.), Endstand bleibt, Strafstoßergebnis auf 3:4', async ({ page, seedIndexedDB }) => {
     test.setTimeout(60_000);
     await seedIndexedDB({ tournaments: [turnier()] });
     await spieleAmFeld(page, 'strafstoss');
     await page.getByTestId('match-correct-button').click();
     await expect(page.getByTestId('cockpit-korrektur-dialog')).toContainText('FC Nord 1:1 (2:0 i. E.) SC Ost');
-    await page.getByTestId('cockpit-korrektur-weiter').click();
     await aendereNurSchiessen(page, ['3', '4'], 'bisher 1:1 (2:0 i. E.) – neu 1:1 (3:4 i. E.)');
   });
 
-  test('@EK-068 @EK-069 Spielplan: direkt 1:1 (4:3 i. E.) eingetragen, Endstand bleibt, Strafstoßergebnis auf 3:4', async ({ page, seedIndexedDB }) => {
+  test('@EK-068 @EK-069 @EK-070 Spielplan: direkt 1:1 (4:3 i. E.) eingetragen, Endstand bleibt, Strafstoßergebnis auf 3:4', async ({ page, seedIndexedDB }) => {
     test.setTimeout(60_000);
     await seedIndexedDB({ tournaments: [turnier()] });
     await trageEin(page);
@@ -299,14 +301,44 @@ test.describe('Nur das Strafstoßergebnis korrigieren', () => {
     await expect(page.getByTestId('result-entry-shootout-dialog')).toHaveCount(0);
     await expect(zeile(page)).toContainText(/\(4(:3 i\. E\.)?\)/);
     await korrigiereImSpielplan(page, 2, 2);
-    await expect(page.getByTestId('result-entry-shootout-hint')).toBeVisible();
+    await expect(page.getByTestId('cockpit-korrektur-hint')).toBeVisible();
     await amHandy();
+  });
+});
+
+test.describe('Korrektur auf kleinem Handy mit langen Teamnamen', () => {
+  const HEIM_LANG = 'Sportgemeinschaft Rot-Weiß Nordheim-Süd 1904';
+  const GAST_LANG = 'Spielvereinigung Grün-Gelb Kleinstadt-Neudorf';
+
+  test('@EK-069 @EK-070 360x640: der Grund bleibt sichtbar, der untere Rand zeigt weiteren Inhalt und nach dem Scrollen nicht mehr', async ({ page, seedIndexedDB }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'Setzt die Fenstergröße selbst');
+    test.setTimeout(60_000);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const daten = turnier();
+    daten.teams = [{ id: NORD, name: HEIM_LANG }, { id: OST, name: GAST_LANG }, { id: WEST, name: 'TSV West' }];
+    await seedIndexedDB({ tournaments: [daten] });
+    await trageEin(page);
+    await zeile(page).getByText(HEIM_LANG).first().click();
+    await page.getByTestId('match-action-correct').click();
+    const grund = page.getByTestId('cockpit-korrektur-hint');
+    const mehr = page.getByTestId('dialog-surface-more');
+    await expect(page.getByTestId('cockpit-korrektur-penalty')).toBeVisible();
+    await expect(mehr).toHaveCount(0); // PC: alles passt
+    await page.setViewportSize({ width: 360, height: 640 });
+    await expect(page.getByTestId('dialog-surface-footer').getByTestId('cockpit-korrektur-hint')).toBeVisible();
+    await expect(grund).toBeInViewport({ ratio: 1 });
+    await expect(mehr).toBeVisible();
+    await expect(page.getByTestId('cockpit-korrektur-penalty-away')).not.toBeInViewport();
+    await page.getByTestId('dialog-surface-body').evaluate((el) => { el.scrollTop = el.scrollHeight; });
+    await expect(mehr).toHaveCount(0);
+    await expect(grund).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId('cockpit-korrektur-penalty-away')).toBeInViewport({ ratio: 1 });
   });
 });
 
 /** Messung erst, wenn der Dialog fertig eingefahren ist; die Seite dahinter steht oben (sonst zählt die Messung weggescrollte Zeilen). */
 async function messe(page: Page, art: string): Promise<string[]> {
-  await expect(page.locator('[data-testid="result-entry-shootout-save"], [data-testid="result-entry-save"]')).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('[data-testid="result-entry-shootout-save"], [data-testid="cockpit-korrektur-weiter"], [data-testid="result-entry-save"]')).toBeInViewport({ ratio: 1 });
   await page.evaluate(() => Promise.all(document.getAnimations()
     .filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined))));
   await page.evaluate(() => { window.scrollTo(0, 0); });
@@ -315,7 +347,7 @@ async function messe(page: Page, art: string): Promise<string[]> {
 
 /** Tasten-Fuß am Handy: „Weiter“ allein über die volle Breite unten, die Nebentasten darüber; kein Umbruch im Tastentext, Tippflächen nach Regel. */
 async function pruefeTastenfuss(page: Page): Promise<void> {
-  const fuss = page.getByTestId('result-entry-shootout-dialog').getByTestId('dialog-actions');
+  const fuss = page.locator('[data-testid="result-entry-shootout-dialog"], [data-testid="cockpit-korrektur-dialog"]').getByTestId('dialog-actions');
   const masse = await fuss.evaluate((el) => ({
     breite: el.getBoundingClientRect().width,
     tasten: [...el.querySelectorAll('button')].map((b) => {
@@ -347,14 +379,13 @@ test.describe('Korrektur eines K.-o.-Spiels: Messung und Bilder', () => {
     test.skip(testInfo.project.name !== 'desktop', 'Setzt die Fenstergröße selbst');
   });
 
-  test('@EK-018 @EK-066 Tasten am Handy (360 und 390 px): „Weiter“ allein unten, auch mit „Wieder öffnen“ und „Endstand ändern“ zusammen', async ({ page, seedIndexedDB }) => {
+  test('@EK-018 @EK-066 Tasten am Handy (360 und 390 px): „Weiter“ allein unten, auch mit „Wieder öffnen“', async ({ page, seedIndexedDB }) => {
     test.setTimeout(60_000);
     await page.setViewportSize({ width: 1280, height: 900 });
     await seedIndexedDB({ tournaments: [turnier('overtime-then-shootout')] });
     await spieleAmFeld(page, '2:1');
     await korrigiereImSpielplan(page, 2, 2);
-    await expect(page.getByTestId('result-entry-shootout-reopen')).toBeVisible();
-    await expect(page.getByTestId('result-entry-shootout-back')).toBeVisible();
+    await expect(page.getByTestId('cockpit-korrektur-reopen')).toBeVisible();
     const ordner = process.env.KORREKTUR_BILDER;
     for (const [breite, hoehe] of [[360, 740], [390, 844]] as const) {
       for (const schema of ['light', 'dark'] as const) {
@@ -362,7 +393,7 @@ test.describe('Korrektur eines K.-o.-Spiels: Messung und Bilder', () => {
         await page.setViewportSize({ width: breite, height: hoehe });
         expect(await messe(page, 'handy')).toEqual([]);
         await pruefeTastenfuss(page);
-        if (ordner) { await page.screenshot({ path: `${ordner}/6-vier-tasten-${breite}-${schema}.png`, animations: 'disabled' }); }
+        if (ordner) { await page.screenshot({ path: `${ordner}/6-drei-tasten-${breite}-${schema}.png`, animations: 'disabled' }); }
       }
     }
   });
@@ -373,10 +404,9 @@ test.describe('Korrektur eines K.-o.-Spiels: Messung und Bilder', () => {
     await seedIndexedDB({ tournaments: [turnier('shootout', 'running')] });
     await spieleAmFeld(page, '2:1');
     await korrigiereImSpielplan(page, 2, 2);
-    await expect(page.getByRole('dialog', { name: 'Es fehlt ein Sieger' })).toBeVisible();
-    await expect(page.getByTestId('result-entry-shootout-not-shot')).toContainText('Hol das Strafstoßschießen nach');
-    await expect(page.getByTestId('result-entry-shootout-reopen')).toHaveCount(0);
-    await expect(page.getByTestId('result-entry-shootout-save')).toBeDisabled();
+    await expect(page.getByTestId('cockpit-korrektur-not-shot')).toContainText('Hol das Strafstoßschießen nach');
+    await expect(page.getByTestId('cockpit-korrektur-reopen')).toHaveCount(0);
+    await expect(page.getByTestId('cockpit-korrektur-weiter')).toBeDisabled();
     const ordner = process.env.KORREKTUR_BILDER;
     for (const geraet of GERAETE) {
       for (const schema of ['light', 'dark'] as const) {
@@ -394,7 +424,7 @@ test.describe('Korrektur eines K.-o.-Spiels: Messung und Bilder', () => {
     await seedIndexedDB({ tournaments: [turnier('goldenGoal')] });
     await trageEin(page);
     await korrigiereImSpielplan(page, 2, 2);
-    await expect(page.getByTestId('result-entry-shootout-rule')).toContainText('Golden Goal');
+    await expect(page.getByTestId('cockpit-korrektur-rule')).toContainText('Golden Goal');
     const ordner = process.env.KORREKTUR_BILDER;
     for (const geraet of GERAETE) {
       for (const schema of ['light', 'dark'] as const) {
@@ -419,7 +449,7 @@ test.describe('Korrektur eines K.-o.-Spiels: Messung und Bilder', () => {
         await seedIndexedDB({ tournaments: [turnier('overtime-then-shootout', 'running')] });
         await trageEin(page);
         await korrigiereImSpielplan(page, 2, 2);
-        await expect(page.getByTestId('result-entry-shootout-rule')).toContainText('Verlängerung');
+        await expect(page.getByTestId('cockpit-korrektur-rule')).toContainText('Verlängerung');
         if (geraet.name === 'handy') {
           for (const breite of [360, 390]) {
             await page.setViewportSize({ width: breite, height: geraet.height });
@@ -429,14 +459,12 @@ test.describe('Korrektur eines K.-o.-Spiels: Messung und Bilder', () => {
         }
         expect(await messe(page, geraet.art)).toEqual([]);
         await bild('1-abfrage-verlaengerung');
-        await page.getByTestId('result-entry-shootout-home').fill('3');
-        await page.getByTestId('result-entry-shootout-away').fill('3');
-        await expect(page.getByTestId('result-entry-shootout-hint')).toBeVisible();
+        await tippeSchiessen(page, '3', '3');
+        await expect(page.getByTestId('cockpit-korrektur-penalty-error')).toBeVisible();
         expect(await messe(page, geraet.art)).toEqual([]);
         await bild('2-fehler-gleichstand');
-        await page.getByTestId('result-entry-shootout-home').fill('3');
-        await page.getByTestId('result-entry-shootout-away').fill('5');
-        await page.getByTestId('result-entry-shootout-save').click();
+        await tippeSchiessen(page, '3', '5');
+        await weiter(page);
         await expect(page.getByTestId('result-entry-folgen')).toBeVisible();
         expect(await messe(page, geraet.art)).toEqual([]);
         await bild('3-folgenwarnung');

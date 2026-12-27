@@ -14,7 +14,6 @@ import { initRealDeI18n } from '../../../../test/realDeI18n';
 import { ScheduleResultEntryPrompt } from '../ScheduleResultEntryPrompt';
 import type { ResultEntryPrompt } from '../../hooks/useScheduleResultEntry';
 import { cssVars } from '../../../../design-tokens';
-import { CockpitKorrekturDialog } from '../CockpitKorrekturDialog';
 
 await initRealDeI18n();
 
@@ -95,7 +94,7 @@ describe('Strafstoß-Abfrage in der Korrektur (@EK-018)', () => {
   type Korrektur = NonNullable<Extract<ResultEntryPrompt, { kind: 'shootout' }>['korrektur']>;
   const korrigiere = (korrektur: Partial<Korrektur>) => render(
     <ScheduleResultEntryPrompt
-      prompt={{ ...shootoutPrompt, matchNumber: 1, korrektur: { regel: 'shootout', wiederOeffnenErlaubt: false, zurueckMoeglich: false, ...korrektur } }}
+      prompt={{ ...shootoutPrompt, matchNumber: 1, korrektur: { regel: 'shootout', wiederOeffnenErlaubt: false, ...korrektur } }}
       answerPrompt={vi.fn()}
     />,
   );
@@ -210,31 +209,5 @@ describe('Nur das Strafstoßergebnis korrigieren (@EK-069)', () => {
     setze('away', '3');
     expect(weiter.disabled).toBe(false);
     expect(hinweis()).toBeNull();
-  });
-});
-
-/** @EK-068: Schritt 1 nennt das Strafstoßergebnis und lässt ohne Änderung am Endstand weiter. */
-describe('Schritt 1 der Korrektur (@EK-068)', () => {
-  const schritt1 = (penalty?: { a: number; b: number }) => render(
-    <CockpitKorrekturDialog matchNumber={11} homeName="FC Nord" awayName="SG Mitte" scoreHome={1} scoreAway={1} penalty={penalty} onWeiter={vi.fn()} onAbbrechen={vi.fn()} />,
-  );
-
-  it('@EK-068 mit Strafstoßergebnis: „1:1 (3:4 i. E.)“, „Weiter“ frei', () => {
-    const view = schritt1({ a: 3, b: 4 });
-    expect(view.getByTestId('cockpit-korrektur-dialog').textContent).toContain('FC Nord 1:1 (3:4 i. E.) SG Mitte');
-    expect((view.getByTestId('cockpit-korrektur-weiter') as HTMLButtonElement).disabled).toBe(false);
-    expect(view.queryByTestId('cockpit-korrektur-hint')).toBeNull();
-  });
-
-  it('@EK-068 Gegenbeispiel: ein leeres Endstand-Feld sperrt auch mit Strafstoßergebnis', () => {
-    const view = schritt1({ a: 3, b: 4 });
-    fireEvent.change(view.getByTestId('cockpit-korrektur-home'), { target: { value: '' } });
-    expect((view.getByTestId('cockpit-korrektur-weiter') as HTMLButtonElement).disabled).toBe(true);
-  });
-
-  it('@EK-068 Gegenbeispiel: ohne Strafstoßergebnis bleibt „Weiter“ ohne Änderung gesperrt', () => {
-    const view = schritt1();
-    expect((view.getByTestId('cockpit-korrektur-weiter') as HTMLButtonElement).disabled).toBe(true);
-    expect(view.getByTestId('cockpit-korrektur-dialog').textContent).not.toContain('i. E.');
   });
 });

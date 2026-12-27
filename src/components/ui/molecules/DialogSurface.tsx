@@ -19,6 +19,7 @@
  * eine Spalte, der Inhalt `flex: 1 1 auto` mit eigenem Scroll und Mindesthöhe `touchTargets.primary`; unter dieser Höhe (400 % Zoom)
  * scrollt die ganze Fläche, damit alles erreichbar bleibt (WCAG 1.4.10).
  * Ein kurzer Inhalt wird nicht gestreckt (die Fläche ist so hoch wie ihr Inhalt, höchstens `maxHeight`).
+ * Mit `moreBelowHint` liegt über dem Fuß ein Verlauf, solange der Inhalt darunter weitergeht (@EK-070, Handy).
  * Am Blatt trägt der Fuß den Safe-Area-Abstand. Ohne Slots bleibt alles wie zuvor (Fläche scrollt als Ganzes).
  *
  * Verbindliche Vorgaben: @OB-055 (deckende Fläche, Kontrast); Schließen-Verhalten über `dismissible`.
@@ -27,8 +28,9 @@ import { ReactNode, RefObject, useEffect, useId, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { breakpointValues, cssVars, dialogWidths, mediaQueries } from '../../../design-tokens';
 import { useFocusTrap } from '../../../hooks/useFocusTrap';
-import { berechneForm, bodyStyle, footerStyle, panelStil, scrimStil, slotFixed } from './dialogSurfaceLayout';
+import { berechneForm, bodyStyle, footerStyle, moreAnchorStyle, moreStyle, panelStil, scrimStil, slotFixed } from './dialogSurfaceLayout';
 import { acquireScrollLock, releaseScrollLock } from './dialogScrollLock';
+import { useMoreBelow } from './useMoreBelow';
 
 /** Ist das Fenster schmaler als das Blatt-Token? (Größenänderung wird verfolgt.) */
 function useBelowSheetWidth(): boolean {
@@ -96,6 +98,8 @@ export interface DialogSurfaceProps {
   header?: ReactNode;
   /** Tasten-Fuß: bleibt unten stehen, scrollt nicht mit; trägt am Blatt den Safe-Area-Abstand (S1, @OB-062). */
   footer?: ReactNode;
+  /** Verlauf am unteren Rand des Scrollbereichs, solange darunter Inhalt folgt (nur mit Kopf- oder Fuß-Slot). */
+  moreBelowHint?: boolean;
   /** Zusätzliche Klasse der Fläche (für Feinregeln der Aufrufer). */
   panelClassName?: string;
   /** data-testid der Fläche (Standard: dialog-surface). */
@@ -126,6 +130,7 @@ export const DialogSurface = ({
   panelClassName,
   header,
   footer,
+  moreBelowHint = false,
   testId = 'dialog-surface',
   scrimTestId,
   children,
@@ -138,6 +143,7 @@ export const DialogSurface = ({
     suppressEnter,
   });
   const generatedId = useId();
+  const { ref: bodyRef, more } = useMoreBelow();
   const belowSheetWidth = useBelowSheetWidth();
 
   useEffect(() => {
@@ -185,7 +191,8 @@ export const DialogSurface = ({
         {hasSlots ? (
           <>
             {hasHeader && <div style={slotFixed} data-testid="dialog-surface-header">{header}</div>}
-            <div style={bodyStyle} data-testid="dialog-surface-body">{children}</div>
+            <div ref={moreBelowHint ? bodyRef : undefined} style={bodyStyle} data-testid="dialog-surface-body">{children}</div>
+            {more && <div style={moreAnchorStyle} aria-hidden="true"><div style={moreStyle} data-testid="dialog-surface-more" /></div>}
             {hasFooter && <div style={footerStyle(isSheet)} className="dialog-surface-footer" data-testid="dialog-surface-footer">{footer}</div>}
           </>
         ) : (

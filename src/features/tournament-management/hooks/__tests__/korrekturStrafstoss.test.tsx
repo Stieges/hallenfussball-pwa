@@ -159,23 +159,20 @@ describe('Strafstoß-Abfrage in der Korrektur', () => {
       expect(gesendet(h)).toEqual([]);
     });
 
-    it('@EK-018 Zeile „Verlängerung, dann Strafstoßschießen“: Satz zur Verlängerung, Weg zurück zum Endstand, Strafstoßergebnis, „Wieder öffnen“', async () => {
+    it('@EK-018 Zeile „Verlängerung, dann Strafstoßschießen“: Satz zur Verlängerung, Strafstoßergebnis, „Wieder öffnen“', async () => {
       const { view, done } = await aufZweiZwei('overtime-then-shootout');
       const satz = screen.getByTestId('result-entry-shootout-rule');
       expect(satz).toHaveTextContent('Fiel in der Verlängerung ein Tor, ändere den Endstand.');
-      expect(screen.getByRole('button', { name: 'Endstand ändern' })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Wieder öffnen' })).toBeInTheDocument();
-      await view.answer('zurueck');
-      expect(await done).toBe(false);
-      expect(view.onStale).toHaveBeenCalledWith({ now: { a: 2, b: 1 }, eingabe: { a: 2, b: 2 } });
+      await view.answer(null);
+      await done;
       expect(gesendet(h)).toEqual([]);
     });
 
-    it('@EK-018 Zeile „Golden Goal“: Satz zum Golden Goal, Weg zurück zum Endstand, Strafstoßergebnis (auch nach dem Golden Goal möglich)', async () => {
+    it('@EK-018 Zeile „Golden Goal“: Satz zum Golden Goal, Strafstoßergebnis (auch nach dem Golden Goal möglich)', async () => {
       const { view, done } = await aufZweiZwei('goldenGoal');
       const satz = screen.getByTestId('result-entry-shootout-rule');
       expect(satz).toHaveTextContent('Fiel ein Golden Goal, ändere den Endstand.');
-      expect(screen.getByRole('button', { name: 'Endstand ändern' })).toBeInTheDocument();
       expect(screen.getByTestId('result-entry-shootout-home')).toBeInTheDocument();
       await view.answer(null);
       await done;
@@ -405,7 +402,7 @@ describe('Strafstoß-Abfrage in der Korrektur', () => {
       await view.answer('4:3');
       expect(view.prompt()).toBeNull();
       expect(await done).toBe(false);
-      expect(view.onStale).toHaveBeenCalledWith({ message: expect.stringContaining('jetzt 3:1'), now: { a: 3, b: 1 } });
+      expect(view.onStale).toHaveBeenCalledWith({ message: expect.stringContaining('Jetzt: 3:1'), now: { a: 3, b: 1 } });
       expect(gesendet(h)).toEqual([]);
     });
 
@@ -547,8 +544,9 @@ describe('Strafstoß-Abfrage in der Korrektur', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Korrigieren' }));
       fireEvent.change(screen.getByTestId('cockpit-korrektur-home'), { target: { value: '2' } });
       fireEvent.change(screen.getByTestId('cockpit-korrektur-away'), { target: { value: '2' } });
-      await act(async () => { fireEvent.click(screen.getByTestId('cockpit-korrektur-weiter')); await settle(); });
-      await act(async () => { fireEvent.click(await screen.findByTestId('result-entry-shootout-reopen')); await settle(); });
+      await act(async () => { await settle(); });
+      await act(async () => { fireEvent.click(await screen.findByTestId('cockpit-korrektur-reopen')); await settle(); });
+      expect(screen.queryByTestId('cockpit-korrektur-dialog')).toBeNull();
       expect(oeffnen).toHaveBeenCalledExactlyOnceWith(HF1);
       expect(gesendet(h)).toEqual([]);
     });
@@ -655,14 +653,14 @@ describe('@EK-068 nur das Strafstoßergebnis korrigieren', () => {
   }
   const NEUER_STAND = { a: 1, b: 1, penalty: { a: 4, b: 3 } };
 
-  it.each([['Strafstoß-Abfrage', false], ['Grund-Abfrage', true]])('@EK-032 nur das Strafstoßergebnis ändert sich während der %s: nichts gesendet, „jetzt 1:1 (4:3 i. E.)“', async (_wann, beimGrund) => {
+  it.each([['Strafstoß-Abfrage', false], ['Grund-Abfrage', true]])('@EK-032 nur das Strafstoßergebnis ändert sich während der %s: nichts gesendet, „Jetzt: 1:1 (4:3 i. E.)“', async (_wann, beimGrund) => {
     const { tournament, view } = await dreiZuVier();
     const { done } = await view.enter(HF1, 1, 1);
     if (beimGrund) { await view.answer('5:3'); }
     await fremd(tournament, view, [1, 1], [4, 3]);
     await view.answer(beimGrund ? 'input_error' : '5:3');
     expect(await done).toBe(false);
-    expect(view.onStale).toHaveBeenCalledWith({ message: expect.stringContaining('(jetzt 1:1 (4:3 i. E.))'), now: NEUER_STAND });
+    expect(view.onStale).toHaveBeenCalledWith({ message: expect.stringContaining('geändert. Jetzt: 1:1\u00a0(4:3\u00a0i.\u00a0E.)'), now: NEUER_STAND });
     expect(gesendet(h)).toEqual([]);
   });
 
@@ -679,16 +677,8 @@ describe('@EK-068 nur das Strafstoßergebnis korrigieren', () => {
     await view.answer('5:3');
     await view.answer('input_error');
     expect(await done).toBe(false);
-    expect(view.onStale).toHaveBeenCalledWith({ message: expect.stringContaining('(jetzt 1:1 (4:3 i. E.))'), now: NEUER_STAND });
+    expect(view.onStale).toHaveBeenCalledWith({ message: expect.stringContaining('geändert. Jetzt: 1:1\u00a0(4:3\u00a0i.\u00a0E.)'), now: NEUER_STAND });
     expect(spalten(tournament)).toMatchObject({ penalty_score_a: 4, penalty_score_b: 3 });
-  });
-
-  it('@EK-018 „Endstand ändern“ und zurück: das Strafstoßergebnis bleibt bekannt', async () => {
-    const { view } = await dreiZuVier(false, undefined, 'overtime-then-shootout');
-    const { done } = await view.enter(HF1, 1, 1);
-    await view.answer('zurueck');
-    expect(await done).toBe(false);
-    expect(view.onStale).toHaveBeenCalledWith({ now: { a: 1, b: 1, penalty: { a: 3, b: 4 } }, eingabe: { a: 1, b: 1 } });
   });
 
   describe('der Dialog im Cockpit', () => {
@@ -706,33 +696,50 @@ describe('@EK-068 nur das Strafstoßergebnis korrigieren', () => {
     const dialogText = () => screen.getByTestId('cockpit-korrektur-dialog').textContent;
     const grund = async () => { setze('result-entry-reason', 'input_error'); await klick('result-entry-save'); };
 
-    it('@EK-068 Schritt 1 zeigt „1:1 (3:4 i. E.)“, „Weiter“ geht ohne Änderung am Endstand bis zum gespeicherten 4:3', async () => {
+    it('@EK-068 @EK-070 ein Dialog: 1:1 bleibt, 3:4 auf 4:3 → ohne zweite Abfrage zur Grund-Auswahl, genau eine Korrektur', async () => {
       const { tournament } = await dreiZuVier();
       await cockpit(tournament);
-      expect(dialogText()).toContain('Heimteam 1:1 (3:4 i. E.) Auswärtsteam');
-      expect(screen.getByTestId('cockpit-korrektur-weiter')).toBeEnabled();
-      expect(screen.queryByTestId('cockpit-korrektur-hint')).toBeNull();
+      expect(dialogText()).toContain('Heimteam 1:1\u00a0(3:4\u00a0i.\u00a0E.) Auswärtsteam');
+      expect(screen.getByTestId('cockpit-korrektur-weiter')).toBeDisabled();
+      setze('cockpit-korrektur-penalty-home', '4');
+      setze('cockpit-korrektur-penalty-away', '3');
       await klick('cockpit-korrektur-weiter');
-      setze('result-entry-shootout-home', '4');
-      setze('result-entry-shootout-away', '3');
-      await klick('result-entry-shootout-save');
+      expect(screen.queryByTestId('result-entry-shootout-dialog')).toBeNull();
       expect(screen.getByTestId('result-entry-reason-dialog').textContent).toContain('bisher 1:1 (3:4 i. E.) – neu 1:1 (4:3 i. E.)');
       await grund();
+      expect(gesendet(h).map((e) => e.type)).toEqual(['CORRECTION']);
+      const { ctx } = entryOf(tournament, HF1);
+      expect(gesendet(h)[0].payload).toMatchObject({ shootout: { [ctx.teamAId]: 4, [ctx.teamBId]: 3 } });
       expect(spalten(tournament)).toMatchObject(BERICHTIGT);
     });
 
-    it('@EK-032 fremdes 4:3 während Schritt 1: nichts gesendet, der Dialog zeigt 4:3 als bisher; das zweite Speichern gelingt', async () => {
+    it('@EK-070 1:1 auf 2:2 mit 5:3 im selben Dialog: genau eine Korrektur, keine zweite Abfrage', async () => {
+      const { tournament } = await dreiZuVier();
+      await cockpit(tournament);
+      setze('cockpit-korrektur-home', '2');
+      setze('cockpit-korrektur-away', '2');
+      setze('cockpit-korrektur-penalty-home', '5');
+      setze('cockpit-korrektur-penalty-away', '3');
+      await klick('cockpit-korrektur-weiter');
+      expect(screen.queryByTestId('result-entry-shootout-dialog')).toBeNull();
+      await grund();
+      expect(gesendet(h).map((e) => e.type)).toEqual(['CORRECTION']);
+      expect(spalten(tournament)).toMatchObject({ score_a: 2, score_b: 2, penalty_score_a: 5, penalty_score_b: 3 });
+    });
+
+    it('@EK-032 fremdes 4:3, während der Dialog offen ist: nichts gesendet, neuer Stand neu vorbelegt; das zweite Speichern gelingt', async () => {
       const { tournament, view } = await dreiZuVier();
       await cockpit(tournament);
       await fremd(tournament, view, [1, 1], [4, 3]);
+      setze('cockpit-korrektur-penalty-home', '6');
       await klick('cockpit-korrektur-weiter');
-      expect(screen.getByTestId('cockpit-korrektur-stale').textContent).toContain('(jetzt 1:1 (4:3 i. E.))');
-      expect(dialogText()).toContain('Heimteam 1:1 (4:3 i. E.) Auswärtsteam');
+      expect(screen.getByTestId('cockpit-korrektur-stale').textContent).toContain('geändert. Jetzt: 1:1\u00a0(4:3\u00a0i.\u00a0E.)');
+      expect(dialogText()).toContain('Heimteam 1:1\u00a0(4:3\u00a0i.\u00a0E.) Auswärtsteam');
+      expect(screen.getByTestId('cockpit-korrektur-penalty-home')).toHaveValue('4');
+      expect(screen.getByTestId('cockpit-korrektur-weiter')).toBeDisabled();
       expect(gesendet(h)).toEqual([]);
+      setze('cockpit-korrektur-penalty-home', '5');
       await klick('cockpit-korrektur-weiter');
-      expect(screen.getByTestId('result-entry-shootout-home')).toHaveValue(4);
-      setze('result-entry-shootout-home', '5');
-      await klick('result-entry-shootout-save');
       await grund();
       expect(spalten(tournament)).toMatchObject({ penalty_score_a: 5, penalty_score_b: 3 });
     });
@@ -741,8 +748,10 @@ describe('@EK-068 nur das Strafstoßergebnis korrigieren', () => {
       const { tournament, view } = await dreiZuVier();
       await cockpit(tournament);
       await fremd(tournament, view, [2, 1]);
+      setze('cockpit-korrektur-penalty-home', '5');
       await klick('cockpit-korrektur-weiter');
       expect(dialogText()).toContain('Heimteam 2:1 Auswärtsteam');
+      expect(screen.queryByTestId('cockpit-korrektur-penalty')).toBeNull();
       expect(dialogText()).not.toContain('i. E.');
       expect(screen.getByTestId('cockpit-korrektur-weiter')).toBeDisabled();
     });

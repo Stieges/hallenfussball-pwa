@@ -227,7 +227,7 @@ describe('C-GRUPPE-BEENDET-SCHNELLEINGABE-STILL: beendetes Gruppenspiel im Spiel
     await act(async () => { fireEvent.click(within(dialog).getByTestId('cockpit-korrektur-weiter')); await settle(); });
 
     const offen = await screen.findByTestId('cockpit-korrektur-dialog');
-    expect(within(offen).getByTestId('cockpit-korrektur-stale')).toHaveTextContent('Spiel 1 wurde inzwischen von Olli geändert (jetzt 3:3)');
+    expect(within(offen).getByTestId('cockpit-korrektur-stale')).toHaveTextContent('Spiel 1 wurde inzwischen von Olli geändert. Jetzt: 3:3');
     expect(offen).toHaveTextContent(/Aktuelles Ergebnis: .* 3:3 /);
     expect(offen).not.toHaveTextContent('3:1');
     expect(screen.getAllByText(/inzwischen von Olli geändert/)).toHaveLength(1); // nicht zusätzlich als Toast

@@ -21,6 +21,8 @@ export interface DialogAction {
   label: ReactNode;
   onClick: () => void;
   disabled?: boolean;
+  /** id des Textes, der die Taste beschreibt (z. B. warum sie gesperrt ist). */
+  describedBy?: string;
   /** Die Aktion läuft: Kreisel und `aria-busy`, nicht antippbar (nur Haupttaste). */
   loading?: boolean;
   'data-testid'?: string;
@@ -65,7 +67,7 @@ export const DialogActions = ({ primary, primaryVariant = 'primary', secondary =
         {a.label}
       </Button>
     ))}
-    <Button ref={primary.buttonRef} variant={primaryVariant} size="lg" style={{ ...primaryStyle, ...(compact ? compactStyle : {}), ...(primaryOwnRow ? ownRowPrimary : {}) }} onClick={primary.onClick} disabled={primary.disabled} loading={primary.loading} data-testid={primary['data-testid']} data-primary>
+    <Button ref={primary.buttonRef} variant={primaryVariant} size="lg" style={{ ...primaryStyle, ...(compact ? compactStyle : {}), ...(primaryOwnRow ? ownRowPrimary : {}) }} onClick={primary.onClick} disabled={primary.disabled} aria-describedby={primary.describedBy} loading={primary.loading} data-testid={primary['data-testid']} data-primary>
       {primary.label}
     </Button>
   </div>

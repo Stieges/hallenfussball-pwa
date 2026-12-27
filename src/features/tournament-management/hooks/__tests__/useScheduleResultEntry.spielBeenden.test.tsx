@@ -218,7 +218,7 @@ describe('Spiel beenden und Ergebnis eintragen (Spielplan)', () => {
     await answer('yes');
     expect(await done).toBe(false);
 
-    expect(lastWarning(showWarning)).toBe('Spiel 9 wurde inzwischen geändert (jetzt 1:0)');
+    expect(lastWarning(showWarning)).toBe('Spiel 9 wurde inzwischen geändert. Jetzt: 1:0');
     expect(h.api).not.toHaveBeenCalled();
     expect(await outboxEmpty(h, SPIEL_9)).toBe(true);
     expect(state(h, SPIEL_9)?.status).toBe('running');
@@ -321,7 +321,7 @@ describe('Spiel beenden und Ergebnis eintragen (Spielplan)', () => {
     await answer('yes');
     expect(await done).toBe(false);
 
-    expect(lastWarning(showWarning)).toBe('Spiel 9 wurde inzwischen geändert (jetzt 1:0)');
+    expect(lastWarning(showWarning)).toBe('Spiel 9 wurde inzwischen geändert. Jetzt: 1:0');
     expect(await outboxEmpty(h, SPIEL_9)).toBe(true);
   });
 
