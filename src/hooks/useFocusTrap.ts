@@ -158,9 +158,11 @@ export function useFocusTrap<T extends HTMLElement = HTMLDivElement>(
     }
 
     let isClosing = false;
+    // Die Notfrist nach dem `back()` ruft `detach` auch dann, wenn es `window` schon nicht mehr gibt (Ende einer Testumgebung).
+    const abmelden = window.removeEventListener.bind(window);
 
     function detach() {
-      window.removeEventListener('popstate', handlePopState);
+      abmelden('popstate', handlePopState);
       const index = openDialogs.indexOf(dialogId);
       if (index !== -1) {
         openDialogs.splice(index, 1);

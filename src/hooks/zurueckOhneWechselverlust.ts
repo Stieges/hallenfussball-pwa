@@ -41,10 +41,14 @@ function feld(state: unknown, name: 'dialogId' | 'key'): unknown {
 
 const seite = (url: string): string => url.split('?')[0];
 
-/** Hängt sich in `pushState`/`replaceState` ein, bis alle eigenen `back()` angekommen sind. */
+/**
+ * Hängt sich in `pushState`/`replaceState` ein, bis alle eigenen `back()` angekommen sind. Die Notfrist läuft ohne Ereignis ab,
+ * auch wenn es `window` schon nicht mehr gibt (Ende einer Testumgebung): Alles hier arbeitet deshalb mit dem gemerkten Verlauf.
+ */
 function einhaengen(): Warten {
   const start = window.location.href;
-  const { pushState, replaceState } = window.history;
+  const verlauf = window.history;
+  const { pushState, replaceState } = verlauf;
   const nachher: Eintrag[] = [];
   let aktiv = true;
 
@@ -55,18 +59,18 @@ function einhaengen(): Warten {
     const stelle = ersetzt && nachher.length > 0 ? nachher.length - 1 : nachher.length;
     // Ein `replace` auf einem gemerkten Eintrag ändert nicht, wie dieser entstanden ist.
     const bisher = nachher.at(stelle);
-    nachher.splice(stelle, 1, { state: window.history.state as unknown, url: window.location.href, ersetzt: bisher ? bisher.ersetzt : ersetzt });
+    nachher.splice(stelle, 1, { state: verlauf.state as unknown, url: window.location.href, ersetzt: bisher ? bisher.ersetzt : ersetzt });
   };
   const merkePush: History['pushState'] = (...args) => {
-    pushState.apply(window.history, args);
+    pushState.apply(verlauf, args);
     merke(false);
   };
   const merkeReplace: History['replaceState'] = (...args) => {
-    replaceState.apply(window.history, args);
+    replaceState.apply(verlauf, args);
     merke(true);
   };
-  window.history.pushState = merkePush;
-  window.history.replaceState = merkeReplace;
+  verlauf.pushState = merkePush;
+  verlauf.replaceState = merkeReplace;
 
   return {
     ausstehend: 0,
@@ -77,19 +81,19 @@ function einhaengen(): Warten {
     nachtragen: () => {
       // Ersetzt wird der liegengebliebene Dialog-Eintrag bzw. die Seite, die die App selbst ersetzen wollte. Auf der Seite
       // hinter dem Dialog wird angehängt, sonst verschwände sie aus dem Verlauf.
-      const aufDialog = feld(window.history.state, 'dialogId') !== undefined;
+      const aufDialog = feld(verlauf.state, 'dialogId') !== undefined;
       nachher.forEach(({ state, url, ersetzt }, index) => {
         const ersetzen = index === 0 && (ersetzt || aufDialog);
-        (ersetzen ? replaceState : pushState).call(window.history, state, '', url);
+        (ersetzen ? replaceState : pushState).call(verlauf, state, '', url);
       });
     },
     aushaengen: () => {
       aktiv = false; // bleibt wirkungslos, falls inzwischen jemand anderes darüber eingehängt hat
-      if (window.history.pushState === merkePush) {
-        window.history.pushState = pushState;
+      if (verlauf.pushState === merkePush) {
+        verlauf.pushState = pushState;
       }
-      if (window.history.replaceState === merkeReplace) {
-        window.history.replaceState = replaceState;
+      if (verlauf.replaceState === merkeReplace) {
+        verlauf.replaceState = replaceState;
       }
     },
   };
