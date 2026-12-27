@@ -3,7 +3,8 @@
  * Spielplan-Eintrag angenommen hat -- unabhängig vom Spielplan-Tab. Eingebunden in `useTournamentManager`
  * (immer gemountet, solange das Turnier offen ist). Die wartenden Einträge liegen in `koResolutionQueue`
  * (Gerätespeicher), damit Tab-Wechsel und Neuladen nichts verlieren.
- * Angenommen (`acked`/`confirmed`) + Spiel beendet → Slot-Updates (idempotent); abgelehnt → keine Auflösung.
+ * Angenommen (`acked`/`confirmed`) → Slot-Updates (idempotent); abgelehnt → keine Auflösung. Ohne Konto (kein `fillOnServer`)
+ * zählt jeder angenommene Eintrag, auch die Rücknahme (@TM-238): Folgeseiten leeren, neu besetzen oder füllen.
  * @TM-166/@TM-167: Im Konto (`fillOnServer` gesetzt) rechnet das Gerät nie mit seiner Anzeige, sondern prüft am Server.
  * Der Eintrag bleibt vorgemerkt, bis das gelingt; neue Versuche nach 5 s mit wachsendem Abstand, bei Netzrückkehr sofort.
  */
@@ -14,8 +15,9 @@ import type { MatchEngineContextValue } from '../features/match-engine/matchEngi
 import { useMatchEngineContextOptional } from '../features/match-engine/useMatchEngineContext';
 import { buildValidMatches } from './engineMatchModel';
 import { readKoQueue, removeFromKoQueue, subscribeKoQueue, type KoAwaitedEntry } from './koResolutionQueue';
-import { slotUpdatesAfterResult, withEngineResult } from './koSlotResolution';
-import { isKoPredecessor } from '../core/services/koSlotUpdates';
+import { applySlotUpdates, withEngineResult } from './koSlotResolution';
+import { followUpUpdatesWithoutServer, isKoPredecessor } from '../core/services/koSlotUpdates';
+import { slotSource } from '../core/models/matchSlot';
 
 const RETRY_FIRST_MS = 5_000;
 const RETRY_MAX_MS = 60_000;
@@ -40,6 +42,29 @@ async function entryState(context: MatchEngineContextValue, awaited: KoAwaitedEn
     return 'pending';
   }
   return [...copy.acked, ...copy.confirmed].some((event) => event.id === awaited.eventId) ? 'accepted' : 'rejected';
+}
+
+/**
+ * Ohne Konto steht der Anpfiff eines Folgespiels nur in seiner lokalen Kopie; die Überlagerung lädt sie nach dem Neuladen
+ * nebenher. Vor dem Leeren deshalb selbst lesen, sonst verlöre ein laufendes Spiel seine Teams (@TM-159).
+ */
+async function withLocalFollowUps(context: MatchEngineContextValue, tournament: Tournament, changed: readonly string[]): Promise<Tournament> {
+  const sources = new Set(changed.map((id) => id.toLowerCase()));
+  const followUps = new Set(tournament.matches
+    .filter((match) => match.isFinal && [match.slotA, match.slotB].some((slot) => {
+      const source = slotSource(slot);
+      return source?.kind === 'matchResult' && sources.has(source.matchId.toLowerCase());
+    }))
+    .map((match) => match.id));
+  let result = tournament;
+  for (const entry of buildValidMatches(tournament).filter((candidate) => followUps.has(candidate.externalId))) {
+    await context.engine.ensureMatch(entry.matchId, entry.ctx, tournament.id);
+    const view = context.engine.view(entry.matchId);
+    if (view && view.log.length > 0) {
+      result = withEngineResult(result, entry, view);
+    }
+  }
+  return result;
 }
 
 export function useKoResolutionAfterAck(
@@ -90,7 +115,7 @@ export function useKoResolutionAfterAck(
     const done = new Set<string>();
     const toVerify = new Set<string>();
     let resolved = current;
-    let accepted = false;
+    const changed: string[] = [];
     for (const awaited of readKoQueue(context.accountId, current.id)) {
       const state = await entryState(context, awaited);
       if (state === 'pending') {
@@ -111,17 +136,22 @@ export function useKoResolutionAfterAck(
         continue;
       }
       done.add(awaited.eventId);
-      if (finished) {
+      if (!fill) {
         resolved = withEngineResult(resolved, entry, view);
-        accepted = true;
+        changed.push(entry.externalId);
       }
     }
+    const updates = changed.length > 0
+      ? followUpUpdatesWithoutServer(await withLocalFollowUps(context, resolved, changed), changed)
+      : [];
+    // erst jetzt austragen: scheitert das Lesen oben, bleibt der Eintrag für den nächsten Lauf vorgemerkt
     if (done.size > 0) {
       removeFromKoQueue(context.accountId, current.id, done);
     }
-    const updates = accepted ? slotUpdatesAfterResult(resolved) : [];
     if (updates.length > 0) {
       onSlotUpdates(updates);
+      // ein direkt folgender Lauf kommt vor dem Neu-Rendern: er muss die neue Besetzung schon sehen
+      tournamentRef.current = applySlotUpdates(tournamentRef.current ?? current, updates);
     }
     if (fill && toVerify.size > 0) {
       await verifyOnServer(context.accountId, current.id, toVerify, fill);
