@@ -46,7 +46,8 @@ BEFORE=(); AFTER=(); SEEN=0
 #   20261225_001_ko_fortsetzen_zurueckdrehen.sql (match_engine.advance_knockout, Trigger an matches) -> scripts/ko-fortsetzen-check.sh
 #   20261226_001_runde_und_achtelfinale.sql (complete_group, plan_group_sides, Phasen-Regel) -> scripts/nachruecken-check.sh
 #   20261227_001_klaerung_ruecknahme_ende.sql (match_engine.review_route/review_store) -> scripts/klaerung-ruecknahme-check.sh
-UNABHAENGIG_SPAETER=" 20261227_001_klaerung_ruecknahme_ende.sql 20261223_001_korrektur_strafstoss.sql 20261225_001_ko_fortsetzen_zurueckdrehen.sql 20261226_001_runde_und_achtelfinale.sql "
+#   20261228_001_sieger_nach_schiessen.sql (match_engine.cache_columns) -> scripts/sieger-nach-schiessen-check.sh
+UNABHAENGIG_SPAETER=" 20261227_001_klaerung_ruecknahme_ende.sql 20261223_001_korrektur_strafstoss.sql 20261225_001_ko_fortsetzen_zurueckdrehen.sql 20261226_001_runde_und_achtelfinale.sql 20261228_001_sieger_nach_schiessen.sql "
 while IFS= read -r line; do
   [[ -z "$line" ]] && continue
   if [[ "$(basename "$line")" == "$TARGET_NAME" ]]; then SEEN=1

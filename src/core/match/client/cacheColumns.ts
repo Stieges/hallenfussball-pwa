@@ -87,7 +87,10 @@ function cacheDecidedBy(state: MatchState, ctx: MatchContext): CacheDecidedBy | 
   if (state.status !== 'finished' || state.decidedBy === null) {
     return null;
   }
-  if (state.decidedBy === 'shootout' || enteredShootout(state, ctx) !== null) {
+  // @EK-071: ein am Feld geleitetes Schießen nach der letzten Korrektur entscheidet, solange der Endstand ein Gleichstand ist
+  // (auch nach „Wieder öffnen“; `decidedBy` zeigt dann noch die ältere Korrektur). SQL-Zwilling: `match_engine.cache_columns`.
+  const gleichstand = effectiveScoreFor(state, ctx.teamAId) === effectiveScoreFor(state, ctx.teamBId);
+  if (state.decidedBy === 'shootout' || (shootoutCounts(state) && gleichstand) || enteredShootout(state, ctx) !== null) {
     return 'penalty';
   }
   return state.decidedBy === 'correction' || state.decidedBy === 'direct' ? 'regular' : state.decidedBy;

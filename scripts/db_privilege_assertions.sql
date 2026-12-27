@@ -2164,4 +2164,14 @@ SELECT 'klaerung-ruecknahme-ende',
                     AND p.proconfig @> ARRAY['search_path=public, pg_temp']
                     AND NOT has_function_privilege('anon', p.oid, 'EXECUTE')
                     AND NOT has_function_privilege('authenticated', p.oid, 'EXECUTE')), false)
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- hf-q518 (20261228_001_sieger_nach_schiessen.sql, @EK-071): Verhalten in scripts/sieger-nach-schiessen-check.sh.
+-- Vor dem Live-Einspielen "f" (vom Drift-Check bis dahin ausgelassen).
+-- ---------------------------------------------------------------------------------------------------------------
+UNION ALL
+SELECT 'sieger-nach-schiessen-engine',
+       coalesce((SELECT position('20261228_001' IN p.prosrc) > 0
+                        AND p.proconfig @> ARRAY['search_path=public, pg_temp']
+                   FROM pg_proc p WHERE p.oid = to_regprocedure('match_engine.cache_columns(jsonb,jsonb)')), false)
 ;

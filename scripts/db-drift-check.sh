@@ -337,6 +337,10 @@ pending_assertions_for() {
     20261227_001_klaerung_ruecknahme_ende.sql)
       echo "klaerung-ruecknahme-ende"
       ;;
+    # hf-q518 (@EK-071): CREATE OR REPLACE von cache_columns; Verhalten in scripts/sieger-nach-schiessen-check.sh
+    20261228_001_sieger_nach_schiessen.sql)
+      echo "sieger-nach-schiessen-engine"
+      ;;
     *)
       return 1
       ;;
@@ -961,6 +965,8 @@ PRIVILEGE_ASSERTION_NAMES=(
   "nachruecken-runde-achtelfinale"
   # hf-gi8h (20261227_001_klaerung_ruecknahme_ende.sql, @FU-147 bis @FU-151): gleicher Block am Ende von db_privilege_assertions.sql
   "klaerung-ruecknahme-ende"
+  # hf-q518 (20261228_001_sieger_nach_schiessen.sql, @EK-071): gleicher Block am Ende von db_privilege_assertions.sql
+  "sieger-nach-schiessen-engine"
 )
 
 if [[ -n "${SUPABASE_DB_READONLY_URL:-}" ]]; then

@@ -97,7 +97,8 @@ done <<< "$(migrations_newer_than_baseline "$MIGRATIONS_DIR" "$BASELINE_FILE")"
 #   20261219_001_konto_loeschen.sql (Regeln an Fremdschluesseln auf auth.users, Vorpruefung) -> scripts/konto-loeschen-check.sh
 #   20261223_001_korrektur_strafstoss.sql (match_engine.*, append_match_events; sein Fail-fast verlangt die Fassung 20261213_001, die
 #     hier nicht eingespielt wird) -> scripts/korrektur-strafstoss-check.sh
-OWN_HARNESS_LATER=" 20261123_001_hallenton_torhymne.sql 20261124_001_zeitstrafe_endet_bei_gegentor.sql 20261212_001_golden_goal_fortsetzen.sql 20261213_001_fortsetzen_weichen.sql 20261124_002_leibchen_schritt2.sql 20261124_003_zuschauer_zaehlung.sql 20261124_004_zuschauer_zaehlung_ci_leser.sql 20261125_001_hallenton_ausgang_zustaende.sql 20261126_001_zuschauer_zaehlung_os_browser.sql 20261127_001_zuschauer_zaehlung_netzstoerung.sql 20261219_001_konto_loeschen.sql 20261223_001_korrektur_strafstoss.sql "
+#   20261228_001_sieger_nach_schiessen.sql (cache_columns; sein Fail-fast verlangt 20261223_001) -> scripts/sieger-nach-schiessen-check.sh
+OWN_HARNESS_LATER=" 20261123_001_hallenton_torhymne.sql 20261124_001_zeitstrafe_endet_bei_gegentor.sql 20261212_001_golden_goal_fortsetzen.sql 20261213_001_fortsetzen_weichen.sql 20261124_002_leibchen_schritt2.sql 20261124_003_zuschauer_zaehlung.sql 20261124_004_zuschauer_zaehlung_ci_leser.sql 20261125_001_hallenton_ausgang_zustaende.sql 20261126_001_zuschauer_zaehlung_os_browser.sql 20261127_001_zuschauer_zaehlung_netzstoerung.sql 20261219_001_konto_loeschen.sql 20261223_001_korrektur_strafstoss.sql 20261228_001_sieger_nach_schiessen.sql "
 KEPT=()
 for f in ${AFTER[@]+"${AFTER[@]}"}; do [[ "$OWN_HARNESS_LATER" == *" $(basename "$f") "* ]] || KEPT+=("$f"); done
 AFTER=(${KEPT[@]+"${KEPT[@]}"})
