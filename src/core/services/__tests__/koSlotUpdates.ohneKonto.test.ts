@@ -75,7 +75,7 @@ describe('followUpUpdatesWithoutServer', () => {
 
   it('Gegenbeispiel: von Hand besetzte Seite bleibt', () => {
     const hand = slots(teamSlot(SUED), resultOf(HF2, 'winner'));
-    const assigned = slots({ kind: 'team', teamId: SUED, resolvedFrom: sieger(HF1), assignedBy: testUuid(9) }, resultOf(HF2, 'loser'));
+    const assigned = slots({ ...teamSlot(SUED, sieger(HF1)), assignedBy: 'reassigned' }, resultOf(HF2, 'loser'));
     expect(updatesFor(turnier(offen, hand, assigned))).toEqual({});
   });
 

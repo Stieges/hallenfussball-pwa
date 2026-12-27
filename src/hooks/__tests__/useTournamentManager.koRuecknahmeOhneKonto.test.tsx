@@ -11,7 +11,10 @@ import { act, renderHook } from '@testing-library/react';
 
 const kv = vi.hoisted(() => new Map<string, string>());
 const service = vi.hoisted(() => ({ load: vi.fn(), updateMatches: vi.fn() }));
-const repos = vi.hoisted(() => ({ tournamentRepository: {}, isRealtimeEnabled: false }));
+const repos = vi.hoisted(() => {
+  const tournamentRepository: { fillMissingKoSides?: () => Promise<void> } = {};
+  return { tournamentRepository, isRealtimeEnabled: false };
+});
 vi.mock('../../core/utils/safeStorage', () => ({
   safeLocalStorage: {
     getItem: (key: string) => kv.get(key) ?? null,
@@ -42,6 +45,7 @@ import { MatchEngineContext } from '../../features/match-engine/matchEngineConte
 import { useScheduleForfeit } from '../../features/tournament-management/hooks/useScheduleForfeit';
 import { enqueueKo, subscribeKoQueue } from '../koResolutionQueue';
 import { useKoResolutionAfterAck } from '../useKoResolutionAfterAck';
+import { applySlotUpdates } from '../koSlotResolution';
 import { useTournamentManager } from '../useTournamentManager';
 import { createMockMatch } from '../../test/factories';
 import { slots, vs } from '../../test/matchSlotFixtures';
@@ -56,7 +60,7 @@ const EMPTY = scheduleTournament();
 
 function turnier(id: string): Tournament {
   const finale: Match = createMockMatch({ id: FINALE, matchNumber: 12, group: undefined, phase: 'final', isFinal: true, ...slots(pendingSlot(SIEGER), teamSlot(SV_SUED)), matchStatus: 'scheduled' });
-  return { ...scheduleTournament({ [HALBFINALE_1]: { id: HF1_ID, ...vs(FC_NORD, BERG) } }, [finale]), id, sportId: 'football' };
+  return { ...scheduleTournament({ [HALBFINALE_1]: { id: HF1_ID, ...vs(FC_NORD, BERG) } }, [finale]), id, sportId: 'football-indoor' };
 }
 
 let testNummer = 0;
@@ -74,7 +78,7 @@ describe('useTournamentManager: Rücknahme einer Wertung ohne Konto (@TM-238)', 
     delete repos.tournamentRepository.fillMissingKoSides;
     service.load.mockReset().mockImplementation(async () => stored);
     service.updateMatches.mockReset().mockImplementation(async (_tournamentId: string, updates: MatchUpdate[]) => {
-      stored = { ...stored, matches: stored.matches.map((m) => ({ ...m, ...updates.find((u) => u.id === m.id) })) };
+      stored = applySlotUpdates(stored, updates);
     });
     vi.stubGlobal('indexedDB', new IDBFactory());
     h = await makeScheduleEngine('guest');
