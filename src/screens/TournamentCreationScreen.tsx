@@ -7,6 +7,7 @@ import { ErrorBoundary } from '../components/ErrorBoundary';
 import { ConfirmDialog, useConfirmDialog } from '../components/ui/ConfirmDialog';
 import { TournamentPreview } from '../features/tournament-creation/TournamentPreview';
 import { ReplanPanel } from '../features/tournament-creation/components/ReplanPanel';
+import { finalsErrorText } from '../features/tournament-creation/utils/finalsErrorText';
 import { PublishErrorNotice } from '../features/tournament-creation/components/PublishErrorNotice';
 import type { ReplanSession } from '../features/tournament-creation/utils/replan';
 import { useGuardedReplan } from '../features/tournament-creation/hooks/useGuardedReplan';
@@ -271,7 +272,7 @@ export const TournamentCreationScreen: React.FC<TournamentCreationScreenProps> =
       const errorMessage = error instanceof IncompleteScheduleError
         ? t('schedule.incomplete', { count: error.missingMatches })
         : error instanceof Error
-          ? error.message
+          ? finalsErrorText(error, t) ?? error.message
           : 'Unbekannter Fehler beim Erstellen des Spielplans';
       setScheduleError(errorMessage);
       console.error('[TournamentCreationScreen] Schedule generation failed:', error);
@@ -314,7 +315,7 @@ export const TournamentCreationScreen: React.FC<TournamentCreationScreenProps> =
     } catch (error) {
       // Capture error and display to user
       const errorMessage = error instanceof Error
-        ? error.message
+        ? finalsErrorText(error, t) ?? error.message
         : 'Unbekannter Fehler beim Veröffentlichen des Turniers';
       setScheduleError(errorMessage);
       console.error('[TournamentCreationScreen] Publish failed:', error);

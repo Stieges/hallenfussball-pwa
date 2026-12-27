@@ -19,6 +19,7 @@ import { Button } from '../../../components/ui';
 import { HostSummaryLines } from './HostSummaryLines';
 import { hostSummary, type HostSummaryInput } from '../utils/hostOpeningSummary';
 import { cssVars } from '../../../design-tokens';
+import { finalsErrorText } from '../utils/finalsErrorText';
 
 export interface ReplanPanelProps {
   isOpen: boolean;
@@ -168,6 +169,7 @@ export const ReplanPanel: React.FC<ReplanPanelProps> = ({
               <strong>{t('replan.reason')}:</strong>{' '}
               {toLooseTranslate(t)(preview.reasonKey, 'reasonCount' in preview && preview.reasonCount !== undefined ? { count: preview.reasonCount } : undefined)}
               {'detail' in preview && preview.detail ? ` (${preview.detail})` : ''}
+              {'error' in preview && preview.error !== undefined ? ` ${finalsErrorText(preview.error, t) ?? ''}` : ''}
             </p>
             {'suggestionKey' in preview && (
               <p style={hintStyle} data-testid="replan-suggestion">

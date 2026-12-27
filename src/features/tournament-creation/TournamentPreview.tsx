@@ -31,6 +31,7 @@ import { appTranslator } from '../../lib/pdf/appTranslator';
 import { dayWithWeekday } from '../../lib/pdf/headerFacts';
 import { buildPdfTexts, resolvePdfLocale } from '../../lib/pdf/translations';
 import i18next from 'i18next';
+import { finalsErrorText } from './utils/finalsErrorText';
 
 interface TournamentPreviewProps {
   tournament: Tournament;
@@ -72,7 +73,7 @@ export const TournamentPreview: React.FC<TournamentPreviewProps> = ({
     } catch (err) {
       const message = err instanceof IncompleteScheduleError
         ? t('schedule.incomplete', { count: err.missingMatches })
-        : err instanceof Error ? err.message : String(err);
+        : finalsErrorText(err, t) ?? (err instanceof Error ? err.message : String(err));
       console.error('[TournamentPreview] Schedule generation failed:', err);
       setScheduleError(message);
       return false;

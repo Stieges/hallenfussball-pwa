@@ -635,6 +635,7 @@
     "exitFullscreen": "Vollbild beenden",
     "fullscreen": "Vollbild",
     "placementLogic": "Platzierungslogik:",
+    "placementLogicFinals": "Finalspiele entscheiden zuerst, sonst der Platz in der Gruppe. Bei Gleichstand zählen die Werte je Spiel:",
     "playoff": "Playoff",
     "open": "{{match}} – offen",
     "groupStage": "Gruppenphase",

@@ -1,7 +1,7 @@
 /**
- * Paket TB, Task TB-4: Gesamtplatzierung der Turnierverwaltung. Mit Finalrunde rechnet der Endstand mit der
- * gruppenübergreifenden Gesamtwertung (`overallStandings`): bei gleichem Gruppenplatz entscheidet sie die Reihenfolge,
- * nicht die Gruppenfolge der Tabellen je Gruppe (Szenario @W2A-049 Endstand, Plan 3.3). Daten: Plan v2 Abschnitt 6 (@ET-056).
+ * Paket TB, Task TB-4: Gesamtplatzierung der Turnierverwaltung. Mit Finalrunde zeigt die Rangliste den Endstand
+ * (@TM-199): bei gleichem Gruppenplatz entscheidet die Wertung je Spiel, nicht die Gruppenfolge der Tabellen je Gruppe
+ * (Szenario @W2A-049 Endstand). Daten: Plan v2 Abschnitt 6 (@ET-056), Gruppe A 6 Teams, Gruppe B 4 Teams.
  */
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
@@ -34,7 +34,7 @@ function platzVon(teamName: string): string | null {
 }
 
 describe('TB-4 TabellenTab Gesamtplatzierung mit Finalrunde', () => {
-  it('@W2A-049 Endstand: bei gleichem Gruppenplatz entscheidet die Gesamtwertung – Waging 2 (+3) vor Kammer (+1), nicht die Gruppenfolge A vor B', async () => {
+  it('@W2A-049 @ET-017:teil Endstand: bei gleichem Gruppenplatz entscheidet die Wertung je Spiel – Waging 2 vor Kammer, nicht die Gruppenfolge A vor B', async () => {
     const tournament = mitFinale();
     const Wrapper = await realI18nWrapper('de');
     render(
@@ -50,7 +50,8 @@ describe('TB-4 TabellenTab Gesamtplatzierung mit Finalrunde', () => {
     await userEvent.click(screen.getByRole('button', { name: rankingTitle('de') }));
 
     expect([platzVon(NAME.O), platzVon(NAME.T)]).toEqual(['1', '2']);
-    // Gruppenerste X (B) und K (A): Gesamtwertung X vor K; danach die Gruppenzweiten R (A) und P (B): R vor P.
-    expect([platzVon(NAME.X), platzVon(NAME.K), platzVon(NAME.R), platzVon(NAME.P)]).toEqual(['3', '4', '5', '6']);
+    // Gruppenerste X (B, 3,0 Punkte je Spiel) und K (A, 1,8): X vor K; Gruppenzweite P (B, 2,0) und R (A, 1,8): P vor R,
+    // obwohl R in Summe mehr Punkte hat (wie im Endstand).
+    expect([platzVon(NAME.X), platzVon(NAME.K), platzVon(NAME.P), platzVon(NAME.R)]).toEqual(['3', '4', '5', '6']);
   });
 });

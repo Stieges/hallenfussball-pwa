@@ -692,7 +692,14 @@
     "suggestionMinRestOrAddField": "Mindestpause senken oder ein Feld hinzufügen.",
     "suggestionRestoreTeam": "Team wiederherstellen oder ein neues Team anlegen.",
     "reasonScheduleIncomplete_one": "Der Spielplan lässt sich so nicht vollständig erstellen: {{count}} Spiel passt nicht hinein.",
-    "reasonScheduleIncomplete_other": "Der Spielplan lässt sich so nicht vollständig erstellen: {{count}} Spiele passen nicht hinein."
+    "reasonScheduleIncomplete_other": "Der Spielplan lässt sich so nicht vollständig erstellen: {{count}} Spiele passen nicht hinein.",
+    "reasonFinals": "Die Finalrunde lässt sich so nicht erstellen.",
+    "suggestionFinals": {
+      "assignGroups": "Teams den Gruppen zuteilen und die Gruppenzahl prüfen.",
+      "chooseFinals": "Eine andere Finalrunde wählen oder mit 1 oder 2 Gruppen planen.",
+      "placements": "Das Spiel um diesen Platz abwählen oder die Finalrunde ändern.",
+      "moreTeams": "Weniger Teams in die Finalrunde nehmen oder die Gruppen vergrößern."
+    }
   },
   "publish": {
     "button": "Turnier fertigstellen",
@@ -763,5 +770,45 @@
     "workload_one": "{{count}} Spiel",
     "workload_other": "{{count}} Spiele",
     "matchMeta": "{{time}} • Feld {{field}}"
+  },
+  "finalsError": {
+    "groupCountMissing": "Die Gruppenzahl fehlt.",
+    "groupCountMismatch": "Die Gruppenzahl ({{groups}}) passt nicht zu den Gruppen der Teams ({{actual}}).",
+    "onlyOneOrTwoGroups": "Eine Finalrunde gibt es bisher nur für 1 oder 2 Gruppen (eingestellt: {{groups}}).",
+    "roundOf16Follows": "Das Achtelfinale folgt.",
+    "followsLater": "Die Finalrunde für diese Gruppenzahl folgt.",
+    "winnerMissing": "Nicht jeder Gruppensieger hätte einen Platz in der Finalrunde.",
+    "tooManyPerGroup": "Aus jeder Gruppe kommen höchstens die ersten zwei weiter.",
+    "tooManyGroups": "Für so viele Gruppen gibt es noch keine Finalrunde.",
+    "allPlacesTwoGroups": "Alle Plätze werden nur bei 2 Gruppen ausgespielt.",
+    "placementUnknown": "Ein Spiel um Platz {{place}} gibt es nicht (wählbar: 3, 5, 7).",
+    "placementNeedsSemifinals": "Spiele um Platz 3, 5 oder 7 brauchen ein Halbfinale.",
+    "placementAfterFourOnly": "Ein Spiel um Platz {{place}} gibt es nur nach einem Halbfinale mit 4 Teams.",
+    "placementTwoGroups": "Ein Spiel um Platz {{place}} gibt es nur bei 2 Gruppen.",
+    "placementGroupTooSmall": "Für das Spiel um Platz {{place}} braucht jede Gruppe mindestens {{min}} Teams (kleinste Gruppe: {{smallest}}).",
+    "groupTooSmallForField": "Die Gruppen sind für so viele Teams in der Finalrunde zu klein.",
+    "groupTooSmallTop4": "Die Finalrunde mit 4 Teams braucht bei einer Gruppe mindestens 4 Teams (die Gruppe hat {{size}}).",
+    "planInvalid": "Die Finalrunde ist so nicht gültig: {{details}}",
+    "plan": {
+      "DUPLICATE_IN_PHASE": "ein Platz kommt in derselben Runde doppelt vor",
+      "UNKNOWN_GROUP": "eine Gruppe gibt es nicht",
+      "RANK_EXCEEDS_GROUP": "eine Gruppe hat diesen Platz nicht",
+      "CYCLE": "ein Spiel hängt vom eigenen Ergebnis ab",
+      "MORE_PLACES_THAN_TEAMS": "es gibt mehr Plätze als Teams",
+      "UNKNOWN_MATCH": "das Vorgängerspiel gibt es nicht",
+      "GROUP_WITHOUT_PATH": "eine Gruppe kommt nicht vor",
+      "SIDE_WITHOUT_SOURCE": "eine Seite hat keine Herkunft",
+      "SAME_GROUP_FIRST_ROUND": "zwei Teams derselben Gruppe treffen sofort aufeinander"
+    },
+    "phase": {
+      "roundOf16": "Achtelfinale",
+      "quarterfinal": "Viertelfinale",
+      "semifinal": "Halbfinale",
+      "final": "Finale"
+    },
+    "side": {
+      "A": "Heimseite",
+      "B": "Gastseite"
+    }
   }
 }

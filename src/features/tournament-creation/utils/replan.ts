@@ -20,6 +20,7 @@ import { transitionalTeamRef } from '../../../core/models/matchSlot';
 import { matchOrigins } from '../../../core/models/matchOrigin';
 import { ensureMatchNumbers } from '../../../core/models/matchNumbers';
 import { teamReplacedLabel } from '../../tournament-admin/constants/admin.constants';
+import { finalsSuggestionKey, type FinalsSuggestionKey } from './finalsErrorText';
 
 export type ReplanAvailability = 'offered' | 'refused-after-kickoff' | 'unknown';
 
@@ -28,6 +29,7 @@ export type ReplanTextKey =
   | 'replan.reasonFieldRemoved'
   | 'replan.reasonOverlap'
   | 'replan.reasonGeneratorFailed'
+  | 'replan.reasonFinals'
   | 'replan.reasonScheduleIncomplete'
   | 'replan.reasonRefusedKickoff'
   | 'replan.reasonRefusedUnknown';
@@ -35,6 +37,7 @@ export type ReplanTextKey =
 export type ReplanSuggestionKey =
   | 'replan.suggestionCollision'
   | 'replan.suggestionMinRestOrAddField'
+  | FinalsSuggestionKey
   | 'replan.suggestionRestoreTeam';
 
 /** W4: Uhrzeit je nach gewählter Sprache. */
@@ -62,6 +65,8 @@ export type ReplanPreviewResult =
       detail?: string;
       /** B-42 (@W4-025): Zahl fehlender Spiele für den Grund-Text (Plural). */
       reasonCount?: number;
+      /** Fehler der Finalrunde; die Ansicht übersetzt ihn (`finalsErrorText`). */
+      error?: unknown;
     }
   /** @W5-008: Nach dem Anpfiff ist keine Neuplanung möglich (fail-closed). */
   | { status: 'refused'; reasonKey: ReplanTextKey; detail?: string };
@@ -237,6 +242,10 @@ export function buildReplanPreview(
         reasonCount: err.missingMatches,
         suggestionKey: 'replan.suggestionMinRestOrAddField',
       };
+    }
+    const finalsSuggestion = finalsSuggestionKey(err);
+    if (finalsSuggestion !== null) {
+      return { status: 'impossible', reasonKey: 'replan.reasonFinals', suggestionKey: finalsSuggestion, error: err };
     }
     const detail = err instanceof Error ? err.message : String(err);
     return {

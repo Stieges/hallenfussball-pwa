@@ -21,18 +21,19 @@ import { useIsMobile } from '../../hooks/useIsMobile';
 import { Tournament, Standing } from '../../types/tournament';
 import { GeneratedSchedule } from '../../core/generators';
 import {
-  calculateStandings,
-  getMergedFinalRanking, hasFinalRound,
+  calculateFinalsPlacement,
+  calculateStandings, hasFinalRound,
 } from '../../utils/calculations';
 import { groupKeyOf } from '../../core/models/standingsGroups';
 import { computeFinalStandings } from '../../core/standings/finalStandings';
-import { resolvePlacementCriterionLabel } from '../tournament-creation/components/placementLogicLabels';
 import { useTieRenderers } from './standings/useTieRenderers';
 import { GroupCompletionTop } from './group-completion/GroupCompletionTop';
 import { GroupStateDetails, GroupStateMarks } from './group-completion/GroupStateHead';
 import { istEineTabelle, medalForRank, type Medal, tabellenAnsichtVorgabe, type TabellenAnsicht } from './tabellenAnsicht';
 import { TabellenReiterLeiste } from './TabellenReiterLeiste';
+import { PlacementLogicBox } from './ranking/PlacementLogicBox';
 import { RankingTables } from './ranking/RankingTables';
+import { rankingFromStandings } from './ranking/rankingFromStandings';
 import { FinalStandingsPanel } from '../tournament-finish/components/FinalStandingsPanel';
 
 export interface TabellenTabProps {
@@ -40,7 +41,7 @@ export interface TabellenTabProps {
   schedule: GeneratedSchedule;
   /** Tabelle je Gruppe hintereinander (Platzziffer `place` aus der Rechnung, Paket TB). */
   currentStandings: Standing[];
-  /** Gruppenübergreifende Gesamtwertung für den Endstand; fehlt sie, rechnet der Tab sie selbst (Paket TB, Plan 3.3). */
+  /** Seit @TM-199 ungenutzt (die Rangliste kommt aus dem Endstand); die Aufrufer reichen ihn noch durch. */
   overallStandings?: Standing[];
   /** Gewählte Ansicht (aus der Adresse, `TabellenTabMitAdresse`); ohne Angabe hält der Tab sie selbst. */
   view?: TabellenAnsicht;
@@ -51,12 +52,10 @@ export const TabellenTab: React.FC<TabellenTabProps> = ({
   tournament,
   schedule,
   currentStandings,
-  overallStandings,
   view,
   onViewChange,
 }) => {
   const { t } = useTranslation('tournament');
-  const { t: tWizard } = useTranslation('wizard');
   const isMobile = useIsMobile();
   const [localView, setLocalView] = useState<TabellenAnsicht>(tabellenAnsichtVorgabe(tournament));
   // R3-5: nach dem Abschluss gilt nur der gespeicherte Endstand; die errechnete Gesamtplatzierung gibt es dann nicht mehr (@ET-045)
@@ -100,15 +99,8 @@ export const TabellenTab: React.FC<TabellenTabProps> = ({
   // RANKING VIEW (from RankingTab)
   // ============================================================================
 
-  // Calculate merged ranking with finals placements
-  const { ranking: mergedRanking, finalsResult } = useMemo(() => {
-    return getMergedFinalRanking(
-      tournament.teams,
-      tournament.matches,
-      overallStandings ?? calculateStandings(tournament.teams, tournament.matches, tournament),
-      tournament
-    );
-  }, [overallStandings, tournament]);
+  // Fortschritt der Finalrunde für das Banner
+  const finalsResult = useMemo(() => calculateFinalsPlacement(tournament.teams, tournament.matches, []), [tournament]);
 
   const toggleFullscreen = () => {
     if (!document.fullscreenElement) {
@@ -130,7 +122,8 @@ export const TabellenTab: React.FC<TabellenTabProps> = ({
     setExpandedRows(newExpanded);
   };
 
-  const roundRobinRanking = useMemo(() => computeFinalStandings(tournament).ranking, [tournament]);
+  // Mit Finalrunde und bei Jeder gegen jeden: dieselben Plätze wie im Endstand (@TM-199)
+  const endstand = useMemo(() => computeFinalStandings(tournament).ranking, [tournament]);
 
   // Berechne finale Platzierung (Legacy-Funktion für Fallback)
   const getGroupBasedRanking = (): Standing[] => {
@@ -200,11 +193,10 @@ export const TabellenTab: React.FC<TabellenTabProps> = ({
     return ranking;
   };
 
-  // A-19a: Jeder gegen jeden zeigt den Endstand (Gruppenabschluss, Platzziffern mit Sprung, ohne entfernte Teams, @ET-022/@ET-058)
-  const finalRanking = hasPlayoffs ? mergedRanking : hasGroups
+  // Gruppen ohne Finalrunde ordnet weiter der Gruppenplatz; sonst der Endstand (ohne entfernte Teams, @ET-022/@ET-058)
+  const finalRanking = !hasPlayoffs && hasGroups
     ? getGroupBasedRanking().map((standing, index) => ({ rank: index + 1, team: standing.team, decidedBy: 'groupStage' as const }))
-    : roundRobinRanking.flatMap((row) => tournament.teams.filter((team) => team.id === row.teamId)
-      .map((team) => ({ rank: row.place, team, decidedBy: 'groupStage' as const })));
+    : rankingFromStandings(endstand, tournament.teams);
 
   const standingsMap = useMemo(() => {
     const map = new Map<string, Standing>();
@@ -281,44 +273,7 @@ export const TabellenTab: React.FC<TabellenTabProps> = ({
         {!hasGroups && tieUi.hint('')}
         <h2 style={titleStyle}>{t('ranking.title')}</h2>
 
-        {/* Platzierungslogik Anzeige */}
-        <div style={{
-          marginBottom: cssVars.spacing.lg,
-          padding: isMobile ? cssVars.spacing.sm : cssVars.spacing.md,
-          background: cssVars.colors.rankingPlacementBg,
-          borderRadius: cssVars.borderRadius.md,
-          border: `1px solid ${cssVars.colors.primaryBorderStrong}`,
-        }}>
-          <div style={{
-            fontSize: cssVars.fontSizes.sm,
-            fontWeight: cssVars.fontWeights.semibold,
-            color: cssVars.colors.primary,
-            marginBottom: '6px',
-          }}>
-            {t('ranking.placementLogic')}
-          </div>
-          <div style={{
-            fontSize: isMobile ? '12px' : cssVars.fontSizes.sm,
-            color: cssVars.colors.textSecondary,
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: '4px',
-            lineHeight: isMobile ? '1.6' : '1.5',
-          }}>
-            {tournament.placementLogic
-              .filter(c => c.enabled)
-              .map((criterion, index) => (
-                <span key={criterion.id}>
-                  <strong style={{ color: cssVars.colors.textPrimary }}>
-                    {index + 1}. {resolvePlacementCriterionLabel(tWizard, criterion)}
-                  </strong>
-                  {index < tournament.placementLogic.filter(c => c.enabled).length - 1 && (
-                    <span style={{ margin: '0 4px', color: cssVars.colors.primary }}>→</span>
-                  )}
-                </span>
-              ))}
-          </div>
-        </div>
+        <PlacementLogicBox criteria={tournament.placementLogic} hasPlayoffs={hasPlayoffs} isMobile={isMobile} />
 
         {/* Playoff Status Banner */}
         {playoffStatusInfo && (

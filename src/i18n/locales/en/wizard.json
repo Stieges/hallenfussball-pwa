@@ -692,7 +692,14 @@
     "suggestionMinRestOrAddField": "Lower the minimum rest period or add a field.",
     "suggestionRestoreTeam": "Restore the team or create a new one.",
     "reasonScheduleIncomplete_one": "The schedule cannot be completed as it is: {{count}} match does not fit.",
-    "reasonScheduleIncomplete_other": "The schedule cannot be completed as it is: {{count}} matches do not fit."
+    "reasonScheduleIncomplete_other": "The schedule cannot be completed as it is: {{count}} matches do not fit.",
+    "reasonFinals": "The final round cannot be created like this.",
+    "suggestionFinals": {
+      "assignGroups": "Assign the teams to groups and check the number of groups.",
+      "chooseFinals": "Choose a different final round or plan with 1 or 2 groups.",
+      "placements": "Deselect the match for this place or change the final round.",
+      "moreTeams": "Take fewer teams into the final round or make the groups larger."
+    }
   },
   "publish": {
     "button": "Finalise tournament",
@@ -763,5 +770,45 @@
     "workload_one": "{{count}} match",
     "workload_other": "{{count}} matches",
     "matchMeta": "{{time}} • Field {{field}}"
+  },
+  "finalsError": {
+    "groupCountMissing": "The number of groups is missing.",
+    "groupCountMismatch": "The number of groups ({{groups}}) does not match the groups of the teams ({{actual}}).",
+    "onlyOneOrTwoGroups": "A final round is so far only possible with 1 or 2 groups (set: {{groups}}).",
+    "roundOf16Follows": "The round of 16 is coming later.",
+    "followsLater": "The final round for this number of groups is coming later.",
+    "winnerMissing": "Not every group winner would get a place in the final round.",
+    "tooManyPerGroup": "At most the top two of each group advance.",
+    "tooManyGroups": "There is no final round for this many groups yet.",
+    "allPlacesTwoGroups": "All places are only played out with 2 groups.",
+    "placementUnknown": "There is no match for place {{place}} (available: 3, 5, 7).",
+    "placementNeedsSemifinals": "Matches for place 3, 5 or 7 need a semi-final.",
+    "placementAfterFourOnly": "A match for place {{place}} is only possible after a semi-final with 4 teams.",
+    "placementTwoGroups": "There is a match for place {{place}} only with 2 groups.",
+    "placementGroupTooSmall": "For the match for place {{place}} every group needs at least {{min}} teams (smallest group: {{smallest}}).",
+    "groupTooSmallForField": "The groups are too small for this many teams in the final round.",
+    "groupTooSmallTop4": "With one group, a final round of 4 teams needs at least 4 teams (the group has {{size}}).",
+    "planInvalid": "The final round is not valid like this: {{details}}",
+    "plan": {
+      "DUPLICATE_IN_PHASE": "a place appears twice in the same round",
+      "UNKNOWN_GROUP": "a group does not exist",
+      "RANK_EXCEEDS_GROUP": "a group does not have this place",
+      "CYCLE": "a match depends on its own result",
+      "MORE_PLACES_THAN_TEAMS": "there are more places than teams",
+      "UNKNOWN_MATCH": "the previous match does not exist",
+      "GROUP_WITHOUT_PATH": "a group does not appear",
+      "SIDE_WITHOUT_SOURCE": "one side has no origin",
+      "SAME_GROUP_FIRST_ROUND": "two teams of the same group meet straight away"
+    },
+    "phase": {
+      "roundOf16": "Round of 16",
+      "quarterfinal": "Quarter-final",
+      "semifinal": "Semi-final",
+      "final": "Final"
+    },
+    "side": {
+      "A": "home side",
+      "B": "away side"
+    }
   }
 }

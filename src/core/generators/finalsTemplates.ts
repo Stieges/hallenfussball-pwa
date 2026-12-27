@@ -37,14 +37,24 @@ export type FinalsTemplateErrorCode =
   | 'PLACEMENT_GROUP_TOO_SMALL'
   | 'GROUP_TOO_SMALL';
 
-/** Die Einstellung der Finalrunde lässt sich so nicht erzeugen; `message` ist für Menschen (Stelle und Grund). */
+/** Schlüssel des übersetzten Textes je Fall (`wizard:finalsError.*`); die Oberfläche zeigt nie `message`. */
+export type FinalsTemplateTextKey =
+  | 'groupCountMissing' | 'groupCountMismatch' | 'onlyOneOrTwoGroups' | 'roundOf16Follows' | 'followsLater' | 'winnerMissing'
+  | 'tooManyPerGroup' | 'tooManyGroups' | 'allPlacesTwoGroups' | 'placementUnknown' | 'placementNeedsSemifinals'
+  | 'placementAfterFourOnly' | 'placementTwoGroups' | 'placementGroupTooSmall' | 'groupTooSmallForField' | 'groupTooSmallTop4';
+
+/** Die Einstellung der Finalrunde lässt sich so nicht erzeugen; `message` ist für das Protokoll (Stelle und Grund). */
 export class FinalsTemplateError extends Error {
   readonly code: FinalsTemplateErrorCode;
+  readonly textKey: FinalsTemplateTextKey;
+  readonly params: Readonly<Record<string, number>>;
 
-  constructor(code: FinalsTemplateErrorCode, message: string) {
+  constructor(code: FinalsTemplateErrorCode, textKey: FinalsTemplateTextKey, message: string, params: Record<string, number> = {}) {
     super(message);
     this.name = 'FinalsTemplateError';
     this.code = code;
+    this.textKey = textKey;
+    this.params = params;
   }
 }
 
@@ -70,12 +80,13 @@ const MIN_TEAMS_FOR_PLACE: Readonly<Record<number, number>> = { 5: 3, 7: 4 };
 
 function checkGroupCount(groupCount: number | undefined, teamsPerGroup: readonly number[]): number {
   if (groupCount === undefined) {
-    throw new FinalsTemplateError('GROUP_COUNT_MISSING', 'Die Gruppenzahl fehlt – die Finalrunde lässt sich nicht erzeugen.');
+    throw new FinalsTemplateError('GROUP_COUNT_MISSING', 'groupCountMissing', 'Die Gruppenzahl fehlt – die Finalrunde lässt sich nicht erzeugen.');
   }
   if (groupCount !== teamsPerGroup.length) {
     throw new FinalsTemplateError(
-      'GROUP_COUNT_MISMATCH',
+      'GROUP_COUNT_MISMATCH', 'groupCountMismatch',
       `Die Gruppenzahl (${groupCount}) passt nicht zu den Gruppen der Teams (${teamsPerGroup.length}).`,
+      { groups: groupCount, actual: teamsPerGroup.length },
     );
   }
   return groupCount;
@@ -85,8 +96,9 @@ function checkGroupCount(groupCount: number | undefined, teamsPerGroup: readonly
 function lockedConfig(config: FinalsConfig, groupCount: number): FinalsConfig {
   if (groupCount > MAX_TEMPLATE_GROUPS) {
     throw new FinalsTemplateError(
-      'GROUPS_NOT_SUPPORTED',
+      'GROUPS_NOT_SUPPORTED', 'onlyOneOrTwoGroups',
       `Eine Finalrunde gibt es nur für 1 oder 2 Gruppen (eingestellt: ${groupCount}).`,
+      { groups: groupCount },
     );
   }
   return groupCount === 2 && (config.preset === 'top-8' || config.preset === 'top-16') ? { ...config, preset: 'top-4' } : config;
@@ -96,17 +108,19 @@ function lockedConfig(config: FinalsConfig, groupCount: number): FinalsConfig {
 function offerError(reason: OfferReason, teams: number): FinalsTemplateError {
   switch (reason) {
     case 'notYetAvailable':
-      return new FinalsTemplateError('GROUPS_NOT_SUPPORTED', teams === 16 ? 'Das Achtelfinale folgt.' : 'Die Finalrunde für diese Gruppenzahl folgt.');
+      return teams === 16
+        ? new FinalsTemplateError('GROUPS_NOT_SUPPORTED', 'roundOf16Follows', 'Das Achtelfinale folgt.')
+        : new FinalsTemplateError('GROUPS_NOT_SUPPORTED', 'followsLater', 'Die Finalrunde für diese Gruppenzahl folgt.');
     case 'winnerMissing':
-      return new FinalsTemplateError('GROUPS_NOT_SUPPORTED', 'Nicht jeder Gruppensieger hätte einen Platz.');
+      return new FinalsTemplateError('GROUPS_NOT_SUPPORTED', 'winnerMissing', 'Nicht jeder Gruppensieger hätte einen Platz.');
     case 'tooManyPerGroup':
-      return new FinalsTemplateError('GROUPS_NOT_SUPPORTED', 'Aus jeder Gruppe kommen höchstens die ersten zwei weiter.');
+      return new FinalsTemplateError('GROUPS_NOT_SUPPORTED', 'tooManyPerGroup', 'Aus jeder Gruppe kommen höchstens die ersten zwei weiter.');
     case 'tooManyGroups':
-      return new FinalsTemplateError('GROUPS_NOT_SUPPORTED', 'So viele Gruppen haben noch keine Finalrunde.');
+      return new FinalsTemplateError('GROUPS_NOT_SUPPORTED', 'tooManyGroups', 'So viele Gruppen haben noch keine Finalrunde.');
     case 'moreThanTeams':
     case 'fillerGroupsTooSmall':
     case 'noGroupEliminates':
-      return new FinalsTemplateError('GROUP_TOO_SMALL', 'Die Gruppen sind für so viele Teams in der Finalrunde zu klein.');
+      return new FinalsTemplateError('GROUP_TOO_SMALL', 'groupTooSmallForField', 'Die Gruppen sind für so viele Teams in der Finalrunde zu klein.');
   }
 }
 
@@ -118,7 +132,7 @@ function offerError(reason: OfferReason, teams: number): FinalsTemplateError {
 function checkOffer(config: FinalsConfig, teamsPerGroup: readonly number[]): void {
   const allPlaces = config.preset === 'all-places';
   if (allPlaces && teamsPerGroup.length !== 2) {
-    throw new FinalsTemplateError('GROUPS_NOT_SUPPORTED', 'Alle Plätze werden nur bei 2 Gruppen ausgespielt.');
+    throw new FinalsTemplateError('GROUPS_NOT_SUPPORTED', 'allPlacesTwoGroups', 'Alle Plätze werden nur bei 2 Gruppen ausgespielt.');
   }
   const preset = allPlaces ? 'top-4' : config.preset;
   const offer = finalsOffers(teamsPerGroup).offers.find((candidate) => candidate.preset === preset);
@@ -136,27 +150,29 @@ function checkPlacements(
   }
   const unknown = placements.find((place) => !SELECTABLE_PLACEMENTS.includes(place));
   if (unknown !== undefined) {
-    throw new FinalsTemplateError('PLACEMENT_UNKNOWN', `Ein Spiel um Platz ${unknown} gibt es nicht (wählbar: 3, 5, 7).`);
+    throw new FinalsTemplateError('PLACEMENT_UNKNOWN', 'placementUnknown', `Ein Spiel um Platz ${unknown} gibt es nicht (wählbar: 3, 5, 7).`, { place: unknown });
   }
   if (config.preset === 'final-only') {
-    throw new FinalsTemplateError('PLACEMENT_NEEDS_SEMIFINALS', 'Spiele um Platz 3, 5 oder 7 brauchen ein Halbfinale.');
+    throw new FinalsTemplateError('PLACEMENT_NEEDS_SEMIFINALS', 'placementNeedsSemifinals', 'Spiele um Platz 3, 5 oder 7 brauchen ein Halbfinale.');
   }
   const smallest = Math.min(...teamsPerGroup);
   for (const place of [7, 5]) {
     if (!placements.includes(place)) { continue; }
     if (groupCount !== 2) {
-      throw new FinalsTemplateError('PLACEMENT_NEEDS_TWO_GROUPS', `Ein Spiel um Platz ${place} gibt es nur bei 2 Gruppen.`);
+      throw new FinalsTemplateError('PLACEMENT_NEEDS_TWO_GROUPS', 'placementTwoGroups', `Ein Spiel um Platz ${place} gibt es nur bei 2 Gruppen.`, { place });
     }
     if (onlyAfterSemifinals && config.preset !== 'top-4' && config.preset !== 'all-places') {
       throw new FinalsTemplateError(
-        'PLACEMENT_NEEDS_SEMIFINALS',
+        'PLACEMENT_NEEDS_SEMIFINALS', 'placementAfterFourOnly',
         `Spiel um Platz ${place}: nur nach einem Halbfinale mit 4 Teams.`,
+        { place },
       );
     }
     if (smallest < MIN_TEAMS_FOR_PLACE[place]) {
       throw new FinalsTemplateError(
-        'PLACEMENT_GROUP_TOO_SMALL',
+        'PLACEMENT_GROUP_TOO_SMALL', 'placementGroupTooSmall',
         `Spiel um Platz ${place}: jede Gruppe braucht mindestens ${MIN_TEAMS_FOR_PLACE[place]} Teams (kleinste Gruppe: ${smallest}).`,
+        { place, min: MIN_TEAMS_FOR_PLACE[place], smallest },
       );
     }
   }
@@ -179,7 +195,7 @@ export function buildFinalsTemplate(
   checkPlacements(effective, groups, teamsPerGroup, FINALS_NEW_TEMPLATES_ENABLED);
   // @TM-142: „Top 4“ mit einer Gruppe braucht vier Teams (C-TOP4-ZU-WENIG-TEAMS)
   if (groups === 1 && effective.preset === 'top-4' && teamsPerGroup[0] < 4) {
-    throw new FinalsTemplateError('GROUP_TOO_SMALL', `Top 4 mit einer Gruppe braucht mindestens 4 Teams (die Gruppe hat ${teamsPerGroup[0]}).`);
+    throw new FinalsTemplateError('GROUP_TOO_SMALL', 'groupTooSmallTop4', `Top 4 mit einer Gruppe braucht mindestens 4 Teams (die Gruppe hat ${teamsPerGroup[0]}).`, { size: teamsPerGroup[0] });
   }
   const sizes: GroupSizeInfo = Object.fromEntries(teamsPerGroup.map((size, index) => [getGroupLabel(index), size]));
   const seeded = FINALS_NEW_TEMPLATES_ENABLED && groups >= 2;
@@ -189,7 +205,7 @@ export function buildFinalsTemplate(
   const definitions = generatePlayoffDefinitions(groups, effective, sizes);
   // Nie still ein Turnier ohne die gewählte Finalrunde
   if (seeded && definitions.length === 0) {
-    throw new FinalsTemplateError('GROUPS_NOT_SUPPORTED', 'Die Finalrunde für diese Gruppenzahl folgt.');
+    throw new FinalsTemplateError('GROUPS_NOT_SUPPORTED', 'followsLater', 'Die Finalrunde für diese Gruppenzahl folgt.');
   }
   return definitions;
 }

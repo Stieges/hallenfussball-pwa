@@ -20,7 +20,8 @@ import { countingShootout } from '../../../core/match/client/cacheColumns';
 import { binnenGrenze, NACHLESE_GRENZE_MS } from '../../../core/utils/serverGrenze';
 import { koFolgenVorschau, type KoStand } from '../../../core/view';
 import type { ValidMatchEntry } from '../../../hooks/engineMatchModel';
-import type { Match, Tournament } from '../../../types/tournament';
+import type { Tournament } from '../../../types/tournament';
+import { finalMatchLabelKey } from '../../../components/schedule/finalMatchLabel';
 
 export { NACHLESE_GRENZE_MS };
 
@@ -143,8 +144,6 @@ export function standText(stand: KnownScore, t: TFunction<'tournament'>): string
   return `${ergebnis} (${score(stand.penalty.a, stand.penalty.b)} ${t('matchResult.penaltyShort')})`.replace(/ /g, '\u00A0');
 }
 
-const KNOWN_ART = ['final', 'thirdPlace', 'fifthSixth', 'seventhEighth'] as const;
-
 /** Stand samt geltendem Strafstoßergebnis (geleitet oder eingetragen) -- dieselbe Ableitung wie die gespeicherten Spalten. */
 function standOf(state: MatchState, entry: ValidMatchEntry): KoStand {
   const { teamAId, teamBId } = entry.ctx;
@@ -157,14 +156,14 @@ function folgenZeilen(input: CorrectionInput, neu: KoStand): FolgenZeile[] {
   const { tournament, entry, state, t } = input;
   // geschützte Leerzeichen: ein Teamname bricht nicht zwischen „FC“ und „Nord“ um
   const teamName = (id: string): string => (tournament.teams.find((team) => team.id === id)?.name ?? '').replace(/ /g, '\u00A0');
-  const label = (art: Match['finalType'] | null | undefined, number: number | null): string => {
-    const base = t(`finals.labels.${art !== null && art !== undefined && KNOWN_ART.includes(art) ? art : 'finalMatch'}`);
+  const label = (matchId: string, number: number | null): string => {
+    const base = t(finalMatchLabelKey(tournament.matches.find((match) => match.id === matchId) ?? {}));
     return number === null ? base : t('schedule.resultEntry.folgenSpiel', { spiel: base, number });
   };
   return koFolgenVorschau(tournament, entry.externalId, standOf(state, entry), neu).flatMap((folge) => (
     folge.status === 'scheduled'
       ? []
-      : [{ key: `${folge.folgespielId}-${folge.seite}`, label: label(folge.art, folge.matchNumber), neu: teamName(folge.neuTeamId), bisher: teamName(folge.bisherTeamId), status: folge.status }]
+      : [{ key: `${folge.folgespielId}-${folge.seite}`, label: label(folge.folgespielId, folge.matchNumber), neu: teamName(folge.neuTeamId), bisher: teamName(folge.bisherTeamId), status: folge.status }]
   ));
 }
 
