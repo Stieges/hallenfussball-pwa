@@ -18,7 +18,7 @@ import { Button, Card } from '../../components/ui';
 import { cssVars } from '../../design-tokens'
 import { PreviewPdfButton } from '../../components/PreviewPdfButton';
 import { getLocationName, getLocationAddressLine } from '../../utils/locationHelpers';
-import { activeTeams } from './utils/replanTeams';
+import { PreviewFacts } from './components/PreviewFacts';
 import { visibilityAfterPublish } from '../../core/services/TournamentCreationService';
 import { useMatchEntryGuard } from '../../hooks/useMatchEntryGuard';
 import { useIsOnline } from '../../hooks/useOnlineStatus';
@@ -30,7 +30,6 @@ import { joinMeta } from '../../core/view';
 import { appTranslator } from '../../lib/pdf/appTranslator';
 import { dayWithWeekday } from '../../lib/pdf/headerFacts';
 import { buildPdfTexts, resolvePdfLocale } from '../../lib/pdf/translations';
-import i18next from 'i18next';
 import { finalsErrorText } from './utils/finalsErrorText';
 
 interface TournamentPreviewProps {
@@ -171,31 +170,6 @@ export const TournamentPreview: React.FC<TournamentPreviewProps> = ({
     flexWrap: 'wrap',
   };
 
-  const infoGridStyle: CSSProperties = {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
-    gap: '16px',
-    marginTop: '16px',
-  };
-
-  const infoItemStyle: CSSProperties = {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '4px',
-  };
-
-  const labelStyle: CSSProperties = {
-    fontSize: cssVars.fontSizes.sm,
-    textTransform: 'uppercase',
-    letterSpacing: '0.5px',
-    opacity: 0.7,
-  };
-
-  const valueStyle: CSSProperties = {
-    fontSize: cssVars.fontSizes.lg,
-    fontWeight: cssVars.fontWeights.semibold,
-  };
-
   return (
     <div style={containerStyle} className="tournament-preview-container">
       {/* Header mit Status-Badge */}
@@ -226,37 +200,7 @@ export const TournamentPreview: React.FC<TournamentPreviewProps> = ({
           </p>
         )}
 
-        {/* Turnier-Infos Grid */}
-        <div style={infoGridStyle} className="tournament-info-grid">
-          <div style={infoItemStyle}>
-            <span style={labelStyle}>Sportart</span>
-            <span style={valueStyle}>
-              {currentTournament.sport === 'football' ? 'Fußball' : 'Andere'}
-            </span>
-          </div>
-          <div style={infoItemStyle}>
-            <span style={labelStyle}>Modus</span>
-            <span style={valueStyle}>
-              {currentTournament.groupSystem === 'roundRobin' ? 'Jeder gegen Jeden' : 'Gruppen + Finale'}
-            </span>
-          </div>
-          <div style={infoItemStyle}>
-            <span style={labelStyle}>Teams</span>
-            <span style={valueStyle}>{activeTeams(currentTournament.teams).length}</span>
-          </div>
-          <div style={infoItemStyle}>
-            <span style={labelStyle}>Spiele</span>
-            <span style={valueStyle}>{schedule.allMatches.length}</span>
-          </div>
-          <div style={infoItemStyle}>
-            <span style={labelStyle}>Start</span>
-            <span style={valueStyle}>{currentTournament.timeSlot}</span>
-          </div>
-          <div style={infoItemStyle}>
-            <span style={labelStyle}>Spieldauer</span>
-            <span style={valueStyle}>{i18next.t('sport:zeit.minuteCount', { count: currentTournament.groupPhaseGameDuration })}</span>
-          </div>
-        </div>
+        <PreviewFacts tournament={currentTournament} schedule={schedule} />
       </div>
 
       {/* F-211: Schedule-Generation Error Banner */}
