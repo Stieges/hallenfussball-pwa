@@ -157,6 +157,7 @@ const UEBERSCHRIFT: Record<number, RegExp> = {
 };
 const ueberschrift = (schritt: number) => screen.queryAllByRole('heading', { name: UEBERSCHRIFT[schritt] });
 const weiter = () => fireEvent.click(screen.getByRole('button', { name: /(^|:)navigation\.next$/ }));
+const zurueck = () => fireEvent.click(screen.getByRole('button', { name: /(^|:)navigation\.back$/ }));
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -179,9 +180,20 @@ describe('@W1-046 Zügiges Weiterklicken im Assistenten geht nicht verloren', { 
     expect(await screen.findAllByRole('heading', { name: UEBERSCHRIFT[2] }, ERSTES_LADEN)).not.toHaveLength(0);
 
     weiter();
+    expect(screen.queryByText('Lade...')).toBeNull();
     weiter();
 
     expect(screen.queryByText('Lade...')).toBeNull();
     expect(ueberschrift(4)).not.toHaveLength(0);
+  });
+
+  it('@W1-046 „Zurück“ zeigt den vorigen Schritt sofort, ohne „Lade...“', async () => {
+    await oeffneAssistent(3);
+    expect(await screen.findAllByRole('heading', { name: UEBERSCHRIFT[3] }, ERSTES_LADEN)).not.toHaveLength(0);
+
+    zurueck();
+
+    expect(screen.queryByText('Lade...')).toBeNull();
+    expect(ueberschrift(2)).not.toHaveLength(0);
   });
 });

@@ -32,3 +32,14 @@ describe('Sichtbarkeit: Schließen während „Kopiert“', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 });
+
+describe('Sichtbarkeit: Schließen während „Gespeichert“', () => {
+  it('kein Zeitgeber mehr offen', () => {
+    const view = render(<ToastProvider><VisibilityCategory tournamentId="cup" tournament={tournament} onTournamentUpdate={vi.fn()} /></ToastProvider>);
+    fireEvent.click(screen.getByTestId('visibility-scores-toggle'));
+    expect(screen.getByText('admin:visibility.saved')).toBeTruthy();
+    expect(vi.getTimerCount()).toBeGreaterThan(0);
+    view.unmount();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});

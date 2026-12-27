@@ -3,6 +3,7 @@
  * C-WIZARD-TIMER-NACH-UNMOUNT (plattform, Testabdeckung): Zeitgeber, die nach dem Schließen noch Zustand setzen, ließen
  * die CI mit „window is not defined“ scheitern. Der gemeinsame Zeitgeber räumt beim Schließen auf.
  */
+import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { useZeitgeber } from '../useZeitgeber';
@@ -49,6 +50,22 @@ describe('useZeitgeber', () => {
     unmount();
     result.current(vi.fn(), 2000);
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('„abbrechen“ löscht den offenen Zeitgeber, danach lässt sich neu auslösen', () => {
+    const aktion = vi.fn();
+    const { result } = renderHook(() => useZeitgeber());
+    act(() => { result.current(aktion, 2000); result.current.abbrechen(); });
+    expect(vi.getTimerCount()).toBe(0);
+    act(() => { result.current(aktion, 2000); vi.advanceTimersByTime(2000); });
+    expect(aktion).toHaveBeenCalledTimes(1);
+  });
+
+  it('im StrictMode (doppelt eingehängt) läuft die Aktion', () => {
+    const aktion = vi.fn();
+    const { result } = renderHook(() => useZeitgeber(), { wrapper: StrictMode });
+    act(() => { result.current(aktion, 2000); vi.advanceTimersByTime(2000); });
+    expect(aktion).toHaveBeenCalledTimes(1);
   });
 
   it('zwei Zeitgeber laufen unabhängig', () => {
