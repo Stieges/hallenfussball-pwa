@@ -222,6 +222,7 @@ export function generateFullSchedule(
       locale,
       startMatchNumber: 1,
       groups: tournament.groups,
+      keepEmptySlots: true, // @W4-051: leere Zeitfenster der Gruppenphase sind eingeplante Pausen
     })
 
     // Scheduliere Finalrunde

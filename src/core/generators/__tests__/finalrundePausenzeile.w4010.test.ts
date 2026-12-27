@@ -35,7 +35,7 @@ describe('@W4-010:teil Pause vor dem betroffenen Spiel', () => {
   it.each([
     [2, 0, []],
     [2, 1, ['11:27–11:39']],
-    [2, 3, ['11:27–12:03']],
+    [2, 3, ['12:15–12:51']], // @W4-051: die Gruppenphase hält ihre Pausen, alles 48 Minuten später
     [1, 1, ['12:51–13:03']],
   ])('%i Felder, Mindestpause %i', (numberOfFields, minRestSlots, expected) => {
     expect(pausesOf(cupNord({ numberOfFields, minRestSlots }))).toEqual(expected);
