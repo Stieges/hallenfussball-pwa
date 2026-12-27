@@ -6,6 +6,7 @@
  * Solange die Korrektur offen ist, melden `pause.onBeginn`/`onEnde` das (Countdown des Endstands im Cockpit, @SL-163, @SL-164).
  */
 import { useCallback, useState, type ReactElement } from 'react';
+import { binnenGrenze } from '../../../core/utils/serverGrenze';
 import { CockpitKorrekturDialog } from '../components/CockpitKorrekturDialog';
 import type { KorrekturLage, KorrekturLageQuelle } from './korrekturLage';
 import type { EnterScore } from './useScheduleResultEntry';
@@ -47,15 +48,20 @@ export function useKorrekturEinstieg(options: {
   // Beim Öffnen festgehalten: das „bisher“ des Dialogs (@FU-082). Läuft während des offenen Dialogs ein fremdes Ergebnis ein oder liegt es
   // schon am Server, bleibt es stehen; das Speichern vergleicht damit und lehnt dann mit Namen ab. Dann (@EK-032) öffnet derselbe Dialog
   // mit dem neuen Stand als „bisher“ und dem Hinweis; dieser Stand ist die neue Basis, gesendet wird erst beim erneuten Speichern.
-  const [offen, setOffen] = useState<{ matchId: string; spiel: KorrekturSpiel | null; hinweis: string | null; sendet: boolean; lage: KorrekturLage } | null>(null);
-  /** Liest beim Server nach und reicht die Angaben dem noch offenen Dialog desselben Spiels nach. */
+  const [offen, setOffen] = useState<{ matchId: string; spiel: KorrekturSpiel | null; hinweis: string | null; sendet: boolean; lage: KorrekturLage; geladen: boolean } | null>(null);
+  /**
+   * Liest beim Server nach und reicht die Angaben dem noch offenen Dialog desselben Spiels nach. Nach Fehler oder Nachlese-Grenze gilt
+   * die Lage als geladen (ein echtes 0:0 hängt nie, @EK-067); eine spätere Antwort wird noch übernommen.
+   */
   const ladeLage = useCallback((matchId: string) => {
-    void korrekturLage.lade(matchId).then((lage) => {
-      setOffen((bisher) => (bisher?.matchId === matchId ? { ...bisher, lage } : bisher));
-    });
+    const nachtragen = (teil: { lage?: KorrekturLage }) => {
+      setOffen((bisher) => (bisher?.matchId === matchId ? { ...bisher, ...teil, geladen: true } : bisher));
+    };
+    const laden = korrekturLage.lade(matchId).then((lage) => { nachtragen({ lage }); });
+    void binnenGrenze(laden).catch(() => undefined).then(() => { nachtragen({}); });
   }, [korrekturLage]);
   const onKorrigieren = useCallback((matchId: string) => {
-    setOffen({ matchId, spiel: spielOf(matchId), hinweis: null, sendet: false, lage: korrekturLage.lies(matchId) });
+    setOffen({ matchId, spiel: spielOf(matchId), hinweis: null, sendet: false, lage: korrekturLage.lies(matchId), geladen: false });
     ladeLage(matchId);
     onBeginn?.(matchId);
   }, [spielOf, onBeginn, korrekturLage, ladeLage]);
@@ -65,7 +71,7 @@ export function useKorrekturEinstieg(options: {
     ? (
       <CockpitKorrekturDialog
         key={`${offen.matchId}:${spiel.scoreHome}:${spiel.scoreAway}:${spiel.penalty?.a}:${spiel.penalty?.b}`} matchNumber={spiel.number} homeName={spiel.homeName} awayName={spiel.awayName}
-        scoreHome={spiel.scoreHome} scoreAway={spiel.scoreAway} penalty={spiel.penalty} staleHint={offen.hinweis ?? undefined} knockout={offen.lage.knockout} regel={offen.lage.regel} beideNichtAngetreten={offen.lage.beideNichtAngetreten}
+        scoreHome={spiel.scoreHome} scoreAway={spiel.scoreAway} penalty={spiel.penalty} staleHint={offen.hinweis ?? undefined} knockout={offen.lage.knockout} regel={offen.lage.regel} beideNichtAngetreten={offen.lage.beideNichtAngetreten} lageGeladen={offen.geladen}
         wiederOeffnen={offen.lage.wiederOeffnen === undefined ? undefined : () => {
           const oeffne = offen.lage.wiederOeffnen;
           setOffen(null); // @EK-066: von der Korrektur wird nichts gespeichert
@@ -80,7 +86,7 @@ export function useKorrekturEinstieg(options: {
           const bekannt = { a: spiel.scoreHome, b: spiel.scoreAway, ...(spiel.penalty === undefined ? {} : { penalty: spiel.penalty }) };
           void enterScore(offen.matchId, home, away, bekannt, ({ message, now }) => {
             abgelehnt = true;
-            setOffen({ matchId: offen.matchId, spiel: { ...spiel, scoreHome: now.a, scoreAway: now.b, penalty: now.penalty }, hinweis: message, sendet: false, lage: korrekturLage.lies(offen.matchId) });
+            setOffen({ matchId: offen.matchId, spiel: { ...spiel, scoreHome: now.a, scoreAway: now.b, penalty: now.penalty }, hinweis: message, sendet: false, lage: korrekturLage.lies(offen.matchId), geladen: false });
             ladeLage(offen.matchId);
           }, shootout).finally(() => {
             if (!abgelehnt) {

@@ -152,6 +152,7 @@
       "shootoutMustDiffer": "Ändere das Ergebnis, um zu speichern.",
       "shootoutMissing": "Bitte das Ergebnis des Strafstoßschießens eintragen.",
       "shootoutTie": "Das $t(sport:events.penaltyShootout) braucht einen Sieger – bitte ungleiches Ergebnis eintragen.",
+      "shootoutNoWinner": "$t(sport:events.penaltyShootout): noch kein Sieger.",
       "shootoutSave": "Ergebnis speichern",
       "shootoutRuleOvertime": "Fiel in der $t(sport:phases.overtime) ein Tor, ändere den Endstand.",
       "shootoutRuleGoldenGoal": "Fiel ein $t(sport:phases.goldenGoal), ändere den Endstand.",

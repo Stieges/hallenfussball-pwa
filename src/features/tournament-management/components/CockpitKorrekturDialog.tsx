@@ -2,12 +2,12 @@
  * CockpitKorrekturDialog (B-10a2, @SL-159, @EK-070): erster Schritt der Korrektur aus Cockpit und Spielplan – das bisherige
  * Ergebnis, die Felder für den Endstand und bei einem K.-o.-Gleichstand darunter die für das Strafstoßschießen. Getippte
  * Strafstöße bleiben erhalten, wenn die Felder verschwinden und wieder erscheinen. Beide nicht angetreten, 0:0: keine Felder
- * (@EK-067). „Weiter“ führt in die Grund-Auswahl (`ScheduleResultEntryPrompt`, Grundpflicht @EK-004); solange es gesperrt ist,
- * nennt der Dialog den Grund (@EK-069). Wo erlaubt, führt „Wieder öffnen“ ins Cockpit (@EK-066). Abbruch speichert nichts.
+ * (@EK-067); solange nicht nachgelesen ist (`lageGeladen`), bei 0:0 noch keine. „Weiter“ führt in die Grund-Auswahl (`ScheduleResultEntryPrompt`, Grundpflicht @EK-004); solange es gesperrt ist,
+ * nennt der feste Fuß direkt über den Tasten den Grund (@EK-069). Wo erlaubt, führt „Wieder öffnen“ ins Cockpit (@EK-066). Abbruch speichert nichts.
  * @EK-032: lehnt das Speichern ab, weil jemand das Spiel inzwischen geändert hat, bleibt der Dialog offen (`staleHint` mit Namen, „bisher“ = neuer Stand).
  * Fläche `DialogSurface`, Fuß `DialogActions` im festen Fuß (@OB-062), Eingaben über `ShootoutScoreInput` (Schrift ≥ 16 px).
  */
-import { useState, type CSSProperties } from 'react';
+import { useId, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { InlineNotice } from '../../../components/ui/molecules/InlineNotice';
 import { DialogActions } from '../../../components/ui/molecules/DialogActions';
@@ -34,6 +34,8 @@ export interface CockpitKorrekturDialogProps {
   regel: TiebreakMode;
   /** @EK-067: beide nicht angetreten. */
   beideNichtAngetreten: boolean;
+  /** Ist nachgelesen, ob beide nicht angetreten sind? Vorher bei 0:0 keine Strafstoßfelder. */
+  lageGeladen: boolean;
   /** Fehlt, wo „Wieder öffnen“ nicht erlaubt ist (@EK-066). */
   wiederOeffnen?: () => void;
   /** @EK-032: Hinweis „Spiel 7 wurde inzwischen von Olli geändert. Jetzt: 2:2“; `scoreHome`/`scoreAway` zeigen dann schon den neuen Stand. */
@@ -50,7 +52,7 @@ const pairingStyle: CSSProperties = { ...textStyle, display: 'flex', flexWrap: '
 const teamStyle: CSSProperties = { minWidth: 0, textWrap: 'balance' };
 const scoreStyle: CSSProperties = { whiteSpace: 'nowrap' };
 const ruleStyle: CSSProperties = { margin: 0, color: cssVars.colors.textPrimary, fontSize: cssVars.fontSizes.md };
-const hintStyle: CSSProperties = { margin: 0, color: cssVars.colors.textSecondary, fontSize: cssVars.fontSizes.md };
+const hintStyle: CSSProperties = { margin: `0 0 ${cssVars.spacing.sm}`, color: cssVars.colors.textSecondary, fontSize: cssVars.fontSizes.md };
 
 const ENDSTAND_IDS = { group: 'cockpit-korrektur-endstand', fields: ['cockpit-korrektur-home', 'cockpit-korrektur-away'], error: 'cockpit-korrektur-endstand-error' } as const;
 const PENALTY_IDS = { group: 'cockpit-korrektur-penalty', fields: ['cockpit-korrektur-penalty-home', 'cockpit-korrektur-penalty-away'], error: 'cockpit-korrektur-penalty-error' } as const;
@@ -59,15 +61,16 @@ const asCount = (value: string): number | null => (/^\d+$/.test(value.trim()) ? 
 const paar = (a: number | undefined, b: number | undefined): [string, string] => [a === undefined ? '' : String(a), b === undefined ? '' : String(b)];
 const ersetze = (index: 0 | 1, value: string) => ([a, b]: [string, string]): [string, string] => (index === 0 ? [value, b] : [a, value]);
 
-export function CockpitKorrekturDialog({ matchNumber, homeName, awayName, scoreHome, scoreAway, penalty, knockout, regel, beideNichtAngetreten, wiederOeffnen, staleHint, onWeiter, onAbbrechen }: CockpitKorrekturDialogProps) {
+export function CockpitKorrekturDialog({ matchNumber, homeName, awayName, scoreHome, scoreAway, penalty, knockout, regel, beideNichtAngetreten, lageGeladen, wiederOeffnen, staleHint, onWeiter, onAbbrechen }: CockpitKorrekturDialogProps) {
   const { t } = useTranslation('tournament');
   const isMobile = useIsMobile();
+  const hintId = useId();
   const [endstand, setEndstand] = useState(() => paar(scoreHome, scoreAway));
   const [schuesse, setSchuesse] = useState(() => paar(penalty?.a, penalty?.b));
   const home = asCount(endstand[0]);
   const away = asCount(endstand[1]);
   const fehlt = home === null || away === null;
-  const gleichstand = knockout && !fehlt && home === away && !(beideNichtAngetreten && home === 0);
+  const gleichstand = knockout && !fehlt && home === away && !(home === 0 && (beideNichtAngetreten || !lageGeladen));
   const penaltyHome = asCount(schuesse[0]);
   const penaltyAway = asCount(schuesse[1]);
   const schiessenFehlt = gleichstand && (penaltyHome === null || penaltyAway === null);
@@ -75,11 +78,11 @@ export function CockpitKorrekturDialog({ matchNumber, homeName, awayName, scoreH
   const endstandBleibt = home === scoreHome && away === scoreAway;
   const unveraendert = endstandBleibt && (!gleichstand || (penaltyHome === penalty?.a && penaltyAway === penalty?.b));
   const hint = fehlt ? t('correctionDialog.validation.missing')
-    : schiessenGleich ? null // steht an den Feldern
+    : schiessenGleich ? t('schedule.resultEntry.shootoutNoWinner') // die ausführliche Meldung steht an den Feldern, die wegscrollen können
       : schiessenFehlt ? t('schedule.resultEntry.shootoutMissing')
         : !unveraendert ? null
           : penalty === undefined ? t('correctionDialog.validation.mustDiffer') : t('schedule.resultEntry.shootoutMustDiffer');
-  const gesperrt = hint !== null || schiessenGleich;
+  const gesperrt = hint !== null;
   const sides = [{ id: 'home', name: homeName }, { id: 'away', name: awayName }] as const;
 
   const weiter = () => {
@@ -93,12 +96,17 @@ export function CockpitKorrekturDialog({ matchNumber, homeName, awayName, scoreH
   return (
     <DialogSurface
       isOpen onClose={onAbbrechen} maxWidth={dialogWidths.md} accent={cssVars.colors.warning} labelledBy="cockpit-korrektur-title" testId="cockpit-korrektur-dialog"
+      moreBelowHint
       footer={(
-        <DialogActions
-          primaryOwnRow={oeffnen.length > 0 || (gleichstand && isMobile)}
-          secondary={[{ label: t('correctionDialog.cancel'), onClick: onAbbrechen, 'data-testid': 'cockpit-korrektur-cancel' }, ...oeffnen]}
-          primary={{ label: t('correctionDialog.next'), onClick: weiter, disabled: gesperrt, 'data-testid': 'cockpit-korrektur-weiter' }}
-        />
+        // data-overlap-ok: der feste Fuß steht unter dem Scrollbereich; was die Messung darunter sieht, ist vom Scrollbereich abgeschnitten
+        <div data-overlap-ok="Fester Fuß unter dem scrollenden Inhalt des Dialogs, keine Überdeckung (Scroll-Bereich schneidet ab)">
+          {hint !== null && <p id={hintId} role="status" data-testid="cockpit-korrektur-hint" style={hintStyle}>{hint}</p>}
+          <DialogActions
+            primaryOwnRow={oeffnen.length > 0 || (gleichstand && isMobile)}
+            secondary={[{ label: t('correctionDialog.cancel'), onClick: onAbbrechen, 'data-testid': 'cockpit-korrektur-cancel' }, ...oeffnen]}
+            primary={{ label: t('correctionDialog.next'), onClick: weiter, disabled: gesperrt, describedBy: hint === null ? undefined : hintId, 'data-testid': 'cockpit-korrektur-weiter' }}
+          />
+        </div>
       )}
     >
       <div style={bodyStyle}>
@@ -135,7 +143,6 @@ export function CockpitKorrekturDialog({ matchNumber, homeName, awayName, scoreH
             />
           </>
         )}
-        {hint !== null && <p role="status" data-testid="cockpit-korrektur-hint" style={hintStyle}>{hint}</p>}
       </div>
     </DialogSurface>
   );

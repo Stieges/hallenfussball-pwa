@@ -24,6 +24,6 @@ const hinweis = name === ''
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <ThemeProvider>
-    <CockpitKorrekturDialog matchNumber={7} homeName={home} awayName={away} scoreHome={2} scoreAway={2} knockout={false} regel="shootout" beideNichtAngetreten={false} staleHint={hinweis} onWeiter={() => undefined} onAbbrechen={() => undefined} />
+    <CockpitKorrekturDialog matchNumber={7} homeName={home} awayName={away} scoreHome={2} scoreAway={2} knockout={false} regel="shootout" beideNichtAngetreten={false} lageGeladen staleHint={hinweis} onWeiter={() => undefined} onAbbrechen={() => undefined} />
   </ThemeProvider>,
 );

@@ -18,7 +18,7 @@ function open(props: Partial<CockpitKorrekturDialogProps> = {}) {
   const onWeiter = vi.fn();
   render(
     <CockpitKorrekturDialog matchNumber={11} homeName="FC Nord" awayName="SG Mitte" scoreHome={1} scoreAway={1} penalty={{ a: 3, b: 4 }}
-      knockout regel="shootout" beideNichtAngetreten={false} onWeiter={onWeiter} onAbbrechen={vi.fn()} {...props} />,
+      knockout regel="shootout" beideNichtAngetreten={false} lageGeladen onWeiter={onWeiter} onAbbrechen={vi.fn()} {...props} />,
   );
   return { onWeiter };
 }
@@ -90,12 +90,30 @@ describe('@EK-070 ein Dialog für Endstand und Strafstoßschießen', () => {
     expect(hinweis()).toBe('Bitte das Ergebnis des Strafstoßschießens eintragen.');
   });
 
-  it('@EK-068 3:3 lässt sich nicht speichern: der Satz steht an den Feldern', () => {
+  it('@EK-068 3:3 lässt sich nicht speichern: der Satz steht an den Feldern, im Fuß ein kurzer Grund', () => {
     open();
     schiessen('3', '3');
     expect(weiter()).toBeDisabled();
     expect(screen.getByTestId('cockpit-korrektur-penalty-error')).toHaveTextContent('Das Strafstoßschießen braucht einen Sieger – bitte ungleiches Ergebnis eintragen.');
-    expect(hinweis()).toBeNull();
+    expect(hinweis()).toBe('Strafstoßschießen: noch kein Sieger.');
+  });
+
+  it('@EK-069 @EK-070 der Grund steht einmal im festen Fuß und beschreibt „Weiter“', () => {
+    open();
+    const grund = screen.getByTestId('cockpit-korrektur-hint');
+    expect(screen.getByTestId('dialog-surface-footer')).toContainElement(grund);
+    expect(screen.getAllByText('Ändere das Ergebnis, um zu speichern.')).toHaveLength(1);
+    expect(weiter()).toHaveAccessibleDescription('Ändere das Ergebnis, um zu speichern.');
+    endstand('2', '1');
+    expect(screen.queryByTestId('cockpit-korrektur-hint')).toBeNull();
+    expect(weiter()).not.toHaveAttribute('aria-describedby');
+  });
+
+  it('@EK-067 0:0 ohne geladene Lage: noch keine Felder; 1:1 hat sie sofort', () => {
+    open({ penalty: undefined, scoreHome: 0, scoreAway: 0, lageGeladen: false });
+    expect(felderDa()).toBe(false);
+    endstand('1', '1');
+    expect(felderDa()).toBe(true);
   });
 
   it('ein fehlendes Tor meldet sich vor allem anderen', () => {

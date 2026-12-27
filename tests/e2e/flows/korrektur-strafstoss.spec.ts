@@ -306,6 +306,36 @@ test.describe('Nur das Strafstoßergebnis korrigieren', () => {
   });
 });
 
+test.describe('Korrektur auf kleinem Handy mit langen Teamnamen', () => {
+  const HEIM_LANG = 'Sportgemeinschaft Rot-Weiß Nordheim-Süd 1904';
+  const GAST_LANG = 'Spielvereinigung Grün-Gelb Kleinstadt-Neudorf';
+
+  test('@EK-069 @EK-070 360x640: der Grund bleibt sichtbar, der untere Rand zeigt weiteren Inhalt und nach dem Scrollen nicht mehr', async ({ page, seedIndexedDB }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'Setzt die Fenstergröße selbst');
+    test.setTimeout(60_000);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const daten = turnier();
+    daten.teams = [{ id: NORD, name: HEIM_LANG }, { id: OST, name: GAST_LANG }, { id: WEST, name: 'TSV West' }];
+    await seedIndexedDB({ tournaments: [daten] });
+    await trageEin(page);
+    await zeile(page).getByText(HEIM_LANG).first().click();
+    await page.getByTestId('match-action-correct').click();
+    const grund = page.getByTestId('cockpit-korrektur-hint');
+    const mehr = page.getByTestId('dialog-surface-more');
+    await expect(page.getByTestId('cockpit-korrektur-penalty')).toBeVisible();
+    await expect(mehr).toHaveCount(0); // PC: alles passt
+    await page.setViewportSize({ width: 360, height: 640 });
+    await expect(page.getByTestId('dialog-surface-footer').getByTestId('cockpit-korrektur-hint')).toBeVisible();
+    await expect(grund).toBeInViewport({ ratio: 1 });
+    await expect(mehr).toBeVisible();
+    await expect(page.getByTestId('cockpit-korrektur-penalty-away')).not.toBeInViewport();
+    await page.getByTestId('dialog-surface-body').evaluate((el) => { el.scrollTop = el.scrollHeight; });
+    await expect(mehr).toHaveCount(0);
+    await expect(grund).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId('cockpit-korrektur-penalty-away')).toBeInViewport({ ratio: 1 });
+  });
+});
+
 /** Messung erst, wenn der Dialog fertig eingefahren ist; die Seite dahinter steht oben (sonst zählt die Messung weggescrollte Zeilen). */
 async function messe(page: Page, art: string): Promise<string[]> {
   await expect(page.locator('[data-testid="result-entry-shootout-save"], [data-testid="cockpit-korrektur-weiter"], [data-testid="result-entry-save"]')).toBeInViewport({ ratio: 1 });
