@@ -347,8 +347,8 @@ describe('ManagementTab – Endstand nach dem Abpfiff von selbst (B-10a)', () =>
     expect(screen.getByTestId('cockpit-stub')).toHaveAttribute('data-korrigieren', 'true');
     act(() => { fireEvent.click(screen.getByTestId('korrigieren')); });
     expect(screen.getByTestId('cockpit-korrektur-dialog')).toBeInTheDocument();
-    expect(screen.getByTestId('cockpit-korrektur-home')).toHaveValue(2);
-    expect(screen.getByTestId('cockpit-korrektur-away')).toHaveValue(1);
+    expect(screen.getByTestId('cockpit-korrektur-home')).toHaveValue('2');
+    expect(screen.getByTestId('cockpit-korrektur-away')).toHaveValue('1');
   });
 
   it('@HE-043 Gegenbeispiel: ein Helfer bekommt keinen Weg „Korrigieren“, und auch der Aufruf öffnet nichts', () => {

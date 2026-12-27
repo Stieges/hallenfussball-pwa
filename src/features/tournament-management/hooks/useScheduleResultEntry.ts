@@ -43,6 +43,7 @@ import { fieldHolderText } from '../../match-engine/fieldHolderText';
 import { abgleichBeantwortet, endMatchFromSchedule, type EndPrompt } from './scheduleEndMatch';
 import { correctFromSchedule, leseNach, shootoutOf, standText, type KnownScore, type ReasonPromptData, type ShootoutPromptData, type StaleInfo } from './scheduleCorrection';
 import { reopenAllowedOf, type ReopenAllowedInput } from '../../../components/schedule/actionMenu/reopenAllowed';
+import { korrekturLageQuelle, type KorrekturLageQuelle } from './korrekturLage';
 
 export type ResultEntryPrompt =
   | ReasonPromptData
@@ -54,7 +55,8 @@ export type ResultEntryPrompt =
 
 export type { KnownScore, StaleInfo };
 
-export type EnterScore = (matchId: string, scoreA: number, scoreB: number, knownScore?: KnownScore, onStale?: (info: StaleInfo) => void) => Promise<boolean>;
+/** `shootout` = Strafstoßergebnis (Heim, Gast), das der Korrekturdialog schon mitbringt (@EK-070); dann fragt niemand nach. */
+export type EnterScore = (matchId: string, scoreA: number, scoreB: number, knownScore?: KnownScore, onStale?: (info: StaleInfo) => void, shootout?: { a: number; b: number }) => Promise<boolean>;
 
 export interface ScheduleResultEntry {
   /** `false` = nichts gespeichert (Nein/Abbrechen/Ablehnung), die Eingabe-Zelle zeigt dann wieder den gespeicherten Stand */
@@ -72,6 +74,8 @@ export interface ScheduleResultEntry {
    * Lesefunktion am Server); `null`, wenn er nicht bekannt ist (Gast, ohne Netz, ohne Recht, ohne Namen).
    */
   changeAuthor: (matchId: string) => Promise<string | null>;
+  /** Angaben für den Korrekturdialog (@EK-070) */
+  korrekturLage: KorrekturLageQuelle;
 }
 
 export interface UseScheduleResultEntryOptions {
@@ -203,7 +207,7 @@ export function useScheduleResultEntry(options: UseScheduleResultEntryOptions): 
     return tCockpit(rejectionMessageKey(error));
   }, [staleText, serverStand, t, tCockpit]);
 
-  const enterScore = useCallback(async (matchId: string, scoreA: number, scoreB: number, knownScore?: KnownScore, onStale?: (info: StaleInfo) => void): Promise<boolean> => {
+  const enterScore = useCallback(async (matchId: string, scoreA: number, scoreB: number, knownScore?: KnownScore, onStale?: (info: StaleInfo) => void, shootoutEingabe?: { a: number; b: number }): Promise<boolean> => {
     if (isTournamentClosedById(tournament.id)) {
       // R3-3 (@LZ-036): zweite Linie -- der Spielplan bietet die Eingabe nach dem Abschluss nicht an; kommt sie doch, nie still verwerfen
       showWarning(t('rights.closedSaveBlocked'));
@@ -331,6 +335,7 @@ export function useScheduleResultEntry(options: UseScheduleResultEntryOptions): 
       } else {
         const corrected = await correctFromSchedule({
           tournament, entry, state, commands, actor, scores, entered: { home: scoreA, away: scoreB }, knockout, lockFinishedResults, knownScore, basedOn, onStale,
+          ...(shootoutEingabe === undefined ? {} : { shootout: { [entry.ctx.teamAId]: shootoutEingabe.a, [entry.ctx.teamBId]: shootoutEingabe.b } }),
           ask, warn: showWarning, staleText, t,
           refresh: async () => {
             await leseNach(() => engine.catchUp(id));
@@ -368,5 +373,10 @@ export function useScheduleResultEntry(options: UseScheduleResultEntryOptions): 
     }
   }, [tournament, context, commands, actor, lockFinishedResults, showWarning, t, ask, trackAck, rejectionText, staleText, serverStand, endWarning, updateAction, offerTakeover, onWiederOeffnen, liveMatches]);
 
-  return { enterScore, prompt, answerPrompt, changeAuthor };
+  const korrekturLage = useMemo(
+    () => korrekturLageQuelle({ tournament, engine: context?.engine, onWiederOeffnen, liveMatches }),
+    [tournament, context, onWiederOeffnen, liveMatches],
+  );
+
+  return { enterScore, prompt, answerPrompt, changeAuthor, korrekturLage };
 }

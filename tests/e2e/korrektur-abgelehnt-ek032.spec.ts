@@ -20,10 +20,10 @@ const GERAETE = [
 ] as const;
 
 const FAELLE = [
-  { name: 'olli', query: '', text: 'Spiel 7 wurde inzwischen von Olli geändert (jetzt 2:2)', sprache: 'de' },
-  { name: 'ohne-name', query: '?name=', text: 'Spiel 7 wurde inzwischen geändert (jetzt 2:2)', sprache: 'de' },
-  { name: 'lange-namen', query: '?lang=1', text: 'Spiel 7 wurde inzwischen von Olli geändert (jetzt 2:2)', sprache: 'de' },
-  { name: 'englisch', query: '?sprache=en', text: 'Match 7 was changed by Olli in the meantime (now 2:2)', sprache: 'en' },
+  { name: 'olli', query: '', text: 'Spiel 7 wurde inzwischen von Olli geändert. Jetzt: 2:2', sprache: 'de' },
+  { name: 'ohne-name', query: '?name=', text: 'Spiel 7 wurde inzwischen geändert. Jetzt: 2:2', sprache: 'de' },
+  { name: 'lange-namen', query: '?lang=1', text: 'Spiel 7 wurde inzwischen von Olli geändert. Jetzt: 2:2', sprache: 'de' },
+  { name: 'englisch', query: '?sprache=en', text: 'Match 7 was changed by Olli in the meantime. Now: 2:2', sprache: 'en' },
 ] as const;
 
 interface Grenzwert { id: string; typ: string; wert: unknown; geltung: string[]; typJeArt?: Record<string, string> }

@@ -5,8 +5,9 @@
  *  - @FU-082 / @EK-032: Maßstab ist der Stand beim Öffnen des Dialogs; Abweichung → nichts speichern, Hinweis mit neuem Stand.
  *  - @EK-015 / @EK-017: Hängen angepfiffene oder gespielte Folgespiele am Sieger, nennt der Grund-Dialog sie vor dem Speichern
  *    (`folgen`); bleibt der Sieger, steht dort nichts. Speichern bleibt möglich.
- *  - @EK-018 / @EK-065: Ein K.-o.-Spiel auf Unentschieden fragt vor dem Grund das Strafstoßergebnis ab (vorbelegt mit dem
- *    bisherigen), bietet bei Verlängerung/Golden Goal den Weg zurück zum Endstand und, wo erlaubt, „Wieder öffnen“ (@EK-066).
+ *  - @EK-070: Der Korrekturdialog bringt bei einem K.-o.-Unentschieden das Strafstoßergebnis mit (`shootout`).
+ *  - @EK-018 / @EK-065: Kommt es ohne diese Angabe an (Schnelleingabe auf einem inzwischen beendeten Spiel), wird es vor dem
+ *    Grund abgefragt (vorbelegt mit dem bisherigen), wo erlaubt mit „Wieder öffnen“ (@EK-066).
  *    Ausnahme @EK-067: beide nicht angetreten, 0:0 bleibt 0:0.
  *  - @EK-032: auch eine Änderung während einer Rückfrage speichert nichts; der neue Stand wird gezeigt.
  * Rein bis auf die übergebenen Abhängigkeiten (kein React).
@@ -44,16 +45,11 @@ export interface KnownScore {
 
 const gleicherStand = (x: KnownScore, y: KnownScore): boolean => x.a === y.a && x.b === y.b && x.penalty?.a === y.penalty?.a && x.penalty?.b === y.penalty?.b;
 
-/**
- * Der Korrekturdialog öffnet wieder: Stand inzwischen geändert (@EK-032, Hinweis mit Namen) oder zurück aus der Strafstoß-Abfrage
- * (@EK-018, ohne Hinweis). `now` = geltender Stand (Team A : Team B).
- */
+/** Der Korrekturdialog öffnet wieder: Stand inzwischen geändert (@EK-032). `now` = geltender Stand (Team A : Team B). */
 export interface StaleInfo {
-  /** Hinweis über dem Dialog; fehlt beim Weg zurück aus der Strafstoß-Abfrage */
-  message?: string;
+  /** Hinweis über dem Dialog, mit Namen */
+  message: string;
   now: KnownScore;
-  /** nur beim Weg zurück aus der Strafstoß-Abfrage: die getippte Eingabe; der Dialog öffnet wieder damit statt mit dem alten Stand */
-  eingabe?: KnownScore;
 }
 
 /** Zusatz der Strafstoß-Abfrage, wenn sie zu einer Korrektur gehört (@EK-018); beim Direkteintrag fehlt er. */
@@ -62,8 +58,6 @@ export interface KorrekturStrafstoss {
   regel: TiebreakMode;
   /** „Wieder öffnen“ anbieten (@EK-066) */
   wiederOeffnenErlaubt: boolean;
-  /** Weg zurück zum Endstand (nur bei Verlängerung/Golden Goal und wenn es einen Dialog zum Zurückkehren gibt) */
-  zurueckMoeglich?: boolean;
   /** @EK-065: das bisherige Strafstoßergebnis (Heim, Gast) */
   vorbelegt?: { home: number; away: number };
   /** @EK-069: der Endstand bleibt – gespeichert wird nur ein geändertes Strafstoßergebnis */
@@ -81,7 +75,6 @@ export interface ShootoutPromptData {
 
 /** Antworten der Strafstoß-Abfrage neben dem Ergebnis `'4:3'` und `null` (Abbruch). */
 export const ANTWORT_WIEDER_OEFFNEN = 'reopen';
-export const ANTWORT_ZURUECK = 'zurueck';
 
 /** Antwort der Strafstoß-Abfrage `'4:3'` → Stand je Team (Heim = Team A). */
 export const shootoutOf = (answer: string, teamAId: string, teamBId: string): Record<string, number> => {
@@ -121,6 +114,8 @@ export interface CorrectionInput {
   /** das korrigierte Ergebnis (Heim, Gast) */
   entered: { home: number; away: number };
   knockout: boolean;
+  /** Strafstoßergebnis je Team aus dem Korrekturdialog (@EK-070); zählt nur bei K.-o.-Unentschieden */
+  shootout?: Record<string, number>;
   lockFinishedResults: boolean;
   knownScore?: KnownScore;
   /** Stand beim Absenden vor dem Abgleich (für die Prüfung ohne `knownScore`) */
@@ -143,7 +138,9 @@ const score = (a: number, b: number): string => `${a}:${b}`;
 /** „1:1“ bzw. mit Strafstoßergebnis „1:1 (4:3 i. E.)“ -- die Form der Grund-Abfrage. */
 export function standText(stand: KnownScore, t: TFunction<'tournament'>): string {
   const ergebnis = score(stand.a, stand.b);
-  return stand.penalty === undefined ? ergebnis : `${ergebnis} (${score(stand.penalty.a, stand.penalty.b)} ${t('matchResult.penaltyShort')})`;
+  if (stand.penalty === undefined) { return ergebnis; }
+  // geschützte Leerzeichen: die Klammer bricht nicht in sich um (@EK-070, Handy)
+  return `${ergebnis} (${score(stand.penalty.a, stand.penalty.b)} ${t('matchResult.penaltyShort')})`.replace(/ /g, '\u00A0');
 }
 
 const KNOWN_ART = ['final', 'thirdPlace', 'fifthSixth', 'seventhEighth'] as const;
@@ -198,11 +195,11 @@ async function frage(input: CorrectionInput, prompt: ReasonPromptData | Shootout
 }
 
 /**
- * @EK-018: das Strafstoßergebnis einer Korrektur auf K.-o.-Gleichstand. `null` = nichts speichern (Abbruch, „Wieder öffnen“,
- * zurück zum Endstand, veralteter Stand).
+ * @EK-018: das Strafstoßergebnis einer Korrektur auf K.-o.-Gleichstand, die ohne eines ankommt. `null` = nichts speichern
+ * (Abbruch, „Wieder öffnen“, veralteter Stand).
  */
 async function strafstossDerKorrektur(input: CorrectionInput): Promise<Record<string, number> | null> {
-  const { entry, state, entered, regel, onStale, wiederOeffnen } = input;
+  const { entry, state, entered, regel, wiederOeffnen } = input;
   const stand = standOf(state, entry);
   const bisher = stand.penalty;
   const endstandUnveraendert = bisher !== undefined && stand.a === entered.home && stand.b === entered.away;
@@ -212,7 +209,6 @@ async function strafstossDerKorrektur(input: CorrectionInput): Promise<Record<st
     korrektur: {
       regel,
       wiederOeffnenErlaubt: wiederOeffnen?.erlaubt() ?? false,
-      zurueckMoeglich: regel !== 'shootout' && onStale !== undefined,
       ...(bisher === undefined ? {} : { vorbelegt: { home: bisher.a, away: bisher.b } }),
       ...(endstandUnveraendert ? { endstandUnveraendert } : {}),
     },
@@ -222,10 +218,6 @@ async function strafstossDerKorrektur(input: CorrectionInput): Promise<Record<st
   }
   if (answer === ANTWORT_WIEDER_OEFFNEN) {
     wiederOeffnen?.oeffne(); // @EK-066: von der Korrektur wird nichts gespeichert
-    return null;
-  }
-  if (answer === ANTWORT_ZURUECK) {
-    onStale?.({ now: stand, eingabe: { a: entered.home, b: entered.away } });
     return null;
   }
   return shootoutOf(answer, entry.ctx.teamAId, entry.ctx.teamBId);
@@ -251,7 +243,7 @@ export async function correctFromSchedule(input: CorrectionInput): Promise<{ eve
   let shootout: Record<string, number> | undefined;
   // @EK-067: beide nicht angetreten, 0:0 bleibt 0:0 -- ohne Strafstoßschießen
   if (input.knockout && entered.home === entered.away && !(doubleForfeit && entered.home === 0)) {
-    const antwort = await strafstossDerKorrektur(input);
+    const antwort = input.shootout ?? await strafstossDerKorrektur(input);
     if (antwort === null) {
       return null;
     }
@@ -259,7 +251,7 @@ export async function correctFromSchedule(input: CorrectionInput): Promise<{ eve
   }
   const penalty = shootout === undefined ? undefined : { a: shootout[entry.ctx.teamAId], b: shootout[entry.ctx.teamBId] };
   const neu: KoStand = { a: entered.home, b: entered.away, ...(penalty === undefined ? {} : { penalty }) };
-  // @EK-068: nach beantworteter Abfrage weder Endstand noch Strafstoßergebnis geändert -- nichts senden
+  // @EK-068: weder Endstand noch Strafstoßergebnis geändert -- nichts senden
   if (shootout !== undefined && gleicherStand(neu, bisher)) {
     return null;
   }

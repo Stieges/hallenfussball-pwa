@@ -4,8 +4,8 @@
  * eine Angabe fehlt oder beide gleich sind – der Hinweis nennt den Grund. Abbruch speichert nichts.
  * In der Korrektur (`prompt.korrektur`, @EK-018, @EK-065, @EK-066): Die Frage setzt nicht voraus, dass schon geschossen wurde –
  * „Es fehlt ein Sieger“ mit dem Weg dorthin („Wieder öffnen“ bzw. nachholen); mit bisherigem Ergebnis ist es vorbelegt und wird
- * nur bestätigt. Bleibt der Endstand (@EK-069), muss sich das Strafstoßergebnis ändern. Satz zur Verlängerung bzw. zum Golden Goal mit „Endstand ändern“, „Wieder öffnen“ nur wo erlaubt; „Weiter“ führt
- * zum Grund.
+ * nur bestätigt. Bleibt der Endstand (@EK-069), muss sich das Strafstoßergebnis ändern. Satz zur Verlängerung bzw. zum Golden Goal, „Wieder öffnen“ nur wo erlaubt; „Weiter“ führt zum Grund. Aus dem Korrekturdialog kommt diese Abfrage nicht
+ * (dort steht beides zusammen, @EK-070), nur aus der Schnelleingabe auf einem inzwischen beendeten Spiel.
  * Fläche `DialogSurface`, Fuß `DialogActions` (Haupttaste ≥ touchTargets.primary, am Handy allein unten, @FU-154), Eingaben über `Input` (Schrift ≥ 16 px).
  */
 import { useState, type CSSProperties } from 'react';
@@ -16,7 +16,7 @@ import { DialogSurface } from '../../../components/ui/molecules/DialogSurface';
 import { cssVars, dialogWidths } from '../../../design-tokens';
 import { useIsMobile } from '../../../hooks/useIsMobile';
 import type { ResultEntryPrompt } from '../hooks/useScheduleResultEntry';
-import { ANTWORT_WIEDER_OEFFNEN, ANTWORT_ZURUECK } from '../hooks/scheduleCorrection';
+import { ANTWORT_WIEDER_OEFFNEN } from '../hooks/scheduleCorrection';
 
 export interface ScheduleShootoutPromptProps {
   prompt: Extract<ResultEntryPrompt, { kind: 'shootout' }>;
@@ -63,7 +63,6 @@ export function ScheduleShootoutPrompt({ prompt, answerPrompt }: ScheduleShootou
 
   const zusatz = [
     ...(korrektur?.wiederOeffnenErlaubt ? [{ label: t('schedule.resultEntry.shootoutReopen'), onClick: () => answerPrompt(ANTWORT_WIEDER_OEFFNEN), 'data-testid': 'result-entry-shootout-reopen' }] : []),
-    ...(korrektur?.zurueckMoeglich ? [{ label: t('schedule.resultEntry.shootoutBack'), onClick: () => answerPrompt(ANTWORT_ZURUECK), 'data-testid': 'result-entry-shootout-back' }] : []),
   ];
 
   return (
