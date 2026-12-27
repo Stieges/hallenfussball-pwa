@@ -11,11 +11,16 @@ type FinalsLabelKey = `finals.labels.${'final' | 'thirdPlace' | 'fifthSixth' | '
 export function finalMatchLabel(match: ScheduledMatch, sides: SideContext, t: (key: FinalsLabelKey) => string): string {
   const heading = matchHeading(match, sides);
   if (heading !== undefined) { return heading; }
-  if (match.finalType === 'final') { return t('finals.labels.final'); }
-  if (match.finalType === 'thirdPlace') { return t('finals.labels.thirdPlace'); }
-  if (match.finalType === 'fifthSixth') { return t('finals.labels.fifthSixth'); }
-  if (match.finalType === 'seventhEighth') { return t('finals.labels.seventhEighth'); }
-  if (match.phase === 'semifinal') { return t('finals.labels.semifinal'); }
-  if (match.phase === 'quarterfinal') { return t('finals.labels.quarterfinal'); }
-  return t('finals.labels.finalMatch');
+  return t(finalMatchLabelKey(match));
+}
+
+/** Name nach Art bzw. Runde, ohne Bezeichnung des Spiels (auch für den Korrektur-Dialog). */
+export function finalMatchLabelKey(match: { finalType?: ScheduledMatch['finalType']; phase?: string }): FinalsLabelKey {
+  if (match.finalType === 'final') { return 'finals.labels.final'; }
+  if (match.finalType === 'thirdPlace') { return 'finals.labels.thirdPlace'; }
+  if (match.finalType === 'fifthSixth') { return 'finals.labels.fifthSixth'; }
+  if (match.finalType === 'seventhEighth') { return 'finals.labels.seventhEighth'; }
+  if (match.phase === 'semifinal') { return 'finals.labels.semifinal'; }
+  if (match.phase === 'quarterfinal') { return 'finals.labels.quarterfinal'; }
+  return 'finals.labels.finalMatch';
 }

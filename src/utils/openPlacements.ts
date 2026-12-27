@@ -72,6 +72,9 @@ export function placementRankText(placement: { rank: number; rankTo?: number }):
 type BadgeKey =
   | 'ranking.playoff'
   | 'ranking.open'
+  | 'finalStandings.origin.koRound.semi'
+  | 'finalStandings.origin.koRound.quarter'
+  | 'finalStandings.origin.koRound.r16'
   | `finals.labels.${NonNullable<Match['finalType']>}`;
 type Translate = (key: BadgeKey, options?: { match: string }) => string;
 
@@ -80,9 +83,12 @@ type Translate = (key: BadgeKey, options?: { match: string }) => string;
  * (`tournament:finals.labels.*`, statt des deutschen `matchLabel`), bei offenen Plätzen mit `tournament:ranking.open`.
  */
 export function placementBadgeText(
-  placement: { decidedBy: string; finalType?: Match['finalType']; matchLabel?: string },
+  placement: { decidedBy: string; finalType?: Match['finalType']; matchLabel?: string; koRound?: 'semi' | 'quarter' | 'r16' },
   t: Translate,
 ): string {
+  if (placement.koRound !== undefined) {
+    return t(`finalStandings.origin.koRound.${placement.koRound}`);
+  }
   const match = placement.finalType !== undefined
     ? t(`finals.labels.${placement.finalType}`)
     : placement.matchLabel ?? t('ranking.playoff');

@@ -14,7 +14,8 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { anzeigeT } from '../../i18n/anzeigeSprache';
 import { Tournament, Standing } from '../../types/tournament';
-import { GeneratedSchedule, generateFullSchedule } from '../../core/generators';
+import type { GeneratedSchedule } from '../../core/generators';
+import { generateScheduleForReading } from '../../core/generators/scheduleWithoutFinalsFallback';
 import { calculateStandingsPerGroup } from '../../utils/calculations';
 import { toTournamentLocal, TOURNAMENT_TIME_ZONE } from '../../core/view';
 import type { PublicFetchResult, PublicTournamentSource } from './publicSource';
@@ -71,7 +72,7 @@ export interface UsePublicTournamentOptions {
 function derive(tournament: Tournament): Pick<Snapshot, 'tournament' | 'schedule' | 'standings'> {
   return {
     tournament,
-    schedule: generateFullSchedule(tournament),
+    schedule: generateScheduleForReading(tournament),
     standings: calculateStandingsPerGroup(tournament),
   };
 }

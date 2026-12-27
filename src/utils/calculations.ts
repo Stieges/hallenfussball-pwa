@@ -54,7 +54,9 @@ export interface FinalPlacement {
   team: Team;
   /** Platzierungsspiel (für die übersetzte Bezeichnung, `placementBadgeText`). */
   finalType?: Match['finalType'];
-  decidedBy: 'playoff' | 'groupStage' | 'open';
+  decidedBy: 'playoff' | 'groupStage' | 'open' | 'koRound';
+  /** Nur bei `koRound`: Runde, in der das Team ausgeschieden ist. */
+  koRound?: 'semi' | 'quarter' | 'r16';
   matchLabel?: string; // e.g., "Finale", "Spiel um Platz 3"
 }
 

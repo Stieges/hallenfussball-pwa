@@ -4,6 +4,8 @@ import { Tournament } from '../models/types';
 import { generateTournamentId } from '../../utils/idGenerator';
 import { getSportConfig, DEFAULT_SPORT_ID } from '../../config/sports';
 import { generateFullSchedule } from '../generators';
+import { effectiveFinalsChoice } from '../generators/finalsChoice';
+import { getUniqueGroups } from '../../utils/groupHelpers';
 import { generateShareCode } from '../../utils/shareCode';
 import { matchOrigins } from '../models/matchOrigin';
 import { effectiveHostTeamIds } from '../models/hostTeams';
@@ -22,6 +24,15 @@ export function visibilityAfterPublish(
     data: Pick<Tournament, 'publishedAt' | 'isPublic'>
 ): 'shareable' | 'private' {
     return !data.publishedAt || data.isPublic ? 'shareable' : 'private';
+}
+
+/** Alte Finalrunden-Einstellungen so erzeugen, wie sie gespielt werden (@TM-229, @TM-004); ändert nichts Gespeichertes. */
+function withEffectiveFinals(tournament: Tournament): Tournament {
+    if (!tournament.finalsConfig) {
+        return tournament;
+    }
+    const sizes = getUniqueGroups(tournament.teams).map((group) => tournament.teams.filter((team) => team.group === group).length);
+    return { ...tournament, finalsConfig: effectiveFinalsChoice(tournament.finalsConfig, sizes, tournament.matches).config };
 }
 
 export class TournamentCreationService {
@@ -260,8 +271,8 @@ export class TournamentCreationService {
             tournament.shareCodeCreatedAt = new Date().toISOString();
         }
 
-        // Generate full schedule
-        const schedule = generateFullSchedule(tournament);
+        // Generate full schedule -- mit der abgeleiteten Finalrunde; gespeichert bleibt die ursprüngliche Einstellung
+        const schedule = generateFullSchedule(withEffectiveFinals(tournament));
 
         // A2 Fixrunde 3 (N1c, `.superpowers/sdd/2026-09-25-oktober-fundament-helfer/
         // task-A2-rereview.md`): "Erweiterte Bearbeitung" (re-publishing an already-published

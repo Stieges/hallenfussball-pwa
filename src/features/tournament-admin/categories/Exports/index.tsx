@@ -17,7 +17,7 @@ import { useCan } from '../../../auth/hooks/useCan';
 import { RightSlot } from '../../components/RightSlot';
 import { useTournamentClosed } from '../../../../hooks/useTournamentClosed';
 import { TournamentClosedHint } from '../../../../components/ui/molecules/TournamentClosedHint';
-import { generateFullSchedule } from '../../../../core/generators';
+import { generateScheduleForReading } from '../../../../core/generators/scheduleWithoutFinalsFallback';
 import { calculateStandingsPerGroup, eventsForMatch } from '../../../../utils/calculations';
 import { cardKindOf } from '../../../../utils/cardKind';
 import type { Match, Tournament } from '../../../../types/tournament';
@@ -216,7 +216,7 @@ export function ExportsCategory({
 
   // Generate schedule and standings for PDF export
   const schedule = useMemo(() => {
-    return generateFullSchedule(tournament);
+    return generateScheduleForReading(tournament);
   }, [tournament]);
 
   const standings = useMemo(() => {

@@ -37,6 +37,16 @@ import {
 /** Feldnamen der Seiten im Dateiformat (Importvorlagen) – nicht das Spielmodell (dort `slotA/slotB`). */
 const FILE_SIDE_KEY = { A: 'teamA', B: 'teamB' } as const;
 
+/** Nur gesetzte Häkchen übernehmen. */
+function optionalFlags<K extends string>(data: Record<string, unknown>, keys: readonly K[]): Partial<Record<K, boolean>> {
+  return Object.fromEntries(keys.filter((key) => data[key] !== undefined).map((key) => [key, Boolean(data[key])])) as Partial<Record<K, boolean>>;
+}
+
+/** Platzwahl der Finalrunde (auch die leere Liste), nur als Liste ganzer Zahlen. */
+function parsePlacements(value: unknown): { placements?: number[] } {
+  return Array.isArray(value) && value.every((place) => Number.isInteger(place)) ? { placements: value as number[] } : {};
+}
+
 /**
  * Entscheidungsregeln je Runde (B-04c Fixrunde 3 / F3-1): nur Paare mit gültigem
  * Rundenschlüssel UND gültigem Regelwert werden übernommen; sonst `undefined`.
@@ -311,9 +321,9 @@ function parseJSONTournament(content: string): ImportValidationResult {
   const finalsConfig = finalsConfigData && typeof finalsConfigData === 'object'
     ? {
         preset: (finalsConfigData.preset as FinalsPreset | undefined) ?? 'none',
-        parallelSemifinals: Boolean(finalsConfigData.parallelSemifinals),
-        parallelQuarterfinals: Boolean(finalsConfigData.parallelQuarterfinals),
-        parallelRoundOf16: Boolean(finalsConfigData.parallelRoundOf16),
+        // Fehlende Häkchen bleiben weg (Vorgabe „gleichzeitig“), statt als „nein“ gelesen zu werden
+        ...optionalFlags(finalsConfigData, ['parallelSemifinals', 'parallelQuarterfinals', 'parallelRoundOf16']),
+        ...parsePlacements(finalsConfigData.placements),
         tiebreaker: isTiebreakerMode(finalsConfigData.tiebreaker)
           ? finalsConfigData.tiebreaker
           : undefined,
