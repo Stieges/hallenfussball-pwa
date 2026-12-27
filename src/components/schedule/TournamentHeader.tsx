@@ -8,6 +8,7 @@ import { cssVars, fontSizesMd3 } from '../../design-tokens'
 import { GeneratedSchedule } from '../../core/generators';
 import { getFullLocationAddress, formatDateGerman } from '../../utils/locationHelpers';
 import { joinMeta } from '../../core/view';
+import { formatScheduleClock } from './formatScheduleClock';
 
 interface TournamentHeaderProps {
   schedule: GeneratedSchedule;
@@ -123,11 +124,11 @@ export const TournamentHeader: React.FC<TournamentHeaderProps> = ({
         </div>
         <div style={metaItemStyle}>
           <span style={metaLabelStyle}>{t('header.startTime')}:</span>
-          {t('header.timeValue', { time: formatTime(schedule.startTime) })}
+          {t('header.timeValue', { time: formatScheduleClock(schedule.startTime) })}
         </div>
         <div style={metaItemStyle}>
           <span style={metaLabelStyle}>{t('header.endTimeApprox')}:</span>
-          {t('header.timeValue', { time: formatTime(schedule.endTime) })}
+          {t('header.timeValue', { time: formatScheduleClock(schedule.endTime) })}
         </div>
         <div style={metaItemStyle}>
           <span style={metaLabelStyle}>{t('header.matchDuration')}:</span>
@@ -163,7 +164,3 @@ export const TournamentHeader: React.FC<TournamentHeaderProps> = ({
     </div>
   );
 };
-
-function formatTime(date: Date): string {
-  return date.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-}
