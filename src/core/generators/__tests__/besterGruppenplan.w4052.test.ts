@@ -17,6 +17,7 @@ import {
   type GroupPhaseScheduleOptions,
 } from '../fairScheduler';
 import { preferTablePlan } from '../applyGroupPlanTable';
+import { repeatRounds } from '../repeatRounds';
 import { sucheBesserenPlan } from './besterGruppenplanSuche';
 import { awayOf, homeAwayStats, homeOf, ordered, playedTimeline, scenarioOptions, signature, slotCount, teamIdsOf } from './roundsScenarioHelpers';
 
@@ -205,6 +206,46 @@ describe('@W4-052 mit mehreren Runden und Finalrunde', () => {
         expect((m.startTime.getTime() - spiele[i].endTime.getTime()) / 60_000).toBeGreaterThanOrEqual(14);
       });
     }
+  });
+
+  /** Spielplan wie in der App (Rundenzahl aus dem Turnier) und derselbe ohne Tabelle, als Lage je Spiel. */
+  const mitRunden = (size: number, fields: number, rounds: number): { app: string[]; ohneTabelle: string[]; fenster: number } => {
+    const teams = createMockTeams(size, 1);
+    const turnier = createMockTournament({
+      ...grund, teams, numberOfTeams: size, numberOfGroups: 1, numberOfFields: fields, groupSystem: 'roundRobin', numberOfRounds: rounds,
+    });
+    const app = generateFullSchedule(turnier).allMatches;
+    const base = optionen([size], fields, { groups: new Map([['all', teams]]) });
+    const bisher = repeatRounds(generateGreedyGroupPhaseSchedule(base), rounds, {
+      minRestSlots: 1, slotDurationMinutes: 10, breakBetweenSlotsMinutes: 2, startTime: base.startTime,
+    });
+    return {
+      app: app.map((m) => `${m.slot}:${m.field}:${m.originalTeamA}-${m.originalTeamB}`).sort(),
+      ohneTabelle: bisher.map((m) => `${slotOf(m)}:${m.field}:${homeOf(m)}-${awayOf(m)}`).sort(),
+      fenster: Math.max(...app.map((m) => m.slot ?? 0)) + 1,
+    };
+  };
+
+  it.each([[5, 2], [5, 3], [7, 2]].flatMap(([size, fields]) => [2, 3].map((rounds) => ({ size, fields, rounds }))))(
+    '@W4-052 $size Teams auf $fields Feldern, $rounds Runden: Plan wie bisher, weil die Tabelle über die Runden schlechter wäre',
+    ({ size, fields, rounds }) => {
+      const { app, ohneTabelle } = mitRunden(size, fields, rounds);
+      expect(app).toEqual(ohneTabelle);
+    },
+  );
+
+  it.each([{ size: 6, fields: 2, fenster: 23 }, { size: 8, fields: 3, fenster: 31 }])(
+    '@W4-052 $size Teams auf $fields Feldern, 2 Runden: der Zeitgewinn der Tabelle bleibt ($fenster Fenster)',
+    ({ size, fields, fenster }) => {
+      const plan = mitRunden(size, fields, 2);
+      expect(plan.fenster).toBe(fenster);
+      expect(plan.app).not.toEqual(plan.ohneTabelle);
+    },
+  );
+
+  it.each([[5, 2], [7, 2]])('@W4-052 %i Teams auf %i Feldern, 1 Runde: es gilt weiter die Tabelle', (size, fields) => {
+    const plan = mitRunden(size, fields, 1);
+    expect(plan.app).not.toEqual(plan.ohneTabelle);
   });
 
   it('@W4-052 @W4-026:teil Finalrunde beginnt 5 Minuten nach dem letzten Gruppenspiel des besten Plans', async () => {

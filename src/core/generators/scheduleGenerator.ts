@@ -352,6 +352,7 @@ function generateGroupStageMatches(tournament: Tournament, startTime: Date): Ret
     dfbPatternCode: undefined,
     hostTeamIds: effectiveHostTeamIds(tournament.hostTeamIds, tournament.teams), // @W4-027, Reihenfolge = Teamliste
     openingMode: tournament.openingMode,
+    roundCount: effectiveRoundCount(tournament),
   })
   // @TM-152: weitere Runden bei „Jeder gegen jeden“ (Heim/Gast getauscht, Mindestpause über die Rundengrenze)
   const matches = repeatRounds(firstRound.matches, effectiveRoundCount(tournament), {

@@ -63,6 +63,8 @@ export interface GroupPhaseScheduleOptions {
   openingMode?: OpeningMode;
   /** Rechenbudget des Runden-Spielplans in Suchschritten (Vorgabe ROUNDS_NODE_BUDGET; Tests @W4-039). */
   roundsNodeBudget?: number;
+  /** Rundenzahl des Turniers (Vorgabe 1); geplant wird nur die erste Runde, die Tabelle (@W4-052) hängt davon ab. */
+  roundCount?: number;
 }
 
 /**
