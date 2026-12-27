@@ -2,11 +2,13 @@
  * Mehrere Runden bei „Jeder gegen jeden“ (@TM-152, @TM-153): Die Rundenzahl legt fest, wie oft jede Paarung gespielt
  * wird. Jede weitere Runde ist eine Kopie der Runde davor mit getauschtem Heim/Gast und folgt ihr vollständig
  * (Runde 1 vor Runde 2 …). Die Reihenfolge der Zeitfenster einer weiteren Runde wird so gewählt, dass die Mindestpause
- * auch über die Rundengrenze hält. Reines Modul ohne React.
+ * auch über die Rundengrenze hält. Hat die erste Runde leere Fenster (eingeplante Pausen, @W4-051), bleiben sie erhalten
+ * (`repeatRoundsGaps.ts`). Reines Modul ohne React.
  */
 import type { Match, Tournament } from '../../types/tournament';
 import { generateGroupStageMatchId } from '../../utils/idGenerator';
 import { matchTeamIds } from '../models/matchSlot';
+import { nextGapRound } from './repeatRoundsGaps';
 
 export const ROUND_COUNT_MIN = 1;
 export const ROUND_COUNT_MAX = 10;
@@ -216,6 +218,43 @@ function arrangeNextRound(
   return rotated;
 }
 
+/** Kopie eines Spiels für die nächste Runde: neue ID, Heim und Gast getauscht. */
+const mirrored = (match: Match, field: number, slot: number, scheduledTime: Date | undefined): Match => ({
+  ...match,
+  id: generateGroupStageMatchId(),
+  slotA: match.slotB,
+  slotB: match.slotA,
+  field,
+  slot,
+  round: slot + 1,
+  scheduledTime,
+});
+
+/** Erste Runde mit leeren Fenstern: nicht verdichten, Lücken übernehmen; Felder bleiben je Spiel. */
+function repeatWithGaps(
+  firstRound: readonly Match[], rounds: number, minRestSlots: number, timeOf: (slot: number) => Date | undefined,
+): Match[] {
+  const offset = Math.min(...firstRound.map(slotOf));
+  const length = Math.max(...firstRound.map(slotOf)) - offset + 1;
+  let previous: Match[][] = Array.from({ length }, (_, position) => firstRound
+    .filter((match) => slotOf(match) - offset === position)
+    .sort((a, b) => a.field - b.field)
+    .map((match) => ({ ...match, slot: position, round: position + 1, scheduledTime: timeOf(position) })));
+  // Schafft schon die erste Runde die Mindestpause nicht, gilt über die Grenze das, was sie schafft.
+  const restSlots = Math.min(minRestSlots, smallestGap(teamsOfSlots(previous)) - 1);
+  const result: Match[] = previous.flat();
+  let nextSlot = previous.length;
+  for (let round = 1; round < rounds; round++) {
+    const { lead, windows } = nextGapRound(previous, restSlots);
+    const start = nextSlot + lead;
+    previous = windows.map((matches, position) => matches.map((match) =>
+      mirrored(match, match.field, start + position, timeOf(start + position))));
+    result.push(...previous.flat());
+    nextSlot = start + windows.length;
+  }
+  return result;
+}
+
 /**
  * Hängt an die Spiele der ersten Runde die Runden 2 … `rounds` an. Runde k enthält die Spiele der Runde k−1 mit
  * getauschtem Heim/Gast; ihre Zeitfenster liegen hinter der Runde k−1. Felder wie im Fenster gleicher Position der
@@ -227,8 +266,13 @@ export function repeatRounds(firstRound: readonly Match[], rounds: number, optio
   const timeOf = (slot: number): Date | undefined =>
     options.startTime ? new Date(options.startTime.getTime() + slot * step) : undefined;
 
-  // Runde 1 auf belegte Zeitfenster verdichten (so plant auch die Zeitplanung, leere Fenster entfallen dort).
   const occupied = [...new Set(firstRound.map(slotOf))].sort((a, b) => a - b);
+  // Leere Fenster sind eingeplante Pausen (@W4-051) – dann darf nichts verdichtet werden.
+  if (occupied[occupied.length - 1] - occupied[0] >= occupied.length) {
+    return repeatWithGaps(firstRound, rounds, options.minRestSlots, timeOf);
+  }
+
+  // Ohne Lücken: Runde 1 auf Start 0 legen.
   const bySlot: Match[][] = occupied.map((slot, position) => firstRound
     .filter((match) => slotOf(match) === slot)
     .sort((a, b) => a.field - b.field)
@@ -258,16 +302,7 @@ export function repeatRounds(firstRound: readonly Match[], rounds: number, optio
         ? previous[position].map((match) => match.field)
         : leastUsed(matches.length);
       fields.forEach((field) => fieldUse.set(field, (fieldUse.get(field) ?? 0) + 1));
-      return matches.map((match, index): Match => ({
-        ...match,
-        id: generateGroupStageMatchId(),
-        slotA: match.slotB,
-        slotB: match.slotA,
-        field: fields[index] ?? match.field,
-        slot,
-        round: slot + 1,
-        scheduledTime: timeOf(slot),
-      }));
+      return matches.map((match, index) => mirrored(match, fields[index] ?? match.field, slot, timeOf(slot)));
     });
     next.forEach((matches) => result.push(...matches));
     previous = next;

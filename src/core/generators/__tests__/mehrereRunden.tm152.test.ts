@@ -88,6 +88,31 @@ function minGapInWindows(matches: readonly Match[]): number {
   return min;
 }
 
+/**
+ * Kleinster Abstand zweier Anstöße eines Teams in Zeitfenstern, aus den Uhrzeiten gerechnet (10 Minuten je Fenster).
+ * Seit @W4-051 bleiben leere Fenster in den Uhrzeiten, deshalb zählen sie hier mit.
+ */
+function minGapInTime(matches: readonly Match[]): number {
+  const times = new Map<string, number[]>();
+  for (const m of matches) {
+    for (const team of matchTeamIds(m)) { times.set(team, [...(times.get(team) ?? []), m.scheduledTime?.getTime() ?? Number.NaN]); }
+  }
+  let min = Number.POSITIVE_INFINITY;
+  for (const list of times.values()) {
+    list.sort((a, b) => a - b);
+    for (let i = 1; i < list.length; i++) { min = Math.min(min, (list[i] - list[i - 1]) / 600_000); }
+  }
+  return min;
+}
+
+/** Spanne der Zeitfenster vom ersten bis zum letzten belegten. */
+function slotSpan(matches: readonly Match[]): number {
+  const slots = matches.map((m) => m.slot ?? m.round - 1);
+  return Math.max(...slots) - Math.min(...slots) + 1;
+}
+
+const hasGaps = (matches: readonly Match[]): boolean => new Set(matches.map((m) => m.slot)).size !== slotSpan(matches);
+
 /** Runde 1 je Teams/Felder/Pause einmal erzeugen (der Fair-Scheduler ist der teure Teil, nicht die Wiederholung). */
 const firstRoundCache = new Map<string, Match[]>();
 function firstRoundOf(teams: number, fields: number, rest: number): Match[] {
@@ -189,19 +214,17 @@ describe('@TM-152 Rundenzahl bei „Jeder gegen jeden“ (Nikolaus-Turnier, 6 Te
   });
 
   it('@TM-152 lässt sich die Mindestpause schon in der ersten Runde nicht einhalten, gilt über die Rundengrenze dieselbe Pause wie in der ersten Runde', () => {
-    let ersteRundeVerfehlt = 0;
-    for (const [teams, fields] of [[7, 2], [5, 1], [9, 2], [10, 3]] as const) {
-      const base = createMockTournament({
-        teams: createMockTeams(teams, 1), numberOfTeams: teams, numberOfFields: fields, groupSystem: 'roundRobin',
-        finalsConfig: { preset: 'none' }, minRestSlots: 2, groupPhaseGameDuration: 10, groupPhaseBreakDuration: 0,
-      });
-      const single = minGapInSlots(groupMatches({ ...base, numberOfRounds: 1 }), 10);
-      const double = minGapInSlots(groupMatches({ ...base, numberOfRounds: 2 }), 10);
-      if (single < 3) { ersteRundeVerfehlt++; }
-      expect(double, `${String(teams)} Teams, ${String(fields)} Feld(er)`).toBeGreaterThanOrEqual(Math.min(single, 3));
+    // Runde 1 ohne leere Fenster mit zu kurzer Pause (mit Mindestpause 1 erzeugt), verlangt wird dann Mindestpause 2.
+    for (const [teams, fields] of [[5, 1], [7, 2], [9, 2], [10, 3]] as const) {
+      const firstRound = firstRoundOf(teams, fields, 1);
+      const label = `${String(teams)} Teams, ${String(fields)} Feld(er)`;
+      expect(hasGaps(firstRound), label).toBe(false);
+      const all = repeatRounds(firstRound, 2, { minRestSlots: 2, slotDurationMinutes: 10, breakBetweenSlotsMinutes: 0, startTime: new Date('2026-12-05T09:00:00Z') });
+      const single = minGapInTime(all.slice(0, firstRound.length));
+
+      expect(single, label).toBeLessThan(3);
+      expect(minGapInTime(all), label).toBe(single);
     }
-    // die Lage des Szenarios kommt wirklich vor (Runde 1 schafft Mindestpause 2 nicht)
-    expect(ersteRundeVerfehlt).toBeGreaterThan(0);
   });
 
   it.each([
@@ -209,10 +232,10 @@ describe('@TM-152 Rundenzahl bei „Jeder gegen jeden“ (Nikolaus-Turnier, 6 Te
     [16, 3, 2], [16, 3, 3], [20, 4, 2], [20, 4, 3], [24, 4, 2],
   ] as const)('@TM-152 dieselbe Pause wie in der ersten Runde auch bei großen Turnieren: %i Teams, %i Felder, Mindestpause %i, 10 Runden', (teams, fields, rest) => {
     const firstRound = firstRoundOf(teams, fields, rest);
-    const all = repeatRounds(firstRound, 10, { minRestSlots: rest, slotDurationMinutes: 10, breakBetweenSlotsMinutes: 0 });
+    const all = repeatRounds(firstRound, 10, { minRestSlots: rest, slotDurationMinutes: 10, breakBetweenSlotsMinutes: 0, startTime: new Date('2026-12-05T09:00:00Z') });
 
     expect(all).toHaveLength(firstRound.length * 10);
-    expect(minGapInWindows(all)).toBeGreaterThanOrEqual(Math.min(minGapInWindows(firstRound), rest + 1));
+    expect(minGapInTime(all)).toBeGreaterThanOrEqual(Math.min(minGapInTime(all.slice(0, firstRound.length)), rest + 1));
   });
 
   it('@TM-152 Mindestpause 0 und 1: weitere Runden brauchen nie mehr Zeitfenster als die erste (3–12 Teams vollständig, 24 Teams, Stichprobe 13–23; 1–4 Felder; 2/3/4/10 Runden)', () => {
@@ -255,17 +278,18 @@ describe('@TM-152 Rundenzahl bei „Jeder gegen jeden“ (Nikolaus-Turnier, 6 Te
     const all = repeatRounds(firstRound, 10, { minRestSlots: rest, slotDurationMinutes: 10, breakBetweenSlotsMinutes: 0 });
     const spread = (use: number[]): number => Math.max(...use) - Math.min(...use);
 
-    expect(new Set(all.map((m) => m.slot)).size).toBeGreaterThan(10 * new Set(firstRound.map((m) => m.slot)).size);
+    expect(slotSpan(all)).toBeGreaterThan(10 * slotSpan(firstRound)); // zusätzliche (leere) Fenster an den Rundengrenzen
     expect(spread(fieldUse(all, fields))).toBeLessThanOrEqual(spread(fieldUse(firstRound, fields)) * 10);
   });
 
-  it('@TM-152 Rückfall: reicht das Rechenbudget nicht für die volle Pause, wird sie nur so weit gelockert wie nötig (11 Teams, 2 Felder, Pause 3)', () => {
-    const firstRound = firstRoundOf(11, 2, 3);
-    expect(minGapInWindows(firstRound)).toBe(3);
+  it('@TM-152 Rückfall: reicht das Rechenbudget nicht für die volle Pause, wird sie nur so weit gelockert wie nötig (13 Teams, 2 Felder, Pause 2)', () => {
+    // nur ohne leere Fenster in Runde 1 gibt es eine Suche mit Budget
+    const firstRound = firstRoundOf(13, 2, 2);
+    expect(hasGaps(firstRound)).toBe(false);
+    const options = { minRestSlots: 2, slotDurationMinutes: 10, breakBetweenSlotsMinutes: 0 };
+    expect(minGapInWindows(repeatRounds(firstRound, 2, options))).toBe(3);
     // Budget bewusst knapp: die Suche mit voller Pause scheitert, die mit einem Fenster weniger gelingt
-    const all = repeatRounds(firstRound, 2, { minRestSlots: 3, slotDurationMinutes: 10, breakBetweenSlotsMinutes: 0, nodeBudget: 150 });
-
-    expect(minGapInWindows(all)).toBe(2);
+    expect(minGapInWindows(repeatRounds(firstRound, 2, { ...options, nodeBudget: 20 }))).toBe(2);
   });
 
   it('@TM-152 Rechenbudget: jede Suche bleibt in ihren Suchschritten (gezählt, nicht per Uhr), auch bei großen Turnieren mit hoher Mindestpause', () => {
