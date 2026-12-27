@@ -36,6 +36,16 @@ test('@W4-001 Vorschau am PC: voraussichtliches Ende im farbigen Kopf, wie im Tu
   await expect(ende).toContainText(/\d\d:\d\d/);
   const uhrzeit = /\d\d:\d\d/.exec(await ende.innerText())?.[0] ?? '';
 
+  // Bei 1280 Breite stehen alle sieben Felder in einer Zeile, und keines ist abgeschnitten.
+  const felder = page.locator('.tournament-info-grid > div');
+  await expect(felder).toHaveCount(7);
+  const masse = await felder.evaluateAll((elemente) => elemente.map((feld) => ({
+    oben: Math.round(feld.getBoundingClientRect().top),
+    abgeschnitten: [feld, ...feld.querySelectorAll('span')].some((e) => e.scrollWidth > feld.clientWidth + 1),
+  })));
+  expect(new Set(masse.map((m) => m.oben)).size).toBe(1);
+  expect(masse.filter((m) => m.abgeschnitten)).toEqual([]);
+
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(ende).toBeVisible();
   await expect(kopf).toContainText(new RegExp(`Ende \\(ca\\.\\):\\s*${uhrzeit}`));

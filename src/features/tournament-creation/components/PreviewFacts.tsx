@@ -15,7 +15,7 @@ interface PreviewFactsProps {
 
 const infoGridStyle: CSSProperties = {
   display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+  gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
   gap: cssVars.spacing.md,
   marginTop: cssVars.spacing.md,
 };
