@@ -633,6 +633,7 @@
     "exitFullscreen": "Exit fullscreen",
     "fullscreen": "Fullscreen",
     "placementLogic": "Placement logic:",
+    "placementLogicFinals": "Final round matches decide first, otherwise the place in the group. If teams are level, values per match count:",
     "playoff": "Playoff",
     "open": "{{match}} – open",
     "groupStage": "Group stage",

@@ -34,7 +34,7 @@ function platzVon(teamName: string): string | null {
 }
 
 describe('TB-4 TabellenTab Gesamtplatzierung mit Finalrunde', () => {
-  it('@W2A-049 Endstand: bei gleichem Gruppenplatz entscheidet die Wertung je Spiel – Waging 2 vor Kammer, nicht die Gruppenfolge A vor B', async () => {
+  it('@W2A-049 @ET-017:teil Endstand: bei gleichem Gruppenplatz entscheidet die Wertung je Spiel – Waging 2 vor Kammer, nicht die Gruppenfolge A vor B', async () => {
     const tournament = mitFinale();
     const Wrapper = await realI18nWrapper('de');
     render(

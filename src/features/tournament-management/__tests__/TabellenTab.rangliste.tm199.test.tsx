@@ -13,7 +13,8 @@ vi.unmock('i18next');
 vi.unmock('react-i18next');
 
 import { TabellenTab } from '../TabellenTab';
-import { fourGroupCup, nameOf } from '../../../core/standings/finalStandings/__tests__/tm199Kit';
+import { fourGroupCup } from '../../../core/standings/finalStandings/__tests__/tm199Kit';
+import { fuenfUndVier } from './fuenfUndVierKit';
 import { realI18nWrapper, scheduleAndStandings } from './openPlacementTestHelpers';
 import type { Tournament } from '../../../types/tournament';
 
@@ -76,6 +77,16 @@ describe('@TM-199:teil Rangliste und Endstand zeigen dieselben Plätze', () => {
     await show(tournament, 'final');
 
     expect(ranking).toEqual(finalRows());
-    expect(nameOf(tournament.teams, tournament.teams[0].id)).toBeTruthy();
+  });
+
+  it('während der Gruppenphase mit 5 und 4 Teams: gleiche Reihenfolge wie im Endstand', async () => {
+    const tournament = fuenfUndVier();
+    await show(tournament, 'ranking');
+    const ranking = rankingRows().map(([place, team]) => [place, team]);
+    cleanup();
+    await show(tournament, 'final');
+
+    expect(ranking).toHaveLength(9);
+    expect(ranking).toEqual(finalRows());
   });
 });
