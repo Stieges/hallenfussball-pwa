@@ -1,7 +1,7 @@
 /**
  * @W4-051: Die beim Anlegen erzeugte Vorschau behält die eingeplanten Pausen der Gruppenphase in den Uhrzeiten.
  * 6 Teams „jeder gegen jeden“ auf 2 Feldern, 10 Minuten Spielzeit, 2 Minuten Wechsel, Beginn 10:00:
- * mit Pausen endet das Turnier um 12:34 (verdichtet wäre es 11:34).
+ * mit dem besten Plan (@W4-052) und seinen Pausen endet das Turnier um 12:10 (verdichtet wäre es 11:46).
  */
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
@@ -43,6 +43,6 @@ test('@W4-051 Vorschau: Anstöße und Ende behalten die Pausen der Gruppenphase'
   // „Ende (ca.)“ steht im Turnierkopf, den es nur in der schmalen Ansicht gibt
   await page.setViewportSize({ width: 390, height: 844 });
   const kopf = page.locator('.tournament-header');
-  await expect(kopf).toContainText(/Ende \(ca\.\):\s*12:34/);
-  await expect(page.getByText('12:24', { exact: true }).filter({ visible: true })).toHaveCount(2);
+  await expect(kopf).toContainText(/Ende \(ca\.\):\s*12:10/);
+  await expect(page.getByText('12:00', { exact: true }).filter({ visible: true })).toHaveCount(2);
 });

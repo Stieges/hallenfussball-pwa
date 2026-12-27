@@ -1,9 +1,11 @@
 /**
  * Auswahl des Gruppenspielplans: Plan ohne Rundenplan-Vorschlag (Gier-Varianten, @W4-023/@W4-024) gegen den
  * Runden-Spielplan als zusätzlichen Kandidaten (1 Feld, jede Gruppe ab 5 Teams, kein DFB-Schlüssel), danach die
- * Eröffnung durch die Mannschaft des Veranstalters und die Meldungen (@W4-027 … @W4-043).
+ * Eröffnung durch die Mannschaft des Veranstalters und die Meldungen (@W4-027 … @W4-043). Für eine Gruppe auf
+ * mehreren Feldern kommt ein vorberechneter Plan als weiterer Kandidat dazu (@W4-052).
  */
 import { DEFAULT_OPENING_MODE, type Match } from '../../types/tournament';
+import { preferTablePlan, tableGroupPlan } from './applyGroupPlanTable';
 import type { GroupPhaseScheduleOptions } from './fairScheduler';
 import { dfbShortfallNotices, measurePlanQuality } from './planQuality';
 import {
@@ -60,6 +62,11 @@ export function planGroupPhase(
         rounds = plan;
       }
     }
+  }
+  const table = tableGroupPlan(options);
+  if (table && chosen && preferTablePlan(chosen, table, options.minRestSlotsPerTeam)) {
+    chosen = table;
+    rounds = null;
   }
   if (!chosen) { throw greedyError ?? new Error('Kein Gruppenspielplan'); }
 
