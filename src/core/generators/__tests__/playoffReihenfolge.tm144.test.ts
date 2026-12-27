@@ -113,7 +113,7 @@ describe('@TM-144 Platzierungsspiele liegen vor dem Finale, das Finale ist das l
   // Die Regel gilt für jede Vorlage (Änderungsprotokoll Turniermodi 2026-10-15: „7, 5, 3, Finale“, Finale zuletzt auf Feld 1)
   describe.each(FIELDS)('weitere Vorlagen mit %i Feld(ern)', (fields) => {
     // Ab 3 Gruppen legt der Generator seit A-12a keine Finalrunde mehr an (Plan GA4 v2, Daniel E6); die Reihenfolge
-    // der Vorlagen Top 8/Top 16 prüft hier der Planer der Finalrunde selbst (gespeicherte Turniere, Lesepfad).
+    // der Vorlagen Top 8/Top 16 prüft hier der Planer der Finalrunde selbst (ohne die Sperre von `buildFinalsTemplate`).
     it('Top 8 (4 Gruppen): Viertelfinale ohne Spiele um Platz 5 und 7, Finale zuletzt auf Feld 1 (Planer der Finalrunde)', () => {
       const labels = plannedLabels(4, 'top-8', fields);
 

@@ -1,0 +1,56 @@
+name: Finals Template
+
+# scripts/finals-template-check.sh legt „Hallencup Nord“ mit Finalrunde ueber den echten App-Weg an
+# (scripts/finals-template-fixture.ts) und fuegt die Zeilen in Baseline + alle neueren Migrationen in einem eigenen
+# Wegwerf-Container ein: Gruppen- und Finalspiele, Phase, Herkunft jeder Seite, Spiele um Platz 5 und 7.
+
+# push: main (@TA-022): wie nachruecken.yml.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/**'
+      - 'scripts/finals-template-check.sh'
+      - 'scripts/finals-template-fixture.ts'
+      - 'scripts/lib/**'
+      - 'src/core/generators/**'
+      - 'src/core/services/TournamentCreationService.ts'
+      - 'src/core/repositories/supabaseMappers.ts'
+      - '.github/workflows/finals-template.yml'
+  pull_request:
+    paths:
+      - 'supabase/migrations/**'
+      - 'scripts/finals-template-check.sh'
+      - 'scripts/finals-template-fixture.ts'
+      - 'scripts/lib/**'
+      - 'src/core/generators/**'
+      - 'src/core/services/TournamentCreationService.ts'
+      - 'src/core/repositories/supabaseMappers.ts'
+      - '.github/workflows/finals-template.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  finals-template:
+    name: Finalrunde speicherbar (App-Weg in Postgres-Wegwerfcontainer)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+
+      - name: Install dependencies
+        # Die Fixture nutzt den App-Code (tsx, zod).
+        run: npm ci
+
+      - name: Finalrunde pruefen
+        # Exit 1 bei jeder Abweichung. Der Container wird per trap entfernt.
+        run: bash scripts/finals-template-check.sh

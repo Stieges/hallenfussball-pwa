@@ -233,12 +233,26 @@ describe('@TM-181 Lesepfad: weitere gespeicherte Einstellungen', () => {
   ];
 
   it.each<[string, Stored, string[]]>([
-    ['alte Schalter: nur Platz 5', { finals: { final: true, thirdPlace: true, fifthSixth: true, seventhEighth: false }, finalsConfig: { preset: 'all-places', placements: [5] } },
+    ['Platzwahl: nur Platz 5', { finals: { final: true, thirdPlace: true, fifthSixth: true, seventhEighth: false }, finalsConfig: { preset: 'all-places', placements: [5] } },
       [...SEMIS_8, ...lastTwo('fifthSixth | 3A / 3B')]],
-    ['alte Schalter: nur Platz 7', { finalsConfig: { preset: 'all-places', placements: [7] } },
+    ['Platzwahl: nur Platz 7', { finalsConfig: { preset: 'all-places', placements: [7] } },
       [...SEMIS_8, ...lastTwo('seventhEighth | 4A / 4B')]],
   ])('@TM-181 %s', (_name, input, lines) => {
     expect(finalLines(stored(input))).toEqual(lines);
+  });
+
+  // Alte Schalter ohne `finalsConfig`: Platz 5 oder 7 angehakt heißt „alle Plätze“, also Spiele um 7, 5 und 3.
+  it.each([
+    ['nur Platz 5', { final: true, thirdPlace: true, fifthSixth: true, seventhEighth: false }],
+    ['nur Platz 7', { final: true, thirdPlace: true, fifthSixth: false, seventhEighth: true }],
+  ])('@TM-181 alte Schalter ohne Platzwahl, %s angehakt: alle Plätze', (_name, finals) => {
+    expect(finalLines(stored({ finals }))).toEqual([
+      ...SEMIS_8,
+      '#15 | 10:12-10:19 | Feld 1 | final | seventhEighth | 4A / 4B',
+      '#16 | 10:12-10:19 | Feld 2 | final | fifthSixth | 3A / 3B',
+      '#17 | 10:22-10:29 | Feld 1 | final | thirdPlace | loser#13 / loser#14',
+      '#18 | 10:32-10:39 | Feld 1 | final | final | winner#13 / winner#14',
+    ]);
   });
 
   it('@TM-181 ungleich große Gruppen (4 und 3), Vorbelegung „alle Plätze“: ohne Spiel um Platz 7', () => {

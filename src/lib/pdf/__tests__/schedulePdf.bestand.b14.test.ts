@@ -58,7 +58,7 @@ const finals: Match[] = [
 
 const stored: Tournament = { ...base, matches: [...groupMatches, ...finals] };
 
-describe('@TM-181 Bestand: eine gespeicherte Finalrunde alter Bauart bleibt, wie sie ist', () => {
+describe('@TM-228 Bestand: eine gespeicherte Finalrunde alter Bauart bleibt, wie sie ist', () => {
   it('dieselben Kennungen, Herkünfte, Felder und Zeiten', () => {
     const shown = generateFullSchedule(stored).allMatches.filter((m) => m.phase !== 'groupStage');
 

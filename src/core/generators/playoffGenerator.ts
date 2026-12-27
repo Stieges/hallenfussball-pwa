@@ -220,25 +220,3 @@ export function legacyFinalsPreset(finals: LegacyFinals): FinalsConfig['preset']
   if (!finals.thirdPlace) { return 'final-only'; }
   return finals.fifthSixth || finals.seventhEighth ? 'all-places' : 'top-4';
 }
-
-/**
- * Hilfsfunktion: Prüft ob ein Preset Halbfinale enthält
- */
-export function presetHasSemifinals(preset: FinalsPreset): boolean {
-  return ['top-4', 'top-8', 'all-places'].includes(preset);
-}
-
-/**
- * Hilfsfunktion: Prüft ob ein Preset Viertelfinale enthält
- */
-export function presetHasQuarterfinals(preset: FinalsPreset): boolean {
-  return ['top-8', 'all-places'].includes(preset);
-}
-
-/**
- * Hilfsfunktion: Gibt die erwartete Anzahl an Finalspielen zurück
- */
-export function getExpectedMatchCount(preset: FinalsPreset, numberOfGroups: number): number {
-  const matches = generatePlayoffMatches(numberOfGroups, { preset });
-  return matches.length;
-}

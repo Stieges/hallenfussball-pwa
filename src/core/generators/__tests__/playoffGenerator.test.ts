@@ -1,9 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
   generatePlayoffMatches,
-  presetHasSemifinals,
-  presetHasQuarterfinals,
-  getExpectedMatchCount,
 } from '../playoffGenerator';
 import type { PlayoffMatch } from '../playoffGenerator';
 
@@ -323,68 +320,17 @@ describe('generatePlayoffMatches preset=all-places', () => {
   });
 });
 
-// =============================================================================
-// presetHasSemifinals
-// =============================================================================
+describe('@TM-004:teil Spiel um Platz 5 oder 7 gibt es nur nach einem Halbfinale mit 4 Teams aus 2 Gruppen', () => {
+  const ids = (matches: PlayoffMatch[]): string[] => matches.map((m) => m.id);
 
-describe('presetHasSemifinals', () => {
-  it('returns true for top-4, top-8, all-places', () => {
-    expect(presetHasSemifinals('top-4')).toBe(true);
-    expect(presetHasSemifinals('top-8')).toBe(true);
-    expect(presetHasSemifinals('all-places')).toBe(true);
+  it.each([5, 7])('@TM-004:teil Platz %i bei 1 Gruppe: kein Spiel', (place) => {
+    expect(ids(generatePlayoffMatches(1, { preset: 'top-4', placements: [place] }, { A: 8 })))
+      .toEqual(['semi1', 'semi2', 'final']);
   });
 
-  it('returns false for none, final-only, top-16', () => {
-    expect(presetHasSemifinals('none')).toBe(false);
-    expect(presetHasSemifinals('final-only')).toBe(false);
-    expect(presetHasSemifinals('top-16')).toBe(false);
-  });
-});
+  it.each([5, 7])('@TM-004:teil Platz %i nach einem Viertelfinale: kein Spiel', (place) => {
+    const matches = generatePlayoffMatches(2, { preset: 'top-8', placements: [place] }, { A: 8, B: 8 });
 
-// =============================================================================
-// presetHasQuarterfinals
-// =============================================================================
-
-describe('presetHasQuarterfinals', () => {
-  it('returns true for top-8, all-places', () => {
-    expect(presetHasQuarterfinals('top-8')).toBe(true);
-    expect(presetHasQuarterfinals('all-places')).toBe(true);
-  });
-
-  it('returns false for none, final-only, top-4, top-16', () => {
-    expect(presetHasQuarterfinals('none')).toBe(false);
-    expect(presetHasQuarterfinals('final-only')).toBe(false);
-    expect(presetHasQuarterfinals('top-4')).toBe(false);
-    expect(presetHasQuarterfinals('top-16')).toBe(false);
-  });
-});
-
-// =============================================================================
-// getExpectedMatchCount
-// =============================================================================
-
-describe('getExpectedMatchCount', () => {
-  it('returns 0 for none', () => {
-    expect(getExpectedMatchCount('none', 2)).toBe(0);
-  });
-
-  it('returns 1 for final-only', () => {
-    expect(getExpectedMatchCount('final-only', 2)).toBe(1);
-  });
-
-  it('returns 4 for top-4 with 2 groups', () => {
-    expect(getExpectedMatchCount('top-4', 2)).toBe(4);
-  });
-
-  it('returns 8 for top-8 with 4 groups', () => {
-    expect(getExpectedMatchCount('top-8', 4)).toBe(8);
-  });
-
-  it('returns 16 for top-16 with 8 groups', () => {
-    expect(getExpectedMatchCount('top-16', 8)).toBe(16);
-  });
-
-  it('returns 6 for all-places with 2 groups (default sizes)', () => {
-    expect(getExpectedMatchCount('all-places', 2)).toBe(6);
+    expect(ids(matches)).toEqual(['qf1', 'qf2', 'qf3', 'qf4', 'semi1', 'semi2', 'final']);
   });
 });

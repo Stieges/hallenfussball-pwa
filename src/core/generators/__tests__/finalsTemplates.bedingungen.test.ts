@@ -38,6 +38,13 @@ describe('@TM-176:teil Eine Finalrunde, die die Gruppen nicht hergeben, entsteht
     expect(() => build(groups, perGroup, config)).toThrow(message);
   });
 
+  it('eine unbekannte gespeicherte Wahl ergibt einen Fehler, nie still ein Turnier ohne Finalrunde', () => {
+    const config = { preset: 'top-32' } as unknown as FinalsConfig;
+
+    expect(() => build(2, 4, config)).toThrow(FinalsTemplateError);
+    expect(() => build(2, 4, config)).toThrow(/folgt/);
+  });
+
   it('2 × 2 mit Halbfinale bleibt möglich (Bedingung (e) gilt nur für neue Turniere)', () => {
     for (const preset of ['top-4', 'all-places', 'final-only'] as const) {
       expect(build(2, 2, { preset }).length).toBeGreaterThan(0);
