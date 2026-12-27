@@ -5,7 +5,7 @@
 
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
-import { getLocalServiceRoleClient, safeCleanup } from './helpers';
+import { getLocalServiceRoleClient, safeCleanup, ZUSCHAUER_FRIST_MS } from './helpers';
 import {
   E2E_PUBLIC_CUP_ID,
   E2E_PUBLIC_CUP_SHARE_CODE,
@@ -16,10 +16,10 @@ import {
 // diesen einen Testfall: die eigentliche Bedienung läuft in den anderen T4-Specs
 // (`two-devices.cloud.spec.ts`) durch die Oberfläche -- hier geht es NICHT um den Bedienweg,
 // sondern ausschließlich darum, ob die öffentliche Ansicht eine bereits vorhandene
-// Ergebnisänderung ohne Neuladen zeigt (Z1). Ein direktes Service-Role-Update umgeht bewusst
+// Ergebnisänderung ohne Neuladen zeigt (@ZM-021). Ein direktes Service-Role-Update umgeht bewusst
 // `MatchExecutionService.initializeMatch()` (siehe `two-devices.cloud.spec.ts`-Kopfkommentar,
 // Fehler B -- ein frisches Public-Cup-Spiel ließe sich über die Oberfläche derzeit gar nicht
-// erst starten, das würde diesen von Z1 unabhängigen Test verfälschen).
+// erst starten, das würde diesen davon unabhängigen Test verfälschen).
 // Fixrunde 1 (M1): `getLocalServiceRoleClient()` statt eigener `execSync`-Kopie.
 //
 // Fixrunde 2 (N1, Ruling AB): Der Fixrunde-1-"Offset" (je Projekt ein anderes Spiel) behob das
@@ -111,16 +111,8 @@ async function getFirstFinishedMatchWithTeams(tournamentId: string): Promise<Fin
     }
   }
 
-  // N14 (Fixrunde 3): KEIN stiller Rückfall mehr auf den rohen Platzhalter-STRING (vorher
-  // `?? placeholder`) -- das hätte bei einem künftigen Fix an `mapMatchToSupabase()` (der die
-  // ID-Verwechslung oben behebt) oder einer geänderten Übersetzung STILL einen falschen "Namen"
-  // (eine rohe UUID) statt eines echten Team-Namens geliefert, ohne dass diese Funktion selbst
-  // das bemerkt hätte -- der Fehler wäre erst indirekt sichtbar geworden, wenn der Row-Locator
-  // unten nichts findet, und das läge NACH `test.fail()` (s. dort), also fälschlich als
-  // "erwartet rot" durchgegangen (die eigentliche Absicherung dagegen ist ohnehin schon die
-  // Vorbedingungsprüfung dort). `resolve()` liefert jetzt NUR einen Namen, der tatsächlich in
-  // `teams` gefunden wurde -- sonst `undefined`, und der Aufrufer unten wirft dann selbst (siehe
-  // `if (!homeTeamName || !awayTeamName)`).
+  // N14: kein stiller Rückfall auf den rohen Platzhalter-String -- `resolve()` liefert nur einen Namen, der wirklich in
+  // `teams` steht, sonst `undefined`; dann wirft die Prüfung unten.
   const resolve = (id: string | null, placeholder: string | null): string | undefined =>
     (id ? teamNameById.get(id) : undefined) ?? (placeholder ? teamNameById.get(placeholder) : undefined);
 
@@ -238,36 +230,19 @@ test.describe('Public-View', () => {
         name: new RegExp(`${escapeRegExp(matchInfo.homeTeamName)}.*${escapeRegExp(matchInfo.awayTeamName)}`, 'i'),
       });
 
-      // N14 (Fixrunde 3): Zeilenbindung UND Ausgangszustand VOR dem PATCH beweisen -- nicht erst
-      // nach `test.fail()`. Fände der Zeilen-Locator NACH `test.fail()` nichts (z.B. weil eine
-      // geänderte aria-label-Übersetzung, ein Fix an `mapMatchToSupabase()` oder ein anderer,
-      // hier nicht vorgesehener Grund die Bindung bricht), würde das fälschlich als "erwartet
-      // rot" (Z1) durchgehen, statt als kaputte Testinfrastruktur aufzufallen -- genau der Fehler,
-      // den der Implementer beim ersten Entwurf selbst erlebt hat (nur eine einmalige Probe deckte
-      // ihn auf, der Test selbst schützte nicht davor, siehe Report).
+      // N14: Zeilenbindung und Ausgangsstand VOR dem PATCH belegen, damit ein späterer Fehlschlag nur die Änderung meint.
       await expect(matchRow).toBeVisible({ timeout: 15000 });
       await expect(matchRow.getByText('2:0', { exact: true })).toBeVisible({ timeout: 15000 });
 
-      // N5(1): PATCH steht VOR test.fail() -- ein scheiternder PATCH ist ein echter Fehlschlag,
-      // kein fälschlich "erwarteter".
       await setMatchScoreA(matchInfo.matchId, UNIQUE_TARGET_SCORE_A);
 
-      // I4: test.fail() direkt vor dem bekannten Bruchpunkt -- die Vorbedingungen oben (Seite
-      // zeigt den Public-Cup, Zeile gefunden, Ausgangs-Score gesehen, PATCH erfolgreich) sind
-      // jetzt echte Fehlschläge. Bekannte Abweichung (Brief, Katalog-Schnitt Z1, docs/anforderungen/
-      // 2026-09-24_zielbild-einzelturnier.md): Die alte Route /public/:tournamentId ist entfernt
-      // (Paket 1, Befund C-PUBLIC-SEITE-VERWAIST). Dieser Test prüft seit jeher /#/live/E2EPUB
-      // (LiveViewScreen), nicht die entfernte Seite. Kennung @ZM-021 (≤ 10 s ohne Neuladen): Die
-      // Abweichung liegt in LiveViewScreen, Ursache offen -- vor Auflösung prüfen.
-      // B-15: der heutige Weg (Adapter (a)) hat bewusst keinen festen Takt (BP-2, Egress); der Stand kommt erst mit dem 10-s-Takt
-      // des Adapters (b) nach B-14. Bis dahin bleibt dieser Test deterministisch rot (nie „zufällig bestanden“); mit (b) test.fail
-      // entfernen und die Frist auf >= 12 s setzen.
-      test.fail();
-
-      await expect(matchRow.getByText(`${UNIQUE_TARGET_SCORE_A}:0`, { exact: true })).toBeVisible({ timeout: 3000 });
+      // @ZM-021: die offene Seite holt den Stand selbst (Abfrage alle 10 s), Frist höchstens 12 s ab der Änderung.
+      await expect(matchRow.getByText(`${UNIQUE_TARGET_SCORE_A}:0`, { exact: true })).toBeVisible({
+        timeout: ZUSCHAUER_FRIST_MS,
+      });
     } finally {
       // I6: Service-Role-Änderung IMMER zurückbauen, unabhängig vom Testausgang. N16 (Fixrunde 3):
-      // `safeCleanup()` -- ein scheiternder Rückbau darf die eigentliche Z1-Fehlermeldung dieses
+      // `safeCleanup()` -- ein scheiternder Rückbau darf die eigentliche Fehlermeldung dieses
       // Tests nicht verdecken (siehe `helpers.ts#safeCleanup`).
       if (matchInfo) {
         const info = matchInfo;

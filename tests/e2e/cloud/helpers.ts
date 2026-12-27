@@ -179,16 +179,16 @@ export async function waitForSync(page: Page, options: WaitForSyncOptions = {}):
 // =============================================================================
 
 /**
- * A-07g Fixrunde 1 (F4): Seit A-07b (@FU-006) schreibt jede Turnier-Warteschlange unter dem
- * Schlüssel ihres Kontos (`MutationQueue.ts#accountScopedKey`). Einzige Quelle für diese Namen in
- * den E2E-Tests; die Konto-ID eines Testnutzers liefert `fetchUserIdByEmail` (engineHelpers.ts).
- */
-/**
  * Frist, nach der eine offene Zuschauer-Seite eine Änderung ohne Neuladen zeigt (@ZM-021, @ZP-090, @ZP-092): höchstens 12 s,
  * Abfrage alle 10 s (`PUBLIC_POLL_INTERVAL_MS`) plus Antwortzeit. Nicht für Monitor, Helfer-Handy oder das erste Laden.
  */
 export const ZUSCHAUER_FRIST_MS = 12_000;
 
+/**
+ * A-07g Fixrunde 1 (F4): Seit A-07b (@FU-006) schreibt jede Turnier-Warteschlange unter dem
+ * Schlüssel ihres Kontos (`MutationQueue.ts#accountScopedKey`). Einzige Quelle für diese Namen in
+ * den E2E-Tests; die Konto-ID eines Testnutzers liefert `fetchUserIdByEmail` (engineHelpers.ts).
+ */
 export const LEGACY_QUEUE_KEYS = ['mutation_queue_v1', 'mutation_queue_failed_v1'] as const;
 
 export function queueKeys(userId: string): { queue: string; failed: string } {
