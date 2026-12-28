@@ -50,9 +50,12 @@ const minutenIn = (text: string): number => {
 };
 
 const angezeigt = (data: Partial<Tournament>): string => {
+  vi.useFakeTimers();
   const { container, unmount } = render(<DurationEstimate formData={data} />);
+  act(() => { vi.advanceTimersByTime(250); });
   const text = container.textContent ?? '';
   unmount();
+  vi.useRealTimers();
   return text;
 };
 
@@ -102,9 +105,10 @@ describe('@W4-051 Dauerschätzung bei Gruppen aus dem echten Plan', () => {
     for (const phase of vorschau(data).phases) {
       const minuten = Math.round((phase.endTime.getTime() - phase.startTime.getTime()) / 60_000);
       const schluessel = phase.name === 'groupStage' ? 'groupPhaseBreakdown' : 'finalsBreakdown';
-      expect(text).toContain(`durationEstimate.${schluessel}:${JSON.stringify({
-        matches: phase.matches.length, hours: Math.floor(minuten / 60), minutes: minuten % 60,
-      })}`);
+      const dauer = minuten < 60
+        ? `durationEstimate.minutesOnly:${JSON.stringify({ minutes: minuten })}`
+        : `durationEstimate.hoursAndMinutes:${JSON.stringify({ hours: Math.floor(minuten / 60), minutes: minuten % 60 })}`;
+      expect(text).toContain(`durationEstimate.${schluessel}:${JSON.stringify({ matches: phase.matches.length, duration: dauer })}`);
     }
   });
 
@@ -114,6 +118,7 @@ describe('@W4-051 Dauerschätzung bei Gruppen aus dem echten Plan', () => {
       const vorher = eingabe(grundfall);
       const nachher = eingabe({ ...grundfall, fields: 1 });
       const { container, rerender } = render(<DurationEstimate formData={vorher} />);
+      act(() => { vi.advanceTimersByTime(250); });
       rerender(<DurationEstimate formData={nachher} />);
       expect(minutenIn(container.textContent ?? '')).toBe(vorschau(vorher).totalDuration);
       act(() => { vi.advanceTimersByTime(250); });

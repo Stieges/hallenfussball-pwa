@@ -600,13 +600,14 @@
   },
   "durationEstimate": {
     "estimatedDuration": "Geschätzte Turnierdauer: ",
-    "hoursAndMinutes": "{{hours}} h $t(sport:zeit.minuteCount, {\"count\": {{minutes}} })",
+    "hoursAndMinutes": "{{hours}} Std. $t(sport:zeit.minuteCount, {\"count\": {{minutes}} })",
     "minutesOnly": "$t(sport:zeit.minuteCount, {\"count\": {{minutes}} })",
     "matchInfo": "({{matches}} Spiele, {{fields}} {{fieldLabel}})",
     "fieldSingular": "Feld",
     "fieldPlural": "Felder",
-    "groupPhaseBreakdown": "Gruppenphase: {{matches}} Spiele (~{{hours}} h $t(sport:zeit.minuteCount, {\"count\": {{minutes}} }))",
-    "finalsBreakdown": "Finalrunde: {{matches}} Spiele (~{{hours}} h $t(sport:zeit.minuteCount, {\"count\": {{minutes}} }))",
+    "groupPhaseBreakdown": "Gruppenphase: {{matches}} Spiele ({{duration}})",
+    "finalsBreakdown": "Finalrunde: {{matches}} Spiele ({{duration}})",
+    "phaseBreak": "Pause: {{duration}}",
     "criticalWarning": "Diese Turnierdauer ist unrealistisch für einen Tag. Empfehlung: {{fields}} Felder oder Spieldauer auf $t(sport:zeit.minuteCount, {\"count\": {{duration}} }) reduzieren.",
     "durationWarning": "Tipp: Mit {{fields}} Feldern ca. {{hours}}h oder mit $t(sport:zeit.minuteCount, {\"count\": {{duration}} }) Spieldauer verkürzt sich die Dauer."
   },

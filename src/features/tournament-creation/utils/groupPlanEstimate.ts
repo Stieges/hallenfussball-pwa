@@ -36,11 +36,27 @@ function phaseOf(schedule: GeneratedSchedule, name: string): PhaseEstimate {
   return { matches: phase.matches.length, minutes: Math.round((phase.endTime.getTime() - phase.startTime.getTime()) / 60_000) };
 }
 
+/** Schätzung und Dauerwarnung fragen denselben Eingabestand an; der Planer soll dafür nur einmal laufen. */
+const cache = new WeakMap<Partial<Tournament>, GroupPlanEstimate | null>();
+
+/** Ob sich für diese Eingaben überhaupt ein Plan mit Gruppen rechnen lässt. */
+export function needsGroupPlan(formData: Partial<Tournament>): boolean {
+  return formData.groupSystem === 'groupsAndFinals' && (formData.numberOfTeams ?? 0) > 1
+    && (formData.numberOfGroups ?? 0) >= 1 && (formData.numberOfFields ?? 0) >= 1;
+}
+
 export function estimateGroupPlan(formData: Partial<Tournament>): GroupPlanEstimate | null {
+  const cached = cache.get(formData);
+  if (cached !== undefined) { return cached; }
+  const estimate = planGroups(formData);
+  cache.set(formData, estimate);
+  return estimate;
+}
+
+function planGroups(formData: Partial<Tournament>): GroupPlanEstimate | null {
   const teamCount = formData.numberOfTeams ?? 0;
   const groupCount = formData.numberOfGroups ?? 0;
-  const fields = formData.numberOfFields ?? 0;
-  if (formData.groupSystem !== 'groupsAndFinals' || !(teamCount > 1) || !(groupCount >= 1) || !(fields >= 1)) { return null; }
+  if (!needsGroupPlan(formData)) { return null; }
 
   try {
     const schedule = generateFullSchedule({

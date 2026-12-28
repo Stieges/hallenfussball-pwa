@@ -36,11 +36,11 @@ test('@W4-051 Schätzung bei Gruppen = Ende in der Vorschau', async ({ page }) =
 
   const schaetzung = page.getByTestId('duration-estimate');
   const gesamtdauer = async (): Promise<number> => {
-    const gesamt = /Geschätzte Turnierdauer:\s*(?:(\d+) h )?(\d+) Minuten?/.exec(await schaetzung.innerText());
+    const gesamt = /Geschätzte Turnierdauer:\s*(?:(\d+) Std\. )?(\d+) Minuten?/.exec(await schaetzung.innerText());
     return gesamt ? Number(gesamt[1] ?? 0) * 60 + Number(gesamt[2]) : 0;
   };
   // Formel ohne eingeplante Pausen: unter 58 Minuten Gruppenphase
-  await expect(schaetzung).toContainText('Gruppenphase: 6 Spiele (~0 h 58 Minuten)');
+  await expect(schaetzung).toContainText('Gruppenphase: 6 Spiele (58 Minuten)');
   const minuten = await gesamtdauer();
 
   await weiter(page, 4);

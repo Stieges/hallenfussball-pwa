@@ -39,7 +39,7 @@ describe('@W4-051 gespeicherter Spielplan: Ende mit Halbzeiten und Final-Spielze
     expect(zeiten(await service.publish(data))).toEqual(erzeugt);
   });
 
-  it('ohne gespeicherte Anstöße bleiben die Zeitfenster, das Ende zählt die Halbzeiten mit', async () => {
+  it('ohne gespeicherte Anstöße: Dauer je Spiel mit Halbzeiten', async () => {
     const gespeichert = await service.publish(data);
     const ohneAnstoss = { ...gespeichert, matches: gespeichert.matches.map((m) => ({ ...m, scheduledTime: undefined })) };
     for (const spiel of generateFullSchedule(ohneAnstoss).allMatches) {
