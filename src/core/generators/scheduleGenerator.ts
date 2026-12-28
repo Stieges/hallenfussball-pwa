@@ -91,6 +91,14 @@ export function generateFullSchedule(
     const breakDuration = tournament.groupPhaseBreakDuration ?? 0;
     const slotDuration = gameDuration + breakDuration;
 
+    // C-ENDE-GESPEICHERT-OHNE-HALBZEITEN (@W4-051): Dauer je Spiel wie beim Erzeugen (Halbzeitpause, in der
+    // Finalrunde die eigene Spielzeit). Die Anstöße bleiben, wie sie gespeichert bzw. aus dem Zeitfenster gerechnet sind.
+    const playingMinutes = (m: Match): number => calculateTotalMatchDuration(
+      storedPhase(m) === 'groupStage' ? gameDuration : tournament.finalRoundGameDuration ?? gameDuration,
+      tournament.gamePeriods ?? 1,
+      tournament.halftimeBreak ?? 0
+    );
+
     // Build a map from match ID to calculated time
     const matchTimeMap = new Map<string, { startTime: Date; endTime: Date }>();
     let currentSlot = -1;
@@ -105,7 +113,7 @@ export function generateFullSchedule(
         currentSlotStartTime = new Date(startTime.getTime() + matchSlot * slotDuration * 60000);
       }
 
-      const matchEnd = new Date(currentSlotStartTime.getTime() + gameDuration * 60000);
+      const matchEnd = new Date(currentSlotStartTime.getTime() + playingMinutes(m) * 60000);
       matchTimeMap.set(m.id, { startTime: currentSlotStartTime, endTime: matchEnd });
     }
 
@@ -125,12 +133,11 @@ export function generateFullSchedule(
       const matchStart = m.scheduledTime
         ? new Date(m.scheduledTime)
         : (calculatedTime?.startTime ?? startTime);
+      const duration = playingMinutes(m);
       const matchEnd = m.scheduledTime
-        ? new Date(new Date(m.scheduledTime).getTime() + gameDuration * 60000)
-        : (calculatedTime?.endTime ?? new Date(startTime.getTime() + gameDuration * 60000));
-
-      // BUG-FIX: Derive phase from isFinal for backward compatibility with old data
-      const phase = m.phase ?? extMatch.phase ?? (m.isFinal ? 'final' : 'groupStage');
+        ? new Date(new Date(m.scheduledTime).getTime() + duration * 60000)
+        : (calculatedTime?.endTime ?? new Date(startTime.getTime() + duration * 60000));
+      const phase = storedPhase(m);
 
       return {
         ...m,
@@ -142,7 +149,7 @@ export function generateFullSchedule(
         time: formatTime(matchStart),
         originalTeamA: transitionalTeamRef(m.slotA),
         originalTeamB: transitionalTeamRef(m.slotB),
-        duration: gameDuration,
+        duration,
 
         homeTeam: slotLabel(m.slotA, labelContext),
         awayTeam: slotLabel(m.slotB, labelContext),
@@ -284,6 +291,11 @@ export function generateFullSchedule(
     restPauses: finalsRestPauses(tournament, allMatches),
     phasePause: derivePhasePause(tournament, allMatches),
   }
+}
+
+/** Phase eines gespeicherten Spiels; alte Daten ohne `phase` werden über `isFinal` eingeordnet. */
+function storedPhase(m: Match): string {
+  return m.phase ?? (m.isFinal ? 'final' : 'groupStage')
 }
 
 /** @W4-010: die Pausen der Finalrunde; das Zeitfenster ist die Gesamtdauer eines Finalspiels plus Wechsel. */
