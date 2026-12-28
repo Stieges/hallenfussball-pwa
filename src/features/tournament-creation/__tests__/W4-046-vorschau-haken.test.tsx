@@ -97,10 +97,10 @@ const oeffneFinalrunde = (): void => {
   click(screen.getAllByRole('button', { name: /Finalrunde/ }).filter((b) => b.hasAttribute('aria-expanded')).slice(-1)[0]);
 };
 
-interface Setup { teams: 8; groups: 2; preset: 'top-4' | 'all-places'; schiedsrichter?: boolean }
+interface Setup { teams: 8; groups: 2; preset: 'top-4' | 'all-places' }
 
 /** Ein neues Turnier mit Gruppen und Finalrunde auf zwei Feldern, bis zur Vorschau. */
-async function oeffneVorschau({ teams, groups, preset, schiedsrichter }: Setup): Promise<void> {
+async function oeffneVorschau({ teams, groups, preset }: Setup): Promise<void> {
   const { TournamentCreationScreen } = await import('../../../screens/TournamentCreationScreen');
   const { ToastProvider } = await import('../../../components/ui/Toast');
   await (await import('i18next')).default.changeLanguage('de');
@@ -135,10 +135,6 @@ async function oeffneVorschau({ teams, groups, preset, schiedsrichter }: Setup):
   oeffneFinalrunde();
   if (!screen.queryByTestId(`finals-preset-${preset}`)) { click(byTestId('finals-advanced-options-toggle')); }
   click(byTestId(`finals-preset-${preset}`));
-  if (schiedsrichter) {
-    click(screen.getAllByRole('button', { name: /Schiedsrichter/ }).find((b) => b.hasAttribute('aria-expanded'))!);
-    fireEvent.change(screen.getByLabelText('Schiedsrichter-Modus'), { target: { value: 'organizer' } });
-  }
   weiter();
   weiter();
   click(byTestId('wizard-generate-teams'));
@@ -228,6 +224,8 @@ describe('@W4-046 Gegenbeispiele', () => {
     expect(gespeicherteZeiten(saved)).toEqual(gezeigt);
   }, 30000);
 
+  // Geprüft wird nur der gespeicherte Eintrag. Ob er auf das Spiel wirkt, ist ein eigener Befund (Spiel-IDs sind je
+  // Erzeugung neu) und nicht Teil dieser Behebung.
   it('die Schiedsrichter-Zuordnung aus der Vorschau bleibt erhalten, auch zusammen mit dem Haken', async () => {
     await oeffneVorschau(HALBFINALE);
     const matchId = shown().allMatches[0].id;
@@ -270,22 +268,6 @@ describe('@W4-046 Gegenbeispiel: gesperrte Änderung (@FU-090)', () => {
     expect(onTournamentChange).not.toHaveBeenCalled();
     expect(haken(SEMIFINALS).checked).toBe(true);
   });
-});
-
-describe('@W4-046 Befund: von Hand gesetzter Schiedsrichter', () => {
-  // Befund, nicht Teil dieser Behebung: die Zuordnung hängt an der Spiel-ID, und jede Neuerzeugung vergibt neue IDs.
-  // Die Einstellung wird gespeichert (Test oben), wirkt aber auf kein Spiel.
-  it.fails('der gewählte Schiedsrichter steht am selben Spiel im fertigen Turnier', async () => {
-    await oeffneVorschau({ ...HALBFINALE, schiedsrichter: true });
-    const spiel = shown().allMatches.find((m) => m.referee === 1);
-    expect(spiel).toBeDefined();
-    act(() => { spies.refereeChange?.(spiel?.id ?? '', 2); });
-
-    const saved = await fertigstellen();
-    const amSelbenPlatz = saved.matches.find((m) => m.field === spiel?.field
-      && new Date(m.scheduledTime ?? 0).getTime() === spiel.startTime.getTime());
-    expect(amSelbenPlatz?.referee).toBe(2);
-  }, 30000);
 });
 
 describe('@W4-046 Zurück in den Assistenten', () => {
