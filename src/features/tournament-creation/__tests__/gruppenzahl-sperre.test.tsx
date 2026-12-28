@@ -56,6 +56,7 @@ import { TournamentCreationScreen } from '../../../screens/TournamentCreationScr
 import { ToastProvider } from '../../../components/ui/Toast';
 import { generateFullSchedule } from '../../../core/generators';
 import { testUuid } from '../../../test/testIds';
+import { GroupAssignmentNotice } from '../components/GroupAssignmentNotice';
 
 const teams = (groups: string): Team[] =>
   groups.split('').map((group, i) => ({ id: testUuid(i + 1), name: `Team ${String(i + 1)}`, group }));
@@ -140,7 +141,54 @@ describe('@GB-016 – Entwurf: nach dem Wechsel entsteht ohne neue Einteilung ke
   });
 });
 
+describe('@GB-024 – Kasten im Schritt „Teams“ und Vorrang vor der Finalrunden-Meldung', () => {
+  it('T10 zu wenige Teams: Grund ohne Taste zum Verteilen', () => {
+    render(<GroupAssignmentNotice formData={entwurf({ numberOfGroups: 3, teams: teams('AABBC') })} onDistribute={() => undefined} />);
+    expect(screen.getByTestId('wizard-group-assignment')).toHaveTextContent('Zu wenige Teams: Jede Gruppe braucht mindestens 2.');
+    expect(screen.queryByTestId('wizard-auto-assign-groups')).not.toBeInTheDocument();
+  });
+
+  const finalrunde: Partial<Tournament> = {
+    numberOfGroups: 3, finalsConfig: { preset: 'top-4' }, finals: { final: true, thirdPlace: true, fifthSixth: false, seventhEighth: false },
+  };
+
+  it.each([
+    ['Entwurf', entwurf({ ...finalrunde, lastVisitedStep: 6 }), 'wizard-schedule-error'],
+    ['veröffentlicht', { ...published(), ...finalrunde, lastVisitedStep: 6 }, 'replan-reason'],
+  ])('T17 mit Finalrunde (%s): genau eine Meldung, die zur Einteilung', async (_name, turnier, ort) => {
+    assistent(turnier);
+    await warte(0);
+    await klick(screen.getByTestId('wizard-show-preview'));
+    expect(screen.getByTestId(ort)).toHaveTextContent('Gruppe C hat keine Teams');
+    expect(screen.getByTestId(ort)).not.toHaveTextContent('Gruppenzahl (');
+  });
+});
+
 describe('@GB-026 – veröffentlichtes Turnier: nichts Halbfertiges', () => {
+  it('„Abbrechen“ geht auf den zuletzt gespeicherten Stand zurück: die gespeicherte Ortsangabe bleibt', async () => {
+    assistent(published({ lastVisitedStep: 1 }));
+    fireEvent.change(screen.getByDisplayValue('Halle Nord'), { target: { value: 'Halle Süd' } });
+    await warte(15_000);
+    await schritt('Modus');
+    await gruppenzahl('+');
+    await klick(screen.getByRole('button', { name: /Als Entwurf speichern/ }));
+    await klick(screen.getByTestId('replan-cancel'));
+    await warte(15_000);
+    await schritt('Stammdaten');
+    expect(screen.getByDisplayValue('Halle Süd')).toBeInTheDocument();
+    expect(saved().at(-1)).toMatchObject({ numberOfGroups: 2, location: { name: 'Halle Süd' } });
+  });
+
+  it('ohne gespeicherte Gruppenliste: ein Besuch von „Gruppen & Felder“ ist keine Strukturänderung', async () => {
+    assistent(published({ groups: undefined }));
+    await schritt('Gruppen');
+    await warte(0);
+    await schritt('Stammdaten');
+    fireEvent.change(screen.getByDisplayValue('Halle Nord'), { target: { value: 'Halle Süd' } });
+    await warte(15_000);
+    expect(saved().at(-1)?.location.name).toBe('Halle Süd');
+  });
+
   it('T12 2→3: weder Autosave noch „Weiter“ schreiben; „Speichern“ öffnet „Neuplanung prüfen“; Abbrechen; Ort wird gespeichert', async () => {
     assistent(published());
     await gruppenzahl('+');
