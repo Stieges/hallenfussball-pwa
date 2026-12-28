@@ -717,6 +717,8 @@ run_probes() {
   out="$(reopen "$U_TOM" "$D_TOM" g23 "$end")"
   check G "G23 [Server] @SL-258 Zeile 2 Folgespiel pausiert: review AFTER_END, Spiel bleibt beendet 2:1" "review:AFTER_END|finished|2:1|AFTER_END:REOPEN:FOLLOW_MATCH_STARTED" \
     "$(results "$out")|$(state_of "$out")|$(reviews_of "$(M g23)")"
+  check G "G23 [Server] @ZM-180 Z. 3 Folgespiel pausiert: Spielzeile, Monitor und Zuschauer-Seite zeigen weiter „beendet“ 2:1" "2:1|finished|finished|2:1|finished|2:1" \
+    "$(row "$(M g23)")|$(q "SELECT harness.monitor('$(M g23)');")|$(q "SELECT harness.viewer('$(M g23)');")"
   # --- Regel D (Entscheidung des Product Owners 06.12.2026, @SL-258, @SL-263): nur ein SPAETER angepfiffenes Spiel sperrt --------------
   # Ebene [Server]. Die Spiele enden hier durch Ablauf (Abpfiff von Hand: PR-5, vor dessen Migration lehnt der Server NOT_ENDED_BY_CLOCK ab).
   # Z5 @SL-258 Zeile 5: Spiel 12 ist nach Spiel 11 angepfiffen und schon beendet, ein Helfer-Geraet (fuer den Server dieselbe Akteursklasse wie Toms Geraet).

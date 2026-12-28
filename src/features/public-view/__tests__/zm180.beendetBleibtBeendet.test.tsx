@@ -120,3 +120,29 @@ describe('@ZM-180 verspätete Antwort eines älteren Abrufs', () => {
     expect(hook.result.current.standings).toEqual(calculateStandingsPerGroup(beendet21()));
   });
 });
+
+describe('@ZM-180 Z. 2 Ausnahme „Spiel fortsetzen“ auf der Zuschauer-Seite', () => {
+  it('@ZM-180 Z. 2 [Zuschauer] beendet 2:1, dann die neuere Änderungsantwort „läuft“ 2:1 -> Spiel 7 läuft wieder, auch nach Neuladen ohne Netz', async () => {
+    const storage = memoryStorage();
+    const beendet = beendet21();
+    // dasselbe Spiel (gleiche Kennung) wieder „läuft“, wie es die Änderungsantwort liefert
+    const weiter = spiel7(beendet, { matchStatus: 'running', scoreA: 2, scoreB: 1 });
+    const results: PublicFetchResult[] = [
+      { kind: 'full', version: '200', tournament: beendet },
+      { kind: 'delta', version: '201', baseVersion: '200', delta: { matches: [match7(weiter)!], removedMatchIds: [] } },
+    ];
+    const source: PublicTournamentSource = {
+      kind: 'rpc', pollIntervalMs: 10_000, nowMs: () => Date.now(),
+      fetch: vi.fn(() => Promise.resolve(results.shift() ?? { kind: 'unchanged' as const, version: '201' })),
+    };
+    const hook = renderHook(() => usePublicTournament(SHARE_CODE, source, { storage }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    expect(match7(hook.result.current.tournament)).toMatchObject({ matchStatus: 'finished', scoreA: 2, scoreB: 1 });
+    await act(async () => { await hook.result.current.refresh(); });
+    expect(match7(hook.result.current.tournament)).toMatchObject({ matchStatus: 'running', scoreA: 2, scoreB: 1 });
+    hook.unmount();
+
+    const state = await reloadOffline(storage);
+    expect(match7(state.tournament)).toMatchObject({ matchStatus: 'running', scoreA: 2, scoreB: 1 });
+  });
+});
