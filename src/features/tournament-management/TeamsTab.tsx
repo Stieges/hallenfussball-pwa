@@ -73,7 +73,7 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
   // State für Lösch-Dialog
   const [deleteConfirmTeam, setDeleteConfirmTeam] = useState<TeamDeleteRequest | null>(null);
 
-  const { guardRemoval, blockedDialog } = useTeamRemovalGuard(tournament.matches);
+  const { guardRemoval, showBlocked, blockedDialog } = useTeamRemovalGuard(tournament.matches);
 
   const closeDeleteDialog = useCallback(() => setDeleteConfirmTeam(null), []);
 
@@ -101,7 +101,8 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
     try {
       const result = deleteTeamSafely(tournament, deleteConfirmTeam.team.id);
 
-      if (!result.success) { // @ET-073: Stand hat sich seit der Rückfrage geändert
+      if (result.blocked) { // @ET-073: Stand hat sich seit der Rückfrage geändert – Grund zeigen
+        showBlocked(deleteConfirmTeam.team.name, result.blocked);
         setDeleteConfirmTeam(null);
         return;
       }

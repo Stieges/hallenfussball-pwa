@@ -47,8 +47,7 @@ export const TeamRemovalBlockedDialog: React.FC<TeamRemovalBlockedDialogProps> =
         <h3 id={titleId} style={titleStyle}>{t('teams.removalBlocked.title')}</h3>
         <div id={textId}>
           <p style={textStyle}>{t('teams.removalBlocked.reason', { name })}</p>
-          {/* Während das Spiel läuft, gibt es noch keinen Ausweg zu nennen. */}
-          {stage !== 'running' && <p style={textStyle}>{t(`teams.removalBlocked.${stage}`, { name })}</p>}
+          <p style={textStyle}>{t(`teams.removalBlocked.${stage}`, { name })}</p>
         </div>
         <div style={actionsStyle}>
           <Button ref={closeRef} variant="primary" onClick={onClose} style={buttonStyle} data-testid="team-removal-blocked-close">

@@ -1,6 +1,6 @@
 /**
  * @ET-073 Ein Team in der Finalrunde lässt sich nicht entfernen (offline, Gast): Reiter „Teams“ der Verwaltung.
- * @ET-076 im selben Turnier: offene Gruppenspiele eines Teams ohne Finalrundenspiel.
+ * @ET-077 dasselbe bei laufendem Finale. @ET-076 im selben Turnier: offene Gruppenspiele eines Teams ohne Finalrundenspiel.
  */
 import { test, expect } from '../helpers/test-fixtures';
 
@@ -10,7 +10,7 @@ const SUED = '00000000-0000-4000-8000-0000000000e3';
 const WEST = '00000000-0000-4000-8000-0000000000e4';
 const TOURNAMENT = 'et073-team-entfernen';
 
-function turnier(): Record<string, unknown> {
+function turnier(finale: Record<string, unknown> = { matchStatus: 'scheduled' }): Record<string, unknown> {
   const date = new Date().toISOString().split('T')[0];
   const spiel = (nr: number, a: string, b: string, extra: Record<string, unknown>) => ({
     id: `00000000-0000-4000-8000-0000000103a${String(nr)}`, round: nr, field: 1, teamA: a, teamB: b,
@@ -31,7 +31,7 @@ function turnier(): Record<string, unknown> {
       spiel(1, SUED, NORD, { matchStatus: 'finished', scoreA: 0, scoreB: 2 }),
       spiel(2, SUED, WEST, { matchStatus: 'scheduled' }),
       spiel(3, SUED, MITTE, { matchStatus: 'scheduled' }),
-      spiel(4, NORD, MITTE, { matchStatus: 'scheduled', isFinal: true, finalType: 'final', label: 'Finale' }),
+      spiel(4, NORD, MITTE, { ...finale, isFinal: true, finalType: 'final', label: 'Finale' }),
     ],
     createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
   };
@@ -49,7 +49,7 @@ test.describe('@ET-073 @ET-076 Team entfernen in der Verwaltung (offline)', () =
 
     const dialog = page.getByTestId('team-removal-blocked-dialog');
     await expect(dialog).toContainText('FC Nord steht in der Finalrunde und kann nicht entfernt werden.');
-    await expect(dialog).toContainText('werte das Spiel als „nicht angetreten“');
+    await expect(dialog).toContainText('werte das Spiel im Spielplan als „nicht angetreten“');
     const schliessen = page.getByTestId('team-removal-blocked-close');
     await expect(schliessen).toBeFocused();
     expect((await schliessen.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
@@ -62,6 +62,20 @@ test.describe('@ET-073 @ET-076 Team entfernen in der Verwaltung (offline)', () =
     await page.getByTestId(`team-expand-toggle-${SUED}`).click();
     await page.getByTestId(`team-delete-button-${SUED}`).click();
 
-    await expect(page.getByTestId('team-delete-dialog')).toContainText('kommen auch beim Wiederherstellen nicht zurück');
+    await expect(page.getByTestId('team-delete-dialog')).toContainText(
+      '1 gespieltes Spiel bleibt erhalten. 2 offene Spiele werden gelöscht. Sie kommen nicht zurück, auch wenn du SV Süd wiederherstellst.',
+    );
+  });
+
+  test('@ET-077 läuft das Finale, nennt der Dialog den Weg über das Beenden', async ({ seedIndexedDB, page }) => {
+    const running = { matchStatus: 'running', scoreA: 1, scoreB: 0, timerStartTime: new Date().toISOString(), timerElapsedSeconds: 0 };
+    await seedIndexedDB({ tournaments: [turnier(running)] });
+    await page.goto(`/#/tournament/${TOURNAMENT}/teams`);
+    await page.getByTestId(`team-expand-toggle-${NORD}`).click();
+    await page.getByTestId(`team-delete-button-${NORD}`).click();
+
+    await expect(page.getByTestId('team-removal-blocked-dialog')).toContainText(
+      'Das Spiel läuft gerade. Spielt FC Nord nicht weiter, beende es mit „Spiel beenden und Ergebnis eintragen“.',
+    );
   });
 });

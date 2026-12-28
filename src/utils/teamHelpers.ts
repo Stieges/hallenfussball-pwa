@@ -208,31 +208,28 @@ export function deleteTeamSafely(
 export type TranslateFn = (key: string, values?: Record<string, string | number>) => string;
 
 /**
- * Warnung im Lösch-Dialog (Texte in tournament.json, teams.deleteDialog, Plural `_one`/`_other`).
- * Die Aufteilung folgt deleteTeamSafely: geschützte Spiele bleiben, die übrigen fallen weg.
+ * Text der Rückfrage vor dem Entfernen (@ET-076; tournament.json, teams.deleteDialog, Plural `_one`/`_other`): ein Absatz,
+ * nur die zutreffenden Sätze. Die Aufteilung folgt deleteTeamSafely: hat das Team Spiele mit Ereignissen, bleiben diese
+ * und das Team lässt sich wiederherstellen; sonst wird es ganz gelöscht.
  */
-export function getTeamDeletionWarning(analysis: TeamMatchAnalysis, t: TranslateFn): string | null {
+export function getTeamDeletionWarning(analysis: TeamMatchAnalysis, t: TranslateFn): string {
   const name = analysis.teamName;
-  const protectedCount = analysis.matchesProtected;
-  const unprotectedCount = analysis.matchesUnprotected;
+  const kept = analysis.matchesProtected;
+  const open = analysis.matchesUnprotected;
+  const sentences: string[] = [];
 
-  if (protectedCount === 0 && unprotectedCount === 0) {
-    return null; // No matches, no warning needed
+  if (kept > 0) {
+    sentences.push(t('teams.deleteDialog.kept', { count: kept }));
   }
-
-  if (protectedCount === 0) {
-    return t('teams.deleteDialog.warningUnprotected', { name, count: unprotectedCount });
+  if (open > 0) {
+    sentences.push(t('teams.deleteDialog.removed', { count: open }));
   }
-
-  if (unprotectedCount === 0) {
-    return t('teams.deleteDialog.warningProtected', { name, count: protectedCount });
+  if (kept === 0) {
+    sentences.push(t('teams.deleteDialog.gone', { name }));
+  } else if (open > 0) {
+    sentences.push(t('teams.deleteDialog.notBack', { name, count: open }));
   }
-
-  return t('teams.deleteDialog.warningMixed', {
-    name,
-    kept: t('teams.deleteDialog.partKept', { count: protectedCount }),
-    removed: t('teams.deleteDialog.partRemoved', { count: unprotectedCount }),
-  });
+  return sentences.join(' ');
 }
 
 /**

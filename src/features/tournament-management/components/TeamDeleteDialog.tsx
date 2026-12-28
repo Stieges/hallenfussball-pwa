@@ -33,8 +33,8 @@ export const TeamDeleteDialog: React.FC<TeamDeleteDialogProps> = ({ request, onC
 
   if (!request) { return null; }
 
-  // @W5-009: Warnung im Lösch-Dialog (i18n-Schlüssel), gleiche Aufteilung wie deleteTeamSafely.
-  const deletionWarning = getTeamDeletionWarning(request.analysis, toLooseTranslate(t));
+  // @W5-009/@ET-076: ein Text, gleiche Aufteilung wie deleteTeamSafely.
+  const deletionText = getTeamDeletionWarning(request.analysis, toLooseTranslate(t));
 
   return (
     <DialogSurface
@@ -49,34 +49,12 @@ export const TeamDeleteDialog: React.FC<TeamDeleteDialogProps> = ({ request, onC
     >
       <div style={dialogStyle}>
         <h3 id="team-delete-dialog-title" style={{ margin: '0 0 16px 0', color: cssVars.colors.textPrimary }}>
-          {t('teams.deleteDialog.title')}
+          {t('teams.deleteDialog.title', { name: request.team.name })}
         </h3>
 
-        <div style={{ marginBottom: '16px' }}>
-          <p style={{ color: cssVars.colors.textSecondary, margin: '0 0 12px 0' }}>
-            {deletionWarning ?? t('teams.deleteDialog.confirmMessage', { name: request.team.name })}
-          </p>
-
-          {/* @ET-076: nur wenn das Team wiederherstellbar bleibt und offene Spiele wegfallen */}
-          {request.analysis.matchesProtected > 0 && request.analysis.matchesUnprotected > 0 && (
-            <p style={{ color: cssVars.colors.textPrimary, margin: `0 0 ${cssVars.spacing.md} 0` }}>
-              {t('teams.deleteDialog.openMatchesGone', { count: request.analysis.matchesUnprotected })}
-            </p>
-          )}
-
-          {request.analysis.matchesProtected > 0 && (
-            <div style={{
-              padding: cssVars.spacing.md,
-              background: cssVars.colors.warningBannerBgStrong,
-              borderRadius: cssVars.borderRadius.sm,
-              marginTop: '12px',
-            }}>
-              <p style={{ margin: 0, color: cssVars.colors.warning, fontSize: cssVars.fontSizes.sm }}>
-                ⚠️ {t('teams.deleteDialog.markedAsRemoved')}
-              </p>
-            </div>
-          )}
-        </div>
+        <p style={{ color: cssVars.colors.textSecondary, margin: `0 0 ${cssVars.spacing.lg} 0` }}>
+          {deletionText}
+        </p>
 
         <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
           <Button ref={cancelRef} variant="secondary" onClick={onCancel}>
@@ -87,9 +65,7 @@ export const TeamDeleteDialog: React.FC<TeamDeleteDialogProps> = ({ request, onC
             onClick={onConfirm}
             style={{ background: cssVars.colors.error }}
           >
-            {request.analysis.matchesWithResults > 0
-              ? t('teams.deleteDialog.markAsRemoved')
-              : t('teams.delete')}
+            {t('teams.deleteDialog.confirm')}
           </Button>
         </div>
       </div>
