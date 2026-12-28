@@ -681,9 +681,10 @@ export const TournamentCreationScreen: React.FC<TournamentCreationScreenProps> =
                 onPublish={() => void handlePublish()}
                 isPublishing={isPublishing}
                 onTournamentChange={(updatedTournament) => {
-                  // Update formData with the modified playoff config and referee config
+                  // @W4-046: was die Vorschau ändert (Haken der Finalrunde, Schiedsrichter), gilt auch beim Fertigstellen
                   setFormData((prev) => ({
                     ...prev,
+                    finalsConfig: updatedTournament.finalsConfig,
                     playoffConfig: updatedTournament.playoffConfig,
                     refereeConfig: updatedTournament.refereeConfig,
                   }));
