@@ -28,6 +28,7 @@ export const TeamRemovalBlockedDialog: React.FC<TeamRemovalBlockedDialogProps> =
   const { t } = useTranslation('tournament');
   const closeRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
+  const textId = useId();
 
   if (!blocked) { return null; }
 
@@ -38,14 +39,17 @@ export const TeamRemovalBlockedDialog: React.FC<TeamRemovalBlockedDialogProps> =
       onClose={onClose}
       maxWidth={dialogWidths.md}
       labelledBy={titleId}
+      describedBy={textId}
       testId="team-removal-blocked-dialog"
       initialFocusRef={closeRef}
     >
       <div style={bodyStyle}>
         <h3 id={titleId} style={titleStyle}>{t('teams.removalBlocked.title')}</h3>
-        <p style={textStyle}>{t('teams.removalBlocked.reason', { name })}</p>
-        {/* Während das Spiel läuft, gibt es noch keinen Ausweg zu nennen. */}
-        {stage !== 'running' && <p style={textStyle}>{t(`teams.removalBlocked.${stage}`, { name })}</p>}
+        <div id={textId}>
+          <p style={textStyle}>{t('teams.removalBlocked.reason', { name })}</p>
+          {/* Während das Spiel läuft, gibt es noch keinen Ausweg zu nennen. */}
+          {stage !== 'running' && <p style={textStyle}>{t(`teams.removalBlocked.${stage}`, { name })}</p>}
+        </div>
         <div style={actionsStyle}>
           <Button ref={closeRef} variant="primary" onClick={onClose} style={buttonStyle} data-testid="team-removal-blocked-close">
             {t('teams.removalBlocked.close')}
