@@ -9,7 +9,7 @@ import { cssVars } from '../../../design-tokens';
 interface HandRefereeHintProps {
   /** Zahl der Wahlen, die nicht mehr gelten; 0 = kein Hinweis */
   count: number;
-  /** Überholte Wahlen verwerfen; ohne die Angabe gibt es keine Taste */
+  /** Überholte Wahlen verwerfen (Vorschau); ohne die Angabe („Neuplanung prüfen“) gibt es hier nichts einzuteilen */
   onDismiss?: () => void;
 }
 
@@ -27,7 +27,7 @@ export const HandRefereeHint: React.FC<HandRefereeHintProps> = ({ count, onDismi
           </Button>
         )}
       >
-        {t('refereeHand.stale', { count })}
+        {t(onDismiss ? 'refereeHand.stale' : 'refereeHand.staleReplan', { count })}
       </InlineNotice>
     </div>
   );

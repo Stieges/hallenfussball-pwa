@@ -71,8 +71,23 @@ const gespeichert = (page: Page): Promise<number | null> =>
     };
   }));
 
+/** Der gespeicherte Entwurf (dieses Gerät, ohne Konto). */
+const entwurf = (page: Page): Promise<{ id: string; numberOfFields: number } | undefined> =>
+  page.evaluate(() => new Promise<{ id: string; numberOfFields: number } | undefined>((resolve) => {
+    const open = indexedDB.open('hallenfussball');
+    open.onsuccess = () => {
+      const get = open.result.transaction('cache', 'readonly').objectStore('cache').get('tournaments');
+      get.onsuccess = () => {
+        const list = ((get.result as { value?: unknown } | undefined)?.value ?? []) as Array<{ id: string; numberOfFields: number; status?: string }>;
+        resolve(list.find((t) => t.status === 'draft'));
+        open.result.close();
+      };
+    };
+  }));
+
 const bild = async (page: Page, name: string, breite: number): Promise<void> => {
   if (!BILDER) { return; }
+  await expect(page.getByText('Gespeichert', { exact: true })).toHaveCount(0, { timeout: 15000 });
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({ path: `${BILDER}/${name}-${String(breite)}.png`, fullPage: true, animations: 'disabled' });
 };
@@ -117,11 +132,36 @@ for (const [breite, hoehe] of [[390, 844], [1440, 900]] as const) {
     await zurVorschau(page);
     await bild(page, 'vorschau-geaendert', breite);
 
-    await expect(hinweis).toContainText('Bitte teile neu ein');
+    await expect(hinweis).toContainText('1 Schiedsrichter-Wahl von Hand gilt nicht mehr. Bitte teile neu ein.');
     const taste = page.getByTestId('referee-hand-stale-dismiss');
     expect((await taste.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     await taste.click();
     await expect(hinweis).toHaveCount(0);
+  });
+
+  test(`@W3-036 wieder geöffneter Entwurf: „Neuplanung prüfen“ verweist auf den Spielplan (${String(breite)} px)`, async ({ page }) => {
+    await page.setViewportSize({ width: breite, height: hoehe });
+    await oeffneVorschau(page);
+    await oeffneEditor(page);
+    const spiel4 = editorSpiele(page).nth(3);
+    const wahl = (await spiel4.inputValue()) === '4' ? '3' : '4';
+    await spiel4.selectOption(wahl);
+    const trotzdem = page.getByRole('button', { name: 'Trotzdem zuweisen' });
+    if (await trotzdem.isVisible()) { await trotzdem.click(); }
+    await page.locator('[data-testid="preview-edit"]').click();
+    await page.getByRole('tab', { name: /Modus/ }).click();
+    await stelle(page, 'Anzahl Felder', 3);
+    await weiter(page, 4);
+    await expect.poll(async () => (await entwurf(page))?.numberOfFields, { timeout: 15000 }).toBe(3);
+
+    await page.goto(`/#/tournament/${(await entwurf(page))!.id}/edit?step=6`);
+    await page.locator('[data-testid="wizard-show-preview"]').click();
+    const fenster = page.getByRole('dialog');
+    await expect(fenster.getByTestId('referee-hand-stale-hint')).toContainText('Bitte teile nach dem Fertigstellen im Spielplan neu ein.');
+    if (BILDER) {
+      await expect(page.getByText('Gespeichert', { exact: true })).toHaveCount(0, { timeout: 15000 });
+      await fenster.screenshot({ path: `${BILDER}/neuplanung-${String(breite)}.png`, animations: 'disabled' });
+    }
   });
 }

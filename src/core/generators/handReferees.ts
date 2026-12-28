@@ -71,7 +71,10 @@ export function resolveHandReferees(tournament: Tournament, plan: readonly PlanM
   return result;
 }
 
-/** Wahl für ein Spiel des gezeigten Plans merken (`null` = zurücknehmen). Eine frühere Wahl für dasselbe Spiel entfällt. */
+/**
+ * Wahl für ein Spiel des gezeigten Plans merken (`null` = zurücknehmen). Ersetzt die frühere Wahl für dieses Spiel und
+ * überholte Wahlen derselben Paarung; bei drei Runden haben zwei Spiele dieselbe Paarung, die andere Wahl bleibt.
+ */
 export function withHandReferee(
   tournament: Tournament,
   plan: readonly PlanMatch[],
@@ -82,8 +85,10 @@ export function withHandReferee(
   const match = plan.find((m) => m.id === matchId);
   if (!config || !match) { return config; }
   const game = gameKey(match);
-  const others = (config.handAssignments ?? []).filter((hand) => hand.game !== game);
-  const added = referee === null ? [] : [{ game, place: placeKey(match, plan), setup: setupKey(tournament), referee }];
+  const place = placeKey(match, plan);
+  const stale = new Set(resolveHandReferees(tournament, plan).stale);
+  const others = (config.handAssignments ?? []).filter((hand) => hand.game !== game || (hand.place !== place && !stale.has(hand)));
+  const added = referee === null ? [] : [{ game, place, setup: setupKey(tournament), referee }];
   return { ...config, manualAssignments: undefined, handAssignments: [...others, ...added] };
 }
 

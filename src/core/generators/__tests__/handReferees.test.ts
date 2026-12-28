@@ -93,3 +93,44 @@ describe('@W3-036 Wahl ändern und zurücknehmen', () => {
     expect(schedule.staleHandReferees).toBe(0);
   });
 });
+
+describe('@W3-036 drei Runden: zwei Spiele derselben Paarung', () => {
+  const runden = () => {
+    const tournament = { ...basis(), numberOfFields: 1, numberOfRounds: 3, teams: basis().teams.slice(0, 4), numberOfTeams: 4 };
+    const plan = generateFullSchedule(tournament).allMatches;
+    const paar = (m: (typeof plan)[number]) => JSON.stringify([m.slotA, m.slotB]);
+    const erstes = plan.find((m) => plan.some((o) => o.id !== m.id && paar(o) === paar(m)))!;
+    const zweites = plan.find((o) => o.id !== erstes.id && paar(o) === paar(erstes))!;
+    return { tournament, plan, erstes, zweites };
+  };
+  const waehle = (t: Tournament, plan: ReturnType<typeof runden>['plan'], id: string, sr: number | null): Tournament =>
+    ({ ...t, refereeConfig: withHandReferee(t, plan, id, sr) });
+  const gewaehlt = (t: Tournament) => {
+    const schedule = generateFullSchedule(t);
+    const manual = schedule.refereeConfig?.manualAssignments ?? {};
+    return schedule.allMatches.filter((m) => m.id in manual).map((m) => [m.matchNumber, manual[m.id]]);
+  };
+
+  it('die zweite Wahl löscht die erste nicht', () => {
+    const { tournament, plan, erstes, zweites } = runden();
+    const beide = waehle(waehle(tournament, plan, erstes.id, 2), plan, zweites.id, 1);
+    expect(gewaehlt(beide)).toEqual([[erstes.matchNumber, 2], [zweites.matchNumber, 1]]);
+  });
+
+  it('Zurücknehmen trifft nur das angetippte Spiel', () => {
+    const { tournament, plan, erstes, zweites } = runden();
+    const beide = waehle(waehle(tournament, plan, erstes.id, 2), plan, zweites.id, 1);
+    expect(gewaehlt(waehle(beide, plan, zweites.id, null))).toEqual([[erstes.matchNumber, 2]]);
+  });
+
+  it('eine überholte Wahl derselben Paarung wird durch die neue ersetzt', () => {
+    const { tournament, plan, erstes } = runden();
+    const alt = waehle(tournament, plan, erstes.id, 2);
+    const laenger = { ...alt, groupPhaseGameDuration: 12 };
+    const neuerPlan = generateFullSchedule(laenger).allMatches;
+    const spiel = neuerPlan.find((m) => m.matchNumber === erstes.matchNumber)!;
+    const neu = waehle(laenger, neuerPlan, spiel.id, 1);
+    expect(neu.refereeConfig?.handAssignments).toHaveLength(1);
+    expect(generateFullSchedule(neu).staleHandReferees).toBe(0);
+  });
+});

@@ -87,13 +87,14 @@ const oeffne = (name: RegExp): void => {
 
 type Modus = 'organizer' | 'teams';
 
-async function assistent(existingTournament?: Tournament): Promise<HTMLElement> {
+async function assistent(existingTournament?: Tournament, quickEditMode = false): Promise<HTMLElement> {
   const { TournamentCreationScreen } = await import('../../../screens/TournamentCreationScreen');
   const { ToastProvider } = await import('../../../components/ui/Toast');
   await (await import('i18next')).default.changeLanguage('de');
   const element = (
     <TournamentCreationScreen
       existingTournament={existingTournament}
+      quickEditMode={quickEditMode}
       onBack={() => undefined}
       onSave={() => undefined}
       onNavigateToLogin={() => undefined}
@@ -283,7 +284,7 @@ describe('@W3-036 danach wird geändert', () => {
 
     await aendereModus(() => stepper('Anzahl Felder', 1));
 
-    expect(hinweis()?.textContent).toContain('neu');
+    expect(hinweis()?.textContent).toContain('1 Schiedsrichter-Wahl von Hand gilt nicht mehr. Bitte teile neu ein.');
     const geaendert = gezeigt();
     const saved = await fertigstellen();
     expect(gespeichert(saved)).toEqual(geaendert);
@@ -342,5 +343,36 @@ describe('@W3-036 Entwurf speichern und wieder öffnen', () => {
     expect(Object.values(saved.refereeConfig?.manualAssignments ?? {})).toEqual([sr]);
     expect(ohneTote(saved)).toBe(true);
     expect(saved.refereeConfig?.handAssignments).toBeUndefined();
+  }, 40000);
+});
+
+/** Entwurf, in dem eine Wahl schon überholt ist (Felder geändert, noch nicht fertiggestellt). */
+async function ueberholterEntwurf(): Promise<Tournament> {
+  await oeffneVorschau();
+  await waehle(3);
+  await aendereModus(() => stepper('Anzahl Felder', 1));
+  click(byTestId('preview-edit'));
+  await waitFor(() => expect((spies.saved as Tournament[]).slice(-1)[0]?.numberOfFields).toBe(3));
+  const entwurf = structuredClone((spies.saved as Tournament[]).slice(-1)[0]);
+  cleanup();
+  spies.saved.length = 0;
+  return entwurf;
+}
+
+describe('@W3-036 wieder geöffneter Entwurf mit überholter Wahl', () => {
+  it('„Neuplanung prüfen“ sagt, dass nach dem Fertigstellen im Spielplan neu eingeteilt wird', async () => {
+    await assistent(await ueberholterEntwurf());
+    for (let i = 0; i < 6 && !screen.queryByTestId('wizard-show-preview'); i++) { weiter(); }
+    click(byTestId('wizard-show-preview'));
+    await screen.findByTestId('replan-confirm');
+    expect(hinweis()?.textContent).toContain('1 Schiedsrichter-Wahl von Hand gilt nicht mehr. Bitte teile nach dem Fertigstellen im Spielplan neu ein.');
+  }, 40000);
+
+  it('„Speichern & Zurück“ stellt nicht still fertig: erst der Hinweis, dann Bestätigen', async () => {
+    await assistent(await ueberholterEntwurf(), true);
+    click(byTestId('quickedit-save'));
+    await screen.findByTestId('replan-confirm');
+    expect(hinweis()).not.toBeNull();
+    expect((spies.saved as Tournament[]).some((t) => t.status === 'published')).toBe(false);
   }, 40000);
 });

@@ -756,8 +756,10 @@
     "confirm": "Zurücksetzen"
   },
   "refereeHand": {
-    "stale_one": "Der Spielplan hat sich geändert. {{count}} Schiedsrichter-Wahl von Hand gilt nicht mehr. Bitte teile neu ein.",
-    "stale_other": "Der Spielplan hat sich geändert. {{count}} Schiedsrichter-Wahlen von Hand gelten nicht mehr. Bitte teile neu ein.",
+    "stale_one": "{{count}} Schiedsrichter-Wahl von Hand gilt nicht mehr. Bitte teile neu ein.",
+    "stale_other": "{{count}} Schiedsrichter-Wahlen von Hand gelten nicht mehr. Bitte teile neu ein.",
+    "staleReplan_one": "{{count}} Schiedsrichter-Wahl von Hand gilt nicht mehr. Bitte teile nach dem Fertigstellen im Spielplan neu ein.",
+    "staleReplan_other": "{{count}} Schiedsrichter-Wahlen von Hand gelten nicht mehr. Bitte teile nach dem Fertigstellen im Spielplan neu ein.",
     "dismiss": "Verstanden"
   },
   "refereeEditor": {

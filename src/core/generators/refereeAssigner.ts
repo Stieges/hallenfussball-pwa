@@ -17,7 +17,16 @@ interface MatchLike extends MatchSides {
   field: number;
   slot?: number;
   referee?: number;
+  /** nur an geplanten Spielen; ohne sie zählt der gleiche Slot als gleichzeitig */
+  startTime?: Date;
+  endTime?: Date;
 }
+
+/** Laufen beide Spiele zur selben Zeit? */
+const sameTime = (a: MatchLike, b: MatchLike): boolean =>
+  a.startTime && a.endTime && b.startTime && b.endTime
+    ? a.startTime < b.endTime && b.startTime < a.endTime
+    : a.slot !== undefined && a.slot === b.slot;
 
 interface MatchWithMetadata extends MatchLike {
   matchIndex: number;
@@ -77,11 +86,11 @@ function assignOrganizerReferees<T extends MatchLike>(matches: T[], config: Refe
   const numberOfReferees = config.numberOfReferees ?? 2;
   const maxConsecutive = config.maxConsecutiveMatches ?? 1;
 
-  // Skip matches that already have manual assignments
-  const matchesToAssign = matches.filter(m => m.referee === undefined);
+  // @W3-036: Hand-Zuteilungen zählen als belegt, in der Belastung und bei den Pausen. Ohne Handwahl ändert sich nichts.
+  const isHand = (m: T): boolean => m.referee !== undefined && config.manualAssignments?.[m.id] !== undefined;
 
-  // Create metadata for matches (with index and time slot)
-  const matchesWithMeta: MatchWithMetadata[] = matchesToAssign.map((match, index) => ({
+  // Create metadata for matches (with index and time slot); Hand-Spiele zählen beim Index mit (Ersatz für Slot 0)
+  const matchesWithMeta: MatchWithMetadata[] = matches.filter(m => m.referee === undefined || isHand(m)).map((match, index) => ({
     ...match,
     matchIndex: index,
     // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- Slot 0 is valid first slot, use index as fallback only for undefined
@@ -91,63 +100,62 @@ function assignOrganizerReferees<T extends MatchLike>(matches: T[], config: Refe
   // Sort by time slot
   matchesWithMeta.sort((a, b) => a.timeSlot - b.timeSlot);
 
+  const handIds = new Set(matches.filter(isHand).map(m => m.id));
+  const handMatches = matchesWithMeta.filter(m => handIds.has(m.id));
+
   // Track referee assignments
   const refereeWorkload: number[] = new Array<number>(numberOfReferees).fill(0);
   const refereeLastSlots: number[] = new Array<number>(numberOfReferees).fill(-100); // Last time slot each referee worked
   const assignments = new Map<string, number>();
+  const busy: Array<{ match: MatchWithMetadata; referee: number }> = [];
+  for (const match of handMatches) {
+    const referee = match.referee ?? 0;
+    if (referee >= 1 && referee <= numberOfReferees) {
+      refereeWorkload[referee - 1]++;
+      busy.push({ match, referee });
+    }
+  }
 
   // Assign referees
   for (const match of matchesWithMeta) {
-    let assignedRef: number | undefined;
+    if (handIds.has(match.id)) {
+      if (match.referee !== undefined) {
+        refereeLastSlots[match.referee - 1] = match.timeSlot;
+      }
+      continue;
+    }
 
-    // Find the best referee for this match
-    for (let attempt = 0; attempt < numberOfReferees * 2; attempt++) {
-      // Try referees in order of least workload
-      const sortedRefs = Array.from({ length: numberOfReferees }, (_, i) => i + 1)
-        .sort((a, b) => {
-          // Primary: least workload
-          if (refereeWorkload[a - 1] !== refereeWorkload[b - 1]) {
-            return refereeWorkload[a - 1] - refereeWorkload[b - 1];
-          }
-          // Secondary: longest rest
-          return refereeLastSlots[a - 1] - refereeLastSlots[b - 1];
-        });
-
-      for (const refNum of sortedRefs) {
-        const refIndex = refNum - 1;
-        const lastSlot = refereeLastSlots[refIndex];
-        const slotDifference = match.timeSlot - lastSlot;
-
-        // Check if this referee can work (respecting maxConsecutive constraint)
-        // If maxConsecutive = 1, referee needs at least 1 slot break
-        // If maxConsecutive = 2, referee can work 2 consecutive slots before needing break
-        if (slotDifference >= maxConsecutive) {
-          assignedRef = refNum;
-          refereeWorkload[refIndex]++;
-          refereeLastSlots[refIndex] = match.timeSlot;
-          break;
+    // Try referees in order of least workload
+    const sortedRefs = Array.from({ length: numberOfReferees }, (_, i) => i + 1)
+      .sort((a, b) => {
+        // Primary: least workload
+        if (refereeWorkload[a - 1] !== refereeWorkload[b - 1]) {
+          return refereeWorkload[a - 1] - refereeWorkload[b - 1];
         }
-      }
+        // Secondary: longest rest
+        return refereeLastSlots[a - 1] - refereeLastSlots[b - 1];
+      });
 
-      if (assignedRef !== undefined) {
-        break;
-      }
+    // Neben einer Handwahl: wer zur selben Zeit schon pfeift, scheidet aus, solange ein anderer frei ist
+    const free = handMatches.length === 0
+      ? sortedRefs
+      : sortedRefs.filter(ref => !busy.some(b => b.referee === ref && sameTime(b.match, match)));
+    const candidates = free.length > 0 ? free : sortedRefs;
 
-      // If no referee is available (all violated maxConsecutive), relax constraint
-      // Note: assignedRef is always undefined here due to the break above
-      if (attempt === numberOfReferees - 1) {
-        // Fallback: assign referee with longest rest
-        const refNum = sortedRefs[0];
-        assignedRef = refNum;
-        refereeWorkload[refNum - 1]++;
-        refereeLastSlots[refNum - 1] = match.timeSlot;
-        break;
-      }
-    }
+    // Check if this referee can work (respecting maxConsecutive constraint)
+    // If maxConsecutive = 1, referee needs at least 1 slot break
+    // If maxConsecutive = 2, referee can work 2 consecutive slots before needing break
+    // Die Pause gilt auch vor einem späteren Spiel, das von Hand vergeben ist.
+    const rested = (ref: number): boolean =>
+      match.timeSlot - refereeLastSlots[ref - 1] >= maxConsecutive &&
+      !handMatches.some(h => h.referee === ref && h.timeSlot > match.timeSlot && h.timeSlot - match.timeSlot < maxConsecutive);
 
-    if (assignedRef) {
-      assignments.set(match.id, assignedRef);
-    }
+    // Fallback: all violated maxConsecutive -> referee with least workload / longest rest
+    const assignedRef = candidates.find(rested) ?? candidates[0];
+    refereeWorkload[assignedRef - 1]++;
+    refereeLastSlots[assignedRef - 1] = match.timeSlot;
+    assignments.set(match.id, assignedRef);
+    busy.push({ match, referee: assignedRef });
   }
 
   // Apply assignments
