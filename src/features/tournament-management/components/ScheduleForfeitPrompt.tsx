@@ -43,7 +43,10 @@ function MarkPrompt({ prompt, answerPrompt }: { prompt: Extract<ForfeitPrompt, {
   ];
   const summary = absent === null ? null
     : absent === 'both'
-      ? t('schedule.forfeit.summaryBoth', { against: prompt.against })
+      // Finalrunde: nichts ist „entschieden“ – danach wird festgelegt (@TM-062)
+      ? prompt.finals === undefined
+        ? t('schedule.forfeit.summaryBoth', { against: prompt.against })
+        : t(`advancement.forfeit${prompt.finals === 'places' ? 'Places' : 'Advance'}`)
       : t('schedule.forfeit.summaryOne', { winner: absent === 'A' ? prompt.awayName : prompt.homeName, score: prompt.scores[absent] });
 
   return (

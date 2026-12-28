@@ -139,3 +139,12 @@ describe('advancementOutcome: Folge je Wahl', () => {
     expect(advancementOutcome(t, found, { teamId: ADV.mitte })).toEqual({ kind: 'places', first: ADV.mitte, second: ADV.nord, place: 3 });
   });
 });
+
+describe('@ET-075 ein entferntes Team im Spiel (ältere Turniere): nichts anbieten', () => {
+  it('kein Offener Punkt; die Festlegung nennt das entfernte Team', () => {
+    const base = advancementTournament();
+    const t = beide(CTX_HF1, { ...base, teams: base.teams.map((team) => (team.id === ADV.berg ? { ...team, isRemoved: true } : team)) });
+    expect(ids(t)).toEqual([]);
+    expect(advancementGame(t, ADV.hf1)?.removedTeamId).toBe(ADV.berg);
+  });
+});

@@ -16,6 +16,9 @@ import { isNotStarted } from './koSlotUpdates';
 /** `advance` = wer kommt weiter; `places` = Platzierungsspiel oder Finale, es geht um die Plätze. */
 export type AdvancementTask = 'advance' | 'places';
 
+/** Was die Ableitung vom Turnier braucht. */
+type AdvancementSource = Pick<Tournament, 'matches' | 'teams'>;
+
 export interface AdvancementGame {
   match: Match;
   task: AdvancementTask;
@@ -27,6 +30,8 @@ export interface AdvancementGame {
   decided: boolean;
   /** Ein schon begonnenes Spiel, das eine Seite aus diesem Spiel bezieht: dann ist nichts mehr zu ändern (@TM-233). */
   startedFollowUpId?: string;
+  /** Ein entferntes Team steht im Spiel: jede Wahl würde abgelehnt, deshalb wird nichts angeboten (@ET-075). */
+  removedTeamId?: TeamId;
 }
 
 export type AdvancementOutcome =
@@ -50,7 +55,7 @@ export function followUpSides(matches: readonly Match[], matchId: string): Follo
 }
 
 /** Die Festlegung zu einem Spiel – auch eine schon getroffene (zum Ändern). `undefined` = nichts festzulegen. */
-export function advancementGame(tournament: Tournament, matchId: string): AdvancementGame | undefined {
+export function advancementGame(tournament: AdvancementSource, matchId: string): AdvancementGame | undefined {
   const match = tournament.matches.find((candidate) => candidate.id === matchId);
   if (match?.isFinal !== true || match.matchStatus !== 'finished' || !isDoubleForfeit(match)) {
     return undefined;
@@ -65,8 +70,10 @@ export function advancementGame(tournament: Tournament, matchId: string): Advanc
     .filter((side) => !isNotStarted(side.match))
     .map((side) => side.match.id)
     .sort()[0];
+  const removedTeamId = [home, away].find((id) => tournament.teams.some((team) => team.id === id && team.isRemoved === true));
   return {
     match,
+    ...(removedTeamId === undefined ? {} : { removedTeamId }),
     task: place === undefined ? 'advance' : 'places',
     teamIds: [home, away],
     ...(place === undefined ? {} : { place }),
@@ -77,10 +84,10 @@ export function advancementGame(tournament: Tournament, matchId: string): Advanc
 }
 
 /** Noch nicht getroffene Festlegungen, in der Reihenfolge der Spielnummern. */
-export function openAdvancements(tournament: Tournament): AdvancementGame[] {
+export function openAdvancements(tournament: AdvancementSource): AdvancementGame[] {
   return tournament.matches
     .flatMap((match) => advancementGame(tournament, match.id) ?? [])
-    .filter((game) => !game.decided)
+    .filter((game) => !game.decided && game.removedTeamId === undefined)
     .sort((a, b) => (a.match.matchNumber ?? 0) - (b.match.matchNumber ?? 0));
 }
 

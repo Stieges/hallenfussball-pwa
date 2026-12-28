@@ -13,6 +13,7 @@
  * 4. Endstand: nur `complete` (vorläufig → `PROVISIONAL`), Form wie am Server (`FinalStandingsSnapshotSchema`).
  * Gesendet wird als erwarteter Stand immer `preflight.state`.
  */
+import { advancementGame } from './openAdvancements';
 import type { Tournament } from '../../types/tournament';
 import type { EngineEventsById } from '../../utils/calculations';
 import { isOpenReview, type MatchReview } from '../match/review/matchReviewTypes';
@@ -88,6 +89,18 @@ export function removedPlacementTeams(tournament: Pick<FinishTournamentInput, 't
     .map((team) => team.name);
 }
 
+/** Namen entfernter Teams in gemeldeten Spielen, deren Weiterkommen noch festzulegen wäre. */
+function removedAtAbsentGames(tournament: Pick<FinishTournamentInput, 'teams' | 'matches'>, items: readonly FinishItem[]): string[] {
+  const ids = new Set<string>(items.flatMap((item) => {
+    if (item.kind !== 'match_undecided') {
+      return [];
+    }
+    const game = advancementGame(tournament, item.matchId);
+    return game?.removedTeamId === undefined || game.decided ? [] : [game.removedTeamId];
+  }));
+  return tournament.teams.filter((team) => ids.has(team.id)).map((team) => team.name);
+}
+
 /** Endstand mit Torschützen zum Speichern (@ET-045: mit App-Version); vorläufig oder formwidrig → Grund. */
 export function buildFinalStandingsSnapshot(
   tournament: FinishTournamentInput,
@@ -118,6 +131,11 @@ export function prepareFinish(input: FinishPreparationInput): FinishPreparation 
     return { ok: false, blocker: { code: 'NOT_RUNNING', lifecycle: preflight.lifecycle } };
   }
   const items = mergeOpenItems(preflight.items, openReviewItems(input.reviews));
+  // @ET-075: an so einem Spiel gibt es nichts festzulegen – „ist noch offen“ führte ins Leere, also gleich der Ausweg
+  const stuck = removedAtAbsentGames(input.tournament, items);
+  if (stuck.length > 0) {
+    return { ok: false, blocker: { code: 'TEAM_REMOVED', names: stuck } };
+  }
   if (items.length > 0) {
     return { ok: false, blocker: { code: 'OPEN_ITEMS', items } };
   }

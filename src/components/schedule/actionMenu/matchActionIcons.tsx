@@ -39,6 +39,8 @@ export function MatchActionIcon({ action }: { action: MatchActionId }): ReactEle
       return <Icons.Restore size={size} />;
     case 'reopen':
       return <Icons.Restore size={size} />;
+    case 'advancement':
+      return <Icons.Trophy size={size} />;
     case 'protocol':
       return <Icons.ClipboardList size={size} />;
   }

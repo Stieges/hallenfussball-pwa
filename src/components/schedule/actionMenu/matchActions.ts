@@ -8,6 +8,8 @@
  * Zusätzlich zur Tabelle (Ränder, die das Szenario nicht nennt, aber der Spielplan schon kannte):
  * - gewertet („nicht angetreten“): die Turnierleitung kann die Wertung zurücknehmen (@W2A-026); vor G2 Spur A schon über die
  *   Taste „Wertung zurücknehmen“ an der Spielkarte erreichbar (MatchForfeitAction, `viewStatus === 'awarded'`)
+ * - gewertet, weil in der Finalrunde beide fehlten (@TM-062, @TM-233): „Weiterkommen festlegen“ bzw. „Plätze festlegen“,
+ *   offen als Haupttaste, festgelegt als „ändern“ (Recht und Spiel entscheidet `MatchAdvancementContext`)
  * - abgesetzt: die Turnierleitung kann trotzdem ein Ergebnis eintragen (@FU-093); vor G2 Spur A öffnete der Tipp auf die Karte
  *   die Schnelleingabe auch bei abgesetzten Spielen (GroupStageSchedule.handleCardClick), die Rückfrage „trotzdem eintragen?“ blieb
  * Beide bleiben, damit keine bestehende Funktion verloren geht.
@@ -25,6 +27,7 @@ export type MatchActionId =
   | 'changeField'
   | 'forfeit'
   | 'revokeForfeit'
+  | 'advancement'
   | 'toCockpit'
   | 'endAndEnter'
   | 'reopen'
@@ -48,6 +51,8 @@ export interface MatchActionWiring {
   forfeit: boolean;
   correct: boolean;
   endAndEnter: boolean;
+  /** An diesem Spiel ist etwas festzulegen oder zu ändern; fehlt = nein */
+  advancement?: boolean;
 }
 
 export interface MatchActionInput {
@@ -102,6 +107,7 @@ export function matchActionsFor({ status, rights, wired, reopenAllowed = false }
       out.push('protocol');
       break;
     case 'awarded':
+      if (wired.advancement === true) { out.push('advancement'); }
       if (lead && wired.forfeit) { out.push('revokeForfeit'); }
       break;
     case 'cancelled':
@@ -117,17 +123,17 @@ export const NEEDS_BOTH_TEAMS: ReadonlySet<MatchActionId> = new Set<MatchActionI
 /**
  * Die gefüllte Haupttaste des Blatts (@SL-239): geplant Turnierleitung „Ergebnis eintragen“, geplant Helfer „Zum Cockpit“,
  * läuft „Zum Cockpit“, beendet Turnierleitung „Ergebnis korrigieren“ (@EK-063), beendet Helfer „Protokoll ansehen“; abgesetzt
- * „Ergebnis eintragen“. Gewertet: keine (die einzige Aktion nimmt die Wertung zurück und ist keine Hauptsache).
+ * „Ergebnis eintragen“. Gewertet: nur die offene Festlegung (`advancementOpen`); die Rücknahme ist keine Hauptsache.
  * Ist die Taste nicht unter den Aktionen (kein Recht, nicht angeschlossen), gibt es keine Haupttaste.
  */
-export function primaryActionOf(status: ViewMatchStatus | undefined, actions: readonly MatchActionId[]): MatchActionId | undefined {
+export function primaryActionOf(status: ViewMatchStatus | undefined, actions: readonly MatchActionId[], advancementOpen = false): MatchActionId | undefined {
   const wanted: readonly MatchActionId[] = (() => {
     switch (actionPhaseOf(status)) {
       case 'planned': return ['enterResult', 'toCockpit'];
       case 'running': return ['toCockpit'];
       case 'finished': return ['correct', 'protocol'];
       case 'cancelled': return ['enterResult'];
-      case 'awarded': return [];
+      case 'awarded': return advancementOpen ? ['advancement'] : [];
     }
   })();
   return wanted.find((id) => actions.includes(id));

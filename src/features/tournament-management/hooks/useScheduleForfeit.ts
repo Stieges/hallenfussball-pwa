@@ -6,9 +6,11 @@
  *   „Team ist abgereist“ (@W2A-023): zusätzlich je noch nicht begonnenem Spiel des Teams ein solcher Eintrag; angepfiffene Spiele
  *   werden übersprungen (@FU-119), gespielte bleiben unverändert.
  * - zurücknehmen: nur bei einer Wertung (letzte Überschreibung `forfeit`), Rückfrage → `reopen` (@W2A-026).
+ *   Fehlten in der Finalrunde beide, öffnet danach „Weiterkommen festlegen“ (`MatchAdvancementContext`, @TM-062).
  * Szenarien: @W2A-022, @W2A-024, @W2A-025, @W2A-026, @TM-050, @TM-061, @TM-063, @FU-119, @SL-118.
  */
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useMemo, useRef, useState } from 'react';
+import { MatchAdvancementContext } from '../../../components/schedule/matchAdvancementContext';
 import { useTranslation } from 'react-i18next';
 import type { ForfeitAbsent, Tournament } from '../../../types/tournament';
 import { ERROR_CODES } from '../../../core/match';
@@ -34,6 +36,8 @@ export type ForfeitPrompt =
       against: number;
       /** Wie viele weitere geplante Spiele das fehlende Team hat (Auswahl „abgereist“), je Seite */
       rest: { A: number; B: number };
+      /** Finalrunde: was nach „beide“ festzulegen ist (`places` = Finale oder Platzierungsspiel) */
+      finals?: 'advance' | 'places';
     }
   | { kind: 'revoke'; matchNumber: number };
 
@@ -60,6 +64,7 @@ export function useScheduleForfeit({ tournament, showWarning, showSuccess }: Use
   const { t: tCockpit } = useTranslation('cockpit');
   const context = useMatchEngineContextOptional();
   const actor = useActorRole(tournament.id);
+  const advancement = useContext(MatchAdvancementContext);
   const [prompt, setPrompt] = useState<ForfeitPrompt | null>(null);
   const resolverRef = useRef<((answer: string | null) => void) | null>(null);
   const commands = useMemo(
@@ -179,7 +184,10 @@ export function useScheduleForfeit({ tournament, showWarning, showSuccess }: Use
       }
       const { winner, loser } = effectiveForfeitScore(tournament);
       const winnerScore = `${winner}:${loser}`;
+      const game = tournament.matches.find((candidate) => candidate.id === matchId);
+      const finals = game?.isFinal === true ? (game.finalType === undefined ? 'advance' as const : 'places' as const) : undefined;
       const answer = await ask({
+        ...(finals === undefined ? {} : { finals }),
         kind: 'mark',
         matchNumber: entry.meta.number,
         homeName: entry.meta.homeTeam.name,
@@ -205,12 +213,15 @@ export function useScheduleForfeit({ tournament, showWarning, showSuccess }: Use
       if (scope === 'rest' && absent !== 'both') {
         await forfeitRest(entry, absent, ready.commands, ready.actor);
       }
+      if (absent === 'both' && finals !== undefined) {
+        advancement?.open(matchId);
+      }
       return true;
     } catch (error) {
       showWarning(rejectionText(error));
       return false;
     }
-  }, [prepare, ask, tournament, showWarning, t, trackAck, rejectionText, forfeitRest]);
+  }, [prepare, ask, tournament, showWarning, t, trackAck, rejectionText, forfeitRest, advancement]);
 
   const revokeForfeit = useCallback(async (matchId: string): Promise<boolean> => {
     try {

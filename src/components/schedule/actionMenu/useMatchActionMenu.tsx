@@ -7,6 +7,7 @@
  * - Ab hier verschieben: Dialog der Zeitverschiebung (über `MatchTimeShiftContext`)
  * - Schiedsrichter / Feld ändern: Auswahl direkt am Spiel (`MatchChoiceDialog`)
  * - Nicht angetreten / Wertung zurücknehmen: `forfeit`
+ * - Weiterkommen bzw. Plätze festlegen/ändern (@TM-062): `MatchAdvancementContext`
  * - Wieder öffnen (nur Turnierleitung, nur wo Regel D es erlaubt, @SL-292): `onNavigateToCockpit` mit `?matchId=`; das Cockpit fragt den Grund
  * - Ergebnis korrigieren: `onCorrect` – derselbe Dialog wie im Cockpit (@EK-063)
  * - Protokoll ansehen: `MatchProtocolSheet` (@FU-080, @FU-082)
@@ -20,6 +21,8 @@ import type { ScheduledMatch } from '../../../core/generators';
 import type { LiveMatch } from '../../live-cockpit/types';
 import { ActionSheet, type ActionSheetItem } from '../../ui/molecules/ActionSheet';
 import { MatchTimeShiftContext } from '../matchTimeShiftContext';
+import { MatchAdvancementContext } from '../matchAdvancementContext';
+import { matchLabelText } from '../../../core/view/originText';
 import type { MatchForfeitActions } from '../MatchForfeitAction';
 import { matchViewOf, sideDisplay, type SideContext } from '../matchSides';
 import type { RefereeChoice } from '../refereeChoices';
@@ -69,6 +72,7 @@ export function useMatchActionMenu(args: UseMatchActionMenuArgs): MatchActionMen
   const { rights, liveMatches, matches, sides, numberOfFields, refereeChoices, onEnterResult, onNavigateToCockpit, onCorrect, onRefereeChange, onFieldChange, forfeit, reopenAllowed } = args;
   const { t } = useTranslation('tournament');
   const shiftFrom = useContext(MatchTimeShiftContext)?.shiftFrom;
+  const advancement = useContext(MatchAdvancementContext);
   const [openId, setOpenId] = useState<string | null>(null);
   const [follow, setFollow] = useState<Follow>(null);
 
@@ -88,9 +92,10 @@ export function useMatchActionMenu(args: UseMatchActionMenuArgs): MatchActionMen
         forfeit: forfeit !== undefined,
         correct: onCorrect !== undefined,
         endAndEnter: onEnterResult !== undefined,
+        advancement: advancement?.stateOf(id) !== undefined,
       },
     });
-  }, [rights, sides, onEnterResult, onNavigateToCockpit, shiftFrom, onRefereeChange, refereeChoices.length, onFieldChange, numberOfFields, forfeit, onCorrect, reopenAllowed]);
+  }, [rights, sides, onEnterResult, onNavigateToCockpit, shiftFrom, onRefereeChange, refereeChoices.length, onFieldChange, numberOfFields, forfeit, onCorrect, reopenAllowed, advancement]);
 
   // @SL-193: ein Helfer ohne Aktion bei einem gewerteten oder abgesetzten Spiel bekommt einen kurzen Hinweis statt einer leeren Auswahl
   const toast = useOptionalToast();
@@ -122,21 +127,26 @@ export function useMatchActionMenu(args: UseMatchActionMenuArgs): MatchActionMen
       case 'changeField': setFollow({ kind: 'field', matchId: id }); break;
       case 'forfeit': forfeit?.mark(id); break;
       case 'revokeForfeit': forfeit?.revoke(id); break;
+      case 'advancement': advancement?.open(id); break;
       case 'correct': onCorrect?.(id); break;
       case 'protocol': setFollow({ kind: 'protocol', matchId: id }); break;
     }
-  }, [onEnterResult, onNavigateToCockpit, shiftFrom, forfeit, onCorrect]);
+  }, [onEnterResult, onNavigateToCockpit, shiftFrom, forfeit, onCorrect, advancement]);
 
   // @SL-239: jeder Eintrag mit Symbol; die Haupttaste je Zustand und Recht (`primaryActionOf`) steht gefüllt zuletzt, „Nicht angetreten“ trägt die rote Randfarbe
   const sheetItems = useCallback((id: string, match: ScheduledMatch): ActionSheetItem[] => {
     const actions = actionsOf(id);
-    const main = primaryActionOf(matchViewOf(sides, id)?.status, actions);
+    const state = advancement?.stateOf(id);
+    const main = primaryActionOf(matchViewOf(sides, id)?.status, actions, state?.decided === false);
+    const labelKey = (action: MatchActionId) => (action === 'advancement'
+      ? `advancement.${state?.decided === true ? 'change' : 'open'}${state?.task === 'places' ? 'Places' : 'Advance'}` as const
+      : `actionMenu.actions.${action}` as const);
     const pending = sideDisplay(match, 'A', sides).pending || sideDisplay(match, 'B', sides).pending;
     return actions.map<ActionSheetItem>((action) => {
       const missing = NEEDS_BOTH_TEAMS.has(action) && pending;
       return {
         id: action,
-        label: t(`actionMenu.actions.${action}`),
+        label: t(labelKey(action)),
         icon: <MatchActionIcon action={action} />,
         primary: action === main,
         danger: DANGER_ACTIONS.has(action),
@@ -146,7 +156,7 @@ export function useMatchActionMenu(args: UseMatchActionMenuArgs): MatchActionMen
         onSelect: () => { run(action, id); },
       };
     });
-  }, [actionsOf, sides, t, run]);
+  }, [actionsOf, sides, t, run, advancement]);
 
   const element = useMemo<ReactNode>(() => {
     const sheetMatch = openId === null ? undefined : matchOf(openId);
@@ -158,7 +168,8 @@ export function useMatchActionMenu(args: UseMatchActionMenuArgs): MatchActionMen
           <ActionSheet
             isOpen
             onClose={close}
-            title={t('actionMenu.title', { number: number(sheetMatch) })}
+            // Finalrunde: der Spielname („Halbfinale 1“) statt „Spiel 7“, passend zum Dialog „Weiterkommen festlegen“
+            title={sheetMatch.phase !== 'groupStage' && sheetMatch.label ? matchLabelText(sheetMatch.label) : t('actionMenu.title', { number: number(sheetMatch) })}
             badge={<MatchActionBadge match={matchViewOf(sides, openId)} />}
             summary={<MatchActionSummary match={sheetMatch} view={matchViewOf(sides, openId)} sides={sides} />}
             closeLabel={t('actionMenu.close')}

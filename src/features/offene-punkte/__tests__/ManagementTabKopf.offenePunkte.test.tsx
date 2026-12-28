@@ -12,6 +12,8 @@ import { zustand } from '../../folgenhinweise/__tests__/bracketNoticeFake';
 
 const klaeren: { enabled: boolean; reviews: MatchReview[] } = { enabled: true, reviews: [] };
 let folgen = zustand([]);
+// „Offene Punkte“ fragt seit „Weiterkommen festlegen“ das Recht ab
+vi.mock('../../auth/hooks/useCan', () => ({ useCan: () => true }));
 vi.mock('../../klaerungsliste/useMatchReviews', () => ({ useMatchReviews: () => ({ ...klaeren, refresh: vi.fn() }) }));
 vi.mock('../../folgenhinweise/useFolgenHinweise', () => ({ useFolgenHinweise: () => folgen, FOLGEN_POLL_MS: 15_000 }));
 vi.mock('../OffenePunkteAnsicht', () => ({ OffenePunkteAnsicht: () => null }));

@@ -32,6 +32,7 @@ interface Szene { id: string; kennung: string; sichtbar: string; text: RegExp | 
 const SZENEN: Szene[] = [
   { id: 'dlg-a', kennung: '@LZ-010 @LZ-012 @LZ-013', sichtbar: 'finish-open-list', text: /3 Dinge sind noch offen/, haupt: 'finish-back', hauptText: 'Zurück zur Verwaltung', nicht: ['tournament-finish-confirm'] },
   { id: 'dlg-alang', kennung: '@LZ-010 (50-Zeichen-Namen)', sichtbar: 'finish-open-list', text: /Gleichstand auf Platz 1/, haupt: 'finish-back', nicht: ['tournament-finish-confirm'] },
+  { id: 'dlg-weiterkommen', kennung: '@LZ-105 @LZ-015', sichtbar: 'finish-open-list', text: /Halbfinale 1: Weiterkommen festlegen\s*Beide Teams nicht angetreten/, haupt: 'finish-back', nicht: ['tournament-finish-confirm'] },
   { id: 'dlg-b', kennung: '@LZ-009', sichtbar: 'finish-ready', text: /Das passiert beim Abschließen/, haupt: 'tournament-finish-confirm', hauptText: 'Turnier abschließen' },
   { id: 'dlg-blang', kennung: '@LZ-009 @LZ-018 (50-Zeichen-Namen, Warnung)', sichtbar: 'finish-winner', text: /Platz 1 per Strafstoßschießen entschieden/, haupt: 'tournament-finish-confirm' },
   { id: 'dlg-bw', kennung: '@LZ-018', sichtbar: 'finish-warning', text: /Feld 1: 2 Einträge noch nicht übertragen/, haupt: 'tournament-finish-confirm' },

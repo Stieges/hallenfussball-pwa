@@ -3,6 +3,7 @@
  * (Klärungsliste) und „Folgen von Korrekturen (n)“ (Folgen-Hinweise) untereinander. Am Laptop ein Seitenpanel rechts, am Handy ein Vollbild-Blatt.
  * - Kopf (bleibt stehen): Titel und Schließen – ohne Gesamtzahl, die steht schon im Knopf –, darunter der Sperr-Hinweis „Turnier abschließen ist
  *   gesperrt“ (nur solange etwas sperrt) und am Handy – solange etwas offen ist – die Sprungzeile „2 klären · 1 Folge“; eine Linie trennt den Kopf vom Rollbereich.
+ * - Zuerst „Finalrunde“ (@TM-062): je offene Festlegung ein Eintrag, der den Dialog öffnet; nur solange etwas offen ist.
  * - Die Abschnitte bleiben fachlich getrennt (`KlaerungslisteInhalt`, `FolgenHinweisInhalt`); die Anleitung eines Abschnitts steht nur,
  *   solange eine Karte dazu offen ist (@TM-227). Ein Abschnitt fehlt, wenn dieser Sitzung das Recht dazu fehlt (Klärung: Spielleitung, Folgen: Turnierleitung).
  * - Sprungziel aus der Adresse (`abschnitt`, `hinweis`): scrollt zum Abschnitt bzw. hebt einen Folgen-Hinweis hervor.
@@ -19,6 +20,7 @@ import { KlaerungslisteInhalt } from '../klaerungsliste/KlaerungslisteInhalt';
 import { useLooseT } from '../klaerungsliste/useLooseT';
 import { FolgenHinweisInhalt } from '../folgenhinweise/FolgenHinweisInhalt';
 import { OffenePunkteSprungzeile } from './OffenePunkteSprungzeile';
+import { OffenePunkteFestlegen } from './OffenePunkteFestlegen';
 import { ZahlMarke } from '../../components/ui/atoms/ZahlMarke';
 import type { Abschnitt } from './offenePunkteRoute';
 import type { OffenePunkteState } from './useOffenePunkte';
@@ -28,7 +30,9 @@ export interface OffenePunkteAnsichtProps {
   state: OffenePunkteState;
   onClose: () => void;
   /** Sprung zu einem Abschnitt (die Adresse nimmt der Aufrufer). */
-  onSpringe: (abschnitt: Abschnitt) => void;
+  onSpringe: (abschnitt: Exclude<Abschnitt, 'festlegen'>) => void;
+  /** Öffnet „Weiterkommen festlegen“ für ein Spiel. */
+  onFestlegen?: (matchId: string) => void;
   abschnitt?: Abschnitt;
   /** Kennung eines Folgen-Hinweises, der hervorgehoben wird (Sprung aus dem Abschluss). */
   hervorgehoben?: number;
@@ -51,18 +55,21 @@ const abschnittKopf: CSSProperties = { display: 'flex', alignItems: 'center', ga
 const abschnittTitel: CSSProperties = { margin: 0, minWidth: 0, fontSize: cssVars.fontSizes.lg, fontWeight: cssVars.fontWeights.extrabold, color: cssVars.colors.textPrimary };
 const anleitung: CSSProperties = { margin: 0, fontSize: cssVars.fontSizes.md, color: cssVars.colors.textSecondary };
 
-export function OffenePunkteAnsicht({ tournament, state, onClose, onSpringe, abschnitt, hervorgehoben }: OffenePunkteAnsichtProps): ReactElement {
+export function OffenePunkteAnsicht({ tournament, state, onClose, onSpringe, onFestlegen, abschnitt, hervorgehoben }: OffenePunkteAnsichtProps): ReactElement {
   const t = useLooseT();
   const { isMobile } = useBreakpoint();
   const titelId = useId();
   const klaerenRef = useRef<HTMLElement>(null);
   const folgenRef = useRef<HTMLElement>(null);
   const { zahlen } = state;
+  const festlegen = state.festlegen ?? [];
+  const zeigeFestlegen = festlegen.length > 0;
+  const festlegenRef = useRef<HTMLElement>(null);
   const zeigeKlaeren = state.klaeren.enabled;
   const zeigeFolgen = state.folgen.enabled;
 
   const { key: verlaufsschluessel } = useLocation();
-  const abschnittsZiel = (a: Abschnitt): RefObject<HTMLElement | null> => (a === 'folgen' ? folgenRef : klaerenRef);
+  const abschnittsZiel = (a: Abschnitt): RefObject<HTMLElement | null> => (a === 'folgen' ? folgenRef : a === 'klaeren' ? klaerenRef : festlegenRef);
 
   // Sprungziel aus der Adresse (Aufbau der Ansicht und jeder neue Verlaufseintrag, auch mit gleichen Parametern, z. B. erneuter Sprung aus dem
   // Abschluss): zum Abschnitt rollen; bei einem Hinweis rollt dessen Karte selbst (sonst überrollte der Abschnitt sie)
@@ -74,7 +81,7 @@ export function OffenePunkteAnsicht({ tournament, state, onClose, onSpringe, abs
   }, [abschnitt, hervorgehoben, verlaufsschluessel]);
 
   // Tipp auf die Sprungzeile: die Ansicht rollt selbst, denn bei gleicher Adresse (zweiter Tipp auf dasselbe Ziel) liefe kein Effekt
-  const springe = (a: Abschnitt) => {
+  const springe = (a: Exclude<Abschnitt, 'festlegen'>) => {
     abschnittsZiel(a).current?.scrollIntoView?.({ block: 'start' });
     onSpringe(a);
   };
@@ -101,7 +108,7 @@ export function OffenePunkteAnsicht({ tournament, state, onClose, onSpringe, abs
           </span>
         </InlineNotice>
       </div>
-      {isMobile && zeigeKlaeren && zeigeFolgen && sperrt && <OffenePunkteSprungzeile klaeren={zahlen.klaeren} folgen={zahlen.folgen} onSpringe={springe} />}
+      {isMobile && zeigeKlaeren && zeigeFolgen && zahlen.klaeren + zahlen.folgen > 0 && <OffenePunkteSprungzeile klaeren={zahlen.klaeren} folgen={zahlen.folgen} onSpringe={springe} />}
     </div>
   );
 
@@ -116,8 +123,14 @@ export function OffenePunkteAnsicht({ tournament, state, onClose, onSpringe, abs
       testId="offene-punkte-ansicht"
     >
       <div style={rollbereich} data-testid="offene-punkte-rollbereich">
+        {zeigeFestlegen && (
+          <OffenePunkteFestlegen
+            abschnittRef={festlegenRef} style={abschnittStil(true)} tournament={tournament} games={festlegen}
+            onFestlegen={(matchId) => { onFestlegen?.(matchId); }}
+          />
+        )}
         {zeigeKlaeren && (
-          <section ref={klaerenRef} style={abschnittStil(true)} aria-labelledby={`${titelId}-klaeren`} data-testid="offene-punkte-abschnitt-klaeren">
+          <section ref={klaerenRef} style={abschnittStil(!zeigeFestlegen)} aria-labelledby={`${titelId}-klaeren`} data-testid="offene-punkte-abschnitt-klaeren">
             <div style={abschnittKopf}>
               <h3 id={`${titelId}-klaeren`} style={abschnittTitel} aria-label={t('tournament:offenePunkte.klaeren.titelMitZahl', { count: zahlen.klaeren })}>
                 {t('tournament:offenePunkte.klaeren.titel')}
@@ -131,7 +144,7 @@ export function OffenePunkteAnsicht({ tournament, state, onClose, onSpringe, abs
           </section>
         )}
         {zeigeFolgen && (
-          <section ref={folgenRef} style={abschnittStil(!zeigeKlaeren)} aria-labelledby={`${titelId}-folgen`} data-testid="offene-punkte-abschnitt-folgen">
+          <section ref={folgenRef} style={abschnittStil(!zeigeKlaeren && !zeigeFestlegen)} aria-labelledby={`${titelId}-folgen`} data-testid="offene-punkte-abschnitt-folgen">
             <div style={abschnittKopf}>
               <h3 id={`${titelId}-folgen`} style={abschnittTitel} aria-label={t('tournament:offenePunkte.folgen.titelMitZahl', { count: zahlen.folgen })}>
                 {t('tournament:offenePunkte.folgen.titel')}

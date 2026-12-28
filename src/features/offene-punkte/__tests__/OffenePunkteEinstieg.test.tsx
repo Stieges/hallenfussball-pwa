@@ -22,6 +22,8 @@ let folgen = zustand([]);
 // @FU-131: je Gerät ein eigener Speicher (Ollis Tablet, Ollis Handy)
 const geraete = { tablet: new Map<string, string>(), handy: new Map<string, string>() };
 const aktiv: { geraet: keyof typeof geraete } = { geraet: 'tablet' };
+// „Offene Punkte“ fragt seit „Weiterkommen festlegen“ das Recht ab
+vi.mock('../../auth/hooks/useCan', () => ({ useCan: () => true }));
 vi.mock('../../../core/utils/safeStorage', () => ({
   safeLocalStorage: {
     getItem: (k: string) => geraete[aktiv.geraet].get(k) ?? null,

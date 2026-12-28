@@ -32,7 +32,7 @@ const sourceFiles = walk(SRC)
   .filter((f) => !isTest(f.path));
 
 /** Aufrufe, die ein Turnier speichern. Nur Oberfläche und Hooks (core/ speichert nur im Auftrag dieser Stellen). */
-const SAVE_CALL = /\b(onTournamentUpdate|handleTournamentUpdate|handleAsyncTournamentUpdate|saveTournament|softDeleteTournament|restoreTournament)\s*\(/;
+const SAVE_CALL = /\b(onTournamentUpdate|handleTournamentUpdate|handleAsyncTournamentUpdate|saveTournament|softDeleteTournament|restoreTournament|setAdvancement)\s*(?:\?\.)?\(/;
 const UI_DIRS = ['src/features/', 'src/screens/', 'src/components/', 'src/hooks/', 'src/services/', 'src/App.tsx'];
 
 /** Beleg, dass an der Sperrstelle wirklich gefragt wird (Recht über useCan oder Zustand des Turniers). */
@@ -74,6 +74,7 @@ const INVENTORY: Record<string, Entry> = {
   'src/hooks/useSponsors.ts': { gate: `${HOME}SettingsTab.tsx`, why: 'Sponsoren: Formular gesperrt, Kategorie hinter CategoryRightGate' },
   'src/hooks/useMonitors.ts': { gate: `${HOME}MonitorsConfigTab.tsx`, why: 'Monitor-Folien: useCan(manageScreens), Editor öffnet abgeschlossen nicht' },
   'src/screens/TournamentCreationScreen.tsx': { gate: 'src/App.tsx', why: 'Wizard (alle 5 Schritte) öffnet abgeschlossen nicht, App.tsx zeigt den Hinweis' },
+  'src/features/advancement/useAdvancement.ts': { gate: 'src/features/advancement/AdvancementProvider.tsx', why: 'Weiterkommen festlegen: Dialog nur mit useCanState(manageLifecycle) – nach dem Abschluss gesperrt' },
   // --- bewusst frei ---
   'src/hooks/useCopyTournament.ts': { free: 'Kopie/Probe-Kopie legt ein NEUES Turnier an (@LZ-037: Ablage bleibt)' },
   'src/hooks/useDashboardActions.ts': { free: 'Import legt ein NEUES Turnier an (neue Kennung, @W1-041); Papierkorb leeren löscht nur Turniere im Papierkorb' },
