@@ -4,4 +4,4 @@
 # und die CI-Tests spielen jede Migration weiter ein.
 # Format je Zeile: <dateiname> <frist YYYY-MM-DD> <commit-vorher (origin/main vor dem Merge)>
 # Nach dem Einspielen im Fenster entfernt der Controller die Zeile (Freigabe-Unterlage des Pakets, § 2).
-20261229_001_weiterkommen_festlegen.sql 2027-01-10 6f6cb477cb484f3ddfea2c872a4362ec19777ef4
+20261229_001_weiterkommen_festlegen.sql 2027-01-10 53c969a42cebefb116633722b09fa9949da4c817
