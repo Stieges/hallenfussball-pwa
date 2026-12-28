@@ -1,0 +1,57 @@
+name: Weiterkommen-Festlegen
+
+# hf-pt8f (@TM-062, @ET-004): „Weiterkommen festlegen“ nach beidseitigem Nichtantritt
+# (supabase/migrations/20261229_001_weiterkommen_festlegen.sql). scripts/weiterkommen-festlegen-check.sh spielt Baseline +
+# alle neueren Migrationen in einen eigenen Wegwerf-Container und prueft Weiterkommen, Plaetze, Abschluss, Aendern,
+# Verfall, Hinweise, Eingaben, Rechte, oeffentliche Antwort, Gleichzeitigkeit, Stoerung, Einspielen, Rueckweg und
+# Vorpruefung. Die Gegenprobe beweist, dass der Check Fehler erkennt.
+
+# push: main (@TA-022): wie ko-weiterrueck.yml.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/**'
+      - 'supabase/rollbacks/20261229_001_weiterkommen_festlegen_rollback.sql'
+      - 'scripts/weiterkommen-festlegen-check.sh'
+      - 'scripts/lib/weiterkommen-festlegen-harness.sql'
+      - 'scripts/lib/tournament-lifecycle-harness.sql'
+      - 'scripts/lib/speichern-eins-harness.sql'
+      - 'scripts/lib/ko-weiterrueck-harness.sql'
+      - 'scripts/lib/group-completion-harness.sql'
+      - 'scripts/lib/migrations-since-baseline.sh'
+      - 'src/core/standings/__fixtures__/group-state.json'
+      - '.github/workflows/weiterkommen-festlegen.yml'
+  pull_request:
+    paths:
+      - 'supabase/migrations/**'
+      - 'supabase/rollbacks/20261229_001_weiterkommen_festlegen_rollback.sql'
+      - 'scripts/weiterkommen-festlegen-check.sh'
+      - 'scripts/lib/weiterkommen-festlegen-harness.sql'
+      - 'scripts/lib/tournament-lifecycle-harness.sql'
+      - 'scripts/lib/speichern-eins-harness.sql'
+      - 'scripts/lib/ko-weiterrueck-harness.sql'
+      - 'scripts/lib/group-completion-harness.sql'
+      - 'scripts/lib/migrations-since-baseline.sh'
+      - 'src/core/standings/__fixtures__/group-state.json'
+      - '.github/workflows/weiterkommen-festlegen.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  weiterkommen-festlegen:
+    name: Weiterkommen festlegen (Postgres-Wegwerfcontainer)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Weiterkommen festlegen pruefen
+        # Exit 1 bei jeder Abweichung. Der Container wird per trap entfernt.
+        run: bash scripts/weiterkommen-festlegen-check.sh
+
+      - name: Gegenprobe (ohne die Migration und je Mutation M1-M7 muss die genannte Gruppe ROT sein)
+        run: bash scripts/weiterkommen-festlegen-check.sh --gegenprobe

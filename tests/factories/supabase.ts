@@ -96,6 +96,9 @@ export function createMatchRow(
     forfeit_absent: null,
     original_start: null,
     reassigned_at: null,
+    // advance_team_id, advance_shared (20261229_001).
+    advance_team_id: null,
+    advance_shared: false,
     skipped_reason: null,
     skipped_at: null,
     duration_minutes: null,

@@ -476,8 +476,13 @@ check S "@TM-187 Gegenbeispiel: unbekannte Phase weiter abgelehnt" "abgelehnt" "
 check S "Rechte-Assertion nachruecken-runde-achtelfinale" "nachruecken-runde-achtelfinale|t" \
   "$({ echo "GRANT ci_schema_reader TO postgres; SET ROLE ci_schema_reader;"; cat "$REPO_ROOT/scripts/db_privilege_assertions.sql"; } | psql_value 2>&1 | grep '^nachruecken-' || true)"
 # klaerung-ruecknahme-ende (20261227_001) und sieger-nach-schiessen-engine (20261228_001) gehoeren zu spaeteren Migrationen.
+# 20261229_001 (Weiterkommen festlegen) aendert public_payload und damit die md5 in public-read-core-unchanged: nur fuer
+# diesen Assertion-Lauf einspielen und gleich wieder zurueckbauen.
+WK_DA=0
+if psql_stdin < "$MIGRATIONS_DIR/20261229_001_weiterkommen_festlegen.sql" >/dev/null 2>&1; then WK_DA=1; fi
 check S "alle Rechte-Zusicherungen |t (auch die Zaehlungen der match_engine-Funktionen mit der neuen Hilfe)" "" \
   "$({ echo "SET ROLE ci_schema_reader;"; cat "$REPO_ROOT/scripts/db_privilege_assertions.sql"; } | psql_value 2>&1 | grep -v '|t$' | grep -vE '^(klaerung-ruecknahme-ende|sieger-nach-schiessen-engine)\|' | head -8 || true)"
+if [[ "$WK_DA" -eq 1 ]]; then psql_stdin < "$REPO_ROOT/supabase/rollbacks/20261229_001_weiterkommen_festlegen_rollback.sql" >/dev/null; fi
 
 vergleich neu
 for g in zwei eine; do
