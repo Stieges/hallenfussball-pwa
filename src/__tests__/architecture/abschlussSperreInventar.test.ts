@@ -54,6 +54,8 @@ const INVENTORY: Record<string, Entry> = {
   [`${HOME}hooks/useCockpitSettingsSpeichern.ts`]: { gate: `${HOME}ManagementTab.tsx`, why: 'Cockpit-Einstellungen speichern (aus ManagementTab herausgelöst): canChangeRules aus useCan, Einstieg gesperrt' },
   [`${HOME}SettingsTab.tsx`]: { gate: `${HOME}SettingsTab.tsx`, why: 'Formular hinter useCan(tournamentSettings), Wizard-Einstieg hinter useCan(restructure)' },
   [`${HOME}TeamsTab.tsx`]: { gate: `${HOME}TeamsTab.tsx`, why: 'useCan(teams/restructure)' },
+  [`${HOME}hooks/useTeamAppearance.ts`]: { gate: `${HOME}TeamsTab.tsx`, why: 'Logo und Farbe (aus TeamsTab herausgeteilt): Tasten nur hinter useCan(teams)' },
+  [`${HOME}hooks/useTeamRename.ts`]: { gate: `${HOME}TeamsTab.tsx`, why: 'Umbenennen (aus TeamsTab herausgeteilt): Taste nur hinter useCan(teams)' },
   [`${HOME}components/TeamsBibColors.tsx`]: { gate: `${HOME}TeamsTab.tsx`, why: 'Leibchenfarben: nur eingebunden hinter useCan(teams) im Reiter Teams (@W3-029); abgeschlossen = nicht angeboten' },
   [`${HOME}ManagementTabContent.tsx`]: { gate: 'src/screens/TournamentManagementScreen.tsx', why: 'reicht die Speicherwege nur an die Reiter weiter; die Sperre sitzt im Screen (useTournamentClosed: Hinweis-Kasten, Monitor-Editor) und in den Reitern (SettingsTab, TeamsTab, ...)' },
   // --- gesperrt, Sperre sitzt im Elternteil ---
