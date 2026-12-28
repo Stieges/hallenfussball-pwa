@@ -48,6 +48,19 @@ describe('Ablehnungen in Klartext, mit dem nächsten Schritt', () => {
     expect(rejectionView({ code: 'STALE_STATE' }, t).action).toBe('reloadState');
   });
 
+  it('@LZ-106: die Festlegung hat sich während des Abschließens geändert → „Stand neu laden“ wie beim geänderten Stand', () => {
+    const v = rejectionView({ code: 'INVALID_STANDINGS', reason: 'PLACEMENT_GAME' }, t);
+    expect(v).toEqual(rejectionView({ code: 'STALE_STATE' }, t));
+    expect(v.action).toBe('reloadState');
+  });
+
+  it('Gegenbeispiel: andere Gründe für unpassende Platzierungen bleiben bei der allgemeinen Meldung', () => {
+    const generic = rejectionView({ code: 'UNEXPECTED' }, t);
+    for (const reason of ['SHAPE', 'TEAM_SET', 'PLACE_NUMBERS', 'GROUP_ORDER', 'GROUP_PLACES', 'PROVISIONAL'] as const) {
+      expect(rejectionView({ code: 'INVALID_STANDINGS', reason }, t)).toEqual(generic);
+    }
+  });
+
   it('@LZ-022 kein Recht und Gast-Turnier: keine Wiederholung anbieten', () => {
     expect(rejectionView({ code: 'FORBIDDEN' }, t).action).toBe('close');
     expect(rejectionView({ code: 'LOCAL' }, t).action).toBe('close');
