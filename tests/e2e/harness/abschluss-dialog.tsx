@@ -4,7 +4,7 @@
  * der Abschluss-Dienst (ein fester Zustand), weil Konto, Server und ein abgeschlossenes Turnier offline fehlen. Nur Testumgebung,
  * nicht Teil des Builds. Beispiel wie in den abgenommenen Mockups (Nikolaus-Turnier, 6 Teams, Strafstoßschießen 4:3 um Platz 1).
  * Adresse: `?szene=<id>` (`&sprache=en`); ids: dlg-a, dlg-alang, dlg-b, dlg-blang, dlg-bw, dlg-bt, dlg-nonet, dlg-busy, dlg-unconf,
- * dlg-err, dlg-stale, dlg-done-by, vw-vorschlag, vw-ohne, vw-spaet, vw-vorab (@LZ-093), sp-vorschlag (@LZ-007: Vorschlag oben im Spielplan), c, c-leer.
+ * dlg-err, dlg-stale, dlg-team (@ET-075), dlg-done-by, vw-vorschlag, vw-ohne, vw-spaet, vw-vorab (@LZ-093), sp-vorschlag (@LZ-007: Vorschlag oben im Spielplan), c, c-leer.
  */
 import { useEffect, useState } from 'react';
 import ReactDOM from 'react-dom/client';
@@ -83,6 +83,7 @@ const STATES: Record<string, FinishState> = {
   'dlg-nonet': { phase: 'confirming', ready },
   'dlg-busy': { phase: 'sending' },
   'dlg-unconf': { phase: 'unconfirmed', serverLifecycle: 'running' },
+  'dlg-team': { phase: 'rejected', reason: { code: 'TEAM_REMOVED', names: ['FC Nord'] } },
   'dlg-err': { phase: 'rejected', reason: { code: 'UNEXPECTED' } },
   'dlg-stale': { phase: 'rejected', reason: { code: 'STALE_STATE' } },
   'dlg-done-by': { phase: 'rejected', reason: { code: 'ALREADY_FINISHED', at: '2026-11-28T13:10:00+01:00', by: 'Maria' } },

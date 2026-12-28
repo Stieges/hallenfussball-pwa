@@ -85,12 +85,31 @@ export function analyzeTeamMatches(
   };
 }
 
+/** @ET-073: Stand der Finalrunden-Spiele eines Teams, das deshalb nicht entfernt werden darf. */
+export type FinalRoundRemovalBlock = 'open' | 'running' | 'done';
+
+/** @ET-073/@ET-074: gesperrt ist, wer auf einer Seite eines Spiels der Finalrunde steht (Platzhalter sperren niemanden). */
+export function finalRoundRemovalBlock(matches: readonly Match[], teamId: string): FinalRoundRemovalBlock | null {
+  const own = matches.filter((m) => m.isFinal === true && matchInvolvesTeam(m, teamId));
+  if (own.length === 0) {
+    return null;
+  }
+  if (own.some((m) => m.matchStatus === 'running' || m.matchStatus === 'paused')) {
+    return 'running';
+  }
+  const isDone = (m: Match) => m.matchStatus === 'finished' || m.matchStatus === 'skipped'
+    || (m.matchStatus === undefined && matchHasResult(m));
+  return own.every(isDone) ? 'done' : 'open';
+}
+
 /**
  * Result of a team deletion operation
  */
 export interface TeamDeletionResult {
   success: boolean;
   team: Team;
+  /** @ET-073: gesetzt, wenn nichts entfernt wurde, weil das Team in der Finalrunde steht. */
+  blocked: FinalRoundRemovalBlock | null;
 
   // Stats
   matchesRemoved: number;
@@ -110,6 +129,7 @@ export interface TeamDeletionResult {
  * Rules:
  * - Matches WITHOUT results: Remove from schedule completely
  * - Matches WITH results: Keep in schedule, mark team as removed
+ * - @ET-073: a team in the final round is not removed at all
  */
 export function deleteTeamSafely(
   tournament: Pick<Tournament, 'teams' | 'matches'>,
@@ -119,6 +139,20 @@ export function deleteTeamSafely(
 
   if (!team) {
     throw new Error(`Team with ID ${teamId} not found`);
+  }
+
+  const blocked = finalRoundRemovalBlock(tournament.matches, teamId);
+  if (blocked) {
+    return {
+      success: false,
+      team,
+      blocked,
+      matchesRemoved: 0,
+      matchesPreserved: 0,
+      updatedTeams: tournament.teams,
+      updatedMatches: tournament.matches,
+      removedMatchIds: [],
+    };
   }
 
   // @W5-009: dieselbe Aufteilung wie die Warnung im Dialog (analyzeTeamMatches, matchHasEvents).
@@ -143,6 +177,7 @@ export function deleteTeamSafely(
     return {
       success: true,
       team,
+      blocked: null,
       matchesRemoved: unprotectedIds.length,
       matchesPreserved: protectedIds.length,
       updatedTeams,
@@ -160,6 +195,7 @@ export function deleteTeamSafely(
   return {
     success: true,
     team,
+    blocked: null,
     matchesRemoved: unprotectedIds.length,
     matchesPreserved: 0,
     updatedTeams,
@@ -172,31 +208,28 @@ export function deleteTeamSafely(
 export type TranslateFn = (key: string, values?: Record<string, string | number>) => string;
 
 /**
- * Warnung im Lösch-Dialog (Texte in tournament.json, teams.deleteDialog, Plural `_one`/`_other`).
- * Die Aufteilung folgt deleteTeamSafely: geschützte Spiele bleiben, die übrigen fallen weg.
+ * Text der Rückfrage vor dem Entfernen (@ET-076; tournament.json, teams.deleteDialog, Plural `_one`/`_other`): ein Absatz,
+ * nur die zutreffenden Sätze. Die Aufteilung folgt deleteTeamSafely: hat das Team Spiele mit Ereignissen, bleiben diese
+ * und das Team lässt sich wiederherstellen; sonst wird es ganz gelöscht.
  */
-export function getTeamDeletionWarning(analysis: TeamMatchAnalysis, t: TranslateFn): string | null {
+export function getTeamDeletionWarning(analysis: TeamMatchAnalysis, t: TranslateFn): string {
   const name = analysis.teamName;
-  const protectedCount = analysis.matchesProtected;
-  const unprotectedCount = analysis.matchesUnprotected;
+  const kept = analysis.matchesProtected;
+  const open = analysis.matchesUnprotected;
+  const sentences: string[] = [];
 
-  if (protectedCount === 0 && unprotectedCount === 0) {
-    return null; // No matches, no warning needed
+  if (kept > 0) {
+    sentences.push(t('teams.deleteDialog.kept', { count: kept }));
   }
-
-  if (protectedCount === 0) {
-    return t('teams.deleteDialog.warningUnprotected', { name, count: unprotectedCount });
+  if (open > 0) {
+    sentences.push(t('teams.deleteDialog.removed', { count: open }));
   }
-
-  if (unprotectedCount === 0) {
-    return t('teams.deleteDialog.warningProtected', { name, count: protectedCount });
+  if (kept === 0) {
+    sentences.push(t('teams.deleteDialog.gone', { name }));
+  } else if (open > 0) {
+    sentences.push(t('teams.deleteDialog.notBack', { name, count: open }));
   }
-
-  return t('teams.deleteDialog.warningMixed', {
-    name,
-    kept: t('teams.deleteDialog.partKept', { count: protectedCount }),
-    removed: t('teams.deleteDialog.partRemoved', { count: unprotectedCount }),
-  });
+  return sentences.join(' ');
 }
 
 /**

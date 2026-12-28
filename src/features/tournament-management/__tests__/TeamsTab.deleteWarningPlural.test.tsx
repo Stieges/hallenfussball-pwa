@@ -1,7 +1,7 @@
 /**
  * @W5-009: Der Lösch-Dialog nennt im echten DE-i18n die richtige Anzahl und die richtige Einzahl/Mehrzahl.
- * Team mit 1 Spiel mit halbem Ergebnis + 2 Spielen ohne Ergebnis: „1 Spiel … bleibt erhalten“ und
- * „2 Spiele … werden entfernt“. Gegenbeispiel: genau 1 ungeschütztes Spiel → Einzahl.
+ * Team mit 1 Spiel mit halbem Ergebnis + 2 Spielen ohne Ergebnis: „1 gespieltes Spiel bleibt erhalten“ und
+ * „2 offene Spiele werden gelöscht“. Gegenbeispiel: genau 1 ungeschütztes Spiel → Einzahl.
  * Gegenprobe (manuell): Plural-Schlüssel entfernen bzw. Analyse auf matchesWithResults umstellen → rot.
  */
 import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest';
@@ -75,15 +75,15 @@ describe('TeamsTab – Lösch-Dialog Warnung Einzahl/Mehrzahl (@W5-009)', () => 
       match('m-p2', vs(NORD, WEST)),
     ];
     const dialog = await openLoeschenFuerNord();
-    expect(dialog).toHaveTextContent('1 Spiel mit Ergebnis oder Ereignissen bleibt erhalten');
-    expect(dialog).toHaveTextContent('2 Spiele ohne Ergebnis und ohne Ereignisse werden entfernt');
+    expect(dialog).toHaveTextContent(
+      '1 gespieltes Spiel bleibt erhalten. 2 offene Spiele werden gelöscht. Sie kommen nicht zurück, auch wenn du FC Nord wiederherstellst.',
+    );
   });
 
   it('Gegenbeispiel: genau 1 ungeschütztes Spiel → Einzahl', async () => {
     currentMatches = [match('m-p1', vs(NORD, SUED))];
     const dialog = await openLoeschenFuerNord();
-    expect(dialog).toHaveTextContent('hat ein geplantes Spiel ohne Ergebnis und ohne Ereignisse');
-    expect(dialog).toHaveTextContent('Es wird aus dem Spielplan entfernt.');
+    expect(dialog).toHaveTextContent('1 offenes Spiel wird gelöscht. FC Nord wird ganz gelöscht und lässt sich nicht wiederherstellen.');
     expect(dialog).not.toHaveTextContent('Spiele');
   });
 });

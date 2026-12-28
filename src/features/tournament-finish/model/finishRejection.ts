@@ -34,6 +34,8 @@ export function rejectionView(reason: FinishRejection, t: FinishT, language = 'd
       return fail(t(tkey('ownOutbox'), { count: reason.pending }));
     case 'STALE_STATE':
       return fail(t(tkey('stale')), 'reloadState');
+    case 'TEAM_REMOVED':
+      return fail(t(tkey('teamRemoved'), { count: reason.names.length, names: reason.names.join(', ') }), 'close');
     case 'PROVISIONAL':
       return fail(t(tkey('provisional')), 'close');
     case 'NOT_RUNNING':
