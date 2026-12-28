@@ -8,9 +8,12 @@ import { effectiveHostTeamIds } from '../../../core/models/hostTeams';
 export function hasStructuralChanges(current: Tournament, next: Tournament): boolean {
   const teamSignature = (t: Tournament): string =>
     [...t.teams]
-      .map((team) => `${team.id}:${team.isRemoved ? 1 : 0}`)
+      .map((team) => `${team.id}:${team.isRemoved ? 1 : 0}:${team.group ?? ''}`)
       .sort()
       .join('|');
+  // Eine Gruppenliste ohne eigene Angaben (so legt der Schritt „Gruppen & Felder“ sie an) gleicht keiner Liste.
+  const groupSignature = (t: Tournament): string =>
+    JSON.stringify(t.groups?.some((group) => group.customName ?? group.shortCode ?? group.allowedFieldIds) ? t.groups : undefined);
   return (
     teamSignature(current) !== teamSignature(next) ||
     current.numberOfFields !== next.numberOfFields ||
@@ -35,7 +38,7 @@ export function hasStructuralChanges(current: Tournament, next: Tournament): boo
     (current.openingMode ?? '') !== (next.openingMode ?? '') ||
     current.useDFBKeys !== next.useDFBKeys ||
     current.dfbKeyPattern !== next.dfbKeyPattern ||
-    JSON.stringify(current.groups) !== JSON.stringify(next.groups) ||
+    groupSignature(current) !== groupSignature(next) ||
     JSON.stringify(current.finalsConfig) !== JSON.stringify(next.finalsConfig) ||
     JSON.stringify(current.finals) !== JSON.stringify(next.finals) ||
     JSON.stringify(current.refereeConfig) !== JSON.stringify(next.refereeConfig)

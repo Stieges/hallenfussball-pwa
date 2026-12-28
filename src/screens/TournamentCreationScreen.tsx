@@ -8,6 +8,10 @@ import { ConfirmDialog, useConfirmDialog } from '../components/ui/ConfirmDialog'
 import { TournamentPreview } from '../features/tournament-creation/TournamentPreview';
 import { ReplanPanel } from '../features/tournament-creation/components/ReplanPanel';
 import { finalsErrorText } from '../features/tournament-creation/utils/finalsErrorText';
+import { groupAssignmentErrorText } from '../features/tournament-creation/utils/groupAssignmentText';
+import { ScheduleErrorNotice } from '../features/tournament-creation/components/ScheduleErrorNotice';
+import { usePublishedSaveLock } from '../features/tournament-creation/hooks/usePublishedSaveLock';
+import { assertGroupAssignment, GroupAssignmentError } from '../core/models/groupAssignment';
 import { PublishErrorNotice } from '../features/tournament-creation/components/PublishErrorNotice';
 import type { ReplanSession } from '../features/tournament-creation/utils/replan';
 import { useGuardedReplan } from '../features/tournament-creation/hooks/useGuardedReplan';
@@ -23,7 +27,7 @@ import { useTournamentWizard } from '../hooks/useTournamentWizard';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { generateFullSchedule } from '../core/generators';
 import { IncompleteScheduleError } from '../core/generators/incompleteScheduleError';
-import { cssVars, fontSizesMd3 } from '../design-tokens'
+import { cssVars } from '../design-tokens'
 import { useToast } from '../components/ui/Toast';
 import { useRepository } from '../hooks/useRepository';
 import { useIsOnline } from '../hooks/useOnlineStatus';
@@ -178,14 +182,17 @@ export const TournamentCreationScreen: React.FC<TournamentCreationScreenProps> =
   // SCREEN-SPECIFIC FUNCTIONS (Autosave, Preview, Publish)
   // ============================================================================
 
+  const saveLock = usePublishedSaveLock(existingTournament, createDraftTournament); // @GB-026
+  const [errorLeadsToTeams, setErrorLeadsToTeams] = useState(false); // @GB-024
+
   // Helper function to save as draft
   // IMPORTANT: Always use defaultSaveTournament for autosave, not saveTournament!
   // saveTournament might be mapped to onSave which triggers navigation back to dashboard
   const saveAsDraft = useCallback(async () => {
-    if (!hasUnsavedChanges()) { return; }
+    if (!hasUnsavedChanges() || saveLock.holdsBackSave()) { return; }
 
     try {
-      await saveDraft();
+      saveLock.rememberSaved(await saveDraft());
 
       // Show save confirmation notification
       showSaveConfirmation();
@@ -196,7 +203,7 @@ export const TournamentCreationScreen: React.FC<TournamentCreationScreenProps> =
         console.error('[TournamentCreation] Failed to save draft:', error);
       }
     }
-  }, [hasUnsavedChanges, saveDraft, showSaveConfirmation]);
+  }, [hasUnsavedChanges, saveDraft, showSaveConfirmation, saveLock]);
 
   // Helper function to change step with autosave, slide animation, and URL update
   const handleStepChange = useCallback((newStep: number) => {
@@ -258,6 +265,8 @@ export const TournamentCreationScreen: React.FC<TournamentCreationScreenProps> =
       // B-02 Paket A (@W5-005): Im Bearbeiten-Modus wird die Strukturänderung
       // als Neuplanung mit Vorschau angeboten – bis zur Bestätigung ändert sich
       // nichts (@W5-007), nach dem Anpfiff nicht (@W5-008).
+      // Veröffentlicht: die Neuplanung prüft selbst und nennt den Grund dort (@GB-026).
+      if (!existingTournament?.publishedAt) { assertGroupAssignment(tournament); }
       if (existingTournament) {
         startReplan(existingTournament, tournament, matchStartState);
         return;
@@ -272,10 +281,12 @@ export const TournamentCreationScreen: React.FC<TournamentCreationScreenProps> =
       const errorMessage = error instanceof IncompleteScheduleError
         ? t('schedule.incomplete', { count: error.missingMatches })
         : error instanceof Error
-          ? finalsErrorText(error, t) ?? error.message
+          ? groupAssignmentErrorText(error, t) ?? finalsErrorText(error, t) ?? error.message
           : 'Unbekannter Fehler beim Erstellen des Spielplans';
       setScheduleError(errorMessage);
-      console.error('[TournamentCreationScreen] Schedule generation failed:', error);
+      setErrorLeadsToTeams(error instanceof GroupAssignmentError);
+      // Die unpassende Einteilung ist eine Eingabe, kein Fehler der App
+      if (!(error instanceof GroupAssignmentError)) { console.error('[TournamentCreationScreen] Schedule generation failed:', error); }
     }
   };
 
@@ -298,6 +309,7 @@ export const TournamentCreationScreen: React.FC<TournamentCreationScreenProps> =
       // Der Server-Code ersetzt den lokal erzeugten; Scheitern laesst das Turnier festgelegt (Hinweis unten).
       const shared = await shareAfterFirstRelease(repository, releasedTournament, { firstRelease, mayShare });
       const published = shared.tournament;
+      saveLock.rememberSaved(published);
       if (shared.status !== 'skipped') { setFormData(published); lastSavedDataRef.current = JSON.stringify(published); }
 
       // Call external save callback if provided (e.g. for potential redirects or parent updates)
@@ -315,10 +327,11 @@ export const TournamentCreationScreen: React.FC<TournamentCreationScreenProps> =
     } catch (error) {
       // Capture error and display to user
       const errorMessage = error instanceof Error
-        ? finalsErrorText(error, t) ?? error.message
+        ? groupAssignmentErrorText(error, t) ?? finalsErrorText(error, t) ?? error.message
         : 'Unbekannter Fehler beim Veröffentlichen des Turniers';
       setScheduleError(errorMessage);
-      console.error('[TournamentCreationScreen] Publish failed:', error);
+      setErrorLeadsToTeams(error instanceof GroupAssignmentError);
+      if (!(error instanceof GroupAssignmentError)) { console.error('[TournamentCreationScreen] Publish failed:', error); }
       // Stay on preview screen to show error
     } finally {
       publishLockRef.current = false;
@@ -327,8 +340,10 @@ export const TournamentCreationScreen: React.FC<TournamentCreationScreenProps> =
   };
 
   const handleSaveDraft = async () => {
+    // @GB-026: Strukturänderung am veröffentlichten Turnier führt zu „Neuplanung prüfen“
+    if (saveLock.holdsBackSave()) { handlePreview(); return; }
     try {
-      await saveDraft();
+      saveLock.rememberSaved(await saveDraft());
       showSuccess('Turnier als Entwurf gespeichert!');
     } catch (error) {
       console.error('[TournamentCreation] Failed to manual save draft:', error);
@@ -367,8 +382,9 @@ export const TournamentCreationScreen: React.FC<TournamentCreationScreenProps> =
   // B-02 (@W5-007): Abbrechen stellt den Ist-Stand des Turniers wieder her.
   const handleReplanCancel = () => {
     setReplanSession(null);
-    if (existingTournament) {
-      setFormData(existingTournament);
+    const lastSaved = saveLock.lastSaved();
+    if (lastSaved) {
+      setFormData(lastSaved);
     }
   };
 
@@ -608,58 +624,13 @@ export const TournamentCreationScreen: React.FC<TournamentCreationScreenProps> =
           {step === 6 && !generatedSchedule && (
             <>
               {scheduleError && (
-                <div
-                  style={{
-                    marginBottom: '24px',
-                    padding: '16px',
-                    background: 'rgba(239, 68, 68, 0.1)',
-                    border: '2px solid rgba(239, 68, 68, 0.3)',
-                    borderRadius: cssVars.borderRadius.md,
+                <ScheduleErrorNotice
+                  message={scheduleError}
+                  onBack={() => {
+                    setScheduleError(null);
+                    if (errorLeadsToTeams) { handleStepChange(5); }
                   }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
-                    <div style={{ color: cssVars.colors.error, fontSize: fontSizesMd3.headlineMedium, flexShrink: 0 }}>
-                      ⚠️
-                    </div>
-                    <div style={{ flex: 1 }}>
-                      <h3
-                        style={{
-                          margin: '0 0 8px 0',
-                          fontSize: cssVars.fontSizes.lg,
-                          fontWeight: cssVars.fontWeights.semibold,
-                          color: cssVars.colors.error,
-                        }}
-                      >
-                        Spielplan konnte nicht erstellt werden
-                      </h3>
-                      <p
-                        style={{
-                          margin: '0 0 12px 0',
-                          fontSize: cssVars.fontSizes.md,
-                          color: cssVars.colors.textPrimary,
-                          lineHeight: '1.5',
-                        }}
-                      >
-                        {scheduleError}
-                      </p>
-                      <button
-                        onClick={() => setScheduleError(null)}
-                        style={{
-                          padding: `${cssVars.spacing.xs} ${cssVars.spacing.sm}`,
-                          background: 'rgba(239, 68, 68, 0.2)',
-                          border: '1px solid rgba(239, 68, 68, 0.4)',
-                          borderRadius: cssVars.borderRadius.sm,
-                          color: cssVars.colors.textPrimary,
-                          fontSize: cssVars.fontSizes.sm,
-                          fontWeight: cssVars.fontWeights.medium,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        Zurück zur Bearbeitung
-                      </button>
-                    </div>
-                  </div>
-                </div>
+                />
               )}
               <Step5_OverviewDirect formData={formData} onSave={handlePreview} createDraft={createDraftTournament} />
             </>

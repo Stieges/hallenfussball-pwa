@@ -21,6 +21,7 @@ import { HostSummaryLines } from './HostSummaryLines';
 import { hostSummary, type HostSummaryInput } from '../utils/hostOpeningSummary';
 import { cssVars } from '../../../design-tokens';
 import { finalsErrorText } from '../utils/finalsErrorText';
+import { groupAssignmentErrorText } from '../utils/groupAssignmentText';
 
 export interface ReplanPanelProps {
   isOpen: boolean;
@@ -99,6 +100,8 @@ export const ReplanPanel: React.FC<ReplanPanelProps> = ({
       : 0;
   const host = preview.status === 'preview' && hostInput ? hostSummary(hostInput, preview.schedule) : undefined;
   const blocked = preview.status !== 'preview';
+  // Bei unpassender Einteilung ist der Grund selbst der Text (`replan.reasonGroupAssignment` = „{{reason}}“).
+  const groupReason = preview.status === 'impossible' ? groupAssignmentErrorText(preview.error, t) : null;
   const pairingOf = (matchId: string): string => {
     const match =
       preview.status === 'preview'
@@ -169,7 +172,7 @@ export const ReplanPanel: React.FC<ReplanPanelProps> = ({
           <div style={boxStyle} data-testid="replan-blocked">
             <p style={hintStyle} data-testid="replan-reason">
               <strong>{t('replan.reason')}:</strong>{' '}
-              {toLooseTranslate(t)(preview.reasonKey, 'reasonCount' in preview && preview.reasonCount !== undefined ? { count: preview.reasonCount } : undefined)}
+              {toLooseTranslate(t)(preview.reasonKey, { reason: groupReason ?? '', ...('reasonCount' in preview && preview.reasonCount !== undefined ? { count: preview.reasonCount } : {}) })}
               {'detail' in preview && preview.detail ? ` (${preview.detail})` : ''}
               {'error' in preview && preview.error !== undefined ? ` ${finalsErrorText(preview.error, t) ?? ''}` : ''}
             </p>

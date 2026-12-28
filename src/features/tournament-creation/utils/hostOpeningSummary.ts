@@ -5,6 +5,7 @@
 import { generateFullSchedule, type GeneratedSchedule } from '../../../core/generators';
 import { hostDuelNumber, hostFollowCount } from '../../../core/generators/hostSpacing';
 import { hostOpeningInfo } from '../../../core/models/hostTeams';
+import { assertGroupAssignment } from '../../../core/models/groupAssignment';
 import { DEFAULT_OPENING_MODE, type OpeningMode, type Team, type Tournament } from '../../../types/tournament';
 
 /** Felder des Entwurfs, die die Zusammenfassung braucht. */
@@ -30,6 +31,7 @@ export function planForHostSummary(draft: Tournament): GeneratedSchedule | null 
   try {
     // wie `buildReplanPreview`: entfernte Teams spielen nicht mit, sonst nennen Übersicht und Vorschau verschiedene Nummern
     const teams = draft.teams.filter((team) => !team.isRemoved);
+    assertGroupAssignment(draft);
     return generateFullSchedule({ ...draft, teams, numberOfTeams: teams.length, matches: [] });
   } catch {
     return null;

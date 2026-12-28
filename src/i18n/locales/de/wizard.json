@@ -217,14 +217,6 @@
     "teamsAdded_other": "{{count}} Teams hinzugefügt",
     "groupsCanBeAssigned": "Gruppen können jetzt zugewiesen werden",
     "warnings": {
-      "unassigned_one": "{{count}} Team ohne Gruppenzuordnung",
-      "unassigned_other": "{{count}} Teams ohne Gruppenzuordnung",
-      "unassignedAction": "Gruppen automatisch zuweisen",
-      "emptyGroup_one": "Gruppe {{groups}} hat keine Teams",
-      "emptyGroup_other": "Gruppen {{groups}} haben keine Teams",
-      "emptyGroupAction": "Gruppen neu verteilen",
-      "singleTeamGroup_one": "Gruppe {{groups}} hat nur 1 Team – keine Spiele möglich",
-      "singleTeamGroup_other": "Gruppen {{groups}} haben nur 1 Team – keine Spiele möglich",
       "unbalanced": "Ungleiche Gruppengrößen ({{distribution}})",
       "unbalancedAction": "Für faireren Spielplan gleichmäßig verteilen",
       "distribution": "Gruppenverteilung: {{distribution}}"
@@ -701,7 +693,8 @@
       "chooseFinals": "Eine andere Finalrunde wählen oder mit 1 oder 2 Gruppen planen.",
       "placements": "Das Spiel um diesen Platz abwählen oder die Finalrunde ändern.",
       "moreTeams": "Weniger Teams in die Finalrunde nehmen oder die Gruppen vergrößern."
-    }
+    },
+    "reasonGroupAssignment": "{{reason}}"
   },
   "publish": {
     "button": "Turnier fertigstellen",
@@ -819,5 +812,19 @@
       "A": "Heimseite",
       "B": "Gastseite"
     }
+  },
+  "groupAssignment": {
+    "modeHint": "Die Teams haben noch keine Gruppe. Verteile sie im Schritt „Teams“.",
+    "unassigned_one": "{{count}} Team ohne Gruppe",
+    "unassigned_other": "{{count}} Teams ohne Gruppe",
+    "countMismatch_one": "Gruppe {{groups}} hat keine Teams",
+    "countMismatch_other": "Gruppen {{groups}} haben keine Teams",
+    "singleTeam_one": "Gruppe {{groups}} hat nur 1 Team",
+    "singleTeam_other": "Gruppen {{groups}} haben nur 1 Team",
+    "tooFewTeams": "Zu wenige Teams: Jede Gruppe braucht mindestens 2."
+  },
+  "scheduleError": {
+    "title": "Spielplan konnte nicht erstellt werden",
+    "back": "Zurück zur Bearbeitung"
   }
 }
