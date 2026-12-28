@@ -48,7 +48,8 @@ describe('@ET-073 Ein Team in der Finalrunde lässt sich nicht entfernen', () =>
     expect(dialog).toHaveTextContent('teams.removalBlocked.reason');
     expect(dialog).toHaveTextContent(hint);
     // Screenreader: die Begründung ist die Beschreibung des Dialogs, nicht nur irgendwo darin
-    expect(dialog.closest('[aria-describedby]') ?? dialog.querySelector('[aria-describedby]')).toHaveAccessibleDescription(new RegExp(`teams\\.removalBlocked\\.reason.*${hint.replace(/\./g, '\\.')}`));
+    expect(dialog.closest('[aria-describedby]') ?? dialog.querySelector('[aria-describedby]'))
+      .toHaveAccessibleDescription(`tournament:teams.removalBlocked.reason tournament:${hint}`);
     expect(screen.queryByTestId('team-delete-dialog')).not.toBeInTheDocument();
     await user.click(screen.getByTestId('team-removal-blocked-close'));
     expect(screen.queryByTestId('team-removal-blocked-dialog')).not.toBeInTheDocument();
