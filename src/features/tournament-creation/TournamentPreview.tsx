@@ -11,6 +11,8 @@ import { CSSProperties, useContext, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Tournament, FinalsConfig } from '../../types/tournament';
 import { GeneratedSchedule, generateFullSchedule } from '../../core/generators';
+import { resolveHandReferees, withHandReferee } from '../../core/generators/handReferees';
+import { HandRefereeHint } from './components/HandRefereeHint';
 import { IncompleteScheduleError } from '../../core/generators/incompleteScheduleError';
 import { ScheduleDisplay } from '../../components/ScheduleDisplay';
 import { RefereeAssignmentEditor } from '../../components/RefereeAssignmentEditor';
@@ -90,40 +92,24 @@ export const TournamentPreview: React.FC<TournamentPreviewProps> = ({
     applyChange({ ...currentTournament, finalsConfig: config });
   };
 
+  // @W3-036: die Wahl merkt sich das Spiel, nicht die Spiel-ID (die ist nach jeder Neuerzeugung eine andere)
+  const applyRefereeConfig = (refereeConfig: Tournament['refereeConfig']): void => {
+    applyChange({ ...currentTournament, refereeConfig });
+  };
+
   const handleRefereeAssignment = (matchId: string, refereeNumber: number | null) => {
-    const updatedTournament = { ...currentTournament };
-
-    // Update manual assignments
-    if (!updatedTournament.refereeConfig) {
-      return;
-    }
-
-    const manualAssignments = { ...(updatedTournament.refereeConfig.manualAssignments ?? {}) };
-
-    if (refereeNumber === null) {
-      // eslint-disable-next-line @typescript-eslint/no-dynamic-delete -- Intentional cleanup of manual assignment
-      delete manualAssignments[matchId];
-    } else {
-      manualAssignments[matchId] = refereeNumber;
-    }
-
-    updatedTournament.refereeConfig = {
-      ...updatedTournament.refereeConfig,
-      manualAssignments,
-    };
-    applyChange(updatedTournament);
+    applyRefereeConfig(withHandReferee(currentTournament, schedule.allMatches, matchId, refereeNumber));
   };
 
   const handleResetRefereeAssignments = () => {
-    const updatedTournament = { ...currentTournament };
+    const config = currentTournament.refereeConfig;
+    if (config) { applyRefereeConfig({ ...config, manualAssignments: undefined, handAssignments: undefined }); }
+  };
 
-    if (updatedTournament.refereeConfig) {
-      updatedTournament.refereeConfig = {
-        ...updatedTournament.refereeConfig,
-        manualAssignments: {},
-      };
-      applyChange(updatedTournament);
-    }
+  const handleDismissStaleReferees = () => {
+    const config = currentTournament.refereeConfig;
+    const stale = new Set(resolveHandReferees(currentTournament, schedule.allMatches).stale);
+    if (config) { applyRefereeConfig({ ...config, handAssignments: config.handAssignments?.filter((hand) => !stale.has(hand)) }); }
   };
 
   const handleFieldChange = (matchId: string, fieldNumber: number) => {
@@ -339,6 +325,8 @@ export const TournamentPreview: React.FC<TournamentPreviewProps> = ({
           </div>
         )}
 
+        <HandRefereeHint count={schedule.staleHandReferees ?? 0} onDismiss={handleDismissStaleReferees} />
+
         <ScheduleDisplay
           schedule={schedule}
           tournamentTeams={currentTournament.teams}
@@ -351,7 +339,7 @@ export const TournamentPreview: React.FC<TournamentPreviewProps> = ({
         {currentTournament.refereeConfig && currentTournament.refereeConfig.mode !== 'none' && (
           <RefereeAssignmentEditor
             matches={schedule.allMatches}
-            refereeConfig={currentTournament.refereeConfig} teams={currentTournament.teams}
+            refereeConfig={schedule.refereeConfig ?? currentTournament.refereeConfig} teams={currentTournament.teams}
             onAssignmentChange={handleRefereeAssignment}
             onResetAssignments={handleResetRefereeAssignments}
           />

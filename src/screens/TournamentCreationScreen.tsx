@@ -374,10 +374,12 @@ export const TournamentCreationScreen: React.FC<TournamentCreationScreenProps> =
 
   // E2: „Speichern & Zurück" – nur Metadaten geändert speichert direkt,
   // eine Strukturänderung führt über handlePreview ins Neuplanen-Panel.
+  // @W3-036: ein Entwurf mit Hand-Zuteilungen auch – dort steht, ob eine Wahl nicht mehr gilt.
   const handleSaveAndBack = () => {
     if (
       existingTournament &&
-      hasStructuralChanges(existingTournament, createDraftTournament())
+      (createDraftTournament().refereeConfig?.handAssignments?.length ||
+        hasStructuralChanges(existingTournament, createDraftTournament()))
     ) {
       handlePreview();
       return;

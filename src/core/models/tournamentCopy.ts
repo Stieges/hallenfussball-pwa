@@ -135,6 +135,8 @@ export function buildCopiedTournament(
   const refereeConfig = tournament.refereeConfig && {
     ...tournament.refereeConfig,
     manualAssignments: remapByMatchId(tournament.refereeConfig.manualAssignments, matchIdMap),
+    // @W3-036: Wahlen der Vorschau hängen an den Team-IDs des Originals und kommen nicht mit
+    handAssignments: undefined,
   };
   return {
     ...tournament,

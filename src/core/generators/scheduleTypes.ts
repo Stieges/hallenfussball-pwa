@@ -161,6 +161,8 @@ export interface GeneratedSchedule {
 
   /** Schiedsrichter-Konfiguration */
   refereeConfig?: RefereeConfig
+  /** @W3-036: Hand-Zuteilungen der Vorschau, die nicht mehr gelten */
+  staleHandReferees?: number
 
   /** Eingeschobene Mindestpausen der Finalrunde (@W4-010), aus dem Plan abgeleitet, nicht gespeichert */
   restPauses?: RestPause[]

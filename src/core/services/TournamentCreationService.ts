@@ -345,6 +345,14 @@ export class TournamentCreationService {
         // Let's check src/types/tournament.ts for Match interface.
         // Assuming Date is correct based on generator logic.
 
+        // @W3-036: aus den Wahlen der Vorschau werden Hand-Zuteilungen nach Spiel-ID; Einträge ohne Spiel entfallen.
+        // `handAssignments` darf nie in ein geteiltes Turnier: `public_payload` gibt `referee_config` (bis auf die Namen)
+        // ganz aus, dieses Entfernen ist der einzige Schutz.
+        if (tournament.refereeConfig) {
+            const { handAssignments: _wizardOnly, ...refereeConfig } = schedule.refereeConfig ?? tournament.refereeConfig;
+            tournament.refereeConfig = refereeConfig;
+        }
+
         tournament.status = 'published';
         tournament.updatedAt = new Date().toISOString();
 

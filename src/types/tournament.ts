@@ -217,6 +217,17 @@ export interface RefereeConfig {
 
   // Manuelle Zuweisungen (überschreibt automatische Verteilung)
   manualAssignments?: Record<string, number>; // matchId → refereeNumber
+
+  // @W3-036: Hand-Zuteilungen der Vorschau, solange das Turnier nicht fertiggestellt ist (Spiel-IDs sind dort je
+  // Erzeugung neu, siehe `core/generators/handReferees.ts`). Beim Fertigstellen werden daraus `manualAssignments`.
+  handAssignments?: HandReferee[];
+}
+
+export interface HandReferee {
+  game: string; // welches Spiel (Phase, Gruppe, Art, Paarung)
+  place: string; // Feld und Minuten ab dem ersten Anstoß
+  setup: string; // Modus, Teams, Spielzeit, Felder zum Zeitpunkt der Wahl
+  referee: number;
 }
 
 /**

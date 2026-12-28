@@ -16,6 +16,7 @@ import type { ReplanPreviewResult } from '../utils/replan';
 import { formatReplanTime } from '../utils/replan';
 import { Dialog } from '../../../components/dialogs/Dialog';
 import { Button } from '../../../components/ui';
+import { HandRefereeHint } from './HandRefereeHint';
 import { HostSummaryLines } from './HostSummaryLines';
 import { hostSummary, type HostSummaryInput } from '../utils/hostOpeningSummary';
 import { cssVars } from '../../../design-tokens';
@@ -120,6 +121,7 @@ export const ReplanPanel: React.FC<ReplanPanelProps> = ({
       <div data-testid="replan-panel">
         {preview.status === 'preview' && (
           <>
+            <HandRefereeHint count={preview.schedule.staleHandReferees ?? 0} />
             <div style={boxStyle} data-testid="replan-end-time">
               <strong>{t('replan.endTime')}:</strong> {formatReplanTime(preview.endTime, i18n.language)}
             </div>
