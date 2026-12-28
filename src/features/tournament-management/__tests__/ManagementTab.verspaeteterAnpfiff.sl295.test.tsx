@@ -129,6 +129,13 @@ describe('@SL-295 ManagementTab: verspätet angekommener Anpfiff verdrängt das 
     expect(haengend()).toBe('');
   });
 
+  it('[App] @SL-295 Spiel 9 wird erst nach der Ankunft seines Anpfiffs beendet, Toms Gerät kennt beide Einträge: Spiel 11 bleibt, keine Zeile', () => {
+    setzeLive(live('m09', 'FINISHED'), live('m11', 'RUNNING'), live('m12', 'NOT_STARTED'));
+    zeige(F1, { m09: { anpfiffAt: um1440, beendetVorMs: 500 }, m11: { anpfiffAt: um1505 } }, 1, undefined, [spaetAngekommen(T0 - 500), elfLaeuft]);
+    expect(zeigt()).toBe('m11');
+    expect(haengend()).toBe('');
+  });
+
   it('[App] @SL-295 Spiel 11 ist danach beendet: „Spiel fortsetzen“ bleibt gesperrt, wie der Server es ablehnt (dort zählt die Ankunft des Anpfiffs von Spiel 9)', () => {
     setzeLive(live('m09', 'FINISHED'), live('m11', 'FINISHED'), live('m12', 'NOT_STARTED'));
     zeige(F1, { m11: { anpfiffAt: um1505, beendetVorMs: 5_000 } }, 1, 'm11', [spaetAngekommen(min(40)), { ...elfLaeuft, matchStatus: 'finished', finishedAt: iso(T0 - 5_000) }]);
