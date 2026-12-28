@@ -4,6 +4,7 @@
  */
 import { ERROR_CODES, type EngineEvent, type MatchContext } from '../types';
 import type { EngineEventWithSeq } from './catchUp';
+import type { FortsetzenMerker } from './fortsetzenKorrektur';
 
 /** Code fuer eine per Kaskade abgelehnte Folge (B3) -- selbe Quelle wie `outboxResolution.ts`. */
 const DEPENDS_ON_REJECTED = ERROR_CODES.DEPENDS_ON_REJECTED;
@@ -82,6 +83,8 @@ export interface MatchCopy {
   review: EngineEvent[];
   /** B-50: Grund des Servers je Eintrag in `review` (z. B. `RIGHTS_REVOKED` mit Art `watch_only`, @HE-056, @FU-017). */
   reviewReasons?: Record<string, ReviewReason>;
+  /** @SL-147: das gehaltene Fortsetzen und der stehende Uhrstand (`fortsetzenKorrektur.ts`). */
+  fortsetzenMerker?: FortsetzenMerker;
   updatedAt: number;
 }
 
@@ -130,6 +133,8 @@ export interface BatchResolution {
   /** A-08b3 (B2, @FU-070): Server-Antwort `noop` -- Eintrag wird aus `pending` entfernt, nicht `acked`. */
   droppedIds?: string[];
   cascade?: CascadeInfo;
+  /** Angenommene Einträge, die erst beim Senden entstanden (Uhr-Korrektur zum Fortsetzen): bestätigt direkt hinter `nach`. */
+  zusatz?: { nach: string; event: EngineEvent };
 }
 
 /** pending -> acked/rejected/review in einem Schritt (V3), Reihenfolge der Listen bleibt. */
@@ -178,7 +183,8 @@ export function applyResolution(copy: MatchCopy, resolution: BatchResolution): v
     stillPending.push(event);
   }
   copy.pending = stillPending;
-  copy.acked = copy.acked.concat(movedAcked);
+  const zusatz = resolution.zusatz;
+  copy.acked = copy.acked.concat(movedAcked.flatMap((event) => (event.id === zusatz?.nach ? [event, zusatz.event] : [event])));
   copy.review = copy.review.concat(movedReview);
   if (movedReview.length > 0 && resolution.reviewReasons) {
     const reasons = { ...(copy.reviewReasons ?? {}) };

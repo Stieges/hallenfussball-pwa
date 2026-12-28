@@ -17,6 +17,7 @@ import { QUITTUNG_MS, quittungRestOf } from '../../../core/match/client/phaseVie
 import { abpfiffFortsetzenAngebot, type AbpfiffRolle } from '../../../core/match/fenster';
 import type { LiveMatch } from '../../../components/live-cockpit/types';
 import { folgespielAmFeld, type FortsetzbaresSpiel } from '../../../components/live-cockpit/model/fortsetzen';
+import { fortsetzenPruefungenOf, type SpielPruefung } from '../../../components/live-cockpit/model/fortsetzenPruefungen';
 import { liveMatchFinalScore } from '../../../utils/matchScore';
 import { useMatchEngineContextOptional } from '../../match-engine/useMatchEngineContext';
 import { feldSpieleOf, folgespielAmFeldOf, koFolgespielOf, type TurnierSpielKopie } from './useFolgespielAmFeld';
@@ -50,6 +51,7 @@ export function fortsetzbaresSpielOf(
   const { match, live, abpfiffAt } = juengstes;
   const zustand = engine.view(match.id)?.result.state;
   if (zustand === undefined || (quittungRestOf(zustand, jetzt) ?? 0) <= 0) { return null; }
+  if (engine.view(match.id)?.result.fortsetzenPruefung !== undefined) { return null; } // @SL-147: schon getippt, die Zeile zur Prüfung steht
   if (rolle === 'steuerndesGeraet' && fortsetzenSperreAmGeraet(zustand, jetzt) !== null) { return null; }
   const spiele = feldSpieleOf(fieldMatches, liveMatches, engine, turnierSpiele);
   const dieses = spiele.find((s) => s.id === match.id);
@@ -84,6 +86,8 @@ export interface EndstandFortsetzenParams {
 export interface EndstandFortsetzen {
   /** Das Spiel mit offener Frist (auch wenn das Cockpit schon ein anderes zeigt); sonst `null`. */
   fortsetzbar: FortsetzbaresSpiel | null;
+  /** „Spiel fortsetzen“ wartet auf die Datenbank oder wurde abgewiesen (@SL-147). */
+  pruefungen: SpielPruefung[];
   /** Steht für das GEZEIGTE Spiel „Spiel fortsetzen“ in der Leiste? (Frist offen, dieses Gerät darf; nicht nach Fristende, Anpfiff, Korrektur.) */
   endstandSteht: boolean;
   /** Regel D für das gezeigte Spiel (@SL-263): ein später angepfiffenes Spiel steht auf dem Feld. */
@@ -112,6 +116,7 @@ export function useEndstandFortsetzen({ fieldMatches, liveMatches, turnierSpiele
   const onFortgesetzt = useCallback((matchId: string) => { waehleSpiel(matchId); }, [waehleSpiel]);
   return {
     fortsetzbar,
+    pruefungen: fortsetzenPruefungenOf(fieldMatches, engine),
     endstandSteht: fortsetzbar?.weg === null && fortsetzbar.matchId === gezeigteId,
     folgespielAmFeld: folgespielAmFeldOf(gezeigteId, fieldMatches, liveMatches, engine, turnierSpiele) || koFolgespiel !== null,
     koFolgespielNummer: koFolgespiel?.nummer ?? null,
