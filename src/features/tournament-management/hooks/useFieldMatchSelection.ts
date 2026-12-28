@@ -157,6 +157,9 @@ export function useFieldMatchSelection(p: FieldMatchSelectionParams): FieldMatch
   // Eine Auswahl, die selbst hängt, weicht dem später angepfiffenen Spiel (@SL-276), außer sie wurde bewusst geöffnet
   const wirksameAuswahl = selectedMatchId !== null && anzeigeId !== null && selectedMatchId !== geprueftId && haengendeIds.split(',').includes(selectedMatchId) ? null : selectedMatchId;
 
+  // @SL-147: solange „Spiel fortsetzen“ auf die Datenbank wartet, bleibt das Spiel im Cockpit (Uhr beim Stand des Abpfiffs), auch nach den 30 Sekunden
+  const wartendId = fieldMatches.find((m) => engine?.view(m.id)?.result.fortsetzenPruefung?.art === 'wartet')?.id;
+
   // Gewählt, sonst hängt ein älteres Spiel (dann das später angepfiffene), sonst läuft ein Spiel, sonst der Endstand des eben abgepfiffenen Spiels, sonst das laufende/geladene, sonst das erste ohne Ergebnis
   const currentMatchData = useMemo((): ScheduledMatch | undefined => {
     if (wirksameAuswahl) { return fieldMatches.find((m) => m.id === wirksameAuswahl); }
@@ -164,6 +167,8 @@ export function useFieldMatchSelection(p: FieldMatchSelectionParams): FieldMatch
     const liveStatus = (m: ScheduledMatch): LiveMatch['status'] | undefined => liveMatches.get(m.id)?.status;
     const imGang = fieldMatches.find((m) => liveStatus(m) === 'RUNNING' || liveStatus(m) === 'PAUSED');
     if (imGang) { return imGang; }
+    const wartend = fieldMatches.find((m) => m.id === wartendId);
+    if (wartend) { return wartend; }
     // @AB-046 (keine falschen Zahlen): Führt die Turnierkopie ein Spiel des Felds als laufend, die Engine kennt es aber noch nicht (fehlt oder leer
     // vor dem Nachholen), gilt die Kopie – nie das Folgespiel mit 0:0, solange laut Gerät ein Spiel läuft. Kennt die Engine das Spiel, gilt die Engine.
     const engineKenntNicht = (m: ScheduledMatch): boolean => {
@@ -186,7 +191,7 @@ export function useFieldMatchSelection(p: FieldMatchSelectionParams): FieldMatch
     });
     return geladen ?? offeneImFeld()[0];
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `offeneImFeld` hängt nur an `kandidaten` und `feld`
-  }, [wirksameAuswahl, anzeigeId, fieldMatches, liveMatches, gehalten.id, kandidaten, rohStatus, feld]);
+  }, [wirksameAuswahl, anzeigeId, wartendId, fieldMatches, liveMatches, gehalten.id, kandidaten, rohStatus, feld]);
 
   const gezeigteId = currentMatchData?.id;
   const haengende = useMemo(

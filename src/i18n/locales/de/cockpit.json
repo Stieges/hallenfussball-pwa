@@ -498,7 +498,19 @@
     "eventLogAria": "Ereignisprotokoll anzeigen",
     "events": "Ereignisse"
   },
+  "fortsetzenPruefung": {
+    "wartet": "Spiel {{nummer}}: Wartet auf Prüfung",
+    "ohneNetz": "Kein Netz – die Uhr steht, bis „Spiel fortsetzen“ bestätigt ist.",
+    "ohneAntwort": "Noch keine Antwort – die Uhr steht, bis „Spiel fortsetzen“ bestätigt ist.",
+    "bleibt": "Spiel {{nummer}} bleibt beendet",
+    "bleibtZurKlaerung": "Spiel {{nummer}} bleibt beendet – wartet auf Prüfung",
+    "zurKlaerung": "Die Turnierleitung prüft „Spiel fortsetzen“: zu spät angekommen oder das Folgespiel läuft schon.",
+    "zuSpaet": "„Spiel fortsetzen“ ist zu spät angekommen. Korrektur über die Turnierleitung.",
+    "anderesGeraet": "Ein anderes Gerät leitet das Feld. Korrektur über die Turnierleitung.",
+    "sonst": "„Spiel fortsetzen“ wurde nicht angenommen: {{grund}} Korrektur über die Turnierleitung."
+  },
   "engine": {
+    "continuePending": "Das geht erst, wenn „Spiel fortsetzen“ bestätigt ist.",
     "notYet": "Diese Aktion folgt in einem späteren Schritt.",
     "invalid": "Diese Aktion ist gerade nicht möglich.",
     "invalidKit": "Die Trikot- oder Leibchenfarbe ist ungültig. Bitte eine Farbe aus der Palette wählen.",

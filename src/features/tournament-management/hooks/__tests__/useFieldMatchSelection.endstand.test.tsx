@@ -313,3 +313,22 @@ describe('Das nächste Spiel: ausgefallene, offene Paarung, zwei Felder (@SL-117
     expect(aktuell(r)).toBe(karteMeint);
   });
 });
+
+describe('@SL-147 „Spiel fortsetzen“ wartet auf die Datenbank', () => {
+  const engineWartet = (art: 'wartet' | 'abgewiesen'): MatchEngineContextValue => {
+    const basis = engineMit({ m11: T0 - 60_000 });
+    const view = basis.engine.view.bind(basis.engine);
+    const engine = { ...basis.engine, view: (id: string) => (id === 'm11' ? { result: { ...view(id)?.result, fortsetzenPruefung: { art, eventId: 'e' } } } : view(id)) };
+    return { engine } as unknown as MatchEngineContextValue;
+  };
+
+  it('@SL-147 auch nach den 30 Sekunden steht Spiel 11 im Cockpit, bis die Antwort da ist', () => {
+    const r = render({ engine: engineWartet('wartet'), schedule: schedule(true), live: karte(['m11', 'FINISHED']) });
+    expect(aktuell(r)).toBe('m11');
+  });
+
+  it('@SL-147 ist es abgewiesen, geht das Cockpit wie gewohnt weiter', () => {
+    const r = render({ engine: engineWartet('abgewiesen'), schedule: schedule(true), live: karte(['m11', 'FINISHED']) });
+    expect(aktuell(r)).toBe('m12');
+  });
+});

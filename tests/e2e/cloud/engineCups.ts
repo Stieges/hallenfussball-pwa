@@ -141,6 +141,8 @@ export const E2E_ENGINE_CUPS = [
   // @SL-047: Tor und Rücknahme ohne Netz, danach am Hallenmonitor über die echte Server-Antwort (ohne-netz-ruecknahme.cloud.spec.ts).
   runningCup('MONRUECKNAHME'),
   runningCup('SPIELPLANKANAL'),
+  // @SL-147: Abpfiff mit Netz, „Spiel fortsetzen“ ohne Netz, danach wieder Netz (fortsetzen-pruefung.cloud.spec.ts).
+  runningCup('FORTSETZENPRUEF'),
   // Leibchen 2b-2 (@SL-202, @SL-229, @SL-150, @ZM-200, @ZM-201): Blau gegen Blau, ein Feld-Monitor und die Zuschauer-Seite über einen festen Share-Code
   // (leibchen.cloud.spec.ts). A bestätigen, B Keine Leibchen, C fremdes Gerät hält das Feld, LIVE Nachtrag im laufenden Spiel.
   leibchenCup('LEIBCHENA', 'untouched'),

@@ -61,6 +61,7 @@ import { CockpitKopfStreifen } from './areas/CockpitKopfStreifen';
 import { HaengendesSpielZeile } from './areas/HaengendesSpielZeile';
 import { strafstossFlaecheFuer } from './areas/strafstossFlaecheFuer';
 import { FortsetzenZeileArea } from './areas/FortsetzenZeileArea';
+import { FortsetzenPruefungArea } from './areas/FortsetzenPruefungArea';
 const NO_SPERREN: readonly SperrHinweis[] = [];
 const NO_TEAMS = { home: { id: '', name: '' }, away: { id: '', name: '' } };
 export const LiveCockpit: React.FC<LiveCockpitProps> = (props) => {
@@ -233,6 +234,7 @@ export const LiveCockpit: React.FC<LiveCockpitProps> = (props) => {
               {!wahlVerdeckt && <HaengendesSpielZeile spiele={props.haengendeSpiele ?? []} onPruefen={(id) => { props.onPruefeHaengendes?.(id); }} rueckweg={props.rueckwegZumLaufenden} />}
               {/* @SL-278: steht die Leibchen-Karte unter der Tafel (unter 1024 px), weicht die Zeile bei offener Karte; neben der Tafel (breit) bleibt sie stehen. Die Frist läuft weiter (Engine, nicht Anzeige) */}
               {!wahlVerdeckt && (layout === 'breit' || !leibchen.karteOffen) && <FortsetzenZeileArea fortsetzbar={props.fortsetzbar} gezeigteId={match.id} tournamentId={tournamentId} melde={notices.melde} onFortgesetzt={props.onFortgesetzt} />}
+              <FortsetzenPruefungArea pruefungen={props.pruefungen} verdeckt={wahlVerdeckt} melde={notices.melde} />
               {tafel}
               <CockpitKopfStreifen
                 tournamentId={tournamentId} matchId={match.id} feldId={match.fieldId} zustand={phase.zustand} verdeckt={wahlVerdeckt} readOnly={readOnly} fremdGesteuert={Boolean(props.steuerung)}

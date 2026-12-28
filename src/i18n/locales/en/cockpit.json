@@ -498,7 +498,19 @@
     "eventLogAria": "Show event log",
     "events": "Events"
   },
+  "fortsetzenPruefung": {
+    "wartet": "Match {{nummer}}: Waiting for review",
+    "ohneNetz": "No network – the clock is stopped until “Continue match” is confirmed.",
+    "ohneAntwort": "No answer yet – the clock is stopped until “Continue match” is confirmed.",
+    "bleibt": "Match {{nummer}} stays ended",
+    "bleibtZurKlaerung": "Match {{nummer}} stays ended – waiting for review",
+    "zurKlaerung": "The tournament director is reviewing “Continue match”: it arrived too late or the next match is already running.",
+    "zuSpaet": "“Continue match” arrived too late. Corrections via the tournament director.",
+    "anderesGeraet": "Another device is running this field. Corrections via the tournament director.",
+    "sonst": "“Continue match” was not accepted: {{grund}} Corrections via the tournament director."
+  },
   "engine": {
+    "continuePending": "Possible once “Continue match” is confirmed.",
     "notYet": "This action will be available in a later step.",
     "invalid": "This action isn't possible right now.",
     "invalidKit": "The jersey or bib color is invalid. Please pick a color from the palette.",

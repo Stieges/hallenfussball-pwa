@@ -10,7 +10,7 @@ import { ERROR_CODES } from '../core/match/types';
  * zeigt den Hinweis „Korrektur über die Turnierleitung“; Speicher voll: eigener Text; alles andere
  * (inkl. Nicht-Engine-Spiel) ist „gerade nicht möglich“ – kein Verweis auf eine spätere Umsetzung.
  */
-export type RejectionMessageKey = 'engine.storeFull' | 'engine.retract.hint.goalFinished' | 'engine.invalidKit' | 'engine.invalid';
+export type RejectionMessageKey = 'engine.storeFull' | 'engine.retract.hint.goalFinished' | 'engine.invalidKit' | 'engine.continuePending' | 'engine.invalid';
 
 export function rejectionMessageKey(error: unknown): RejectionMessageKey {
   if (error instanceof LocalStoreFullError) { return 'engine.storeFull'; }
@@ -20,6 +20,10 @@ export function rejectionMessageKey(error: unknown): RejectionMessageKey {
   // A-30a (@SL-137): ungültige Trikot-/Leibchenfarbe beim Anpfiff – eigener, verständlicher Text.
   if (error instanceof MatchCommandRejectedError && (error.detail as { reason?: unknown } | undefined)?.reason === 'INVALID_KIT') {
     return 'engine.invalidKit';
+  }
+  // @SL-147: „Spiel fortsetzen“ wartet noch auf die Datenbank.
+  if (error instanceof MatchCommandRejectedError && (error.detail as { reason?: unknown } | undefined)?.reason === 'CONTINUE_PENDING') {
+    return 'engine.continuePending';
   }
   return 'engine.invalid';
 }

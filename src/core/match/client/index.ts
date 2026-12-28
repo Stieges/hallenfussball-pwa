@@ -110,3 +110,4 @@ export {
 export { anbieten, anbietenEreignis, type AnbietenAktion, type AnbietenErgebnis, type AnbietenGrund, type NachtragTyp } from './anbieten';
 export { wiederherstellenId } from './wiederherstellenId';
 export * from './ereignisBefehle';
+export type { FortsetzenPruefung, FortsetzenAblehnGrund } from './fortsetzenPruefung';

@@ -61,6 +61,8 @@ export function viewOfCopy(copy: MatchCopy): MatchEngineView {
     confirmed: copy.confirmed,
     acked: copy.acked,
     pending: copy.pending,
+    rejected: copy.rejected,
+    review: copy.review,
   };
   return { result: computeView(viewCopy, copy.ctx), log: buildLog(copy), confirmedCount: copy.confirmed.length };
 }
