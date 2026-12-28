@@ -102,16 +102,16 @@ const weiterkommen: Tournament = {
   title: 'Hallencup Nord',
   teams: [0, 1, 2, 3].map(wkTeam),
   matches: [
-    { ...vorlageHf1, ...wkSpiel, matchNumber: 1, label: '1. Halbfinale', phase: 'semifinal', finalType: undefined, slotA: wkSeite(0), slotB: wkSeite(3), matchStatus: 'finished', scoreA: 0, scoreB: 0, decidedBy: 'forfeit', forfeitAbsent: 'both' },
-    { ...vorlageHf2, ...wkSpiel, matchNumber: 2, label: '2. Halbfinale', phase: 'semifinal', finalType: undefined, slotA: wkSeite(1), slotB: wkSeite(2), matchStatus: 'finished', scoreA: 2, scoreB: 1 },
-    { ...vorlageP3, ...wkSpiel, matchNumber: 3, label: 'Spiel um Platz 3', phase: 'thirdPlace', finalType: 'thirdPlace', slotA: wkAus(vorlageHf1.id, 'loser'), slotB: wkAus(vorlageHf2.id, 'loser') },
-    { ...vorlageFinale, ...wkSpiel, matchNumber: 4, label: 'Finale', phase: 'final', finalType: 'final', slotA: wkAus(vorlageHf1.id, 'winner'), slotB: wkAus(vorlageHf2.id, 'winner') },
+    { ...vorlageHf1, ...wkSpiel, matchNumber: 7, label: '1. Halbfinale', phase: 'semifinal', finalType: undefined, slotA: wkSeite(0), slotB: wkSeite(3), matchStatus: 'finished', scoreA: 0, scoreB: 0, decidedBy: 'forfeit', forfeitAbsent: 'both' },
+    { ...vorlageHf2, ...wkSpiel, matchNumber: 8, label: '2. Halbfinale', phase: 'semifinal', finalType: undefined, slotA: wkSeite(1), slotB: wkSeite(2), matchStatus: 'finished', scoreA: 2, scoreB: 1 },
+    { ...vorlageP3, ...wkSpiel, matchNumber: 9, label: 'Spiel um Platz 3', phase: 'thirdPlace', finalType: 'thirdPlace', slotA: wkAus(vorlageHf1.id, 'loser'), slotB: wkSeite(2), scheduledTime: undefined },
+    { ...vorlageFinale, ...wkSpiel, matchNumber: 10, label: 'Finale', phase: 'final', finalType: 'final', slotA: wkAus(vorlageHf1.id, 'winner'), slotB: wkSeite(1), scheduledTime: undefined },
   ],
 };
 STATES['dlg-weiterkommen'] = { phase: 'rejected', reason: { code: 'OPEN_ITEMS', items: [
-  { kind: 'match_undecided', matchId: vorlageP3.id, matchNumber: 3, field: 1, finalType: 'thirdPlace' },
-  { kind: 'match_undecided', matchId: vorlageFinale.id, matchNumber: 4, field: 1, finalType: 'final' },
-  { kind: 'match_undecided', matchId: vorlageHf1.id, matchNumber: 1, field: 1 },
+  { kind: 'match_undecided', matchId: vorlageP3.id, matchNumber: 9, field: 1, finalType: 'thirdPlace' },
+  { kind: 'match_undecided', matchId: vorlageFinale.id, matchNumber: 10, field: 1, finalType: 'final' },
+  { kind: 'match_undecided', matchId: vorlageHf1.id, matchNumber: 7, field: 1 },
 ] } };
 
 const ZIEL: FinishState = STATES[szene] ?? { phase: 'confirming', ready };

@@ -25,10 +25,9 @@ const [HF1, HF2, PLATZ3, FINALE] = [uuid(701), uuid(702), uuid(703), uuid(704)];
 
 const team = (teamId: string) => ({ kind: 'team', teamId });
 const aus = (matchId: string, role: 'winner' | 'loser') => ({ kind: 'pending', source: { kind: 'matchResult', matchId, role } });
-const spiel = (id: string, matchNumber: number, label: string, slotA: unknown, slotB: unknown, extra: Record<string, unknown> = {}) => ({
+const spiel = (id: string, matchNumber: number, time: string, label: string, slotA: unknown, slotB: unknown, extra: Record<string, unknown> = {}) => ({
   id, round: matchNumber, matchNumber, field: 1, label, isFinal: true, phase: 'semifinal', slotA, slotB,
-  scheduledTime: `2026-03-14T${String(9 + matchNumber).padStart(2, '0')}:00:00.000Z`, time: `${String(9 + matchNumber).padStart(2, '0')}:00`,
-  matchStatus: 'scheduled', status: 'SCHEDULED', ...extra,
+  scheduledTime: `2026-03-14T${time}:00`, time, matchStatus: 'scheduled', status: 'SCHEDULED', ...extra,
 });
 
 function turnier(): Record<string, unknown> {
@@ -41,10 +40,11 @@ function turnier(): Record<string, unknown> {
     ...basis,
     teams: [NORD, SUED, WEST, BERG].map((id, index) => ({ id, name: namen[index] })),
     matches: [
-      spiel(HF1, 1, '1. Halbfinale', team(NORD), team(BERG)),
-      spiel(HF2, 2, '2. Halbfinale', team(SUED), team(WEST), { matchStatus: 'finished', status: 'FINISHED', scoreA: 2, scoreB: 1, finishedAt: '2026-03-14T11:10:00.000Z' }),
-      spiel(PLATZ3, 3, 'Spiel um Platz 3', aus(HF1, 'loser'), aus(HF2, 'loser'), { phase: 'thirdPlace', finalType: 'thirdPlace' }),
-      spiel(FINALE, 4, 'Finale', aus(HF1, 'winner'), aus(HF2, 'winner'), { phase: 'final', finalType: 'final' }),
+      // Nummern, Zeiten und Teams wie in den freigegebenen Bildern
+      spiel(HF1, 7, '14:00', '1. Halbfinale', team(NORD), team(BERG)),
+      spiel(HF2, 8, '14:15', '2. Halbfinale', team(SUED), team(WEST), { matchStatus: 'finished', status: 'FINISHED', scoreA: 2, scoreB: 1, finishedAt: '2026-03-14T14:25:00.000Z' }),
+      spiel(PLATZ3, 9, '14:30', 'Spiel um Platz 3', aus(HF1, 'loser'), team(WEST), { phase: 'thirdPlace', finalType: 'thirdPlace' }),
+      spiel(FINALE, 10, '14:45', 'Finale', aus(HF1, 'winner'), team(SUED), { phase: 'final', finalType: 'final' }),
     ],
   };
 }
