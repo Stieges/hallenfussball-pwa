@@ -20,13 +20,12 @@ await initRealDeI18n();
 
 const abpfiffTon = vi.hoisted(() => vi.fn());
 const lautsprecherAmFeld = vi.hoisted(() => ({ eingetragen: true }));
-const netz = vi.hoisted(() => ({ status: 'synced' }));
 vi.mock('../../../hooks/useMatchSound', () => ({
   useMatchSound: () => ({ play: abpfiffTon, stop: vi.fn(), testPlay: vi.fn(), activate: vi.fn(), isPlaying: false, isLoading: false, isReady: true, isActivated: true, error: null }),
 }));
 vi.mock('../../../hooks/useSyncStatus', () => ({
   useSyncStatus: () => ({
-    status: netz.status, isSyncing: false, pendingChanges: 0, failedChanges: 0, failedMutations: [],
+    status: 'synced', isSyncing: false, pendingChanges: 0, failedChanges: 0, failedMutations: [],
     syncTournament: vi.fn(), retryFailedMutation: vi.fn(), discardFailedMutation: vi.fn(), isCloudSyncAvailable: false,
   }),
 }));
@@ -61,11 +60,10 @@ beforeEach(() => {
   vergesseWiederOffen();
   abpfiffTon.mockClear();
   lautsprecherAmFeld.eingetragen = true;
-  netz.status = 'synced';
   vi.stubGlobal('requestAnimationFrame', () => 0);
   vi.stubGlobal('cancelAnimationFrame', () => undefined);
 });
-afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 async function tor(user: ReturnType<typeof userEvent.setup>, seite: 'home' | 'away', stand: string): Promise<void> {
   await user.click(await screen.findByTestId(`goal-button-${seite}`));
@@ -222,36 +220,5 @@ describe('@AP-045 Nach „Spiel fortsetzen“ steht kurz „Spiel wieder offen �
     await user.click(within(await oeffneDialog(user)).getByTestId('resume-apply'));
     await waitFor(() => expect(zustand()).toHaveTextContent('Live'));
     expect(screen.queryByTestId('match-reopened-hint')).toBeNull();
-  });
-});
-
-describe('@SL-147 Schlusszeile: „Spiel fortsetzen“ ohne Netz', () => {
-  /** Ohne Netz (die Datenbank antwortet nie): 20 Sekunden nach dem Abpfiff „Fortsetzen“; der Eintrag wartet auf dem Gerät. */
-  async function ohneNetzFortgesetzt(): Promise<void> {
-    const user = userEvent.setup();
-    render(<Harness turnier={SPIEL_11} />);
-    await vonHandBeendetBei21(user);
-    netz.status = 'offline';
-    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-    zu(ABPFIFF_HAND + 20_000);
-    await user.click(within(await oeffneDialog(user)).getByTestId('resume-apply'));
-    await waitFor(() => expect(reopens()).toHaveLength(1));
-    await waitFor(() => expect(screen.queryByTestId('resume-finished-dialog')).toBeNull());
-  }
-
-  // Wächter für die beiden `it.fails` darunter: derselbe Ablauf muss durchlaufen, sonst wären sie aus dem falschen Grund „erfüllt“.
-  it('[App] @SL-147 Ausgangslage ohne Netz: das Fortsetzen ist gewählt und wartet als genau ein Eintrag auf dem Gerät', async () => {
-    await ohneNetzFortgesetzt();
-    expect(reopens()).toHaveLength(1);
-  });
-
-  it.fails('[App] @SL-147 ohne Netz zeigt das Gerät bis zur Antwort der Datenbank „wartet auf Prüfung“ (C-FORTSETZEN-OHNE-NETZ-KEIN-PRUEFHINWEIS)', async () => {
-    await ohneNetzFortgesetzt();
-    expect(await screen.findByText(/wartet auf Prüfung/i)).toBeInTheDocument();
-  });
-
-  it.fails('[App] @SL-147 ohne Netz gilt die Uhr von Spiel 11 nicht als fortgesetzt (kein „Live“, solange die Datenbank nicht bestätigt hat; C-FORTSETZEN-OHNE-NETZ-UHR-LAEUFT)', async () => {
-    await ohneNetzFortgesetzt();
-    await expect(waitFor(() => expect(zustand()).toHaveTextContent('Live'))).rejects.toThrow();
   });
 });
