@@ -63,6 +63,9 @@ export function stripEngineOverlayFields(
             penaltyScoreB: rawMatch.penaltyScoreB,
             matchStatus: rawMatch.matchStatus,
             decidedBy: rawMatch.decidedBy,
+            advanceTeamId: rawMatch.advanceTeamId, // hf-pt8f: am Gerät gerechnete Festlegung nie zurückschreiben
+            advanceShared: rawMatch.advanceShared,
+            localAdvance: rawMatch.localAdvance,
             finishedAt: rawMatch.finishedAt,
             liveState: rawMatch.liveState, // C-OVERLAY-LIVESTATE-BLEIBT: das Leeren gilt nur der Anzeige, gespeichert wird der Rohstand
             kit: rawMatch.kit, // A-30a: getragene Farben kommen nur vom Server, nie aus der Ueberlagerung

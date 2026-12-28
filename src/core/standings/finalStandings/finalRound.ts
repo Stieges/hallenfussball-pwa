@@ -11,7 +11,7 @@
  * Die in der Gruppenphase Ausgeschiedenen ordnet zuerst der Gruppenplatz, dann die Wertung je Spiel; gleichauf über Gruppen = geteilter Platz.
  * Rein, ohne React.
  */
-import { getMatchWinner } from '../../../utils/calculations';
+import { isFinalMatchDecided } from '../../../utils/calculations';
 import { FINAL_TYPE_RANKS } from '../../../utils/openPlacements';
 import { groupIds } from '../../services/GroupCompletionService';
 import { isGroupMatchDecided } from '../countsForStandings';
@@ -26,6 +26,12 @@ function takenPlaces(placed: readonly FinalStandingRow[]): Set<number> {
   const taken = new Set<number>();
   for (const row of placed) {
     taken.add(row.place);
+    // @ET-004: beide Zeilen desselben Spiels als „Sieger“ = geteilter Platz; der untere Platz des Spiels ist mit belegt.
+    const { origin } = row;
+    if (origin.kind === 'placementGame' && origin.role === 'winner'
+      && placed.filter((other) => other.origin.kind === 'placementGame' && other.origin.finalType === origin.finalType && other.place === row.place).length === 2) {
+      taken.add(FINAL_TYPE_RANKS[origin.finalType]?.[1] ?? row.place);
+    }
     if (row.origin.kind === 'open' && row.origin.finalType !== undefined) {
       (FINAL_TYPE_RANKS[row.origin.finalType] ?? []).forEach((place) => taken.add(place));
     }
@@ -37,7 +43,7 @@ function takenPlaces(placed: readonly FinalStandingRow[]): Set<number> {
 function isFinished(t: FinalStandingsTournament, ranking: readonly FinalStandingRow[]): boolean {
   const finals = t.matches.filter((match) => match.isFinal === true);
   // Ohne ein Finale ist die Finalrunde noch nicht erzeugt (Vorlage gewählt, Spiele fehlen) – nie „fest“.
-  if (!finals.some((match) => match.finalType === 'final') || finals.some((match) => getMatchWinner(match) === null)) {
+  if (!finals.some((match) => match.finalType === 'final') || !finals.every(isFinalMatchDecided)) {
     return false;
   }
   // Ein K.-o.-Spiel ohne Platzierungsart und ohne bekannte Runde (Altdaten) lässt sich nicht einordnen – nie „fest“.

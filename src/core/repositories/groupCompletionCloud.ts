@@ -18,7 +18,7 @@ import type { ExpectedMatchState } from '../services/GroupCompletionService';
 import { CloudReadAbortedError, isAbortError, RepositoryError, RetryLaterError } from '../errors';
 
 type RpcError = { code?: string; message: string };
-type UntypedRpc = (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: RpcError | null }>;
+export type UntypedRpc = (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: RpcError | null }>;
 
 /** Gleichstands-Entscheidung für den Server; der Grund einer Reihenfolge reist mit, steht aber nie im `config` (@W2A-072). */
 export type DecisionWithReason = StandingDecision & { reason?: string };
@@ -127,7 +127,7 @@ export type RecordDecisionResult =
   | { status: 'rejected'; code: RecordDecisionRejection; version?: number }
   | { status: 'forbidden' };
 
-function requireRpc(client: SupabaseClient<Database> | null, operation: string): UntypedRpc {
+export function requireRpc(client: SupabaseClient<Database> | null, operation: string): UntypedRpc {
   if (!client) {
     throw new RepositoryError(operation, 'Supabase ist nicht konfiguriert');
   }
@@ -135,7 +135,7 @@ function requireRpc(client: SupabaseClient<Database> | null, operation: string):
 }
 
 /** Ruft eine Funktion auf; `null` = kein Recht (42501), sonst die rohe Antwort. Verklemmung/Wartezeit → `RetryLaterError`. */
-async function callRpc(rpc: UntypedRpc, operation: string, fn: string, args: Record<string, unknown>): Promise<unknown> {
+export async function callRpc(rpc: UntypedRpc, operation: string, fn: string, args: Record<string, unknown>): Promise<unknown> {
   let response: Awaited<ReturnType<UntypedRpc>>;
   try {
     response = await rpc(fn, args);
@@ -155,7 +155,7 @@ async function callRpc(rpc: UntypedRpc, operation: string, fn: string, args: Rec
   return response.data;
 }
 
-function parseOrThrow<T>(schema: z.ZodType<T>, data: unknown, operation: string, fn: string): T {
+export function parseOrThrow<T>(schema: z.ZodType<T>, data: unknown, operation: string, fn: string): T {
   const parsed = schema.safeParse(data);
   if (!parsed.success) {
     throw new RepositoryError(operation, `Unerwartete Antwort von ${fn}`, parsed.error);

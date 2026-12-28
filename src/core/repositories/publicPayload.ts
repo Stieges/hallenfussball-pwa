@@ -73,6 +73,8 @@ const MatchRowSchema = z.object({
   penalty_score_b: optionalNullable(z.number()),
   decided_by: optionalNullable(z.string()),
   forfeit_absent: optionalNullable(z.string()),
+  advance_team_id: optionalNullable(z.string()),
+  advance_shared: optionalNullable(z.boolean()),
   referee_number: optionalNullable(z.number()),
   events: z.array(PublicEventSchema).optional(),
 });

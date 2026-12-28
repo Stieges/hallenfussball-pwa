@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { TeamTrainerSchema, TournamentGroupSchema, TournamentFieldSchema, RuntimeMatchEventSchema } from './CommonSchemas';
 import { RULEBOOK_MAX_LENGTH } from '../../../constants/rulebook';
-import { MatchSlotSchema, SlotSourceSchema } from './MatchSlotSchema';
+import { MatchSlotSchema, SlotSourceSchema, TeamIdSchema } from './MatchSlotSchema';
 import { CLOCK_MODES, FINAL_PHASE_MINUTES_MAX, FINAL_PHASE_MINUTES_MIN } from '../../match/clockDisplay';
 import { KIT_DECISIONS, MatchKitSchema } from '../kit';
 import { FOUL_LIMIT_MAX, FOUL_LIMIT_MIN, OPENING_MODES } from '../../../types/tournament';
@@ -45,6 +45,11 @@ const CorrectionEntrySchema = z.looseObject({
     note: z.string().optional(),
     userName: z.string().optional(),
 });
+
+const LocalAdvanceSchema = z.union([
+    z.strictObject({ teamId: TeamIdSchema, reason: z.string(), forfeitEventId: z.string() }),
+    z.strictObject({ shared: z.literal(true), reason: z.string(), forfeitEventId: z.string() }),
+]);
 
 export const MatchSchema = z.object({
     id: z.string(),
@@ -103,6 +108,10 @@ export const MatchSchema = z.object({
     decidedBy: z.string().nullable().optional().transform((v) => v ?? undefined),
     // A-25c: wer bei einer Wertung fehlte (nur gelesen); ein unbekannter Wert fällt weg, das Spiel bleibt gültig.
     forfeitAbsent: z.enum(FORFEIT_ABSENT_VALUES).optional().catch(undefined),
+    // hf-pt8f: Festlegung nach „beide nicht angetreten“; Ungültiges fällt weg, das Spiel bleibt gültig.
+    advanceTeamId: TeamIdSchema.optional().catch(undefined),
+    advanceShared: z.literal(true).optional().catch(undefined),
+    localAdvance: LocalAdvanceSchema.optional().catch(undefined),
     skippedReason: z.string().optional(),
     skippedAt: z.string().optional(),
     liveState: z.unknown().optional(), // matches.live_state (Feinstatus für das Abzeichen, R-SA8); die Form prüft `badgeDetailFromLiveState`

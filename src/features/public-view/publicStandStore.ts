@@ -86,7 +86,7 @@ export function toPublicCopy(tournament: Tournament): Tournament {
   return {
     ...copy,
     teams: tournament.teams.map((team) => pickKeys(team, STAND_TEAM_KEYS) as Team),
-    matches: tournament.matches.map(({ correctionHistory: _history, skippedReason: _reason, ...match }) => match),
+    matches: tournament.matches.map(({ correctionHistory: _history, skippedReason: _reason, localAdvance: _local, ...match }) => match),
   } as Tournament;
 }
 

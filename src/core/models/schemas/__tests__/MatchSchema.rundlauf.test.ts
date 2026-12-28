@@ -61,6 +61,9 @@ const FULL_MATCH: Required<Match> = {
   penaltyScoreB: 3,
   decidedBy: 'penalty',
   forfeitAbsent: 'both', // A-25c: wer bei einer Wertung fehlte (nur Rundlauf des Felds, nicht fachlich zusammen mit 'penalty')
+  advanceTeamId: TeamIdSchema.parse('11111111-1111-4111-8111-111111111111'),
+  advanceShared: true, // hf-pt8f: nur Rundlauf der Felder
+  localAdvance: { shared: true, reason: 'Los', forfeitEventId: 'ev-1' },
   skippedReason: 'Team zurückgezogen',
   skippedAt: '2026-11-14T13:00:00.000Z',
   liveState: { engine: true, status: 'section_break', phase: 'regular', section: 1, sections: 2, sectionSeconds: 600, elapsedMs: 600000, anchorAt: null, sectionStartMs: 0, breakStartedAt: 601000, breakSeconds: 60 },

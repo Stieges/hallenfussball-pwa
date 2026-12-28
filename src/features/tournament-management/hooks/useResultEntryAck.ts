@@ -27,7 +27,7 @@ export function useResultEntryAck({ context, tournament, onKoAfterSend }: UseRes
       }
       const current = tournamentRef.current;
       const offline = context.accountId !== 'guest' && typeof navigator !== 'undefined' && !navigator.onLine;
-      if (offline && slotUpdatesAfterResult(withEngineResult(current, entry, context.engine.view(entry.matchId))).length > 0) {
+      if (offline && slotUpdatesAfterResult(withEngineResult(current, entry, context.engine.view(entry.matchId), context.accountId)).length > 0) {
         onKoAfterSend();
       }
       enqueueKo(context.accountId, current.id, { eventId, matchId: entry.matchId });

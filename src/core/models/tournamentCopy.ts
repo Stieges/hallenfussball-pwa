@@ -27,6 +27,9 @@ const MATCH_CLEARED = {
   penaltyScoreB: undefined,
   decidedBy: undefined,
   forfeitAbsent: undefined, // A-25c: Merkmal einer Wertung ist ein Ergebnisfeld (C-KOPIE-ERGEBNISSE)
+  advanceTeamId: undefined, // hf-pt8f: Festlegung gehört zur Wertung
+  advanceShared: undefined,
+  localAdvance: undefined,
   skippedReason: undefined,
   skippedAt: undefined,
   liveState: undefined,

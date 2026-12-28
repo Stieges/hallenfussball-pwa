@@ -40,7 +40,7 @@ import { hostTeamsFromConfig, hostTeamsToConfig } from './tournamentHostTeams';
 import { changeRevisionFromRow } from './tournamentChangeRevisionRow';
 import { effectivePlacementLogic } from '../standings/placementDefaults';
 import { standingDecisionsFromConfig, standingDecisionsToConfig } from './standingDecisionsConfig';
-import { forfeitFromRow, forfeitScoreFromConfig, forfeitScoreToConfig, type MatchForfeitColumns } from './matchForfeitRow';
+import { advancementFromRow, forfeitFromRow, forfeitScoreFromConfig, forfeitScoreToConfig, type MatchForfeitColumns } from './matchForfeitRow';
 
 // Supabase Row Types
 type TournamentRow = Database['public']['Tables']['tournaments']['Row'];
@@ -249,6 +249,7 @@ export function mapMatchFromSupabase(row: MatchRow, tournamentDate: string): Mat
     penaltyScoreB: row.penalty_score_b ?? undefined,
     decidedBy: row.decided_by as MatchDecidedBy | undefined,
     ...forfeitFromRow(row), // A-25c: wer bei einer Wertung fehlte (nur aus select('*'), ab 20261110_005)
+    ...advancementFromRow(row), // hf-pt8f: Festlegung (nur lesen, kein Schreibweg sendet sie)
     skippedReason: row.skipped_reason ?? undefined,
     skippedAt: row.skipped_at ?? undefined,
   };

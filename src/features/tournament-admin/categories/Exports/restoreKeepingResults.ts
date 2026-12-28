@@ -50,7 +50,11 @@ export function keepResultsOnRestore(
   }
   const keptCount = restored.matches.filter((match) => withEntries.has(match.id)).length;
   // M-2/F-c: Konto-Turnier -- Ergebnisse aus der Sicherung ohne Einträge, die nicht übernommen werden (Hinweis „der Server führt sie“)
-  const next = applyServerLedPatch(restored.matches, patch);
+  // hf-pt8f: Die Sicherung trägt den Eintrag des Geräts nicht; bei Spielen mit Einträgen bleibt der heutige.
+  const next = applyServerLedPatch(restored.matches, patch).map((match) => {
+    const localAdvance = withEntries.has(match.id) ? currentById.get(match.id)?.localAdvance : undefined;
+    return localAdvance === undefined ? match : { ...match, localAdvance };
+  });
   const serverLedCount = keepAll ? restored.matches.filter((match, i) => !withEntries.has(match.id) && differs(match, next[i])).length : 0;
   return { restored: { ...restored, matches: next }, keptCount, serverLedCount };
 }

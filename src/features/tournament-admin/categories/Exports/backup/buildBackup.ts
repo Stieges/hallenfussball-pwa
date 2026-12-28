@@ -113,6 +113,11 @@ function matchEntriesOf(matchId: string, copy: MatchCopy | undefined, reviews: r
   return { matchId, entries, effective };
 }
 
+/** hf-pt8f: Die Sicherung enthält die Festlegung, aber nie den Eintrag dieses Geräts samt Grund. */
+export function withoutLocalAdvance(tournament: Tournament): Tournament {
+  return { ...tournament, matches: tournament.matches.map(({ localAdvance: _local, ...match }) => match) };
+}
+
 export function buildBackup(input: BackupInput): BackupFile {
   const { tournament, source, copies, finalStandings } = input;
   // `notice`-Zeilen (@FU-037) stehen schon im Protokoll und zählen dort.
@@ -141,7 +146,7 @@ export function buildBackup(input: BackupInput): BackupFile {
     version: BACKUP_VERSION,
     exportedAt: input.exportedAt.toISOString(),
     source,
-    tournament,
+    tournament: withoutLocalAdvance(tournament),
     matchEntries,
     ...(finalStandings ? { finalStandings } : {}),
     counts: {

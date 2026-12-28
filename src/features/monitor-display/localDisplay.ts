@@ -14,10 +14,12 @@ import {
   engineOverlayFields,
   LocalMatchStore,
   viewOfCopy,
+  withAdvancement,
   type EngineOverlayFields,
   type MatchCopy,
   type MatchEngineView,
 } from '../../core/match/client';
+import { GUEST_ACCOUNT_ID } from '../../core/match/client/guestEngineEntries';
 import type { Tournament } from '../../types/tournament';
 
 /** Quelle der Engine-Kopien (Tests geben einen Ersatz). */
@@ -50,6 +52,7 @@ export function isKnownToServer(tournament: Pick<Tournament, 'changeRevision' | 
 interface Candidate {
   view: MatchEngineView;
   fields: EngineOverlayFields;
+  accountId: string;
   updatedAt: number;
 }
 
@@ -92,7 +95,7 @@ export async function withLocalEngineState(
     if (view.log.length === 0) {
       continue;
     }
-    const candidate: Candidate = { view, fields: engineOverlayFields(view, copy.ctx), updatedAt: copy.updatedAt };
+    const candidate: Candidate = { view, fields: engineOverlayFields(view, copy.ctx), accountId: copy.accountId, updatedAt: copy.updatedAt };
     const held = furthest.get(copy.matchId);
     if (held === undefined || isFurther(candidate, held)) {
       furthest.set(copy.matchId, candidate);
@@ -108,7 +111,7 @@ export async function withLocalEngineState(
     }
     // Ohne Anpfiff mit Farbe im Ereignis bleibt die getragene Farbe der Turnierkopie (nie löschen, @ZM-154/@ZM-159): die Projektion der
     // Anpfiffe (`projectKitState`) lässt den Stand der Zeile dann stehen.
-    overlays.set(match.id, candidate.fields);
+    overlays.set(match.id, withAdvancement(candidate.fields, match, candidate.accountId === GUEST_ACCOUNT_ID));
   }
   return applyEngineOverlay(tournament, overlays);
 }
