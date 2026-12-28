@@ -43,7 +43,7 @@ function renderActions(h: ScheduleEngine, tournament: Tournament) {
 /** Wie `useTournamentManager`: das Turnier mit der Engine-Überlagerung von Spiel 9. */
 function overlaid(h: ScheduleEngine, tournament: Tournament): Tournament {
   const entry = buildValidMatches(tournament).find((candidate) => candidate.externalId === SPIEL_9);
-  return entry ? withEngineResult(tournament, entry, h.engine.view(SPIEL_9)) : tournament;
+  return entry ? withEngineResult(tournament, entry, h.engine.view(SPIEL_9), h.value.accountId) : tournament;
 }
 const punkte = (t: Tournament, teamId: string) =>
   calculateStandings(t.teams.filter((team) => team.group === 'A'), t.matches, t, 'A').find((s) => s.team.id === teamId)?.points;

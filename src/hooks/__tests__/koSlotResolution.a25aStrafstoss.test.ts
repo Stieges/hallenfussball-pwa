@@ -40,7 +40,7 @@ function nachDirekteintrag(payload: Record<string, unknown>) {
     id: '0000a25a-0000-4000-8000-0000000000f1', type: 'RESULT_ENTRY', actor: 'leitung', at: 1000, section: null, clockMs: null, payload,
   }], entry.ctx);
   const view: MatchEngineView = { result: { state: result.state, localRejected: [], needsFullReload: false }, log: [], confirmedCount: 1 };
-  return slotUpdatesAfterResult(withEngineResult(tournament, entry, view));
+  return slotUpdatesAfterResult(withEngineResult(tournament, entry, view, 'leitung-konto'));
 }
 
 describe('@FU-094 Folgespiel nach Direkteintrag mit Strafstoßschießen', () => {

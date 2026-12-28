@@ -37,7 +37,7 @@ function nachSiegHeim(tournament: ReturnType<typeof turnier>) {
     payload: { scores: { [HEIM]: 2, [GAST]: 1 } },
   }], entry.ctx);
   const view: MatchEngineView = { result: { state: result.state, localRejected: [], needsFullReload: false }, log: [], confirmedCount: 1 };
-  return slotUpdatesAfterResult(withEngineResult(tournament, entry, view));
+  return slotUpdatesAfterResult(withEngineResult(tournament, entry, view, 'leitung-konto'));
 }
 
 describe('@TM-155 Rückfall schreibt keine vom Server geleerte Seite zurück', () => {

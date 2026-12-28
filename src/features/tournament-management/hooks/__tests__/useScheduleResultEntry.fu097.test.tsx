@@ -117,7 +117,7 @@ describe('A-08f3e4 Teil K: abgesetztes K.-o.-Spiel mit Unentschieden (@FU-097)',
       score_a: 2, score_b: 2, penalty_score_a: 4, penalty_score_b: 3, decided_by: 'penalty',
     });
     const entry = buildValidMatches(tournament).find((e) => e.externalId === HALBFINALE_2);
-    const updates = entry ? slotUpdatesAfterResult(withEngineResult(tournament, entry, h.engine.view(entry.matchId) ?? null)) : [];
+    const updates = entry ? slotUpdatesAfterResult(withEngineResult(tournament, entry, h.engine.view(entry.matchId) ?? null, h.value.accountId)) : [];
     expect(updates.find((u) => u.id === FINALE)?.slotA).toMatchObject({ kind: 'team', teamId: HEIM });
   });
 
