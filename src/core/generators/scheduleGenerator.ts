@@ -86,27 +86,37 @@ export function generateFullSchedule(
       return a.field - b.field;
     });
 
-    // Calculate slot duration (game + break)
     const gameDuration = tournament.groupPhaseGameDuration;
     const breakDuration = tournament.groupPhaseBreakDuration ?? 0;
-    const slotDuration = gameDuration + breakDuration;
+
+    // C-ENDE-GESPEICHERT-OHNE-HALBZEITEN (@W4-051): Dauer je Spiel wie beim Erzeugen (Halbzeitpause, in der
+    // Finalrunde die eigene Spielzeit). Gespeicherte Anstöße bleiben.
+    const playingMinutes = (m: Match): number => calculateTotalMatchDuration(
+      storedPhase(m) === 'groupStage' ? gameDuration : tournament.finalRoundGameDuration ?? gameDuration,
+      tournament.gamePeriods ?? 1,
+      tournament.halftimeBreak ?? 0
+    );
+
+    // Anstöße ohne gespeicherte Zeit: ein Zeitfenster der Gruppenphase, länger nur, wenn ein Spiel darin samt Wechsel
+    // nicht hineinpasst – damit sich aufeinanderfolgende Spiele nicht überschneiden.
+    const slotOf = (m: Match): number => m.slot ?? (m.round - 1);
+    const groupSlotMinutes = calculateTotalMatchDuration(gameDuration, tournament.gamePeriods ?? 1, tournament.halftimeBreak ?? 0) + breakDuration;
+    const changeoverOf = (m: Match): number =>
+      storedPhase(m) === 'groupStage' ? breakDuration : tournament.finalRoundBreakDuration ?? breakDuration;
 
     // Build a map from match ID to calculated time
     const matchTimeMap = new Map<string, { startTime: Date; endTime: Date }>();
-    let currentSlot = -1;
-    let currentSlotStartTime = startTime;
+    let nextSlot = 0;
+    let nextStart = startTime;
 
-    for (const m of sortedBySlot) {
-      const matchSlot = m.slot ?? (m.round - 1);
-
-      // If we moved to a new slot, update the start time
-      if (matchSlot !== currentSlot) {
-        currentSlot = matchSlot;
-        currentSlotStartTime = new Date(startTime.getTime() + matchSlot * slotDuration * 60000);
+    for (const slot of [...new Set(sortedBySlot.map(slotOf))]) {
+      const inSlot = sortedBySlot.filter((m) => slotOf(m) === slot);
+      const slotStart = addMinutes(nextStart, (slot - nextSlot) * groupSlotMinutes);
+      for (const m of inSlot) {
+        matchTimeMap.set(m.id, { startTime: slotStart, endTime: addMinutes(slotStart, playingMinutes(m)) });
       }
-
-      const matchEnd = new Date(currentSlotStartTime.getTime() + gameDuration * 60000);
-      matchTimeMap.set(m.id, { startTime: currentSlotStartTime, endTime: matchEnd });
+      nextSlot = slot + 1;
+      nextStart = addMinutes(slotStart, Math.max(groupSlotMinutes, ...inSlot.map((m) => playingMinutes(m) + changeoverOf(m))));
     }
 
     // Anzeigetexte der Seiten: eine Funktion (slotLabel), Namen nur über die Team-ID
@@ -125,12 +135,11 @@ export function generateFullSchedule(
       const matchStart = m.scheduledTime
         ? new Date(m.scheduledTime)
         : (calculatedTime?.startTime ?? startTime);
+      const duration = playingMinutes(m);
       const matchEnd = m.scheduledTime
-        ? new Date(new Date(m.scheduledTime).getTime() + gameDuration * 60000)
-        : (calculatedTime?.endTime ?? new Date(startTime.getTime() + gameDuration * 60000));
-
-      // BUG-FIX: Derive phase from isFinal for backward compatibility with old data
-      const phase = m.phase ?? extMatch.phase ?? (m.isFinal ? 'final' : 'groupStage');
+        ? new Date(new Date(m.scheduledTime).getTime() + duration * 60000)
+        : (calculatedTime?.endTime ?? new Date(startTime.getTime() + duration * 60000));
+      const phase = storedPhase(m);
 
       return {
         ...m,
@@ -142,7 +151,7 @@ export function generateFullSchedule(
         time: formatTime(matchStart),
         originalTeamA: transitionalTeamRef(m.slotA),
         originalTeamB: transitionalTeamRef(m.slotB),
-        duration: gameDuration,
+        duration,
 
         homeTeam: slotLabel(m.slotA, labelContext),
         awayTeam: slotLabel(m.slotB, labelContext),
@@ -186,9 +195,14 @@ export function generateFullSchedule(
 
       // Schedule the finals (time slots)
       // Note: We need to convert mappedMatches back to scheduledGroupStage format for timing calc
+      // @TM-181: Bei gespeichertem Anstoß beginnt die nachgerechnete Finalrunde wie bisher (Anstoß + Spielzeit, ohne
+      // Halbzeitpause); ohne Anstoß erst nach dem wirklichen Ende, sonst überschnitten sich die Spiele.
+      const groupEndForFinals = mappedMatches
+        .filter(m => !m.isFinal && m.phase === 'groupStage')
+        .map(m => (m.scheduledTime ? { ...m, endTime: addMinutes(m.startTime, gameDuration) } : m))
       const scheduledFinalsByGen = scheduleFinalMatches(
         generatedFinals,
-        mappedMatches.filter(m => !m.isFinal && m.phase === 'groupStage'),
+        groupEndForFinals,
         startTime,
         tournament,
         locale
@@ -276,6 +290,7 @@ export function generateFullSchedule(
       group: t.group,
     })),
     initialStandings: createInitialStandings(tournament.teams),
+    gameDuration: tournament.groupPhaseGameDuration,
     // @W3-036: Hand-Zuteilungen nach Spiel-ID dieses Plans; überholte Wahlen nur zählen, nie woanders anwenden
     refereeConfig: refereeConfigForPlan(tournament, allMatches),
     staleHandReferees: resolveHandReferees(tournament, allMatches).stale.length,
@@ -284,6 +299,11 @@ export function generateFullSchedule(
     restPauses: finalsRestPauses(tournament, allMatches),
     phasePause: derivePhasePause(tournament, allMatches),
   }
+}
+
+/** Phase eines gespeicherten Spiels; alte Daten ohne `phase` werden über `isFinal` eingeordnet. */
+function storedPhase(m: Match): string {
+  return m.phase ?? (m.isFinal ? 'final' : 'groupStage')
 }
 
 /** @W4-010: die Pausen der Finalrunde; das Zeitfenster ist die Gesamtdauer eines Finalspiels plus Wechsel. */

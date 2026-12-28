@@ -3,11 +3,14 @@ import i18n from '../../../i18n';
 import { Tournament } from '../../../types/tournament';
 import { DEFAULT_VALUES } from '../../../constants/tournamentOptions';
 import { effectiveRoundCount } from '../../../core/generators/repeatRounds';
+import { useDurationEstimate } from '../hooks/useDurationEstimate';
 import { cssVars } from '../../../design-tokens';
 import styles from './ValidationWarnings.module.css';
 
 interface ValidationWarningsProps {
   formData: Partial<Tournament>;
+  /** Wie bei `DurationEstimate`: bei „Jeder gegen jeden“ die Dauer aus dem erzeugten Plan. */
+  plannedMinutes?: number | null;
 }
 
 interface ValidationIssue {
@@ -19,7 +22,7 @@ interface ValidationIssue {
 /**
  * Validates tournament configuration and returns issues
  */
-function validateConfiguration(formData: Partial<Tournament>): ValidationIssue[] {
+function validateConfiguration(formData: Partial<Tournament>, totalMinutes: number | null): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
 
   const teams = formData.numberOfTeams ?? 4;
@@ -39,11 +42,8 @@ function validateConfiguration(formData: Partial<Tournament>): ValidationIssue[]
     totalMatches = ((teamsPerGroup * (teamsPerGroup - 1)) / 2) * groups;
   }
 
-  // Calculate duration
-  const slotDuration = gameDuration + breakDuration;
-  const slotsNeeded = Math.ceil(totalMatches / fields);
-  const totalMinutes = slotsNeeded * slotDuration;
-  const hours = totalMinutes / 60;
+  // @W4-051: dieselbe Dauer wie die Schätzung darüber; solange sie gerechnet wird, keine Dauer-Meldung
+  const hours = (totalMinutes ?? 0) / 60;
 
   // 1. Too many teams for one field
   if (teams > 8 && fields === 1) {
@@ -134,9 +134,9 @@ const ICONS = {
   info: 'ℹ️',
 };
 
-export const ValidationWarnings: React.FC<ValidationWarningsProps> = ({ formData }) => {
+export const ValidationWarnings: React.FC<ValidationWarningsProps> = ({ formData, plannedMinutes = null }) => {
   const { t } = useTranslation('wizard');
-  const issues = validateConfiguration(formData);
+  const issues = validateConfiguration(formData, useDurationEstimate(formData, plannedMinutes)?.totalMinutes ?? null);
 
   if (issues.length === 0) {
     return null;
