@@ -193,7 +193,7 @@ describe('@SL-147 „Spiel fortsetzen“ ohne Netz, der Abpfiff ist schon bei de
     await act(async () => { await antworte({ ackedIds: [reopens()[0].id] }); });
     await waitFor(() => expect(zustand()).toHaveTextContent('Live'));
     expect(hinweis()).toBeNull();
-    expect(await screen.findByText('Spiel fortgesetzt')).toBeInTheDocument();
+    expect(await screen.findByText('Spiel 11 fortgesetzt')).toBeInTheDocument();
     expect(screen.getByTestId('goal-button-home')).toBeInTheDocument();
   });
 
@@ -205,7 +205,7 @@ describe('@SL-147 „Spiel fortsetzen“ ohne Netz, der Abpfiff ist schon bei de
     const zeile = await findeHinweis();
     expect(zeile).toHaveTextContent('Spiel 11 bleibt beendet – wartet auf Prüfung');
     expect(zeile).toHaveTextContent('Turnierleitung');
-    expect(zeile).toHaveTextContent('zu spät angekommen oder das Folgespiel läuft schon');
+    expect(zeile).toHaveTextContent('zum Beispiel weil es zu spät ankam oder das Folgespiel läuft');
     expect(zustand()).toHaveTextContent('Ende');
     await user.click(within(zeile).getByTestId('fortsetzen-pruefung-verstanden'));
     expect(hinweis()).toBeNull();
@@ -235,6 +235,52 @@ describe('@SL-147 „Spiel fortsetzen“ ohne Netz, der Abpfiff ist schon bei de
     geruest.rerender(<Harness senderFabrik={netzSender} turnier={SPIEL_11} zeigeFolgespiel />);
     expect(await findeHinweis()).toHaveTextContent('Spiel 11: Wartet auf Prüfung');
     expect(screen.queryByTestId('match-continue-row')).toBeNull();
+  });
+});
+
+describe('@SL-147 Fixrunde 1: Nebenwege', () => {
+  it.each([
+    ['„Nächstes Spiel“ ist schon gezeigt und noch nicht angepfiffen', true],
+    ['Spiel 11 ist gezeigt', false],
+  ])('[App] @SL-147 Annahme, während %s: die Meldung nennt Spiel 11, das Cockpit steht dort', async (_name, folge) => {
+    const user = userEvent.setup();
+    const onFortgesetzt = vi.fn();
+    const geruest = render(<Harness senderFabrik={netzSender} turnier={SPIEL_11} onFortgesetzt={onFortgesetzt} />);
+    await fortgesetztOhneNetz(user);
+    geruest.rerender(<Harness senderFabrik={netzSender} turnier={SPIEL_11} onFortgesetzt={onFortgesetzt} zeigeFolgespiel={folge} />);
+    await findeHinweis();
+    onFortgesetzt.mockClear();
+    await act(async () => { await antworte({ ackedIds: [reopens()[0].id] }); });
+    expect(await screen.findByText('Spiel 11 fortgesetzt')).toBeInTheDocument();
+    await waitFor(() => expect(zustand()).toHaveTextContent('Live'));
+    expect(onFortgesetzt.mock.calls).toEqual(folge ? [[HARNESS_MATCH_ID]] : []);
+  });
+
+  it('[App] @SL-147 beim Warten gibt es weder „Korrigieren“ noch den Stift; nach der Antwort wieder', async () => {
+    const user = userEvent.setup();
+    render(<Harness senderFabrik={netzSender} turnier={SPIEL_11} istLeitung onKorrigieren={vi.fn()} />);
+    await abgepfiffen(user);
+    expect(screen.getByTestId('match-correct-button')).toBeInTheDocument();
+    ohneNetz();
+    await fortsetzen(user);
+    await findeHinweis();
+    expect(screen.queryByTestId('match-correct-button')).toBeNull();
+    expect(screen.queryAllByRole('button', { name: /bearbeiten/i })).toHaveLength(0);
+    await act(async () => { await antworte({ rejected: [{ event: reopens()[0], code: 'INVALID_TRANSITION', rejectedAt: T0 }] }); });
+    expect(await screen.findByTestId('match-correct-button')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['Turnierleitung', true, 'Mit „Wieder öffnen“ geht es weiter.'],
+    ['Helfer', false, 'Korrektur über die Turnierleitung.'],
+  ])('[App] @SL-147 abgelehnt, Gerät der Rolle %s: der Weg passt zur Rolle', async (_name, leitung, weg) => {
+    const user = userEvent.setup();
+    const geruest = render(<Harness senderFabrik={netzSender} turnier={SPIEL_11} istLeitung={leitung} />);
+    await fortgesetztOhneNetz(user);
+    geruest.rerender(<Harness senderFabrik={netzSender} turnier={SPIEL_11} istLeitung={leitung} endstandSteht={false} />);
+    await act(async () => { await antworte({ rejected: [{ event: reopens()[0], code: 'FORBIDDEN_ACTOR', detail: { reason: 'CONTINUE_WINDOW_EXPIRED' }, rejectedAt: T0 }] }); });
+    const zeile = await findeHinweis();
+    expect(zeile).toHaveTextContent(`zu spät angekommen. ${weg}`);
   });
 });
 

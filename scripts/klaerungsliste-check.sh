@@ -212,6 +212,7 @@ TN="$(team fc-nord)"; TS="$(team sv-sued)"; TW="$(team tsv-west)"; TO="$(team sc
 match() { uuid_for "match:$1"; }
 M9="$(match spiel-9)"; M13="$(match spiel-13)"; M14="$(match spiel-14)"; M15="$(match spiel-15)"; M16="$(match spiel-16)"
 M_R1="$(match recht-1)"; M_R2="$(match recht-2)"; M_R3="$(match recht-3)"; M_R4="$(match recht-4)"; M_R5="$(match recht-5)"
+M_FS="$(match fortsetzen-steuer)"
 M_HF1="$(match hf1)"; M130="$(match spiel-130)"
 E() { uuid_for "event:$1"; }
 
@@ -391,7 +392,8 @@ INSERT INTO public.matches (id, tournament_id, round, field, team_a_id, team_b_i
   ('$M_R2', '$T_CUP', 3, 12, '$TW', '$TO', 32, '15:00', 'A'),
   ('$M_R3', '$T_CUP', 3, 13, '$TB', '$TM', 33, '15:00', 'B'),
   ('$M_R4', '$T_CUP', 3, 14, '$TN', '$TO', 34, '15:00', 'A'),
-  ('$M_R5', '$T_CUP', 3, 15, '$TS', '$TW', 35, '15:00', 'A');
+  ('$M_R5', '$T_CUP', 3, 15, '$TS', '$TW', 35, '15:00', 'A'),
+  ('$M_FS', '$T_CUP', 4, 16, '$TW', '$TM', 36, '15:30', 'A');
 INSERT INTO public.matches (id, tournament_id, round, field, team_a_id, team_b_id, match_number, scheduled_start, is_final, final_type, phase) VALUES
   ('$M_HF1', '$T_CUP', 6, 7, '$TN', '$TB', 21, '16:00', true, 'semifinal', 'final');
 UPDATE public.matches SET score_a = NULL, score_b = NULL WHERE tournament_id = '$T_CUP';
@@ -730,6 +732,39 @@ run_probes() {
     "gleich|0|0" "$([[ "$(review_list "$U_MARIA")" == "$(review_list "$U_OLLI")" && "$(review_list "$U_OLLI")" != "[]" ]] && echo gleich || echo verschieden)|$(review_list "$U_CLARA" | jq 'length' 2>/dev/null || echo fehlt)|$(review_list "$U_TRAINER" | jq 'length' 2>/dev/null || echo fehlt)"
   check G "Klärungseinträge zählen in keiner Rechnung: compute_match_state Spiel 9 = Zwischenspeicher (2:2)" "running|2:2|2:2" \
     "$(cms "$U_OLLI" "$M9")|$(row "$M9" | cut -d'|' -f1)"
+
+  # --- @SL-147 Fixrunde 1 (App): „Spiel fortsetzen“ mit angehängter Uhr-Korrektur von einem Gerät ohne Steuer -----------
+  # Die App sendet REOPEN und CLOCK_ADJUST (payload.reason continueWait) in EINEM Aufruf. Hat das Gerät die Steuer verloren, liegen beide
+  # in der Klärungsliste; weder Übernehmen noch Verwerfen der Korrektur ändert das Spiel.
+  local fs_reopen fs_adjust fs_vorher
+  cms_voll() { q "SELECT harness.as_json('$U_OLLI'::uuid, false, \$S\$SELECT public.compute_match_state('$M_FS') - 'accepted'\$S\$);" | jq -cS '{status, phase, section, clock, scores, finishedAt, overrides}'; }
+  ev MATCH_START "$(E fs-start)" "$(jq -cn --argjson at "$(at_rel -600000)" '{at: $at, clockMs: null, controlEpoch: 0}')"
+  send "$U_TOM" "$D_TOM" "$M_FS"
+  ev MATCH_END "$(E fs-ende)" "$(jq -cn --argjson at "$(at_rel -20000)" '{at: $at, clockMs: 180000, controlEpoch: 1}')"
+  send "$U_TOM" "$D_TOM" "$M_FS"
+  check G "Vorbereitung: Tom pfeift das Spiel auf Feld 16 an und ab" "accepted|finished" "$(results "$OUT")|$(row "$M_FS" | cut -d'|' -f2)"
+  q "UPDATE public.field_control_log SET claimed_at = claimed_at - interval '15 minutes' WHERE tournament_id = '$T_CUP' AND field = 16 AND epoch = 1;" >/dev/null
+  check G "Vorbereitung: Olli übernimmt Feld 16" "taken" "$(take "$U_OLLI" 16 "$D_OLLI" 1)"
+  taken="$(taken_ms 16 2)"
+  fs_vorher="$(cms_voll)"
+  fs_reopen="$(E fs-reopen)"; fs_adjust="$(E fs-korrektur)"
+  ev REOPEN "$fs_reopen" "$(jq -cn --argjson at $((taken - 5000)) '{at: $at, clockMs: 180000, controlEpoch: 1}')"
+  ev CLOCK_ADJUST "$fs_adjust" "$(jq -cn --argjson at "$(at_rel 30000)" '{at: $at, clockMs: 180000, controlEpoch: 1, payload: {reason: "continueWait"}}')"
+  send "$U_TOM" "$D_TOM" "$M_FS"
+  check G "Fortsetzen + Uhr-Korrektur ohne Steuer -> beide in der Klärungsliste, Spiel bleibt beendet, nichts verändert" \
+    "review:CONTROL_LOST,review:CONTROL_LOST|finished|gleich" \
+    "$(results "$OUT")|$(row "$M_FS" | cut -d'|' -f2)|$([[ "$(cms_voll)" == "$fs_vorher" ]] && echo gleich || cms_voll)"
+  ev REVIEW_ACCEPT "$(E fs-accept-korrektur)" "$(jq -cn --arg t "$fs_adjust" --argjson at "$(at_rel 31000)" '{at: $at, clockMs: null, section: null, targetId: $t}')"
+  ev REVIEW_ACCEPT "$(E fs-accept-reopen)" "$(jq -cn --arg t "$fs_reopen" --argjson at "$(at_rel 31000)" '{at: $at, clockMs: null, section: null, targetId: $t}')"
+  send "$U_OLLI" "$D_OLLI" "$M_FS"
+  check G "Übernehmen geht für beide nicht; Uhr, Stand und Status unverändert" \
+    "rejected:INVALID_PAYLOAD:NOT_ACCEPTABLE,rejected:INVALID_PAYLOAD:NOT_ACCEPTABLE|gleich" \
+    "$(results "$OUT")|$([[ "$(cms_voll)" == "$fs_vorher" ]] && echo gleich || cms_voll)"
+  ev REVIEW_DISCARD "$(E fs-discard-korrektur)" "$(jq -cn --arg t "$fs_adjust" --argjson at "$(at_rel 32000)" '{at: $at, clockMs: null, section: null, targetId: $t}')"
+  ev REVIEW_DISCARD "$(E fs-discard-reopen)" "$(jq -cn --arg t "$fs_reopen" --argjson at "$(at_rel 32000)" '{at: $at, clockMs: null, section: null, targetId: $t}')"
+  send "$U_OLLI" "$D_OLLI" "$M_FS"
+  check G "Verwerfen: angenommen; Uhr, Stand und Status unverändert, nichts Offenes mehr" "accepted,accepted|gleich|0" \
+    "$(results "$OUT")|$([[ "$(cms_voll)" == "$fs_vorher" ]] && echo gleich || cms_voll)|$(q "SELECT count(*) FROM public.match_events e WHERE e.match_id = '$M_FS' AND e.review_state = 'pending' AND NOT EXISTS (SELECT 1 FROM public.match_events d WHERE d.target_event_id = e.id AND d.type = 'REVIEW_DISCARD' AND d.review_state IS NULL);")"
 
   # --- Review m1: nach dem Abschluss sendet Toms Geraet den Klaerungseintrag aus @FU-038 erneut (Antwort ging verloren) ---
   q "BEGIN; SET LOCAL app.lifecycle_write = 'on'; UPDATE public.tournaments SET lifecycle_status = 'finished', finished_at = now() WHERE id = '$T_CUP'; COMMIT;" >/dev/null

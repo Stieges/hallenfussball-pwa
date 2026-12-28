@@ -1,7 +1,7 @@
 /**
  * tests/e2e/cloud/fortsetzen-pruefung.cloud.spec.ts — @SL-147 Schlusszeilen (Regel 28.12.2026) gegen den lokalen Supabase-Stack: der Abpfiff ist bei der
  * Datenbank, „Spiel fortsetzen“ wird ohne Netz getippt, das Gerät zeigt „Wartet auf Prüfung“ bei stehender Uhr; mit Netz nimmt die Datenbank an und
- * das Spiel läuft weiter. Spätere Antworten (Klärung, Ablehnung) prüfen die Vitest-Tests mit dem Gerätespeicher.
+ * das Spiel läuft mit dem Uhrstand weiter, der beim Warten dastand (die Wartezeit zählt nicht). Spätere Antworten (Klärung, Ablehnung) prüfen die Vitest-Tests mit dem Gerätespeicher.
  */
 import { test, expect } from './fixtures';
 import { engineCupTarget, expectEngineMatchRunningUi, expectOutboxSettled, expectSeededEngineMatch, fetchEngineRows, newRoleContext, openCockpit } from './engineHelpers';
@@ -46,13 +46,23 @@ test.describe('@SL-147 „Spiel fortsetzen“ ohne Netz wartet auf die Datenbank
       await tom.page.setViewportSize({ width: 1440, height: 900 });
       expect((await fetchEngineRows(ids.matchId)).length).toBe(basisZeilen + 1);
 
-      // Und mit Netz (innerhalb von 2 Minuten) läuft das Spiel weiter
+      // Und mit Netz (innerhalb von 2 Minuten) läuft das Spiel weiter. Vorher vergehen 15 s: zählten sie mit, wäre die Restzeit um sie kürzer.
+      await tom.page.waitForTimeout(15_000);
       await tom.context.setOffline(false);
       await expect(zustand).toHaveText('Live', { timeout: 30_000 });
       await expect(zeile).toHaveCount(0);
       const zeilen = await fetchEngineRows(ids.matchId);
-      expect(zeilen).toHaveLength(basisZeilen + 2);
-      expect(zeilen.slice(-2).map((z) => z.type)).toEqual(['MATCH_END', 'REOPEN']);
+      expect(zeilen).toHaveLength(basisZeilen + 3);
+      expect(zeilen.slice(-3).map((z) => z.type)).toEqual(['MATCH_END', 'REOPEN', 'CLOCK_ADJUST']);
+      const [ende, , korrektur] = zeilen.slice(-3);
+      expect(korrektur.payload).toEqual({ reason: 'continueWait' });
+      expect(korrektur.clock_ms).toBe(ende.clock_ms);
+      // Uhrstand am Gerät: Restzeit = Abschnitt minus Stand beim Abpfiff, höchstens um die Zeit seit der Annahme kleiner
+      const regeln = zeilen.find((z) => z.type === 'MATCH_START')?.payload.rules as { sectionSeconds: number };
+      const erwartet = regeln.sectionSeconds - Math.floor((ende.clock_ms ?? 0) / 1000);
+      const [min, sek] = (await tom.page.getByTestId('scoreboard-clock-rest').innerText()).split(':').map(Number);
+      expect(min * 60 + sek).toBeLessThanOrEqual(erwartet);
+      expect(min * 60 + sek).toBeGreaterThan(erwartet - 10);
     } finally {
       await tom.context.close();
     }

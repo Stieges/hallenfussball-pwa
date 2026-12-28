@@ -86,6 +86,7 @@ function buildBundle(
       clearTimeout: (handle) => { clearTimeout(handle); },
     },
     now: () => Date.now(),
+    serverNow: () => clock.serverNow(),
     requestCatchUp: (matchId) => {
       void engineHandle?.catchUp(matchId);
     },

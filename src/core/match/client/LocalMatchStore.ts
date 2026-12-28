@@ -200,6 +200,13 @@ export class LocalMatchStore {
    * Ein Ergebnis-Stapel: pending -> acked/rejected/review in EINER Transaktion (V3, PC7).
    * `rejected` traegt Code, Detail und Ablehnungszeit (D-C1); IDs ausserhalb `pending` zaehlen nicht.
    */
+  /** @SL-147: merkt das gehaltene Fortsetzen mit dem stehenden Uhrstand. */
+  async merkeFortsetzen(accountId: string, matchId: string, merker: NonNullable<MatchCopy['fortsetzenMerker']>): Promise<void> {
+    await this.update(this.key(accountId, matchId), (copy) => {
+      copy.fortsetzenMerker = merker;
+    });
+  }
+
   async resolveBatch(key: string, resolution: BatchResolution): Promise<void> {
     await this.update(key, (copy) => applyResolution(copy, resolution));
   }

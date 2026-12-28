@@ -29,6 +29,7 @@
     "pausiert": "Match paused",
     "wiederangepfiffen": "Restart – the next section is running",
     "fortgesetzt": "Match resumed",
+    "fortgesetztSpiel": "Match {{nummer}} continued",
     "fortgesetztNachAbpfiff": "Match continued",
     "wiederGeoeffnet": "Match reopened",
     "abgepfiffen": "Match ended",
@@ -504,10 +505,13 @@
     "ohneAntwort": "No answer yet – the clock is stopped until “Continue match” is confirmed.",
     "bleibt": "Match {{nummer}} stays ended",
     "bleibtZurKlaerung": "Match {{nummer}} stays ended – waiting for review",
-    "zurKlaerung": "The tournament director is reviewing “Continue match”: it arrived too late or the next match is already running.",
-    "zuSpaet": "“Continue match” arrived too late. Corrections via the tournament director.",
-    "anderesGeraet": "Another device is running this field. Corrections via the tournament director.",
-    "sonst": "“Continue match” was not accepted: {{grund}} Corrections via the tournament director."
+    "zurKlaerung": "The tournament director is reviewing “Continue match”, for example because it arrived too late or the next match is running.",
+    "zuSpaet": "“Continue match” arrived too late.",
+    "anderesGeraet": "Another device is running this field.",
+    "sonst": "“Continue match” was not accepted: {{grund}}",
+    "weg": "Corrections via the tournament director.",
+    "wegWiederOeffnen": "Use “Reopen” to carry on.",
+    "wegKorrigieren": "You can change the result with “Correct”."
   },
   "engine": {
     "continuePending": "Possible once “Continue match” is confirmed.",

@@ -142,3 +142,25 @@ export function buildResolution(
     idMismatches,
   };
 }
+
+/**
+ * Wie `buildResolution`, für einen Stapel mit angehängter Uhr-Korrektur an `stelle` (@SL-147). Sie wurde nie vorgemerkt: angenommen wird sie
+ * hinter ihrem Fortsetzen gebucht, jede andere Antwort bleibt ohne Spur am Gerät (das Fortsetzen nennt den Ausgang selbst).
+ */
+export function buildResolutionMitKorrektur(
+  events: readonly EngineEvent[],
+  stelle: number,
+  results: AppendEventResult[],
+  now: number,
+): BuildResolutionOutput {
+  if (stelle < 0 || results.length !== events.length) {
+    return buildResolution([...events], results, now);
+  }
+  const ohne = <T>(liste: readonly T[]) => liste.filter((_, index) => index !== stelle);
+  const gebaut = buildResolution(ohne(events), ohne(results), now);
+  const status = results[stelle].status;
+  if (status !== 'accepted' && status !== 'duplicate') {
+    return gebaut;
+  }
+  return { ...gebaut, resolution: { ...gebaut.resolution, zusatz: { nach: events[stelle - 1].id, event: events[stelle] } } };
+}

@@ -83,6 +83,8 @@ export interface CockpitOverlaysProps {
   match: LiveMatch;
   tournamentId: string;
   readOnly: boolean;
+  /** @SL-147: „Spiel fortsetzen“ wartet – die Liste zeigt keinen Stift. */
+  bearbeitenGesperrt?: boolean;
   isLocked: boolean;
   settings: MatchCockpitSettings;
   effectiveScore: { home: number; away: number };
@@ -97,7 +99,7 @@ export interface CockpitOverlaysProps {
 }
 
 export function CockpitOverlays(props: CockpitOverlaysProps): ReactElement {
-  const { match, tournamentId, readOnly, isLocked, settings, effectiveScore, dialogs, editingEvent, editing, handlers, rejectedOutbox, entrySheets, mehr } = props;
+  const { match, tournamentId, readOnly, bearbeitenGesperrt, isLocked, settings, effectiveScore, dialogs, editingEvent, editing, handlers, rejectedOutbox, entrySheets, mehr } = props;
   const zeit = dialogs.zeit;
   const offen = dialogs.offen;
   const editingEventId = offen?.art === 'nummer' ? offen.eventId ?? null : null;
@@ -169,7 +171,7 @@ export function CockpitOverlays(props: CockpitOverlaysProps): ReactElement {
         awayTeamName={match.awayTeam.name}
         homeTeamId={match.homeTeam.id}
         awayTeamId={match.awayTeam.id}
-        onEventEdit={readOnly ? undefined : handlers.editEventFromLog}
+        onEventEdit={readOnly || bearbeitenGesperrt ? undefined : handlers.editEventFromLog}
         matchId={match.id}
         minutenRegeln={match.minutenRegeln}
       />

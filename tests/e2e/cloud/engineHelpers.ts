@@ -118,6 +118,7 @@ export interface EngineRowRecord {
   type: string;
   target_event_id: string | null;
   client_time: string | null;
+  clock_ms: number | null;
   payload: Record<string, unknown>;
 }
 
@@ -133,7 +134,7 @@ async function getJson<T>(pathAndQuery: string, label: string): Promise<T> {
 /** Engine-Zeilen (`event_format IS NOT NULL`) eines Spiels in Annahme-Reihenfolge. */
 export function fetchEngineRows(matchId: string): Promise<EngineRowRecord[]> {
   return getJson<EngineRowRecord[]>(
-    `match_events?match_id=eq.${matchId}&event_format=not.is.null&order=seq.asc&select=id,type,target_event_id,client_time,payload`,
+    `match_events?match_id=eq.${matchId}&event_format=not.is.null&order=seq.asc&select=id,type,target_event_id,client_time,clock_ms,payload`,
     `fetchEngineRows(${matchId})`
   );
 }

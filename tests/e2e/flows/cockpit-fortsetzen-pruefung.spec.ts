@@ -1,6 +1,6 @@
 /**
  * E2E: die Zeile zu „Spiel fortsetzen“, während die Datenbank nicht geantwortet oder es abgewiesen hat (@SL-147 Schlusszeilen 28.12.2026, @SL-258),
- * am Handy (390 × 844) und Laptop (1440 × 900), auch nach dem Neuladen.
+ * am Handy (390 × 844) und Laptop (1440 × 900), auch nach dem Neuladen; dazu der Uhrstand nach der Annahme. Das Gerät ohne Konto ist das der Turnierleitung.
  * Ohne Server: der Test legt nach dem Abpfiff das Fortsetzen selbst als wartend bzw. abgewiesen in die Spielkopie des Geräts (der Abpfiff steht dort schon
  * als bestätigt) und lädt neu. Den echten Weg ohne Netz → Netz mit der Antwort des Servers prüft `cloud/fortsetzen-pruefung.cloud.spec.ts`.
  * Bilder nur, wenn FORTSETZEN_PRUEFUNG_BILDER gesetzt ist.
@@ -62,8 +62,8 @@ async function vonHandAbgepfiffen(page: Page): Promise<void> {
   await expect(page.getByTestId('scoreboard-state')).toContainText('Ende', { timeout: 10_000 });
 }
 
-/** „Spiel fortsetzen“ 20 Sekunden nach dem Abpfiff, wartend oder mit der Antwort des Servers, in die Spielkopie schreiben. */
-async function fortsetzenInDieKopie(page: Page, antwort: 'wartet' | 'zuSpaet'): Promise<void> {
+/** „Spiel fortsetzen“ 20 Sekunden nach dem Abpfiff in die Spielkopie schreiben: wartend, abgewiesen oder angenommen (mit Uhr-Korrektur, wie sie der Sender bucht). */
+async function fortsetzenInDieKopie(page: Page, antwort: 'wartet' | 'zuSpaet' | 'angenommen'): Promise<void> {
   await page.evaluate((art) => new Promise<void>((fertig, fehler) => {
     const offen = indexedDB.open('hallenfussball-matches');
     offen.onerror = () => fehler(new Error(String(offen.error)));
@@ -75,11 +75,13 @@ async function fortsetzenInDieKopie(page: Page, antwort: 'wartet' | 'zuSpaet'): 
         const zeiger = lesen.result;
         if (!zeiger) { return; }
         type Eintrag = { type: string; at: number; section: number | null; clockMs: number | null };
-        const satz = zeiger.value as { value: { confirmed: Eintrag[]; pending: unknown[]; rejected: unknown[] } };
+        const satz = zeiger.value as { value: { confirmed: Eintrag[]; acked: unknown[]; pending: unknown[]; rejected: unknown[] } };
         const ende = satz.value.confirmed.find((e) => e.type === 'MATCH_END');
         if (ende) {
           const event = { id: '00000000-0000-4000-8000-00000000f0f0', type: 'REOPEN', at: ende.at + 20_000, actor: 'leitung', section: ende.section, clockMs: ende.clockMs, teamId: null, targetId: null, payload: {} };
-          if (art === 'wartet') { satz.value.pending.push(event); } else { satz.value.rejected.push({ event, code: 'FORBIDDEN_ACTOR', detail: { reason: 'CONTINUE_WINDOW_EXPIRED' }, rejectedAt: event.at }); }
+          if (art === 'angenommen') {
+            satz.value.acked.push(event, { ...event, id: '00000000-0000-4000-8000-00000000f0f1', type: 'CLOCK_ADJUST', at: Date.now(), payload: { reason: 'continueWait' } });
+          } else if (art === 'wartet') { satz.value.pending.push(event); } else { satz.value.rejected.push({ event, code: 'FORBIDDEN_ACTOR', detail: { reason: 'CONTINUE_WINDOW_EXPIRED' }, rejectedAt: event.at }); }
           zeiger.update(satz);
         }
         zeiger.continue();
@@ -116,7 +118,20 @@ test.describe('Cockpit: „Spiel fortsetzen“ wartet auf die Datenbank (@SL-147
       await expect(page.getByTestId('match-continue-button')).toHaveCount(0);
       await expect(page.getByTestId('goal-button-home')).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Wieder öffnen' })).toHaveCount(0);
+      await expect(page.getByTestId('match-correct-button')).toHaveCount(0);
       await context.setOffline(false);
+    });
+
+    test(`[E2E] @SL-147 ${g.name}: angenommen nach 60 s, die Uhr läuft mit dem gezeigten Stand weiter`, async ({ page }) => {
+      await page.setViewportSize({ width: g.width, height: g.height });
+      await vonHandAbgepfiffen(page);
+      await page.clock.fastForward(80_000);
+      await fortsetzenInDieKopie(page, 'angenommen');
+      await expect(page.getByTestId('scoreboard-state')).toContainText('Live', { timeout: 15_000 });
+      // abgepfiffen bei rund 1:00 von 6:00: ohne die Korrektur stünden rund 60 s weniger da
+      const [min, sek] = (await page.getByTestId('scoreboard-clock-rest').innerText()).split(':').map(Number);
+      expect(min * 60 + sek).toBeGreaterThan(280);
+      await bild(page, 'angenommen', g.name);
     });
 
     test(`[E2E] @SL-147 ${g.name}: abgewiesen, das Gerät nennt Grund und Weg, „Verstanden“ räumt die Zeile ab`, async ({ page }) => {
@@ -126,7 +141,7 @@ test.describe('Cockpit: „Spiel fortsetzen“ wartet auf die Datenbank (@SL-147
       await fortsetzenInDieKopie(page, 'zuSpaet');
       const zeile = page.getByTestId('fortsetzen-pruefung');
       await expect(zeile).toContainText('Spiel 1 bleibt beendet', { timeout: 15_000 });
-      await expect(zeile).toContainText('zu spät angekommen. Korrektur über die Turnierleitung');
+      await expect(zeile).toContainText('zu spät angekommen. Mit „Wieder öffnen“ geht es weiter.');
       await bild(page, 'abgewiesen', g.name);
       const taste = page.getByTestId('fortsetzen-pruefung-verstanden');
       expect((await taste.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);

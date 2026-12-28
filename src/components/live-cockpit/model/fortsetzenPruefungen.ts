@@ -20,3 +20,8 @@ export function fortsetzenPruefungenOf(
     return pruefung ? [{ matchId: spiel.id, spielNummer: spiel.matchNumber, pruefung }] : [];
   });
 }
+
+/** Wartet dieses Spiel auf die Datenbank? Dann gibt es weder „Korrigieren“ noch den Stift (die Speicherung wäre gesperrt). */
+export function wartetAufPruefung(pruefungen: readonly SpielPruefung[] | undefined, matchId: string): boolean {
+  return pruefungen?.some((p) => p.matchId === matchId && p.pruefung.art === 'wartet') ?? false;
+}

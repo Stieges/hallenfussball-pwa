@@ -111,3 +111,4 @@ export { anbieten, anbietenEreignis, type AnbietenAktion, type AnbietenErgebnis,
 export { wiederherstellenId } from './wiederherstellenId';
 export * from './ereignisBefehle';
 export type { FortsetzenPruefung, FortsetzenAblehnGrund } from './fortsetzenPruefung';
+export { PRUEFUNG_ANZEIGE_NACH_MS } from './fortsetzenKorrektur';
