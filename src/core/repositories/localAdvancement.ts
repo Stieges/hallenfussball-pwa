@@ -10,9 +10,10 @@ import {
   type SetAdvancementRequest, type SetAdvancementResult,
 } from '../models/advancement';
 import { isDoubleForfeit } from '../models/forfeit';
-import { matchSideTeamId, slotSource, slotTeamId } from '../models/matchSlot';
+import { matchSideTeamId, slotTeamId } from '../models/matchSlot';
 import { applyEngineOverlay, withAdvancement, type EngineOverlayFields } from '../match/client/applyEngineOverlay';
-import { applySlotUpdates, followUpUpdatesWithoutServer } from '../services/koSlotUpdates';
+import { applySlotUpdates, followUpUpdatesWithoutServer, isNotStarted } from '../services/koSlotUpdates';
+import { followUpSides } from '../services/openAdvancements';
 import { isTournamentClosed } from '../services/lifecycle';
 import type { LocalChange } from './localGroupCompletion';
 
@@ -36,14 +37,9 @@ function shownOf(tournament: Tournament, localState: ReadonlyMap<string, EngineO
 /** Ein begonnenes Folgespiel, dessen Seite aus diesem Spiel mit der neuen Wahl ein anderes Team bekäme (@TM-079, @TM-159). */
 function blockingFollowUp(tournament: Tournament, match: Match, teamId: string): string | undefined {
   const other = matchSideTeamId(match, 'A') === teamId ? matchSideTeamId(match, 'B') : matchSideTeamId(match, 'A');
-  return tournament.matches
-    .filter((follow) => follow.id !== match.id && !['scheduled', 'waiting', undefined].includes(follow.matchStatus)
-      && [follow.slotA, follow.slotB].some((slot) => {
-        const source = slotSource(slot);
-        return source?.kind === 'matchResult' && source.matchId.toLowerCase() === match.id.toLowerCase()
-          && slotTeamId(slot) !== (source.role === 'winner' ? teamId : other);
-      }))
-    .map((follow) => follow.id)
+  return followUpSides(tournament.matches, match.id)
+    .filter(({ match: follow, slot, role }) => !isNotStarted(follow) && slotTeamId(slot) !== (role === 'winner' ? teamId : other))
+    .map(({ match: follow }) => follow.id)
     .sort()[0];
 }
 
