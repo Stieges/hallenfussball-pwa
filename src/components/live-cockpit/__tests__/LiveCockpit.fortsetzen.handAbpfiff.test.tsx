@@ -245,14 +245,12 @@ describe('@SL-147 Schlusszeile: „Spiel fortsetzen“ ohne Netz', () => {
     expect(reopens()).toHaveLength(1);
   });
 
-  // Befund-Vorschlag C-FORTSETZEN-OHNE-NETZ-KEIN-PRUEFHINWEIS
-  it.fails('[App] @SL-147 ohne Netz zeigt das Gerät bis zur Antwort der Datenbank „wartet auf Prüfung“', async () => {
+  it.fails('[App] @SL-147 ohne Netz zeigt das Gerät bis zur Antwort der Datenbank „wartet auf Prüfung“ (C-FORTSETZEN-OHNE-NETZ-KEIN-PRUEFHINWEIS)', async () => {
     await ohneNetzFortgesetzt();
     expect(await screen.findByText(/wartet auf Prüfung/i)).toBeInTheDocument();
   });
 
-  // Befund-Vorschlag C-FORTSETZEN-OHNE-NETZ-UHR-LAEUFT
-  it.fails('[App] @SL-147 ohne Netz gilt die Uhr von Spiel 11 nicht als fortgesetzt (kein „Live“, solange die Datenbank nicht bestätigt hat)', async () => {
+  it.fails('[App] @SL-147 ohne Netz gilt die Uhr von Spiel 11 nicht als fortgesetzt (kein „Live“, solange die Datenbank nicht bestätigt hat; C-FORTSETZEN-OHNE-NETZ-UHR-LAEUFT)', async () => {
     await ohneNetzFortgesetzt();
     await expect(waitFor(() => expect(zustand()).toHaveTextContent('Live'))).rejects.toThrow();
   });
