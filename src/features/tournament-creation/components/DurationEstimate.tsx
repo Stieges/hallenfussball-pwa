@@ -4,6 +4,7 @@ import { cssVars } from '../../../design-tokens'
 import { Tournament, FinalsPreset } from '../../../types/tournament';
 import { DEFAULT_VALUES } from '../../../constants/tournamentOptions';
 import { effectiveRoundCount } from '../../../core/generators/repeatRounds';
+import { useGroupPlanEstimate } from '../hooks/useGroupPlanEstimate';
 
 // Duration thresholds in minutes
 const DURATION_WARNING_THRESHOLD = 480; // 8 hours
@@ -49,6 +50,8 @@ const calculateFinalsMatches = (preset: FinalsPreset, numberOfGroups: number): n
 
 export const DurationEstimate: React.FC<DurationEstimateProps> = ({ formData, plannedMinutes = null }) => {
   const { t } = useTranslation('wizard');
+  // @W4-051: bei Gruppen aus dem Plan, den auch die Vorschau erzeugt; die Formel unten ist nur der Rückfall
+  const groupPlan = useGroupPlanEstimate(formData);
 
   const teams = formData.numberOfTeams ?? 4;
   const fields = formData.numberOfFields ?? 1;
@@ -90,20 +93,22 @@ export const DurationEstimate: React.FC<DurationEstimateProps> = ({ formData, pl
 
   // Calculate finals matches
   const finalsPreset = formData.finalsConfig?.preset ?? 'none';
-  const finalsMatches = groupSystem === 'groupsAndFinals'
+  const formulaFinalsMatches = groupSystem === 'groupsAndFinals'
     ? calculateFinalsMatches(finalsPreset, numberOfGroups)
     : 0;
+  const finalsMatches = groupPlan?.finals.matches ?? formulaFinalsMatches;
 
   // Calculate durations
   const groupPhaseSlotsNeeded = Math.ceil(groupPhaseMatches / fields);
-  const groupPhaseMinutes = groupPhaseSlotsNeeded * groupSlotDuration;
+  const groupPhaseMinutes = groupPlan?.group.minutes ?? groupPhaseSlotsNeeded * groupSlotDuration;
 
   const finalsSlotsNeeded = Math.ceil(finalsMatches / Math.min(fields, 2)); // Finals usually max 2 parallel
-  const finalsMinutes = finalsSlotsNeeded * finalsSlotDuration;
+  const finalsMinutes = groupPlan?.finals.minutes ?? finalsSlotsNeeded * finalsSlotDuration;
 
-  const totalMinutes = plannedMinutes ?? groupPhaseMinutes +
+  const totalMinutes = groupPlan?.durationMinutes ?? plannedMinutes ?? groupPhaseMinutes +
     (finalsMatches > 0 ? breakBetweenPhases : 0) +
     finalsMinutes;
+  const shownGroupMatches = groupPlan?.group.matches ?? groupPhaseMatches;
 
   const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
@@ -136,7 +141,7 @@ export const DurationEstimate: React.FC<DurationEstimateProps> = ({ formData, pl
       : cssVars.colors.textPrimary;
 
   return (
-    <div style={containerStyle}>
+    <div style={containerStyle} data-testid="duration-estimate">
       <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
         <span style={{ fontSize: cssVars.fontSizes.md }}>
           {isCritical ? '⚠️' : isWarning ? '⏰' : '📊'}
@@ -150,7 +155,7 @@ export const DurationEstimate: React.FC<DurationEstimateProps> = ({ formData, pl
             {t('durationEstimate.estimatedDuration')}{hours > 0 ? t('durationEstimate.hoursAndMinutes', { hours, minutes }) : t('durationEstimate.minutesOnly', { minutes })}
           </span>
           <span style={{ color: cssVars.colors.textSecondary, fontSize: cssVars.fontSizes.md, marginLeft: '8px' }}>
-            {t('durationEstimate.matchInfo', { matches: groupPhaseMatches + finalsMatches, fields, fieldLabel: fields === 1 ? t('durationEstimate.fieldSingular') : t('durationEstimate.fieldPlural') })}
+            {t('durationEstimate.matchInfo', { matches: shownGroupMatches + finalsMatches, fields, fieldLabel: fields === 1 ? t('durationEstimate.fieldSingular') : t('durationEstimate.fieldPlural') })}
           </span>
         </div>
       </div>
@@ -164,7 +169,7 @@ export const DurationEstimate: React.FC<DurationEstimateProps> = ({ formData, pl
           fontSize: cssVars.fontSizes.sm,
           color: cssVars.colors.textSecondary
         }}>
-          <span>{t('durationEstimate.groupPhaseBreakdown', { matches: groupPhaseMatches, hours: Math.floor(groupPhaseMinutes / 60), minutes: groupPhaseMinutes % 60 })}</span>
+          <span>{t('durationEstimate.groupPhaseBreakdown', { matches: shownGroupMatches, hours: Math.floor(groupPhaseMinutes / 60), minutes: groupPhaseMinutes % 60 })}</span>
           <span>{t('durationEstimate.finalsBreakdown', { matches: finalsMatches, hours: Math.floor(finalsMinutes / 60), minutes: finalsMinutes % 60 })}</span>
         </div>
       )}

@@ -55,6 +55,11 @@ export class TournamentCreationService {
      * Creates a new draft tournament with default values or merges with provided data
      */
     createDraft(data?: Partial<Tournament>, existingId?: string): Tournament {
+        return TournamentCreationService.draftFrom(data, existingId);
+    }
+
+    /** Dieselben Vorgaben wie `createDraft()`, ohne Repository – für Schätzungen, die wie die Vorschau planen (@W4-051). */
+    static draftFrom(data?: Partial<Tournament>, existingId?: string): Tournament {
         const defaultConfig = getSportConfig(data?.sportId ?? DEFAULT_SPORT_ID);
         // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- Empty id string should use fallback
         const id = data?.id || existingId || generateTournamentId();
