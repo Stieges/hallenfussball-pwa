@@ -57,6 +57,13 @@ export const TeamDeleteDialog: React.FC<TeamDeleteDialogProps> = ({ request, onC
             {deletionWarning ?? t('teams.deleteDialog.confirmMessage', { name: request.team.name })}
           </p>
 
+          {/* @ET-076: nur wenn das Team wiederherstellbar bleibt und offene Spiele wegfallen */}
+          {request.analysis.matchesProtected > 0 && request.analysis.matchesUnprotected > 0 && (
+            <p style={{ color: cssVars.colors.textPrimary, margin: `0 0 ${cssVars.spacing.md} 0` }}>
+              {t('teams.deleteDialog.openMatchesGone', { count: request.analysis.matchesUnprotected })}
+            </p>
+          )}
+
           {request.analysis.matchesProtected > 0 && (
             <div style={{
               padding: cssVars.spacing.md,

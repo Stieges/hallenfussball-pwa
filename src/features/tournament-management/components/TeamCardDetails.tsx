@@ -132,6 +132,7 @@ export const TeamCardDetails: React.FC<TeamCardDetailsProps> = ({
               ✏️ {t('teams.rename')}
             </button>}
             {canRestructure && <button
+              data-testid={`team-delete-button-${team.id}`}
               style={actionButtonStyle('delete')}
               onClick={onDelete}
             >

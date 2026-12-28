@@ -377,7 +377,16 @@
     "historicResults_other": "{{count}} historical results",
     "removedAt": "Removed on {{date}}",
     "restore": "Restore",
+    "removalBlocked": {
+      "title": "Team cannot be removed",
+      "reason": "{{name}} is in the final round and cannot be removed.",
+      "open": "If {{name}} is no longer there, record the match as a no-show.",
+      "done": "{{name}} keeps its place in the final standings.",
+      "close": "Close"
+    },
     "deleteDialog": {
+      "openMatchesGone_one": "The open match will be deleted and will not come back, even if you restore the team.",
+      "openMatchesGone_other": "The {{count}} open matches will be deleted and will not come back, even if you restore the team.",
       "title": "Delete team?",
       "confirmMessage": "Do you really want to delete \"{{name}}\"?",
       "markedAsRemoved": "The team will be marked as \"removed\". Results will be preserved for fairness to other teams.",
@@ -2039,6 +2048,8 @@
       "ownOutbox_other": "Transfer first: this device still has {{count}} entries that have not been transferred. Wait until the transfer is done and then tap “Try again”.",
       "stale": "The state has changed since you opened the dialog. Reload the state and check the closing again.",
       "staleButton": "Reload state",
+      "teamRemoved_one": "{{names}} has been removed but has a placement match. Restore {{names}} under “Teams” first.",
+      "teamRemoved_other": "These teams have been removed but have a placement match: {{names}}. Restore them under “Teams” first.",
       "provisional": "The final standings are still provisional. Close the group first and decide any open ties.",
       "notRunning": "The tournament is not running yet. Closing only works once a game has been kicked off.",
       "cancelled": "The tournament was cancelled and cannot be closed.",

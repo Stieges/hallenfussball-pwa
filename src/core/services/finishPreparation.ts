@@ -9,12 +9,14 @@
  *    Klärungsliste, die der Server noch nicht nennt (E5 als Vorprüfung) – je Eintrag genau einmal, alle gemeinsam (@LZ-012).
  * 3. Stand (E4): die App rechnet den Endstand nur, wenn ihr Stand dem bestätigten Serverstand gleicht; sonst „Erst
  *    übertragen“ (eigene wartende Einträge) bzw. „Stand neu laden“ – nie ein Abschluss, der sicher `STALE_STATE` bekommt.
+ * 3a. @ET-075: steht ein entferntes Team in einem Platzierungsspiel, nennt `TEAM_REMOVED` den Ausweg.
  * 4. Endstand: nur `complete` (vorläufig → `PROVISIONAL`), Form wie am Server (`FinalStandingsSnapshotSchema`).
  * Gesendet wird als erwarteter Stand immer `preflight.state`.
  */
 import type { Tournament } from '../../types/tournament';
 import type { EngineEventsById } from '../../utils/calculations';
 import { isOpenReview, type MatchReview } from '../match/review/matchReviewTypes';
+import { matchInvolvesTeam } from '../models/matchSlot';
 import { FinalStandingsSnapshotSchema } from '../models/schemas/FinalStandingsSchema';
 import type { FinishItem, FinishPreflight, FinishWarning, InvalidStandingsReason, ReviewOpenItem } from '../repositories/lifecycleRpc';
 import { computeFinalStandings, type FinalStandingsSnapshot, type FinalStandingsTournament } from '../standings/finalStandings';
@@ -29,6 +31,8 @@ export type FinishBlocker =
   | { code: 'OPEN_ITEMS'; items: FinishItem[] }
   | { code: 'OWN_OUTBOX'; pending: number }
   | { code: 'STALE_STATE' }
+  /** @ET-075: entfernte Teams mit Platzierungsspiel – erst wiederherstellen, sonst lehnt der Server ab. */
+  | { code: 'TEAM_REMOVED'; names: string[] }
   | { code: 'PROVISIONAL' }
   | { code: 'INVALID_STANDINGS'; reason: InvalidStandingsReason };
 
@@ -74,6 +78,16 @@ export function mergeOpenItems(serverItems: readonly FinishItem[], reviewItems: 
   return [...serverItems, ...reviewItems.filter((item) => !known.has(item.eventId))];
 }
 
+const PLACEMENT_GAMES: ReadonlySet<string> = new Set(['final', 'thirdPlace', 'fifthSixth', 'seventhEighth']);
+
+/** @ET-075: Namen der entfernten Teams, die auf einer Seite eines Platzierungsspiels stehen. */
+export function removedPlacementTeams(tournament: Pick<FinishTournamentInput, 'teams' | 'matches'>): string[] {
+  const games = tournament.matches.filter((m) => m.isFinal === true && PLACEMENT_GAMES.has(m.finalType ?? ''));
+  return tournament.teams
+    .filter((team) => team.isRemoved === true && games.some((m) => matchInvolvesTeam(m, team.id)))
+    .map((team) => team.name);
+}
+
 /** Endstand mit Torschützen zum Speichern (@ET-045: mit App-Version); vorläufig oder formwidrig → Grund. */
 export function buildFinalStandingsSnapshot(
   tournament: FinishTournamentInput,
@@ -109,6 +123,10 @@ export function prepareFinish(input: FinishPreparationInput): FinishPreparation 
   }
   if (!sameTournamentState(expectedTournamentState(input.tournament), preflight.state)) {
     return { ok: false, blocker: input.ownPending > 0 ? { code: 'OWN_OUTBOX', pending: input.ownPending } : { code: 'STALE_STATE' } };
+  }
+  const removed = removedPlacementTeams(input.tournament);
+  if (removed.length > 0) {
+    return { ok: false, blocker: { code: 'TEAM_REMOVED', names: removed } };
   }
   const built = buildFinalStandingsSnapshot(input.tournament, input);
   if (!built.ok) {

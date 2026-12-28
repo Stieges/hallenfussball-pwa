@@ -36,6 +36,7 @@ import { TeamCardDetails } from './components/TeamCardDetails';
 import { RemovedTeamsCard } from './components/RemovedTeamsCard';
 import { TeamDeleteDialog, type TeamDeleteRequest } from './components/TeamDeleteDialog';
 import { useTeamAppearance } from './hooks/useTeamAppearance';
+import { useTeamRemovalGuard } from '../../components/dialogs/useTeamRemovalGuard';
 
 interface TeamsTabProps {
   tournament: Tournament;
@@ -72,6 +73,8 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
   // State für Lösch-Dialog
   const [deleteConfirmTeam, setDeleteConfirmTeam] = useState<TeamDeleteRequest | null>(null);
 
+  const { guardRemoval, blockedDialog } = useTeamRemovalGuard(tournament.matches);
+
   const closeDeleteDialog = useCallback(() => setDeleteConfirmTeam(null), []);
 
   // Aktive und entfernte Teams
@@ -89,8 +92,7 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
   // ============================================================================
 
   const handleDeleteClick = (team: Team) => {
-    const analysis = teamAnalyses[team.id];
-    setDeleteConfirmTeam({ team, analysis });
+    guardRemoval(team, () => setDeleteConfirmTeam({ team, analysis: teamAnalyses[team.id] }));
   };
 
   const handleConfirmDelete = () => {
@@ -98,6 +100,11 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
 
     try {
       const result = deleteTeamSafely(tournament, deleteConfirmTeam.team.id);
+
+      if (!result.success) { // @ET-073: Stand hat sich seit der Rückfrage geändert
+        setDeleteConfirmTeam(null);
+        return;
+      }
 
       const updatedTournament: Tournament = {
         ...tournament,
@@ -153,10 +160,6 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
     ? tournament.teams.find(t => t.id === logoUploadTeamId)
     : null;
 
-  // ============================================================================
-  // STYLES
-  // ============================================================================
-
   const containerStyle: CSSProperties = { padding: cssVars.spacing.lg, background: cssVars.colors.background, minHeight: 'calc(100vh - 200px)' };
 
   const titleStyle: CSSProperties = {
@@ -174,10 +177,6 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
     marginBottom: cssVars.spacing.md,
     transition: 'border-color 0.2s ease',
   };
-
-  // ============================================================================
-  // RENDER
-  // ============================================================================
 
   return (
     <div style={containerStyle}>
@@ -274,6 +273,7 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
         />
       )}
 
+      {blockedDialog}
       <TeamDeleteDialog request={deleteConfirmTeam} onCancel={closeDeleteDialog} onConfirm={handleConfirmDelete} />
 
       {/* Logo Upload Dialog (DialogSurface bringt das Portal selbst mit) */}

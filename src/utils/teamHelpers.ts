@@ -85,12 +85,31 @@ export function analyzeTeamMatches(
   };
 }
 
+/** @ET-073: Stand der Finalrunden-Spiele eines Teams, das deshalb nicht entfernt werden darf. */
+export type FinalRoundRemovalBlock = 'open' | 'running' | 'done';
+
+/** @ET-073/@ET-074: gesperrt ist, wer auf einer Seite eines Spiels der Finalrunde steht (Platzhalter sperren niemanden). */
+export function finalRoundRemovalBlock(matches: readonly Match[], teamId: string): FinalRoundRemovalBlock | null {
+  const own = matches.filter((m) => m.isFinal === true && matchInvolvesTeam(m, teamId));
+  if (own.length === 0) {
+    return null;
+  }
+  if (own.some((m) => m.matchStatus === 'running' || m.matchStatus === 'paused')) {
+    return 'running';
+  }
+  const isDone = (m: Match) => m.matchStatus === 'finished' || m.matchStatus === 'skipped'
+    || (m.matchStatus === undefined && matchHasResult(m));
+  return own.every(isDone) ? 'done' : 'open';
+}
+
 /**
  * Result of a team deletion operation
  */
 export interface TeamDeletionResult {
   success: boolean;
   team: Team;
+  /** @ET-073: gesetzt, wenn nichts entfernt wurde, weil das Team in der Finalrunde steht. */
+  blocked: FinalRoundRemovalBlock | null;
 
   // Stats
   matchesRemoved: number;
@@ -110,6 +129,7 @@ export interface TeamDeletionResult {
  * Rules:
  * - Matches WITHOUT results: Remove from schedule completely
  * - Matches WITH results: Keep in schedule, mark team as removed
+ * - @ET-073: a team in the final round is not removed at all
  */
 export function deleteTeamSafely(
   tournament: Pick<Tournament, 'teams' | 'matches'>,
@@ -119,6 +139,20 @@ export function deleteTeamSafely(
 
   if (!team) {
     throw new Error(`Team with ID ${teamId} not found`);
+  }
+
+  const blocked = finalRoundRemovalBlock(tournament.matches, teamId);
+  if (blocked) {
+    return {
+      success: false,
+      team,
+      blocked,
+      matchesRemoved: 0,
+      matchesPreserved: 0,
+      updatedTeams: tournament.teams,
+      updatedMatches: tournament.matches,
+      removedMatchIds: [],
+    };
   }
 
   // @W5-009: dieselbe Aufteilung wie die Warnung im Dialog (analyzeTeamMatches, matchHasEvents).
@@ -143,6 +177,7 @@ export function deleteTeamSafely(
     return {
       success: true,
       team,
+      blocked: null,
       matchesRemoved: unprotectedIds.length,
       matchesPreserved: protectedIds.length,
       updatedTeams,
@@ -160,6 +195,7 @@ export function deleteTeamSafely(
   return {
     success: true,
     team,
+    blocked: null,
     matchesRemoved: unprotectedIds.length,
     matchesPreserved: 0,
     updatedTeams,
