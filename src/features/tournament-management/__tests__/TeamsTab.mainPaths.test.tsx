@@ -2,7 +2,7 @@
  * Abdeckung (Fixrunde 1 Teil b) — TeamsTab-Hauptpfade außerhalb des
  * Lösch-Dialogs (den deckt TeamsTab.deleteDialogA11y ab): Umbenennen
  * (Speichern/Abbrechen), Logo entfernen, Teamfarbe, Wiederherstellen und
- * Löschen mit Ergebnissen („Als entfernt markieren").
+ * Löschen mit Ergebnissen („Team entfernen").
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
@@ -103,7 +103,7 @@ describe('TeamsTab — Hauptpfade (Abdeckung)', () => {
     await user.click(screen.getByTestId('team-expand-toggle-ufer'));
     await user.click(screen.getAllByRole('button', { name: /teams\.delete/ })[0]);
     const dialog = screen.getByTestId('team-delete-dialog');
-    await user.click(within(dialog).getByRole('button', { name: /teams\.deleteDialog\.markAsRemoved/ }));
+    await user.click(within(dialog).getByRole('button', { name: /teams\.deleteDialog\.confirm/ }));
     expect(onTournamentUpdate).toHaveBeenCalledTimes(2);
   });
 });

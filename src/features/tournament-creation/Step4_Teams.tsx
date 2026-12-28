@@ -16,6 +16,7 @@ import { HostTeamToggle } from './components/HostTeamToggle';
 import { HostOpeningChoice } from './components/HostOpeningChoice';
 import { useHostSummary } from './hooks/useHostSummary';
 import { toggleHostTeam } from './utils/hostOpeningSummary';
+import { useTeamRemovalGuard } from '../../components/dialogs/useTeamRemovalGuard';
 import styles from './Step4_Teams.module.css';
 
 interface Step4Props {
@@ -119,6 +120,7 @@ export const Step4_Teams: React.FC<Step4Props> = ({
 
   const teams = activeTeams(formData.teams ?? []);
   const hostSummary = useHostSummary(formData); // @W4-034
+  const { guardRemoval, blockedDialog } = useTeamRemovalGuard(formData.matches ?? []); // @ET-073
   const canAssignGroups = formData.groupSystem === 'groupsAndFinals';
   const numberOfTeams = formData.numberOfTeams ?? 4;
   const numberOfGroups = formData.numberOfGroups ?? 2;
@@ -228,6 +230,7 @@ export const Step4_Teams: React.FC<Step4Props> = ({
       </h2>
 
       <BibColorsSettings formData={formData} onUpdate={onUpdate} />
+      {blockedDialog}
 
       <div className={styles.buttonRow}>
         <Button onClick={onAddTeam} icon={<Icons.Plus />} variant="secondary" data-testid="wizard-add-team">
@@ -348,7 +351,7 @@ export const Step4_Teams: React.FC<Step4Props> = ({
                     />
 
                     <button
-                      onClick={() => onRemoveTeam(team.id)}
+                      onClick={() => guardRemoval(team, () => onRemoveTeam(team.id))}
                       className={styles.deleteButton}
                       aria-label={t('step4.deleteTeam', { name: team.name })}
                       data-testid={`wizard-remove-team-${team.id}`}

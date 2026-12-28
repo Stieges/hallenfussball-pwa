@@ -40,6 +40,7 @@ const SZENEN: Szene[] = [
   { id: 'dlg-nonet', kennung: '@LZ-019', sichtbar: 'finish-offline', text: /Kein Netz/, haupt: 'tournament-finish-confirm' },
   { id: 'dlg-busy', kennung: '@LZ-021', sichtbar: 'finish-sending', text: /Der Endstand wird gespeichert/, haupt: 'tournament-finish-confirm', hauptText: 'Wird gespeichert' },
   { id: 'dlg-unconf', kennung: '@LZ-021', sichtbar: 'finish-unconfirmed', text: /Noch nicht bestätigt/, haupt: 'tournament-finish-retry', hauptText: 'Erneut versuchen' },
+  { id: 'dlg-team', kennung: '@ET-075', sichtbar: 'finish-error', text: /FC Nord ist entfernt, steht aber in der Finalrunde\. Stelle FC Nord zuerst unter „Teams“ wieder her\./, haupt: 'finish-back' },
   { id: 'dlg-err', kennung: '@LZ-024', sichtbar: 'finish-error', text: /Es wurde nichts verändert/, haupt: 'tournament-finish-retry', hauptText: 'Erneut versuchen' },
   { id: 'dlg-stale', kennung: 'E4', sichtbar: 'finish-error', text: /Der Stand hat sich geändert/, haupt: 'tournament-finish-retry', hauptText: 'Stand neu laden' },
   { id: 'dlg-done-by', kennung: 'H-5 @LZ-026', sichtbar: 'finish-error', text: /Das Turnier hat Maria bereits abgeschlossen/, haupt: 'finish-back' },

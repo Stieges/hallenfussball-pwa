@@ -85,7 +85,11 @@ export const SYMBOL_AUSNAHMEN: Readonly<Record<string, number>> = {
   'features/tournament-management/SettingsTab.tsx': 3,
   'features/tournament-management/TabellenTab.tsx': 3,
   'features/tournament-management/ranking/RankingMobileTable.tsx': 2,
-  'features/tournament-management/TeamsTab.tsx': 8,
+  'features/tournament-management/TeamsTab.tsx': 2,
+  'features/tournament-management/components/RemovedTeamsCard.tsx': 1, // aus TeamsTab herausgeteilt (Altstelle, gleiche Zeichen)
+  'features/tournament-management/components/TeamCardDetails.tsx': 2, // dito
+  'features/tournament-management/components/TeamDeleteDialog.tsx': 1, // dito
+  'features/tournament-management/components/TeamsEditInfo.tsx': 1, // dito
   'features/tournament-management/components/EngineOutboxHeaderStatus.tsx': 2,
   'features/tournament-management/components/MonitorCard.tsx': 4,
   'features/tournament-management/components/MonitorEmptyStart.tsx': 1,

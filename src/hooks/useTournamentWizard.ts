@@ -278,6 +278,7 @@ export function useTournamentWizard(
     const matches = formData.matches ?? [];
     if (!teams.some((t) => t.id === id)) { return; }
     const result = deleteTeamSafely({ teams, matches }, id);
+    if (!result.success) { return; } // @ET-073: die Begründung zeigt der Schritt „Teams“
     updateForm('teams', result.updatedTeams);
     if (matches.length > 0) {
       updateForm('matches', result.updatedMatches);
