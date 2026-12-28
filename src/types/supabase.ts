@@ -20,6 +20,9 @@
  * hall_goal_anthems_set. Damit wieder deckungsgleich mit der Produktion.
  * 2026-11-15 (Hallenton Ausgang-Zustände, H4-3): hall_speaker_unassign von Hand ergänzt (nach dem Muster der erzeugten Einträge) -- bis zum
  * Einspielen von 20261125_001 in der Produktion meldet der Typ-Drift-Check genau diese Zeilen; danach neu erzeugen.
+ * 2026-12-27 (Weiterkommen festlegen, hf-pt8f): matches.advance_team_id/advance_shared und set_advancement von Hand ergänzt (nach
+ * dem Muster der erzeugten Einträge; p_team_id darf null sein) -- bis zum Einspielen von 20261229_001 in der Produktion
+ * meldet der Typ-Drift-Check genau diese Zeilen; danach neu erzeugen.
  * NICHT MANUELL BEARBEITEN!
  *
  * Regenerieren mit:
@@ -1015,6 +1018,8 @@ export type Database = {
         Row: {
           actual_end: string | null
           actual_start: string | null
+          advance_shared: boolean
+          advance_team_id: string | null
           bib_side: string | null
           created_at: string | null
           decided_by: string | null
@@ -1070,6 +1075,8 @@ export type Database = {
         Insert: {
           actual_end?: string | null
           actual_start?: string | null
+          advance_shared?: boolean
+          advance_team_id?: string | null
           bib_side?: string | null
           created_at?: string | null
           decided_by?: string | null
@@ -1124,6 +1131,8 @@ export type Database = {
         Update: {
           actual_end?: string | null
           actual_start?: string | null
+          advance_shared?: boolean
+          advance_team_id?: string | null
           bib_side?: string | null
           created_at?: string | null
           decided_by?: string | null
@@ -2725,6 +2734,17 @@ export type Database = {
         Returns: Json
       }
       server_time: { Args: Record<PropertyKey, never>; Returns: Json }
+      set_advancement: {
+        Args: {
+          p_expected_shared?: boolean
+          p_expected_team_id?: string
+          p_match_id: string
+          p_reason: string
+          p_shared?: boolean
+          p_team_id: string | null
+        }
+        Returns: Json
+      }
       set_gathering_on_screen: {
         Args: { p_on: boolean; p_tournament_id: string }
         Returns: Json

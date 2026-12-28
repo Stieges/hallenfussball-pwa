@@ -1263,12 +1263,14 @@ SELECT 'public-read-reshare-keeps-code',
 -- vorher, Fassung 20261119_001: 7544746eff25aabcb93314c5c159b56a). Vor dem Einspielen live: "f" (Regime: erst einspielen, dann mergen).
 -- Mitgezogen fuer 20261212_001_golden_goal_fortsetzen.sql (public_view.match_events blendet das durch das Fortsetzen nach Golden Goal zurueckgenommene Tor aus;
 -- vorher, Fassung 20261124_001: e1c9a897fac994492caffa7151912c61). Vor dem Einspielen live: "f" (Zuordnung im Drift-Check).
+-- Mitgezogen fuer 20261229_001_weiterkommen_festlegen.sql (public_payload liefert advance_team_id/advance_shared;
+-- vorher, Fassung 20261212_001: bd1e07d1a86730dd41125d1378d6ad04). Vor dem Einspielen live: "f" (Zuordnung im Drift-Check).
 UNION ALL
 SELECT 'public-read-core-unchanged',
        coalesce((SELECT count(*) = 12
                         AND md5(string_agg(pg_get_functiondef(p.oid), E'\n'
                                            ORDER BY n.nspname, p.proname, pg_get_function_identity_arguments(p.oid)))
-                            = 'bd1e07d1a86730dd41125d1378d6ad04'
+                            = 'b766fb2eb02e02ce0a5ea3b78ea51313'
                    FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
                   WHERE n.nspname = 'public_view'
                      OR p.oid IN (to_regprocedure('public.public_tournament(text,bigint)'),
@@ -2174,4 +2176,37 @@ SELECT 'sieger-nach-schiessen-engine',
        coalesce((SELECT position('20261228_001' IN p.prosrc) > 0
                         AND p.proconfig @> ARRAY['search_path=public, pg_temp']
                    FROM pg_proc p WHERE p.oid = to_regprocedure('match_engine.cache_columns(jsonb,jsonb)')), false)
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- hf-pt8f (20261229_001_weiterkommen_festlegen.sql, @TM-062, @TM-083, @ET-004): Verhalten in scripts/weiterkommen-festlegen-check.sh.
+-- Vor dem Live-Einspielen "f" (vom Drift-Check bis dahin ausgelassen).
+-- ---------------------------------------------------------------------------------------------------------------
+-- (1) Genau eine set_advancement mit sechs Parametern, SECURITY DEFINER, search_path und lock_timeout fest, EXECUTE fuer
+--     authenticated, nicht fuer anon und PUBLIC.
+UNION ALL
+SELECT 'weiterkommen-festlegen-rpc',
+       coalesce((SELECT count(*) = 1
+                        AND bool_and(pg_get_function_identity_arguments(p.oid)
+                                     = 'p_match_id uuid, p_team_id uuid, p_reason text, p_expected_team_id uuid, p_shared boolean, p_expected_shared boolean')
+                        AND bool_and(p.prosecdef)
+                        AND bool_and(p.proconfig @> ARRAY['search_path=public, pg_temp', 'lock_timeout=3s'])
+                        AND bool_and(has_function_privilege('authenticated', p.oid, 'EXECUTE'))
+                        AND NOT bool_or(has_function_privilege('anon', p.oid, 'EXECUTE'))
+                        AND NOT bool_or(EXISTS (SELECT 1 FROM aclexplode(p.proacl) a WHERE a.grantee = 0))
+                   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+                  WHERE n.nspname = 'public' AND p.proname = 'set_advancement'), false)
+-- (2) Beide Spalten und beide CHECKs vorhanden, die Schutz-Funktion nennt beide Spalten, der Ausloeser reagiert auf die
+--     Festlegung.
+UNION ALL
+SELECT 'weiterkommen-festlegen-schutz',
+       (SELECT count(*) = 2 FROM pg_attribute a
+         WHERE a.attrelid = to_regclass('public.matches') AND a.attname IN ('advance_team_id', 'advance_shared') AND NOT a.attisdropped)
+   AND (SELECT count(*) = 2 FROM pg_constraint c
+         WHERE c.conrelid = to_regclass('public.matches') AND c.contype = 'c'
+           AND c.conname IN ('matches_advance_team_is_side', 'matches_advance_shared_or_team'))
+   AND coalesce((SELECT position('advance_team_id' IN p.prosrc) > 0 AND position('advance_shared' IN p.prosrc) > 0
+                   FROM pg_proc p WHERE p.oid = to_regprocedure('public.matches_guard_ga4_columns()')), false)
+   AND EXISTS (SELECT 1 FROM pg_trigger t
+                WHERE t.tgrelid = to_regclass('public.matches') AND t.tgname = 'matches_advance_knockout'
+                  AND position('advance_team_id' IN pg_get_triggerdef(t.oid)) > 0)
 ;

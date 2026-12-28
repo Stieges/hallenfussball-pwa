@@ -203,6 +203,9 @@ GA_FILE=""
 # Weg 3 PR 2 (20261207_001): fasst tournaments_guard_lifecycle (c_free + save_fingerprint) neu; setzt die Fassung aus 20261119_001 voraus
 # (Fail-fast), faellt also mit ihr weg (without-sw) und wird nach dem erneuten 20261119_001 wieder eingespielt.
 SV_FILE=""
+# 20261229_001 (Weiterkommen festlegen, hf-pt8f): ersetzt public_payload; das erneute 20261119_001 in der Idempotenz-Kette
+# bricht an dieser Fassung ab (Vorpruefung) -- deshalb erst NACH der Kette einspielen. Setzt SW voraus.
+WK_FILE=""
 while IFS= read -r line; do
   [[ -z "$line" ]] && continue
   if [[ "$(basename "$line")" == "$TARGET_MIGRATION" ]]; then
@@ -310,6 +313,11 @@ while IFS= read -r line; do
   if [[ "$(basename "$line")" == "20261207_001_speichern_in_einem_schritt.sql" ]]; then
     [[ "$MODE" == "without-sw" ]] && continue
     SV_FILE="$line"
+  fi
+  if [[ "$(basename "$line")" == "20261229_001_weiterkommen_festlegen.sql" ]]; then
+    [[ "$MODE" == "without-sw" ]] && continue
+    WK_FILE="$line"
+    continue
   fi
   # A-13b-S: 20261110_006 bringt den Trigger matches_guard_ga4_columns (Erwartung der Trigger-Listen in 9d).
   [[ "$(basename "$line")" == "20261110_006_group_completion.sql" ]] && A13BS_APPLIED=1
@@ -428,6 +436,7 @@ if [[ "$MODE" != "without-migration" ]]; then
   # Weg 3: save_fingerprint in der Abschluss-Sperre (das erneute 20261119_001 stellt die Fassung ohne ihn her)
   if [[ -n "$SV_FILE" ]]; then psql_stdin < "$SV_FILE"; fi
 fi
+if [[ -n "$WK_FILE" ]]; then psql_stdin < "$WK_FILE"; fi
 if [[ "$MODE" == "gegenprobe" ]]; then
   # Genau die Akteursermittlung verfaelschen: wer writeMatchData hat, gilt als Turnierleitung.
   # C0b-Fixrunde 1: 20261001 definiert append_match_events neu (skipped_at/-reason) -- die

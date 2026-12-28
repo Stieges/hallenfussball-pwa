@@ -341,6 +341,11 @@ pending_assertions_for() {
     20261228_001_sieger_nach_schiessen.sql)
       echo "sieger-nach-schiessen-engine"
       ;;
+    # hf-pt8f (@TM-062, @ET-004): Spalten advance_team_id/advance_shared, set_advancement, ersetzt Sieger-Regel, Ausloeser und
+    # public_payload (deshalb zieht public-read-core-unchanged mit); Verhalten in scripts/weiterkommen-festlegen-check.sh
+    20261229_001_weiterkommen_festlegen.sql)
+      echo "weiterkommen-festlegen-rpc weiterkommen-festlegen-schutz public-read-core-unchanged"
+      ;;
     *)
       return 1
       ;;
@@ -967,6 +972,9 @@ PRIVILEGE_ASSERTION_NAMES=(
   "klaerung-ruecknahme-ende"
   # hf-q518 (20261228_001_sieger_nach_schiessen.sql, @EK-071): gleicher Block am Ende von db_privilege_assertions.sql
   "sieger-nach-schiessen-engine"
+  # hf-pt8f (20261229_001_weiterkommen_festlegen.sql): eigener Block am Ende von db_privilege_assertions.sql
+  "weiterkommen-festlegen-rpc"
+  "weiterkommen-festlegen-schutz"
 )
 
 if [[ -n "${SUPABASE_DB_READONLY_URL:-}" ]]; then
