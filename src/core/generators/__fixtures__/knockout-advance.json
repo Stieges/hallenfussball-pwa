@@ -1,0 +1,437 @@
+{
+  "title": "Weiterkommen festlegen: eine Regel für Gerät und Server (hf-pt8f): Spielzeilen im Spaltenformat der Cloud (matches)",
+  "hinweis": "rows: nur Spalten der Tabelle matches; expect.winner = Seite (A = team_a_id, B = team_b_id) oder null, expect.shared = geteilter Platz. standings: Finalrunde mit Halbfinale 1 FC Nord - DJK Berg, Halbfinale 2 SG Mitte - SV Süd, Platz 5 TSV West - VfB Ufer, Platz 7 SC Ost - TuS Tal; im Spiel game treten beide nicht an (choice = Teamname oder shared). TS: knockoutAdvance.fixture.test.ts, SQL: scripts/weiterkommen-festlegen-check.sh Gruppe ZW.",
+  "teams": {
+    "A": "00000000-0000-4000-8000-000000000001",
+    "B": "00000000-0000-4000-8000-000000000002"
+  },
+  "rows": [
+    {
+      "name": "beide nicht angetreten ohne Festlegung: niemand rückt weiter",
+      "szenarien": [
+        "@TM-062"
+      ],
+      "row": {
+        "id": "00000000-0000-4000-8000-000000000201",
+        "round": 2,
+        "field": 1,
+        "team_a_id": "00000000-0000-4000-8000-000000000001",
+        "team_b_id": "00000000-0000-4000-8000-000000000002",
+        "is_final": true,
+        "final_type": null,
+        "phase": "semifinal",
+        "match_status": "finished",
+        "score_a": 0,
+        "score_b": 0,
+        "overtime_score_a": null,
+        "overtime_score_b": null,
+        "penalty_score_a": null,
+        "penalty_score_b": null,
+        "decided_by": "forfeit",
+        "forfeit_absent": "both",
+        "advance_team_id": null,
+        "advance_shared": false
+      },
+      "expect": {
+        "winner": null,
+        "shared": false
+      }
+    },
+    {
+      "name": "beide nicht angetreten, Heimseite festgelegt",
+      "szenarien": [
+        "@TM-231"
+      ],
+      "row": {
+        "id": "00000000-0000-4000-8000-000000000202",
+        "round": 2,
+        "field": 1,
+        "team_a_id": "00000000-0000-4000-8000-000000000001",
+        "team_b_id": "00000000-0000-4000-8000-000000000002",
+        "is_final": true,
+        "final_type": null,
+        "phase": "semifinal",
+        "match_status": "finished",
+        "score_a": 0,
+        "score_b": 0,
+        "overtime_score_a": null,
+        "overtime_score_b": null,
+        "penalty_score_a": null,
+        "penalty_score_b": null,
+        "decided_by": "forfeit",
+        "forfeit_absent": "both",
+        "advance_team_id": "00000000-0000-4000-8000-000000000001",
+        "advance_shared": false
+      },
+      "expect": {
+        "winner": "A",
+        "shared": false
+      }
+    },
+    {
+      "name": "beide nicht angetreten, Gastseite festgelegt",
+      "szenarien": [
+        "@TM-231"
+      ],
+      "row": {
+        "id": "00000000-0000-4000-8000-000000000203",
+        "round": 2,
+        "field": 1,
+        "team_a_id": "00000000-0000-4000-8000-000000000001",
+        "team_b_id": "00000000-0000-4000-8000-000000000002",
+        "is_final": true,
+        "final_type": null,
+        "phase": "semifinal",
+        "match_status": "finished",
+        "score_a": 0,
+        "score_b": 0,
+        "overtime_score_a": null,
+        "overtime_score_b": null,
+        "penalty_score_a": null,
+        "penalty_score_b": null,
+        "decided_by": "forfeit",
+        "forfeit_absent": "both",
+        "advance_team_id": "00000000-0000-4000-8000-000000000002",
+        "advance_shared": false
+      },
+      "expect": {
+        "winner": "B",
+        "shared": false
+      }
+    },
+    {
+      "name": "festgelegtes Team steht nicht in diesem Spiel: kein Sieger",
+      "szenarien": [
+        "@TM-231"
+      ],
+      "row": {
+        "id": "00000000-0000-4000-8000-000000000204",
+        "round": 2,
+        "field": 1,
+        "team_a_id": "00000000-0000-4000-8000-000000000001",
+        "team_b_id": "00000000-0000-4000-8000-000000000002",
+        "is_final": true,
+        "final_type": null,
+        "phase": "semifinal",
+        "match_status": "finished",
+        "score_a": 0,
+        "score_b": 0,
+        "overtime_score_a": null,
+        "overtime_score_b": null,
+        "penalty_score_a": null,
+        "penalty_score_b": null,
+        "decided_by": "forfeit",
+        "forfeit_absent": "both",
+        "advance_team_id": "00000000-0000-4000-8000-000000000003",
+        "advance_shared": false
+      },
+      "expect": {
+        "winner": null,
+        "shared": false
+      }
+    },
+    {
+      "name": "Spiel um Platz 3 geteilt: kein Sieger",
+      "szenarien": [
+        "@ET-004"
+      ],
+      "row": {
+        "id": "00000000-0000-4000-8000-000000000205",
+        "round": 2,
+        "field": 1,
+        "team_a_id": "00000000-0000-4000-8000-000000000001",
+        "team_b_id": "00000000-0000-4000-8000-000000000002",
+        "is_final": true,
+        "final_type": "thirdPlace",
+        "phase": "thirdPlace",
+        "match_status": "finished",
+        "score_a": 0,
+        "score_b": 0,
+        "overtime_score_a": null,
+        "overtime_score_b": null,
+        "penalty_score_a": null,
+        "penalty_score_b": null,
+        "decided_by": "forfeit",
+        "forfeit_absent": "both",
+        "advance_team_id": null,
+        "advance_shared": true
+      },
+      "expect": {
+        "winner": null,
+        "shared": true
+      }
+    },
+    {
+      "name": "Spiel um Platz 5 geteilt: kein Sieger",
+      "szenarien": [
+        "@ET-004"
+      ],
+      "row": {
+        "id": "00000000-0000-4000-8000-000000000206",
+        "round": 2,
+        "field": 1,
+        "team_a_id": "00000000-0000-4000-8000-000000000001",
+        "team_b_id": "00000000-0000-4000-8000-000000000002",
+        "is_final": true,
+        "final_type": "fifthSixth",
+        "phase": "fifthSixth",
+        "match_status": "finished",
+        "score_a": 0,
+        "score_b": 0,
+        "overtime_score_a": null,
+        "overtime_score_b": null,
+        "penalty_score_a": null,
+        "penalty_score_b": null,
+        "decided_by": "forfeit",
+        "forfeit_absent": "both",
+        "advance_team_id": null,
+        "advance_shared": true
+      },
+      "expect": {
+        "winner": null,
+        "shared": true
+      }
+    },
+    {
+      "name": "Spiel um Platz 7 geteilt: kein Sieger",
+      "szenarien": [
+        "@ET-004"
+      ],
+      "row": {
+        "id": "00000000-0000-4000-8000-000000000207",
+        "round": 2,
+        "field": 1,
+        "team_a_id": "00000000-0000-4000-8000-000000000001",
+        "team_b_id": "00000000-0000-4000-8000-000000000002",
+        "is_final": true,
+        "final_type": "seventhEighth",
+        "phase": "seventhEighth",
+        "match_status": "finished",
+        "score_a": 0,
+        "score_b": 0,
+        "overtime_score_a": null,
+        "overtime_score_b": null,
+        "penalty_score_a": null,
+        "penalty_score_b": null,
+        "decided_by": "forfeit",
+        "forfeit_absent": "both",
+        "advance_team_id": null,
+        "advance_shared": true
+      },
+      "expect": {
+        "winner": null,
+        "shared": true
+      }
+    },
+    {
+      "name": "Merkmal „geteilt“ am Halbfinale wirkt nicht",
+      "szenarien": [
+        "@ET-006"
+      ],
+      "row": {
+        "id": "00000000-0000-4000-8000-000000000208",
+        "round": 2,
+        "field": 1,
+        "team_a_id": "00000000-0000-4000-8000-000000000001",
+        "team_b_id": "00000000-0000-4000-8000-000000000002",
+        "is_final": true,
+        "final_type": null,
+        "phase": "semifinal",
+        "match_status": "finished",
+        "score_a": 0,
+        "score_b": 0,
+        "overtime_score_a": null,
+        "overtime_score_b": null,
+        "penalty_score_a": null,
+        "penalty_score_b": null,
+        "decided_by": "forfeit",
+        "forfeit_absent": "both",
+        "advance_team_id": null,
+        "advance_shared": true
+      },
+      "expect": {
+        "winner": null,
+        "shared": false
+      }
+    },
+    {
+      "name": "Merkmal „geteilt“ am Finale wirkt nicht",
+      "szenarien": [
+        "@ET-006"
+      ],
+      "row": {
+        "id": "00000000-0000-4000-8000-000000000209",
+        "round": 2,
+        "field": 1,
+        "team_a_id": "00000000-0000-4000-8000-000000000001",
+        "team_b_id": "00000000-0000-4000-8000-000000000002",
+        "is_final": true,
+        "final_type": "final",
+        "phase": "final",
+        "match_status": "finished",
+        "score_a": 0,
+        "score_b": 0,
+        "overtime_score_a": null,
+        "overtime_score_b": null,
+        "penalty_score_a": null,
+        "penalty_score_b": null,
+        "decided_by": "forfeit",
+        "forfeit_absent": "both",
+        "advance_team_id": null,
+        "advance_shared": true
+      },
+      "expect": {
+        "winner": null,
+        "shared": false
+      }
+    },
+    {
+      "name": "einseitige Wertung mit alter Festlegung: die Wertung zählt",
+      "szenarien": [
+        "@TM-234"
+      ],
+      "row": {
+        "id": "00000000-0000-4000-8000-000000000210",
+        "round": 2,
+        "field": 1,
+        "team_a_id": "00000000-0000-4000-8000-000000000001",
+        "team_b_id": "00000000-0000-4000-8000-000000000002",
+        "is_final": true,
+        "final_type": null,
+        "phase": "semifinal",
+        "match_status": "finished",
+        "score_a": 0,
+        "score_b": 2,
+        "overtime_score_a": null,
+        "overtime_score_b": null,
+        "penalty_score_a": null,
+        "penalty_score_b": null,
+        "decided_by": "forfeit",
+        "forfeit_absent": "A",
+        "advance_team_id": "00000000-0000-4000-8000-000000000001",
+        "advance_shared": false
+      },
+      "expect": {
+        "winner": "B",
+        "shared": false
+      }
+    },
+    {
+      "name": "Ergebnis 2:1 mit alter Festlegung: das Ergebnis zählt",
+      "szenarien": [
+        "@TM-234"
+      ],
+      "row": {
+        "id": "00000000-0000-4000-8000-000000000211",
+        "round": 2,
+        "field": 1,
+        "team_a_id": "00000000-0000-4000-8000-000000000001",
+        "team_b_id": "00000000-0000-4000-8000-000000000002",
+        "is_final": true,
+        "final_type": null,
+        "phase": "semifinal",
+        "match_status": "finished",
+        "score_a": 2,
+        "score_b": 1,
+        "overtime_score_a": null,
+        "overtime_score_b": null,
+        "penalty_score_a": null,
+        "penalty_score_b": null,
+        "decided_by": "regular",
+        "forfeit_absent": null,
+        "advance_team_id": "00000000-0000-4000-8000-000000000002",
+        "advance_shared": false
+      },
+      "expect": {
+        "winner": "A",
+        "shared": false
+      }
+    }
+  ],
+  "standings": [
+    {
+      "name": "Spiel um Platz 3 beide nicht angetreten, Reihenfolge SV Süd vor DJK Berg",
+      "szenarien": [
+        "@ET-004"
+      ],
+      "game": "thirdPlace",
+      "choice": "SV Süd",
+      "order": [
+        "FC Nord",
+        "SG Mitte",
+        "SV Süd",
+        "DJK Berg",
+        "TSV West",
+        "VfB Ufer",
+        "SC Ost",
+        "TuS Tal"
+      ],
+      "places": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ]
+    },
+    {
+      "name": "Spiel um Platz 3 beide nicht angetreten, Platz geteilt",
+      "szenarien": [
+        "@ET-004"
+      ],
+      "game": "thirdPlace",
+      "choice": "shared",
+      "order": [
+        "FC Nord",
+        "SG Mitte",
+        "DJK Berg",
+        "SV Süd",
+        "TSV West",
+        "VfB Ufer",
+        "SC Ost",
+        "TuS Tal"
+      ],
+      "places": [
+        1,
+        2,
+        3,
+        3,
+        5,
+        6,
+        7,
+        8
+      ]
+    },
+    {
+      "name": "Finale beide nicht angetreten, SG Mitte festgelegt",
+      "szenarien": [
+        "@ET-006"
+      ],
+      "game": "final",
+      "choice": "SG Mitte",
+      "order": [
+        "SG Mitte",
+        "FC Nord",
+        "DJK Berg",
+        "SV Süd",
+        "TSV West",
+        "VfB Ufer",
+        "SC Ost",
+        "TuS Tal"
+      ],
+      "places": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ]
+    }
+  ]
+}

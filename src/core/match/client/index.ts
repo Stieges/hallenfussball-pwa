@@ -74,6 +74,7 @@ export { endeAnDerGrenze } from './endeAnDerGrenze';
 export {
   applyEngineOverlay,
   engineOverlayFields,
+  withAdvancement,
   type EngineOverlayFields,
   type OverlayableMatch,
   type OverlayableTournament,

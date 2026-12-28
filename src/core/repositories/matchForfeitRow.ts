@@ -7,6 +7,7 @@
  * `append_match_events`; kein Schreibweg in `supabaseMappers.ts` sendet sie (Wächter-Test `supabaseMappers.wertung`).
  * Ausgelagert, damit `supabaseMappers.ts` nicht wächst.
  */
+import { TeamIdSchema } from '../models/schemas/MatchSlotSchema';
 import type { ForfeitScore, Match, Tournament } from '../../types/tournament';
 import { parseForfeitAbsent, parseForfeitScore } from '../models/forfeit';
 
@@ -19,6 +20,15 @@ export interface MatchForfeitColumns {
 export function forfeitFromRow(row: MatchForfeitColumns): Pick<Match, 'forfeitAbsent'> {
   const forfeitAbsent = parseForfeitAbsent(row.forfeit_absent);
   return forfeitAbsent === undefined ? {} : { forfeitAbsent };
+}
+
+/** Spalten `advance_team_id` / `advance_shared` (ab 20261229_001); fehlend, `false` oder ungültig → leer. */
+export function advancementFromRow(row: { advance_team_id?: unknown; advance_shared?: unknown }): Pick<Match, 'advanceTeamId' | 'advanceShared'> {
+  const team = TeamIdSchema.safeParse(row.advance_team_id);
+  return {
+    ...(team.success ? { advanceTeamId: team.data } : {}),
+    ...(row.advance_shared === true ? { advanceShared: true as const } : {}),
+  };
 }
 
 /** Lesen aus `config` (beliebiges JSON): gültige Einstellung → `{ forfeitScore }`, sonst `{}` (dann gilt 2:0). */

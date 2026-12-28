@@ -10,7 +10,8 @@
  */
 import { useCallback, useRef, useSyncExternalStore, type RefObject } from 'react';
 import type { Tournament } from '../types/tournament';
-import { applyEngineOverlay, engineOverlayFields, type EngineOverlayFields } from '../core/match/client';
+import { applyEngineOverlay, engineOverlayFields, withAdvancement, type EngineOverlayFields } from '../core/match/client';
+import { GUEST_ACCOUNT_ID } from '../core/match/client/guestEngineEntries';
 import { useMatchEngineContextOptional } from '../features/match-engine/useMatchEngineContext';
 import type { MatchEngineContextValue } from '../features/match-engine/matchEngineContextInstance';
 import { buildValidMatches } from './useEngineMatches';
@@ -79,13 +80,17 @@ function computeOverlaidTournament(
     return { result: tournament, overlaidIds: new Set() };
   }
   const overlays = new Map<string, EngineOverlayFields>();
+  // hf-pt8f: die Festlegung rechnet immer aus der gespeicherten Zeile, nie aus dem vorherigen Überlagerungsergebnis
+  const raw = new Map(tournament.matches.map((match) => [match.id, match]));
+  const withoutAccount = context.accountId === GUEST_ACCOUNT_ID;
   for (const entry of buildValidMatches(tournament)) {
     const view = context.engine.view(entry.matchId);
     // Nur Spiele mit TATSAECHLICHEM Engine-Inhalt ueberlagern (leerer Log waere ohnehin identisch
     // mit den Rohdaten) -- vermeidet, ein rein "scheduled, noch ohne jedes Ereignis" gefuehrtes
     // Spiel unnoetig anzufassen.
-    if (view && view.log.length > 0) {
-      overlays.set(entry.externalId, engineOverlayFields(view, entry.ctx));
+    const match = raw.get(entry.externalId);
+    if (view && view.log.length > 0 && match) {
+      overlays.set(entry.externalId, withAdvancement(engineOverlayFields(view, entry.ctx), match, withoutAccount));
     }
   }
   // A-08f3e2 Fixrunde 1 (I-2): fällt ein Spiel aus der Überlagerung (z. B. sein einziger Eintrag wurde

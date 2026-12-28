@@ -16,6 +16,8 @@
 import { cacheColumns, type CacheDecidedBy, type CacheMatchStatus } from './cacheColumns';
 import { kitStartsOf, projectKitState, type KitStart } from './matchKitFromEvents';
 import type { KitDecision, MatchKit } from '../../models/kit';
+import { effectiveAdvancement, type AdvanceValue } from '../../models/advancement';
+import type { Match } from '../../../types/tournament';
 import type { ForfeitAbsent, MatchContext } from '../types';
 import type { MatchEngineView } from './MatchEngine';
 
@@ -39,6 +41,12 @@ export interface EngineOverlayFields {
    * (`projectKitState`), statt ihn zu überschreiben: ohne Anpfiff bleibt die vor dem Anpfiff bestätigte Wahl stehen (C-KIT-OVERLAY-UEBERSCHREIBT-VOR-ANPFIFF).
    */
   kitStarts: readonly KitStart[];
+  /** hf-pt8f, nur zum Rechnen: Kennung der Wertung „beide nicht angetreten“, solange sie das beendete Spiel entscheidet. */
+  doubleForfeitId?: string;
+  /** hf-pt8f, nur zum Rechnen: ein Eintrag dieses Spiels wartet noch auf den Server. */
+  unsent?: boolean;
+  /** hf-pt8f: die am Gerät geltende Festlegung; setzt nur `withAdvancement` (aus der gespeicherten Zeile). */
+  advancement?: AdvanceValue;
   /**
    * C-OVERLAY-LIVESTATE-BLEIBT (@OB-066): der Server leert `live_state` beim Beenden (und es gibt keinen
    * beim geplanten/abgesetzten Spiel); `true` heißt: auch den Feinstatus am Datensatz leeren. Sonst bleibt er
@@ -69,8 +77,18 @@ export function engineOverlayFields(view: MatchEngineView, ctx: MatchContext): E
     decidedBy: nullToUndefined(columns.decided_by),
     forfeitAbsent: nullToUndefined(columns.forfeit_absent),
     kitStarts: kitStartsOf(view.log, view.confirmedCount),
+    doubleForfeitId: columns.forfeit_absent === 'both' ? view.result.state.overrides.at(-1)?.id : undefined,
+    unsent: view.log.length > view.confirmedCount,
     clearLiveState: columns.live_state === null,
   };
+}
+
+/**
+ * hf-pt8f: ergänzt die geltende Festlegung. `raw` ist die gespeicherte Zeile (nie ein Ergebnis der Überlagerung),
+ * `withoutAccount` = Betrieb ohne Konto (Gast).
+ */
+export function withAdvancement(fields: EngineOverlayFields, raw: Match, withoutAccount: boolean): EngineOverlayFields {
+  return { ...fields, advancement: effectiveAdvancement(raw, fields, withoutAccount) };
 }
 
 /** Minimaler Ausschnitt von `Tournament`, den die Ueberlagerung braucht (keine Kopplung an das
@@ -86,6 +104,8 @@ export interface OverlayableMatch {
   matchStatus?: string;
   decidedBy?: string;
   forfeitAbsent?: string;
+  advanceTeamId?: string;
+  advanceShared?: true;
   kit?: MatchKit;
   kitDecision?: KitDecision;
   /** `matches.live_state` (Feinstatus fuer Abzeichen); die Ueberlagerung leert ihn nur (`clearLiveState`). */
@@ -119,6 +139,8 @@ function fieldsEqual(match: OverlayableMatch, fields: EngineOverlayFields): bool
     match.matchStatus === fields.matchStatus &&
     match.decidedBy === fields.decidedBy &&
     match.forfeitAbsent === fields.forfeitAbsent &&
+    (fields.advancement === undefined
+      || (match.advanceTeamId === fields.advancement.advanceTeamId && match.advanceShared === fields.advancement.advanceShared)) &&
     kitEqual(match.kit, projected.kit) &&
     match.kitDecision === projected.kitDecision &&
     (!fields.clearLiveState || match.liveState === undefined)
@@ -144,11 +166,11 @@ export function applyEngineOverlay<TTournament extends OverlayableTournament<TMa
       return match;
     }
     changed = true;
-    const { clearLiveState, ...withStarts } = fields;
+    const { clearLiveState, advancement, doubleForfeitId: _doubleForfeitId, unsent: _unsent, ...withStarts } = fields;
     const projection: Omit<typeof withStarts, 'kitStarts'> & { kitStarts?: unknown } = withStarts;
     delete projection.kitStarts; // wirkt über `projectedKit`, nicht als Feld
     const { kit, kitDecision } = projectedKit(match, fields);
-    const next = { ...match, ...projection, ...(kit === undefined ? {} : { kit }), ...(kitDecision === undefined ? {} : { kitDecision }) };
+    const next = { ...match, ...projection, ...advancement, ...(kit === undefined ? {} : { kit }), ...(kitDecision === undefined ? {} : { kitDecision }) };
     return clearLiveState ? { ...next, liveState: undefined } : next;
   });
   return changed ? { ...tournament, matches } : tournament;

@@ -8,6 +8,8 @@
  * @see supabaseMappers.ts for type conversion logic
  */
 
+import type { SetAdvancementRequest, SetAdvancementResult } from '../models/advancement';
+import { callSetAdvancement } from './advancementCloud';
 import { assertWholeTournament } from './listEntryGuard';
 import { supabase, isSupabaseConfigured } from '../../lib/supabase';
 import { ITournamentRepository } from './ITournamentRepository';
@@ -707,6 +709,11 @@ export class SupabaseRepository implements ITournamentRepository {
   /** GA4 A-13b-C: „Gruppe abschließen“ über `complete_group`. */
   completeGroup(tournamentId: string, request: CompleteGroupRequest): Promise<CompleteGroupResult> {
     return callCompleteGroup(getSupabase(), tournamentId, request);
+  }
+
+  /** hf-pt8f: „Weiterkommen festlegen“ über `set_advancement`. */
+  setAdvancement(_tournamentId: string, request: SetAdvancementRequest): Promise<SetAdvancementResult> {
+    return callSetAdvancement(getSupabase(), request);
   }
 
   /** GA4 A-13b-C: Gruppe wieder öffnen über `reopen_group`. */

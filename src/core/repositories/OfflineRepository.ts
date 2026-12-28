@@ -1,4 +1,5 @@
 import { MutationQueue } from '../services/MutationQueue';
+import type { AdvancementRejection, SetAdvancementRequest, SetAdvancementResult } from '../models/advancement';
 import { ITournamentRepository, type MakePublicOptions, type ServerAbruf, type TournamentGetOptions } from './ITournamentRepository';
 import { Tournament, MatchUpdate } from '../models/types';
 import { LocalStorageRepository } from './LocalStorageRepository';
@@ -124,6 +125,11 @@ const SHARE_UPLOAD_WAIT_MS = 20_000;
 
 /** Ältere Fassung der Funktion kannte den eigenen SQLSTATE noch nicht. */
 const RELEASE_REFUSAL_MARKER = 'has not been released';
+
+/** Ablehnungen, nach denen die lokale Kopie veraltet ist. */
+const STALE_ADVANCEMENT: ReadonlySet<AdvancementRejection> = new Set([
+    'DECIDED_ELSEWHERE', 'FOLLOW_UP_STARTED', 'NOT_APPLICABLE', 'TEAM_REMOVED', 'TOURNAMENT_FINISHED',
+]);
 
 /**
  * Fachliche Ablehnung des Servers, kein Verbindungsproblem: Der lokale Fallback würde das
@@ -552,6 +558,19 @@ export class OfflineRepository implements ITournamentRepository, ServerRevisionS
         this.requireNetwork('„Gruppe wieder öffnen“ braucht eine Verbindung.');
         const result = await this.supabaseRepo.reopenGroup(id, groupId, reason);
         if (result.status === 'ok') {
+            await this.refreshAfterServerWrite(id);
+        }
+        return result;
+    }
+
+    /**
+     * hf-pt8f: „Weiterkommen festlegen“, nur mit Netz, nie vorgemerkt. Nach Erfolg und nach den Ablehnungen, die einen
+     * veralteten Stand zeigen, den Stand des Servers holen (@TM-236).
+     */
+    async setAdvancement(id: string, request: SetAdvancementRequest): Promise<SetAdvancementResult> {
+        this.requireNetwork('„Weiterkommen festlegen“ braucht eine Verbindung.');
+        const result = await this.supabaseRepo.setAdvancement(id, request);
+        if (result.status === 'ok' || (result.status === 'rejected' && STALE_ADVANCEMENT.has(result.code))) {
             await this.refreshAfterServerWrite(id);
         }
         return result;

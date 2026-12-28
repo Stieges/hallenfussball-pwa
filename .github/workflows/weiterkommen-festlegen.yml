@@ -21,6 +21,7 @@ on:
       - 'scripts/lib/group-completion-harness.sql'
       - 'scripts/lib/migrations-since-baseline.sh'
       - 'src/core/standings/__fixtures__/group-state.json'
+      - 'src/core/generators/__fixtures__/knockout-advance.json'
       - '.github/workflows/weiterkommen-festlegen.yml'
   pull_request:
     paths:
@@ -34,6 +35,7 @@ on:
       - 'scripts/lib/group-completion-harness.sql'
       - 'scripts/lib/migrations-since-baseline.sh'
       - 'src/core/standings/__fixtures__/group-state.json'
+      - 'src/core/generators/__fixtures__/knockout-advance.json'
       - '.github/workflows/weiterkommen-festlegen.yml'
 
 permissions:
@@ -53,5 +55,5 @@ jobs:
         # Exit 1 bei jeder Abweichung. Der Container wird per trap entfernt.
         run: bash scripts/weiterkommen-festlegen-check.sh
 
-      - name: Gegenprobe (ohne die Migration und je Mutation M1-M7 muss die genannte Gruppe ROT sein)
+      - name: Gegenprobe (ohne die Migration und je Mutation M1-M8 muss die genannte Gruppe ROT sein)
         run: bash scripts/weiterkommen-festlegen-check.sh --gegenprobe

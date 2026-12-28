@@ -17,7 +17,7 @@ import { buildValidMatches } from './engineMatchModel';
 import { readKoQueue, removeFromKoQueue, subscribeKoQueue, type KoAwaitedEntry } from './koResolutionQueue';
 import { applySlotUpdates, slotUpdatesAfterResult, withEngineResult } from './koSlotResolution';
 import { followUpUpdatesWithoutServer, isKoPredecessor } from '../core/services/koSlotUpdates';
-import { slotSource } from '../core/models/matchSlot';
+import { readFollowUpViews } from './advancementLocalState';
 
 const RETRY_FIRST_MS = 5_000;
 const RETRY_MAX_MS = 60_000;
@@ -51,28 +51,14 @@ async function entryState(context: MatchEngineContextValue, awaited: KoAwaitedEn
  * gilt für diesen Lauf als angepfiffen (nie leeren) und wird gemeldet, damit der Eintrag vorgemerkt bleibt.
  */
 async function withLocalFollowUps(context: MatchEngineContextValue, tournament: Tournament, changed: readonly string[]): Promise<{ state: Tournament; unreadable: boolean }> {
-  const sources = new Set(changed.map((id) => id.toLowerCase()));
-  const followUps = new Set(tournament.matches
-    .filter((match) => match.isFinal && [match.slotA, match.slotB].some((slot) => {
-      const source = slotSource(slot);
-      return source?.kind === 'matchResult' && sources.has(source.matchId.toLowerCase());
-    }))
-    .map((match) => match.id));
   let state = tournament;
   let unreadable = false;
-  for (const entry of buildValidMatches(tournament).filter((candidate) => followUps.has(candidate.externalId))) {
-    if (!context.engine.view(entry.matchId)) {
-      try {
-        await context.engine.ensureMatch(entry.matchId, entry.ctx, tournament.id);
-      } catch {
-        unreadable = true;
-        state = { ...state, matches: state.matches.map((match) => (match.id === entry.externalId ? { ...match, matchStatus: 'running' } : match)) };
-        continue;
-      }
-    }
-    const view = context.engine.view(entry.matchId);
-    if (view && view.log.length > 0) {
-      state = withEngineResult(state, entry, view);
+  for (const follow of await readFollowUpViews(context, tournament, changed)) {
+    if (follow.unreadable) {
+      unreadable = true;
+      state = { ...state, matches: state.matches.map((match) => (match.id === follow.entry.externalId ? { ...match, matchStatus: 'running' } : match)) };
+    } else if (follow.view && follow.view.log.length > 0) {
+      state = withEngineResult(state, follow.entry, follow.view, context.accountId);
     }
   }
   return { state, unreadable };
@@ -151,7 +137,7 @@ export function useKoResolutionAfterAck(
       }
       done.add(awaited.eventId);
       if (!fill && (guest || finished)) {
-        resolved = withEngineResult(resolved, entry, view);
+        resolved = withEngineResult(resolved, entry, view, context.accountId);
         changed.push(entry.externalId);
         changedEvents.push(awaited.eventId);
       }

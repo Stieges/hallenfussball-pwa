@@ -34,6 +34,7 @@ import { useStatisticsRoute } from './useStatisticsRoute';
 import i18next from 'i18next';
 import { exportMinute } from './exportMinute';
 import { useBackupDownload } from './backup/useBackupDownload';
+import { withoutLocalAdvance } from './backup/buildBackup';
 import { BackupNotices } from './backup/BackupNotices';
 import { minutenRegelnOf } from '../../../../core/view/tournamentView';
 import { AdminCategoryIcon } from '../../components/AdminCategoryIcon';
@@ -248,7 +249,7 @@ export function ExportsCategory({
         const preRestoreBackup = {
           version: '1.0',
           exportedAt: new Date().toISOString(),
-          tournament: tournament,
+          tournament: withoutLocalAdvance(tournament),
           note: 'Auto-Backup vor Wiederherstellung',
         };
         const preRestoreBlob = new Blob([JSON.stringify(preRestoreBackup, null, 2)], {

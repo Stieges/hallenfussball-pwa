@@ -7,6 +7,8 @@ import { tableInput, type TableTournament } from '../core/standings/tournamentTa
 import { groupPlaceInfo, orderByGroupPlace } from '../core/standings/groupPlaces';
 import { standingsGroups, OVERALL_GROUP } from '../core/models/standingsGroups';
 import { matchFinalScore } from '../core/view/finalScore';
+import { isSharedPlacement } from '../core/models/advancement';
+import { isDoubleForfeit } from '../core/models/forfeit';
 import type { TeamId } from '../core/models/schemas/MatchSlotSchema';
 import { FINAL_TYPE_LABELS, FINAL_TYPE_RANKS, openPlacements } from './openPlacements';
 export { hasFinalRound, placementBadgeText, placementRankText } from './openPlacements';
@@ -76,12 +78,25 @@ export interface FinalsPlacementResult {
 export const getMatchWinner = (match: Match): { winner: TeamId; loser: TeamId } | null => {
   const idA = matchSideTeamId(match, 'A');
   const idB = matchSideTeamId(match, 'B');
+  if (idA === undefined || idB === undefined) {
+    return null;
+  }
+  // hf-pt8f (@TM-231): Sind beide nicht angetreten, gilt die Festlegung der Turnierleitung – nur für eine der beiden Seiten.
+  if (isDoubleForfeit(match) && match.matchStatus === 'finished') {
+    if (match.advanceTeamId === idA) {
+      return { winner: idA, loser: idB };
+    }
+    return match.advanceTeamId === idB ? { winner: idB, loser: idA } : null;
+  }
   const winner = matchFinalScore(match)?.winner ?? null;
-  if (idA === undefined || idB === undefined || winner === null) {
+  if (winner === null) {
     return null;
   }
   return winner === 'a' ? { winner: idA, loser: idB } : { winner: idB, loser: idA };
 };
+
+/** Ist das Finalspiel entschieden – durch einen Sieger oder einen geteilten Platz (@ET-004)? */
+export const isFinalMatchDecided = (match: Match): boolean => getMatchWinner(match) !== null || isSharedPlacement(match);
 
 /**
  * Calculate final placements based on playoff results
@@ -113,7 +128,7 @@ export const calculateFinalsPlacement = (
 
   // A-36b Fixrunde (W1): abgeschlossen = entschieden (zentraler Endstand), nicht „hat einen Stand“ – ein laufendes
   // Finale oder ein Remis ohne Entscheidung ist offen.
-  const completedFinals = finalsMatches.filter(m => getMatchWinner(m) !== null);
+  const completedFinals = finalsMatches.filter(isFinalMatchDecided);
 
   const placements: FinalPlacement[] = [];
   const placedTeamIds = new Set<string>();
@@ -131,7 +146,10 @@ export const calculateFinalsPlacement = (
     const match = completedFinals.find(m => m.finalType === finalType);
 
     if (match) {
-      const result = getMatchWinner(match);
+      // @ET-004: geteilter Platz – beide Teams auf den oberen Platz des Spiels
+      const shared = isSharedPlacement(match);
+      const [idA, idB] = [matchSideTeamId(match, 'A'), matchSideTeamId(match, 'B')];
+      const result = shared && idA !== undefined && idB !== undefined ? { winner: idA, loser: idB } : getMatchWinner(match);
       if (result) {
         const winnerTeam = findTeam(result.winner);
         const loserTeam = findTeam(result.loser);
@@ -148,7 +166,7 @@ export const calculateFinalsPlacement = (
 
         if (loserTeam && !placedTeamIds.has(loserTeam.id)) {
           placements.push({
-            rank: loserRank,
+            rank: shared ? winnerRank : loserRank,
             team: loserTeam,
             decidedBy: 'playoff',
             matchLabel: finalTypeLabels[finalType], finalType: finalType as Match['finalType'],
@@ -199,13 +217,20 @@ export const getMergedFinalRanking = (
   const placedTeamIds = new Set(ranking.map(p => p.team.id));
 
   // A-36b Fixrunde 1b (@ET-042): Teams eines offenen Platzierungsspiels stehen vorläufig auf dessen Plätzen, gemeinsam.
-  for (const open of openPlacements(teams, matches, (m) => getMatchWinner(m) !== null, placedTeamIds)) {
+  for (const open of openPlacements(teams, matches, isFinalMatchDecided, placedTeamIds)) {
     ranking.push(open);
     placedTeamIds.add(open.team.id);
   }
   // N-W1 (Nachreview A-36b): übrige Teams auf die niedrigsten freien Plätze, belegte Bereiche rank…rankTo überspringen –
   // keine Lücken, später Ausgeschiedene stehen vorn (Record Endstand Z. 61).
   const taken = new Set(ranking.flatMap(p => Array.from({ length: (p.rankTo ?? p.rank) - p.rank + 1 }, (_, i) => p.rank + i)));
+  // @ET-004: teilen sich beide Teams eines Spiels den Platz, ist der untere Platz dieses Spiels mit belegt.
+  for (const p of ranking) {
+    const places = p.finalType === undefined ? undefined : FINAL_TYPE_RANKS[p.finalType];
+    if (places !== undefined && ranking.filter((q) => q.finalType === p.finalType && q.rank === p.rank).length === 2 && p.decidedBy === 'playoff') {
+      taken.add(places[1]);
+    }
+  }
   // Paket TB (TB-4): Gruppenplatz aus der Tabellenrechnung je Gruppe; wer „gleichen Platz lassen“ gewählt hat, teilt den Rang
   // (2, 2, 2, 5), alle anderen bekommen fortlaufende Ränge (ein offener Gleichstand wird nie still geteilt).
   const places = groupPlaceInfo(teams, matches, tournament);

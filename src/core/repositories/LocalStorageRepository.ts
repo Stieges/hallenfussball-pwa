@@ -1,4 +1,6 @@
 import { ITournamentRepository, type MakePublicOptions } from './ITournamentRepository';
+import type { SetAdvancementRequest, SetAdvancementResult } from '../models/advancement';
+import { applySetAdvancement } from './localAdvancement';
 import { Tournament, Match, MatchUpdate } from '../models/types';
 import type {
     CompleteGroupRequest, CompleteGroupResult, RecordDecisionRequest, RecordDecisionResult, ReopenGroupResult,
@@ -205,6 +207,11 @@ export class LocalStorageRepository implements ITournamentRepository {
     /** GA4 A-13b-C: „Gruppe abschließen“ im lokalen Speicher (Gast). */
     completeGroup(id: string, request: CompleteGroupRequest): Promise<CompleteGroupResult> {
         return this.changeTournament(id, (t) => applyCompleteGroup(t, request));
+    }
+
+    /** hf-pt8f: „Weiterkommen festlegen“ ohne Konto (`localAdvancement.ts`). */
+    setAdvancement(id: string, request: SetAdvancementRequest): Promise<SetAdvancementResult> {
+        return this.changeTournament(id, (t) => applySetAdvancement(t, request));
     }
 
     /**

@@ -1,5 +1,5 @@
 import { SportId } from '../config/sports/types';
-import type { MatchSlot, SlotSource } from '../core/models/schemas/MatchSlotSchema';
+import type { MatchSlot, SlotSource, TeamId } from '../core/models/schemas/MatchSlotSchema';
 import {
   CLOCK_MODES,
   DEFAULT_CLOCK_MODE,
@@ -332,6 +332,10 @@ export interface Match {
   penaltyScoreB?: number;        // Strafstoß-Ergebnis (Gast, z.B. 3)
   decidedBy?: MatchDecidedBy;    // Wie wurde das Spiel entschieden
   forfeitAbsent?: ForfeitAbsent; // A-25c: wer bei einer Wertung fehlte (nur lesen, gilt nur mit decidedBy 'forfeit')
+  // hf-pt8f: Festlegung nach „beide nicht angetreten“ (`core/models/advancement.ts`); die ersten beiden schreibt nur der Server.
+  advanceTeamId?: TeamId;
+  advanceShared?: true;
+  localAdvance?: import('../core/models/advancement').LocalAdvance; // nur ohne Konto, verlässt das Gerät nie
 
   // US-SCHEDULE-EDITOR: Skipped match support
   skippedReason?: string;        // Grund für Überspringen (z.B. "Team zurückgezogen")

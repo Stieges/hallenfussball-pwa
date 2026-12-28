@@ -8,13 +8,14 @@
 #
 # Proben aus dem Gherkin (docs/anforderungen): @TM-062, @TM-079, @TM-081, @TM-083, @TM-112, @TM-113, @TM-158, @TM-159,
 # @TM-231 bis @TM-234, @TM-236, @TM-237, @ET-004, @ET-006, @LZ-015, @LZ-103 bis @LZ-105.
-# Gruppen: WK Weiterkommen, PL Plaetze, AB Abschluss, AE Aendern, VF Verfall, HI Hinweise, EI Eingaben, RE Rechte,
-# OE Oeffentlich, GL Gleichzeitig, ST Stoerung, W Einspielen, X Rueckweg, F Vorpruefung.
+# Gruppen: ZW Gleichlauf mit der App (src/core/generators/__fixtures__/knockout-advance.json, TS-Seite:
+# knockoutAdvance.fixture.test.ts), WK Weiterkommen, PL Plaetze, AB Abschluss, AE Aendern, VF Verfall, HI Hinweise, EI Eingaben,
+# RE Rechte, OE Oeffentlich, GL Gleichzeitig, ST Stoerung, W Einspielen, X Rueckweg, F Vorpruefung.
 #
 # Aufruf:
 #   bash scripts/weiterkommen-festlegen-check.sh                  normaler Lauf, Exit 0 nur ohne Abweichung
 #   bash scripts/weiterkommen-festlegen-check.sh --ohne-migration alle Proben ohne Migration (Rot-Beleg), Exit 1
-#   bash scripts/weiterkommen-festlegen-check.sh --gegenprobe     ohne Migration und je Mutation M1-M7; Exit 0 nur, wenn
+#   bash scripts/weiterkommen-festlegen-check.sh --gegenprobe     ohne Migration und je Mutation M1-M8; Exit 0 nur, wenn
 #                                                                 jede die genannte Gruppe rot macht
 #
 # Eigene Wegwerf-Container ohne veroeffentlichten Port (nur docker exec), per trap entfernt. Nichts an Produktion/lokalem Stack.
@@ -37,12 +38,14 @@ TARGET_NAME="20261229_001_weiterkommen_festlegen.sql"
 TARGET_FILE="$MIGRATIONS_DIR/$TARGET_NAME"
 ROLLBACK_FILE="$REPO_ROOT/supabase/rollbacks/20261229_001_weiterkommen_festlegen_rollback.sql"
 FIX_DIR="$REPO_ROOT/src/core/standings/__fixtures__"
+ADVANCE_FIX="$REPO_ROOT/src/core/generators/__fixtures__/knockout-advance.json"
 CONTAINER_PREFIX="wk-festlegen-check-$$"
 CURRENT_CONTAINER=""
 WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/wk-festlegen-check.XXXXXX")"
 TDATE="$(python3 -c 'import datetime; print(datetime.date.today() + datetime.timedelta(days=1))')"
 
 command -v jq >/dev/null 2>&1 || { echo "::error::jq wird benoetigt." >&2; exit 1; }
+[[ -f "$ADVANCE_FIX" ]] || { echo "::error::$ADVANCE_FIX fehlt." >&2; exit 1; }
 [[ -f "$TARGET_FILE" && -f "$ROLLBACK_FILE" ]] || { echo "::error::Migration oder Rueckweg fehlt." >&2; exit 1; }
 
 source "$REPO_ROOT/scripts/lib/migrations-since-baseline.sh"
@@ -201,6 +204,36 @@ p7id() { q "SELECT harness.u('wk:18:$1');"; }
 # Endstand-Reihenfolge bei Heimsiegen: 1 Nord, 2 Mitte, 3 Berg, 4 Sued, 5 West, 6 Ufer, 7 Ost, 8 Tal
 ORDER="FC Nord,SG Mitte,DJK Berg,SV Süd,TSV West,VfB Ufer,SC Ost,TuS Tal"
 P18="1,2,3,4,5,6,7,8"
+
+# --- Z: Gleichlauf mit der App ------------------------------------------------------------------------------
+p_gleichlauf() {
+  local i n name row want t m ziel wahl order places
+  n="$(jq '.rows | length' "$ADVANCE_FIX")"
+  for ((i = 0; i < n; i++)); do
+    name="$(jq -r ".rows[$i].name" "$ADVANCE_FIX")"
+    row="$(jq -c ".rows[$i].row" "$ADVANCE_FIX")"
+    want="$(jq -r ".rows[$i].expect.winner // \"-\"" "$ADVANCE_FIX")"
+    check ZW "Sieger: $name" "$want" \
+      "$(q "SELECT coalesce(match_engine.knockout_winner_side(jsonb_populate_record(NULL::public.matches, \$r\$$row\$r\$::jsonb)), '-');")"
+  done
+  # Endstand: dieselbe Lage wie in der App, der Abschluss nimmt die erwarteten Plaetze an
+  n="$(jq '.standings | length' "$ADVANCE_FIX")"
+  for ((i = 0; i < n; i++)); do
+    name="$(jq -r ".standings[$i].name" "$ADVANCE_FIX")"
+    ziel="$(jq -r ".standings[$i].game" "$ADVANCE_FIX")"
+    wahl="$(jq -r ".standings[$i].choice" "$ADVANCE_FIX")"
+    order="$(jq -r ".standings[$i].order | join(\",\")" "$ADVANCE_FIX")"
+    places="$(jq -r ".standings[$i].places | join(\",\")" "$ADVANCE_FIX")"
+    case "$ziel" in
+      final) t="$(newfull "zw$i" final)" ;;
+      thirdPlace) t="$(newfull "zw$i" p3)" ;;
+      *) echo "::error::Unbekanntes Spiel in der Fixture: $ziel" >&2; exit 1 ;;
+    esac
+    m="$(fin "$t" "$ziel")"; ok both "$m"
+    if [[ "$wahl" == shared ]]; then ok share olli "$m" Los; else ok adv olli "$m" "$(team "$t" "$wahl")" Los; fi
+    check ZW "Endstand: $name" "ok" "$(finish "$t" "$order" "$places")"
+  done
+}
 
 # --- P: Weiterkommen ----------------------------------------------------------------------------------------
 p_weiterkommen() {
@@ -570,12 +603,12 @@ p_stoerung() {
 }
 
 alle_proben() {
-  p_weiterkommen; p_plaetze; p_abschluss; p_aendern; p_verfall; p_hinweise; p_eingaben; p_rechte
+  p_gleichlauf; p_weiterkommen; p_plaetze; p_abschluss; p_aendern; p_verfall; p_hinweise; p_eingaben; p_rechte
   p_oeffentlich; p_gleichzeitig; p_stoerung
 }
 
 # --- Gegenprobe ---------------------------------------------------------------------------------------------
-mutate() { # mutate <M1..M7> <Ausgabedatei>
+mutate() { # mutate <M1..M8> <Ausgabedatei>
   python3 - "$TARGET_FILE" "$1" "$2" <<'PY'
 import sys
 src, which, out = sys.argv[1], sys.argv[2], sys.argv[3]
@@ -591,6 +624,7 @@ rules = {
          ("      NEW.advance_team_id := NULL;   -- 20261229_001\n      NEW.advance_shared := false;   -- 20261229_001\n", "")],
   'M6': [("AND match_engine.match_winner(m) IS NULL AND NOT m.advance_shared))", "AND match_engine.match_winner(m) IS NULL))")],
   'M7': [("     OR NOT public.has_tournament_permission(v_tournament, 'manageLifecycle') THEN", "     THEN")],
+  'M8': [("CASE p_match.advance_team_id WHEN p_match.team_a_id THEN 'A' WHEN p_match.team_b_id THEN 'B' END", "NULL")],
 }
 for a, b in rules[which]:
     assert s.count(a) == 1, (which, a)
@@ -605,9 +639,9 @@ if [[ "$MODE" == "gegenprobe" ]]; then
   # Zwischen den Varianten zurueck auf den Stand davor: Rueckweg ohne seine Fassungs-Sperre (eine Mutante hat eine fremde Fassung)
   sed '/^DO \$pre\$/,/^\$pre\$;/d' "$ROLLBACK_FILE" > "$WORK_DIR/zurueck.sql"
   RED=0
-  for variant in OHNE M1 M2 M3 M4 M5 M6 M7; do
+  for variant in OHNE M1 M2 M3 M4 M5 M6 M7 M8; do
     case "$variant" in
-      OHNE) want="WK PL AB AE VF HI EI" ;;
+      OHNE) want="ZW WK PL AB AE VF HI EI" ;;
       M1) want="WK" ;;
       M2) want="VF" ;;
       M3) want="PL" ;;
@@ -615,6 +649,7 @@ if [[ "$MODE" == "gegenprobe" ]]; then
       M5) want="RE" ;;
       M6) want="AB" ;;
       M7) want="RE" ;;
+      M8) want="ZW" ;;
     esac
     psql_stdin < "$WORK_DIR/zurueck.sql"
     if [[ "$variant" != "OHNE" ]]; then mutate "$variant" "$WORK_DIR/$variant.sql"; apply_target "$WORK_DIR/$variant.sql"; fi
@@ -630,8 +665,8 @@ if [[ "$MODE" == "gegenprobe" ]]; then
     fi
   done
   echo
-  echo "Gegenprobe: $RED von 8 Varianten an der erwarteten Gruppe rot."
-  [[ "$RED" -eq 8 ]]
+  echo "Gegenprobe: $RED von 9 Varianten an der erwarteten Gruppe rot."
+  [[ "$RED" -eq 9 ]]
   exit $?
 fi
 

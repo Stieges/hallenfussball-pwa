@@ -1,4 +1,5 @@
 import { Tournament, MatchUpdate } from '../models/types';
+import type { SetAdvancementRequest, SetAdvancementResult } from '../models/advancement';
 import type { BracketLogEntry } from '../../types/tournament';
 import type {
   CompleteGroupRequest, CompleteGroupResult, RecordDecisionRequest, RecordDecisionResult, ReopenGroupResult,
@@ -86,6 +87,12 @@ export interface ITournamentRepository {
 
     /** GA4 A-13b-C (`reopen_group`, @TM-099): Gruppe wieder öffnen, Grund Pflicht. Fehler wie `completeGroup`. */
     reopenGroup?(tournamentId: string, groupId: string, reason: string): Promise<ReopenGroupResult>;
+
+    /**
+     * hf-pt8f (`set_advancement`, @TM-231, @ET-004): „Weiterkommen festlegen“ nach beidseitigem Nichtantritt. Nur mit Netz
+     * (sonst `NetworkError` mit `isOffline`), nie vorgemerkt; ohne Konto lokal (`request.localState` nötig).
+     */
+    setAdvancement?(tournamentId: string, request: SetAdvancementRequest): Promise<SetAdvancementResult>;
 
     /**
      * GA4 A-13b-C (`bracket_log_read`): Verlauf der Besetzung und der Entscheidungen. Nur die Turnierleitung bekommt Zeilen
