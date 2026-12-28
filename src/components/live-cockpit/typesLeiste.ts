@@ -2,6 +2,7 @@
  * Props der Daumenleiste und ihrer Platzhalter am Live-Cockpit (Plan PR 3, Aufgabe 3.6).
  * Eigene Datei, weil `types.ts` an der Zeilengrenze steht; `LiveCockpitProps` erbt sie.
  */
+import type { SpielPruefung } from './model/fortsetzenPruefungen';
 import type { ReactNode } from 'react';
 import type { LiveCockpitFarbenProps } from './typesFarben';
 import type { FortsetzbaresSpiel } from './model/fortsetzen';
@@ -49,6 +50,8 @@ export interface LiveCockpitLeisteProps extends LiveCockpitFarbenProps {
    * Turnierleitung. Ohne Angabe: keine Zeile.
    */
   fortsetzbar?: FortsetzbaresSpiel | null;
+  /** Spiele des Felds, deren „Spiel fortsetzen“ auf die Datenbank wartet oder abgewiesen wurde (@SL-147). */
+  pruefungen?: readonly SpielPruefung[];
   /** Das Spiel wurde über die Zeile fortgesetzt (@SL-270): das Cockpit zeigt wieder dieses Spiel. */
   onFortgesetzt?(matchId: string): void;
   /**

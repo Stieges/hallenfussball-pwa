@@ -149,6 +149,9 @@ export interface GeneratedSchedule {
   /** Anzahl parallele Felder */
   numberOfFields: number
 
+  /** Eingestellte Spielzeit der Gruppenphase ohne Halbzeitpause (`ScheduledMatch.duration` enthält sie) */
+  gameDuration?: number
+
   /** Teams mit Gruppen-Zuordnung */
   teams: Array<{
     id: string

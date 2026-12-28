@@ -11,6 +11,7 @@ import { buildValidMatches, computeLiveMatches } from '../../../hooks/engineMatc
 import { useEngineCommandWiring } from '../../../hooks/useEngineCommandWiring';
 import { DEFAULT_MATCH_COCKPIT_SETTINGS, type MatchCockpitSettings, type Tournament } from '../../../types/tournament';
 import { LiveCockpit } from '../LiveCockpit';
+import { fortsetzenPruefungenOf } from '../model/fortsetzenPruefungen';
 import type { ScheduledMatch } from '../../../core/generators';
 import { fortsetzbaresSpielOf } from '../../../features/tournament-management/hooks/useEndstandFortsetzen';
 import { koFolgespielOf, type TurnierSpielKopie } from '../../../features/tournament-management/hooks/useFolgespielAmFeld';
@@ -105,6 +106,7 @@ function Cockpit({ context, turnier, einstellungen, zeitKorrektur, kannSteuern, 
       koFolgespielNummer={koFolgespiel?.nummer ?? undefined}
       currentMatch={folgespielGezeigt ? spiel12 : match}
       fortsetzbar={fortsetzbar}
+      pruefungen={fortsetzenPruefungenOf([{ id: HARNESS_MATCH_ID, matchNumber: match.number }], context.engine)}
       leibchenTurnier={leibchenTurnier}
       onFortgesetzt={(id) => { setZurueckBeiSpiel11(true); onFortgesetzt?.(id); }}
       cockpitSettings={einstellungen ? { ...DEFAULT_MATCH_COCKPIT_SETTINGS, ...einstellungen } : undefined}

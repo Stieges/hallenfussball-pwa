@@ -29,6 +29,7 @@
     "pausiert": "Match paused",
     "wiederangepfiffen": "Restart – the next section is running",
     "fortgesetzt": "Match resumed",
+    "fortgesetztSpiel": "Match {{nummer}} continued",
     "fortgesetztNachAbpfiff": "Match continued",
     "wiederGeoeffnet": "Match reopened",
     "abgepfiffen": "Match ended",
@@ -498,7 +499,22 @@
     "eventLogAria": "Show event log",
     "events": "Events"
   },
+  "fortsetzenPruefung": {
+    "wartet": "Match {{nummer}}: Waiting for review",
+    "ohneNetz": "No network – the clock is stopped until “Continue match” is confirmed.",
+    "ohneAntwort": "No answer yet – the clock is stopped until “Continue match” is confirmed.",
+    "bleibt": "Match {{nummer}} stays ended",
+    "bleibtZurKlaerung": "Match {{nummer}} stays ended – waiting for review",
+    "zurKlaerung": "The tournament director is reviewing “Continue match”, for example because it arrived too late or the next match is running.",
+    "zuSpaet": "“Continue match” arrived too late.",
+    "anderesGeraet": "Another device is running this field.",
+    "sonst": "“Continue match” was not accepted: {{grund}}",
+    "weg": "Corrections via the tournament director.",
+    "wegWiederOeffnen": "Use “Reopen” to carry on.",
+    "wegKorrigieren": "You can change the result in the schedule with “Correct result”."
+  },
   "engine": {
+    "continuePending": "Possible once “Continue match” is confirmed.",
     "notYet": "This action will be available in a later step.",
     "invalid": "This action isn't possible right now.",
     "invalidKit": "The jersey or bib color is invalid. Please pick a color from the palette.",

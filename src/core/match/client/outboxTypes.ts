@@ -29,6 +29,8 @@ export interface OutboxSenderDeps {
   deviceId?: string;
   timers: OutboxTimers;
   now: () => number;
+  /** Serverzeit (Engine-Uhr) für die Uhr-Korrektur zum Fortsetzen; ohne Angabe `now`. */
+  serverNow?: () => number;
   requestCatchUp: (matchId: string) => void;
   /**
    * m7 (Nachtrag C3a-2a, optional -- Rueckwaertskompatibilitaet zu bestehenden Test-Doubles):

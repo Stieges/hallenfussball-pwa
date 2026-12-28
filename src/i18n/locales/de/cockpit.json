@@ -29,6 +29,7 @@
     "pausiert": "Spiel pausiert",
     "wiederangepfiffen": "Wiederanpfiff – der nächste Abschnitt läuft",
     "fortgesetzt": "Spiel fortgesetzt",
+    "fortgesetztSpiel": "Spiel {{nummer}} fortgesetzt",
     "fortgesetztNachAbpfiff": "Spiel fortgesetzt",
     "wiederGeoeffnet": "Spiel wieder geöffnet",
     "abgepfiffen": "Spiel abgepfiffen",
@@ -498,7 +499,22 @@
     "eventLogAria": "Ereignisprotokoll anzeigen",
     "events": "Ereignisse"
   },
+  "fortsetzenPruefung": {
+    "wartet": "Spiel {{nummer}}: Wartet auf Prüfung",
+    "ohneNetz": "Kein Netz – die Uhr steht, bis „Spiel fortsetzen“ bestätigt ist.",
+    "ohneAntwort": "Noch keine Antwort – die Uhr steht, bis „Spiel fortsetzen“ bestätigt ist.",
+    "bleibt": "Spiel {{nummer}} bleibt beendet",
+    "bleibtZurKlaerung": "Spiel {{nummer}} bleibt beendet – wartet auf Prüfung",
+    "zurKlaerung": "Die Turnierleitung prüft „Spiel fortsetzen“, zum Beispiel weil es zu spät ankam oder das Folgespiel läuft.",
+    "zuSpaet": "„Spiel fortsetzen“ ist zu spät angekommen.",
+    "anderesGeraet": "Ein anderes Gerät leitet das Feld.",
+    "sonst": "„Spiel fortsetzen“ wurde nicht angenommen: {{grund}}",
+    "weg": "Korrektur über die Turnierleitung.",
+    "wegWiederOeffnen": "Mit „Wieder öffnen“ geht es weiter.",
+    "wegKorrigieren": "Das Ergebnis lässt sich im Spielplan mit „Ergebnis korrigieren“ ändern."
+  },
   "engine": {
+    "continuePending": "Das geht erst, wenn „Spiel fortsetzen“ bestätigt ist.",
     "notYet": "Diese Aktion folgt in einem späteren Schritt.",
     "invalid": "Diese Aktion ist gerade nicht möglich.",
     "invalidKit": "Die Trikot- oder Leibchenfarbe ist ungültig. Bitte eine Farbe aus der Palette wählen.",

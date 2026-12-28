@@ -39,7 +39,7 @@ const clockOf = (minutes: number): string => {
 /** Platzhalter-ID im UUID-Format (der Generator verlangt UUIDs), fest je Position. */
 const placeholderId = (index: number): string => `00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`;
 
-function teamsFor(formData: Partial<Tournament>, count: number): Team[] {
+export function teamsFor(formData: Partial<Tournament>, count: number): Team[] {
   const active = (formData.teams ?? []).filter((team) => team.isRemoved !== true);
   if (active.length === count) { return active; }
   return Array.from({ length: count }, (_, index) => ({ id: placeholderId(index), name: `Team ${String(index + 1)}` }));

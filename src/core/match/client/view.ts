@@ -18,6 +18,8 @@ import {
   type MatchContext,
   type MatchState,
 } from '../';
+import { abgewiesenesFortsetzen, wartendesFortsetzen, type FortsetzenPruefung } from './fortsetzenPruefung';
+import type { RejectedEntry } from './matchCopy';
 
 export interface ViewCopy {
   accountId: string;
@@ -25,6 +27,9 @@ export interface ViewCopy {
   confirmed: readonly EngineEvent[];
   acked: readonly EngineEvent[];
   pending: readonly EngineEvent[];
+  /** Antworten des Servers, die nicht in den Log eingehen (Absage zu „Spiel fortsetzen“). */
+  rejected?: readonly RejectedEntry[];
+  review?: readonly EngineEvent[];
 }
 
 export interface LocalRejectedEntry {
@@ -37,6 +42,8 @@ export interface ViewResult {
   state: MatchState;
   localRejected: LocalRejectedEntry[];
   needsFullReload: boolean;
+  /** „Spiel fortsetzen“ wartet auf die Datenbank oder wurde abgewiesen (@SL-147); fehlt sonst. */
+  fortsetzenPruefung?: FortsetzenPruefung;
 }
 
 interface CachedBase {
@@ -110,7 +117,10 @@ export function computeView(copy: ViewCopy, ctx: MatchContext): ViewResult {
   const confirmedIds = new Set(copy.confirmed.map((event) => event.id));
   const openWithoutDuplicates = [...copy.acked, ...copy.pending].filter((event) => !confirmedIds.has(event.id));
 
-  const batchResult = applyBatch(baseState, openWithoutDuplicates, ctx);
+  const offen = (events: readonly EngineEvent[]) => events.filter((event) => !confirmedIds.has(event.id));
+  // @SL-147: ein Fortsetzen ohne Antwort zum bestätigten Abpfiff wird noch nicht angewendet (`fortsetzenPruefung.ts`).
+  const wartend = wartendesFortsetzen(baseState, offen(copy.acked), offen(copy.pending), ctx);
+  const batchResult = applyBatch(baseState, openWithoutDuplicates.filter((event) => event.id !== wartend?.id), ctx);
   const ackedById = new Map(copy.acked.map((event) => [event.id, event]));
   const pendingById = new Map(copy.pending.map((event) => [event.id, event]));
 
@@ -135,9 +145,14 @@ export function computeView(copy: ViewCopy, ctx: MatchContext): ViewResult {
     }
   }
 
+  const pruefung: FortsetzenPruefung | null = wartend
+    ? { art: 'wartet', eventId: wartend.id }
+    : abgewiesenesFortsetzen(batchResult.state, copy.rejected ?? [], copy.review ?? []);
+
   return {
     state: batchResult.state,
     localRejected,
     needsFullReload,
+    ...(pruefung ? { fortsetzenPruefung: pruefung } : {}),
   };
 }

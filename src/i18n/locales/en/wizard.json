@@ -605,8 +605,9 @@
     "matchInfo": "({{matches}} matches, {{fields}} {{fieldLabel}})",
     "fieldSingular": "field",
     "fieldPlural": "fields",
-    "groupPhaseBreakdown": "Group stage: {{matches}} matches (~{{hours}} h $t(sport:zeit.minuteCount, {\"count\": {{minutes}} }))",
-    "finalsBreakdown": "Final round: {{matches}} matches (~{{hours}} h $t(sport:zeit.minuteCount, {\"count\": {{minutes}} }))",
+    "groupPhaseBreakdown": "Group stage: {{matches}} matches ({{duration}})",
+    "finalsBreakdown": "Final round: {{matches}} matches ({{duration}})",
+    "phaseBreak": "Break: {{duration}}",
     "criticalWarning": "This tournament duration is unrealistic for one day. Recommendation: {{fields}} fields or reduce game time to $t(sport:zeit.minuteCount, {\"count\": {{duration}} }).",
     "durationWarning": "Tip: With {{fields}} fields approx. {{hours}}h or with $t(sport:zeit.minuteCount, {\"count\": {{duration}} }) game time, duration decreases."
   },

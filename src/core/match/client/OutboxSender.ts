@@ -11,8 +11,9 @@ import type { AppendableEvent, AppendResult } from '../../repositories/appendMat
 import { REQUEST_TIMEOUT_MS, withRequestTimeout } from '../../utils/syncRetryTiming';
 import { MatchQueue } from './matchQueue';
 import { matchCopyKey } from './matchCopy';
+import { mitWarteKorrektur } from './fortsetzenKorrektur';
 import { OutboxStatusBook } from './outboxStatus';
-import { buildResolution, type IdMismatch } from './outboxResolution';
+import { buildResolutionMitKorrektur, type IdMismatch } from './outboxResolution';
 import type { OutboxApi, OutboxPause, OutboxSenderDeps, OutboxStatus, OutboxTimers } from './outboxTypes';
 import type { LocalMatchStore } from './LocalMatchStore';
 import { classifySendFailure } from './sendErrors';
@@ -43,6 +44,7 @@ export class OutboxSender {
   private readonly deviceId: string | undefined;
   private readonly timers: OutboxTimers;
   private readonly now: () => number;
+  private readonly serverNow: () => number;
   private readonly requestCatchUp: (matchId: string) => void;
   private readonly notifyStoreChange: ((matchId: string) => void) | undefined;
   private readonly book = new OutboxStatusBook();
@@ -58,6 +60,7 @@ export class OutboxSender {
     this.deviceId = deps.deviceId;
     this.timers = deps.timers;
     this.now = deps.now;
+    this.serverNow = deps.serverNow ?? deps.now;
     this.requestCatchUp = deps.requestCatchUp;
     this.notifyStoreChange = deps.notifyStoreChange;
   }
@@ -280,7 +283,9 @@ export class OutboxSender {
       return 'halt';
     }
     const batch = copy.pending.slice(0, BATCH_LIMIT);
-    const result = await this.appendWithTimeout(queue, batch);
+    // @SL-147: hat das Gerät auf die Antwort gewartet, geht die Uhr-Korrektur im selben Aufruf mit.
+    const { events, stelle } = mitWarteKorrektur(batch, copy.fortsetzenMerker, this.serverNow());
+    const result = await this.appendWithTimeout(queue, events);
     // Fixrunde 2, N-1: der Netzaufruf selbst braucht Zeit -- das Konto kann WAEHREND
     // dieses Aufrufs gewechselt haben (auch wenn die Pruefung Z. 209 direkt davor noch
     // aktuell war). Ein veralteter Lauf darf danach den GLOBALEN Status (authRequired,
@@ -302,7 +307,7 @@ export class OutboxSender {
       learnOwnEpoch(queue.accountId, copy.tournamentId, result.control);
     }
     // Zuordnung ueber den Index (id nur zur Kontrolle), alles in einer Transaktion.
-    const { resolution, idMismatches } = buildResolution(batch, result.results, this.now());
+    const { resolution, idMismatches } = buildResolutionMitKorrektur(events, stelle, result.results, this.now());
     await this.store.resolveBatch(queue.key, resolution);
     this.notifyStoreChange?.(queue.matchId);
     queue.resetBackoff();

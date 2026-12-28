@@ -407,6 +407,10 @@ export class MatchCommands {
     if (!view) {
       throw new Error(`MatchCommands: keine lokale Kopie fuer Spiel ${matchId}`);
     }
+    // @SL-147: solange „Spiel fortsetzen“ auf die Datenbank wartet, nimmt das Gerät keinen Eintrag an (Tasten und Tastatur laufen hier durch).
+    if (view.result.fortsetzenPruefung?.art === 'wartet') {
+      throw new MatchCommandRejectedError(ERROR_CODES.INVALID_TRANSITION, { reason: 'CONTINUE_PENDING' });
+    }
     const built = buildEvents(view, this.deps.engine.serverNow(), ctx, actor, specs);
     if (!built.ok) {
       throw new MatchCommandRejectedError(built.code, built.detail);

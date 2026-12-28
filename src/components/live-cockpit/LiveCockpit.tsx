@@ -61,6 +61,8 @@ import { CockpitKopfStreifen } from './areas/CockpitKopfStreifen';
 import { HaengendesSpielZeile } from './areas/HaengendesSpielZeile';
 import { strafstossFlaecheFuer } from './areas/strafstossFlaecheFuer';
 import { FortsetzenZeileArea } from './areas/FortsetzenZeileArea';
+import { FortsetzenPruefungArea } from './areas/FortsetzenPruefungArea';
+import { wartetAufPruefung } from './model/fortsetzenPruefungen';
 const NO_SPERREN: readonly SperrHinweis[] = [];
 const NO_TEAMS = { home: { id: '', name: '' }, away: { id: '', name: '' } };
 export const LiveCockpit: React.FC<LiveCockpitProps> = (props) => {
@@ -82,7 +84,6 @@ export const LiveCockpit: React.FC<LiveCockpitProps> = (props) => {
   // Seiten tauschen: nur die Anzeige dieses Geräts (@SL-065)
   const sides = useSideOrder(currentMatch);
   const notices = useCockpitNotices(currentMatch?.id); // Meldezeile statt Toast (Spec § 7); endet mit dem Spielwechsel (@SL-192)
-
   // I4 (W1, Nachtrag Fixrunde 1): Ablehnungen (D-C1) auch für Helfer im Cockpit sichtbar.
   const rejectedOutbox = useRejectedOutboxDialog(tournamentId, notices.fehler);
 
@@ -219,6 +220,7 @@ export const LiveCockpit: React.FC<LiveCockpitProps> = (props) => {
   const readOnly = !kannSteuern;
   const isLocked = readOnly || match.status === 'FINISHED';
   const effectiveScore = getEffectiveScore(match);
+  const wartet = wartetAufPruefung(props.pruefungen, match.id); // @SL-147: kein „Korrigieren“, kein Stift
   // Die offene Leibchen-Wahl am Handy blendet den Bereich mit Tafel und Hinweisen aus (`LiveCockpitShell.module.css`, `display: none`)
   const wahlVerdeckt = leibchen.wahlOffen && isMobile;
 
@@ -233,6 +235,7 @@ export const LiveCockpit: React.FC<LiveCockpitProps> = (props) => {
               {!wahlVerdeckt && <HaengendesSpielZeile spiele={props.haengendeSpiele ?? []} onPruefen={(id) => { props.onPruefeHaengendes?.(id); }} rueckweg={props.rueckwegZumLaufenden} />}
               {/* @SL-278: steht die Leibchen-Karte unter der Tafel (unter 1024 px), weicht die Zeile bei offener Karte; neben der Tafel (breit) bleibt sie stehen. Die Frist läuft weiter (Engine, nicht Anzeige) */}
               {!wahlVerdeckt && (layout === 'breit' || !leibchen.karteOffen) && <FortsetzenZeileArea fortsetzbar={props.fortsetzbar} gezeigteId={match.id} tournamentId={tournamentId} melde={notices.melde} onFortgesetzt={props.onFortgesetzt} />}
+              <FortsetzenPruefungArea pruefungen={props.pruefungen} verdeckt={wahlVerdeckt} melde={notices.melde} gezeigteId={match.id} onFortgesetzt={props.onFortgesetzt} istLeitung={istLeitung} wiederOeffnen={cmd.controls.onWiederOeffnen !== undefined} />
               {tafel}
               <CockpitKopfStreifen
                 tournamentId={tournamentId} matchId={match.id} feldId={match.fieldId} zustand={phase.zustand} verdeckt={wahlVerdeckt} readOnly={readOnly} fremdGesteuert={Boolean(props.steuerung)}
@@ -248,7 +251,7 @@ export const LiveCockpit: React.FC<LiveCockpitProps> = (props) => {
           strafstossForm={props.strafstossForm ?? strafstossFlaecheFuer({ props, match, shootout: view?.shootout ?? null, kannSteuern, onUndo: cmd.controls.onUndo, tasten: tastenAktiv })} // @SL-103
           columns={spalten}
           zusammenfassung={zusammenfassung}
-          sidebar={{ strafen, onEventEdit: cmd.onSidebarEventEdit }}
+          sidebar={{ strafen, onEventEdit: wartet ? undefined : cmd.onSidebarEventEdit }}
         />
       </Rollbar>
       <ThumbBarArea
@@ -265,7 +268,7 @@ export const LiveCockpit: React.FC<LiveCockpitProps> = (props) => {
         koFolgespielNummer={props.koFolgespielNummer ?? undefined} folgespielAmFeld={props.folgespielAmFeld}
         fortsetzenRestS={Math.ceil((view?.quittungRestMs ?? 0) / 1000)}
         onWeiterNaechstes={() => { props.onLoadNextMatch(match.fieldId); }}
-        onKorrigieren={props.onKorrigieren ? () => { props.onKorrigieren?.(match.id); } : undefined}
+        onKorrigieren={props.onKorrigieren && !wartet ? () => { props.onKorrigieren?.(match.id); } : undefined}
         onChooseTiebreak={props.onChooseTiebreak ? (wahl) => { props.onChooseTiebreak?.(match.id, wahl); } : undefined}
       />
 
@@ -273,6 +276,7 @@ export const LiveCockpit: React.FC<LiveCockpitProps> = (props) => {
         match={match}
         tournamentId={tournamentId}
         readOnly={readOnly}
+        bearbeitenGesperrt={wartet}
         isLocked={isLocked}
         settings={cockpitSettings}
         effectiveScore={effectiveScore}

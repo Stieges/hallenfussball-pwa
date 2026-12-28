@@ -261,7 +261,7 @@ export const Step2_ModeAndSystem: React.FC<Step2Props> = ({
             <DurationEstimate formData={formData} plannedMinutes={roundEstimate?.durationMinutes ?? null} />
 
             {/* Validation Warnings - Always visible */}
-            <ValidationWarnings formData={formData} />
+            <ValidationWarnings formData={formData} plannedMinutes={roundEstimate?.durationMinutes ?? null} />
           </div>
 
           {/* ============================================

@@ -223,7 +223,7 @@ export const ManagementTab: React.FC<ManagementTabProps> = ({
             abgeschlossen={closed}
             onKorrigieren={korrektur.onKorrigieren}
             endstandSteht={fortsetzen.endstandSteht} // LT-6: „Spiel fortsetzen“ nur, solange die 30 Sekunden ab dem Abpfiff laufen – auch nach „Nächstes Spiel“ (@SL-162)
-            fortsetzbar={fortsetzen.fortsetzbar} onFortgesetzt={fortsetzen.onFortgesetzt}
+            fortsetzbar={fortsetzen.fortsetzbar} onFortgesetzt={fortsetzen.onFortgesetzt} pruefungen={fortsetzen.pruefungen}
             haengendeSpiele={haengendeSpiele}
             onPruefeHaengendes={waehleSpiel} rueckwegZumLaufenden={rueckweg}
             koFolgespielNummer={fortsetzen.koFolgespielNummer}

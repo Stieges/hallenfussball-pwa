@@ -7,6 +7,7 @@
  * Die Taste „Wieder öffnen“ im Korrektur-Dialog (@EK-066) navigiert nur hierher; sie sendet selbst nichts.
  */
 import { useCallback, useEffect, useState } from 'react';
+import { useMatchEngineContextOptional } from '../../../features/match-engine/useMatchEngineContext';
 import type { PhaseView } from '../../../core/match/client/phaseView';
 import { fortsetzenUhrMs, restGrenzenOf, type RestGrenzen } from '../model/fortsetzen';
 import { wiederOeffnenMoeglich } from '../model/wiederOeffnen';
@@ -37,7 +38,9 @@ export interface WiederOeffnen {
 }
 
 export function useWiederOeffnen({ matchId, engineView, kannSteuern, istLeitung, endstandSteht, folgespielAmFeld, reopen, melde, meldung }: WiederOeffnenArgs): WiederOeffnen {
-  const moeglich = wiederOeffnenMoeglich(engineView, { kannSteuern, istLeitung, endstandSteht, folgespielAmFeld });
+  // @SL-147: solange „Spiel fortsetzen“ auf die Datenbank wartet, nimmt das Gerät keinen Eintrag an – auch kein „Wieder öffnen“
+  const wartet = useMatchEngineContextOptional()?.engine.view(matchId)?.result.fortsetzenPruefung?.art === 'wartet';
+  const moeglich = !wartet && wiederOeffnenMoeglich(engineView, { kannSteuern, istLeitung, endstandSteht, folgespielAmFeld });
   const [offen, setOffen] = useState(false);
   useEffect(() => { if (!moeglich) { setOffen(false); } }, [moeglich]);
 

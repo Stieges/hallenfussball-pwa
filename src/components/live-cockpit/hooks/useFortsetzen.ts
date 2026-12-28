@@ -8,6 +8,7 @@
  * Nach einem angenommenen Fortsetzen merkt `merkeWiederOffen` den Hinweis „Halle informieren“ (@AP-045).
  */
 import { useCallback, useEffect, useState } from 'react';
+import { useMatchEngineContextOptional } from '../../../features/match-engine/useMatchEngineContext';
 import type { PhaseView } from '../../../core/match/client/phaseView';
 import { merkeWiederOffen } from '../model/wiederOffenMerker';
 import { fortsetzenMoeglich, fortsetzenUhrMs, restGrenzenOf, type RestGrenzen } from '../model/fortsetzen';
@@ -39,15 +40,21 @@ export interface Fortsetzen {
 }
 
 export function useFortsetzen({ matchId, engineView, kannSteuern, endstandSteht, folgespielAmFeld, reopen, melde, meldung }: FortsetzenArgs): Fortsetzen {
-  const moeglich = fortsetzenMoeglich(engineView, { kannSteuern, endstandSteht, folgespielAmFeld });
+  // @SL-147: wartet oder abgewiesen – die Taste entfällt, die Zeile darüber sagt warum (`FortsetzenPruefungArea`)
+  const engine = useMatchEngineContextOptional()?.engine ?? null;
+  const pruefung = engine?.view(matchId)?.result.fortsetzenPruefung;
+  const moeglich = pruefung === undefined && fortsetzenMoeglich(engineView, { kannSteuern, endstandSteht, folgespielAmFeld });
   const [offen, setOffen] = useState(false);
   useEffect(() => { if (!moeglich) { setOffen(false); } }, [moeglich]);
 
   const bestaetige = useCallback((restSekunden: number) => {
     setOffen(false);
     if (!moeglich || engineView === null) { return; }
-    void reopen(fortsetzenUhrMs(engineView, restSekunden)).then((id) => { if (id !== null) { merkeWiederOffen(matchId, Date.now()); melde(3, meldung); } });
-  }, [moeglich, engineView, reopen, melde, meldung, matchId]);
+    void reopen(fortsetzenUhrMs(engineView, restSekunden)).then((id) => {
+      // @SL-147: wartet das Fortsetzen noch auf die Datenbank, meldet erst die Annahme „fortgesetzt“
+      if (id !== null && engine?.view(matchId)?.result.fortsetzenPruefung === undefined) { merkeWiederOffen(matchId, Date.now()); melde(3, meldung); }
+    });
+  }, [moeglich, engineView, reopen, melde, meldung, matchId, engine]);
 
   const oeffne = useCallback(() => { setOffen(true); }, []);
   const schliesse = useCallback(() => { setOffen(false); }, []);

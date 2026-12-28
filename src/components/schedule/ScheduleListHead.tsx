@@ -11,7 +11,7 @@ import { kickoffLocal } from '../../core/view';
 import type { GeneratedSchedule } from '../../core/generators';
 
 export interface ScheduleListHeadProps {
-  schedule: Pick<GeneratedSchedule, 'startTime' | 'endTime' | 'tournament' | 'phases'>;
+  schedule: Pick<GeneratedSchedule, 'startTime' | 'endTime' | 'gameDuration' | 'tournament' | 'phases'>;
 }
 
 const wrapStyle: CSSProperties = {
@@ -31,8 +31,9 @@ export function ScheduleListHead({ schedule }: ScheduleListHeadProps): ReactElem
   const date = schedule.tournament.date;
   const start = kickoffLocal(date, schedule.startTime)?.time;
   const end = kickoffLocal(date, schedule.endTime)?.time;
-  // Spielzeit wie in der Eckdaten-Karte (`TournamentHeader`): das erste Spiel der Gruppenphase
-  const minutes = schedule.phases.find((p) => p.name === 'groupStage')?.matches[0]?.duration ?? 0;
+  // Spielzeit wie in der Eckdaten-Karte (`TournamentHeader`): die eingestellte, ohne Halbzeitpause
+  const firstMatch = schedule.phases.find((p) => p.name === 'groupStage')?.matches[0];
+  const minutes = firstMatch === undefined ? 0 : schedule.gameDuration ?? firstMatch.duration;
   return (
     <div style={wrapStyle} data-testid="schedule-list-head">
       <h2 style={titleStyle}>{t('scheduleHead.title')}</h2>

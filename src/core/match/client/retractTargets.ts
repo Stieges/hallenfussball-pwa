@@ -13,6 +13,7 @@
  * - Zulaessigkeit sonst per Probelauf `applyEvent(RETRACT)` (deckt STALE_BASE, Verlaengerung, Shootout ab).
  */
 import { applyEvent } from '../applyEvent';
+import { istWarteKorrektur } from './fortsetzenKorrektur';
 import { isDetailEmpty, type DetailField } from '../details';
 import { ERROR_CODES } from '../types';
 import type { Actor, EngineEvent, ErrorCode, EventType, MatchContext, MatchState } from '../types';
@@ -184,6 +185,7 @@ export function undoTarget(input: TargetInput): TargetSelection {
     if (
       event !== undefined &&
       KIND_BY_TYPE[event.type] !== undefined &&
+      !istWarteKorrektur(event) &&
       !input.state.retracted.includes(event.id)
     ) {
       candidates.push(event);
