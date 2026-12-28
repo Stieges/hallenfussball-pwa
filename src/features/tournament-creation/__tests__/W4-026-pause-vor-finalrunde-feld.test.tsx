@@ -11,6 +11,8 @@ vi.unmock('react-i18next');
 import { initRealDeI18n } from '../../../test/realDeI18n';
 await initRealDeI18n();
 
+import { I18nextProvider } from 'react-i18next';
+import { createRealI18n } from '../../../test/realI18n';
 import { GameTimeConfig } from '../components/GameTimeConfig';
 
 /** Der Baustein „Pause bis Finalrunde“: Beschriftung und Wert stehen im selben Block. */
@@ -41,5 +43,15 @@ describe('@W4-026:teil Assistent: Feld „Pause bis Finalrunde“', () => {
     expect(within(block()).getByRole('button', { name: '−' })).toBeDisabled();
     fireEvent.click(within(block()).getByRole('button', { name: '+' }));
     expect(onUpdate).toHaveBeenCalledWith('breakBetweenPhases', 1);
+  });
+});
+
+describe('@W4-026 Assistent: Hinweis unter der Pause vor der Finalrunde', () => {
+  it.each([
+    ['de', 'Müsste ein Team sonst direkt weiterspielen, verlängert die App diese Pause.'],
+    ['en', 'If a team would otherwise play again right away, the app extends this break.'],
+  ] as const)('%s', async (language, hint) => {
+    render(<I18nextProvider i18n={await createRealI18n(language)}><GameTimeConfig formData={{}} onUpdate={vi.fn()} phase="finals" /></I18nextProvider>);
+    expect(screen.getByText(hint)).toBeInTheDocument();
   });
 });

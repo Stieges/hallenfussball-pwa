@@ -55,16 +55,17 @@ describe('@TM-174 Der Sieger eines Viertelfinales hat vor dem Halbfinale die Min
 describe('@W4-010 Pause in Zeitfenstern, das Turnierende verschiebt sich', () => {
   it.each([
     ['@TM-181:teil', 0, '11:10', ['11:15', '11:27', '11:39'], '11:49'],
-    ['@TM-174:teil @W4-010:teil', 1, '11:10', ['11:15', '11:39', '11:51'], '12:01'],
-    // @W4-051: bei Mindestpause 3 stehen leere Fenster in der Gruppenphase, alles rückt 48 Minuten nach hinten
-    ['@TM-174:teil @W4-010:teil', 3, '11:58', ['12:03', '12:51', '13:03'], '13:13'],
+    // @W4-026 (2026-12-26): vor der Finalrunde mindestens die Mindestpause – 14 statt 5 Minuten (bei 3: 38)
+    ['@TM-174:teil @W4-010:teil', 1, '11:10', ['11:24', '11:48', '12:00'], '12:10'],
+    // @W4-051: bei Mindestpause 3 stehen leere Fenster in der Gruppenphase, die Finalrunde beginnt 38 Minuten nach der Gruppenphase
+    ['@TM-174:teil @W4-010:teil', 3, '11:58', ['12:36', '13:24', '13:36'], '13:46'],
   ])('%s zwei Felder, Mindestpause %i', (_ids, minRestSlots, groupEnd, [semi, third, final], end) => {
     expect(kickoffs(cupNord({ minRestSlots }))).toEqual({ groupEnd, finals: [semi, semi, third, final], end });
   });
 
   it('@W4-010:teil ein Feld, Mindestpause 1', () => {
     expect(kickoffs(cupNord({ numberOfFields: 1 })))
-      .toEqual({ groupEnd: '12:22', finals: ['12:27', '12:39', '13:03', '13:15'], end: '13:25' });
+      .toEqual({ groupEnd: '12:22', finals: ['12:36', '12:48', '13:12', '13:24'], end: '13:34' });
   });
 });
 

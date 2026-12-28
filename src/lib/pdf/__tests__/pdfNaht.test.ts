@@ -129,10 +129,16 @@ export function layoutDigest(pages: LayoutPage[]): string {
  * minimum rest“ je Muster.
  * Nochmals 26.12. (@W4-010, Grund nur für die Turnierleitung): im PDF steht nur „Pause HH:MM–HH:MM“ / „Break …“. Text-für-Text
  * ändert sich genau diese Zeile je Muster, Zeiten und alles andere bleiben. Stände davor: 223a66a29b72, f9fbde09f962, EN 729757ba3580.
+ * Neu aufgenommen 28.12. (@W4-026, Pause vor der Finalrunde als eigene Zeile und lang genug für die Mindestpause): Text-für-Text verglichen
+ * (Lauf mit Generator und Finalmodell des Stands davor gegen diesen, 12 und 20 Spiele DE und EN): gleiche Seitenzahl; je Muster genau eine
+ * neue Zeile („Pause 14:00–14:10“ bei 12, „Pause 14:40–14:50“ bei 20 Spielen; EN „Break“), dazu Anstöße der Finalrunde und „Ende ca.“
+ * je +10 Minuten, sonst gleiche Texte. Bild DE (12 Spiele Seite 1 und 3, 20 Spiele Seite 3) und EN (12 Spiele Seite 1 und 3) gesichtet:
+ * nichts abgeschnitten, kein Überlauf, die Pausenzeile steht direkt über dem Spaltenkopf der Finalrunde auf derselben Seite.
+ * Stände davor: 78e977b90320, c3990d830010, EN 15b23b28fa15.
  */
 const VORHER: Record<string, string> = {
-  '12 Spiele, hoch': '78e977b90320',
-  '20 Spiele, hoch': 'c3990d830010',
+  '12 Spiele, hoch': 'ca864ecc3a02',
+  '20 Spiele, hoch': '6b01f7c6368a',
 };
 
 describe('@DR-001 Naht: Spielplan-Muster vorher = nachher', () => {
@@ -147,7 +153,7 @@ describe('@DR-022 Naht EN: Spielplan englisch (Änderungsmelder, Kopfwörter ung
   it('12 Spiele, hoch, englisch: Prüfsumme des Layouts', async () => {
     const { pages } = await layoutOf({ locale: 'en', translate: translatorFor('en'), now: STAND }, hallencupSchedule());
 
-    expect(layoutDigest(pages)).toBe('15b23b28fa15');
+    expect(layoutDigest(pages)).toBe('022f136749b4');
   });
 });
 

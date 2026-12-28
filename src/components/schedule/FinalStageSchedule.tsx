@@ -7,7 +7,8 @@
 
 import { CSSProperties, Fragment, useMemo } from 'react';
 import type { RestPause } from '../../core/generators/knockoutRestGaps';
-import { RestPauseCard } from './RestPauseRow';
+import { PhasePauseCard, RestPauseCard } from './RestPauseRow';
+import type { PhasePause } from '../../core/generators/finalsPhasePause';
 import { useTranslation } from 'react-i18next';
 import { FinalDragPreview } from './FinalDragPreview';
 import { DndContext, DragOverlay, closestCenter } from '@dnd-kit/core';
@@ -41,6 +42,7 @@ interface PendingChanges {
 interface FinalStageScheduleProps {
   matches: ScheduledMatch[];
   restPauses?: readonly RestPause[]; // @W4-010: eingeschobene Mindestpausen
+  phasePause?: PhasePause; // @W4-026: Pause vor der Finalrunde
   showRestReason?: boolean; // Grund nur für die Turnierleitung
   refereeConfig?: RefereeConfig;
   numberOfFields?: number;
@@ -79,7 +81,7 @@ interface FinalStageScheduleProps {
 
 export const FinalStageSchedule: React.FC<FinalStageScheduleProps> = ({
   matches,
-  restPauses, showRestReason,
+  restPauses, showRestReason, phasePause,
   refereeConfig,
   numberOfFields = 1,
   onRefereeChange,
@@ -142,7 +144,7 @@ export const FinalStageSchedule: React.FC<FinalStageScheduleProps> = ({
       editingSchedule={editingSchedule} editable={editable} canEndRunning={canEndRunning} canSwap={onMatchSwap !== undefined}
       pendingChanges={pendingChanges} refereeChoiceList={refereeChoiceList} fieldOptions={fieldOptions} openMenu={openMenu}
       inlineForfeit={inlineForfeit} onScoreChange={onScoreChange} onRefereeChange={onRefereeChange} onFieldChange={onFieldChange}
-      changeAuthorOf={changeAuthorOf} restPauses={restPauses} showRestReason={showRestReason}
+      changeAuthorOf={changeAuthorOf} restPauses={restPauses} showRestReason={showRestReason} phasePause={phasePause}
     />
   );
 
@@ -221,6 +223,7 @@ export const FinalStageSchedule: React.FC<FinalStageScheduleProps> = ({
 
       {/* Mobile Card View: Tore je Zeile (@OB-064), Eingabe je Feld (C-FINALRUNDE-MOBIL-EINGABE) */}
       <div className="mobile-view">
+        <PhasePauseCard pause={phasePause} withReason={showRestReason} />
         {sortedMatches.map((match, index) => {
           const status = statusOf(match);
           const isFinished = status === 'finished';

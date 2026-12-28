@@ -39,7 +39,7 @@ describe('@W4-010:teil Zuschauer-Seite', () => {
     await screen.findAllByRole('heading', { level: 1, name: tournament.title });
 
     const rows = [...container.querySelectorAll('[data-testid^="rest-pause-row-"]')];
-    expect(rows.map((el) => el.textContent)).toEqual(['Pause 11:27–11:39']);
+    expect(rows.map((el) => el.textContent)).toEqual(['Pause 11:36–11:48']);
     expect(rows[0].querySelector('[aria-label]')).toBeNull();
     expect(container.textContent).not.toContain('Mindestpause');
   });

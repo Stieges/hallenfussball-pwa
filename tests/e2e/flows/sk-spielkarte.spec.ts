@@ -217,14 +217,16 @@ test.describe('@OB-064 Spielplan der Verwaltung, Laptop 1280×800: Tabellenzeile
   });
 
   test('offenes Spiel (Platz 3): Heim und Gast haben dieselbe Schriftstärke, nur Sieger beendeter Spiele sind fett', async ({ page }) => {
-    const zeile = page.locator('.final-stage-schedule table tbody tr:not([data-testid^="rest-pause-row-"])').nth(PLATZ_3); // ohne die Pausenzeile (@W4-010)
+    // Spielzeilen ohne die Pausenzeilen (@W4-010: in der Finalrunde, @W4-026: davor)
+    const spielzeilen = page.locator('.final-stage-schedule table tbody tr:not([data-testid^="rest-pause-row-"]):not([data-testid="phase-pause-row"])');
+    const zeile = spielzeilen.nth(PLATZ_3);
     const namen = zeile.locator('td:nth-child(4), td:nth-child(6)');
     const gewichte = await namen.evaluateAll((tds) => tds.map((t) => getComputedStyle(t).fontWeight));
     expect(gewichte).toHaveLength(2);
     expect(gewichte[0]).toBe(gewichte[1]);
     expect(Number(gewichte[0])).toBeLessThan(700);
     // Gegenbeispiel beendet (Halbfinale 1): Sieger fett, Verlierer nicht
-    const hf1 = await page.locator('.final-stage-schedule table tbody tr').nth(0).locator('td:nth-child(4), td:nth-child(6)')
+    const hf1 = await spielzeilen.nth(0).locator('td:nth-child(4), td:nth-child(6)')
       .evaluateAll((tds) => tds.map((t) => Number(getComputedStyle(t).fontWeight)));
     expect(hf1[0]).toBeGreaterThanOrEqual(700);
     expect(hf1[1]).toBeLessThan(700);

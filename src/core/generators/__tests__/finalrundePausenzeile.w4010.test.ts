@@ -34,9 +34,10 @@ const fromFirstKnockout = (tournament: Tournament): string[] => {
 describe('@W4-010:teil Pause vor dem betroffenen Spiel', () => {
   it.each([
     [2, 0, []],
-    [2, 1, ['11:27–11:39']],
-    [2, 3, ['12:15–12:51']], // @W4-051: die Gruppenphase hält ihre Pausen, alles 48 Minuten später
-    [1, 1, ['12:51–13:03']],
+    // @W4-026 (2026-12-26): vor der Finalrunde 14 statt 5 Minuten (Mindestpause 1), alles danach 9 Minuten später (bei Mindestpause 3: 33)
+    [2, 1, ['11:36–11:48']],
+    [2, 3, ['12:48–13:24']], // @W4-051: die Gruppenphase hält ihre Pausen
+    [1, 1, ['13:00–13:12']],
   ])('%i Felder, Mindestpause %i', (numberOfFields, minRestSlots, expected) => {
     expect(pausesOf(cupNord({ numberOfFields, minRestSlots }))).toEqual(expected);
   });
@@ -53,11 +54,11 @@ describe('@W4-010:teil Pause vor dem betroffenen Spiel', () => {
   });
 
   it('eigene Dauer der Finalrunde: das Zeitfenster rechnet mit ihr', () => {
-    expect(pausesOf(cupNord({ finalRoundGameDuration: 15, finalRoundBreakDuration: 3 }))).toEqual(['11:33–11:51']);
+    expect(pausesOf(cupNord({ finalRoundGameDuration: 15, finalRoundBreakDuration: 3 }))).toEqual(['11:42–12:00']);
   });
 
   it('Halbzeitpausen zählen zum Zeitfenster', () => {
-    expect(pausesOf(cupNord({ gamePeriods: 2, halftimeBreak: 3 }))).toEqual(['11:48–12:03']);
+    expect(pausesOf(cupNord({ gamePeriods: 2, halftimeBreak: 3 }))).toEqual(['12:00–12:15']);
   });
 });
 
@@ -106,9 +107,9 @@ describe('@W4-010:teil nach „Zeiten verschieben“ (nach dem ersten Anpfiff)',
   it('die eingeschobene Pause bleibt und zeigt die neuen Zeiten', () => {
     const stored = asStored(cupNord());
 
-    expect(shifted(stored, third, 5, true)).toEqual(['11:27–11:44']);
-    expect(shifted(stored, third, -5, true)).toEqual(['11:27–11:34']);
-    expect(shifted(stored, semi, 5, false)).toEqual(['11:32–11:44']);
+    expect(shifted(stored, third, 5, true)).toEqual(['11:36–11:53']);
+    expect(shifted(stored, third, -5, true)).toEqual(['11:36–11:43']);
+    expect(shifted(stored, semi, 5, false)).toEqual(['11:41–11:53']);
   });
 
   it('alter Plan ohne Pause (8 + 2 Minuten), Spiel um Platz 3 um 10 Minuten geschoben: keine Mindestpause', () => {
