@@ -229,3 +229,17 @@ describe('@ZM-180 Ein beendetes Spiel bleibt auf dem Monitor beendet', () => {
     expect(screen.queryByTestId('monitor-zeitbalken')).toBeNull();
   });
 });
+
+describe('@ZM-180 Z. 2 Ausnahme „Spiel fortsetzen“ auf dem Monitor', () => {
+  it('@ZM-180 Z. 2 [Monitor-Folie] Spiel 7 steht im Endstand 2:1, der neue Stand ist „läuft“: Uhr und Balken sind wieder da, kein „Endstand“', () => {
+    vi.setSystemTime(SERVER);
+    const laeuft = spiel7({ status: 'running', section: 2, gespieltMs: 200_000, anchorAt: SERVER });
+    const beendet: Match = { ...spiel7({ status: 'running', section: 2, gespieltMs: 200_000, anchorAt: null }), scoreA: 2, scoreB: 1, matchStatus: 'finished' };
+    const { neu } = zeige(turnier(beendet), () => Date.now(), 'm7');
+    expect(screen.getByText('Endstand')).toBeInTheDocument();
+    neu(turnier({ ...laeuft, scoreA: 2, scoreB: 1 }));
+    expect(screen.queryByText('Endstand')).toBeNull();
+    expect(uhrText()).toBe('2:40'); // Abschnitt zu 6:00, 3:20 gespielt
+    expect(screen.getByTestId('monitor-zeitbalken')).toBeInTheDocument();
+  });
+});

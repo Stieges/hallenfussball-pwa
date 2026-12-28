@@ -10,6 +10,7 @@ import { renderHook, act } from '@testing-library/react';
 import type { Tournament } from '../../../types/tournament';
 import type { MatchCopy } from '../../../core/match/client';
 import { createMonitorSource } from '../monitorDataSource';
+import { PERFORMANCE_PROFILES } from '../../../types/monitor';
 import { useMonitorDisplayData } from '../useMonitorDisplayData';
 import { calculateStandings } from '../../../utils/calculations';
 import { attachMonitor, buildTournament, slide, withMatch, withMonitor } from './monitorFixture';
@@ -122,6 +123,24 @@ describe('@ZM-180 Hallenmonitor Feld 1: ein beendetes Spiel bleibt beendet', () 
     await act(async () => { await vi.advanceTimersByTimeAsync(2 * TAKT_MS); });
     nieZurueck(gesehen);
     expect(gesehen).toEqual(['1:1 running', '2:1 finished']);
+  });
+
+  it('@ZM-180 Z. 2 [Monitor] beendet 2:1, dann „Spiel fortsetzen“ (neuerer Server-Stand: läuft) -> Monitor zeigt Spiel 7 nach höchstens 3 s wieder laufend', async () => {
+    const weiter = turnier({ scoreA: 2, scoreB: 1, matchStatus: 'running' });
+    const spiel7 = weiter.matches.find((x) => x.id === 'match-7');
+    displayGet
+      .mockResolvedValueOnce(full(ENDSTAND, 10))
+      // Änderungsantwort der Server-Funktion: nur das fortgesetzte Spiel
+      .mockResolvedValueOnce({ kind: 'delta', version: 11, serverNowMs: 0, matches: [spiel7], removedMatchIds: [] })
+      .mockResolvedValue({ kind: 'unchanged', version: 11, serverNowMs: 0 });
+    localGet.mockResolvedValue(ENDSTAND);
+    const source = createMonitorSource(target.tournamentId, target.monitorId);
+    const { result } = renderHook(() => useMonitorDisplayData(source, target, () => PERFORMANCE_PROFILES.high.pollingInterval));
+    const stand = () => result.current.tournament?.matches.find((x) => x.id === 'match-7')?.matchStatus;
+    await act(async () => { await vi.advanceTimersByTimeAsync(100); });
+    expect(stand()).toBe('finished');
+    await act(async () => { await vi.advanceTimersByTimeAsync(3_000 - 100); });
+    expect(stand()).toBe('running');
   });
 
   it('@ZM-179 Gegenprobe: Turnier nur auf diesem Gerät (Server kennt es nicht) -> wartender Abpfiff sofort als 2:1 beendet', async () => {
