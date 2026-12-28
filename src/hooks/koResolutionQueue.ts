@@ -4,7 +4,8 @@
  * Turnier (Fixrunde 2, A-1: ein Kontowechsel auf demselben Gerät verwirft den Eintrag eines anderen Kontos nicht).
  * A-2: Zusätzlich eine Kopie im Arbeitsspeicher; gelesen wird die Vereinigung beider Quellen, damit ein
  * Speicherfehler (Gerätespeicher voll) den Eintrag in dieser Sitzung nicht still verschwinden lässt.
- * Benachrichtigt Abonnenten im selben Tab, wenn ein Eintrag dazukommt.
+ * Benachrichtigt Abonnenten im selben Tab, wenn ein Eintrag dazukommt, und über einen eigenen Kanal, wenn Einträge
+ * ausgetragen werden (verarbeitet; stößt keine neuen Läufe an).
  */
 import { safeLocalStorage } from '../core/utils/safeStorage';
 
@@ -15,6 +16,7 @@ export interface KoAwaitedEntry {
 }
 
 const listeners = new Set<(tournamentId: string) => void>();
+const removedListeners = new Set<(tournamentId: string) => void>();
 const memory = new Map<string, KoAwaitedEntry[]>();
 /** Erledigte Einträge dieser Sitzung -- ein nicht gelöschter Rest im Gerätespeicher kommt nicht zurück. */
 const done = new Set<string>();
@@ -72,9 +74,17 @@ export function enqueueKo(accountId: string, tournamentId: string, entry: KoAwai
 export function removeFromKoQueue(accountId: string, tournamentId: string, eventIds: ReadonlySet<string>): void {
   eventIds.forEach((eventId) => done.add(eventId));
   write(key(accountId, tournamentId), readKoQueue(accountId, tournamentId));
+  if (eventIds.size > 0) {
+    removedListeners.forEach((listener) => listener(tournamentId));
+  }
 }
 
 export function subscribeKoQueue(listener: (tournamentId: string) => void): () => void {
   listeners.add(listener);
   return () => { listeners.delete(listener); };
+}
+
+export function subscribeKoQueueRemoved(listener: (tournamentId: string) => void): () => void {
+  removedListeners.add(listener);
+  return () => { removedListeners.delete(listener); };
 }
