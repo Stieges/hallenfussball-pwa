@@ -8,6 +8,7 @@
  *   Spielplan und unter „Mehr“ im Cockpit derselbe Dialog.
  * - @SL-175 Gegenbeispiel: nach dem Anpfiff steht unter „Mehr“ kein „Nicht angetreten“.
  * - @W2A-022 gewertet, @W2A-026 Wertung zurücknehmen.
+ * - @TM-238 (docs/anforderungen/2026-10-01_turniermodi.md): ohne Konto leert die Rücknahme den dadurch besetzten Platz im Finale.
  * Bildschirmprüfung (T2-UI): bei 360×640 und 1280×720 liegt „Wertung eintragen“ ohne Scrollen im Bild, alle Tasten ≥ 44 px.
  * Screenshots nur, wenn `NICHTANTRITT_BILDER` auf einen Ordner zeigt.
  *
@@ -133,6 +134,55 @@ test.describe('B-12 Nichtantritt (Turnierleitung, lokal)', () => {
     await page.getByTestId('cockpit-more-button').click();
     await expect(page.getByTestId('mehr-schliessen')).toBeVisible();
     await expect(page.getByTestId('mehr-nicht-angetreten')).toHaveCount(0);
+  });
+});
+
+/** Zwei Halbfinals und ein Finale „Sieger Halbfinale 1“ gegen „Sieger Halbfinale 2“, ohne Konto. */
+function finalrundenCup() {
+  const basis = nichtantrittCup();
+  const [hf1, hf2, finale] = basis.matches;
+  const sieger = (matchId: string) => ({ kind: 'pending', source: { kind: 'matchResult', matchId, role: 'winner' } });
+  const ko = { group: undefined, isFinal: true };
+  return {
+    ...basis,
+    groupSystem: 'groupsAndFinals',
+    finals: { enabled: true },
+    matches: [
+      { ...hf1, ...ko, phase: 'semifinal', label: '1. Halbfinale' },
+      { ...hf2, ...ko, phase: 'semifinal', label: '2. Halbfinale' },
+      { ...finale, ...ko, phase: 'final', label: 'Finale', slotA: sieger(hf1.id), slotB: sieger(hf2.id) },
+    ],
+  };
+}
+
+test.describe('@TM-238 Rücknahme einer Wertung ohne Konto', () => {
+  test('@TM-238 werten → FC Nord im Finale; zurücknehmen → dort steht wieder „Sieger Halbfinale 1“', async ({ page, seedIndexedDB }) => {
+    await page.setViewportSize({ width: 390, height: 844 }); // Finalrunde als Karten
+    const cup = finalrundenCup();
+    const [hf1, , finale] = cup.matches.map((match) => match.id);
+    await seedIndexedDB({ tournaments: [cup] });
+    await page.goto(`/#/tournament/${ID}`);
+    const karte = page.getByTestId(`final-card-${finale}`);
+    await expect(karte).toContainText('Sieger Halbfinale 1', { timeout: 15000 });
+
+    const halbfinale = page.getByTestId(`final-card-${hf1}`);
+    await halbfinale.getByText(GAST).click();
+    await page.getByTestId('match-action-forfeit').click(); // @SL-193: Tipp auf die Karte, dann „Nicht angetreten“
+    await page.getByTestId('forfeit-choice-B').click();
+    await page.getByTestId('forfeit-confirm').click();
+    await expect(karte).toContainText(HEIM);
+    await expect(karte).not.toContainText('Sieger Halbfinale 1');
+
+    await halbfinale.getByText(GAST).click();
+    await page.getByTestId('match-action-revokeForfeit').click();
+    await page.getByTestId('confirm-dialog-confirm').click();
+    await expect(karte).toContainText('Sieger Halbfinale 1');
+    await expect(karte).not.toContainText(HEIM);
+
+    // gespeichert: auch nach dem Neuladen offen
+    await neuLaden(page);
+    await expect(karte).toContainText('Sieger Halbfinale 1', { timeout: 15000 });
+    await expect(karte).not.toContainText(HEIM);
   });
 });
 
