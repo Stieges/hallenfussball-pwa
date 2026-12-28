@@ -26,7 +26,7 @@ describe('@SL-295 verspätet angekommener Anpfiff [Rein]', () => {
 
   // Grenze (Bericht hf-x94t): eine Korrektur oder ein erneutes Ende setzt `finishedAt` auf eine Zeit nach der Ankunft – dann ist dem Gerät nicht mehr
   // anzusehen, dass der Anpfiff verspätet kam. Dafür braucht es die Gerätezeit des Anpfiffs beider Spiele.
-  it.fails('[Rein] @SL-295 Grenze: Spiel 9 wird nach der verspäteten Übertragung noch korrigiert', () => {
+  it.fails('[Rein] @SL-295 C-COCKPIT-VERSPAETETER-ANPFIFF Grenze: Spiel 9 wird nach der verspäteten Übertragung noch korrigiert', () => {
     const korrigiert = { ...neunSpaet, finishedAt: T('15:30') };
     expect(haengendeSpiele(feldSpieleOf(SPIELE, KEINE, null, [korrigiert, elf]))).toEqual([]);
   });
