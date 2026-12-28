@@ -20,9 +20,8 @@
  * hall_goal_anthems_set. Damit wieder deckungsgleich mit der Produktion.
  * 2026-11-15 (Hallenton Ausgang-Zustände, H4-3): hall_speaker_unassign von Hand ergänzt (nach dem Muster der erzeugten Einträge) -- bis zum
  * Einspielen von 20261125_001 in der Produktion meldet der Typ-Drift-Check genau diese Zeilen; danach neu erzeugen.
- * 2026-12-27 (Weiterkommen festlegen, hf-pt8f): matches.advance_team_id/advance_shared und set_advancement von Hand ergänzt (nach
- * dem Muster der erzeugten Einträge; p_team_id darf null sein) -- bis zum Einspielen von 20261229_001 in der Produktion
- * meldet der Typ-Drift-Check genau diese Zeilen; danach neu erzeugen.
+ * 2026-12-28 (Weiterkommen festlegen, hf-pt8f): nach dem Einspielen von 20261229_001 aus der Produktion per Supabase-MCP
+ * (generate_typescript_types) erzeugt; set_advancement.p_team_id ist hier string, die Funktion nimmt auch null (Platz geteilt).
  * NICHT MANUELL BEARBEITEN!
  *
  * Regenerieren mit:
@@ -2741,7 +2740,7 @@ export type Database = {
           p_match_id: string
           p_reason: string
           p_shared?: boolean
-          p_team_id: string | null
+          p_team_id: string
         }
         Returns: Json
       }
