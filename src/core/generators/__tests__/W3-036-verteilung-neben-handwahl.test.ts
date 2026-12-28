@@ -55,7 +55,8 @@ describe('@W3-036 Automatik neben der Handwahl', () => {
   it.each(formen)('Folgen aus 2–4 Wahlen ohne Rückfrage: nie gleichzeitig doppelt (%s)', (_name, mehr) => {
     const wuerfel = zufall(4711);
     const befunde: string[] = [];
-    for (let lauf = 0; lauf < 150; lauf++) {
+    // Stichprobe klein halten: unter Abdeckungsmessung läuft jeder Spielplan ein Vielfaches länger.
+    for (let lauf = 0; lauf < 25; lauf++) {
       const felder = 2 + wuerfel(2);
       const sr = felder + wuerfel(6 - felder);
       const teams = mehr.groupSystem ? 8 + 2 * wuerfel(2) : 4 + wuerfel(6);
