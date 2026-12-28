@@ -63,15 +63,26 @@ export function finalsParts(env: ModelEnv): Splittable | undefined {
   const koTotal = koHeight > 0 ? koHeight + printFinals.koGap : 0;
   const headH = printMatchTable.headHeight;
   const upper = (text: string): string => text.toLocaleUpperCase(input.locale);
+  const phasePause = input.schedule.phasePause;
+  // @W4-026: die Pause vor der Finalrunde, nur im ersten Teil, über dem Spaltenkopf
+  const aboveH = phasePause ? printFinals.roundHeight : 0;
 
   const chunk = (from: number, to: number, withKo: boolean): Placeable => ({
-    height: (withKo ? koTotal : 0) + headH + heights.slice(from, to).reduce((sum, h) => sum + h, 0),
+    height: (withKo ? koTotal : 0) + (from === 0 ? aboveH : 0) + headH + heights.slice(from, to).reduce((sum, h) => sum + h, 0),
     build: (top): Block[] => {
       const blocks: Block[] = [];
       let y = top;
       if (withKo && koHeight > 0) {
         blocks.push(koBlock(env, y).block);
         y += koTotal;
+      }
+      const blockTop = y;
+      let pauseAbove: TextRun[] | undefined;
+      if (from === 0 && phasePause) {
+        const line = centeredBaseline(y + aboveH / 2, printMatchTable.headPt);
+        const text = t.restPause(formatTime(phasePause.from), formatTime(phasePause.to));
+        pauseAbove = [run(text, geo.left + geo.contentWidth / 2, line, printMatchTable.headPt, 'normal', 'center')];
+        y += aboveH;
       }
       const head = buildHead(cols, y, labels);
       let cursor = y + headH;
@@ -99,7 +110,7 @@ export function finalsParts(env: ModelEnv): Splittable | undefined {
         if (from + index > 0) { model.rule = { kind: 'round', x1: geo.left, x2: geo.left + geo.contentWidth, y: roundTop + printRule.round / 2 }; }
         return model;
       });
-      const block: FinalsBlock = { kind: 'finals', top: y, height: cursor - y, head, rounds: models };
+      const block: FinalsBlock = { kind: 'finals', top: blockTop, height: cursor - blockTop, head, rounds: models, ...(pauseAbove ? { pauseAbove } : {}) };
       return [...blocks, block];
     },
   });
@@ -109,7 +120,7 @@ export function finalsParts(env: ModelEnv): Splittable | undefined {
     chunks: capacity => {
       const parts: Placeable[] = [];
       let from = 0;
-      let used = koTotal + headH;
+      let used = koTotal + aboveH + headH;
       rounds.forEach((_, i) => {
         if (i > from && used + heights[i] > capacity) {
           parts.push(chunk(from, i, from === 0));

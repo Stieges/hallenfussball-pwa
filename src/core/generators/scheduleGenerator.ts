@@ -37,6 +37,7 @@ import {
   calculateTotalMatchDuration,
 } from './scheduleHelpers'
 import { knockoutRestGaps, type RestPause } from './knockoutRestGaps'
+import { derivePhasePause, phasePauseMs } from './finalsPhasePause'
 
 // ============================================================================
 // MAIN FUNCTION
@@ -231,7 +232,8 @@ export function generateFullSchedule(
       scheduledGroupStage,
       startTime,
       tournament,
-      locale
+      locale,
+      true // @W4-026: nur beim Erzeugen verlängert die Mindestpause die Pause vor der Finalrunde
     )
 
     allMatches = [...scheduledGroupStage, ...scheduledFinals]
@@ -276,6 +278,7 @@ export function generateFullSchedule(
     scheduleNotices,
     roundsPlan,
     restPauses: finalsRestPauses(tournament, allMatches),
+    phasePause: derivePhasePause(tournament, allMatches),
   }
 }
 
@@ -352,6 +355,7 @@ function generateGroupStageMatches(tournament: Tournament, startTime: Date): Ret
     dfbPatternCode: undefined,
     hostTeamIds: effectiveHostTeamIds(tournament.hostTeamIds, tournament.teams), // @W4-027, Reihenfolge = Teamliste
     openingMode: tournament.openingMode,
+    roundCount: effectiveRoundCount(tournament),
   })
   // @TM-152: weitere Runden bei „Jeder gegen jeden“ (Heim/Gast getauscht, Mindestpause über die Rundengrenze)
   const matches = repeatRounds(firstRound.matches, effectiveRoundCount(tournament), {
@@ -403,9 +407,11 @@ function generateFinalMatches(
 
   const slotDuration =
     tournament.groupPhaseGameDuration + (tournament.groupPhaseBreakDuration ?? 0)
-  const breakSlots = tournament.breakBetweenPhases
+  const configuredSlots = tournament.breakBetweenPhases
     ? Math.ceil(tournament.breakBetweenPhases / slotDuration)
     : 1
+  // @W4-026: neu erzeugte Pläne halten die Mindestpause auch in den Zeitfenstern (wirkt beim Import ohne Anstöße)
+  const breakSlots = generated ? Math.max(configuredSlots, tournament.minRestSlots ?? 1) : configuredSlots
 
   const playoffStartSlot = lastGroupSlot + 1 + breakSlots
   const playoffStartTime = new Date(startTime.getTime() + playoffStartSlot * slotDuration * 60000)
@@ -453,7 +459,8 @@ function scheduleFinalMatches(
   scheduledGroupStage: ScheduledMatch[],
   startTime: Date,
   tournament: Tournament,
-  locale: 'de' | 'en'
+  locale: 'de' | 'en',
+  extendForMinRest = false
 ): ScheduledMatch[] {
   if (finalMatches.length === 0) {
     return []
@@ -466,9 +473,9 @@ function scheduleFinalMatches(
   // höchste Nummer der Gruppenphase, nicht die des letzten Listeneintrags (gespeicherte Spiele in beliebiger Reihenfolge)
   const startMatchNumber = Math.max(0, ...scheduledGroupStage.map((m) => m.matchNumber)) + 1
 
-  return scheduleMatches({
+  const scheduleFrom = (kickoff: Date): ScheduledMatch[] => scheduleMatches({
     matches: finalMatches,
-    startTime: finalStartTime,
+    startTime: kickoff,
     numberOfFields: tournament.numberOfFields,
     gameDuration: tournament.finalRoundGameDuration ?? tournament.groupPhaseGameDuration,
     breakDuration: tournament.finalRoundBreakDuration ?? tournament.groupPhaseBreakDuration ?? 0,
@@ -481,6 +488,13 @@ function scheduleFinalMatches(
     groups: tournament.groups,
     keepEmptySlots: true, // @W4-010: leere Zeitfenster der Finalrunde sind die eingeschobene Pause
   })
+
+  const planned = scheduleFrom(finalStartTime)
+  if (!extendForMinRest) {
+    return planned
+  }
+  const pause = phasePauseMs(tournament, scheduledGroupStage, planned)
+  return pause > breakBetweenPhases * 60000 ? scheduleFrom(new Date(groupStageEnd.getTime() + pause)) : planned
 }
 
 // ============================================================================

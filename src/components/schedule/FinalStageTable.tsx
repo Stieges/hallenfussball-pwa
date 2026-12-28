@@ -5,7 +5,8 @@
  */
 import { CSSProperties, Fragment } from 'react';
 import type { RestPause } from '../../core/generators/knockoutRestGaps';
-import { RestPauseTableRow } from './RestPauseRow';
+import { PhasePauseTableRow, RestPauseTableRow } from './RestPauseRow';
+import type { PhasePause } from '../../core/generators/finalsPhasePause';
 import { useTranslation } from 'react-i18next';
 import { cssVars } from '../../design-tokens';
 import type { ScheduledMatch } from '../../core/generators';
@@ -47,11 +48,12 @@ export interface FinalStageTableProps {
   /** Eingeschobene Mindestpausen (@W4-010) */
   restPauses?: readonly RestPause[];
   showRestReason?: boolean;
+  phasePause?: PhasePause;
 }
 
 export const FinalStageTable: React.FC<FinalStageTableProps> = ({
   sortedMatches, sides, statusOf, showReferees, showFields, editingSchedule, editable, canEndRunning, canSwap, pendingChanges,
-  refereeChoiceList, fieldOptions, openMenu, inlineForfeit, onScoreChange, onRefereeChange, onFieldChange, changeAuthorOf, restPauses, showRestReason,
+  refereeChoiceList, fieldOptions, openMenu, inlineForfeit, onScoreChange, onRefereeChange, onFieldChange, changeAuthorOf, restPauses, showRestReason, phasePause,
 }) => {
   const { t } = useTranslation('tournament');
   const tableStyle: CSSProperties = {
@@ -110,6 +112,8 @@ export const FinalStageTable: React.FC<FinalStageTableProps> = ({
         </tr>
       </thead>
       <tbody>
+        <PhasePauseTableRow pause={phasePause} withReason={showRestReason}
+          columns={6 + Number(editingSchedule) + Number(showReferees) + Number(showFields)} />
         {sortedMatches.map((match, index) => {
           const status = statusOf(match);
           const isRunning = status === 'running';

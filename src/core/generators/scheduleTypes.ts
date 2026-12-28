@@ -5,6 +5,7 @@
 import { RefereeConfig, LocationDetails, ContactInfo, Standing, TournamentGroup, TournamentField, RuntimeMatchEvent } from '../../types/tournament'
 import type { MatchSlot, SlotSource } from '../models/schemas/MatchSlotSchema'
 import type { RestPause } from './knockoutRestGaps'
+import type { PhasePause } from './finalsPhasePause'
 
 // ============================================================================
 // SCHEDULED MATCH
@@ -163,6 +164,9 @@ export interface GeneratedSchedule {
 
   /** Eingeschobene Mindestpausen der Finalrunde (@W4-010), aus dem Plan abgeleitet, nicht gespeichert */
   restPauses?: RestPause[]
+
+  /** Pause zwischen Gruppenphase und Finalrunde (@W4-026), aus dem Plan abgeleitet, nicht gespeichert */
+  phasePause?: PhasePause
 
   /** Meldungen des Generators zur Gruppenphase (@W4-039); leer, wenn es nichts zu melden gibt. */
   scheduleNotices: ScheduleNotice[]

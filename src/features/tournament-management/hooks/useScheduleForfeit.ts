@@ -227,13 +227,17 @@ export function useScheduleForfeit({ tournament, showWarning, showSuccess }: Use
       if ((await ask({ kind: 'revoke', matchNumber: entry.meta.number })) !== 'yes') {
         return false;
       }
-      await ready.commands.reopen(entry.matchId, entry.ctx, ready.actor);
+      const eventId = await ready.commands.reopen(entry.matchId, entry.ctx, ready.actor);
+      // @TM-238: ohne Konto besetzt und leert das Gerät die Folgespiele; im Konto allein der Server (@TM-166)
+      if (eventId && context?.accountId === 'guest') {
+        trackAck(eventId, entry);
+      }
       return true;
     } catch (error) {
       showWarning(rejectionText(error));
       return false;
     }
-  }, [prepare, ask, showWarning, t, rejectionText]);
+  }, [prepare, ask, showWarning, t, rejectionText, context, trackAck]);
 
   return { allowed: actor === 'leitung', markForfeit, revokeForfeit, prompt, answerPrompt };
 }

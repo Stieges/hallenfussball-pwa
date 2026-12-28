@@ -122,6 +122,9 @@ export const GameTimeConfig: React.FC<GameTimeConfigProps> = ({
           mode="stepper"
         />
       </div>
+      <p data-testid="phase-break-hint" style={{ fontSize: cssVars.fontSizes.xs, color: cssVars.colors.textSecondary, marginTop: cssVars.spacing.sm, lineHeight: '1.4' }}>
+        {t('gameTimeConfig.phaseBreakHint')}
+      </p>
       <p style={{ fontSize: cssVars.fontSizes.xs, color: cssVars.colors.textSecondary, marginTop: '8px', lineHeight: '1.4' }}>
         {t('gameTimeConfig.finalsHint')}
       </p>

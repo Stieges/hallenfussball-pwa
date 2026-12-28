@@ -3,8 +3,7 @@
  * zeigen die Pause als eigene Zeile“, hier der Spielplan der Verwaltung (Record `2026-09-27_wizard-zeitrahmen-fairness`).
  * Aus dem Gherkin abgeleitet. Die Zeit-Rechnung (5 Minuten, 0 Minuten) steht in `pauseVorFinalrunde.w4026.test.ts`.
  *
- * Heute zeigt der Spielplan keine Zeile für die Pause (Befund C-PHASENPAUSE-OHNE-ZEILE; das PDF ist über
- * C-PDF-INHALT „Pausen und Termine“ erfasst und in diesem Bündel nicht geprüft).
+ * Die Zeile des PDF prüft `schedulePdf.mindestpause.w4010.test.ts`.
  */
 import { describe, it, expect, vi } from 'vitest';
 import { render } from '@testing-library/react';
@@ -77,7 +76,7 @@ describe('Hilfsprüfung der Pausenzeile', () => {
 });
 
 describe('Spielplan zeigt die Pause vor der Finalrunde als eigene Zeile', () => {
-  it.fails('@W4-026 C-PHASENPAUSE-OHNE-ZEILE bei 5 Minuten Pause steht nach dem letzten Gruppenspiel und vor dem ersten Finalspiel eine eigene Zeile „Pause“', () => {
+  it('@W4-026 bei 5 Minuten Pause steht nach dem letzten Gruppenspiel und vor dem ersten Finalspiel eine eigene Zeile „Pause“', () => {
     const { container, groupIds } = renderPlan(5);
     expect(hasPauseRowBetween(container, groupIds)).toBe(true);
   });

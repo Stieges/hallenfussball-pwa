@@ -5,7 +5,8 @@
 import type { Match, Tournament } from '../../types/tournament';
 import type { MatchUpdate } from '../models/types';
 import { resolveBracketAfterPlayoffMatch } from '../generators';
-import { slotSource } from '../models/matchSlot';
+import { isAutoResolvedSlot, pendingSlot, resolveSlot, slotSource, slotTeamId } from '../models/matchSlot';
+import { getMatchWinner } from '../../utils/calculations';
 import { isTournamentClosed } from './lifecycle';
 
 /**
@@ -59,6 +60,54 @@ export function applySlotUpdates(tournament: Tournament, updates: readonly Match
       return { ...match, slotA: update.slotA ?? match.slotA, slotB: update.slotB ?? match.slotB };
     }),
   };
+}
+
+/**
+ * Betrieb ohne Konto (@TM-238, @TM-070): Folgeseiten nach einem geänderten Ergebnis von `matchIds`. Eine automatisch aus
+ * diesem Spiel besetzte Seite eines noch nicht begonnenen Folgespiels (@TM-159) wird ohne Ergebnis wieder offen, bei
+ * anderem Sieger neu besetzt; danach füllt die Auflösung die offenen Seiten. Von Hand besetzte Seiten bleiben. Im Konto
+ * macht das allein der Server (@TM-166).
+ */
+export function followUpUpdatesWithoutServer(tournament: Tournament, matchIds: readonly string[]): MatchUpdate[] {
+  if (isTournamentClosed(tournament)) {
+    return [];
+  }
+  const changed = new Set(matchIds.map((id) => id.toLowerCase()));
+  const results = new Map(tournament.matches
+    .filter((match) => changed.has(match.id.toLowerCase()))
+    .map((match) => [match.id.toLowerCase(), match.matchStatus === 'finished' ? getMatchWinner(match) : null]));
+  const reset = (slot: Match['slotA']): Match['slotA'] | undefined => {
+    const source = isAutoResolvedSlot(slot) ? slotSource(slot) : undefined;
+    if (source?.kind !== 'matchResult') {
+      return undefined;
+    }
+    const result = results.get(source.matchId.toLowerCase());
+    if (result === undefined) {
+      return undefined; // Herkunft aus einem anderen Spiel
+    }
+    if (result === null) {
+      return pendingSlot(source);
+    }
+    const teamId = source.role === 'winner' ? result.winner : result.loser;
+    return teamId === slotTeamId(slot) ? undefined : resolveSlot(source, teamId);
+  };
+  const own: MatchUpdate[] = tournament.matches
+    .filter((match) => match.isFinal && notStarted(match))
+    .flatMap((match) => {
+      const slotA = reset(match.slotA);
+      const slotB = reset(match.slotB);
+      return slotA || slotB ? [{ id: match.id, ...(slotA && { slotA }), ...(slotB && { slotB }) }] : [];
+    });
+  const filled = slotUpdatesAfterResult(applySlotUpdates(tournament, own));
+  // je Spiel UND Seite zusammenführen: eine Liste darf die Seite der anderen nicht verdrängen (@TM-155: nur Geändertes)
+  const merged = new Map<string, MatchUpdate>();
+  [...own, ...filled].forEach((update) => merged.set(update.id, { ...merged.get(update.id), ...update }));
+  return [...merged.values()];
+}
+
+/** Noch nicht angepfiffen (auch nicht gewertet oder abgesetzt). */
+function notStarted(match: Match): boolean {
+  return !match.matchStatus || match.matchStatus === 'scheduled' || match.matchStatus === 'waiting';
 }
 
 /** Ist das Spiel Vorgänger mindestens einer Finalrunden-Seite? Sonst gibt es nach seinem Ergebnis nichts nachzusehen. */
