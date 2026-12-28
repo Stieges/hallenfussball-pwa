@@ -10,10 +10,10 @@ import {
   type SetAdvancementRequest, type SetAdvancementResult,
 } from '../models/advancement';
 import { isDoubleForfeit } from '../models/forfeit';
-import { matchSideTeamId, slotTeamId } from '../models/matchSlot';
+import { matchSideTeamId } from '../models/matchSlot';
 import { applyEngineOverlay, withAdvancement, type EngineOverlayFields } from '../match/client/applyEngineOverlay';
-import { applySlotUpdates, followUpUpdatesWithoutServer, isNotStarted } from '../services/koSlotUpdates';
-import { followUpSides } from '../services/openAdvancements';
+import { applySlotUpdates, followUpUpdatesWithoutServer } from '../services/koSlotUpdates';
+import { blockingFollowUp } from '../services/openAdvancements';
 import { isTournamentClosed } from '../services/lifecycle';
 import type { LocalChange } from './localGroupCompletion';
 
@@ -32,15 +32,6 @@ function shownOf(tournament: Tournament, localState: ReadonlyMap<string, EngineO
     return fields === undefined ? [] : [[match.id, withAdvancement(fields, match, true)] as const];
   }));
   return applyEngineOverlay(tournament, overlays);
-}
-
-/** Ein begonnenes Folgespiel, dessen Seite aus diesem Spiel mit der neuen Wahl ein anderes Team bekäme (@TM-079, @TM-159). */
-function blockingFollowUp(tournament: Tournament, match: Match, teamId: string): string | undefined {
-  const other = matchSideTeamId(match, 'A') === teamId ? matchSideTeamId(match, 'B') : matchSideTeamId(match, 'A');
-  return followUpSides(tournament.matches, match.id)
-    .filter(({ match: follow, slot, role }) => !isNotStarted(follow) && slotTeamId(slot) !== (role === 'winner' ? teamId : other))
-    .map(({ match: follow }) => follow.id)
-    .sort()[0];
 }
 
 export function applySetAdvancement(tournament: Tournament, request: SetAdvancementRequest): Change {
@@ -85,7 +76,7 @@ export function applySetAdvancement(tournament: Tournament, request: SetAdvancem
     });
   }
   const shown = shownOf(tournament, localState);
-  const blocking = choice.teamId === undefined ? undefined : blockingFollowUp(shown, match, choice.teamId);
+  const blocking = choice.teamId === undefined ? undefined : blockingFollowUp(shown.matches, match, choice.teamId);
   if (blocking !== undefined) {
     return rejected('FOLLOW_UP_STARTED', { matchId: blocking });
   }

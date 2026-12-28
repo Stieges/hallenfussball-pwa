@@ -30,7 +30,8 @@ export interface AdvancementDialogProps {
   onClose: () => void;
 }
 
-const STARTED_KEYS: Readonly<Record<string, string>> = { final: 'startedFinal', thirdPlace: 'startedThirdPlace' };
+/** Endung der Texte je Folgespiel (`startedFinal`, `blockedThirdPlace` …). */
+const FOLLOW_UP_SUFFIX: Readonly<Record<string, string>> = { final: 'Final', thirdPlace: 'ThirdPlace' };
 
 export function AdvancementDialog({ tournament, matchId, reload, onClose }: AdvancementDialogProps) {
   const t = useLooseT();
@@ -40,6 +41,7 @@ export function AdvancementDialog({ tournament, matchId, reload, onClose }: Adva
   const flow = useAdvancement({
     tournament, matchId, reload, onClose,
     onSaved: () => { toast?.showSuccess(t('tournament:advancement.saved')); },
+    onRefused: (kind) => { toast?.showWarning(t(`tournament:advancement.msg.${kind}`)); },
   });
   const { game, message } = flow;
 
@@ -77,15 +79,15 @@ export function AdvancementDialog({ tournament, matchId, reload, onClose }: Adva
           ? t('tournament:advancement.msg.decidedShared')
           : t('tournament:advancement.msg.decidedTeam', { team: name(m.choice.teamId) });
       case 'followUpStarted':
-        return startedText(m.id);
+        return followUpText('blocked', m.id);
       default:
         return t(`tournament:advancement.msg.${m.kind}`);
     }
   };
-  function startedText(id: string | undefined): string {
+  function followUpText(kind: 'started' | 'blocked', id: string | undefined): string {
     const follow = tournament.matches.find((match) => match.id === id);
-    const key = STARTED_KEYS[follow?.finalType ?? ''] ?? 'startedOther';
-    return t(`tournament:advancement.msg.${key}`, { match: follow ? advancementMatchName(follow, t) : '' });
+    const suffix = FOLLOW_UP_SUFFIX[follow?.finalType ?? ''] ?? 'Other';
+    return t(`tournament:advancement.msg.${kind}${suffix}`, { match: follow ? advancementMatchName(follow, t) : '' });
   }
 
   return (
@@ -116,7 +118,7 @@ export function AdvancementDialog({ tournament, matchId, reload, onClose }: Adva
       )}
     >
       <div style={styles.body} data-testid="advancement-dialog">
-        {message !== undefined && (
+        {message !== undefined && !(message.kind === 'followUpStarted' && flow.readOnly) && (
           <InlineNotice tone="warn" data-testid="advancement-message">
             <span>{messageText(message)}</span>
             {message.kind === 'teamRemoved' && (
@@ -126,9 +128,9 @@ export function AdvancementDialog({ tournament, matchId, reload, onClose }: Adva
             )}
           </InlineNotice>
         )}
-        {flow.readOnly && message?.kind !== 'followUpStarted' && (
+        {flow.readOnly && (
           <InlineNotice tone="info" icon={<Icons.Lock size={iconSizeValues.sm} />} data-testid="advancement-locked">
-            <span>{startedText(flow.startedId)}</span>
+            <span>{followUpText('started', flow.startedId)}</span>
           </InlineNotice>
         )}
         {flow.offline && !readOnly && (
@@ -144,10 +146,13 @@ export function AdvancementDialog({ tournament, matchId, reload, onClose }: Adva
             </p>
             <div style={styles.column} role="group" aria-labelledby="advancement-question">
               {choices.map((option) => {
-                const active = chosen(option.choice);
-                return (
+                const blockedBy = 'teamId' in option.choice ? game.blocked[option.choice.teamId] : undefined;
+                const active = blockedBy === undefined && chosen(option.choice);
+                const reasonId = `advancement-blocked-${option.id}`;
+                const button = (
                   <Button
                     key={option.id} variant="secondary" size="lg" fullWidth aria-pressed={active}
+                    disabled={blockedBy !== undefined} aria-describedby={blockedBy === undefined ? undefined : reasonId}
                     onClick={() => { flow.setSelection(option.choice); }}
                     icon={active ? <Icons.Check size={iconSizeValues.sm} /> : undefined}
                     style={active ? styles.choiceActive : styles.choice}
@@ -155,6 +160,12 @@ export function AdvancementDialog({ tournament, matchId, reload, onClose }: Adva
                   >
                     <span style={styles.choiceLabel}>{option.team ? <TeamName name={option.label} /> : option.label}</span>
                   </Button>
+                );
+                return blockedBy === undefined ? button : (
+                  <div key={option.id} style={styles.column}>
+                    {button}
+                    <span id={reasonId} style={styles.hint}>{followUpText('blocked', blockedBy)}</span>
+                  </div>
                 );
               })}
             </div>

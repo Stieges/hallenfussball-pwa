@@ -220,6 +220,28 @@ test.describe('Weiterkommen festlegen ohne Konto (@TM-062, @TM-231)', () => {
     await bild(page, testInfo.outputDir, 'dialog-gesperrt-390');
   });
 
+  test('@TM-234 Spiel um Platz 3 läuft schon mit FC Nord: nur DJK Berg wählbar, mit Grund', async ({ page, seedIndexedDB }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const lage = turnier() as { matches: Record<string, unknown>[] };
+    lage.matches = lage.matches.map((m) => (m.id !== PLATZ3 ? m : {
+      ...m, slotA: { kind: 'team', teamId: NORD, resolvedFrom: { kind: 'matchResult', matchId: HF1, role: 'loser' } }, matchStatus: 'running', status: 'RUNNING',
+    }));
+    await seedIndexedDB({ tournaments: [lage] });
+    await page.goto(`/#/tournament/${ID}/schedule`);
+    await wertungOeffnen(page, HF1);
+    await page.getByTestId('forfeit-choice-both').click();
+    await page.getByTestId('forfeit-confirm').click();
+
+    await expect(page.getByTestId('advancement-choice-A')).toBeDisabled();
+    await expect(page.getByTestId('advancement-dialog')).toContainText('Nicht möglich: Das Spiel um Platz 3 läuft schon oder ist gespielt.');
+    await page.getByTestId('advancement-choice-B').click();
+    await page.getByTestId('advancement-reason').fill('Los');
+    await ohneHartBefund(page, GERAETE[0], 'Wahl blockiert');
+    await bild(page, testInfo.outputDir, 'dialog-wahl-blockiert-390');
+    await page.getByTestId('advancement-confirm').click();
+    await expect(page.getByTestId('advancement-dialog')).toHaveCount(0);
+  });
+
   test('@ET-006 „teilen“ nur beim Platzierungsspiel: Spiel um Platz 3 ja, Halbfinale nein', async ({ page, seedIndexedDB }, testInfo) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await seedIndexedDB({ tournaments: [turnier()] });

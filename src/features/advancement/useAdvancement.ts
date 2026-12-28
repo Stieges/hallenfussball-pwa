@@ -23,12 +23,12 @@ const ANSWER_LIMIT_MS = 15_000;
 type Rejection = Extract<SetAdvancementResult, { status: 'rejected' }>;
 
 export type AdvancementMessage =
-  | { kind: 'changed' | 'reasonRequired' | 'shareNotAllowed' | 'finished' | 'forbidden' | 'offline' | 'failed' }
+  | { kind: 'changed' | 'reasonRequired' | 'shareNotAllowed' | 'forbidden' | 'offline' | 'failed' }
   | { kind: 'teamRemoved' | 'followUpStarted'; id?: string }
   | { kind: 'decided'; choice: AdvancementChoice | undefined };
 
 /** Nach diesen Meldungen lässt sich im Dialog nichts mehr tun. */
-const CLOSING: ReadonlySet<AdvancementMessage['kind']> = new Set(['changed', 'finished', 'forbidden']);
+const CLOSING: ReadonlySet<AdvancementMessage['kind']> = new Set(['changed', 'forbidden']);
 
 const choiceOf = (match: Match): AdvancementChoice | undefined => {
   if (match.advanceShared === true) {
@@ -43,9 +43,11 @@ export interface UseAdvancementArgs {
   reload: () => Promise<void>;
   onClose: () => void;
   onSaved: () => void;
+  /** Nicht gespeichert, und im Dialog steht der Grund nicht mehr: anderswo anzeigen. */
+  onRefused: (kind: 'changed' | 'finished') => void;
 }
 
-export function useAdvancement({ tournament, matchId, reload, onClose, onSaved }: UseAdvancementArgs) {
+export function useAdvancement({ tournament, matchId, reload, onClose, onSaved, onRefused }: UseAdvancementArgs) {
   const context = useMatchEngineContextOptional();
   const { tournamentRepository } = useRepositories();
   const online = useIsOnline();
@@ -69,12 +71,19 @@ export function useAdvancement({ tournament, matchId, reload, onClose, onSaved }
     expected.current = { choice: choiceOf(game.match) };
   }
 
-  const gone = loaded && game === undefined && message === undefined && !sending;
+  // gibt es nichts mehr festzulegen, schließt der Dialog; eine Meldung darin ginge sonst mit ihm unter
+  const gone = loaded && game === undefined && !sending;
+  const unread = message !== undefined;
+  const refused = useRef(onRefused);
+  refused.current = onRefused;
   useEffect(() => {
     if (gone) {
+      if (unread) {
+        refused.current('changed');
+      }
       onClose();
     }
-  }, [gone, onClose]);
+  }, [gone, unread, onClose]);
 
   const reject = async (answer: Rejection): Promise<void> => {
     switch (answer.code) {
@@ -90,12 +99,14 @@ export function useAdvancement({ tournament, matchId, reload, onClose, onSaved }
       }
       case 'INVALID_INPUT':
       case 'TEAM_NOT_IN_MATCH':
-      case 'NOT_APPLICABLE':
         setMessage({ kind: 'changed' });
         await reload();
         break;
+      case 'NOT_APPLICABLE':
       case 'TOURNAMENT_FINISHED':
-        setMessage({ kind: 'finished' });
+        // erst sagen und schließen: das Nachladen nimmt dem Dialog das Spiel bzw. das Recht
+        onRefused(answer.code === 'NOT_APPLICABLE' ? 'changed' : 'finished');
+        onClose();
         await reload();
         break;
       case 'REASON_REQUIRED':
@@ -109,6 +120,7 @@ export function useAdvancement({ tournament, matchId, reload, onClose, onSaved }
         setMessage({ kind: 'teamRemoved', ...(answer.teamId === undefined ? {} : { id: answer.teamId }) });
         break;
       case 'FOLLOW_UP_STARTED':
+        setSelection(undefined);
         setMessage({ kind: 'followUpStarted', ...(answer.matchId === undefined ? {} : { id: answer.matchId }) });
         await reload();
         break;
@@ -117,11 +129,12 @@ export function useAdvancement({ tournament, matchId, reload, onClose, onSaved }
 
   const trimmed = advancementReason(reason);
   const closing = message !== undefined && CLOSING.has(message.kind);
-  const startedId = message?.kind === 'followUpStarted' ? message.id : game?.startedFollowUpId;
-  const readOnly = startedId !== undefined || message?.kind === 'followUpStarted';
+  const startedId = game?.startedFollowUpId;
+  const readOnly = startedId !== undefined;
+  const selectionBlocked = selection?.teamId !== undefined && game?.blocked[selection.teamId] !== undefined;
   const offline = !guest && !online;
   const canConfirm = !sending && !waiting && !offline && !closing && !readOnly && game !== undefined
-    && selection !== undefined && trimmed !== undefined;
+    && selection !== undefined && !selectionBlocked && trimmed !== undefined;
 
   const confirm = async (): Promise<void> => {
     if (sendingRef.current || !canConfirm || selection === undefined || trimmed === undefined) {

@@ -9,7 +9,7 @@ import { isFinalMatchDecided } from '../../utils/calculations';
 import { FINAL_TYPE_RANKS } from '../../utils/openPlacements';
 import { isPlacementGame, type AdvancementChoice } from '../models/advancement';
 import { isDoubleForfeit } from '../models/forfeit';
-import { matchSideTeamId, slotSource } from '../models/matchSlot';
+import { matchSideTeamId, slotSource, slotTeamId } from '../models/matchSlot';
 import type { TeamId } from '../models/schemas/MatchSlotSchema';
 import { isNotStarted } from './koSlotUpdates';
 
@@ -28,7 +28,9 @@ export interface AdvancementGame {
   /** „Platz teilen“ anbieten (@ET-006: nie im Finale). */
   canShare: boolean;
   decided: boolean;
-  /** Ein schon begonnenes Spiel, das eine Seite aus diesem Spiel bezieht: dann ist nichts mehr zu ändern (@TM-233). */
+  /** Teams, die sich nicht wählen lassen, je mit dem begonnenen Folgespiel, das sonst ein anderes Team bekäme (@TM-079). */
+  blocked: Partial<Record<TeamId, string>>;
+  /** Gesetzt, wenn keine Wahl mehr etwas ändern darf: dann ist der Dialog nur zum Lesen (@TM-233). */
   startedFollowUpId?: string;
   /** Ein entferntes Team steht im Spiel: jede Wahl würde abgelehnt, deshalb wird nichts angeboten (@ET-075). */
   removedTeamId?: TeamId;
@@ -54,6 +56,18 @@ export function followUpSides(matches: readonly Match[], matchId: string): Follo
   })));
 }
 
+/**
+ * Ein begonnenes Folgespiel, dessen Seite aus diesem Spiel mit `teamId` ein anderes Team bekäme (@TM-079, @TM-159).
+ * Dieselbe Regel wie in `set_advancement`; „Platz teilen“ hat keine Folgespiele.
+ */
+export function blockingFollowUp(matches: readonly Match[], match: Match, teamId: string): string | undefined {
+  const other = matchSideTeamId(match, 'A') === teamId ? matchSideTeamId(match, 'B') : matchSideTeamId(match, 'A');
+  return followUpSides(matches, match.id)
+    .filter(({ match: follow, slot, role }) => !isNotStarted(follow) && slotTeamId(slot) !== (role === 'winner' ? teamId : other))
+    .map(({ match: follow }) => follow.id)
+    .sort()[0];
+}
+
 /** Die Festlegung zu einem Spiel – auch eine schon getroffene (zum Ändern). `undefined` = nichts festzulegen. */
 export function advancementGame(tournament: AdvancementSource, matchId: string): AdvancementGame | undefined {
   const match = tournament.matches.find((candidate) => candidate.id === matchId);
@@ -66,10 +80,17 @@ export function advancementGame(tournament: AdvancementSource, matchId: string):
     return undefined;
   }
   const place = match.finalType === undefined ? undefined : FINAL_TYPE_RANKS[match.finalType]?.[0];
-  const startedFollowUpId = followUpSides(tournament.matches, match.id)
-    .filter((side) => !isNotStarted(side.match))
-    .map((side) => side.match.id)
-    .sort()[0];
+  const blocked: Partial<Record<TeamId, string>> = {};
+  for (const teamId of [home, away]) {
+    const blocking = blockingFollowUp(tournament.matches, match, teamId);
+    if (blocking !== undefined) {
+      blocked[teamId] = blocking;
+    }
+  }
+  // Eine Wahl zählt, wenn sie erlaubt ist und etwas ändert.
+  const changeable = (isPlacementGame(match) && match.advanceShared !== true)
+    || [home, away].some((teamId) => blocked[teamId] === undefined && teamId !== match.advanceTeamId);
+  const startedFollowUpId = changeable ? undefined : Object.values(blocked).sort()[0];
   const removedTeamId = [home, away].find((id) => tournament.teams.some((team) => team.id === id && team.isRemoved === true));
   return {
     match,
@@ -79,6 +100,7 @@ export function advancementGame(tournament: AdvancementSource, matchId: string):
     ...(place === undefined ? {} : { place }),
     canShare: isPlacementGame(match),
     decided: isFinalMatchDecided(match),
+    blocked,
     ...(startedFollowUpId === undefined ? {} : { startedFollowUpId }),
   };
 }

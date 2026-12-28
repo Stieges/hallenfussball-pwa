@@ -2369,6 +2369,9 @@
       "startedFinal": "The final is running or has been played. This can no longer be changed.",
       "startedThirdPlace": "The third-place match is running or has been played. This can no longer be changed.",
       "startedOther": "{{match}} is running or has been played. This can no longer be changed.",
+      "blockedFinal": "Not possible: the final is running or already played.",
+      "blockedThirdPlace": "Not possible: the third-place match is running or already played.",
+      "blockedOther": "Not possible: {{match}} is running or already played.",
       "forbidden": "Only the tournament management may do this.",
       "offline": "You need a connection for this.",
       "failed": "That did not work. Please try again."

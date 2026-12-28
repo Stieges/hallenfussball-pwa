@@ -12,6 +12,11 @@ const env = vi.hoisted(() => ({
   setAdvancement: vi.fn(),
   rights: new Set<string>(['manageLifecycle', 'leadMatches']),
   online: true,
+  toast: { showSuccess: vi.fn(), showWarning: vi.fn() },
+}));
+vi.mock('../../../components/ui/Toast', async (original) => ({
+  ...(await original<Record<string, unknown>>()),
+  useOptionalToast: () => env.toast,
 }));
 vi.mock('../../../core/contexts/RepositoryContext', () => ({
   useRepositories: () => ({ tournamentRepository: { setAdvancement: env.setAdvancement } }),
@@ -23,9 +28,10 @@ vi.mock('../../auth/hooks/useCan', () => ({
 vi.mock('../../../hooks/useOnlineStatus', () => ({ useIsOnline: () => env.online }));
 
 import { initRealDeI18n } from '../../../test/realDeI18n';
+import { resolveSlot } from '../../../core/models/matchSlot';
 import { RetryLaterError } from '../../../core/errors';
 import type { Tournament } from '../../../types/tournament';
-import { ADV } from '../../../test/advancementKit';
+import { ADV, resultOfHf1 } from '../../../test/advancementKit';
 import { bothAbsentAt, bothAbsentTournament, patchMatch } from '../../../test/advancementUiKit';
 import { AdvancementProvider } from '../AdvancementProvider';
 
@@ -34,6 +40,8 @@ beforeEach(() => {
   env.setAdvancement.mockReset().mockResolvedValue({ status: 'ok', alreadyApplied: false });
   env.rights = new Set(['manageLifecycle', 'leadMatches']);
   env.online = true;
+  env.toast.showSuccess.mockReset();
+  env.toast.showWarning.mockReset();
 });
 
 function Address() {
@@ -135,6 +143,42 @@ describe('@TM-233 Ändern', () => {
   });
 });
 
+describe('@TM-234 Wertung zurück und erneut „beide“, ein Folgespiel läuft schon', () => {
+  // die frühere Festlegung ist verfallen: kein Team festgelegt, das laufende Spiel behält sein Team
+  const imPlatz3 = () => patchMatch(bothAbsentTournament(), ADV.platz3, { slotA: resolveSlot(resultOfHf1('loser'), ADV.nord), matchStatus: 'running' });
+  const imFinale = (teamId: typeof ADV.berg) => patchMatch(bothAbsentTournament(), ADV.finale, { slotA: resolveSlot(resultOfHf1('winner'), teamId), matchStatus: 'running' });
+  const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name });
+
+  it('Spiel um Platz 3 läuft mit FC Nord: DJK Berg wählbar, FC Nord nicht und mit Grund; festlegen geht', async () => {
+    mount(imPlatz3());
+    expect(screen.queryByTestId('advancement-locked')).toBeNull();
+    expect(button('FC Nord').disabled).toBe(true);
+    const grund = screen.getByText('Nicht möglich: Das Spiel um Platz 3 läuft schon oder ist gespielt.');
+    expect(button('FC Nord').getAttribute('aria-describedby')).toBe(grund.id);
+    pick('DJK Berg');
+    type('Los');
+    await send();
+    expect(env.setAdvancement).toHaveBeenCalledExactlyOnceWith('T-adv', { matchId: ADV.hf1, choice: { teamId: ADV.berg }, reason: 'Los' });
+  });
+
+  it('umgekehrt: Finale läuft mit DJK Berg: nur DJK Berg', () => {
+    mount(imFinale(ADV.berg));
+    expect(button('FC Nord').disabled).toBe(true);
+    expect(button('DJK Berg').disabled).toBe(false);
+    expect(screen.getByText('Nicht möglich: Das Finale läuft schon oder ist gespielt.')).toBeTruthy();
+  });
+
+  it('die Wahl wird blockiert, während der Dialog offen ist → nicht mehr absendbar', async () => {
+    const view = mount();
+    pick('FC Nord');
+    type('Los');
+    view.update(imPlatz3());
+    expect(confirm().disabled).toBe(true);
+    await send();
+    expect(env.setAdvancement).not.toHaveBeenCalled();
+  });
+});
+
 describe('@TM-236 zwei Personen legen gleichzeitig fest', () => {
   it('der inzwischen nachgeladene Stand ersetzt die erwartete Wahl nicht still', async () => {
     const view = mount();
@@ -192,21 +236,50 @@ describe('Ablehnungen und Fehler', () => {
     expect(screen.getByTestId('advancement-teams').getAttribute('href')).toBe('/tournament/T-adv/teams');
   });
 
-  it('Folgespiel inzwischen begonnen → nur noch lesen', async () => {
-    await reject({ status: 'rejected', code: 'FOLLOW_UP_STARTED', matchId: ADV.finale });
-    expect(screen.getByTestId('advancement-message').textContent).toContain('Das Finale läuft schon');
-    expect(screen.queryByTestId('advancement-confirm')).toBeNull();
+  const finaleMitBerg = () => patchMatch(bothAbsentTournament(), ADV.finale, { slotA: resolveSlot(resultOfHf1('winner'), ADV.berg), matchStatus: 'running' });
+
+  it('Folgespiel inzwischen begonnen → Meldung mit dem Grund; nach dem Nachladen geht nur noch die passende Wahl', async () => {
+    env.setAdvancement.mockResolvedValueOnce({ status: 'rejected', code: 'FOLLOW_UP_STARTED', matchId: ADV.finale });
+    let neu: () => void = () => undefined;
+    const view = mount(bothAbsentTournament(), ADV.hf1, async () => { neu(); });
+    neu = () => { view.update(finaleMitBerg()); };
+    pick('FC Nord');
+    type('Los');
+    await send();
+    expect(screen.getByTestId('advancement-message').textContent).toContain('Nicht möglich: Das Finale läuft schon oder ist gespielt.');
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'FC Nord' }).disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'DJK Berg' }).disabled).toBe(false);
+    expect(confirm().disabled).toBe(true);
   });
 
   it.each([
-    [{ status: 'forbidden' }, 'Das darf nur die Turnierleitung.'],
-    [{ status: 'rejected', code: 'NOT_APPLICABLE' }, 'Das Spiel hat sich geändert. Bitte prüfe es im Spielplan.'],
-    [{ status: 'rejected', code: 'TOURNAMENT_FINISHED' }, 'Das Turnier ist abgeschlossen.'],
-  ])('%o → Meldung, nur noch „Schließen“', async (result, text) => {
-    await reject(result);
-    expect(screen.getByTestId('advancement-message').textContent).toBe(text);
-    expect(screen.queryByTestId('advancement-confirm')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Schließen' })).toBeTruthy();
+    ['NOT_APPLICABLE', 'Das Spiel hat sich geändert. Bitte prüfe es im Spielplan.'],
+    ['TOURNAMENT_FINISHED', 'Das Turnier ist abgeschlossen.'],
+  ])('%s → die Leitung liest, warum nicht gespeichert wurde; Dialog zu, Adresse bereinigt, auch wenn es nichts mehr festzulegen gibt', async (code, text) => {
+    env.setAdvancement.mockResolvedValueOnce({ status: 'rejected', code });
+    let neu: () => void = () => undefined;
+    const view = mount(bothAbsentTournament(), ADV.hf1, async () => { neu(); });
+    // das zweite Gerät hat die Wertung zurückgenommen: nach dem Nachladen kennt der Dialog das Spiel nicht mehr
+    neu = () => { view.update(bothAbsentTournament({ matchStatus: 'scheduled', forfeitAbsent: undefined, decidedBy: undefined })); };
+    pick('DJK Berg');
+    type('Los');
+    await send();
+    expect(env.toast.showWarning).toHaveBeenCalledExactlyOnceWith(text);
+    expect(screen.queryByTestId('advancement-dialog')).toBeNull();
+    expect(screen.getByTestId('address').textContent).toBe('');
+    expect(env.toast.showSuccess).not.toHaveBeenCalled();
+  });
+
+  it('dasselbe bei „Spiel hat sich geändert“, wenn das Spiel danach verschwindet', async () => {
+    env.setAdvancement.mockResolvedValueOnce({ status: 'rejected', code: 'TEAM_NOT_IN_MATCH' });
+    let neu: () => void = () => undefined;
+    const view = mount(bothAbsentTournament(), ADV.hf1, async () => { neu(); });
+    neu = () => { view.update(bothAbsentTournament({ matchStatus: 'scheduled', forfeitAbsent: undefined, decidedBy: undefined })); };
+    pick('DJK Berg');
+    type('Los');
+    await send();
+    await waitFor(() => { expect(env.toast.showWarning).toHaveBeenCalledExactlyOnceWith('Das Spiel hat sich geändert. Bitte prüfe es im Spielplan.'); });
+    expect(screen.getByTestId('address').textContent).toBe('');
   });
 
   it('Speichern scheitert → Meldung, Eingaben bleiben, erneuter Versuch möglich', async () => {

@@ -112,6 +112,36 @@ describe('startedFollowUpId: ein begonnenes Folgespiel (@TM-233, @TM-079)', () =
   });
 });
 
+describe('je Wahl: nur was ein begonnenes Folgespiel nicht umbesetzen würde (@TM-079, @TM-159, @TM-234)', () => {
+  const imPlatz3 = (t: Tournament): Tournament =>
+    patch(t, ADV.platz3, { slotA: resolveSlot(resultOfHf1('loser'), ADV.nord), matchStatus: 'running' });
+  const imFinale = (t: Tournament, team: typeof ADV.nord): Tournament =>
+    patch(t, ADV.finale, { slotA: resolveSlot(resultOfHf1('winner'), team), matchStatus: 'running' });
+
+  it('Spiel um Platz 3 läuft mit FC Nord, nichts festgelegt → offen, nur FC Nord geht nicht', () => {
+    const game = advancementGame(imPlatz3(beide(CTX_HF1)), ADV.hf1);
+    expect(game?.startedFollowUpId).toBeUndefined();
+    expect(game?.blocked).toEqual({ [ADV.nord]: ADV.platz3 });
+  });
+
+  it('umgekehrt: Finale läuft mit DJK Berg, Spiel um Platz 3 offen → nur FC Nord geht nicht', () => {
+    const game = advancementGame(imFinale(beide(CTX_HF1), ADV.berg), ADV.hf1);
+    expect(game?.startedFollowUpId).toBeUndefined();
+    expect(game?.blocked).toEqual({ [ADV.nord]: ADV.finale });
+  });
+
+  it('Gegenprobe: erlaubt ist keine Wahl mehr → ganz gesperrt', () => {
+    // FC Nord steht in beiden begonnenen Spielen: weder „Nord weiter“ (Platz 3) noch „Berg weiter“ (Finale) passt
+    const game = advancementGame(imFinale(imPlatz3(beide(CTX_HF1)), ADV.nord), ADV.hf1);
+    expect(game?.startedFollowUpId).toBeDefined();
+    expect(Object.keys(game?.blocked ?? {}).sort()).toEqual([ADV.nord, ADV.berg].sort());
+  });
+
+  it('nichts begonnen → nichts blockiert', () => {
+    expect(advancementGame(beide(CTX_HF1), ADV.hf1)?.blocked).toEqual({});
+  });
+});
+
 describe('advancementOutcome: Folge je Wahl', () => {
   const game = (t: Tournament, id: string) => {
     const found = advancementGame(t, id);
