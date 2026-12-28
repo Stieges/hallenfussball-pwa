@@ -15,7 +15,7 @@ import type { MatchEngineContextValue } from '../features/match-engine/matchEngi
 import { useMatchEngineContextOptional } from '../features/match-engine/useMatchEngineContext';
 import { buildValidMatches } from './engineMatchModel';
 import { readKoQueue, removeFromKoQueue, subscribeKoQueue, type KoAwaitedEntry } from './koResolutionQueue';
-import { applySlotUpdates, withEngineResult } from './koSlotResolution';
+import { applySlotUpdates, slotUpdatesAfterResult, withEngineResult } from './koSlotResolution';
 import { followUpUpdatesWithoutServer, isKoPredecessor } from '../core/services/koSlotUpdates';
 import { slotSource } from '../core/models/matchSlot';
 
@@ -47,8 +47,10 @@ async function entryState(context: MatchEngineContextValue, awaited: KoAwaitedEn
 /**
  * Ohne Konto steht der Anpfiff eines Folgespiels nur in seiner lokalen Kopie; die Überlagerung lädt sie nach dem Neuladen
  * nebenher. Vor dem Leeren deshalb selbst lesen, sonst verlöre ein laufendes Spiel seine Teams (@TM-159).
+ * Nur laden, was noch fehlt: jedes `ensureMatch` meldet sich und stößt den nächsten Lauf an. Ein nicht lesbares Folgespiel
+ * gilt für diesen Lauf als angepfiffen (nie leeren) und wird gemeldet, damit der Eintrag vorgemerkt bleibt.
  */
-async function withLocalFollowUps(context: MatchEngineContextValue, tournament: Tournament, changed: readonly string[]): Promise<Tournament> {
+async function withLocalFollowUps(context: MatchEngineContextValue, tournament: Tournament, changed: readonly string[]): Promise<{ state: Tournament; unreadable: boolean }> {
   const sources = new Set(changed.map((id) => id.toLowerCase()));
   const followUps = new Set(tournament.matches
     .filter((match) => match.isFinal && [match.slotA, match.slotB].some((slot) => {
@@ -56,15 +58,24 @@ async function withLocalFollowUps(context: MatchEngineContextValue, tournament: 
       return source?.kind === 'matchResult' && sources.has(source.matchId.toLowerCase());
     }))
     .map((match) => match.id));
-  let result = tournament;
+  let state = tournament;
+  let unreadable = false;
   for (const entry of buildValidMatches(tournament).filter((candidate) => followUps.has(candidate.externalId))) {
-    await context.engine.ensureMatch(entry.matchId, entry.ctx, tournament.id);
+    if (!context.engine.view(entry.matchId)) {
+      try {
+        await context.engine.ensureMatch(entry.matchId, entry.ctx, tournament.id);
+      } catch {
+        unreadable = true;
+        state = { ...state, matches: state.matches.map((match) => (match.id === entry.externalId ? { ...match, matchStatus: 'running' } : match)) };
+        continue;
+      }
+    }
     const view = context.engine.view(entry.matchId);
     if (view && view.log.length > 0) {
-      result = withEngineResult(result, entry, view);
+      state = withEngineResult(state, entry, view);
     }
   }
-  return result;
+  return { state, unreadable };
 }
 
 export function useKoResolutionAfterAck(
@@ -116,6 +127,9 @@ export function useKoResolutionAfterAck(
     const toVerify = new Set<string>();
     let resolved = current;
     const changed: string[] = [];
+    const changedEvents: string[] = [];
+    // Leeren und Tauschen nur ohne Konto; ein Konto mit lokalem Ersatz-Repository füllt nur offene Seiten (@TM-166)
+    const guest = context.accountId === 'guest';
     for (const awaited of readKoQueue(context.accountId, current.id)) {
       const state = await entryState(context, awaited);
       if (state === 'pending') {
@@ -136,15 +150,23 @@ export function useKoResolutionAfterAck(
         continue;
       }
       done.add(awaited.eventId);
-      if (!fill) {
+      if (!fill && (guest || finished)) {
         resolved = withEngineResult(resolved, entry, view);
         changed.push(entry.externalId);
+        changedEvents.push(awaited.eventId);
       }
     }
-    const updates = changed.length > 0
-      ? followUpUpdatesWithoutServer(await withLocalFollowUps(context, resolved, changed), changed)
-      : [];
-    // erst jetzt austragen: scheitert das Lesen oben, bleibt der Eintrag für den nächsten Lauf vorgemerkt
+    let updates: MatchUpdate[] = [];
+    if (changed.length > 0 && guest) {
+      const followUps = await withLocalFollowUps(context, resolved, changed);
+      updates = followUpUpdatesWithoutServer(followUps.state, changed);
+      // erst nach dem Lesen austragen: war ein Folgespiel nicht lesbar, bleibt der Eintrag für den nächsten Anstoß vorgemerkt
+      if (followUps.unreadable) {
+        changedEvents.forEach((eventId) => done.delete(eventId));
+      }
+    } else if (changed.length > 0) {
+      updates = slotUpdatesAfterResult(resolved);
+    }
     if (done.size > 0) {
       removeFromKoQueue(context.accountId, current.id, done);
     }

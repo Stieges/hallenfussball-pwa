@@ -43,13 +43,13 @@ import { LocalStorageRepository } from '../../core/repositories/LocalStorageRepo
 import { pendingSlot, teamSlot } from '../../core/models/matchSlot';
 import { MatchEngineContext } from '../../features/match-engine/matchEngineContextInstance';
 import { useScheduleForfeit } from '../../features/tournament-management/hooks/useScheduleForfeit';
-import { enqueueKo, subscribeKoQueue } from '../koResolutionQueue';
+import { enqueueKo, readKoQueue, subscribeKoQueue } from '../koResolutionQueue';
 import { useKoResolutionAfterAck } from '../useKoResolutionAfterAck';
 import { applySlotUpdates } from '../koSlotResolution';
 import { useTournamentManager } from '../useTournamentManager';
 import { createMockMatch } from '../../test/factories';
 import { slots, vs } from '../../test/matchSlotFixtures';
-import { FC_NORD, FINALE, GAST, HALBFINALE_1, HF1_ID, SV_SUED, makeScheduleEngine, scheduleTournament, settle, type ScheduleEngine } from '../../test/scheduleEngineHarness';
+import { FC_NORD, FINALE, GAST, HALBFINALE_1, HEIM, HF1_ID, SV_SUED, makeScheduleEngine, scheduleTournament, settle, type ScheduleEngine } from '../../test/scheduleEngineHarness';
 
 // GAST spielt im Szenario „DJK Berg“, SV_SUED steht fest im Finale.
 const BERG = GAST;
@@ -231,6 +231,83 @@ describe('useTournamentManager: Rücknahme einer Wertung ohne Konto (@TM-238)', 
     expect((await repo.get(id))?.matches.find((m) => m.id === FINALE)?.slotA).toMatchObject({ kind: 'team', teamId: FC_NORD });
     await bedienen(screen, 'revoke', 'yes');
     expect((await repo.get(id))?.matches.find((m) => m.id === FINALE)?.slotA).toEqual(pendingSlot(SIEGER));
+  });
+
+  const PLATZ3 = 'platz-3';
+  const VERLIERER = { kind: 'matchResult' as const, matchId: HF1_ID, role: 'loser' as const };
+  const platz3A = () => stored.matches.find((m) => m.id === PLATZ3)?.slotA;
+
+  /** Das Laden EINES Folgespiels scheitert, bis `frei` gesetzt wird; zählt die Versuche. */
+  function ladenScheitert(engine: ScheduleEngine, matchId: string) {
+    const echt = engine.engine.ensureMatch.bind(engine.engine);
+    const zaehler = { versuche: 0, frei: false };
+    vi.spyOn(engine.engine, 'ensureMatch').mockImplementation((...args) => {
+      if (args[0] === matchId && !zaehler.frei) {
+        zaehler.versuche += 1;
+        return Promise.reject(new Error('Speicher voll'));
+      }
+      return echt(...args);
+    });
+    return zaehler;
+  }
+
+  it.each([
+    ['wird geleert', false],
+    ['läuft schon und bleibt besetzt (@TM-159)', true],
+  ])('@TM-238: ein Folgespiel ist dauerhaft nicht lesbar, das Finale %s → begrenzte Zahl von Versuchen', async (_name, laeuft) => {
+    const platz3 = createMockMatch({ id: PLATZ3, matchNumber: 13, group: undefined, phase: 'final', isFinal: true, finalType: 'thirdPlace', ...slots(pendingSlot(VERLIERER), teamSlot(HEIM)), matchStatus: 'scheduled' });
+    stored = { ...stored, matches: [...stored.matches, platz3] };
+    const neu = await ruecknahmeOhneVerarbeitung();
+    if (laeuft) {
+      await neu.engine.ensureMatch(FINALE, CTX_FINALE, id);
+      const commands = new MatchCommands({ engine: neu.engine, store: neu.store, sender: neu.sender, accountId: 'guest' });
+      await commands.start(FINALE, CTX_FINALE, 'leitung', RULES);
+    }
+    const zaehler = ladenScheitert(neu, PLATZ3);
+
+    await mount(neu);
+    await act(async () => { await settle(); });
+
+    expect(zaehler.versuche).toBeGreaterThan(0);
+    expect(zaehler.versuche).toBeLessThanOrEqual(3);
+    expect(storedA()).toMatchObject(laeuft ? { kind: 'team', teamId: FC_NORD } : pendingSlot(SIEGER));
+    expect(platz3A()).toMatchObject({ kind: 'team', teamId: BERG }); // nicht lesbar → nie geleert
+    expect(readKoQueue('guest', id)).toHaveLength(1); // bleibt vorgemerkt
+  });
+
+  it('das Lesen des Folgespiels scheitert eine Weile → der Eintrag bleibt und wird beim nächsten Anstoß verarbeitet', async () => {
+    const neu = await ruecknahmeOhneVerarbeitung();
+    const zaehler = ladenScheitert(neu, FINALE);
+
+    await mount(neu);
+    expect(zaehler.versuche).toBeGreaterThan(0);
+    expect(storedA()).toMatchObject({ kind: 'team', teamId: FC_NORD });
+    expect(readKoQueue('guest', id)).toHaveLength(1);
+
+    zaehler.frei = true;
+    await act(async () => { window.dispatchEvent(new Event('online')); await settle(); });
+    expect(storedA()).toEqual(pendingSlot(SIEGER));
+    expect(readKoQueue('guest', id)).toHaveLength(0);
+  });
+
+  it('Konto mit lokalem Ersatz-Repository: eine zurückgenommene Wertung leert vom Gerät aus nichts (@TM-166)', async () => {
+    h.engine.stop();
+    h = await makeScheduleEngine('olli-ersatz');
+    stored = { ...stored, matches: stored.matches.map((m) => (m.id === FINALE ? { ...m, slotA: { ...teamSlot(FC_NORD, SIEGER) } } : m)) };
+    const ctx = { matchId: HF1_ID, teamAId: FC_NORD, teamBId: BERG };
+    const commands = new MatchCommands({ engine: h.engine, store: h.store, sender: h.sender, accountId: 'olli-ersatz' });
+    await h.engine.ensureMatch(HF1_ID, ctx, id);
+    const eventId = await commands.forfeit(HF1_ID, ctx, 'leitung', 'B', { a: 2, b: 0 });
+    await settle();
+    await commands.reopen(HF1_ID, ctx, 'leitung');
+    await settle();
+    enqueueKo('olli-ersatz', id, { eventId: eventId ?? '', matchId: HF1_ID });
+
+    await mount();
+
+    expect(readKoQueue('olli-ersatz', id)).toHaveLength(0); // verarbeitet, nicht nur liegen geblieben
+    expect(service.updateMatches).not.toHaveBeenCalled();
+    expect(storedA()).toMatchObject({ kind: 'team', teamId: FC_NORD });
   });
 
   it('mit Konto: die Rücknahme schreibt nichts vom Gerät und merkt nichts vor (@TM-166)', async () => {
