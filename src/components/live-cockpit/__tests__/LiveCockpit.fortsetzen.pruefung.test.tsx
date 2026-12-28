@@ -9,7 +9,8 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { initRealDeI18n } from '../../../test/realDeI18n';
 import { looseVs } from '../../../test/matchSlotFixtures';
-import { MatchCommands, matchCopyKey, type BatchResolution } from '../../../core/match/client';
+import { MatchCommands, OutboxSender, matchCopyKey, type BatchResolution } from '../../../core/match/client';
+import { acceptAll } from '../../../core/match/client/__tests__/outboxHarness';
 import { vergesseWiederOffen } from '../model/wiederOffenMerker';
 import { vergesseQuittierte } from '../model/pruefungQuittiert';
 import { Harness } from './engineHarness';
@@ -122,6 +123,20 @@ async function fortgesetztOhneNetz(user: User): Promise<void> {
   await abgepfiffen(user);
   ohneNetz();
   await fortsetzen(user);
+}
+
+/** Der echte Ausgang schickt, was auf dem Gerät wartet (wie nach „wieder online“); der Server nimmt alles an. */
+async function sendeEcht(): Promise<void> {
+  const { store, engine, accountId } = harnessContext();
+  const echt = new OutboxSender({
+    store, clientFormat: 3, deviceId: 'device-1', now: () => Date.now(), serverNow: () => Date.now(),
+    api: { appendMatchEvents: async (_matchId, events) => acceptAll(events) },
+    timers: { setTimeout: (callback, ms) => setTimeout(callback, ms), clearTimeout: (handle) => { clearTimeout(handle); } },
+    requestCatchUp: () => undefined,
+    notifyStoreChange: (matchId) => { void engine.notifyStoreChange(matchId); },
+  });
+  await act(async () => { await echt.start(accountId); });
+  echt.stop();
 }
 
 const findeHinweis = (): Promise<HTMLElement> => screen.findByTestId('fortsetzen-pruefung', undefined, { timeout: 3000 });
@@ -238,6 +253,33 @@ describe('@SL-147 „Spiel fortsetzen“ ohne Netz, der Abpfiff ist schon bei de
   });
 });
 
+/** 6:00, ein Abschnitt: endet durch Ablauf der Spielzeit. */
+const SPIEL_6 = { ...SPIEL_11, groupPhaseGameDuration: 6, gamePeriods: 1, halftimeBreak: 0 };
+
+describe('@SL-074 @SL-147 Ende durch Ablauf, Restzeit eingestellt, Netz weg', () => {
+  it('[App] @SL-074 nach 45 s Warten läuft Spiel 11 mit der Restzeit 1:00 weiter', async () => {
+    const user = userEvent.setup();
+    render(<Harness senderFabrik={netzSender} turnier={SPIEL_6} />);
+    await anpfiff(user);
+    await waitFor(() => expect(zustand()).toHaveTextContent('Live'));
+    zu(360_000);
+    await waitFor(() => expect(zustand()).toHaveTextContent('Ende'));
+    ohneNetz();
+    zu(380_000);
+    await user.click(await screen.findByTestId('match-continue-button'));
+    const dialog = await screen.findByTestId('resume-finished-dialog');
+    expect(within(dialog).getByTestId('resume-rest-stepper')).toHaveTextContent('1:00');
+    await user.click(within(dialog).getByTestId('resume-apply'));
+    await findeHinweis();
+    zu(425_000);
+    await sendeEcht();
+    await warteSperre();
+    await waitFor(() => expect(zustand()).toHaveTextContent('Live'));
+    expect(zustand()).not.toHaveTextContent('Ende');
+    expect(screen.getByTestId('scoreboard-clock-rest')).toHaveTextContent('1:00');
+  });
+});
+
 describe('@SL-147 Fixrunde 1: Nebenwege', () => {
   it.each([
     ['„Nächstes Spiel“ ist schon gezeigt und noch nicht angepfiffen', true],
@@ -281,6 +323,15 @@ describe('@SL-147 Fixrunde 1: Nebenwege', () => {
     await act(async () => { await antworte({ rejected: [{ event: reopens()[0], code: 'FORBIDDEN_ACTOR', detail: { reason: 'CONTINUE_WINDOW_EXPIRED' }, rejectedAt: T0 }] }); });
     const zeile = await findeHinweis();
     expect(zeile).toHaveTextContent(`zu spät angekommen. ${weg}`);
+  });
+
+  it('[App] @SL-147 abgelehnt, Leitung, das Cockpit zeigt schon das nächste Spiel: der Weg führt in den Spielplan', async () => {
+    const user = userEvent.setup();
+    const geruest = render(<Harness senderFabrik={netzSender} turnier={SPIEL_11} istLeitung />);
+    await fortgesetztOhneNetz(user);
+    geruest.rerender(<Harness senderFabrik={netzSender} turnier={SPIEL_11} istLeitung zeigeFolgespiel />);
+    await act(async () => { await antworte({ rejected: [{ event: reopens()[0], code: 'FORBIDDEN_ACTOR', detail: { reason: 'CONTINUE_WINDOW_EXPIRED' }, rejectedAt: T0 }] }); });
+    expect(await findeHinweis()).toHaveTextContent('Das Ergebnis lässt sich im Spielplan mit „Ergebnis korrigieren“ ändern.');
   });
 });
 

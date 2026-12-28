@@ -511,7 +511,7 @@
     "sonst": "“Continue match” was not accepted: {{grund}}",
     "weg": "Corrections via the tournament director.",
     "wegWiederOeffnen": "Use “Reopen” to carry on.",
-    "wegKorrigieren": "You can change the result with “Correct”."
+    "wegKorrigieren": "You can change the result in the schedule with “Correct result”."
   },
   "engine": {
     "continuePending": "Possible once “Continue match” is confirmed.",

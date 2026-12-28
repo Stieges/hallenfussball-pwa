@@ -26,6 +26,7 @@ import {
   type MatchCopy,
   type RejectedEntry,
 } from './matchCopy';
+import { computeView } from './view';
 
 export { LocalStoreFullError, matchCopyKey };
 export type { StoredRecord, MatchCopy, RejectedEntry, BatchResolution };
@@ -42,6 +43,21 @@ function migrateRecords(store: IDBObjectStore, tx: IDBTransaction, oldVersion: n
     }
   };
   req.onerror = () => tx.abort();
+}
+
+/**
+ * @SL-147: wird das eben vorgemerkte Fortsetzen gehalten, merkt die Kopie im selben Schreibschritt den Uhrstand, mit dem es weitergehen soll
+ * (`fortsetzenKorrektur.ts`). Maßgeblich ist der Eintrag: nach einem Ende durch Ablauf trägt nur er die eingestellte Restzeit (@SL-074).
+ */
+function merkeGehaltenesFortsetzen(copy: MatchCopy): void {
+  const eintrag = copy.pending.at(-1);
+  if (eintrag?.type !== 'REOPEN') {
+    return;
+  }
+  const { state, fortsetzenPruefung } = computeView(copy, copy.ctx);
+  if (fortsetzenPruefung?.art === 'wartet') {
+    copy.fortsetzenMerker = { eventId: eintrag.id, clockMs: eintrag.clockMs ?? state.clock.elapsedMs, section: eintrag.section ?? state.section };
+  }
 }
 
 export class LocalMatchStore {
@@ -139,6 +155,7 @@ export class LocalMatchStore {
   async addPending(accountId: string, matchId: string, event: EngineEvent): Promise<void> {
     await this.update(this.key(accountId, matchId), (copy) => {
       copy.pending.push(event);
+      merkeGehaltenesFortsetzen(copy);
       copy.updatedAt = Date.now();
     });
   }
@@ -147,6 +164,7 @@ export class LocalMatchStore {
   async addPendingBatch(accountId: string, matchId: string, events: readonly EngineEvent[]): Promise<void> {
     await this.update(this.key(accountId, matchId), (copy) => {
       copy.pending.push(...events);
+      merkeGehaltenesFortsetzen(copy);
       copy.updatedAt = Date.now();
     });
   }
@@ -200,13 +218,6 @@ export class LocalMatchStore {
    * Ein Ergebnis-Stapel: pending -> acked/rejected/review in EINER Transaktion (V3, PC7).
    * `rejected` traegt Code, Detail und Ablehnungszeit (D-C1); IDs ausserhalb `pending` zaehlen nicht.
    */
-  /** @SL-147: merkt das gehaltene Fortsetzen mit dem stehenden Uhrstand. */
-  async merkeFortsetzen(accountId: string, matchId: string, merker: NonNullable<MatchCopy['fortsetzenMerker']>): Promise<void> {
-    await this.update(this.key(accountId, matchId), (copy) => {
-      copy.fortsetzenMerker = merker;
-    });
-  }
-
   async resolveBatch(key: string, resolution: BatchResolution): Promise<void> {
     await this.update(key, (copy) => applyResolution(copy, resolution));
   }

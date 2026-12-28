@@ -511,7 +511,7 @@
     "sonst": "„Spiel fortsetzen“ wurde nicht angenommen: {{grund}}",
     "weg": "Korrektur über die Turnierleitung.",
     "wegWiederOeffnen": "Mit „Wieder öffnen“ geht es weiter.",
-    "wegKorrigieren": "Das Ergebnis lässt sich mit „Korrigieren“ ändern."
+    "wegKorrigieren": "Das Ergebnis lässt sich im Spielplan mit „Ergebnis korrigieren“ ändern."
   },
   "engine": {
     "continuePending": "Das geht erst, wenn „Spiel fortsetzen“ bestätigt ist.",

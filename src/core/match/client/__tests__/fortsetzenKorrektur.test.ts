@@ -24,12 +24,12 @@ let lauf = 0;
 let jetzt = T0;
 
 /** Abpfiff bei `abpfiffBei` Sekunden Spielzeit ist bestätigt; „Spiel fortsetzen“ wird 20 s danach getippt. */
-async function aufbau(abpfiffBei = 180, abpfiffBestaetigt = true) {
+async function aufbau(abpfiffBei = 180, abpfiffBestaetigt = true, verlauf?: EngineEvent[]) {
   const konto = `konto-korr-${(lauf += 1)}`;
   const h: Harness = makeHarness({ serverNow: () => jetzt, now: () => jetzt });
   const store = h.store;
   await store.create(konto, CTX.matchId, CTX, 'turnier');
-  const vorher = [
+  const vorher = verlauf ?? [
     ereignis('e-start', 'MATCH_START', 0, { payload: { rules: RULES }, clockMs: 0 }),
     ereignis('e-ende', 'MATCH_END', abpfiffBei),
   ];
@@ -54,7 +54,7 @@ async function aufbau(abpfiffBei = 180, abpfiffBestaetigt = true) {
   jetzt = T0 + (abpfiffBei + 20) * 1000;
   return {
     h, store, konto, lies,
-    fortsetzen: () => commands.reopen(CTX.matchId, CTX, 'helper'),
+    fortsetzen: (timing?: { clockMs: number; at: number }) => commands.reopen(CTX.matchId, CTX, 'helper', timing),
     /** Ein Sendeversuch des Ausgangs (wie nach „wieder online“ oder App-Neustart). */
     sende: async () => { await h.sender.start(konto); await h.settle(); },
     gesendet: () => h.api.mock.calls.map(([, events]) => events),
@@ -165,6 +165,59 @@ describe('@SL-147 die Wartezeit zählt nicht als Spielzeit', () => {
     s.h.api.mockImplementationOnce(async (_m, events) => success(events.map((e) => resultOf(e.id, 'review', 'CONTROL_LOST'))));
     await s.sende();
     expect((await s.store.load(s.konto, CTX.matchId))?.review.map((e) => e.type)).toEqual(['REOPEN']);
+  });
+
+  /** @SL-074: 6:00-Spiel durch Ablauf beendet, „Spiel fortsetzen“ mit eingestellter Restzeit. */
+  const mitRestzeit = async (restSekunden: number, warteMs: number) => {
+    const s = await aufbau(360);
+    await s.fortsetzen({ clockMs: 360_000 - restSekunden * 1000, at: jetzt });
+    jetzt += warteMs;
+    return s;
+  };
+
+  it.each([
+    ['1:00', 60, 45_000, 300_000],
+    ['0:40', 40, 60_000, 320_000],
+  ])('@SL-074 Ende durch Ablauf, Restzeit %s: nach dem Warten bleibt sie erhalten und das Spiel läuft', async (_name, rest, warte, stand) => {
+    const s = await mitRestzeit(rest, warte);
+    await s.sende();
+    expect(s.gesendet()[0].map((e) => [e.type, e.clockMs])).toEqual([['REOPEN', stand], ['CLOCK_ADJUST', stand]]);
+    expect((await s.lies()).result.state.status).toBe('running');
+    expect(await s.uhr()).toBe(stand);
+    jetzt += 5_000;
+    expect(await s.uhr()).toBe(stand + 5_000);
+  });
+
+  it('@SL-074 dasselbe nach Neustart der App: die Restzeit 0:40 gilt', async () => {
+    const s = await mitRestzeit(40, 60_000);
+    const neu = makeHarness({ serverNow: () => jetzt, now: () => jetzt });
+    await neu.sender.start(s.konto);
+    await neu.settle();
+    expect(neu.api.mock.calls[0][1].map((e) => [e.type, e.clockMs])).toEqual([['REOPEN', 320_000], ['CLOCK_ADJUST', 320_000]]);
+  });
+
+  it('@SL-074 Verlängerung endet durch Ablauf, Restzeit 1:00: nach 45 s Warten bleibt 1:00', async () => {
+    const rules = { ...RULES, knockout: true, tiebreak: 'overtime-then-shootout' as const, overtimeSeconds: 180 };
+    const s = await aufbau(540, true, [
+      ereignis('e-start', 'MATCH_START', 0, { payload: { rules }, clockMs: 0 }),
+      ereignis('e-regulaer', 'MATCH_END', 360),
+      ereignis('e-verlaengerung', 'SECTION_START', 420, { section: 2, clockMs: 360_000 }),
+      ereignis('e-tor', 'GOAL', 480, { teamId: 'nord', section: 2, clockMs: 420_000 }),
+      ereignis('e-ende', 'MATCH_END', 540, { section: 2 }),
+    ]);
+    expect((await s.lies()).result.state.status).toBe('finished');
+    await s.fortsetzen({ clockMs: 480_000, at: jetzt });
+    jetzt += 45_000;
+    await s.sende();
+    expect(s.gesendet()[0].map((e) => e.type)).toEqual(['REOPEN', 'CLOCK_ADJUST']);
+    expect((await s.lies()).result.state.status).toBe('running');
+    expect(await s.uhr()).toBe(480_000);
+  });
+
+  it('der Merker entsteht im selben Schreibschritt wie das Fortsetzen (Absturz dazwischen verliert nichts)', async () => {
+    const s = await aufbau(360);
+    await s.store.addPending(s.konto, CTX.matchId, ereignis('e-reopen', 'REOPEN', 380, { clockMs: 320_000 }));
+    expect((await s.store.load(s.konto, CTX.matchId))?.fortsetzenMerker).toEqual({ eventId: 'e-reopen', clockMs: 320_000, section: 1 });
   });
 
   it('„Rückgängig“ überspringt die Korrektur (sonst käme die Wartezeit zurück)', async () => {

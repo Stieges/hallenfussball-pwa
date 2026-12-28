@@ -30,7 +30,6 @@ import type {
   TimePenaltyOptions,
 } from './matchCommandTypes';
 import { matchStartCommand, type StartKit } from './matchStartCommand';
-import type { FortsetzenMerker } from './fortsetzenKorrektur';
 import { PendingEntries } from './pendingEntries';
 import { isRetractableType, undoTarget } from './retractTargets';
 export type { AmendFields, CardOptions, CommandTiming, FoulOptions, GoalOptions, SubstitutionOptions, TeamScores, TiebreakChoice, TimePenaltyOptions } from './matchCommandTypes';
@@ -48,8 +47,6 @@ export interface MatchCommandsStore {
   /** B-07a: Stapel (>= 2 Eintraege) in EINER Transaktion -- nie ein halber Stapel (R12). */
   addPendingBatch(accountId: string, matchId: string, events: readonly EngineEvent[]): Promise<void>;
   addConfirmedLocalBatch(accountId: string, matchId: string, events: readonly EngineEvent[]): Promise<void>;
-  /** @SL-147 (`fortsetzenKorrektur.ts`): nur mit Konto, ein Gast wartet nie. */
-  merkeFortsetzen?(accountId: string, matchId: string, merker: FortsetzenMerker): Promise<void>;
 }
 
 export interface MatchCommandsSender {
@@ -434,7 +431,6 @@ export class MatchCommands {
     // Vertrag „ID = gespeichert“ nicht brechen (die Anzeige liest beim naechsten Lauf nach).
     await this.deps.engine.notifyStoreChange(matchId).catch(() => undefined);
     if (accountId !== 'guest') {
-      await this.merkeWartendes(accountId, matchId);
       // Minor (Review Fixrunde 1): `.catch` statt nacktem `void` -- ein Fehler hier (z. B. IDB-
       // Lesefehler in OutboxSender.refresh()) darf keine unbehandelte Ablehnung werden. Das
       // Ereignis ist bereits gespeichert (Store-Schreibzugriff oben lief durch), ein spaeterer
@@ -442,15 +438,5 @@ export class MatchCommands {
       this.deps.sender.kick(matchId).catch(() => undefined);
     }
     return events[events.length - 1].id;
-  }
-
-  /** @SL-147: wird das eben gespeicherte Fortsetzen gehalten, merkt die Kopie den stehenden Uhrstand – vor dem Senden. */
-  private async merkeWartendes(accountId: string, matchId: string): Promise<void> {
-    const result = this.deps.engine.view(matchId)?.result;
-    const pruefung = result?.fortsetzenPruefung;
-    if (result && pruefung?.art === 'wartet') {
-      const { clock, section } = result.state;
-      await this.deps.store.merkeFortsetzen?.(accountId, matchId, { eventId: pruefung.eventId, clockMs: clock.elapsedMs, section });
-    }
   }
 }
