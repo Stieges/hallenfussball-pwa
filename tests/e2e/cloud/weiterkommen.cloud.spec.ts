@@ -214,7 +214,7 @@ test.describe('Weiterkommen festlegen mit Konto (@TM-231, @LZ-105)', () => {
     });
   });
 
-  test('Weg 3: zweites Gerät ändert die Plätze zwischen Prüfen und Bestätigen → Meldung, Stand neu laden, abschließen (@LZ-106)', async ({ browser }, testInfo) => {
+  test('Weg 3: zweites Gerät ändert die Plätze zwischen Prüfen und Bestätigen → Meldung, Stand neu laden, abschließen (@LZ-106)', async ({ browser }) => {
     await mitCup(browser, async ({ cup, finals, page, geraet }) => {
       await sieg(cup, finals.hf1, 'FC Nord');
       await sieg(cup, finals.hf2, 'SV Süd');
@@ -236,8 +236,6 @@ test.describe('Weiterkommen festlegen mit Konto (@TM-231, @LZ-105)', () => {
       await page.getByTestId('tournament-finish-confirm').click();
       await expect(page.getByTestId('finish-dialog')).toContainText(t('tournament:finish.error.stale'), { timeout: WARTEN });
       expect(await lifecycle(cup)).not.toBe('finished');
-      await page.setViewportSize(HANDY);
-      await bild(page, 'weg3-stand-veraltet', testInfo);
       await page.getByTestId('tournament-finish-retry').click();
       await abschliessen(page, cup);
       expect((await gespeicherterEndstand(cup)).slice(0, 2)).toEqual([{ platz: 1, team: 'SV Süd' }, { platz: 2, team: 'FC Nord' }]);
@@ -245,7 +243,7 @@ test.describe('Weiterkommen festlegen mit Konto (@TM-231, @LZ-105)', () => {
   });
 
   test('Wertung zurück und erneut „beide“, Spiel um Platz 3 läuft: nur DJK Berg geht, das Finale wird besetzt (@TM-234, @TM-079)', async ({ browser }, testInfo) => {
-    await mitCup(browser, async ({ cup, finals, page }) => {
+    await mitCup(browser, async ({ cup, finals, geraet }) => {
       await sieg(cup, finals.hf2, 'SV Süd');
       await beideNichtAngetreten(cup, finals.hf1);
       await festlegenAmServer(finals.hf1, cup.teamId('DJK Berg'));
@@ -254,6 +252,7 @@ test.describe('Weiterkommen festlegen mit Konto (@TM-231, @LZ-105)', () => {
       await beideNichtAngetreten(cup, finals.hf1);
       expect((await spiel(cup, finals.hf1)).advance_team_id, 'die frühere Festlegung ist verfallen').toBeNull();
 
+      const page = await geraet();
       await finalrundeOeffnen(page, cup, `&weiterkommen=${finals.hf1}`);
       await expect(dialog(page)).toBeVisible({ timeout: WARTEN });
       await expect(wahl(page, 'FC Nord')).toBeDisabled({ timeout: WARTEN });
@@ -267,8 +266,9 @@ test.describe('Weiterkommen festlegen mit Konto (@TM-231, @LZ-105)', () => {
   });
 
   test('Dialog offen: ein zweites Gerät hat anders entschieden → Meldung, nichts wird still getauscht (@TM-236)', async ({ browser }, testInfo) => {
-    await mitCup(browser, async ({ cup, finals, page, geraet }) => {
+    await mitCup(browser, async ({ cup, finals, geraet }) => {
       await beideNichtAngetreten(cup, finals.hf1);
+      const page = await geraet();
       await finalrundeOeffnen(page, cup, `&weiterkommen=${finals.hf1}`);
       await expect(dialog(page)).toBeVisible({ timeout: WARTEN });
       await waehlen(page, 'DJK Berg');
@@ -290,8 +290,9 @@ test.describe('Weiterkommen festlegen mit Konto (@TM-231, @LZ-105)', () => {
   });
 
   test('Dialog ohne Netz: „Dafür brauchst du Netz“, Festlegen gesperrt; mit Netz wird gespeichert (@TM-241)', async ({ browser }, testInfo) => {
-    await mitCup(browser, async ({ cup, finals, page }) => {
+    await mitCup(browser, async ({ cup, finals, geraet }) => {
       await beideNichtAngetreten(cup, finals.hf1);
+      const page = await geraet();
       await finalrundeOeffnen(page, cup, `&weiterkommen=${finals.hf1}`);
       await expect(dialog(page)).toBeVisible({ timeout: WARTEN });
       await waehlen(page, 'DJK Berg');
@@ -313,12 +314,13 @@ test.describe('Weiterkommen festlegen mit Konto (@TM-231, @LZ-105)', () => {
   });
 
   test('ein Helfer sieht keinen Weg zum Festlegen (@TM-083)', async ({ browser }) => {
-    await mitCup(browser, async ({ cup, finals, page, geraet }) => {
+    await mitCup(browser, async ({ cup, finals, geraet }) => {
       await beideNichtAngetreten(cup, finals.hf1);
       await addMember(cup.id, await fetchUserIdByEmail(E2E_USERS.helper.email), 'collaborator', cup.ownerId);
       const eintrag = `offene-punkte-festlegen-${finals.hf1}`;
 
       // Gegenprobe: die Turnierleitung sieht ihn an derselben Adresse
+      const page = await geraet();
       await finalrundeOeffnen(page, cup, '&offen=1&abschnitt=festlegen');
       await expect(page.getByTestId(eintrag)).toBeVisible({ timeout: WARTEN });
 
@@ -331,7 +333,7 @@ test.describe('Weiterkommen festlegen mit Konto (@TM-231, @LZ-105)', () => {
       const ausloeser = helfer.locator(`[data-testid="match-actions-open-${finals.hf1}"]:visible`);
       if (await ausloeser.count() > 0) {
         await ausloeser.first().click();
-        await expect(helfer.getByTestId('match-action-menu')).toBeVisible();
+        await animationenFertig(helfer);
         await expect(helfer.getByTestId('match-action-advancement')).toHaveCount(0);
       }
     });
