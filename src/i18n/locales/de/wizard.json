@@ -339,6 +339,7 @@
     "halftimeBreak": "Halbzeitpause",
     "periodBreakdown": "Das Spiel wird in {{periods}} Abschnitte à $t(sport:zeit.minuteCount, {\"count\": {{duration}} }) unterteilt",
     "phaseBreak": "Pause bis Finalrunde",
+    "phaseBreakHint": "Müsste ein Team sonst direkt weiterspielen, verlängert die App diese Pause.",
     "finalsHint": "Die Spielabschnitt-Einstellungen gelten auch für die Finalrunde",
     "minuteSuffix": "Minuten"
   },

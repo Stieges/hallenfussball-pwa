@@ -339,6 +339,7 @@
     "halftimeBreak": "Halftime Break",
     "periodBreakdown": "The game is divided into {{periods}} periods of $t(sport:zeit.minuteCount, {\"count\": {{duration}} }) each",
     "phaseBreak": "Break Before Final Round",
+    "phaseBreakHint": "If a team would otherwise play again right away, the app extends this break.",
     "finalsHint": "Game period settings also apply to the final round",
     "minuteSuffix": "minutes"
   },

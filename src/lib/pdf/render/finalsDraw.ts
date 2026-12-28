@@ -16,6 +16,10 @@ export function drawText(surface: PdfSurface, block: TextBlock): void {
 }
 
 export function drawFinals(surface: PdfSurface, block: FinalsBlock, accent: PdfAccent, a11y: PdfA11yTexts): void {
+  // @W4-026: die Pause vor der Finalrunde ist keine Zeile der Tabelle, sondern ein Absatz davor
+  if (block.pauseAbove) {
+    drawTagged(surface, 'P', block.pauseAbove);
+  }
   surface.tagged('Table', {}, () => {
     drawHead(surface, block.head, accent, a11y);
     const drawPause = (runs: TextRun[] | undefined): void => {

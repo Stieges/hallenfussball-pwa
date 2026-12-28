@@ -45,13 +45,13 @@ const imTurnierkopf = (): string | undefined =>
   screen.getByText('tournament:header.endTimeApprox:').parentElement?.textContent?.match(/\d\d:\d\d/)?.[0];
 
 describe('@W4-001:teil Vorschau zeigt das voraussichtliche Ende', () => {
-  it('@W4-051 zwei Gruppen mit Halbfinale und Finale: „Ende (ca.)“ 11:49, wie im Turnierkopf', () => {
+  it('@W4-051 zwei Gruppen mit Halbfinale und Finale: „Ende (ca.)“ 11:58, wie im Turnierkopf', () => {
     const tournament = zweiGruppen();
     zeige(tournament, generateFullSchedule(tournament));
 
     expect(screen.getByTestId('preview-end-time')).toHaveTextContent('tournament:header.endTimeApprox');
-    expect(imVorschauKopf()).toBe('11:49');
-    expect(imTurnierkopf()).toBe('11:49');
+    expect(imVorschauKopf()).toBe('11:58'); // @W4-026: 14 statt 5 Minuten vor der Finalrunde
+    expect(imTurnierkopf()).toBe('11:58');
     expect(screen.getByTestId('preview-end-time').closest('.tournament-preview-header')).not.toBeNull();
   });
 

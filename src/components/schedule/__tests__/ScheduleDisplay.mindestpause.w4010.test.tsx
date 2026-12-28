@@ -20,7 +20,7 @@ import { viewOf } from './scheduleViewFixture';
 
 vi.mock('../../../hooks/useLiveMatches', () => ({ useLiveMatches: () => ({ liveMatches: new Map() }) }));
 
-const TEXT = 'Pause 11:27–11:39 · Mindestpause';
+const TEXT = 'Pause 11:36–11:48 · Mindestpause';
 const FOLLOWING = Node.DOCUMENT_POSITION_FOLLOWING;
 
 function plan(minRestSlots: number, visible?: (numbers: string) => boolean, language?: I18nInstance, showRestReason: boolean | undefined = true) {
@@ -61,7 +61,7 @@ describe('@W4-010:teil Spielplan zeigt die eingeschobene Pause mit Grund', () =>
     const { container } = plan(1, undefined, undefined, false);
     const found = rows(container, kind);
 
-    expect(found.map((el) => el.textContent)).toEqual(['Pause 11:27–11:39']);
+    expect(found.map((el) => el.textContent)).toEqual(['Pause 11:36–11:48']);
     expect(found[0].querySelector('[aria-label]')).toBeNull();
     expect(found[0].getAttribute('aria-label')).toBeNull();
   });
@@ -89,12 +89,12 @@ describe('@W4-010:teil Spielplan zeigt die eingeschobene Pause mit Grund', () =>
   it.each(['row', 'card'] as const)('englisch angezeigt (%s)', async (kind) => {
     const { container } = plan(1, undefined, await createRealI18n('en'));
 
-    expect(rows(container, kind).map((el) => el.textContent)).toEqual(['Break 11:27–11:39 · minimum rest']);
+    expect(rows(container, kind).map((el) => el.textContent)).toEqual(['Break 11:36–11:48 · minimum rest']);
   });
 
   it.each(['row', 'card'] as const)('englisch ohne Grund (%s)', async (kind) => {
     const { container } = plan(1, undefined, await createRealI18n('en'), false);
 
-    expect(rows(container, kind).map((el) => el.textContent)).toEqual(['Break 11:27–11:39']);
+    expect(rows(container, kind).map((el) => el.textContent)).toEqual(['Break 11:36–11:48']);
   });
 });

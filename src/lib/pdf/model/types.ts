@@ -175,6 +175,8 @@ export interface FinalsRoundModel {
 /** Finalrunde (@DR-019, @DR-037); die K.-o.-Regel steht als `TextBlock` davor (@DR-006, @DR-015). */
 export interface FinalsBlock extends BlockBase {
   kind: 'finals';
+  /** Pause zwischen Gruppenphase und Finalrunde (@W4-026), über dem Spaltenkopf. */
+  pauseAbove?: TextRun[];
   head: MatchHeadModel;
   rounds: FinalsRoundModel[];
 }

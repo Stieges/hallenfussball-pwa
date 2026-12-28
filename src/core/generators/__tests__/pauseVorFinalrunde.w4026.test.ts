@@ -28,7 +28,8 @@ const teams: Team[] = ['A', 'B'].flatMap((group, g) =>
 /** Hallencup Nord; `phasePause` weggelassen = die Pause bleibt, wie der Assistent sie vorbelegt. */
 const hallencup = (phasePause?: number): Partial<Tournament> => ({
   title: 'Hallencup Nord', date: '2026-11-14', timeSlot: '13:00', numberOfFields: 1, numberOfTeams: 8, numberOfGroups: 2,
-  groupSystem: 'groupsAndFinals', groupPhaseGameDuration: GAME_MINUTES, finalsConfig: { preset: 'top-4' }, teams,
+  // @W4-026 (präzisiert 2026-12-26): die eingestellten Werte gelten nur mit Mindestpause 0
+  minRestSlots: 0, groupSystem: 'groupsAndFinals', groupPhaseGameDuration: GAME_MINUTES, finalsConfig: { preset: 'top-4' }, teams,
   ...(phasePause === undefined ? {} : { breakBetweenPhases: phasePause }),
 });
 

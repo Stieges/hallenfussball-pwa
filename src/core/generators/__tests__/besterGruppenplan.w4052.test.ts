@@ -248,7 +248,7 @@ describe('@W4-052 mit mehreren Runden und Finalrunde', () => {
     expect(plan.app).not.toEqual(plan.ohneTabelle);
   });
 
-  it('@W4-052 @W4-026:teil Finalrunde beginnt 5 Minuten nach dem letzten Gruppenspiel des besten Plans', async () => {
+  it('@W4-052 @W4-026:teil Finalrunde beginnt 14 statt 5 Minuten nach dem letzten Gruppenspiel des besten Plans (Mindestpause 1)', async () => {
     const teams: Team[] = [1, 2, 3, 4, 5, 6].map((n) => ({ id: testUuid(n), name: `Team ${n}`, group: 'A' }));
     const published = await new TournamentCreationService({ save: vi.fn(() => Promise.resolve()) } as unknown as ITournamentRepository).publish({
       title: 'Hallencup Nord', date: '2026-11-14', timeSlot: '10:00', numberOfFields: 2, numberOfTeams: 6, numberOfGroups: 1,
@@ -263,6 +263,6 @@ describe('@W4-052 mit mehreren Runden und Finalrunde', () => {
     expect(gruppe).toHaveLength(15);
     expect(Math.max(...gruppe.map((m) => m.slot ?? 0)) + 1).toBe(11);
     expect(finale.length).toBeGreaterThan(0);
-    expect((Math.min(...finale.map((m) => m.startTime.getTime())) - ende) / 60_000).toBe(5);
+    expect((Math.min(...finale.map((m) => m.startTime.getTime())) - ende) / 60_000).toBe(14); // @W4-026, ergänzt 2026-12-26
   });
 });

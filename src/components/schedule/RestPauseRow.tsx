@@ -9,6 +9,7 @@ import { cssVars } from '../../design-tokens';
 import { formatTime } from '../../core/generators/scheduleHelpers';
 import type { RestPause } from '../../core/generators/knockoutRestGaps';
 import type { ScheduledMatch } from '../../core/generators';
+import type { PhasePause } from '../../core/generators/finalsPhasePause';
 
 interface RestPauseProps {
   /** Die angezeigten Spiele, nach Anstoß sortiert; `index` = das Spiel, vor dem die Zeile stehen kann */
@@ -50,5 +51,36 @@ export const RestPauseCard: React.FC<RestPauseProps> = (props) => {
   const pause = usePauseText(props);
   return pause === null ? null : (
     <div data-testid={`rest-pause-card-${pause.key}`} style={{ ...textStyle, marginBottom: cssVars.spacing.sm }}>{pause.text}</div>
+  );
+};
+
+interface PhasePauseProps {
+  pause?: PhasePause;
+  withReason?: boolean;
+}
+
+/** @W4-026: die Pause zwischen Gruppenphase und Finalrunde, vor dem Block der Finalrunde. */
+function usePhasePauseText({ pause, withReason }: PhasePauseProps): string | null {
+  const { t } = useTranslation('tournament');
+  if (pause === undefined) {
+    return null;
+  }
+  const times = { from: formatTime(pause.from), to: formatTime(pause.to) };
+  return withReason && pause.mindestpause ? t('finals.restPause', times) : t('finals.restPausePlain', times);
+}
+
+export const PhasePauseTableRow: React.FC<PhasePauseProps & { columns: number }> = ({ columns, ...props }) => {
+  const text = usePhasePauseText(props);
+  return text === null ? null : (
+    <tr data-testid="phase-pause-row">
+      <td colSpan={columns} style={{ ...textStyle, borderBottom: `1px solid ${cssVars.colors.border}` }}>{text}</td>
+    </tr>
+  );
+};
+
+export const PhasePauseCard: React.FC<PhasePauseProps> = (props) => {
+  const text = usePhasePauseText(props);
+  return text === null ? null : (
+    <div data-testid="phase-pause-card" style={{ ...textStyle, marginBottom: cssVars.spacing.sm }}>{text}</div>
   );
 };
