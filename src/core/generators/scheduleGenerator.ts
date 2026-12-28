@@ -18,6 +18,7 @@ import { legacyFinalsConfig, legacyFinalsDefinitions } from './legacyPlayoffMatc
 import { assertValidFinalsPlan, buildFinalsTemplate, isFinalsPlanError } from './finalsTemplates'
 import { getUniqueGroups } from '../../utils/groupHelpers'
 import { assignReferees } from './refereeAssigner'
+import { refereeConfigForPlan, resolveHandReferees } from './handReferees'
 import { transitionalTeamRef } from '../models/matchSlot'
 import { slotLabel } from '../models/slotLabel'
 import { ensureMatchNumbers } from '../models/matchNumbers'
@@ -236,8 +237,9 @@ export function generateFullSchedule(
 
     allMatches = [...scheduledGroupStage, ...scheduledFinals]
 
-    if (tournament.refereeConfig && tournament.refereeConfig.mode !== 'none') {
-      allMatches = assignReferees(allMatches, tournament.teams, tournament.refereeConfig)
+    const generatedConfig = refereeConfigForPlan(tournament, allMatches)
+    if (generatedConfig && generatedConfig.mode !== 'none') {
+      allMatches = assignReferees(allMatches, tournament.teams, generatedConfig)
     }
   }
 
@@ -272,7 +274,9 @@ export function generateFullSchedule(
       group: t.group,
     })),
     initialStandings: createInitialStandings(tournament.teams),
-    refereeConfig: tournament.refereeConfig,
+    // @W3-036: Hand-Zuteilungen nach Spiel-ID dieses Plans; überholte Wahlen nur zählen, nie woanders anwenden
+    refereeConfig: refereeConfigForPlan(tournament, allMatches),
+    staleHandReferees: resolveHandReferees(tournament, allMatches).stale.length,
     scheduleNotices,
     roundsPlan,
     restPauses: finalsRestPauses(tournament, allMatches),

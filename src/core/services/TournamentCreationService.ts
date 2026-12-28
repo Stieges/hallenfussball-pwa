@@ -345,6 +345,12 @@ export class TournamentCreationService {
         // Let's check src/types/tournament.ts for Match interface.
         // Assuming Date is correct based on generator logic.
 
+        // @W3-036: aus den Wahlen der Vorschau werden Hand-Zuteilungen nach Spiel-ID; Einträge ohne Spiel entfallen.
+        if (tournament.refereeConfig) {
+            const { handAssignments: _wizardOnly, ...refereeConfig } = schedule.refereeConfig ?? tournament.refereeConfig;
+            tournament.refereeConfig = refereeConfig;
+        }
+
         tournament.status = 'published';
         tournament.updatedAt = new Date().toISOString();
 

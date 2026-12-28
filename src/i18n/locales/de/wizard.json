@@ -755,6 +755,11 @@
     "message_other": "Es werden {{count}} Ergebnisse gelöscht!\n\nDiese Aktion kann nicht rückgängig gemacht werden.\n\nMöchtest du wirklich fortfahren?",
     "confirm": "Zurücksetzen"
   },
+  "refereeHand": {
+    "stale_one": "Der Spielplan hat sich geändert. {{count}} Schiedsrichter-Wahl von Hand gilt nicht mehr. Bitte teile neu ein.",
+    "stale_other": "Der Spielplan hat sich geändert. {{count}} Schiedsrichter-Wahlen von Hand gelten nicht mehr. Bitte teile neu ein.",
+    "dismiss": "Verstanden"
+  },
   "refereeEditor": {
     "title": "Manuelle Schiedsrichter-Zuweisung",
     "expandHint": "Klicken zum Aufklappen",

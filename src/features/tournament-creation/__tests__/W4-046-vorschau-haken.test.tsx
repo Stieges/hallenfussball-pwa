@@ -9,7 +9,7 @@
  * ersetzt, der den gezeigten Plan festhält.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import type { Tournament } from '../../../types/tournament';
 import type { GeneratedSchedule } from '../../../core/generators';
@@ -24,7 +24,6 @@ await initRealDeI18n();
 const spies = vi.hoisted(() => ({
   saved: [] as unknown[],
   shown: null as GeneratedSchedule | null,
-  refereeChange: null as null | ((matchId: string, refereeNumber: number | null) => void),
   blocked: vi.fn<() => Promise<boolean>>(),
 }));
 
@@ -62,12 +61,8 @@ vi.mock('../../../core/contexts/RepositoryContext', async (importOriginal) => ({
 vi.mock('../../../lib/pdfExporter', () => ({ exportScheduleToPDF: vi.fn() }));
 
 vi.mock('../../../components/ScheduleDisplay', () => ({
-  ScheduleDisplay: (props: {
-    schedule: GeneratedSchedule;
-    onRefereeChange: (matchId: string, refereeNumber: number | null) => void;
-  }) => {
+  ScheduleDisplay: (props: { schedule: GeneratedSchedule }) => {
     spies.shown = props.schedule;
-    spies.refereeChange = props.onRefereeChange;
     return <div data-testid="schedule-display-stub" />;
   },
 }));
@@ -177,7 +172,6 @@ const VIERTELFINALE: Setup = { teams: 8, groups: 2, preset: 'all-places' };
 beforeEach(() => {
   spies.saved.length = 0;
   spies.shown = null;
-  spies.refereeChange = null;
   spies.blocked.mockReset().mockResolvedValue(false);
   localStorage.clear();
 });
@@ -214,6 +208,7 @@ describe.each([
   }, 30000);
 });
 
+// Schiedsrichter-Wahlen aus der Vorschau, auch zusammen mit dem Haken: W3-036-handzuteilung.test.tsx
 describe('@W4-046 Gegenbeispiele', () => {
   it('ohne Änderung: gespeichert wie vorgeschlagen, ohne neu gesetzte Haken-Einstellung', async () => {
     await oeffneVorschau(HALBFINALE);
@@ -222,19 +217,6 @@ describe('@W4-046 Gegenbeispiele', () => {
     expect(saved.finalsConfig?.preset).toBe('top-4');
     expect(saved.finalsConfig?.parallelSemifinals).toBeUndefined();
     expect(gespeicherteZeiten(saved)).toEqual(gezeigt);
-  }, 30000);
-
-  // Geprüft wird nur der gespeicherte Eintrag. Ob er auf das Spiel wirkt, ist ein eigener Befund (Spiel-IDs sind je
-  // Erzeugung neu) und nicht Teil dieser Behebung.
-  it('die Schiedsrichter-Zuordnung aus der Vorschau bleibt erhalten, auch zusammen mit dem Haken', async () => {
-    await oeffneVorschau(HALBFINALE);
-    const matchId = shown().allMatches[0].id;
-    act(() => { spies.refereeChange?.(matchId, 2); });
-    click(haken(SEMIFINALS));
-
-    const saved = await fertigstellen();
-    expect(saved.refereeConfig?.manualAssignments).toEqual({ [matchId]: 2 });
-    expect(saved.finalsConfig?.parallelSemifinals).toBe(false);
   }, 30000);
 });
 
