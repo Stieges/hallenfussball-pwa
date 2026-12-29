@@ -14,7 +14,7 @@
 import { displayList } from '../../design-tokens';
 import type { MatchView } from '../../core/view';
 import { FALLBACK_EM, FALLBACK_SCHMAL_EM, INTER_BREITE_EM, SICHERHEIT } from './interWidths';
-import { availableHeight, hyphenWordStaysTogether, LINE, nameCharsPerLine, num, ROW_BORDER, type ListColumns, type ListFrame } from './listRows';
+import { availableHeight, hasLabelLine, hyphenWordStaysTogether, LINE, nameCharsPerLine, num, ROW_BORDER, type ListColumns, type ListFrame } from './listRows';
 import { monitorSideLabel } from './matchSides';
 
 /** Tokens der Zeilen im Maßstab: nur die Schriftstufen wachsen, Abstände und Polster bleiben; die Zeitspalte ist die schmale. */
@@ -119,7 +119,7 @@ export function compactRowHeight(match: MatchView, cols: ListColumns, frame: Lis
   const notiz = num(displayList.fontSizes.note) * scale * LINE;
   const zeit = num(displayList.fontSizes.time) * scale * stapel + num(displayList.fontSizes.timeNote) * scale * stapel
     + (cols.state ? notiz : 0) + (cols.field ? notiz : 0);
-  const zwischenzeile = match.labelText ? num(displayList.fontSizes.timeNote) * scale * LINE + num(displayList.labelGap) : 0;
+  const zwischenzeile = hasLabelLine(match) ? num(displayList.fontSizes.timeNote) * scale * LINE + num(displayList.labelGap) : 0;
   const padY = num(displayList.rowPaddingY);
   const standZeile = num(displayList.fontSizes.score) * scale * LINE;
   const unten = reserveExtra ? Math.max(0, notiz - 0.8 * padY) : 0;

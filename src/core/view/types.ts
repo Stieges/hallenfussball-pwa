@@ -132,6 +132,8 @@ export interface MatchView {
   correctedAt?: LocalClock;
   /** Zustands-Abzeichen ohne Uhr (@OB-065, @OB-066); geplant → Anstoßzeit, ohne Anstoß keins. */
   badge: MatchBadgeModel;
+  /** Hinweis „Turnierleitung hat entschieden“ (@TM-239): nur vor dem Anpfiff, im Kindermodus nie für Zuschauer (@TM-244). */
+  leadDecided?: true;
   /** Feinstatus (Engine bzw. live_state, R-SA8); Quelle von Abzeichen und Restzeit. */
   engine?: MatchBadgeEngineDetail;
   /** Regeln der Spielzeit für die Restzeit ohne Feinstatus (5.1a): aus den Turnier-Einstellungen wie beim Anpfiff. */

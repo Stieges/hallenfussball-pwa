@@ -2,7 +2,7 @@
  * CockpitKopfStreifen: die Zeilen unter der Anzeigetafel im normalen Fluss – Statuszeile (@FU-109), Hinweise zum Hallen-Lautsprecher (H4-12), Berechtigungs-Banner, Ausgangs-Hinweis (W1)
  * und die Übergabe-Zeile (B-50). Aus `LiveCockpit.tsx` gelöst (H4-12), Verhalten gleich; Hinweise sperren und verdecken nichts.
  */
-import type { ReactElement } from 'react';
+import { useContext, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useInRouterContext, useLocation, useNavigate } from 'react-router-dom';
 import { AwaitingServerCopyLine } from '../../../features/collaboration';
@@ -10,7 +10,8 @@ import { merkeRueckkehr } from '../../../features/auth/utils/loginRueckkehr';
 import { OutboxNotice } from '../../../features/collaboration/outbox/OutboxNotice';
 import type { OutboxStatus } from '../../../core/match/client/outboxTypes';
 import { useNeuBesetzt } from '../../../hooks/neuBesetztContext';
-import { NeuBesetztMarke } from '../../ui/atoms';
+import { LeadDecidedNote, NeuBesetztMarke } from '../../ui/atoms';
+import { MatchAdvancementContext } from '../../schedule/matchAdvancementContext';
 import { CockpitHallHinweis } from '../../../features/hallenton/ui/CockpitHallHinweis';
 import type { CockpitZustand } from '../model/cockpitPhase';
 import { WiederOffenHinweis } from './WiederOffenHinweis';
@@ -54,8 +55,11 @@ export function CockpitKopfStreifen({ tournamentId, matchId, feldId, zustand, ve
   const { t: tt } = useTranslation('tournament'); // das Wort der Marke steht nur einmal (tournament:matchCard.neuBesetzt)
   // @TM-070/@TM-165: das geöffnete Spiel wurde neu besetzt und ist noch nicht angepfiffen (nur Leitung und Helfer; die Zeile hinter dem Anpfiff entfällt auch ohne neuen Stand vom Server)
   const neuBesetzt = useNeuBesetzt(matchId) && zustand === 'vorAnpfiff';
+  // @TM-239/@TM-243: nur vor dem Anpfiff; ohne Anbieter (Vorschau) nichts
+  const entschieden = useContext(MatchAdvancementContext)?.leadDecided(matchId) === true && zustand === 'vorAnpfiff';
   return (
     <>
+      {entschieden && <LeadDecidedNote testId="cockpit-entscheidung" zentriert />}
       {neuBesetzt && <NeuBesetztMarke testId="cockpit-neu-besetzt">{tt('matchCard.neuBesetzt')}</NeuBesetztMarke>}
       {/* @FU-109: Statuszeile im normalen Fluss unter der Anzeigetafel (Review Version-Fix R1) */}
       <AwaitingServerCopyLine tournamentId={tournamentId} />

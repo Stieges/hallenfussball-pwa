@@ -33,3 +33,5 @@ export type { MonitorSymbolKind, MonitorSymbolProps, FeldSymbolProps, GruppenKas
 // @TM-165: Marke „neu besetzt“ am Spiel (nur Turnierleitung und Helfer)
 export { NeuBesetztMarke } from './NeuBesetztMarke';
 export type { NeuBesetztMarkeProps } from './NeuBesetztMarke';
+export { LeadDecidedNote } from './LeadDecidedNote';
+export type { LeadDecidedNoteProps } from './LeadDecidedNote';

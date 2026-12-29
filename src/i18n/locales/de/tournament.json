@@ -2094,6 +2094,7 @@
     }
   },
   "finalStandings": {
+    "winnerDecided": "Platz 1 von der Turnierleitung festgelegt",
     "title": "Endstand",
     "tab": "Endstand",
     "provisionalBadge": "vorläufig",
@@ -2133,19 +2134,26 @@
     "origin": {
       "final": {
         "winner": "Sieger Finale",
-        "loser": "Verlierer Finale"
+        "loser": "Verlierer Finale",
+        "decided": "Finale, Platz festgelegt"
       },
       "thirdPlace": {
         "winner": "Sieger Spiel um Platz 3",
-        "loser": "Verlierer Spiel um Platz 3"
+        "loser": "Verlierer Spiel um Platz 3",
+        "decided": "Spiel um Platz 3, Platz festgelegt",
+        "shared": "Spiel um Platz 3, Platz geteilt"
       },
       "fifthSixth": {
         "winner": "Sieger Spiel um Platz 5",
-        "loser": "Verlierer Spiel um Platz 5"
+        "loser": "Verlierer Spiel um Platz 5",
+        "decided": "Spiel um Platz 5, Platz festgelegt",
+        "shared": "Spiel um Platz 5, Platz geteilt"
       },
       "seventhEighth": {
         "winner": "Sieger Spiel um Platz 7",
-        "loser": "Verlierer Spiel um Platz 7"
+        "loser": "Verlierer Spiel um Platz 7",
+        "decided": "Spiel um Platz 7, Platz festgelegt",
+        "shared": "Spiel um Platz 7, Platz geteilt"
       },
       "koRound": {
         "semi": "Verlierer Halbfinale",
@@ -2328,6 +2336,7 @@
     }
   },
   "advancement": {
+    "leadDecided": "Turnierleitung hat entschieden",
     "titleAdvance": "{{match}}: Weiterkommen festlegen",
     "titleAdvanceChange": "{{match}}: Weiterkommen ändern",
     "titlePlaces": "{{match}}: Plätze festlegen",

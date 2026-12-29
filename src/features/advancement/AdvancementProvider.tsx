@@ -1,12 +1,14 @@
 /**
  * „Weiterkommen festlegen“ in Spielplan und Live (hf-pt8f, @TM-062, @TM-083): ein Dialog, eine Adresse
  * (`?weiterkommen=<Spiel>`). Das Recht ist dasselbe, das der Server prüft (`manageLifecycle`); nach dem Abschluss ist es
- * verneint. Spielplan und Cockpit fragen über `MatchAdvancementContext`, was am Spiel anzubieten ist.
+ * verneint. Spielplan und Cockpit fragen über `MatchAdvancementContext`, was am Spiel anzubieten ist und ob der Hinweis
+ * „Turnierleitung hat entschieden“ dazugehört.
  */
 import { useCallback, useEffect, useMemo, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { MatchAdvancementContext, type MatchAdvancement } from '../../components/schedule/matchAdvancementContext';
 import { advancementGame } from '../../core/services/openAdvancements';
+import { isLeadDecided } from '../../core/view/leadDecided';
 import type { Tournament } from '../../types/tournament';
 import { useCan, useCanState } from '../auth/hooks/useCan';
 import { AdvancementDialog } from './AdvancementDialog';
@@ -44,6 +46,10 @@ export function AdvancementProvider({ tournament, reload, children }: Advancemen
     stateOf: (id) => {
       const game = allowed ? advancementGame(tournament, id) : undefined;
       return game === undefined || game.removedTeamId !== undefined ? undefined : { task: game.task, decided: game.decided };
+    },
+    leadDecided: (id) => {
+      const match = tournament.matches.find((candidate) => candidate.id === id);
+      return match !== undefined && isLeadDecided(match, tournament.matches);
     },
     open: (id) => {
       if (allowed) {

@@ -1,6 +1,7 @@
 /**
  * Ablauf „Weiterkommen festlegen“ (hf-pt8f, @TM-231 bis @TM-237, @TM-241, @ET-004): Wahl, Grund, Senden und was eine
  * Antwort bewirkt. Die Anzeige steht in `AdvancementDialog`. Mit Konto entscheidet der Server, ohne Konto das Gerät.
+ * Kennt das Gerät beim Öffnen noch keine Festlegung (alter Stand, @TM-242), liest der Ablauf einmal frisch, bevor er schließt.
  */
 import { useEffect, useRef, useState } from 'react';
 import { advancementReason, type AdvancementChoice, type SetAdvancementResult } from '../../core/models/advancement';
@@ -44,7 +45,7 @@ export interface UseAdvancementArgs {
   onClose: () => void;
   onSaved: () => void;
   /** Nicht gespeichert, und im Dialog steht der Grund nicht mehr: anderswo anzeigen. */
-  onRefused: (kind: 'changed' | 'finished') => void;
+  onRefused: (kind: 'changed' | 'finished' | 'failed') => void;
 }
 
 export function useAdvancement({ tournament, matchId, reload, onClose, onSaved, onRefused }: UseAdvancementArgs) {
@@ -71,11 +72,51 @@ export function useAdvancement({ tournament, matchId, reload, onClose, onSaved, 
     expected.current = { choice: choiceOf(game.match) };
   }
 
-  // gibt es nichts mehr festzulegen, schließt der Dialog; eine Meldung darin ginge sonst mit ihm unter
-  const gone = loaded && game === undefined && !sending;
   const unread = message !== undefined;
   const refused = useRef(onRefused);
   refused.current = onRefused;
+
+  // @TM-242: hatte der Dialog noch nie ein Spiel, ist vielleicht nur der Stand des Geräts alt – einmal frisch lesen. Mit
+  // Konto auch die Spielkopie nachziehen: eine alte Kopie überdeckte sonst den frischen Stand.
+  const hadGame = useRef(false);
+  if (game !== undefined) {
+    hadGame.current = true;
+  }
+  const [reread, setReread] = useState(false);
+  const rereadStarted = useRef(false);
+  const source = useRef({ reload, context, entry, guest });
+  source.current = { reload, context, entry, guest };
+  const stale = loaded && game === undefined && !hadGame.current;
+  // Beim Einhängen gesetzt, nicht nur beim ersten Mal: Strict Mode hängt aus und wieder ein
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+  useEffect(() => {
+    // „schon gestartet“ statt Abbruch beim Aufräumen: in Strict Mode läuft der Effekt doppelt und soll doch ankommen
+    if (!stale || rereadStarted.current) {
+      return;
+    }
+    rereadStarted.current = true;
+    const read = async (): Promise<void> => {
+      const { reload: fresh, context: engineContext, entry: found, guest: withoutAccount } = source.current;
+      await fresh();
+      if (engineContext && found && !withoutAccount) {
+        await engineContext.engine.catchUp(found.matchId);
+      }
+    };
+    void binnenGrenze(read(), ANSWER_LIMIT_MS).catch(() => null).then((done) => {
+      // wer die Seite verlassen hat, bekommt dort keine Meldung mehr
+      if (done === null && mounted.current) {
+        refused.current('failed');
+      }
+      setReread(true);
+    });
+  }, [stale]);
+
+  // gibt es nichts mehr festzulegen, schließt der Dialog; eine Meldung darin ginge sonst mit ihm unter
+  const gone = loaded && game === undefined && !sending && (hadGame.current || reread);
   useEffect(() => {
     if (gone) {
       if (unread) {

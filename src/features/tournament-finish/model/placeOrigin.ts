@@ -4,6 +4,7 @@
  * Die Texte stehen in `tournament.finalStandings.origin.*` (DE/EN). Rein, ohne React.
  */
 import type { TFunction } from 'i18next';
+import { placementDecision } from '../../../core/models/advancementOrigin';
 import type { Tournament } from '../../../types/tournament';
 import type { PlaceOrigin } from '../../../core/standings/finalStandings';
 import { getGroupDisplayName } from '../../../utils/displayNames';
@@ -13,10 +14,21 @@ const GROUP_PLACE_KEYS = [
   'finalStandings.origin.groupPlace.5', 'finalStandings.origin.groupPlace.6', 'finalStandings.origin.groupPlace.7', 'finalStandings.origin.groupPlace.8',
 ] as const;
 
-export function placeOriginLabel(origin: PlaceOrigin, t: TFunction<'tournament'>, tournament: Pick<Tournament, 'groups'>): string {
+export function placeOriginLabel(
+  origin: PlaceOrigin, t: TFunction<'tournament'>, tournament: Pick<Tournament, 'groups' | 'matches'>, teamId: string,
+): string {
   switch (origin.kind) {
-    case 'placementGame':
+    case 'placementGame': {
+      // @ET-070/@ET-071: niemand „gewinnt“ ein Spiel, das nicht stattfand
+      const decision = placementDecision(tournament.matches, origin.finalType, teamId);
+      if (decision === 'decided') {
+        return t(`finalStandings.origin.${origin.finalType}.decided`);
+      }
+      if (decision === 'shared' && origin.finalType !== 'final') {
+        return t(`finalStandings.origin.${origin.finalType}.shared`);
+      }
       return t(`finalStandings.origin.${origin.finalType}.${origin.role}`);
+    }
     case 'koRound':
       return t(`finalStandings.origin.koRound.${origin.round}`);
     case 'open':

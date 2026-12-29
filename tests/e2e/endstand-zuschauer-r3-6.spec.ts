@@ -184,3 +184,13 @@ test.describe('R3-6 Endstand auf der Zuschauer-Seite (T2-UI)', () => {
     });
   }
 });
+
+test('@TM-239 Zuschauer: die Sieger-Karte sagt „Platz 1 von der Turnierleitung festgelegt“, ohne „Sieger Finale“; Handy 390 ohne Querlauf', async ({ page }, testInfo) => {
+  test.skip(imGebautenStand, 'Prüfstand nur am Dev-Server (gehört nicht in den Build)');
+  test.skip(testInfo.project.name !== 'desktop', 'nur Projekt desktop (setzt das Fenster selbst)');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/tests/e2e/harness/endstand-zuschauer.html?szene=festgelegt');
+  await expect(page.getByTestId('final-standings-winner-decided')).toHaveText('Platz 1 von der Turnierleitung festgelegt');
+  await expect(page.getByText('Sieger Finale')).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});

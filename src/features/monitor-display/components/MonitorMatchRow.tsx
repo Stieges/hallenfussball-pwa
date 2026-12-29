@@ -71,17 +71,19 @@ export function MonitorMatchRow({ match, tournament, theme, showScore = false, c
   const extraStyle: CSSProperties = { fontSize: list.fontSizes.note, fontWeight: cssVars.fontWeights.normal, color: colors.text, whiteSpace: 'nowrap', position: 'absolute', top: '100%', left: 0, right: 0, lineHeight: 1.2 };
 
   const labelId = useId();
-  const cardHeight = hoehe({ ...match, labelText: undefined });
+  const cardHeight = hoehe({ ...match, labelText: undefined, leadDecided: undefined });
+  // Zwischenzeile: Bezeichnung und bis zum Anpfiff „Turnierleitung hat entschieden“ (@TM-239); fehlt die Bezeichnung, steht der Satz allein
+  const labelLine = [match.labelText, match.leadDecided ? t('advancement.leadDecided') : undefined].filter(Boolean).join(' · ');
   return (
     <div
       data-testid="monitor-match-block"
       data-height-vh={String(hoehe(match))}
-      role={match.labelText ? 'group' : undefined}
-      aria-labelledby={match.labelText ? labelId : undefined}
+      role={labelLine ? 'group' : undefined}
+      aria-labelledby={labelLine ? labelId : undefined}
       style={{ width: '100%' }}
     >
       {/* Spielbezeichnung („Halbfinale 1“) als Zwischenzeile über der Karte, waagrecht mittig über der Standspalte (Spalten wie in der Karte, listRows rechnet die Höhe ein) */}
-      {match.labelText && (
+      {labelLine !== '' && (
         <div
           data-testid="monitor-match-labelline"
           style={{
@@ -90,12 +92,12 @@ export function MonitorMatchRow({ match, tournament, theme, showScore = false, c
             padding: `0 ${list.rowPaddingX}`, borderStyle: 'solid', borderColor: 'transparent', borderWidth: `0 ${cssVars.borderWidth.thin}`, marginBottom: list.labelGap,
           }}
         >
-          <div style={{ flex: `0 0 ${list.timeFieldWidth}` }} />
-          <div style={{ flex: '1 1 0' }} />
-          <div style={{ flex: `0 0 ${list.separatorWidth}`, display: 'flex', justifyContent: 'center' }}>
-            <div id={labelId} data-testid="monitor-match-label" style={{ whiteSpace: 'nowrap', fontSize: list.fontSizes.timeNote, fontWeight: cssVars.fontWeights.bold, color: colors.text, lineHeight: 1.2 }}>{match.labelText}</div>
+          {/* Die Fläche neben der Zeitspalte hat ihre Mitte über dem Stand; ein langer Satz verdrängt den Platzhalter und bleibt in der Karte */}
+          <div style={{ flex: `0 1 ${list.timeFieldWidth}`, minWidth: 0 }} />
+          <div style={{ flex: '1 0 auto', textAlign: 'center' }}>
+            {/* Block: sonst bestimmt die größere Namensschrift die Zeilenhöhe mit, höher als in listRows gerechnet (@ZM-189) */}
+            <span id={labelId} data-testid="monitor-match-label" style={{ display: 'block', whiteSpace: 'nowrap', fontSize: list.fontSizes.timeNote, fontWeight: cssVars.fontWeights.bold, color: colors.text, lineHeight: 1.2 }}>{labelLine}</span>
           </div>
-          <div style={{ flex: '1 1 0' }} />
         </div>
       )}
       <div

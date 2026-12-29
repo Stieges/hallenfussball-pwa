@@ -248,6 +248,7 @@ export const FinalStageSchedule: React.FC<FinalStageScheduleProps> = ({
                 badge={matchView?.badge}
                 clock={clockOf?.(match.id) ?? null}
                 viewStatus={matchView?.status}
+                leadDecided={matchView?.leadDecided}
                 isFinished={isFinished}
                 canEditScore={editable && onScoreChange !== undefined && !isFinished && !hasOpenSide(match, sides) && (status !== 'running' || canEndRunning)}
                 onScoreChange={onScoreChange}
