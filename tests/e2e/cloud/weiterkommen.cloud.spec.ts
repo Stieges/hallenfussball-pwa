@@ -411,7 +411,8 @@ test.describe('Weiterkommen festlegen mit Konto (@TM-231, @LZ-105)', () => {
       try {
         await expect(nachher.seite.getByTestId('final-standings-winner-decided')).toBeVisible({ timeout: WARTEN });
         await ohneGeheimes(nachher.seite);
-        await expect(nachher.monitor.locator('body')).toBeVisible();
+        // erst sichtbarer Inhalt, dann „steht nicht da“: sonst bestünde auch eine noch leere Seite
+        await expect(nachher.monitor.getByTestId('monitor-final-standings')).toContainText('DJK Berg', { timeout: WARTEN });
         await ohneGeheimes(nachher.monitor);
       } finally {
         await nachher.schliessen();

@@ -87,6 +87,12 @@ export function useAdvancement({ tournament, matchId, reload, onClose, onSaved, 
   const source = useRef({ reload, context, entry, guest });
   source.current = { reload, context, entry, guest };
   const stale = loaded && game === undefined && !hadGame.current;
+  // Beim Einhängen gesetzt, nicht nur beim ersten Mal: Strict Mode hängt aus und wieder ein
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
   useEffect(() => {
     // „schon gestartet“ statt Abbruch beim Aufräumen: in Strict Mode läuft der Effekt doppelt und soll doch ankommen
     if (!stale || rereadStarted.current) {
@@ -101,7 +107,8 @@ export function useAdvancement({ tournament, matchId, reload, onClose, onSaved, 
       }
     };
     void binnenGrenze(read(), ANSWER_LIMIT_MS).catch(() => null).then((done) => {
-      if (done === null) {
+      // wer die Seite verlassen hat, bekommt dort keine Meldung mehr
+      if (done === null && mounted.current) {
         refused.current('failed');
       }
       setReread(true);

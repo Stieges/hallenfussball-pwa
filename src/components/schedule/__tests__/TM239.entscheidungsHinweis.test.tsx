@@ -17,6 +17,7 @@ import { ADV, resultOfHf1 } from '../../../test/advancementKit';
 import { BOTH_ABSENT, bothAbsentTournament, patchMatch } from '../../../test/advancementUiKit';
 import type { Tournament } from '../../../types/tournament';
 import { PublicCurrentBlock } from '../../../features/public-view/components/PublicCurrentBlock';
+import { PublicFinalStandingsBlock } from '../../../features/public-view/components/PublicFinalStandings';
 import { FinalStandingsView } from '../../../features/tournament-finish/components/FinalStandingsView';
 import { FinalStageSchedule } from '../FinalStageSchedule';
 
@@ -62,8 +63,8 @@ describe('@TM-239 Zuschauer-Seite, Kopfblock', () => {
 });
 
 describe('Karte „Sieger“ (Produktfrage 1)', () => {
-  function finale(): Tournament {
-    const t = turnier();
+  function finale(kids = false): Tournament {
+    const t = turnier(kids);
     return patchMatch({ ...t, matches: t.matches.filter((m) => m.id === ADV.finale) }, ADV.finale, {
       ...BOTH_ABSENT, slotA: teamSlot(ADV.berg), slotB: teamSlot(ADV.sued), advanceTeamId: ADV.berg, finalType: 'final',
     });
@@ -83,4 +84,20 @@ describe('Karte „Sieger“ (Produktfrage 1)', () => {
   it('@ZM-102 Tabellen ausgeblendet: der Satz entfällt wie beim Strafstoßschießen', () => {
     expect(zeige({ variant: 'public', hideTableDetails: true })).not.toContain('von der Turnierleitung');
   });
+
+  // Der Server liefert im Kindermodus keinen Endstand. Käme er trotzdem (samt Festlegung), darf die Karte den Satz nicht zeigen:
+  // deshalb hier Endstand und Festlegung geliefert und die Ansicht als „abgeschlossen“ gestellt.
+  it.each<[string, boolean, boolean]>([['ohne Kindermodus', false, true], ['im Kindermodus', true, false]])(
+    '@TM-244 Zuschauer-Endstand %s, Festlegung geliefert → Karte „Sieger“ (%#)', (_name, kids, mitSatz) => {
+      const t = finale(kids);
+      const view = viewOf(t);
+      render(<PublicFinalStandingsBlock tournament={t} view={{ ...view, placement: { ...view.placement, state: 'final' } }} finalStandings={{
+        status: 'final', finishedAt: '2026-11-14T15:00:00+00:00', scorersPublic: false,
+        snapshot: { format: 1, appVersion: 'test', computedAt: '2026-11-14T15:00:00+00:00', ranking: computeFinalStandings(t).ranking, scorers: [] },
+      }} />);
+      const karte = screen.getByTestId('final-standings-winner').textContent ?? '';
+      expect(karte).toContain('DJK Berg');
+      expect(karte.includes('Platz 1 von der Turnierleitung festgelegt')).toBe(mitSatz);
+    },
+  );
 });

@@ -95,7 +95,8 @@ export function MonitorMatchRow({ match, tournament, theme, showScore = false, c
           {/* Die Fläche neben der Zeitspalte hat ihre Mitte über dem Stand; ein langer Satz verdrängt den Platzhalter und bleibt in der Karte */}
           <div style={{ flex: `0 1 ${list.timeFieldWidth}`, minWidth: 0 }} />
           <div style={{ flex: '1 0 auto', textAlign: 'center' }}>
-            <span id={labelId} data-testid="monitor-match-label" style={{ whiteSpace: 'nowrap', fontSize: list.fontSizes.timeNote, fontWeight: cssVars.fontWeights.bold, color: colors.text, lineHeight: 1.2 }}>{labelLine}</span>
+            {/* Block: sonst bestimmt die größere Namensschrift die Zeilenhöhe mit, höher als in listRows gerechnet (@ZM-189) */}
+            <span id={labelId} data-testid="monitor-match-label" style={{ display: 'block', whiteSpace: 'nowrap', fontSize: list.fontSizes.timeNote, fontWeight: cssVars.fontWeights.bold, color: colors.text, lineHeight: 1.2 }}>{labelLine}</span>
           </div>
         </div>
       )}
