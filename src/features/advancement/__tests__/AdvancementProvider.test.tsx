@@ -325,3 +325,55 @@ describe('@TM-083 Recht und Adresse', () => {
     expect(screen.queryByTestId('advancement-dialog')).toBeNull();
   });
 });
+
+/** Ein Gerät, das Halbfinale 1 noch als nicht gespielt kennt. */
+const old = () => patchMatch(bothAbsentTournament(), ADV.hf1, { matchStatus: 'scheduled', scoreA: undefined, scoreB: undefined, decidedBy: undefined, forfeitAbsent: undefined });
+
+describe('@TM-242 Link auf einem Gerät mit altem Stand', () => {
+  /** `reload` bringt den frischen Stand: wie in der App kommt er als neues Turnier an. */
+  function mountStale(fresh: Tournament, matchId: string = ADV.hf1) {
+    const holder: { update?: (t: Tournament) => void } = {};
+    // der Effekt läuft schon beim ersten Zeichnen; erst danach steht `update`
+    const reload = vi.fn(async () => { await Promise.resolve(); holder.update?.(fresh); });
+    const view = mount(old(), matchId, reload);
+    holder.update = view.update;
+    return { reload };
+  }
+
+  it('erst frisch lesen: danach fragt die App „Wer kommt weiter?“, die Adresse bleibt', async () => {
+    const { reload } = mountStale(bothAbsentTournament());
+    expect(await screen.findByText('Wer kommt weiter?')).toBeTruthy();
+    expect(screen.getByTestId('address').textContent).toContain('weiterkommen');
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('auch frisch nichts festzulegen: genau ein Lesen, still zu', async () => {
+    const { reload } = mountStale(old());
+    await waitFor(() => { expect(screen.getByTestId('address').textContent).toBe(''); });
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(env.toast.showWarning).not.toHaveBeenCalled();
+  });
+
+  it('unbekanntes Spiel: genau ein Lesen, still zu', async () => {
+    const { reload } = mountStale(old(), 'gibt-es-nicht');
+    await waitFor(() => { expect(screen.getByTestId('address').textContent).toBe(''); });
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(env.toast.showWarning).not.toHaveBeenCalled();
+  });
+
+  it('das Lesen antwortet nicht: nach der Frist Meldung, dann zu', async () => {
+    vi.useFakeTimers();
+    try {
+      const reload = vi.fn(() => new Promise<void>(() => undefined));
+      mount(old(), ADV.hf1, reload);
+      await act(async () => { await vi.advanceTimersByTimeAsync(14_999); });
+      expect(screen.getByTestId('address').textContent).toContain('weiterkommen');
+      await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+      expect(screen.getByTestId('address').textContent).toBe('');
+      expect(env.toast.showWarning).toHaveBeenCalledWith('Das hat nicht geklappt. Bitte versuche es noch einmal.');
+      expect(reload).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

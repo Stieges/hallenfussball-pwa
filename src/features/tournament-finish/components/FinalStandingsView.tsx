@@ -46,7 +46,7 @@ export function FinalStandingsView({ tournament, ranking, scorers, provisional, 
   const day = formatDay(finishedAt, i18n.language);
   const clock = formatClock(finishedAt, i18n.language);
   const originOf = (row: FinalStandingRow): string | null =>
-    hideTableDetails || gold ? null : row.place === 1 && note !== null ? t('finalStandings.originShootout') : placeOriginLabel(row.origin, t, tournament);
+    hideTableDetails || gold ? null : row.place === 1 && note !== null ? t('finalStandings.originShootout') : placeOriginLabel(row.origin, t, tournament, row.teamId);
   // Spalten Sp, Diff, Pkt nur, wenn der gespeicherte Stand Tabellenwerte trägt; gezeigt wird, was gespeichert ist, nie neu gerechnet (@ET-045)
   const withValues = !hideTableDetails && ranking.some((row) => row.tableValues !== undefined);
   return (

@@ -22,6 +22,7 @@ export { laufendeZeitstrafen, zeitstrafeRestText, hatZeitstrafen, KEINE_ZEITSTRA
 export { spectatorClockOf, spectatorClockForMatch, formatRemaining, regularKey, type SpectatorClock, type SpectatorClockInput, type SpectatorSectionKey } from './spectatorClock';
 export { viewStatus, viewStatusText, isLive, isUpcoming, isMatchInProgress } from './status';
 export { koFolgenVorschau, type KoStand, type FolgeVorschau, type FolgeStatus } from './koFolgenVorschau';
+export { isLeadDecided } from './leadDecided';
 export { sideView } from './sides';
 export { placementView, groupPhaseOpen } from './placement';
 export { localDateIso, toTournamentLocal, kickoffLocal, kickoffInstant, originalKickoffLocal, ORIGINAL_KICKOFF_MIN_DEVIATION_MINUTES, minutesBetween, clockKey, TOURNAMENT_TIME_ZONE } from './time';

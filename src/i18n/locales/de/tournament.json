@@ -2131,19 +2131,26 @@
     "origin": {
       "final": {
         "winner": "Sieger Finale",
-        "loser": "Verlierer Finale"
+        "loser": "Verlierer Finale",
+        "decided": "Finale, Platz festgelegt"
       },
       "thirdPlace": {
         "winner": "Sieger Spiel um Platz 3",
-        "loser": "Verlierer Spiel um Platz 3"
+        "loser": "Verlierer Spiel um Platz 3",
+        "decided": "Spiel um Platz 3, Platz festgelegt",
+        "shared": "Spiel um Platz 3, Platz geteilt"
       },
       "fifthSixth": {
         "winner": "Sieger Spiel um Platz 5",
-        "loser": "Verlierer Spiel um Platz 5"
+        "loser": "Verlierer Spiel um Platz 5",
+        "decided": "Spiel um Platz 5, Platz festgelegt",
+        "shared": "Spiel um Platz 5, Platz geteilt"
       },
       "seventhEighth": {
         "winner": "Sieger Spiel um Platz 7",
-        "loser": "Verlierer Spiel um Platz 7"
+        "loser": "Verlierer Spiel um Platz 7",
+        "decided": "Spiel um Platz 7, Platz festgelegt",
+        "shared": "Spiel um Platz 7, Platz geteilt"
       },
       "koRound": {
         "semi": "Verlierer Halbfinale",
