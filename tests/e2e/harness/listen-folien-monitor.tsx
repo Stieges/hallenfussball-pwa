@@ -2,6 +2,7 @@
  * Prüfstand Monitor-Listen-Folien „Spielplan Feld 1“ und „Nächste Spiele“ (Regel T2-UI; @ZM-187, @ZM-188, @ZM-185): ECHTE Folien-Komponente
  * (`SlideRenderer`), Design-Tokens, feste Anzeigesprache, Rahmen wie die Monitor-Seite. Turnier aus dem Kit `listFolienKit` (6 Teams,
  * 15 Spiele auf Feld 1). Nur Testumgebung, nicht Teil des Builds.
+ * Adresse: `entschieden=1`: vor dem ersten Finalspiel fehlten beide Teams, DJK bzw. Team A wurde festgelegt (@TM-239).
  * Adresse: `?szene=plan|naechste|finale&seite=<n>&namen=kurz|lang|bindestrich&verschoben=1&gewertet=1&strafstoss=1&rand=<Prozent>&anzahl=<Spiele>&namenliste=a|b|c&felder=2&feldname=<Text>`.
  */
 import ReactDOM from 'react-dom/client';
@@ -43,7 +44,21 @@ const turnier = q.get('zustaende') !== '1' ? mitFeld : {
   ...mitFeld,
   matches: mitFeld.matches.map((m) => (m.matchNumber === 5 ? verschiebe(m) : m.matchNumber === 6 ? { ...verschiebe(m), matchStatus: 'running' as const, scoreA: 1, scoreB: 0 } : m)),
 };
-const view = buildMonitorView(turnier);
+// `entschieden=1` (mit `finale`): Spiel 5 „beide nicht angetreten“ mit Festlegung, Spiel 6 ist daraus besetzt
+function mitEntscheidung(t: typeof mitFeld): typeof mitFeld {
+  const vor = t.matches.find((m) => m.matchNumber === 5);
+  const nach = t.matches.find((m) => m.matchNumber === 6);
+  if (vor === undefined || nach?.slotA.kind !== 'team') { return t; }
+  const teamId = nach.slotA.teamId;
+  return {
+    ...t,
+    matches: t.matches.map((m): Match => (m === vor
+      ? { ...m, matchStatus: 'finished', scoreA: 0, scoreB: 0, decidedBy: 'forfeit', forfeitAbsent: 'both', advanceTeamId: teamId }
+      : m === nach ? { ...m, slotA: { kind: 'team', teamId, resolvedFrom: { kind: 'matchResult', matchId: vor.id, role: 'winner' } } } : m)),
+  };
+}
+const gezeigt = q.get('entschieden') === '1' ? mitEntscheidung(turnier) : turnier;
+const view = buildMonitorView(gezeigt);
 // Namensbreite der schmalen Aufteilung nach dem Modell (em der Namensschrift); ohne Angabe steht die Folie in der bisherigen Aufteilung (@ZM-211)
 const rahmen = { overscan: rand, notice: false, aspect: window.innerWidth / window.innerHeight };
 const layout = szene === 'plan' ? scheduleFieldLayout(view, 1, rahmen) : szene === 'naechste' ? nextMatchesLayout(view, anzahl, rahmen, (feld) => getFieldDisplayName(feld, turnier)) : null;
@@ -57,8 +72,8 @@ const folie = (szene === 'finale'
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <I18nextProvider i18n={anzeigeI18n()}>
     <div style={{ ...containerStyle, containerType: 'size' }}>
-      <div style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden', containerType: 'size' }} data-testid="monitor-slide" data-pages={monitorPageCount(folie, turnier, view, undefined, { overscan: rand, notice: false })} data-namebreite-em={modellBreite === null ? undefined : String(modellBreite)} data-namechars={nameCharsPerLine({ overscan: rand, notice: false })}>
-        <SlideRenderer slide={folie} tournament={turnier} view={view} performanceSettings={PERFORMANCE_PROFILES.high} theme="dark" overscanPercent={rand} page={seite} />
+      <div style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden', containerType: 'size' }} data-testid="monitor-slide" data-pages={monitorPageCount(folie, gezeigt, view, undefined, { overscan: rand, notice: false })} data-namebreite-em={modellBreite === null ? undefined : String(modellBreite)} data-namechars={nameCharsPerLine({ overscan: rand, notice: false })}>
+        <SlideRenderer slide={folie} tournament={gezeigt} view={view} performanceSettings={PERFORMANCE_PROFILES.high} theme="dark" overscanPercent={rand} page={seite} />
       </div>
     </div>
   </I18nextProvider>,

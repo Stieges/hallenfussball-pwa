@@ -18,7 +18,7 @@ import { FinalSortableRow } from './FinalSortableRow';
 import { MatchForfeitAction, type MatchForfeitActions } from './MatchForfeitAction';
 import { resultFigures, type ResultFigures, type ResultStatus } from './matchResult';
 import { MatchStatusBadge } from '../ui/molecules/MatchStatusBadge';
-import { ShortLabel } from '../ui/atoms';
+import { LeadDecidedNote, ShortLabel } from '../ui/atoms';
 import { SlashBreaks } from '../ui/atoms/TeamName';
 import { MatchMenuSlot, OriginalTimeNote } from './MatchTimeShiftSlots';
 import { SwapWithButton } from './SwapWithButton';
@@ -181,7 +181,7 @@ export const FinalStageTable: React.FC<FinalStageTableProps> = ({
                       {!isDragging && <OriginalTimeNote matchId={match.id} />}
                       {!isDragging && !editingSchedule && <MatchMenuSlot matchId={match.id} />}
                     </td>
-                    <td style={{ ...tdStyle, ...matchLabelCellStyle }}>{finalMatchLabel(match, sides, t)}<MatchNeuBesetztSlot matchId={match.id} /></td>
+                    <td style={{ ...tdStyle, ...matchLabelCellStyle }}>{finalMatchLabel(match, sides, t)}<MatchNeuBesetztSlot matchId={match.id} />{matchViewOf(sides, match.id)?.leadDecided && <LeadDecidedNote testId={`match-lead-decided-${match.id}`} />}</td>
                     <td style={{
                       ...teamCellStyle,
                       ...winnerCellStyle(result, 'a'),

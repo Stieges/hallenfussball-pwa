@@ -6,12 +6,13 @@
  * keine eigene Rechnung, @SL-160). Die Vorwarnung rechnet `vorwarnungAktiv`; geblinkt wird je Spiel einmal beim ersten Aktivwerden und nie
  * bei „Bewegung reduzieren“ (@SL-156).
  */
-import { useEffect, useState, type ReactElement } from 'react';
+import { useContext, useEffect, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { kitConflict } from '../../../core/models/kit';
 import { useNeuBesetzt } from '../../../hooks/neuBesetztContext';
 import { usePrefersReducedMotion } from '../../../hooks/usePrefersReducedMotion';
 import { NextMatchRow } from '../../ui/molecules/NextMatchRow';
+import { MatchAdvancementContext } from '../../schedule/matchAdvancementContext';
 import type { CockpitPhase } from '../model/cockpitPhase';
 import { vorwarnungAktiv } from '../model/vorwarnung';
 import type { MatchSummary } from '../types';
@@ -41,6 +42,7 @@ export function NextMatchArea({ naechstes, phase, restSpielMs, layout = 'breit',
   const [blinktNoch, setBlinktNoch] = useState(false);
   const id = naechstes?.id ?? null;
   const neuBesetzt = useNeuBesetzt(id ?? '');
+  const advancement = useContext(MatchAdvancementContext);
   useEffect(() => {
     if (aktiv && id !== null && geblinktFuer !== id) { setGeblinktFuer(id); setBlinktNoch(true); }
   }, [aktiv, id, geblinktFuer]);
@@ -60,6 +62,8 @@ export function NextMatchArea({ naechstes, phase, restSpielMs, layout = 'breit',
       blinken={aktiv && !reduziert && blinktNoch && geblinktFuer === id}
       onBlinkEnde={() => setBlinktNoch(false)}
       neuBesetzt={neuBesetzt ? tt('matchCard.neuBesetzt') : undefined}
+      // @TM-239: nur am Laptop; am Handy steht die Zeile in einem festen Platz, dort zeigt ihn der Kopfstreifen des geöffneten Spiels
+      entschieden={layout === 'breit' && !aufTafel && advancement?.leadDecided(naechstes.id) === true ? tt('advancement.leadDecided') : undefined}
       verborgen={verborgen}
       aufTafel={aufTafel}
       breit={layout === 'breit'}

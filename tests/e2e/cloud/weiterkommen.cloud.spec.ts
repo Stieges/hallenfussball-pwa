@@ -17,7 +17,7 @@ import { neuLaden } from '../helpers/neuLaden';
 import { t } from '../helpers/i18n';
 import {
   anpfeifen, beideNichtAngetreten, festlegenAmServer, gespeicherterEndstand, gruppenAbschliessen, gruppenSpielen, kopiere,
-  lifecycle, sieg, spiel, zuruecknehmen, type Cup, type Finalrunde,
+  korrigieren, lifecycle, oeffentlichMachen, sieg, spiel, zuruecknehmen, type Cup, type Finalrunde, type Oeffentlich,
 } from './weiterkommenHilfen';
 
 const BILDER = path.join(process.cwd(), 'test-results', 'wk-bilder');
@@ -109,6 +109,26 @@ async function folgespielHat(page: Page, cup: Cup, matchId: string, name: string
   }, { message: `Folgespiel bekommt ${name}`, timeout: WARTEN }).toContain(name);
   const seite = (await spiel(cup, matchId)).team_a_id === cup.teamId(name) ? 'home' : 'away';
   await expect(page.getByTestId(`final-name-${matchId}-${seite}`)).toHaveText(name, { timeout: WARTEN });
+}
+
+const SATZ = 'Turnierleitung hat entschieden';
+/** Grund mit eigenem Wortlaut, damit „steht nirgends öffentlich“ prüfbar ist. */
+const GRUND = 'Münzwurf-wk5';
+
+/** Zuschauer ohne Konto: Zuschauer-Seite und Monitor derselben Kopie. */
+async function publikum(browser: Browser, cup: Cup, ziel: Oeffentlich): Promise<{ seite: Page; monitor: Page; schliessen: () => Promise<void> }> {
+  const context = await browser.newContext({ viewport: LAPTOP, locale: 'de-DE' });
+  const seite = await context.newPage();
+  await seite.goto(`/#/live/${ziel.code}`);
+  const monitor = await context.newPage();
+  await monitor.setViewportSize({ width: 1920, height: 1080 });
+  await monitor.goto(`/#/display/${cup.id}/${ziel.monitorId}`);
+  return { seite, monitor, schliessen: () => context.close() };
+}
+
+async function ohneGeheimes(page: Page): Promise<void> {
+  await expect(page.locator('body')).not.toContainText(GRUND);
+  await expect(page.locator('body')).not.toContainText('Sieger Finale');
 }
 
 async function abschlussOeffnen(page: Page, cup: Cup): Promise<void> {
@@ -336,6 +356,111 @@ test.describe('Weiterkommen festlegen mit Konto (@TM-231, @LZ-105)', () => {
         await animationenFertig(helfer);
         await expect(helfer.getByTestId('match-action-advancement')).toHaveCount(0);
       }
+    });
+  });
+
+  test('D1: Halbfinale festgelegt → Hinweis bei Zuschauern und am Monitor → Finale und Platz 3 „beide“ → abgeschlossen (@TM-239, @ET-070, @ET-071)', async ({ browser }) => {
+    await mitCup(browser, async ({ cup, finals, page }) => {
+      const ziel = await oeffentlichMachen(cup);
+      await finalrundeOeffnen(page, cup);
+      await wertungBeide(page, finals.hf1);
+      await wahl(page, 'DJK Berg').click();
+      await page.getByTestId('advancement-reason').fill(GRUND);
+      await page.getByTestId('advancement-confirm').click();
+      await expect(dialog(page)).toHaveCount(0, { timeout: WARTEN });
+      await expect.poll(async () => (await spiel(cup, finals.finale)).team_a_id ?? (await spiel(cup, finals.finale)).team_b_id, { timeout: WARTEN }).not.toBeNull();
+
+      const vorher = await publikum(browser, cup, ziel);
+      try {
+        for (const id of [finals.finale, finals.platz3]) {
+          await expect(vorher.seite.locator(`[data-testid="match-lead-decided-${id}"]:visible`)).toHaveText(SATZ, { timeout: WARTEN });
+        }
+        await expect(vorher.monitor.getByTestId('monitor-match-label').filter({ hasText: SATZ })).toHaveCount(2, { timeout: WARTEN });
+        await ohneGeheimes(vorher.seite);
+        await ohneGeheimes(vorher.monitor);
+      } finally {
+        await vorher.schliessen();
+      }
+
+      await sieg(cup, finals.hf2, 'SV Süd');
+      await finalrundeOeffnen(page, cup);
+      await folgespielHat(page, cup, finals.finale, 'SV Süd');
+      await wertungBeide(page, finals.finale);
+      await wahl(page, 'DJK Berg').click();
+      await page.getByTestId('advancement-reason').fill(GRUND);
+      await page.getByTestId('advancement-confirm').click();
+      await expect(dialog(page)).toHaveCount(0, { timeout: WARTEN });
+      await wertungBeide(page, finals.platz3);
+      await page.getByTestId('advancement-choice-shared').click();
+      await page.getByTestId('advancement-reason').fill(GRUND);
+      await page.getByTestId('advancement-confirm').click();
+      await expect(dialog(page)).toHaveCount(0, { timeout: WARTEN });
+      await expect.poll(async () => (await spiel(cup, finals.platz3)).advance_shared, { timeout: WARTEN }).toBe(true);
+
+      await abschlussOeffnen(page, cup);
+      await abschliessen(page, cup);
+      const endstand = await gespeicherterEndstand(cup);
+      expect(endstand.slice(0, 5).map((z) => z.platz)).toEqual([1, 2, 3, 3, 5]);
+      expect(endstand[0].team).toBe('DJK Berg');
+      await page.goto(`/#/tournament/${cup.id}/standings`);
+      await page.getByTestId('tabellen-view-final').click({ timeout: WARTEN });
+      await expect(page.getByText('Finale, Platz festgelegt')).toHaveCount(2, { timeout: WARTEN });
+      await expect(page.getByText('Spiel um Platz 3, Platz geteilt')).toHaveCount(2);
+
+      const nachher = await publikum(browser, cup, ziel);
+      try {
+        await expect(nachher.seite.getByTestId('final-standings-winner-decided')).toBeVisible({ timeout: WARTEN });
+        await ohneGeheimes(nachher.seite);
+        await expect(nachher.monitor.locator('body')).toBeVisible();
+        await ohneGeheimes(nachher.monitor);
+      } finally {
+        await nachher.schliessen();
+      }
+    });
+  });
+
+  test('D2: Halbfinale nach der Festlegung im Spiel um Platz 3 korrigieren → „FC Nord gegen SV Süd“, neu werten, abschließen (@ET-072)', async ({ browser }) => {
+    await mitCup(browser, async ({ cup, finals, page }) => {
+      await sieg(cup, finals.hf1, 'FC Nord');
+      await sieg(cup, finals.hf2, 'TSV West');
+      await finalrundeOeffnen(page, cup);
+      await folgespielHat(page, cup, finals.platz3, 'SV Süd');
+      await wertungBeide(page, finals.platz3);
+      await festlegen(page, 'DJK Berg');
+
+      await zuruecknehmen(finals.platz3);
+      await zuruecknehmen(finals.hf1);
+      await korrigieren(cup, finals.hf1, 'DJK Berg');
+      await finalrundeOeffnen(page, cup);
+      await folgespielHat(page, cup, finals.platz3, 'FC Nord');
+      await folgespielHat(page, cup, finals.platz3, 'SV Süd');
+      const offen = await spiel(cup, finals.platz3);
+      expect(offen.forfeit_absent, 'nicht gewertet').toBeNull();
+      expect(offen.advance_team_id).toBeNull();
+
+      await wertungBeide(page, finals.platz3);
+      await festlegen(page, 'FC Nord');
+      await sieg(cup, finals.finale, 'DJK Berg');
+      await abschlussOeffnen(page, cup);
+      await abschliessen(page, cup);
+      expect((await gespeicherterEndstand(cup)).slice(0, 4)).toEqual([
+        { platz: 1, team: 'DJK Berg' }, { platz: 2, team: 'TSV West' }, { platz: 3, team: 'FC Nord' }, { platz: 4, team: 'SV Süd' },
+      ]);
+    });
+  });
+
+  test('D3: Gerät mit altem Stand öffnet den Link zum Festlegen → der Dialog erscheint (@TM-242)', async ({ browser }) => {
+    await mitCup(browser, async ({ cup, finals, geraet }) => {
+      const alt = await geraet();
+      await finalrundeOeffnen(alt, cup);
+      const context = alt.context();
+      await alt.close();
+
+      await beideNichtAngetreten(cup, finals.hf1);
+      const neu = await context.newPage();
+      await finalrundeOeffnen(neu, cup, `&weiterkommen=${finals.hf1}`);
+      await expect(dialog(neu)).toBeVisible({ timeout: WARTEN });
+      await expect(wahl(neu, 'DJK Berg')).toBeEnabled({ timeout: WARTEN });
     });
   });
 });

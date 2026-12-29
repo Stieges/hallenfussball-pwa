@@ -2092,6 +2092,7 @@
     }
   },
   "finalStandings": {
+    "winnerDecided": "Platz 1 von der Turnierleitung festgelegt",
     "title": "Endstand",
     "tab": "Endstand",
     "provisionalBadge": "vorläufig",
@@ -2333,6 +2334,7 @@
     }
   },
   "advancement": {
+    "leadDecided": "Turnierleitung hat entschieden",
     "titleAdvance": "{{match}}: Weiterkommen festlegen",
     "titleAdvanceChange": "{{match}}: Weiterkommen ändern",
     "titlePlaces": "{{match}}: Plätze festlegen",

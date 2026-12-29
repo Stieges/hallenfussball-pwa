@@ -7,14 +7,14 @@ import { MatchStatusBadge } from '../../../components/ui/molecules/MatchStatusBa
 import type { MatchStatusBadgeTone } from '../../../components/ui/molecules/matchStatusBadgeStyle';
 
 interface MonitorTimeNotesProps {
-  match: Pick<MatchView, 'originalKickoff'>;
+  match: Pick<MatchView, 'originalKickoff' | 'leadDecided'>;
   /** Kontrast am Monitor mindestens 7:1: die volle Textfarbe des Themas, nicht der gedämpfte Ton */
   color: string;
   /** Vorsilbe der Test-Kennungen: `${prefix}-original` */
   testIdPrefix: string;
 }
 
-/** Kleine Zeile neben einer Uhrzeit (Live-Folie, nächstes Spiel): „(war hh:mm)“ (@ZP-004, @ZP-046). */
+/** Kleine Zeilen neben einer Uhrzeit (Live-Folie, nächstes Spiel): „(war hh:mm)“ (@ZP-004, @ZP-046), „Turnierleitung hat entschieden“ (@TM-239). */
 export function MonitorTimeNotes({ match, color, testIdPrefix }: MonitorTimeNotesProps) {
   const { t } = useTranslation('tournament');
   const note: CSSProperties = { fontSize: displayList.fontSizes.timeNote, fontWeight: cssVars.fontWeights.normal, color };
@@ -23,6 +23,7 @@ export function MonitorTimeNotes({ match, color, testIdPrefix }: MonitorTimeNote
       {match.originalKickoff && (
         <div data-testid={`${testIdPrefix}-original`} style={note}>{t('timeShift.original', { time: match.originalKickoff.time })}</div>
       )}
+      {match.leadDecided && <div data-testid={`${testIdPrefix}-lead`} style={note}>{t('advancement.leadDecided')}</div>}
     </>
   );
 }

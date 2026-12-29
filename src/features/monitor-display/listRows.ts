@@ -129,6 +129,11 @@ export function nameLines(text: string, perLine: number): number {
   return lines;
 }
 
+/** Hat das Spiel eine Zwischenzeile über der Karte: Bezeichnung oder „Turnierleitung hat entschieden“ (@TM-239)? */
+export function hasLabelLine(match: Pick<MatchView, 'labelText' | 'leadDecided'>): boolean {
+  return Boolean(match.labelText) || match.leadDecided === true;
+}
+
 /**
  * Höhe eines Spiels in vh (Zwischenzeile mit der Bezeichnung, falls vorhanden, plus Zeilenkarte aus Polster, Rahmen, Inhalt). Uhrzeit, Teamnamen und Stand stehen senkrecht mittig; Zusatzzeilen hängen
  * außerhalb des Flusses direkt unter Uhrzeit bzw. Stand (@ZM-189). Damit sie nicht abgeschnitten werden, muss der Inhalt die Zusatzzeilen
@@ -144,7 +149,7 @@ export function rowHeight(match: MatchView, cols: ListColumns, frame: ListFrame 
   const zusatzZeit = (cols.state ? note : 0) + (cols.field ? note : 0);
   const timeCell = unterMitte(num(displayList.fontSizes.time) * LINE, zusatzZeit);
   // Die Spielbezeichnung („Halbfinale 1“) ist eine eigene Zwischenzeile über der Zeilenkarte und gehört zum Spiel (Höhe: Zeile plus Abstand)
-  const zwischenzeile = match.labelText ? num(displayList.fontSizes.timeNote) * LINE + num(displayList.labelGap) : 0;
+  const zwischenzeile = hasLabelLine(match) ? num(displayList.fontSizes.timeNote) * LINE + num(displayList.labelGap) : 0;
   const unten = reserveExtra ? Math.max(0, note - 0.8 * padY) : 0;
   const scoreLine = num(displayList.fontSizes.score) * LINE;
   const scoreCell = unten > 0 ? 2 * (scoreLine / 2 + unten) : scoreLine;

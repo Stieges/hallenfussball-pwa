@@ -28,6 +28,8 @@ export interface NextMatchRowProps {
   wechsel?: { text: string; anteil: number };
   /** Marke „neu besetzt“ (@TM-070, @TM-165): das Wort, wenn das nächste Spiel sie trägt; sonst `undefined`. */
   neuBesetzt?: string;
+  /** Satz „Turnierleitung hat entschieden“ (@TM-239), wenn er am nächsten Spiel steht. */
+  entschieden?: string;
   testId: string;
   /** Der Platz bleibt reserviert, die Zeile ist nicht zu sehen (Handy vor der Vorwarnung, @SL-155: die Tasten springen nie). */
   verborgen?: boolean;
@@ -102,6 +104,7 @@ export function NextMatchRow(p: NextMatchRowProps): ReactElement {
       <Team team={p.teams[1]} index={1} testId={p.testId} breit={breit} />{' '}
       <span aria-hidden="true">·</span>{' '}
       <span>{p.anstossText}</span>
+      {p.entschieden !== undefined && <><span aria-hidden="true">·</span>{' '}<span data-testid={`${p.testId}-entscheidung`}>{p.entschieden}</span></>}
       {p.neuBesetzt !== undefined && <NeuBesetztMarke testId={`${p.testId}-neu-besetzt`}>{p.neuBesetzt}</NeuBesetztMarke>}
       {p.wechsel && <span data-testid={`${p.testId}-wechsel`} style={{ fontWeight: cssVars.fontWeights.semibold }}>{p.wechsel.text}</span>}
       {p.leibchen && (

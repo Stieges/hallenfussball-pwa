@@ -168,3 +168,36 @@ export async function gespeicherterEndstand(cup: Cup): Promise<Array<{ platz: nu
   const ranking = (row?.snapshot as { ranking?: Array<{ teamId: string; place: number }> } | undefined)?.ranking ?? [];
   return ranking.map((r) => ({ platz: r.place, team: cup.teamName(r.teamId) }));
 }
+
+export interface Oeffentlich { code: string; monitorId: string }
+
+/** Macht die Kopie öffentlich (Zuschauer-Seite) und legt einen Monitor mit „Nächste Spiele“ an. */
+export async function oeffentlichMachen(cup: Cup): Promise<Oeffentlich> {
+  const monitorId = randomUUID();
+  const jetzt = new Date().toISOString();
+  const [row] = await svc('GET', `/rest/v1/tournaments?id=eq.${cup.id}&select=config`);
+  const monitor = {
+    id: monitorId, name: 'Haupthalle', defaultSlideDuration: 15, transition: 'none', transitionDuration: 0, theme: 'dark', performanceMode: 'high',
+    slides: [{ id: randomUUID(), type: 'next-matches', config: { matchCount: 5 }, duration: null, order: 0 }], createdAt: jetzt, updatedAt: jetzt,
+  };
+  await svc('PATCH', `/rest/v1/tournaments?id=eq.${cup.id}`, { published_at: jetzt, config: { ...(row.config as object), monitors: [monitor] } });
+  const { url, anonKey } = getLocalServiceRoleClient();
+  const res = await fetch(`${url}/rest/v1/rpc/make_tournament_public`, {
+    method: 'POST',
+    headers: { apikey: anonKey, Authorization: `Bearer ${getStoredAccessToken('owner')}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ tournament_id: cup.id }),
+  });
+  expect(res.ok, `make_tournament_public: ${res.status}`).toBe(true);
+  const code = `W${randomUUID().replace(/[^2-9a-f]/g, '').slice(0, 5).toUpperCase()}`;
+  await svc('PATCH', `/rest/v1/tournaments?id=eq.${cup.id}`, { share_code: code });
+  return { code, monitorId };
+}
+
+/** Ergebnis nach einer Rücknahme neu eintragen (Korrektur): `sieger` gewinnt 2:1. */
+export async function korrigieren(cup: Cup, matchId: string, sieger: string): Promise<void> {
+  const match = await spiel(cup, matchId);
+  const heim = match.team_a_id === cup.teamId(sieger);
+  await eintragen(matchId, 'RESULT_ENTRY', {
+    section: null, clockMs: null, payload: { scores: { [match.team_a_id ?? '']: heim ? 2 : 1, [match.team_b_id ?? '']: heim ? 1 : 2 } },
+  });
+}

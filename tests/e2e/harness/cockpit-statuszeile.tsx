@@ -4,6 +4,7 @@
  * laufendem Spiel (echte Engine, echter Speicher). Nur der Server-Aufruf `hall_sound_status` ist gefälscht, das Lautsprecher-Gerät ein Doppel der Laufzeit.
  * Daten wie im Mockup: Hallencup Süd, Feld 1, Spiel 11, FC Nord – SV Süd, 2:1, 2. Halbzeit. Nur Testumgebung, nicht Teil des Builds.
  * Aufruf: `?fall=ohne|bereit|pruefen|feld2|ton|eigen&alt=1` (`alt=1`: Kopf wie vor H4-17, die Statuszeile ohne `nurStoerungen`; `&thema` kommt vom Test).
+ *   entschieden (@TM-239): vor dem Anpfiff; Heim steht da, weil die Turnierleitung nach „beide nicht angetreten“ entschieden hat ·
  *   ohne: kein Hallen-Lautsprecher · bereit: Feld 1 bereit · pruefen: Feld 1 bereit mit „Prüfen“ · feld2: Feld 1 bereit, Feld 2 nicht bereit ·
  *   feld2ton (H4-18): dieses Handy ist Lautsprecher nur von Feld 2, Ton nicht aktiviert (Cockpit von Feld 1) · feld1 (H4-18): Feld 1 nicht bereit (anderes Gerät, Server-Stand) · ton: dieses Handy ist Lautsprecher von Feld 1, Ton nicht aktiviert · eigen: dieses Handy ist Lautsprecher von Feld 1 und bereit (Streifen darf nicht erscheinen).
  */
@@ -32,6 +33,7 @@ import { MatchEngineContext, type MatchEngineContextValue } from '../../../src/f
 import { buildValidMatches, computeLiveMatches } from '../../../src/hooks/engineMatchModel';
 import { useEngineCommandWiring } from '../../../src/hooks/useEngineCommandWiring';
 import { looseVs } from '../../../src/test/matchSlotFixtures';
+import { AdvancementProvider } from '../../../src/features/advancement/AdvancementProvider';
 import { __setzeHallStatusRpcFuerPruefstand } from '../../../src/features/hallenton/useHallStatus';
 import { setzeEinschaltung, setzeLaufzeit } from '../../../src/features/hallenton/lautsprecherGeraet';
 import type { HallLautsprecherLaufzeit, LaufzeitSnapshot } from '../../../src/features/hallenton/runtime/HallLautsprecherLaufzeit';
@@ -43,13 +45,22 @@ const SPIEL = 'match-11';
 const CTX: MatchContext = { matchId: SPIEL, teamAId: 'fc-nord', teamBId: 'sv-sued' };
 const MIN = 60_000;
 const ANPFIFF = new Date(2026, 10, 21, 14, 2).getTime();
-const FAELLE = ['ohne', 'bereit', 'pruefen', 'feld2', 'ton', 'eigen', 'feld1', 'feld2ton'] as const;
+const FAELLE = ['ohne', 'bereit', 'pruefen', 'feld2', 'ton', 'eigen', 'feld1', 'feld2ton', 'entschieden'] as const;
 type Fall = (typeof FAELLE)[number];
 
 const turnier = {
   id: TID, title: 'Hallencup Süd', name: 'Hallencup Süd', numberOfFields: 2, groupPhaseGameDuration: 12, gamePeriods: 2, halftimeBreak: 1,
   matches: [{ id: SPIEL, ...looseVs('fc-nord', 'sv-sued'), round: 1, field: 1, matchNumber: 11, scheduledTime: new Date(ANPFIFF).toISOString() }],
   teams: [{ id: 'fc-nord', name: 'FC Nord' }, { id: 'sv-sued', name: 'SV Süd' }],
+} as unknown as Tournament;
+
+/** `entschieden`: davor das Spiel „beide nicht angetreten“ mit Festlegung FC Nord; Spiel 11 ist daraus besetzt. */
+const turnierEntschieden = {
+  ...turnier,
+  matches: [
+    { id: 'match-7', ...looseVs('fc-nord', 'sv-sued'), round: 0, field: 1, matchNumber: 7, matchStatus: 'finished', scoreA: 0, scoreB: 0, decidedBy: 'forfeit', forfeitAbsent: 'both', advanceTeamId: 'fc-nord' },
+    { ...turnier.matches[0], slotA: { kind: 'team', teamId: 'fc-nord', resolvedFrom: { kind: 'matchResult', matchId: 'match-7', role: 'winner' } } },
+  ],
 } as unknown as Tournament;
 
 type Sprecher = { field: number; state: 'ready' | 'not_activated'; ageMs: number; outputHint: boolean };
@@ -74,7 +85,7 @@ function laufzeitDoppel(zustand: 'not_activated' | 'ready', feld = 1): HallLauts
   return { subscribe: () => () => undefined, getSnapshot: () => snapshot, stop: () => undefined } as unknown as HallLautsprecherLaufzeit;
 }
 
-async function baueKontext(jetzt: { wert: number }): Promise<MatchEngineContextValue> {
+async function baueKontext(jetzt: { wert: number }, vorAnpfiff = false): Promise<MatchEngineContextValue> {
   const store = new LocalMatchStore();
   const clock = new ClockSync(() => Promise.resolve(jetzt.wert), () => jetzt.wert, { get: () => JSON.stringify({ offsetMs: 0, measuredAt: 1 }), set: () => undefined });
   const ausgang = emptyOutboxStatus();
@@ -83,6 +94,7 @@ async function baueKontext(jetzt: { wert: number }): Promise<MatchEngineContextV
   const konto = `pruefstand-${Date.now()}`;
   await engine.start(konto);
   await engine.ensureMatch(SPIEL, CTX, TID);
+  if (vorAnpfiff) { return { engine, store, clock, sender, accountId: konto } as unknown as MatchEngineContextValue; }
   const befehle = new MatchCommands({ engine, store, sender, accountId: konto });
   const regeln = serverRules({ durationMinutes: null, phase: null, groupPhaseDuration: 12, finalRoundDuration: null, config: { gamePeriods: 2, halftimeBreak: 1 }, finalsConfig: null });
   jetzt.wert = ANPFIFF;
@@ -101,9 +113,9 @@ async function baueKontext(jetzt: { wert: number }): Promise<MatchEngineContextV
 
 const nichts = (): undefined => undefined;
 
-function Cockpit({ kontext }: { kontext: MatchEngineContextValue }) {
-  const gueltig = useMemo(() => buildValidMatches(turnier), []);
-  const berechne = useCallback(() => computeLiveMatches(kontext, gueltig, new Set([SPIEL]), turnier, new Map()), [kontext, gueltig]);
+function Cockpit({ kontext, turnier }: { kontext: MatchEngineContextValue; turnier: Tournament }) {
+  const gueltig = useMemo(() => buildValidMatches(turnier), [turnier]);
+  const berechne = useCallback(() => computeLiveMatches(kontext, gueltig, new Set([SPIEL]), turnier, new Map()), [kontext, gueltig, turnier]);
   const [spiele, setSpiele] = useState(berechne);
   useEffect(() => kontext.engine.subscribe(() => { setSpiele(berechne()); }), [kontext, berechne]);
   const verdrahtung = useEngineCommandWiring(turnier, kontext, spiele);
@@ -125,6 +137,8 @@ export function Seite() {
   const fall = FAELLE.find((f) => f === params.get('fall')) ?? 'ohne';
   const alt = params.get('alt') === '1';
   const [kontext, setKontext] = useState<MatchEngineContextValue | null>(null);
+  const entschieden = fall === 'entschieden';
+  const gezeigt = entschieden ? turnierEntschieden : turnier;
   useEffect(() => {
     let abgebrochen = false;
     // `data-antwort="1"` am Wurzelelement: die erste Antwort des gefälschten Servers ist gegeben (die Tests warten darauf, bevor sie „keine Zeile“ prüfen)
@@ -137,7 +151,7 @@ export function Seite() {
       setzeEinschaltung({ turnierId: TID, felder: [feld], name: 'Handy Tom' });
       setzeLaufzeit(laufzeitDoppel(fall === 'eigen' ? 'ready' : 'not_activated', feld));
     }
-    void baueKontext({ wert: ANPFIFF }).then((k) => { if (!abgebrochen) { setKontext(k); } });
+    void baueKontext({ wert: ANPFIFF }, fall === 'entschieden').then((k) => { if (!abgebrochen) { setKontext(k); } });
     return () => { abgebrochen = true; };
   }, [fall]);
   if (!kontext) { return null; }
@@ -150,7 +164,9 @@ export function Seite() {
             statuszeile={<HallStatusZeile tournamentId={TID} />}
           />
         ) : <ManagementTabKopf tournament={turnier} feld={1} onFeld={nichts} halter={{}} onTastenkuerzel={nichts} />}
-        <Cockpit kontext={kontext} />
+        {entschieden
+          ? <AdvancementProvider tournament={gezeigt} reload={() => Promise.resolve()}><Cockpit kontext={kontext} turnier={gezeigt} /></AdvancementProvider>
+          : <Cockpit kontext={kontext} turnier={gezeigt} />}
       </div>
       <HallGeraetStreifen />
     </MatchEngineContext.Provider>

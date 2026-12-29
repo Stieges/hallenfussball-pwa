@@ -2092,6 +2092,7 @@
     }
   },
   "finalStandings": {
+    "winnerDecided": "1st place decided by the tournament management",
     "title": "Final standings",
     "tab": "Final standings",
     "provisionalBadge": "provisional",
@@ -2333,6 +2334,7 @@
     }
   },
   "advancement": {
+    "leadDecided": "Decided by the tournament management",
     "titleAdvance": "{{match}}: decide who advances",
     "titleAdvanceChange": "{{match}}: change who advances",
     "titlePlaces": "{{match}}: decide the places",
