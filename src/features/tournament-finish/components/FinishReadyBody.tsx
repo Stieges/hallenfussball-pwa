@@ -48,9 +48,12 @@ export function FinishReadyBody({ ready, tournament, topNotice, showWarnings = t
         <span style={winnerIcon} aria-hidden="true"><Icons.Trophy size={iconSizeValues.lg} /></span>
         <span style={{ ...tightStack, gap: cssVars.spacing.xs, minWidth: 0 }}>
           <span style={small}>{winners.length > 1 ? t('finish.ready.sharedFirst') : t('finish.ready.winner')}</span>
-          {winners.map((winner) => (
-            <strong key={winner.teamId} style={{ fontSize: cssVars.fontSizes.xxl, lineHeight: cssVars.lineHeights.headlineMd, overflowWrap: 'anywhere' }}><TeamName name={winner.teamName} /></strong>
-          ))}
+          {/* Mehr Abstand zwischen den Namen, damit zwei umbrochene Namen nicht wie einer gelesen werden */}
+          <span style={{ ...tightStack, gap: cssVars.spacing.md }}>
+            {winners.map((winner) => (
+              <strong key={winner.teamId} style={{ fontSize: cssVars.fontSizes.xxl, lineHeight: cssVars.lineHeights.headlineMd, overflowWrap: 'anywhere' }}><TeamName name={winner.teamName} /></strong>
+            ))}
+          </span>
           {note !== null && <span style={small}><HyphenSafe text={t('finish.ready.shootout', { winner: note.winner, loser: note.loser, other: note.otherName })} /></span>}
         </span>
       </div>
