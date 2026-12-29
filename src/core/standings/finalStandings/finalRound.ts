@@ -18,6 +18,7 @@ import { isGroupMatchDecided } from '../countsForStandings';
 import { rankTournamentGroup } from '../tournamentTable';
 import { compareByCriteria, KO_ROUNDS, koLossRounds, koRoundOf, perGameCriteria, perGameOf, tallyTeams, type KoRound, type Tally } from './koLosers';
 import { legacyStandings } from './legacy';
+import { orderAcrossGroups, sharesAcrossGroups } from './rankAcrossGroups';
 import type { ComputedFinalStandings, FinalStandingRow } from './types';
 import type { FinalStandingsTournament } from './index';
 
@@ -76,12 +77,9 @@ export function finalRoundStandings(t: FinalStandingsTournament): ComputedFinalS
       place: 0, teamId: row.teamId, teamName: row.teamName, origin: { kind: 'koRound', round }, perGame: perGameOf(tallyOf(row)),
     })));
   const koIds = new Set(koLosers.map((row) => row.teamId));
-  // In der Gruppenphase Ausgeschiedene (@ET-010, @ET-017, @ET-018, @ET-019): zuerst der Gruppenplatz, dann die Wertung je Spiel
-  // (gleiche Bausteine wie bei den K.-o.-Verlierern); gleichauf über Gruppen hinweg = geteilter Platz.
-  const groupPlaceOf = (row: FinalStandingRow): number => (row.origin.kind === 'groupPlace' ? row.origin.place : 0);
-  const groupOf = (row: FinalStandingRow): string => (row.origin.kind === 'groupPlace' ? row.origin.group : '');
-  const fromGroup = rest.filter((row) => !koIds.has(row.teamId))
-    .sort((a, b) => groupPlaceOf(a) - groupPlaceOf(b) || compareByCriteria(tallyOf(a), tallyOf(b), criteria)); // stabil
+  // In der Gruppenphase Ausgeschiedene (@ET-010, @ET-017, @ET-018, @ET-019): Reihenfolge über die Gruppen (`rankAcrossGroups.ts`).
+  const wertung = { tallyOf, criteria };
+  const fromGroup = orderAcrossGroups(rest.filter((row) => !koIds.has(row.teamId)), wertung);
 
   // Platzziffern: die freien Plätze der Reihe nach; geteilt = Ziffer des Vorgängers, danach geht es so viele Plätze später weiter.
   const taken = takenPlaces(placed);
@@ -97,8 +95,7 @@ export function finalRoundStandings(t: FinalStandingsTournament): ComputedFinalS
     const previous = sequence[i - 1];
     const shares = i > 0 && (row.origin.kind === 'koRound'
       ? previous.origin.kind === 'koRound' && previous.origin.round === row.origin.round && sameWertung(previous, row)
-      : previous.origin.kind !== 'koRound' && (previous.place === row.place // vorher geteilt (Entscheidung der Turnierleitung)
-        || (groupOf(previous) !== groupOf(row) && groupPlaceOf(previous) === groupPlaceOf(row) && sameWertung(previous, row))));
+      : previous.origin.kind !== 'koRound' && sharesAcrossGroups(previous, row, wertung));
     numbered.push({ ...row, place: shares ? numbered[i - 1].place : free[i] });
   });
 

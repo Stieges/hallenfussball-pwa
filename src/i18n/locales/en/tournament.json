@@ -640,6 +640,7 @@
     "fullscreen": "Fullscreen",
     "placementLogic": "Placement logic:",
     "placementLogicFinals": "Final round matches decide first, otherwise the place in the group. If teams are level, values per match count:",
+    "placementLogicGroups": "The place in the group counts first. For the same group place, values per match count:",
     "playoff": "Playoff",
     "open": "{{match}} – open",
     "groupStage": "Group stage",
@@ -1990,6 +1991,7 @@
     },
     "ready": {
       "winner": "Winner",
+      "sharedFirst": "First place, shared",
       "shootout": "Place 1 decided by penalty shootout: {{winner}}:{{loser}} against {{other}}",
       "podium": "Final standings: places 1 to 3",
       "points": "$t(sport:tabelle.pointsCount, {\"count\": {{points}} })",

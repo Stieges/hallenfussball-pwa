@@ -717,6 +717,7 @@
     "incomplete_one": "Der Spielplan lässt sich so nicht vollständig erstellen: {{count}} Spiel passt nicht hinein. Bitte ein weiteres Feld hinzufügen oder die Mindestpause verkürzen.",
     "incomplete_other": "Der Spielplan lässt sich so nicht vollständig erstellen: {{count}} Spiele passen nicht hinein. Bitte ein weiteres Feld hinzufügen oder die Mindestpause verkürzen."
   },
+  "groupOrderHint": "Ohne Finalrunde ordnet der Endstand zuerst nach dem Platz in der Gruppe, dann nach den Werten je Spiel. Der direkte Vergleich zählt nur innerhalb einer Gruppe.",
   "playOut": {
     "title": "Diese Plätze müssen bei Gleichstand ausgespielt werden",
     "help": "Gleichstand auf einem angehakten Platz entscheidet ein Strafstoßschießen. Auf jedem anderen Platz darf die Turnierleitung den Platz teilen. Vorbelegt ist Platz 1; jeder Platz lässt sich an- und abhaken, auch Platz 1. Die Einstellung lässt sich jederzeit ändern.",

@@ -20,11 +20,8 @@ import { GroupTables } from '../../components/schedule';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { Tournament, Standing } from '../../types/tournament';
 import { GeneratedSchedule } from '../../core/generators';
-import {
-  calculateFinalsPlacement,
-  calculateStandings, hasFinalRound,
-} from '../../utils/calculations';
-import { groupKeyOf } from '../../core/models/standingsGroups';
+import { calculateFinalsPlacement, hasFinalRound } from '../../utils/calculations';
+import { groupKeyOf, standingsGroups } from '../../core/models/standingsGroups';
 import { computeFinalStandings } from '../../core/standings/finalStandings';
 import { useTieRenderers } from './standings/useTieRenderers';
 import { GroupCompletionTop } from './group-completion/GroupCompletionTop';
@@ -122,81 +119,9 @@ export const TabellenTab: React.FC<TabellenTabProps> = ({
     setExpandedRows(newExpanded);
   };
 
-  // Mit Finalrunde und bei Jeder gegen jeden: dieselben Plätze wie im Endstand (@TM-199)
+  // Dieselben Plätze wie im Endstand (@TM-199, @ET-061); entfernte Teams fehlen dort schon (@ET-058)
   const endstand = useMemo(() => computeFinalStandings(tournament).ranking, [tournament]);
-
-  // Berechne finale Platzierung (Legacy-Funktion für Fallback)
-  const getGroupBasedRanking = (): Standing[] => {
-    const groups = Array.from(new Set(tournament.teams.map(t => t.group).filter(Boolean)));
-    const ranking: Standing[] = [];
-
-    const groupStandingsMap = new Map<string, Standing[]>();
-    groups.forEach(group => {
-      if (!group) {return;}
-      const standings = calculateStandings(
-        tournament.teams.filter(t => t.group === group),
-        tournament.matches,
-        tournament,
-        group
-      );
-      groupStandingsMap.set(group, standings);
-    });
-
-    const maxTeamsPerGroup = Math.max(...Array.from(groupStandingsMap.values()).map(s => s.length));
-
-    for (let position = 0; position < maxTeamsPerGroup; position++) {
-      const teamsAtPosition: Standing[] = [];
-
-      groups.forEach(group => {
-        if (!group) {return;}
-        const standings = groupStandingsMap.get(group);
-        if (standings?.[position]) {
-          teamsAtPosition.push(standings[position]);
-        }
-      });
-
-      const sortedTeamsAtPosition = [...teamsAtPosition].sort((a, b) => {
-        const enabledCriteria = tournament.placementLogic.filter(c => c.enabled);
-
-        for (const criterion of enabledCriteria) {
-          let comparison = 0;
-
-          switch (criterion.id) {
-            case 'points':
-              comparison = b.points - a.points;
-              break;
-            case 'goalDifference':
-              comparison = b.goalDifference - a.goalDifference;
-              break;
-            case 'goalsFor':
-              comparison = b.goalsFor - a.goalsFor;
-              break;
-            case 'goalsAgainst':
-              comparison = a.goalsAgainst - b.goalsAgainst;
-              break;
-            case 'wins':
-              comparison = b.won - a.won;
-              break;
-          }
-
-          if (comparison !== 0) {
-            return comparison;
-          }
-        }
-
-        return 0;
-      });
-
-      ranking.push(...sortedTeamsAtPosition);
-    }
-
-    return ranking;
-  };
-
-  // Gruppen ohne Finalrunde ordnet weiter der Gruppenplatz; sonst der Endstand (ohne entfernte Teams, @ET-022/@ET-058)
-  const finalRanking = !hasPlayoffs && hasGroups
-    ? getGroupBasedRanking().map((standing, index) => ({ rank: index + 1, team: standing.team, decidedBy: 'groupStage' as const }))
-    : rankingFromStandings(endstand, tournament.teams);
+  const finalRanking = rankingFromStandings(endstand, tournament.teams);
 
   const standingsMap = useMemo(() => {
     const map = new Map<string, Standing>();
@@ -273,7 +198,12 @@ export const TabellenTab: React.FC<TabellenTabProps> = ({
         {!hasGroups && tieUi.hint('')}
         <h2 style={titleStyle}>{t('ranking.title')}</h2>
 
-        <PlacementLogicBox criteria={tournament.placementLogic} hasPlayoffs={hasPlayoffs} isMobile={isMobile} />
+        <PlacementLogicBox
+          criteria={tournament.placementLogic}
+          hasPlayoffs={hasPlayoffs}
+          acrossGroups={!hasPlayoffs && hasGroups && standingsGroups(tournament.teams).length > 1}
+          isMobile={isMobile}
+        />
 
         {/* Playoff Status Banner */}
         {playoffStatusInfo && (

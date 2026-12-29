@@ -1,7 +1,8 @@
 /**
  * Erklärung über der Gesamtplatzierung: nach welcher Regel die Liste geordnet ist (Record Endstand, @ET-069).
  * Mit Finalrunde entscheiden zuerst die Finalspiele, dann der Gruppenplatz, dann die Werte je Spiel; der direkte Vergleich
- * zählt zwischen den Gruppen nicht. Sonst die eingestellte Wertungsreihenfolge.
+ * zählt zwischen den Gruppen nicht. Bei mehreren Gruppen ohne Finalrunde zuerst der Gruppenplatz, dann die Werte je Spiel
+ * (@ET-078). Sonst die eingestellte Wertungsreihenfolge.
  */
 import { useTranslation } from 'react-i18next';
 import { cssVars } from '../../../design-tokens';
@@ -11,13 +12,16 @@ import { resolvePlacementCriterionLabel } from '../../tournament-creation/compon
 interface PlacementLogicBoxProps {
   criteria: readonly PlacementCriterion[];
   hasPlayoffs: boolean;
+  /** Mehrere Gruppen ohne Finalrunde. */
+  acrossGroups: boolean;
   isMobile: boolean;
 }
 
-export const PlacementLogicBox: React.FC<PlacementLogicBoxProps> = ({ criteria, hasPlayoffs, isMobile }) => {
+export const PlacementLogicBox: React.FC<PlacementLogicBoxProps> = ({ criteria, hasPlayoffs, acrossGroups, isMobile }) => {
   const { t } = useTranslation('tournament');
   const { t: tWizard } = useTranslation('wizard');
-  const shown = criteria.filter((c) => c.enabled && !(hasPlayoffs && c.id === 'directComparison'));
+  const shown = criteria.filter((c) => c.enabled && !((hasPlayoffs || acrossGroups) && c.id === 'directComparison'));
+  const sentence = hasPlayoffs ? t('ranking.placementLogicFinals') : acrossGroups ? t('ranking.placementLogicGroups') : null;
 
   return (
     <div data-testid="placement-logic" style={{
@@ -35,9 +39,9 @@ export const PlacementLogicBox: React.FC<PlacementLogicBoxProps> = ({ criteria, 
       }}>
         {t('ranking.placementLogic')}
       </div>
-      {hasPlayoffs && (
+      {sentence !== null && (
         <div style={{ fontSize: cssVars.fontSizes.sm, color: cssVars.colors.textPrimary, marginBottom: cssVars.spacing.xs }}>
-          {t('ranking.placementLogicFinals')}
+          {sentence}
         </div>
       )}
       <div style={{

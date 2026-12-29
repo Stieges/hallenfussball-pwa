@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { cssVars } from '../../../design-tokens';
 import { InlineNotice } from '../../../components/ui/molecules/InlineNotice';
 import { PlacesToPlayOutPicker } from '../../../components/ui/molecules/PlacesToPlayOutPicker';
+import { GroupOrderHint } from './GroupOrderHint';
 import { DEFAULT_PLACEMENTS_TO_PLAY_OUT, offeredPlacesForSetup, parsePlacementsToPlayOut } from '../../../core/standings/playOutPlaces';
 import { placesListText, type PlaceTexts } from '../../tournament-management/standings/tieFormat';
 import type { Tournament } from '../../../types/tournament';
@@ -73,6 +74,7 @@ export const PlayOutPlacesSection = ({ formData, onUpdate }: PlayOutPlacesSectio
   const offered = useMemo(() => offeredPlacesForSetup(formData), [formData]);
   return (
     <div style={{ marginTop: cssVars.spacing.lg }}>
+      <GroupOrderHint formData={formData} />
       <PlayOutPlacesField offered={offered} value={formData.placementsToPlayOut} onChange={(next) => onUpdate('placementsToPlayOut', next)} />
     </div>
   );
