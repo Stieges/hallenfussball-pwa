@@ -826,5 +826,12 @@
   "scheduleError": {
     "title": "Spielplan konnte nicht erstellt werden",
     "back": "Zurück zur Bearbeitung"
+  },
+  "pendingReplan": {
+    "hint": "Noch nicht gespeichert. Die Änderungen gelten erst nach ‚{{action}}‘.",
+    "discardTitle": "Änderungen verwerfen?",
+    "discardMessage": "Die Änderungen sind noch nicht gespeichert und gehen dabei verloren.",
+    "discard": "Verwerfen",
+    "keep": "Weiter bearbeiten"
   }
 }

@@ -826,5 +826,12 @@
   "scheduleError": {
     "title": "The schedule could not be created",
     "back": "Back to editing"
+  },
+  "pendingReplan": {
+    "hint": "Not saved yet. Your changes only apply after ‘{{action}}’.",
+    "discardTitle": "Discard changes?",
+    "discardMessage": "The changes are not saved yet and will be lost.",
+    "discard": "Discard",
+    "keep": "Keep editing"
   }
 }

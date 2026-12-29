@@ -11,9 +11,14 @@ export function hasStructuralChanges(current: Tournament, next: Tournament): boo
       .map((team) => `${team.id}:${team.isRemoved ? 1 : 0}:${team.group ?? ''}`)
       .sort()
       .join('|');
-  // Eine Gruppenliste ohne eigene Angaben (so legt der Schritt „Gruppen & Felder“ sie an) gleicht keiner Liste.
+  // Namen ändern den Plan nicht (@GB-027): von den Gruppen zählt nur die Feldzuordnung, von den Schiedsrichtern alles
+  // außer den Namen. Eine Liste ohne Feldzuordnung (so legt der Schritt „Gruppen & Felder“ sie an) gleicht keiner Liste.
   const groupSignature = (t: Tournament): string =>
-    JSON.stringify(t.groups?.some((group) => group.customName ?? group.shortCode ?? group.allowedFieldIds) ? t.groups : undefined);
+    JSON.stringify(t.groups?.some((group) => group.allowedFieldIds) ? t.groups.map((group) => [group.id, group.allowedFieldIds]) : undefined);
+  const refereeSignature = (t: Tournament): string => {
+    const { refereeNames: _names, ...structure } = t.refereeConfig ?? {};
+    return JSON.stringify(structure);
+  };
   return (
     teamSignature(current) !== teamSignature(next) ||
     current.numberOfFields !== next.numberOfFields ||
@@ -41,6 +46,6 @@ export function hasStructuralChanges(current: Tournament, next: Tournament): boo
     groupSignature(current) !== groupSignature(next) ||
     JSON.stringify(current.finalsConfig) !== JSON.stringify(next.finalsConfig) ||
     JSON.stringify(current.finals) !== JSON.stringify(next.finals) ||
-    JSON.stringify(current.refereeConfig) !== JSON.stringify(next.refereeConfig)
+    refereeSignature(current) !== refereeSignature(next)
   );
 }

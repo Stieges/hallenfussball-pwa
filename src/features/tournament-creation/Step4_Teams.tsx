@@ -45,6 +45,7 @@ export const Step4_Teams: React.FC<Step4Props> = ({
   const canAssignGroups = formData.groupSystem === 'groupsAndFinals';
   const numberOfTeams = formData.numberOfTeams ?? 4;
   const numberOfGroups = formData.numberOfGroups ?? 2;
+  const assignmentProblem = groupAssignmentProblem(formData);
   const needsMoreTeams = teams.length < numberOfTeams;
   const groupLabels = generateGroupLabels(numberOfGroups);
 
@@ -148,7 +149,7 @@ export const Step4_Teams: React.FC<Step4Props> = ({
           </Button>
         )}
 
-        {canAssignGroups && teams.length > 0 && (formData.numberOfGroups ?? 0) > 1 && !groupAssignmentProblem(formData) && (
+        {canAssignGroups && teams.length > 0 && (formData.numberOfGroups ?? 0) > 1 && !assignmentProblem && (
           <Button
             onClick={handleAutoAssignGroups}
             variant="secondary"
@@ -379,7 +380,8 @@ export const Step4_Teams: React.FC<Step4Props> = ({
 
       <GroupAssignmentNotice formData={formData} onDistribute={handleAutoAssignGroups} />
 
-      {teams.length > 0 && (
+      {/* Solange der Kasten zur Einteilung steht, kein zweiter Hinweis darunter */}
+      {teams.length > 0 && !assignmentProblem && (
         <div
           style={{
             marginTop: '16px',

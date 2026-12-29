@@ -11,6 +11,7 @@ import { finalsErrorText } from '../features/tournament-creation/utils/finalsErr
 import { groupAssignmentErrorText } from '../features/tournament-creation/utils/groupAssignmentText';
 import { ScheduleErrorNotice } from '../features/tournament-creation/components/ScheduleErrorNotice';
 import { usePublishedSaveLock } from '../features/tournament-creation/hooks/usePublishedSaveLock';
+import { PendingReplanNotice } from '../features/tournament-creation/components/PendingReplanNotice';
 import { assertGroupAssignment, GroupAssignmentError } from '../core/models/groupAssignment';
 import { PublishErrorNotice } from '../features/tournament-creation/components/PublishErrorNotice';
 import type { ReplanSession } from '../features/tournament-creation/utils/replan';
@@ -182,17 +183,17 @@ export const TournamentCreationScreen: React.FC<TournamentCreationScreenProps> =
   // SCREEN-SPECIFIC FUNCTIONS (Autosave, Preview, Publish)
   // ============================================================================
 
-  const saveLock = usePublishedSaveLock(existingTournament, createDraftTournament); // @GB-026
+  const { holdsBackSave, rememberSaved, lastSaved } = usePublishedSaveLock(existingTournament, createDraftTournament); // @GB-026
   const [errorLeadsToTeams, setErrorLeadsToTeams] = useState(false); // @GB-024
 
   // Helper function to save as draft
   // IMPORTANT: Always use defaultSaveTournament for autosave, not saveTournament!
   // saveTournament might be mapped to onSave which triggers navigation back to dashboard
   const saveAsDraft = useCallback(async () => {
-    if (!hasUnsavedChanges() || saveLock.holdsBackSave()) { return; }
+    if (!hasUnsavedChanges() || holdsBackSave()) { return; }
 
     try {
-      saveLock.rememberSaved(await saveDraft());
+      rememberSaved(await saveDraft());
 
       // Show save confirmation notification
       showSaveConfirmation();
@@ -203,7 +204,7 @@ export const TournamentCreationScreen: React.FC<TournamentCreationScreenProps> =
         console.error('[TournamentCreation] Failed to save draft:', error);
       }
     }
-  }, [hasUnsavedChanges, saveDraft, showSaveConfirmation, saveLock]);
+  }, [hasUnsavedChanges, saveDraft, showSaveConfirmation, holdsBackSave, rememberSaved]);
 
   // Helper function to change step with autosave, slide animation, and URL update
   const handleStepChange = useCallback((newStep: number) => {
@@ -266,9 +267,9 @@ export const TournamentCreationScreen: React.FC<TournamentCreationScreenProps> =
       // als Neuplanung mit Vorschau angeboten – bis zur Bestätigung ändert sich
       // nichts (@W5-007), nach dem Anpfiff nicht (@W5-008).
       // Veröffentlicht: die Neuplanung prüft selbst und nennt den Grund dort (@GB-026).
-      if (!existingTournament?.publishedAt) { assertGroupAssignment(tournament); }
-      if (existingTournament) {
-        startReplan(existingTournament, tournament, matchStartState);
+      if (!lastSaved?.publishedAt) { assertGroupAssignment(tournament); }
+      if (lastSaved) {
+        startReplan(lastSaved, tournament, matchStartState);
         return;
       }
       const schedule = generateFullSchedule(tournament);
@@ -285,6 +286,8 @@ export const TournamentCreationScreen: React.FC<TournamentCreationScreenProps> =
           : 'Unbekannter Fehler beim Erstellen des Spielplans';
       setScheduleError(errorMessage);
       setErrorLeadsToTeams(error instanceof GroupAssignmentError);
+      // @GB-024: außerhalb der Übersicht stünde die Meldung nirgends -- direkt zum Schritt „Teams“
+      if (error instanceof GroupAssignmentError && step !== 6) { handleStepChange(5); }
       // Die unpassende Einteilung ist eine Eingabe, kein Fehler der App
       if (!(error instanceof GroupAssignmentError)) { console.error('[TournamentCreationScreen] Schedule generation failed:', error); }
     }
@@ -309,7 +312,7 @@ export const TournamentCreationScreen: React.FC<TournamentCreationScreenProps> =
       // Der Server-Code ersetzt den lokal erzeugten; Scheitern laesst das Turnier festgelegt (Hinweis unten).
       const shared = await shareAfterFirstRelease(repository, releasedTournament, { firstRelease, mayShare });
       const published = shared.tournament;
-      saveLock.rememberSaved(published);
+      rememberSaved(published);
       if (shared.status !== 'skipped') { setFormData(published); lastSavedDataRef.current = JSON.stringify(published); }
 
       // Call external save callback if provided (e.g. for potential redirects or parent updates)
@@ -341,9 +344,9 @@ export const TournamentCreationScreen: React.FC<TournamentCreationScreenProps> =
 
   const handleSaveDraft = async () => {
     // @GB-026: Strukturänderung am veröffentlichten Turnier führt zu „Neuplanung prüfen“
-    if (saveLock.holdsBackSave()) { handlePreview(); return; }
+    if (holdsBackSave()) { handlePreview(); return; }
     try {
-      saveLock.rememberSaved(await saveDraft());
+      rememberSaved(await saveDraft());
       showSuccess('Turnier als Entwurf gespeichert!');
     } catch (error) {
       console.error('[TournamentCreation] Failed to manual save draft:', error);
@@ -379,10 +382,19 @@ export const TournamentCreationScreen: React.FC<TournamentCreationScreenProps> =
     await handlePublish({ matches: updated.matches });
   };
 
+  /** @GB-028: vorhandene Rückfrage, bevor ausstehende Änderungen verloren gehen. */
+  const confirmDiscard = () => wizardConfirm.confirm({
+    title: t('pendingReplan.discardTitle'),
+    message: t('pendingReplan.discardMessage'),
+    confirmText: t('pendingReplan.discard'),
+    cancelText: t('pendingReplan.keep'),
+    variant: 'warning',
+  });
+
   // B-02 (@W5-007): Abbrechen stellt den Ist-Stand des Turniers wieder her.
-  const handleReplanCancel = () => {
+  const handleReplanCancel = async () => {
     setReplanSession(null);
-    const lastSaved = saveLock.lastSaved();
+    if (holdsBackSave() && !(await confirmDiscard())) { return; }
     if (lastSaved) {
       setFormData(lastSaved);
     }
@@ -391,11 +403,12 @@ export const TournamentCreationScreen: React.FC<TournamentCreationScreenProps> =
   // E2: „Speichern & Zurück" – nur Metadaten geändert speichert direkt,
   // eine Strukturänderung führt über handlePreview ins Neuplanen-Panel.
   // @W3-036: ein Entwurf mit Hand-Zuteilungen auch – dort steht, ob eine Wahl nicht mehr gilt.
+  // @GB-027: veröffentlicht entscheidet derselbe Vergleich wie bei der Sperre
   const handleSaveAndBack = () => {
     if (
       existingTournament &&
       (createDraftTournament().refereeConfig?.handAssignments?.length ||
-        hasStructuralChanges(existingTournament, createDraftTournament()))
+        (existingTournament.publishedAt ? holdsBackSave() : hasStructuralChanges(existingTournament, createDraftTournament())))
     ) {
       handlePreview();
       return;
@@ -404,6 +417,11 @@ export const TournamentCreationScreen: React.FC<TournamentCreationScreenProps> =
   };
 
   const handleBackToDashboard = () => {
+    if (holdsBackSave()) {
+      void confirmDiscard().then((discard) => { if (discard) { onBack(); } });
+      return;
+    }
+
     // Check if there are any unsaved changes
     /* eslint-disable @typescript-eslint/prefer-nullish-coalescing -- Boolean OR: true if any field has data */
     const hasChanges =
@@ -461,6 +479,7 @@ export const TournamentCreationScreen: React.FC<TournamentCreationScreenProps> =
   // Dynamic width: wider for preview, narrower for wizard steps
   const isShowingPreview = step === 6 && (generatedSchedule !== null || replanSession !== null);
   const containerMaxWidth = isShowingPreview ? '1600px' : '800px';
+  const pendingReplan = holdsBackSave(); // @GB-028
 
   return (
     <div style={{
@@ -509,11 +528,11 @@ export const TournamentCreationScreen: React.FC<TournamentCreationScreenProps> =
         <ReplanPanel
           isOpen
           preview={replanSession.preview}
-          previousMatches={existingTournament?.matches ?? []}
-          teams={existingTournament?.teams ?? []}
+          previousMatches={lastSaved?.matches ?? []}
+          teams={lastSaved?.teams ?? []}
           hostInput={{ teams: formData.teams ?? [], hostTeamIds: formData.hostTeamIds, openingMode: formData.openingMode, groupSystem: formData.groupSystem }}
           onConfirm={() => void handleReplanConfirm()}
-          onCancel={handleReplanCancel}
+          onCancel={() => void handleReplanCancel()}
         />
       )}
 
@@ -573,6 +592,8 @@ export const TournamentCreationScreen: React.FC<TournamentCreationScreenProps> =
           clickable={true}
         />
       )}
+
+      {pendingReplan && <PendingReplanNotice />}
 
       {/* Schritte direkt eingebunden (@W1-046): ein Lade-Platzhalter ließe „Weiter“ wegspringen und den Klick verpuffen */}
       <ErrorBoundary>
@@ -738,7 +759,7 @@ export const TournamentCreationScreen: React.FC<TournamentCreationScreenProps> =
       )}
 
       {/* Auto-Save Notification Toast */}
-      {showSaveNotification && (
+      {showSaveNotification && !pendingReplan && (
         <div
           className="save-notification"
           style={{

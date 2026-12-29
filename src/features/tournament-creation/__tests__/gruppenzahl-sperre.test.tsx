@@ -17,7 +17,12 @@ import { initRealDeI18n } from '../../../test/realDeI18n';
 
 await initRealDeI18n();
 
-const spies = vi.hoisted(() => ({ saved: [] as unknown[] }));
+const spies = vi.hoisted(() => ({
+  saved: [] as unknown[],
+  start: 'not-started',
+  back: vi.fn<() => void>(),
+  onSave: vi.fn<() => Promise<void>>(),
+}));
 
 vi.mock('../../../hooks/useMatchEntryGuard', () => ({
   useMatchEntryGuard: () => ({ blocks: () => Promise.resolve(false), read: () => Promise.resolve({ matches: [], unreadable: false }), notify: () => undefined, isGuest: false }),
@@ -37,7 +42,7 @@ vi.mock('../../../hooks/useTournaments', () => ({
 }));
 vi.mock('../../../hooks/useIsMobile', () => ({ useIsMobile: () => false }));
 vi.mock('../../../hooks/useTournamentStartState', () => ({
-  useTournamentStartState: () => ({ state: 'not-started', recheck: () => Promise.resolve('not-started' as const) }),
+  useTournamentStartState: () => ({ state: spies.start, recheck: () => Promise.resolve(spies.start) }),
 }));
 vi.mock('../../../core/contexts/RepositoryContext', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../core/contexts/RepositoryContext')>()),
@@ -56,6 +61,7 @@ import { TournamentCreationScreen } from '../../../screens/TournamentCreationScr
 import { ToastProvider } from '../../../components/ui/Toast';
 import { generateFullSchedule } from '../../../core/generators';
 import { testUuid } from '../../../test/testIds';
+import { hasStructuralChanges } from '../utils/structuralChanges';
 import { GroupAssignmentNotice } from '../components/GroupAssignmentNotice';
 
 const teams = (groups: string): Team[] =>
@@ -83,11 +89,11 @@ const published = (extra: Partial<Tournament> = {}): Tournament => {
   };
 };
 
-function assistent(existing: Tournament, search = ''): void {
+function assistent(existing: Tournament, search = '', quickEditMode = false): void {
   render(
     <MemoryRouter initialEntries={[`/tournament/t1/edit${search}`]}>
       <ToastProvider>
-        <TournamentCreationScreen existingTournament={existing} onBack={() => undefined} onSave={() => undefined}
+        <TournamentCreationScreen existingTournament={existing} quickEditMode={quickEditMode} onBack={spies.back} onSave={spies.onSave}
           onNavigateToLogin={() => undefined} onNavigateToRegister={() => undefined} onNavigateToProfile={() => undefined} />
       </ToastProvider>
     </MemoryRouter>
@@ -105,7 +111,44 @@ const gruppenzahl = async (knopf: '+' | '−'): Promise<void> => {
 };
 const verteilen = async (): Promise<void> => klick(screen.getAllByTestId('wizard-auto-assign-groups')[0]);
 
-beforeEach(() => { vi.useFakeTimers(); spies.saved.length = 0; });
+const FRAGE = 'Änderungen verwerfen?';
+const verwerfen = async (): Promise<void> => klick(screen.getByRole('button', { name: 'Verwerfen' }));
+const behalten = async (): Promise<void> => klick(screen.getByRole('button', { name: 'Weiter bearbeiten' }));
+const hinweis = (): HTMLElement | null => screen.queryByTestId('wizard-pending-replan');
+const zurueckOben = async (): Promise<void> => klick(screen.getAllByRole('button', { name: 'Zurück' })[0]);
+const aendere = (alt: string, neu: string): void => { fireEvent.change(screen.getByDisplayValue(alt), { target: { value: neu } }); };
+const oeffne = async (name: RegExp): Promise<void> => {
+  const taste = screen.getAllByRole('button', { name }).filter((b) => b.hasAttribute('aria-expanded')).slice(-1)[0];
+  if (taste.getAttribute('aria-expanded') !== 'true') { await klick(taste); }
+};
+
+/** Veröffentlicht, mit eigenen Namen; Spiel 5 von Hand auf 11:30 Uhr verschoben (@GB-027). */
+const mitNamen = (): Tournament => {
+  const base = published({
+    groups: [{ id: 'A', customName: 'Rot' }, { id: 'B' }],
+    refereeConfig: { mode: 'organizer', numberOfReferees: 2, refereeNames: { 1: 'Alex', 2: 'Kim' } },
+  });
+  return { ...base, matches: base.matches.map((m, i) => (i === 4 ? { ...m, scheduledTime: new Date('2030-01-05T11:30:00') } : m)) };
+};
+const anstoss = (t: Tournament): string => new Date(t.matches[4].scheduledTime!).toISOString();
+
+const umbenennen = async (): Promise<void> => {
+  await schritt('Gruppen');
+  aendere('Rot', 'Gelb');
+  await warte(0);
+  await schritt('Modus');
+  await oeffne(/Schiedsrichter/);
+  aendere('Alex', 'Robin');
+  await warte(0);
+};
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  spies.saved.length = 0;
+  spies.start = 'not-started';
+  spies.back.mockReset();
+  spies.onSave.mockReset().mockResolvedValue(undefined);
+});
 afterEach(() => { vi.useRealTimers(); });
 
 describe('@GB-016 – Entwurf: nach dem Wechsel entsteht ohne neue Einteilung kein Plan', () => {
@@ -173,6 +216,7 @@ describe('@GB-026 – veröffentlichtes Turnier: nichts Halbfertiges', () => {
     await gruppenzahl('+');
     await klick(screen.getByRole('button', { name: /Als Entwurf speichern/ }));
     await klick(screen.getByTestId('replan-cancel'));
+    await verwerfen();
     await warte(15_000);
     await schritt('Stammdaten');
     expect(screen.getByDisplayValue('Halle Süd')).toBeInTheDocument();
@@ -199,6 +243,7 @@ describe('@GB-026 – veröffentlichtes Turnier: nichts Halbfertiges', () => {
     expect(screen.getByTestId('replan-reason')).toHaveTextContent('12 Teams ohne Gruppe');
     expect(screen.getByTestId('replan-confirm')).toBeDisabled();
     await klick(screen.getByTestId('replan-cancel'));
+    await verwerfen();
     await warte(15_000);
     expect(saved()).toEqual([]);
     await schritt('Stammdaten');
@@ -230,5 +275,142 @@ describe('@GB-026 – veröffentlichtes Turnier: nichts Halbfertiges', () => {
     await warte(15_000);
     expect(saved().at(-1)?.title).toBe('Hallencup Süd');
     expect(saved().at(-1)?.matches.map((m) => m.id)).toEqual(alt.matches.map((m) => m.id));
+  });
+});
+
+describe('@GB-027 – Namen von Gruppen und Schiedsrichtern ohne neuen Spielplan', () => {
+  const erwarteNamen = (t: Tournament): void => {
+    expect(t.groups?.[0].customName).toBe('Gelb');
+    expect(t.refereeConfig?.refereeNames?.[1]).toBe('Robin');
+    expect(anstoss(t)).toBe(new Date('2030-01-05T11:30:00').toISOString());
+  };
+
+  it.each(['not-started', 'started'] as const)('automatisch und über „Speichern“ gespeichert, ohne Neuplanung (%s)', async (start) => {
+    const turnier = mitNamen();
+    assistent(turnier);
+    await warte(0);
+    spies.start = start; // @GB-027: auch wenn während der Eingabe angepfiffen wird
+    await umbenennen();
+    await warte(15_000);
+    erwarteNamen(saved().at(-1)!);
+    spies.saved.length = 0;
+    await klick(screen.getByRole('button', { name: /Als Entwurf speichern/ }));
+    expect(screen.queryByTestId('replan-panel')).not.toBeInTheDocument();
+    erwarteNamen(saved().at(-1)!);
+    expect(hinweis()).not.toBeInTheDocument();
+  });
+
+  it.each(['not-started', 'started'] as const)('„Speichern & Zurück“ öffnet keine Neuplanung (%s)', async (start) => {
+    assistent(mitNamen(), '', true);
+    await warte(0);
+    spies.start = start;
+    await umbenennen();
+    await klick(screen.getByTestId('quickedit-save'));
+    await warte(0);
+    expect(screen.queryByTestId('replan-panel')).not.toBeInTheDocument();
+    erwarteNamen(saved().at(-1)!);
+  });
+
+  it('die Feldzuordnung einer Gruppe bleibt Struktur, auch neben einem leeren Namen', () => {
+    const a = mitNamen();
+    const b: Tournament = { ...a, groups: [{ id: 'A', customName: '', allowedFieldIds: ['field-1'] }, { id: 'B' }] };
+    expect(hasStructuralChanges(a, b)).toBe(true);
+    expect(hasStructuralChanges(a, { ...a, refereeConfig: { ...a.refereeConfig!, numberOfReferees: 3 } })).toBe(true);
+    expect(hasStructuralChanges(a, { ...a, refereeConfig: { ...a.refereeConfig!, mode: 'teams' } })).toBe(true);
+  });
+});
+
+describe('@GB-028 – solange die Neuplanung aussteht, ist nichts gespeichert', () => {
+  it('Hinweis erst bei ausstehender Neuplanung, in jedem Schritt, ohne „Gespeichert“ daneben', async () => {
+    assistent(published({ lastVisitedStep: 1 }));
+    await warte(0);
+    expect(hinweis()).not.toBeInTheDocument();
+    aendere('Halle Nord', 'Halle Süd');
+    await warte(10_000);
+    expect(hinweis()).not.toBeInTheDocument();
+    expect(screen.getByText('Gespeichert')).toBeInTheDocument();
+    await schritt('Modus');
+    await gruppenzahl('+');
+    expect(hinweis()).toHaveTextContent('Noch nicht gespeichert. Die Änderungen gelten erst nach ‚Neuplanung prüfen‘.');
+    expect(screen.queryByText('Gespeichert')).not.toBeInTheDocument();
+    for (const name of ['Stammdaten', 'Sportart', 'Gruppen', 'Teams', 'Übersicht']) {
+      await schritt(name);
+      expect(hinweis(), name).toBeInTheDocument();
+    }
+  });
+
+  it('„Zurück“ oben ohne ausstehende Neuplanung verlässt ohne Frage', async () => {
+    assistent(published());
+    await warte(0);
+    await zurueckOben();
+    expect(screen.queryByText(FRAGE)).not.toBeInTheDocument();
+    expect(spies.back).toHaveBeenCalledTimes(1);
+  });
+
+  it('„Zurück“ oben fragt; „Weiter bearbeiten“ bleibt, „Verwerfen“ verlässt', async () => {
+    assistent(published());
+    await gruppenzahl('+');
+    await zurueckOben();
+    expect(screen.getByText(FRAGE)).toBeInTheDocument();
+    await behalten();
+    expect(spies.back).not.toHaveBeenCalled();
+    expect(hinweis()).toBeInTheDocument();
+    await zurueckOben();
+    await verwerfen();
+    expect(spies.back).toHaveBeenCalledTimes(1);
+    expect(saved()).toEqual([]);
+  });
+
+  it('„Abbrechen“ in der Neuplanung fragt; „Weiter bearbeiten“ behält die Änderungen, „Verwerfen“ stellt den Stand zurück', async () => {
+    assistent(published());
+    await gruppenzahl('+');
+    await klick(screen.getByRole('button', { name: /Als Entwurf speichern/ }));
+    await klick(screen.getByTestId('replan-cancel'));
+    expect(screen.getByText(FRAGE)).toBeInTheDocument();
+    await behalten();
+    expect(screen.queryByTestId('replan-panel')).not.toBeInTheDocument();
+    expect(hinweis()).toBeInTheDocument();
+    await klick(screen.getByRole('button', { name: /Als Entwurf speichern/ }));
+    await klick(screen.getByTestId('replan-cancel'));
+    await verwerfen();
+    expect(hinweis()).not.toBeInTheDocument();
+    expect(screen.getByText('Anzahl Gruppen', { selector: 'label' }).parentElement).toHaveTextContent('2');
+    expect(saved()).toEqual([]);
+  });
+});
+
+describe('Fixrunde 1 – Befunde 3, 4 und der doppelte Hinweis', () => {
+  it('@GB-024 „Speichern & Zurück“ beim Entwurf mit unpassender Einteilung führt zum Schritt „Teams“', async () => {
+    assistent(entwurf({ numberOfGroups: 3, refereeConfig: undefined }), '', true);
+    await warte(0);
+    await gruppenzahl('−'); // Struktur geändert: Teams ohne Gruppe
+    await klick(screen.getByTestId('quickedit-save'));
+    await warte(0);
+    expect(screen.getByTestId('wizard-teams-without-group')).toHaveTextContent('12 Teams ohne Gruppe');
+  });
+
+  it('@GB-026 scheitert nach dem ersten Veröffentlichen der zweite Speicherschritt, gilt die Sperre sofort', async () => {
+    spies.onSave.mockRejectedValue(new Error('Ablage nicht erreichbar'));
+    assistent(entwurf({ lastVisitedStep: 6 }));
+    await warte(0);
+    await klick(screen.getByTestId('wizard-show-preview'));
+    await klick(screen.getByTestId('replan-confirm'));
+    await warte(0);
+    expect(saved().at(-1)?.status).toBe('published');
+    spies.saved.length = 0;
+    await schritt('Modus');
+    await gruppenzahl('+');
+    await warte(15_000);
+    expect(saved()).toEqual([]);
+    expect(hinweis()).toBeInTheDocument();
+  });
+
+  it('@GB-024 Schritt „Teams“: solange der Kasten steht, fehlt der zweite Hinweis darunter', async () => {
+    assistent(entwurf({ numberOfGroups: 3, lastVisitedStep: 5 }));
+    await warte(0);
+    expect(screen.getByTestId('wizard-group-assignment')).toBeInTheDocument();
+    expect(screen.queryByText(/12 Teams hinzugefügt/)).not.toBeInTheDocument();
+    await verteilen();
+    expect(screen.getByText(/12 Teams hinzugefügt/)).toBeInTheDocument();
   });
 });
