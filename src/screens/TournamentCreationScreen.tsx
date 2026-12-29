@@ -30,6 +30,7 @@ import { generateFullSchedule } from '../core/generators';
 import { withEffectiveFinals } from '../core/generators/finalsChoice';
 import { IncompleteScheduleError } from '../core/generators/incompleteScheduleError';
 import { cssVars } from '../design-tokens'
+import { BALKEN_HOEHE } from '../components/offlineBalken';
 import { useToast } from '../components/ui/Toast';
 import { useRepository } from '../hooks/useRepository';
 import { useIsOnline } from '../hooks/useOnlineStatus';
@@ -695,7 +696,7 @@ export const TournamentCreationScreen: React.FC<TournamentCreationScreenProps> =
           style={isMobile ? {
             // @OB-022 (Haupttaste ohne Scrollen erreichbar): am Handy bleibt die Fußleiste „Zurück · Weiter“ am unteren Fensterrand stehen
             position: 'sticky',
-            bottom: 0,
+            bottom: BALKEN_HOEHE, // @OB-018: über dem Hinweis ohne Netz
             zIndex: cssVars.zIndex.sticky,
             marginTop: cssVars.spacing.md,
             paddingTop: cssVars.spacing.sm,
@@ -705,9 +706,9 @@ export const TournamentCreationScreen: React.FC<TournamentCreationScreenProps> =
           } : { marginTop: cssVars.spacing.lg }}
           data-testid="wizard-footer-bar"
         >
-          {/* G4 / WCAG 2.4.11: fokussierte Felder landen nicht hinter der festen Leiste (Leistenhöhe + Safe-Area) */}
+          {/* G4 / WCAG 2.4.11: fokussierte Felder landen nicht hinter der festen Leiste (Leistenhöhe + Safe-Area + Hinweis ohne Netz, @OB-018) */}
           {isMobile && (
-            <style>{`html { scroll-padding-bottom: calc(${cssVars.touchTargets.primary} + ${cssVars.spacing.xl} + env(safe-area-inset-bottom, 0px)); }`}</style>
+            <style>{`html { scroll-padding-bottom: calc(${cssVars.touchTargets.primary} + ${cssVars.spacing.xl} + env(safe-area-inset-bottom, 0px) + ${BALKEN_HOEHE}); }`}</style>
           )}
           <div style={{
             display: 'flex',

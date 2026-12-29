@@ -55,16 +55,17 @@ export const StorageWarningBanner: React.FC<StorageWarningBannerProps> = ({ imFl
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: cssVars.spacing.md,
-    zIndex: 9999,
+    // @OB-018: unter Dialogen und Blättern, sonst läge die Meldung auf deren Kopf und Schließen-Taste
+    zIndex: cssVars.zIndex.navigation,
     fontSize: cssVars.fontSizes.sm,
-    boxShadow: '0 2px 8px rgba(0,0,0,0.3)',
+    boxShadow: cssVars.shadows.md,
   };
 
   // Im Rahmen: im Fluss statt fest, ohne Schatten
   const bannerStyle: CSSProperties = imFluss ? { ...festerStil, position: 'static', flex: 'none', boxShadow: 'none' } : festerStil;
 
   const iconStyle: CSSProperties = {
-    fontSize: '20px',
+    fontSize: cssVars.fontSizes.xl,
     flexShrink: 0,
   };
 
@@ -74,8 +75,8 @@ export const StorageWarningBanner: React.FC<StorageWarningBannerProps> = ({ imFl
 
   const buttonStyle: CSSProperties = {
     background: 'rgba(255,255,255,0.2)',
-    border: '1px solid rgba(255,255,255,0.5)',
-    color: 'white',
+    border: `${cssVars.borderWidth.thin} solid currentColor`,
+    color: cssVars.colors.onError,
     padding: `${cssVars.spacing.xs} ${cssVars.spacing.md}`,
     borderRadius: cssVars.borderRadius.sm,
     cursor: 'pointer',

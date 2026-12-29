@@ -7,6 +7,7 @@ import type { CSSProperties, ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cssVars, dialogWidths } from '../../../design-tokens';
 import { Button } from '../../../components/ui/Button';
+import { BALKEN_HOEHE } from '../../../components/offlineBalken';
 
 export interface TonAktivierenLeisteProps {
   onAktivieren: () => void;
@@ -20,7 +21,7 @@ export const LEISTE_PLATZ = `calc(${cssVars.touchTargets.primary} + ${cssVars.sp
 export function TonAktivierenLeiste({ onAktivieren, links = 0 }: TonAktivierenLeisteProps): ReactElement {
   const { t } = useTranslation('hallenton');
   const stil: CSSProperties = {
-    position: 'fixed', bottom: 0, right: 0, left: links, zIndex: cssVars.zIndex.sticky, boxSizing: 'border-box',
+    position: 'fixed', bottom: BALKEN_HOEHE, right: 0, left: links, zIndex: cssVars.zIndex.sticky, boxSizing: 'border-box',
     padding: `${cssVars.spacing.sm} ${cssVars.spacing.md} calc(${cssVars.spacing.sm} + env(safe-area-inset-bottom))`,
     background: cssVars.colors.surfaceSolid, borderTop: `${cssVars.borderWidth.thin} solid ${cssVars.colors.border}`,
     display: 'flex', flexDirection: 'column', alignItems: 'center', gap: cssVars.spacing.xs,

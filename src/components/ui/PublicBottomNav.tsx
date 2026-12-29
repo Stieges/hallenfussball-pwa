@@ -12,6 +12,7 @@
 import { CSSProperties } from 'react';
 import { cssVars, layoutHeights } from '../../design-tokens';
 import { Icons } from './Icons';
+import { BALKEN_HOEHE } from '../offlineBalken';
 
 export type PublicNavTab = 'schedule' | 'standings' | 'settings';
 
@@ -41,7 +42,7 @@ export const PublicBottomNav: React.FC<PublicBottomNavProps> = ({
 }) => {
   const containerStyle: CSSProperties = {
     position: 'fixed',
-    bottom: 0,
+    bottom: BALKEN_HOEHE,
     left: 0,
     right: 0,
     display: 'flex',

@@ -6,10 +6,11 @@
  */
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { cssVars } from '../../../../design-tokens';
+import { BALKEN_HOEHE } from '../../../../components/offlineBalken';
 
 const barStyle: CSSProperties = {
   position: 'fixed',
-  bottom: 0,
+  bottom: BALKEN_HOEHE, // @OB-018: über dem Hinweis ohne Netz
   zIndex: cssVars.zIndex.sticky,
   display: 'flex',
   flexDirection: 'column',

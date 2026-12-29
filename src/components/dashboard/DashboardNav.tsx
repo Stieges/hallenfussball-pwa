@@ -17,6 +17,7 @@ import { cssVars } from '../../design-tokens'
 import { Icons } from '../ui/Icons';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { DashboardTab, TAB_PATHS, getTabFromPath } from './dashboardUtils';
+import { BALKEN_HOEHE } from '../offlineBalken';
 
 interface DashboardNavItem {
   id: DashboardTab;
@@ -102,7 +103,7 @@ interface NavItemsProps {
 const MobileNav: React.FC<NavItemsProps> = ({ items, activeTab, onTabChange }) => {
   const containerStyle: CSSProperties = {
     position: 'fixed',
-    bottom: 0,
+    bottom: BALKEN_HOEHE,
     left: 0,
     right: 0,
     display: 'flex',

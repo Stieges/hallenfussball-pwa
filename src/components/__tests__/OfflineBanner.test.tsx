@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 /**
  * A-06h (Brief A9): Der Verbinden-Knopf im OfflineBanner stoesst zusaetzlich zur
  * Neuverbindung die Uebertragung an (resyncNow) — @FU-013/@FU-015.
@@ -55,4 +56,27 @@ describe('OfflineBanner — Verbinden-Knopf (A-06h)', () => {
       minHeight: cssVars.touchTargets.minimum,
     });
   });
+
+  it('@OB-018 liegt unter jedem Dialog: Stapelhöhe der festen Leisten, nicht darüber', () => {
+    renderWithResync(<OfflineBanner />);
+
+    erwarteInlineStil(screen.getByTestId('offline-banner'), { zIndex: String(cssVars.zIndex.sticky) });
+    expect(Number(cssVars.zIndex.sticky)).toBeLessThan(Number(cssVars.zIndex.navigation));
+  });
+
+  it('@OB-018 legt seine Höhe für die Leisten ab und nimmt sie beim Verschwinden wieder weg', () => {
+    const hoehe = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(64);
+    const { unmount } = renderWithResync(<OfflineBanner />);
+    const wert = () => document.documentElement.style.getPropertyValue('--offline-banner-height');
+
+    expect(wert()).toBe('64px');
+    unmount();
+    expect(wert()).toBe('');
+    hoehe.mockRestore();
+  });
+});
+
+/** Test-Kennungen dürfen sich beim Umbauen ändern: an ihnen hängt keine Gestaltungsregel. */
+it('@OB-018 global.css macht keine Lage von einer Test-Kennung abhängig', () => {
+  expect(readFileSync('src/styles/global.css', 'utf8')).not.toContain('[data-testid');
 });
