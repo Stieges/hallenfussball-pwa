@@ -56,7 +56,7 @@ export const StorageWarningBanner: React.FC<StorageWarningBannerProps> = ({ imFl
     alignItems: 'center',
     gap: cssVars.spacing.md,
     // @OB-018: unter Dialogen und Blättern, sonst läge die Meldung auf deren Kopf und Schließen-Taste
-    zIndex: cssVars.zIndex.sticky,
+    zIndex: cssVars.zIndex.navigation,
     fontSize: cssVars.fontSizes.sm,
     boxShadow: cssVars.shadows.md,
   };

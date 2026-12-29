@@ -1576,14 +1576,9 @@ textarea[aria-invalid="true"]:focus-visible {
 }
 
 /* @OB-018 – Hinweis ohne Netz am unteren Rand (Höhe: components/offlineBalken.ts, ohne Balken 0).
-   Das Seitenende bleibt erreichbar. Die drei Regeln darunter heben Leisten an, deren Lage nicht aus offlineBalken.ts kommt. */
+   Das Seitenende bleibt erreichbar. Die Regel darunter hebt die Meldung an, deren Lage nicht aus offlineBalken.ts kommt. */
 #root {
   padding-bottom: var(--offline-banner-height, 0px);
-}
-
-[data-testid="wizard-footer-bar"],
-[data-testid="statistik-leiste"] {
-  bottom: var(--offline-banner-height, 0px) !important;
 }
 
 .save-notification {

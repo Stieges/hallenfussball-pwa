@@ -7,6 +7,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Locator, Page } from '@playwright/test';
 import { test, expect } from './helpers/test-fixtures';
+import { neuLaden } from './helpers/neuLaden';
 // @ts-expect-error – .mjs ohne Typen; derselbe Lader wie bei `npm run visual:metrics --saat`
 import { installiereSaat, leseSaat } from '../../scripts/visual-metrics/saat/lader.mjs';
 
@@ -32,33 +33,42 @@ async function starte(page: Page, groesse: { width: number; height: number }, pf
 }
 
 /**
- * Die Taste ist frei: in ihrer Mitte liegt sie selbst, und der Hinweis liegt an keiner Stelle vor ihr.
+ * Die Tasten sind frei: in ihrer Mitte liegen sie selbst, und der Hinweis liegt an keiner Stelle vor ihnen.
+ * Alle Tasten werden in EINEM Durchgang gemessen: „Wieder verbunden“ steht nur 3 s, Messungen nacheinander könnten es verpassen.
  * Ein offener Dialog stellt den Rest der Seite auf `inert`; das nimmt den Hinweis aus der Treffer-Prüfung, obwohl er weiter gezeichnet wird.
  * Deshalb wird `inert` für die Messung kurz entfernt: geprüft wird, was man sieht.
  */
-async function erwarteFrei(taste: Locator, name: string): Promise<void> {
+async function erwarteAlleFrei(page: Page, tasten: readonly { taste: Locator; name: string }[]): Promise<void> {
+  const griffe = await Promise.all(tasten.map(async ({ taste, name }) => ({ name, el: await taste.elementHandle() })));
   await expect
-    .poll(async () => taste.evaluate((el) => {
+    .poll(() => page.evaluate((liste) => {
       const stumm = [...document.querySelectorAll('[inert]')];
       stumm.forEach((knoten) => { knoten.removeAttribute('inert'); });
       try {
-        const r = el.getBoundingClientRect();
-        const oben = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
-        if (oben === null || !el.contains(oben)) { return `verdeckt von ${oben?.closest('[data-testid]')?.getAttribute('data-testid') ?? oben?.tagName ?? 'nichts'}`; }
         const balken = document.querySelector('[data-testid="offline-banner"]');
         // Ohne Hinweis beweist die Prüfung nichts: „Wieder verbunden“ verschwindet nach 3 s von selbst.
-        if (balken === null) { return 'kein Hinweis'; }
-        if (balken.contains(el)) { return 'frei'; }
-        const b = balken.getBoundingClientRect();
-        if (r.left >= b.right || r.right <= b.left || r.top >= b.bottom - 0.5 || r.bottom <= b.top + 0.5) { return 'frei'; }
-        // Überschneiden sie sich, muss an dieser Stelle die Taste (oder etwas anderes) vor dem Hinweis liegen.
-        const vorne = document.elementFromPoint((Math.max(r.left, b.left) + Math.min(r.right, b.right)) / 2, (Math.max(r.top, b.top) + Math.min(r.bottom, b.bottom)) / 2);
-        return vorne !== null && balken.contains(vorne) ? 'Hinweis liegt auf der Taste' : 'frei';
+        if (balken === null) { return ['kein Hinweis']; }
+        return liste.flatMap(({ name, el }) => {
+          if (el === null) { return [`${name}: fehlt`]; }
+          const r = el.getBoundingClientRect();
+          const oben = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+          if (oben === null || !el.contains(oben)) { return [`${name}: verdeckt von ${oben?.closest('[data-testid]')?.getAttribute('data-testid') ?? oben?.tagName ?? 'nichts'}`]; }
+          if (balken.contains(el)) { return []; }
+          const b = balken.getBoundingClientRect();
+          if (r.left >= b.right || r.right <= b.left || r.top >= b.bottom - 0.5 || r.bottom <= b.top + 0.5) { return []; }
+          // Überschneiden sie sich, muss an dieser Stelle die Taste (oder etwas anderes) vor dem Hinweis liegen.
+          const vorne = document.elementFromPoint((Math.max(r.left, b.left) + Math.min(r.right, b.right)) / 2, (Math.max(r.top, b.top) + Math.min(r.bottom, b.bottom)) / 2);
+          return vorne !== null && balken.contains(vorne) ? [`${name}: Hinweis liegt auf der Taste`] : [];
+        });
       } finally {
         stumm.forEach((knoten) => { knoten.setAttribute('inert', ''); });
       }
-    }), { message: name })
-    .toBe('frei');
+    }, griffe))
+    .toEqual([]);
+}
+
+async function erwarteFrei(taste: Locator, name: string): Promise<void> {
+  await erwarteAlleFrei(taste.page(), [{ taste, name }]);
 }
 
 async function alleFrei(tasten: Locator, name: string): Promise<void> {
@@ -88,11 +98,12 @@ async function oeffneKopieDialog(page: Page): Promise<void> {
 }
 
 async function pruefeDialog(page: Page): Promise<void> {
-  const dialog = page.getByRole('dialog');
-  await erwarteFrei(page.getByTestId('copy-dialog-confirm'), 'Speichern');
-  await erwarteFrei(page.getByTestId('copy-dialog-cancel'), 'Abbrechen');
-  await erwarteFrei(dialog.getByRole('button', { name: 'Schließen' }), 'Schließen');
-  await erwarteFrei(page.getByTestId('copy-dialog-name'), 'Namensfeld');
+  await erwarteAlleFrei(page, [
+    { taste: page.getByTestId('copy-dialog-confirm'), name: 'Speichern' },
+    { taste: page.getByTestId('copy-dialog-cancel'), name: 'Abbrechen' },
+    { taste: page.getByRole('dialog').getByRole('button', { name: 'Schließen' }), name: 'Schließen' },
+    { taste: page.getByTestId('copy-dialog-name'), name: 'Namensfeld' },
+  ]);
 }
 
 for (const groesse of [...HANDY, PC]) {
@@ -181,6 +192,105 @@ for (const groesse of HANDY) {
   });
 }
 
+const WARNTEXT = 'Der Speicher dieses Geräts ist fast voll. Bitte alte Turniere sichern und löschen.';
+
+async function loeseSpeicherWarnungAus(page: Page): Promise<Locator> {
+  await page.evaluate((message) => window.dispatchEvent(new CustomEvent('storage-quota-warning', { detail: { message, timestamp: 0 } })), WARNTEXT);
+  const warnung = page.getByRole('alert').filter({ hasText: 'Speicher dieses Geräts' });
+  await expect(warnung).toBeVisible();
+  return warnung;
+}
+
+/** Seiten mit fest stehendem Kopf: die Warnung am oberen Rand muss davor liegen. */
+const MIT_FESTEM_KOPF = ['settings', 'impressum', 'datenschutz'];
+
+for (const groesse of [...HANDY.slice(0, 1), PC]) {
+  const masse = `${String(groesse.width)}x${String(groesse.height)}`;
+  test.describe(`@OB-018 Speicher-Warnung bei festem Seitenkopf ${masse}`, () => {
+    test.beforeEach(({ browserName }, testInfo) => { test.skip(testInfo.project.name !== 'desktop' || browserName !== 'chromium', 'setzt die Fenstergröße selbst'); });
+
+    for (const seite of MIT_FESTEM_KOPF) {
+      test(`@OB-018 ${seite}: die Warnung ist ganz lesbar und „Verstanden“ erreichbar`, async ({ page }) => {
+        await starte(page, groesse, `/#/${seite}`);
+        await expect(page.getByRole('heading').first()).toBeVisible({ timeout: 20_000 });
+        const warnung = await loeseSpeicherWarnungAus(page);
+        await bild(page, `speicherwarnung-${seite}-${masse}`);
+        // Raster über die ganze Warnung: nirgends darf der Seitenkopf davor liegen.
+        await expect.poll(() => warnung.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          return [0.05, 0.5, 0.95].flatMap((y) => [0.05, 0.3, 0.5, 0.7, 0.95].map((x) => document.elementFromPoint(r.x + r.width * x, r.y + r.height * y)))
+            .filter((oben) => oben === null || !el.contains(oben)).length;
+        }), { message: 'verdeckte Messpunkte' }).toBe(0);
+        await warnung.getByRole('button', { name: 'Verstanden' }).click({ timeout: 5_000 });
+        await expect(warnung).toHaveCount(0);
+      });
+    }
+  });
+}
+
+interface TabFund { ganz: string[]; teilweise: string[]; felder: number }
+
+/** Geht mit der Tabulator-Taste durch die Seite und merkt sich, welche Felder Fußleiste oder Hinweis verdecken. */
+async function tabDurchFelder(page: Page): Promise<TabFund> {
+  const fund: TabFund = { ganz: [], teilweise: [], felder: 0 };
+  for (let i = 0; i < 150; i += 1) {
+    await page.keyboard.press('Tab');
+    const stand = await page.evaluate(() => {
+      const el = document.activeElement as HTMLElement | null;
+      if (el === null || el === document.body) { return null; }
+      if (el.dataset.tabGesehen === '1') { return 'rund' as const; }
+      el.dataset.tabGesehen = '1';
+      const leiste = document.querySelector('[data-testid="wizard-footer-bar"]');
+      const balken = document.querySelector('[data-testid="offline-banner"]');
+      const r = el.getBoundingClientRect();
+      if (leiste === null || leiste.contains(el) || balken?.contains(el) === true || r.height === 0) { return null; }
+      // Felder in einem zugeklappten Abschnitt (Höhe 0, abgeschnitten) sind mit und ohne Netz unsichtbar: sie verdeckt nicht die Leiste.
+      for (let huelle = el.parentElement; huelle !== null; huelle = huelle.parentElement) {
+        if (huelle.clientHeight === 0 && getComputedStyle(huelle).overflowY === 'hidden') { return null; }
+      }
+      // Verdeckt ist nur, was sich mit Leiste oder Hinweis wirklich überschneidet: die Fußzeile der App steht UNTER der Leiste, nicht dahinter.
+      const hoehe = [leiste, balken].reduce((summe, davor) => {
+        const b = davor?.getBoundingClientRect();
+        if (b === undefined || r.left >= b.right || r.right <= b.left) { return summe; }
+        return summe + Math.max(0, Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top));
+      }, 0);
+      const name = (el.getAttribute('aria-label') ?? el.getAttribute('data-testid') ?? el.textContent ?? el.tagName).trim().slice(0, 40);
+      return { name, ganz: hoehe >= r.height - 0.5, teilweise: hoehe > 0.5 };
+    });
+    if (stand === 'rund') { break; }
+    if (stand === null) { continue; }
+    fund.felder += 1;
+    if (stand.ganz) { fund.ganz.push(stand.name); } else if (stand.teilweise) { fund.teilweise.push(stand.name); }
+  }
+  return fund;
+}
+
+for (const groesse of HANDY) {
+  const masse = `${String(groesse.width)}x${String(groesse.height)}`;
+  test.describe(`@OB-018 Assistent mit Tabulator ohne Netz ${masse}`, () => {
+    test.beforeEach(({ browserName }, testInfo) => { test.skip(testInfo.project.name !== 'desktop' || browserName !== 'chromium', 'setzt die Fenstergröße selbst'); });
+
+    for (const schritt of [1, 2, 3, 4, 5]) {
+      test(`@OB-018 Schritt ${String(schritt)}: kein Feld mit Fokus ist verdeckt, nicht öfter als mit Netz`, async ({ page }) => {
+        const pfad = `/#/tournament/new?step=${String(schritt)}`;
+        await starte(page, groesse, pfad);
+        await expect(page.getByTestId('wizard-footer-bar')).toBeVisible({ timeout: 20_000 });
+        const mitNetz = await tabDurchFelder(page);
+        await neuLaden(page);
+        await expect(page.getByTestId('wizard-footer-bar')).toBeVisible({ timeout: 20_000 });
+        await ohneNetz(page);
+        const ohne = await tabDurchFelder(page);
+        test.info().annotations.push({ type: 'tab', description: `mit Netz ${String(mitNetz.teilweise.length)}/${String(mitNetz.felder)}, ohne ${String(ohne.teilweise.length)}/${String(ohne.felder)} teilweise verdeckt` });
+        if (process.env.OB_TAB) { process.stdout.write(`TAB ${String(schritt)} ${String(page.viewportSize()?.width)} mit=${JSON.stringify(mitNetz)} ohne=${JSON.stringify(ohne)}\n`); }
+        expect(ohne.felder).toBeGreaterThan(3);
+        expect(ohne.ganz, 'ganz verdeckte Felder').toEqual([]);
+        expect(ohne.teilweise.length, `teilweise verdeckt: ${ohne.teilweise.join(', ')}`).toBeLessThanOrEqual(mitNetz.teilweise.length);
+        await page.context().setOffline(false);
+      });
+    }
+  });
+}
+
 test.describe('@OB-018 Speicher-Warnung', () => {
   test.beforeEach(({ browserName }, testInfo) => { test.skip(testInfo.project.name !== 'desktop' || browserName !== 'chromium', 'setzt die Fenstergröße selbst'); });
 
@@ -188,9 +298,7 @@ test.describe('@OB-018 Speicher-Warnung', () => {
     // Wenig Höhe (Tastatur offen): das Blatt reicht bis fast an den oberen Rand, dort steht die Warnung.
     await starte(page, { width: 360, height: 440 });
     await oeffneKopieDialog(page);
-    await page.evaluate(() => window.dispatchEvent(new CustomEvent('storage-quota-warning', { detail: { message: 'Der Speicher dieses Geräts ist fast voll. Bitte alte Turniere sichern und löschen.', timestamp: 0 } })));
-    const warnung = page.getByRole('alert').filter({ hasText: 'Speicher dieses Geräts' });
-    await expect(warnung).toBeVisible();
+    await loeseSpeicherWarnungAus(page);
     // Wo sich Warnung und Dialogfläche überschneiden, liegt der Dialog vorne (`inert` nimmt die Warnung sonst aus der Treffer-Prüfung).
     await expect.poll(() => page.evaluate(() => {
       const stumm = [...document.querySelectorAll('[inert]')];
