@@ -105,8 +105,8 @@ import { ExportsCategory } from '../index';
 
 await initRealDeI18n();
 
-const NICHT_ENTHALTEN = 'Nicht enthalten: nicht übernommene Einträge, Einträge nach dem Abschluss und Einträge, die unter einem anderen Konto auf diesem Gerät warten.';
-const NOT_INCLUDED = 'Not included: entries that were not accepted, entries made after the tournament was finished, and entries waiting under a different account on this device.';
+const NICHT_ENTHALTEN = 'Nicht enthalten: nicht übernommene Einträge, Einträge nach dem Abschluss und alles, was auf anderen Geräten noch wartet.';
+const NOT_INCLUDED = 'Not included: entries that were not accepted, entries made after the tournament was finished, and anything still waiting on other devices.';
 const SPIEL_8 = testUuid(88);
 const SPIEL_9 = testUuid(89);
 const FINALE = testUuid(91);
@@ -343,13 +343,13 @@ describe('@TE-010 vor dem Abschluss', () => {
 });
 
 describe('@TE-005 keine halbe Datei', () => {
-  const UNVOLLSTAENDIG = /Die Sicherung ist nicht vollständig, deshalb wurde keine Datei gespeichert\./;
+  const UNVOLLSTAENDIG = /Die Sicherung ist nicht vollständig\./;
 
   async function erwarteAbbruch(): Promise<void> {
     await sichern();
     expect(await screen.findByText(UNVOLLSTAENDIG)).toBeInTheDocument();
     expect(downloads).toHaveLength(0);
-    expect(screen.queryByTestId('backup-from-device')).not.toBeInTheDocument(); // Server antwortet (@TE-013, Gegenbeispiel)
+    expect(screen.getByTestId('backup-from-device')).toBeInTheDocument(); // @TE-019: auch bei antwortendem Server ein Ausweg
     expect(taste()).toBeEnabled();
   }
 
@@ -847,6 +847,8 @@ describe('@TE-002 was nie in der Datei steht, wird gesagt', () => {
 });
 
 const HINWEIS = 'Die Datei enthält Namen und Kontaktdaten. Sie ist nur für den Veranstalter bestimmt.';
+const AENDERUNG = 'Eine Änderung am Turnier wartet auf diesem Gerät noch auf die Übertragung. Sichere danach noch einmal.';
+const OHNE_DATEI = 'Es wurde keine Datei gespeichert. Versuche es noch einmal oder sichere den Stand vom Gerät.';
 
 describe('@TE-009 Datenschutz-Hinweis vor dem Speichern', () => {
   it('Tipp auf die Taste: Hinweis, noch keine Datei, kein Serverzugriff', async () => {
@@ -961,5 +963,255 @@ describe('@TE-016 kaputte Datei beim Wiederherstellen', () => {
     expect(await screen.findByText('Fehler beim Wiederherstellen der Sicherung')).toBeInTheDocument();
     expect(screen.queryByText(/duplicate key/)).not.toBeInTheDocument();
     expect(enAdmin.exports.invalidBackupFormat).toBe('This file is not a readable tournament backup. Nothing was changed.');
+  });
+});
+
+/** Wartende Tore unter einem anderen Konto auf demselben Gerät. */
+async function fremdeTore(ctx: MatchContext, ids: string[], accountId = 'konto-maria'): Promise<void> {
+  await h.store.create(accountId, ctx.matchId, ctx, 'T');
+  for (const id of ids) {
+    await h.store.addPending(accountId, ctx.matchId, { id, type: 'GOAL', actor: 'helper', actorUser: 'user-maria', at: 1_790_000_000_000, section: 1, clockMs: 1000, teamId: ctx.teamAId, payload: {} });
+  }
+}
+
+const FREMD_1 = testUuid(65);
+const FREMD_2 = testUuid(66);
+
+describe('@TE-017 wartende Einträge eines anderen Kontos', () => {
+  const satz = 'Unter einem anderen Konto warten hier 2 Einträge (Spiel 8). Sie stehen in der Datei, zählen aber nicht mit.';
+
+  it('stehen markiert in der Datei, zählen nicht, der Hinweis nennt das Spiel, kein Konto', async () => {
+    await spieleSpielen();
+    await fremdeTore(CTX_8, [FREMD_1, FREMD_2]);
+    zeigen(cup(GESPIELT));
+    await sichern();
+    await fertig();
+
+    const file = await datei();
+    const fremd = entriesOf(file, SPIEL_8).filter((entry) => entry.otherAccount);
+    expect(fremd.map((entry) => [entry.id, entry.type, entry.pending])).toEqual([[FREMD_1, 'GOAL', true], [FREMD_2, 'GOAL', true]]);
+    expect(file.counts).toMatchObject({ entries: 11, events: 4 });
+    expect(JSON.stringify(file)).not.toMatch(/konto-maria|user-maria/);
+    expect(screen.getByText(satz)).toBeInTheDocument();
+    expect(file.hints).toContain(satz);
+  });
+
+  it('der Hinweis bleibt stehen; zwei Spiele, Einzahl', async () => {
+    await fremdeTore(CTX_9, [FREMD_2]);
+    await fremdeTore(CTX_8, [FREMD_1]);
+    ohneNetz();
+    zeigen(cup());
+    await sichern();
+    await fertig();
+    expect((await datei()).hints).toContain('Unter einem anderen Konto warten hier 2 Einträge (Spiel 8, Spiel 9). Sie stehen in der Datei, zählen aber nicht mit.');
+  });
+
+  it('Einzahl', async () => {
+    await fremdeTore(CTX_8, [FREMD_1]);
+    zeigen(cup());
+    await sichern();
+    await fertig();
+    expect(screen.getByText('Unter einem anderen Konto wartet hier 1 Eintrag (Spiel 8). Er steht in der Datei, zählt aber nicht mit.')).toBeInTheDocument();
+    expect((await datei()).matchEntries.every((match) => !match.missingOnDevice)).toBe(true);
+  });
+
+  it('die fehlenden eigenen Einträge bleiben als fehlend gemeldet', async () => {
+    await fremdeTore(CTX_8, [FREMD_1]);
+    ohneNetz();
+    zeigen(cup(GESPIELT));
+    await sichern();
+    await fertig();
+    expect((await datei()).matchEntries.find((match) => match.matchId === SPIEL_8)?.missingOnDevice).toBe(true);
+  });
+
+  it('anderes Konto, anderes Turnier: nichts in der Datei, kein Hinweis', async () => {
+    await fremdeTore({ matchId: testUuid(60), teamAId: FC_NORD, teamBId: SV_SUED }, [FREMD_1]);
+    zeigen(cup());
+    await sichern();
+    await fertig();
+    const file = await datei();
+    expect(file.counts.entries).toBe(0);
+    expect(JSON.stringify(file)).not.toContain(FREMD_1);
+    expect(screen.queryByText(/anderen Konto/)).not.toBeInTheDocument();
+  });
+
+  it('am Server schon bestätigt: steht einmal darin, kein Hinweis', async () => {
+    await spieleSpielen();
+    const tor = server.events.get(SPIEL_8)?.[1]?.id ?? '';
+    await fremdeTore(CTX_8, [tor]);
+    zeigen(cup(GESPIELT));
+    await sichern();
+    await fertig();
+    expect(entriesOf(await datei(), SPIEL_8).filter((entry) => entry.id === tor)).toHaveLength(1);
+    expect(screen.queryByText(/anderen Konto/)).not.toBeInTheDocument();
+  });
+
+  it('schon in der Klärungsliste: steht einmal als „in Klärung“ darin, kein Hinweis', async () => {
+    await fremdeTore(CTX_8, [FREMD_1]);
+    server.reviews = [{
+      eventId: FREMD_1, matchId: SPIEL_8, matchNumber: 8, field: 1, kind: 'review', reason: 'CONTROL_LOST', detail: {},
+      receivedAt: 1_790_000_000_000, author: 'Tom', deviceLabel: null, decision: null,
+      entry: { type: 'GOAL', teamId: FC_NORD, section: 1, clockMs: 1000, payload: {}, targetId: null, deviceAt: 1_790_000_000_000 },
+    }];
+    zeigen(cup());
+    await sichern();
+    await fertig();
+    expect(entriesOf(await datei(), SPIEL_8).map((entry) => [entry.id, entry.inReview])).toEqual([[FREMD_1, true]]);
+    expect(screen.queryByText(/anderen Konto/)).not.toBeInTheDocument();
+  });
+
+  it('Gast: die Kopie eines Kontos bleibt draußen', async () => {
+    h.engine.stop();
+    await engineFor('guest');
+    await fremdeTore(CTX_8, [FREMD_1]);
+    zeigen(cup());
+    await sichern();
+    await fertig();
+    expect(JSON.stringify(await datei())).not.toContain(FREMD_1);
+    expect(screen.queryByText(/anderen Konto/)).not.toBeInTheDocument();
+  });
+
+  it('danach: die Kopie des anderen Kontos ist unverändert, nichts gesendet', async () => {
+    await fremdeTore(CTX_8, [FREMD_1, FREMD_2]);
+    const vorher = await h.store.load('konto-maria', SPIEL_8);
+    zeigen(cup());
+    await sichern();
+    await fertig();
+    await settle();
+    expect(await h.store.load('konto-maria', SPIEL_8)).toEqual(vorher);
+    expect(h.api).not.toHaveBeenCalled();
+  });
+});
+
+describe('@TE-018 eine eigene Änderung am Turnier wartet', () => {
+  it('am Server abgeschlossen, im Turnierobjekt nicht: Endstand und Vermerk in der Datei, Hinweis sichtbar', async () => {
+    await spieleSpielen();
+    server.lifecycle = 'finished';
+    server.standings = STANDINGS;
+    zeigen(cup(GESPIELT));
+    await sichern();
+    await fertig();
+    const file = await datei();
+    expect(file.finalStandings?.finishedAt).toBe(STANDINGS.finished_at);
+    expect(file.hints).toContain(AENDERUNG);
+    expect(screen.getByText(AENDERUNG)).toBeInTheDocument();
+  });
+
+  it('am Server wieder geöffnet, im Objekt „abgeschlossen“: kein Endstand, Vermerk', async () => {
+    await spieleSpielen();
+    server.lifecycle = 'fixed';
+    server.standings = STANDINGS;
+    zeigen(cup(GESPIELT, { lifecycleStatus: 'finished' }));
+    await sichern();
+    await fertig();
+    const file = await datei();
+    expect(file).not.toHaveProperty('finalStandings');
+    expect(file.hints).toContain(AENDERUNG);
+    expect(screen.getByText(AENDERUNG)).toBeInTheDocument();
+  });
+
+  it('Gegenbeispiel: beide „abgeschlossen“ → Endstand, kein Vermerk', async () => {
+    await spieleSpielen();
+    server.lifecycle = 'finished';
+    server.standings = STANDINGS;
+    zeigen(cup(GESPIELT, { lifecycleStatus: 'finished' }));
+    await sichern();
+    await fertig();
+    const file = await datei();
+    expect(file.finalStandings).toBeDefined();
+    expect(file.hints).toEqual([NICHT_ENTHALTEN]);
+    expect(screen.queryByText(AENDERUNG)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['Netzfehler', { message: 'TypeError: Failed to fetch', code: '' }, 'Der Server ist nicht erreichbar.'],
+    ['Server-Fehler', { message: 'kaputt', code: 'XX000' }, 'Die Sicherung ist nicht vollständig.'],
+  ])('Zustand am Server nicht lesbar (%s): keine Datei', async (_name, error, meldung) => {
+    server.lifecycleError = error;
+    zeigen(cup());
+    await sichern();
+    expect(await screen.findByText(meldung)).toBeInTheDocument();
+    expect(downloads).toHaveLength(0);
+  });
+});
+
+describe('@TE-013 Abruf beim Server gescheitert, ohne lokale Kopie', () => {
+  it('„nicht erreichbar“ mit Taste, nicht „nicht vollständig“', async () => {
+    zeigen(cup(), { get: (_id, options) => { options?.onServerOutcome?.('fehler'); return Promise.resolve(null); } });
+    await sichern();
+    expect(await screen.findByTestId('backup-unreachable')).toBeInTheDocument();
+    expect(screen.queryByText(/nicht vollständig/)).not.toBeInTheDocument();
+  });
+});
+
+describe('@TE-019 bleibt die Sicherung unvollständig, geht der Stand vom Gerät', () => {
+  it('Klärungsliste nicht lesbar: keine Datei; ein Tipp sichert den Gerätestand', async () => {
+    server.reviewsError = true;
+    const user = userEvent.setup();
+    zeigen(cup());
+    await sichern(user);
+    expect(await screen.findByTestId('backup-incomplete')).toHaveTextContent(OHNE_DATEI);
+    expect(downloads).toHaveLength(0);
+    await user.click(screen.getByTestId('backup-from-device'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await fertig();
+    expect((await datei()).source).toBe('device');
+    expect(screen.queryByTestId('backup-incomplete')).not.toBeInTheDocument();
+  });
+
+  it('Spielstand ändert sich in jedem Lauf: dieselbe Taste', async () => {
+    let feld = 0;
+    const user = userEvent.setup();
+    zeigen(cup(), { get: () => Promise.resolve(cup({ [FINALE]: { field: (feld += 1) } })) });
+    await sichern(user);
+    expect(await screen.findByTestId('backup-stale')).toHaveTextContent(OHNE_DATEI);
+    expect(screen.getByTestId('backup-stale')).not.toHaveTextContent(/Lade die Seite neu/);
+    await user.click(screen.getByTestId('backup-from-device'));
+    await fertig();
+  });
+});
+
+describe('@TE-002 Verlängerung und Strafstöße ändern sich während des Laufs', () => {
+  /** Der Server bekommt den letzten Eintrag erst nach der Sammelabfrage; das Turnierobjekt folgt. */
+  async function nachgereicht(vorher: Partial<Match>, nachher: Partial<Match>): Promise<BackupFile> {
+    await settle();
+    const alle = [...(server.events.get(FINALE) ?? [])];
+    server.events.set(FINALE, alle.slice(0, -1));
+    await leeresGeraet();
+    let stand = cup({ [FINALE]: vorher });
+    server.nachSammelabfrage = () => {
+      server.events.set(FINALE, alle);
+      stand = cup({ [FINALE]: nachher });
+    };
+    zeigen(cup({ [FINALE]: vorher }), { get: () => Promise.resolve(stand) });
+    await sichern();
+    await fertig();
+    const file = await datei();
+    expect(entriesOf(file, FINALE)).toHaveLength(alle.length);
+    return file;
+  }
+
+  it('Strafstoß: zweiter Lauf, Stand und Einträge gleich', async () => {
+    await open(CTX_FINALE);
+    await commands.start(FINALE, CTX_FINALE, 'leitung', KO_RULES);
+    await commands.finish(FINALE, CTX_FINALE, 'leitung');
+    await commands.recordShot(FINALE, CTX_FINALE, 'leitung', HEIM, true, 7);
+    await commands.recordShot(FINALE, CTX_FINALE, 'leitung', GAST, true, 9);
+    const stand = { scoreA: 0, scoreB: 0, matchStatus: 'paused' as const };
+    const file = await nachgereicht({ ...stand, penaltyScoreA: 1, penaltyScoreB: 0 }, { ...stand, penaltyScoreA: 1, penaltyScoreB: 1 });
+    expect(file.tournament.matches[2]).toMatchObject({ penaltyScoreA: 1, penaltyScoreB: 1 });
+  });
+
+  it('Tor in der Verlängerung: zweiter Lauf, Stand und Einträge gleich', async () => {
+    const regeln: MatchRules = { ...KO_RULES, tiebreak: 'overtime-then-shootout', overtimeSeconds: 300 };
+    await open(CTX_FINALE);
+    await commands.start(FINALE, CTX_FINALE, 'leitung', regeln);
+    await commands.finish(FINALE, CTX_FINALE, 'leitung');
+    await commands.startSection(FINALE, CTX_FINALE, 'leitung');
+    await commands.goal(FINALE, CTX_FINALE, 'leitung', HEIM, false);
+    expect(h.engine.view(FINALE)?.result.state.scores[HEIM]?.overtime).toBe(1);
+    const stand = { scoreA: 0, scoreB: 0, matchStatus: 'running' as const };
+    const file = await nachgereicht({ ...stand, overtimeScoreA: 0, overtimeScoreB: 0 }, { ...stand, overtimeScoreA: 1, overtimeScoreB: 0 });
+    expect(file.tournament.matches[2]).toMatchObject({ overtimeScoreA: 1, overtimeScoreB: 0 });
   });
 });
