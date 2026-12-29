@@ -170,3 +170,22 @@ describe('Ablehnungen ohne Konto', () => {
     expect(() => run(advancementTournament(), { localState: new Map() })).toThrow();
   });
 });
+
+describe('@TM-234 Wertung zurück und erneut „beide“, das Spiel um Platz 3 läuft schon (ohne Konto)', () => {
+  const laeuft = (): Tournament => {
+    const decided = written(advancementTournament());
+    return { ...decided, matches: decided.matches.map((m) => (m.id === ADV.platz3 ? { ...m, matchStatus: 'running' } : m)) };
+  };
+  const neu = [forfeit(CTX_HF1, 'both')];
+  const nachher = (): Map<string, EngineOverlayFields> => new Map([[ADV.hf1, fieldsFrom(CTX_HF1, neu)]]);
+
+  it('DJK Berg lässt sich festlegen, das Finale wird besetzt', () => {
+    const after = written(laeuft(), { localState: nachher() });
+    expect(matchById(after, ADV.hf1).localAdvance).toMatchObject({ teamId: ADV.berg, forfeitEventId: neu[0].id });
+    expect(matchById(after, ADV.finale).slotA).toMatchObject({ teamId: ADV.berg });
+  });
+
+  it('Gegenprobe: FC Nord steht schon im laufenden Spiel um Platz 3 → abgelehnt', () => {
+    rejected(laeuft(), { choice: NORD, localState: nachher() }, { code: 'FOLLOW_UP_STARTED', matchId: ADV.platz3 });
+  });
+});

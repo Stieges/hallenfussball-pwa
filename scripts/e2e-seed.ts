@@ -117,6 +117,7 @@ import {
 import { seedArbeitsplatzFelderCup } from './lib/e2eArbeitsplatzFelderSeed';
 import { E2E_ARBEITSPLATZ_FELDER_CUP_ID } from '../tests/e2e/cloud/arbeitsplatzFelderCup';
 import { seedNikolausCups } from './lib/nikolausSeed';
+import { seedWeiterkommenVorlage } from './lib/e2eWeiterkommenSeed';
 
 // =============================================================================
 // 0. PRODUKTIONS-SPERRE + CLIENT
@@ -895,6 +896,7 @@ async function main(): Promise<void> {
   await seedTurniertagCup(engineDeps, ownerRepo, service);
   await seedArbeitsplatzFelderCup(engineDeps, ownerRepo, service);
   await seedZweitesTurnier(engineDeps, ownerRepo, service);
+  await seedWeiterkommenVorlage(engineDeps, ownerRepo, service);
   await seedNikolausCups(engineDeps, ownerRepo, service, userIds.helper, userIds.coadmin);
 
   log('Fertig.');

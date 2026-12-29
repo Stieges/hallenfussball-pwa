@@ -10,6 +10,7 @@ import type { Match, Tournament } from '../../../types/tournament';
 import type { SlotSource } from '../../../core/models/schemas/MatchSlotSchema';
 import type { FolgenHinweis } from '../../../core/repositories/bracketNoticesCloud';
 import { matchLabelText, slotLabel } from '../../../core/view/originText';
+import { isDoubleForfeit } from '../../../core/models/forfeit';
 
 export type HinweisT = (key: string, options?: Record<string, unknown>) => string;
 export type TournamentForHinweis = Pick<Tournament, 'id' | 'teams' | 'matches' | 'groups'>;
@@ -20,6 +21,8 @@ export interface HinweisBeschreibung {
   /** „Heimseite“ / „Gastseite“. */
   seite: string;
   satz: string;
+  /** Zweiter Satz, nur beim Umweg nach @ET-072. */
+  zusatz?: string;
 }
 
 const FINAL_TYPES = ['final', 'thirdPlace', 'fifthSixth', 'seventhEighth'] as const;
@@ -118,6 +121,16 @@ function sourceOf(match: Match, side: 'A' | 'B'): SlotSource | undefined {
 }
 
 export function describeFolgenHinweis(hinweis: FolgenHinweis, tournament: TournamentForHinweis, t: HinweisT): HinweisBeschreibung {
+  const beschreibung = describeSatz(hinweis, tournament, t);
+  // @ET-072: ein Platzierungsspiel „beide nicht angetreten“ lässt sich erst nach dem Zurücknehmen der Wertung neu besetzen
+  const match = tournament.matches.find((candidate) => candidate.id.toLowerCase() === hinweis.matchId.toLowerCase());
+  if (match === undefined || !PLACEMENT.has(match.finalType ?? '') || !isDoubleForfeit(match)) {
+    return beschreibung;
+  }
+  return { ...beschreibung, zusatz: t('tournament:advancement.noticeRevoke', { match: beschreibung.spiel }) };
+}
+
+function describeSatz(hinweis: FolgenHinweis, tournament: TournamentForHinweis, t: HinweisT): HinweisBeschreibung {
   const match = tournament.matches.find((candidate) => candidate.id.toLowerCase() === hinweis.matchId.toLowerCase());
   const spiel = folgenSpielName(match, t);
   const seite = t(`tournament:folgenhinweis.seite.${hinweis.side}`);

@@ -22,6 +22,7 @@ const tkey = (key: string) => `tournament:finish.error.${key}`;
 
 export function rejectionView(reason: FinishRejection, t: FinishT, language = 'de'): RejectionView {
   const fail = (text: string, action: RejectionAction = 'retry', tone: RejectionView['tone'] = 'warn'): RejectionView => ({ title: null, text, tone, action });
+  const generic = (): RejectionView => ({ title: t(tkey('title')), text: t(tkey('text')), tone: 'warn', action: 'retry' });
   switch (reason.code) {
     case 'FORBIDDEN':
       return fail(t(tkey('forbidden')), 'close');
@@ -48,12 +49,14 @@ export function rejectionView(reason: FinishRejection, t: FinishT, language = 'd
       const finalKey = named ? (withTime ? 'alreadyFinishedByAt' : 'alreadyFinishedBy') : (withTime ? 'alreadyFinishedAt' : 'alreadyFinished');
       return { title: null, text: t(tkey(finalKey), { name: reason.by ?? '', date: date ?? '', time: time ?? '' }), tone: 'info', action: 'close' };
     }
+    case 'INVALID_STANDINGS':
+      // hf-pt8f, @LZ-106: eine inzwischen geänderte Festlegung – beim Neuladen liest der Abschluss den Stand frisch
+      return reason.reason === 'PLACEMENT_GAME' ? fail(t(tkey('stale')), 'reloadState') : generic();
     case 'OFFLINE':
     case 'OPEN_ITEMS':
-    case 'INVALID_STANDINGS':
     case 'REQUEST_ID_CONFLICT':
     case 'INVALID_INPUT':
     case 'UNEXPECTED':
-      return { title: t(tkey('title')), text: t(tkey('text')), tone: 'warn', action: 'retry' };
+      return generic();
   }
 }

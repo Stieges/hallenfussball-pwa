@@ -11,7 +11,7 @@ import type { Abschnitt } from './offenePunkteRoute';
 export interface OffenePunkteSprungzeileProps {
   klaeren: number;
   folgen: number;
-  onSpringe: (abschnitt: Abschnitt) => void;
+  onSpringe: (abschnitt: Exclude<Abschnitt, 'festlegen'>) => void;
 }
 
 const zeile: CSSProperties = { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: cssVars.spacing.xs, padding: `0 ${cssVars.spacing.md}` };

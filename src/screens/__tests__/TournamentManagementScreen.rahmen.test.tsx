@@ -12,6 +12,8 @@ import { TournamentManagementScreen } from '../TournamentManagementScreen';
 const mobil = vi.hoisted(() => ({ wert: false }));
 const neuAbschluss = vi.hoisted(() => ({ aufruf: vi.fn() }));
 // A-15b (R2 PR 2): der Auslöser „erneut abschließen nach Korrektur“ hängt am Bildschirm der Turnierverwaltung
+// Der Reiter-Inhalt fragt seit „Weiterkommen festlegen“ das Recht ab
+vi.mock('../../features/auth/hooks/useCan', () => ({ useCan: () => true }));
 vi.mock('../../hooks/useAutoRecompletion', () => ({ useAutoRecompletion: neuAbschluss.aufruf }));
 const verwaltung = vi.hoisted(() => ({
   tournament: { id: 't-1', title: 'Hallencup Süd', ageClass: 'U11', date: '2026-11-28', numberOfFields: 1, teams: [], matches: [{ id: 'm1' }] },

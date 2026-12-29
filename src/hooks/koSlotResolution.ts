@@ -9,7 +9,7 @@ import { GUEST_ACCOUNT_ID } from '../core/match/client/guestEngineEntries';
 import type { ValidMatchEntry } from './engineMatchModel';
 
 /** Turnier mit der aktuellen Engine-Ansicht EINES Spiels überlagert (React hat evtl. noch nicht neu gerendert). */
-export function withEngineResult(tournament: Tournament, entry: ValidMatchEntry, view: MatchEngineView | null, accountId?: string): Tournament {
+export function withEngineResult(tournament: Tournament, entry: ValidMatchEntry, view: MatchEngineView | null, accountId: string): Tournament {
   const match = tournament.matches.find((m) => m.id === entry.externalId);
   if (!view || !match) {
     return tournament;

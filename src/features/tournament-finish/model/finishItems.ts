@@ -5,9 +5,14 @@
  *
  * Sprungziele (Plan R3-4, Mockup Zustand A): Spiel → Cockpit mit dem Spiel; Gruppe, Gleichstand und
  * Klärung der Gruppe → Tabelle (dort stehen Abschluss, Entscheidung und Hinweise); Klärungsliste → Spielplan mit geöffneter Ansicht „Offene Punkte“ (Abschnitt „Einträge klären“, `?offen=1&abschnitt=klaeren`);
+ * Finalrunden-Spiel ohne Festlegung (@LZ-105, @LZ-015): Spiel und Aufgabe statt „ist noch offen“, Ziel ist der Dialog
+ * „Weiterkommen festlegen“ im Spielplan; diese Einträge stehen zuerst.
  * Folgen-Hinweis (Zeile mit den Teams aus `bracket_notices`, @LZ-029) → Spielplan mit geöffneter Ansicht „Offene Punkte“, Abschnitt Folgen, zum Hinweis (`?offen=1&abschnitt=folgen&hinweis=<id>`, @TM-077, @TM-110).
  */
 import type { Tournament } from '../../../types/tournament';
+import type { AdvancementGame } from '../../../core/services/openAdvancements';
+import { advancementMatchName } from '../../advancement/advancementNames';
+import { advancementSearch } from '../../advancement/advancementRoute';
 import type { FolgenHinweis } from '../../../core/repositories/bracketNoticesCloud';
 import type { FinishItem, ReviewOpenItem } from '../../../core/repositories/lifecycleRpc';
 import { slotLabel, teamDisplayName } from '../../../core/view/originText';
@@ -132,8 +137,32 @@ function serverItemView(item: Exclude<FinishItem, ReviewOpenItem>, tournament: T
   }
 }
 
+/** Die Festlegung, um die es bei diesem Punkt geht. */
+function advancementOf(item: FinishItem, open: readonly AdvancementGame[]): AdvancementGame | undefined {
+  if (item.kind !== 'match_running' && item.kind !== 'match_undecided') {
+    return undefined;
+  }
+  return open.find((game) => game.match.id === item.matchId);
+}
+
+/** Zuerst, was festzulegen ist; sonst die Reihenfolge des Servers. */
+export function finishItemsInOrder<T extends FinishItem>(items: readonly T[], open: readonly AdvancementGame[]): T[] {
+  const rank = (item: T): number => (advancementOf(item, open) === undefined ? 1 : 0);
+  return [...items].sort((a, b) => rank(a) - rank(b));
+}
+
 /** Der Eintrag zu einem offenen Punkt. */
-export function describeFinishItem(item: FinishItem, tournament: TournamentForItems, t: FinishT, index: number, language = 'de', hinweise: readonly FolgenHinweis[] = []): FinishItemView {
+export function describeFinishItem(item: FinishItem, tournament: TournamentForItems, t: FinishT, index: number, language = 'de', hinweise: readonly FolgenHinweis[] = [], open: readonly AdvancementGame[] = []): FinishItemView {
+  const game = advancementOf(item, open);
+  if (game !== undefined) {
+    const match = tournament.matches.find((candidate) => candidate.id === game.match.id) ?? game.match;
+    return {
+      id: `advancement:${match.id}`,
+      title: t(`tournament:advancement.title${game.task === 'places' ? 'Places' : 'Advance'}`, { match: advancementMatchName(match, t) }),
+      detail: t('tournament:advancement.bothAbsent'),
+      target: `/tournament/${tournament.id}/schedule?${advancementSearch(match.id)}`,
+    };
+  }
   const target = finishItemTarget(item, tournament.id);
   if (item.kind === 'review_open') {
     const number = item.matchNumber;

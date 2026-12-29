@@ -2,7 +2,7 @@
  * Adresse der Ansicht „Offene Punkte“ (@TM-110, URL-ROUTING „Query-Parameter“): der Zustand steht in der Adresse, Zurück schließt die Ansicht,
  * Neuladen behält sie. Rein, ohne React.
  * - `?offen=1` öffnet die Ansicht (Spielplan, Live und Cockpit gleichermaßen).
- * - `&abschnitt=klaeren|folgen` springt zu einem Abschnitt, `&hinweis=<id>` hebt einen Folgen-Hinweis hervor (Sprung aus dem Abschluss).
+ * - `&abschnitt=festlegen|klaeren|folgen` springt zu einem Abschnitt, `&hinweis=<id>` hebt einen Folgen-Hinweis hervor (Sprung aus dem Abschluss).
  * - Alte Adressen `?klaerung=1` und `?folgen=1[&hinweis=<id>]` (vor dem 18.12.) werden auf die neuen umgeschrieben.
  */
 export const OFFENE_PUNKTE_PARAM = 'offen';
@@ -11,11 +11,11 @@ export const HINWEIS_PARAM = 'hinweis';
 const ALT_KLAERUNG_PARAM = 'klaerung';
 const ALT_FOLGEN_PARAM = 'folgen';
 
-export type Abschnitt = 'klaeren' | 'folgen';
+export type Abschnitt = 'festlegen' | 'klaeren' | 'folgen';
 
 export function leseAbschnitt(params: URLSearchParams): Abschnitt | undefined {
   const wert = params.get(ABSCHNITT_PARAM);
-  return wert === 'klaeren' || wert === 'folgen' ? wert : undefined;
+  return wert === 'festlegen' || wert === 'klaeren' || wert === 'folgen' ? wert : undefined;
 }
 
 export function leseHinweis(params: URLSearchParams): number | undefined {

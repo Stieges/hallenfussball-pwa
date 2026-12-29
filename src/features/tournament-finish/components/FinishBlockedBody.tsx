@@ -12,7 +12,8 @@ import { Icons } from '../../../components/ui/Icons';
 import { InlineNotice } from '../../../components/ui/molecules/InlineNotice';
 import { HyphenSafe } from './HyphenSafe';
 import { useFinishT } from '../hooks/useFinishT';
-import { describeFinishItem } from '../model/finishItems';
+import { openAdvancements } from '../../../core/services/openAdvancements';
+import { describeFinishItem, finishItemsInOrder } from '../model/finishItems';
 import { listReset, rowButton, small, stack, strong, text } from './finishStyles';
 
 export interface FinishBlockedBodyProps {
@@ -27,6 +28,8 @@ export interface FinishBlockedBodyProps {
 export function FinishBlockedBody({ items, tournament, onJump, hinweise }: FinishBlockedBodyProps) {
   const { t, i18n } = useTranslation('tournament');
   const tt = useFinishT();
+  // @LZ-105: was am Gerät festzulegen ist, steht zuerst und führt zum Dialog
+  const open = openAdvancements(tournament);
   return (
     <div style={stack} data-testid="finish-blocked">
       <InlineNotice tone="warn" data-testid="finish-blocked-notice">
@@ -34,8 +37,8 @@ export function FinishBlockedBody({ items, tournament, onJump, hinweise }: Finis
         <span style={text}>{t('finish.blocked.lead', { count: items.length })}</span>
       </InlineNotice>
       <ul style={listReset} data-testid="finish-open-list">
-        {items.map((item, index) => {
-          const view = describeFinishItem(item, tournament, tt, index, i18n.language, hinweise);
+        {finishItemsInOrder(items, open).map((item, index) => {
+          const view = describeFinishItem(item, tournament, tt, index, i18n.language, hinweise, open);
           return (
             <li key={view.id}>
               <button type="button" style={rowButton} data-testid="finish-open-item" data-target={view.target} onClick={() => { onJump(view.target); }}>

@@ -8,8 +8,11 @@
  * - `compact` (Handy, nur Kopf): der Knopf bekommt eine eigene Zeile über die ganze Breite.
  * Ob der Cockpit-Kopf den Knopf zeigt, steuert `OFFENE_PUNKTE_IM_COCKPIT_KOPF` (Q8, Daniel 23.10.).
  */
-import { useEffect, type ReactElement } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useEffect, type ReactElement, useMemo } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { withAdvancementDialog } from '../advancement/advancementRoute';
+import { openAdvancements } from '../../core/services/openAdvancements';
+import { useCan } from '../auth/hooks/useCan';
 import { cssVars } from '../../design-tokens';
 import { useBreakpoint } from '../../hooks/useBreakpoint';
 import type { Tournament } from '../../types/tournament';
@@ -31,7 +34,10 @@ export interface OffenePunkteEinstiegProps {
 
 export function OffenePunkteEinstieg(props: OffenePunkteEinstiegProps): ReactElement | null {
   const [params] = useSearchParams();
-  const state = useOffenePunkte(props.tournament.id, params.get(OFFENE_PUNKTE_PARAM) === '1');
+  // @TM-062, @TM-083: offene Festlegungen rechnet das Gerät selbst, mit und ohne Konto; nur mit dem Recht
+  const darfFestlegen = useCan('manageLifecycle', props.tournament.id);
+  const festlegenListe = useMemo(() => (darfFestlegen ? openAdvancements(props.tournament) : []), [darfFestlegen, props.tournament]);
+  const state = useOffenePunkte(props.tournament.id, params.get(OFFENE_PUNKTE_PARAM) === '1', festlegenListe);
   return <OffenePunkteEinstiegAnzeige {...props} state={state} />;
 }
 
@@ -39,6 +45,13 @@ export function OffenePunkteEinstieg(props: OffenePunkteEinstiegProps): ReactEle
 export function OffenePunkteEinstiegAnzeige({ tournament, compact = false, variant = 'kopf', state }: OffenePunkteEinstiegProps & { state: OffenePunkteState }): ReactElement | null {
   const [params, setParams] = useSearchParams();
   const { isMobile } = useBreakpoint();
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  // „Weiterkommen festlegen“: die Ansicht schließt, der Dialog öffnet in Live bzw. sonst im Spielplan
+  const festlegen = (matchId: string) => {
+    const ziel = pathname.endsWith('/management') ? pathname : `/tournament/${tournament.id}/schedule`;
+    void navigate(`${ziel}?${withAdvancementDialog(ohneOffenePunkte(params), matchId).toString()}`, { replace: true });
+  };
   const istOffen = state.enabled && params.get(OFFENE_PUNKTE_PARAM) === '1';
   const cockpit = variant === 'cockpit';
 
@@ -67,6 +80,7 @@ export function OffenePunkteEinstiegAnzeige({ tournament, compact = false, varia
           state={state}
           onClose={() => setParams(ohneOffenePunkte(params), { replace: true })}
           onSpringe={(abschnitt) => setParams(mitAbschnitt(params, abschnitt), { replace: true })}
+          onFestlegen={festlegen}
           {...(leseAbschnitt(params) === undefined ? {} : { abschnitt: leseAbschnitt(params) })}
           {...(leseHinweis(params) === undefined ? {} : { hervorgehoben: leseHinweis(params) })}
         />

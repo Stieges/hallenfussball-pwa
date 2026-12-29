@@ -7,6 +7,8 @@ import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { ToastProvider } from '../../components/ui/Toast';
 
+// Der Reiter-Inhalt fragt seit „Weiterkommen festlegen“ das Recht ab
+vi.mock('../../features/auth/hooks/useCan', () => ({ useCan: () => true }));
 vi.mock('../../hooks/useAutoRecompletion', () => ({ useAutoRecompletion: () => undefined }));
 vi.mock('../../hooks/useTournamentManager', () => ({
   useTournamentManager: () => ({

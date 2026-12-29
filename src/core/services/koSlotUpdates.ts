@@ -92,7 +92,7 @@ export function followUpUpdatesWithoutServer(tournament: Tournament, matchIds: r
     return teamId === slotTeamId(slot) ? undefined : resolveSlot(source, teamId);
   };
   const own: MatchUpdate[] = tournament.matches
-    .filter((match) => match.isFinal && notStarted(match))
+    .filter((match) => match.isFinal && isNotStarted(match))
     .flatMap((match) => {
       const slotA = reset(match.slotA);
       const slotB = reset(match.slotB);
@@ -106,7 +106,7 @@ export function followUpUpdatesWithoutServer(tournament: Tournament, matchIds: r
 }
 
 /** Noch nicht angepfiffen (auch nicht gewertet oder abgesetzt). */
-function notStarted(match: Match): boolean {
+export function isNotStarted(match: Pick<Match, 'matchStatus'>): boolean {
   return !match.matchStatus || match.matchStatus === 'scheduled' || match.matchStatus === 'waiting';
 }
 

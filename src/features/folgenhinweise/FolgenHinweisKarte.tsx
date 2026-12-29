@@ -51,6 +51,7 @@ export function FolgenHinweisKarte(p: FolgenHinweisKarteProps) {
         <span style={{ color: cssVars.colors.textSecondary, fontWeight: cssVars.fontWeights.normal }}>· {p.beschreibung.seite}</span>
       </div>
       <p style={satzStil} data-testid={`folgenhinweis-satz-${id}`}>{p.beschreibung.satz}</p>
+      {!erledigt && p.beschreibung.zusatz !== undefined && <p style={satzStil} data-testid={`folgenhinweis-zusatz-${id}`}>{p.beschreibung.zusatz}</p>}
       <div style={reihe}>
         <Button variant="secondary" onClick={p.onZumSpiel} data-testid={`folgenhinweis-zum-spiel-${id}`} aria-label={t('tournament:folgenhinweis.zumSpielAria', { spiel: p.beschreibung.spiel, seite: p.beschreibung.seite })}>
           {t('tournament:folgenhinweis.zumSpiel', { spiel: p.beschreibung.spiel })}
