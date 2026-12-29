@@ -157,7 +157,7 @@
   }
 
   .groupSelectWrapper {
-    width: 140px;
+    width: 180px; /* „Keine Gruppe“ ganz lesbar */
     max-width: none;
   }
 
