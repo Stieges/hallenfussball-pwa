@@ -13,6 +13,7 @@ import { Tournament, TournamentType, PlacementCriterion } from '../types/tournam
 import { countMatchesWithResults, deleteTeamSafely } from '../utils/teamHelpers';
 import { getSportConfig, DEFAULT_SPORT_ID } from '../config/sports';
 import { TournamentCreationService } from '../core/services/TournamentCreationService';
+import { withGroupCount } from '../core/models/groupAssignment';
 import { useRepository } from './useRepository';
 import { useResultsReset } from '../features/tournament-admin/hooks/useResultsReset';
 import { generateTeamId } from '../utils/idGenerator';
@@ -165,7 +166,8 @@ export function useTournamentWizard(
   // Update form data
   const updateForm = useCallback(<K extends keyof Tournament>(field: K, value: Tournament[K]) => {
     setFormData((prev) => {
-      const updated = { ...prev, [field]: value };
+      // @GB-016: eine neue Gruppenzahl löst die Einteilung auf
+      const updated = field === 'numberOfGroups' ? withGroupCount(prev, value as number) : { ...prev, [field]: value };
 
       // When switching to roundRobin, remove group assignments from teams – und die Gruppen selbst (@ZM-181: eine Gruppe, keine A/B)
       if (field === 'groupSystem' && value === 'roundRobin') {

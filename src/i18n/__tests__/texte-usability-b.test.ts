@@ -30,7 +30,7 @@ describe('@OB-071 Kein Hinweis schickt Olli zu einer Funktion, die es nicht gibt
 });
 
 describe('@OB-072 Die App spricht Olli durchgehend mit „du“ an', () => {
-  const DRITTE_PERSON = /(^|[.!?] )Sie (bleiben|lassen|gehen|kommen nicht zurück)\b/g;
+  const DRITTE_PERSON = /(^|[.!?] )Sie (bleiben|lassen|gehen|kommen nicht zurück|ist nur für den Veranstalter|stehen in der Datei)\b/g;
   const ANREDE = /\bSie\b|\bIhr(e[mnrs]?)?\b|\bIhnen\b/;
 
   it('keine deutsche Übersetzung enthält „Sie“, „Ihr…“ oder „Ihnen“ als Anrede', () => {

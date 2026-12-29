@@ -5,6 +5,8 @@
  * - `tournament` steht unverändert unter demselben Schlüssel wie in 1.0: Wiederherstellen speichert es als Ganzes.
  * - `matchEntries` trägt je Spiel das rohe Protokoll (auch Abpfiff, Korrektur, Wertung, Strafstöße, Rücknahmen).
  * - Einträge in der Klärung (`inReview`) zählen weder in `counts.events` noch im Ergebnis.
+ * - Wartende Einträge eines anderen Kontos auf diesem Gerät (`otherAccount`, @TE-017) stehen ohne Kontokennung in der
+ *   Datei und zählen nicht zum Ergebnis.
  * - Ein gespeicherter Endstand wird nur übernommen, nie neu gerechnet (@ET-045).
  */
 import type { Tournament } from '../../../../../types/tournament';
@@ -29,6 +31,8 @@ export type BackupEntry = Partial<EngineEvent> & {
   author?: string | null;
   deviceLabel?: string | null;
   seq?: number;
+  /** Wartet unter einem anderen Konto auf diesem Gerät und zählt nicht (@TE-017). */
+  otherAccount?: true;
 };
 
 export interface BackupMatchEntries {
@@ -63,6 +67,8 @@ export interface BackupInput {
   copies: ReadonlyMap<string, MatchCopy>;
   /** Klärungseinträge vom Server (nur `source: 'server'`). */
   reviews: readonly ReviewRow[];
+  /** Wartende Einträge anderer Konten je Spiel-ID (kleingeschrieben). */
+  otherAccounts?: ReadonlyMap<string, readonly EngineEvent[]>;
   finalStandings?: BackupFinalStandings;
 }
 
@@ -89,6 +95,18 @@ function serverReviewEntry(row: ReviewRow): BackupEntry {
 function withoutIds(copy: MatchCopy, ids: ReadonlySet<string>): MatchCopy {
   const keep = (event: EngineEvent) => !ids.has(event.id);
   return { ...copy, acked: copy.acked.filter(keep), pending: copy.pending.filter(keep), review: copy.review.filter(keep) };
+}
+
+/** Nur was nicht schon im eigenen Protokoll oder in der Klärung steht, und nie mit Kontokennung. */
+function otherAccountEntries(pending: readonly EngineEvent[], listed: readonly BackupEntry[]): BackupEntry[] {
+  const seen = new Set(listed.map((entry) => entry.id));
+  return pending.flatMap(({ actorUser: _account, ...event }) => {
+    if (seen.has(event.id)) {
+      return [];
+    }
+    seen.add(event.id);
+    return [{ ...event, pending: true, otherAccount: true as const }];
+  });
 }
 
 function matchEntriesOf(matchId: string, copy: MatchCopy | undefined, reviews: readonly ReviewRow[]) {
@@ -130,11 +148,12 @@ export function buildBackup(input: BackupInput): BackupFile {
     const key = match.id.toLowerCase();
     known.add(key);
     const result = matchEntriesOf(match.id, copies.get(key), reviewsOf(key));
+    const foreign = otherAccountEntries(input.otherAccounts?.get(key) ?? [], result.entries);
     // Altspiele führen ihre Ereignisse im Turnierobjekt (`Match.events`).
     const legacy = match.events?.length ?? 0;
     events += result.effective > 0 ? result.effective : legacy;
     const missing = source === 'device' && result.entries.length === 0 && legacy === 0 && hasResultOrStatus(match);
-    matchEntries.push({ matchId: match.id, entries: result.entries, ...(missing ? { missingOnDevice: true as const } : {}) });
+    matchEntries.push({ matchId: match.id, entries: [...result.entries, ...foreign], ...(missing ? { missingOnDevice: true as const } : {}) });
   }
   // Klärungseinträge zu Spielen, die es im Spielplan nicht (mehr) gibt, gehen nicht verloren.
   for (const matchId of new Set(open.map((row) => row.matchId.toLowerCase()))) {

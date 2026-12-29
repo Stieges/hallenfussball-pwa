@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import i18n from '../../i18n';
 import { TeamDetailsToggle } from '../../components/ui/molecules/TeamDetailsToggle';
 import { Card, Button, Input, Icons, TeamAvatar, ColorPicker, LogoUploadDialog } from '../../components/ui';
 import { Tournament, Team, TeamLogo } from '../../types/tournament';
@@ -17,6 +16,8 @@ import { HostOpeningChoice } from './components/HostOpeningChoice';
 import { useHostSummary } from './hooks/useHostSummary';
 import { toggleHostTeam } from './utils/hostOpeningSummary';
 import { useTeamRemovalGuard } from '../../components/dialogs/useTeamRemovalGuard';
+import { distributeEvenly, groupAssignmentProblem } from '../../core/models/groupAssignment';
+import { GroupAssignmentNotice } from './components/GroupAssignmentNotice';
 import styles from './Step4_Teams.module.css';
 
 interface Step4Props {
@@ -25,86 +26,6 @@ interface Step4Props {
   onAddTeam: () => void;
   onRemoveTeam: (id: string) => void;
   onUpdateTeam: (id: string, updates: Partial<Team>) => void;
-}
-
-interface GroupWarning {
-  type: 'error' | 'warning' | 'info';
-  message: string;
-  action?: string;
-}
-
-/**
- * Analyze group distribution and return warnings
- */
-function analyzeGroupDistribution(
-  teams: Team[],
-  groupLabels: string[]
-): GroupWarning[] {
-  const warnings: GroupWarning[] = [];
-
-  // Count teams per group
-  const groupCounts: Record<string, number> = {};
-  groupLabels.forEach(label => { groupCounts[label] = 0; });
-
-  let unassignedCount = 0;
-  teams.forEach(team => {
-    if (team.group && groupLabels.includes(team.group)) {
-      groupCounts[team.group]++;
-    } else {
-      unassignedCount++;
-    }
-  });
-
-  const counts = Object.values(groupCounts);
-  const minCount = Math.min(...counts);
-  const maxCount = Math.max(...counts);
-
-  // Warning 1: Teams without group assignment
-  if (unassignedCount > 0) {
-    warnings.push({
-      type: 'warning',
-      message: i18n.t(unassignedCount > 1 ? 'wizard:step4.warnings.unassigned_other' : 'wizard:step4.warnings.unassigned_one', { count: unassignedCount, defaultValue: '' }),
-      action: i18n.t('wizard:step4.warnings.unassignedAction', { defaultValue: '' }),
-    });
-  }
-
-  // Warning 2: Empty groups
-  const emptyGroups = groupLabels.filter(label => groupCounts[label] === 0);
-  if (emptyGroups.length > 0 && teams.length > 0) {
-    warnings.push({
-      type: 'error',
-      message: i18n.t(emptyGroups.length > 1 ? 'wizard:step4.warnings.emptyGroup_other' : 'wizard:step4.warnings.emptyGroup_one', { groups: emptyGroups.join(', '), defaultValue: '' }),
-      action: i18n.t('wizard:step4.warnings.emptyGroupAction', { defaultValue: '' }),
-    });
-  }
-
-  // Warning 3: Groups with only 1 team (can't play matches)
-  const singleTeamGroups = groupLabels.filter(label => groupCounts[label] === 1);
-  if (singleTeamGroups.length > 0) {
-    warnings.push({
-      type: 'error',
-      message: i18n.t(singleTeamGroups.length > 1 ? 'wizard:step4.warnings.singleTeamGroup_other' : 'wizard:step4.warnings.singleTeamGroup_one', { groups: singleTeamGroups.join(', '), defaultValue: '' }),
-    });
-  }
-
-  // Warning 4: Unbalanced groups (significant difference)
-  if (minCount > 0 && maxCount - minCount >= 2) {
-    const distribution = groupLabels.map(label => `${label}: ${groupCounts[label]}`).join(', ');
-    warnings.push({
-      type: 'warning',
-      message: i18n.t('wizard:step4.warnings.unbalanced', { distribution, defaultValue: '' }),
-      action: i18n.t('wizard:step4.warnings.unbalancedAction', { defaultValue: '' }),
-    });
-  } else if (minCount > 0 && maxCount - minCount === 1) {
-    // Info: slight imbalance is okay but worth noting
-    const distribution = groupLabels.map(label => `${label}: ${groupCounts[label]}`).join(', ');
-    warnings.push({
-      type: 'info',
-      message: i18n.t('wizard:step4.warnings.distribution', { distribution, defaultValue: '' }),
-    });
-  }
-
-  return warnings;
 }
 
 export const Step4_Teams: React.FC<Step4Props> = ({
@@ -124,6 +45,7 @@ export const Step4_Teams: React.FC<Step4Props> = ({
   const canAssignGroups = formData.groupSystem === 'groupsAndFinals';
   const numberOfTeams = formData.numberOfTeams ?? 4;
   const numberOfGroups = formData.numberOfGroups ?? 2;
+  const assignmentProblem = groupAssignmentProblem(formData);
   const needsMoreTeams = teams.length < numberOfTeams;
   const groupLabels = generateGroupLabels(numberOfGroups);
 
@@ -158,11 +80,6 @@ export const Step4_Teams: React.FC<Step4Props> = ({
     setExpandedTeamId(prev => prev === teamId ? null : teamId);
   };
 
-  // Analyze group distribution for warnings
-  const groupWarnings = canAssignGroups && teams.length > 0
-    ? analyzeGroupDistribution(teams, groupLabels)
-    : [];
-
   // Prüft ob ein Team ein Duplikat ist (= ein vorheriges Team hat denselben Namen)
   const isTeamDuplicate = (teamId: string, teamName: string | undefined): boolean => {
     if (!teamName?.trim()) {return false;}
@@ -182,12 +99,6 @@ export const Step4_Teams: React.FC<Step4Props> = ({
       t.name.trim().toLowerCase() === normalizedName
     );
   };
-
-  // @W1-014: aktive Teams ohne Gruppe bei Gruppen-Turnieren -- Angebot
-  // „Gruppen automatisch zuweisen“ an derselben Stelle wie „Teamzahl anpassen“.
-  const unassignedGroups = canAssignGroups
-    ? teams.filter((team) => !team.group).length
-    : 0;
 
   // Auto-Generierung: nur fehlende aktive Teams ergänzen (B-02 Paket B1).
   // isRemoved-Teams und vorhandene aktive Teams bleiben erhalten.
@@ -211,17 +122,7 @@ export const Step4_Teams: React.FC<Step4Props> = ({
   };
 
   // Auto-Zuweisung: Teams gleichmäßig auf Gruppen verteilen
-  const handleAutoAssignGroups = () => {
-    let activeIndex = 0;
-    const updatedTeams = (formData.teams ?? []).map((team) => {
-      if (team.isRemoved) { return team; }
-      const group = groupLabels[activeIndex % numberOfGroups];
-      activeIndex += 1;
-      return { ...team, group };
-    });
-
-    onUpdate('teams', updatedTeams);
-  };
+  const handleAutoAssignGroups = () => onUpdate('teams', distributeEvenly(formData));
 
   return (
     <Card>
@@ -248,7 +149,7 @@ export const Step4_Teams: React.FC<Step4Props> = ({
           </Button>
         )}
 
-        {canAssignGroups && teams.length > 0 && (formData.numberOfGroups ?? 0) > 1 && unassignedGroups === 0 && (
+        {canAssignGroups && teams.length > 0 && (formData.numberOfGroups ?? 0) > 1 && !assignmentProblem && (
           <Button
             onClick={handleAutoAssignGroups}
             variant="secondary"
@@ -448,72 +349,6 @@ export const Step4_Teams: React.FC<Step4Props> = ({
         </div>
       )}
 
-      {/* Group Distribution Warnings */}
-      {groupWarnings.length > 0 && (
-        <div
-          style={{
-            marginTop: '16px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '8px',
-          }}
-          role="region"
-          aria-label={t('step4.groupWarningsAriaLabel')}
-        >
-          {groupWarnings.map((warning, index) => (
-            <div
-              key={index}
-              style={{
-                padding: '12px 16px',
-                background: warning.type === 'error'
-                  ? cssVars.colors.errorLight
-                  : warning.type === 'warning'
-                    ? cssVars.colors.warningLight
-                    : cssVars.colors.infoLight,
-                borderRadius: cssVars.borderRadius.md,
-                border: `1px solid ${
-                  warning.type === 'error'
-                    ? cssVars.colors.errorBorder
-                    : warning.type === 'warning'
-                      ? cssVars.colors.warningBorder
-                      : cssVars.colors.infoBorder
-                }`,
-                display: 'flex',
-                alignItems: 'flex-start',
-                gap: '12px',
-              }}
-              role={warning.type === 'error' ? 'alert' : 'status'}
-            >
-              <span style={{ fontSize: cssVars.fontSizes.lg, flexShrink: 0 }} aria-hidden="true">
-                {warning.type === 'error' ? '❌' : warning.type === 'warning' ? '⚠️' : 'ℹ️'}
-              </span>
-              <div style={{ flex: 1 }}>
-                <div style={{
-                  color: warning.type === 'error'
-                    ? cssVars.colors.error
-                    : warning.type === 'warning'
-                      ? cssVars.colors.warning
-                      : cssVars.colors.textPrimary,
-                  fontSize: cssVars.fontSizes.sm,
-                  fontWeight: cssVars.fontWeights.medium,
-                }}>
-                  {warning.message}
-                </div>
-                {warning.action && (
-                  <div style={{
-                    color: cssVars.colors.textSecondary,
-                    fontSize: cssVars.fontSizes.sm,
-                    marginTop: '4px',
-                  }}>
-                    {warning.action}
-                  </div>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
       {teams.length > 0 && teams.length !== numberOfTeams && (
         <div
           role="alert"
@@ -543,38 +378,10 @@ export const Step4_Teams: React.FC<Step4Props> = ({
         </div>
       )}
 
-      {unassignedGroups > 0 && (
-        <div
-          role="alert"
-          data-testid="wizard-teams-without-group"
-          style={{
-            marginTop: cssVars.spacing.md,
-            padding: cssVars.spacing.md,
-            background: cssVars.colors.errorLight,
-            borderRadius: cssVars.borderRadius.md,
-            border: `${cssVars.borderWidth.thin} solid ${cssVars.colors.errorBorder}`,
-            color: cssVars.colors.error,
-            fontSize: cssVars.fontSizes.sm,
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'flex-start',
-            gap: cssVars.spacing.sm,
-          }}
-        >
-          {unassignedGroups > 1
-            ? t('step4.warnings.unassigned_other', { count: unassignedGroups })
-            : t('step4.warnings.unassigned_one', { count: unassignedGroups })}
-          <Button
-            onClick={handleAutoAssignGroups}
-            variant="primary"
-            data-testid="wizard-auto-assign-groups"
-          >
-            {t('step4.autoAssignGroups')}
-          </Button>
-        </div>
-      )}
+      <GroupAssignmentNotice formData={formData} onDistribute={handleAutoAssignGroups} />
 
-      {teams.length > 0 && (
+      {/* Solange der Kasten zur Einteilung steht, kein zweiter Hinweis darunter */}
+      {teams.length > 0 && !assignmentProblem && (
         <div
           style={{
             marginTop: '16px',

@@ -55,7 +55,7 @@ export const ADMIN_CATEGORIES: AdminCategory[] = [
   {
     id: 'exports',
     label: 'Exporte',
-    description: 'PDF, CSV, Backup',
+    description: 'PDF, CSV, Sicherung',
     icon: Icons.FileDown,
     group: 'management',
     path: 'exports',

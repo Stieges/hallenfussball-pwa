@@ -80,7 +80,11 @@ vi.mock('../../../features/auth/hooks/useTournamentMembers', () => ({
   }),
 }));
 
-vi.mock('../../../hooks/useTournamentWizard', () => ({
+vi.mock('../../../hooks/useTournamentWizard', async () => {
+  // wie der echte Assistent: createDraftTournament liefert den ergänzten Entwurf (createDraft), nicht die rohen Eingaben
+  const { TournamentCreationService } = await vi.importActual<typeof import('../../../core/services/TournamentCreationService')>(
+    '../../../core/services/TournamentCreationService');
+  return {
   useTournamentWizard: (t?: Tournament) => {
     const base = t ?? spies.existing;
     if (!base) {
@@ -113,12 +117,13 @@ vi.mock('../../../hooks/useTournamentWizard', () => ({
       reorderPlacementLogic: vi.fn(),
       handleTournamentTypeChange: vi.fn(),
       handleResetTournament: vi.fn(),
-      createDraftTournament: () => formData,
+      createDraftTournament: () => TournamentCreationService.draftFrom(formData),
       saveDraft: vi.fn(() => Promise.resolve(base)),
       publishTournament: spies.publishTournament,
     };
   },
-}));
+};
+});
 
 // A-08f3e4 Fixrunde 1: Turnier ohne Einträge (@FU-090 Gegenbeispiel) – ohne Spiel-Engine sperrte der Wächter die Neuplanung.
 vi.mock('../../../hooks/useMatchEntryGuard', () => ({
@@ -270,6 +275,8 @@ describe('B-02 Paket A – Neuplanen im Wizard mit Vorschau (Integration)', () =
     await screen.findByTestId('replan-end-time');
 
     fireEvent.click(screen.getByTestId('replan-cancel'));
+    // @GB-028: ausstehende Änderungen gehen nur nach Rückfrage verloren
+    fireEvent.click(await screen.findByRole('button', { name: /(^|:)(Verwerfen|pendingReplan\.discard)$/ }));
 
     await waitFor(() => {
       expect(spies.setFormData).toHaveBeenCalledWith(current);
