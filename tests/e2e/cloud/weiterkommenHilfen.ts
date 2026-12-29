@@ -6,7 +6,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Page } from '@playwright/test';
 import { deleteCup, svc } from './coadminEinsatz';
-import { getStoredAccessToken } from './engineHelpers';
+import { fetchEngineRows, getStoredAccessToken } from './engineHelpers';
 import { getLocalServiceRoleClient } from './helpers';
 import { appendOwner, eventOf, regularResultEvents } from './turniertag/steps/playViaRpc';
 import type { TurniertagMatch } from './turniertag/steps/shared';
@@ -167,4 +167,43 @@ export async function gespeicherterEndstand(cup: Cup): Promise<Array<{ platz: nu
   const [row] = await svc('GET', `/rest/v1/tournament_final_standings?tournament_id=eq.${cup.id}&select=snapshot`);
   const ranking = (row?.snapshot as { ranking?: Array<{ teamId: string; place: number }> } | undefined)?.ranking ?? [];
   return ranking.map((r) => ({ platz: r.place, team: cup.teamName(r.teamId) }));
+}
+
+export interface Oeffentlich { code: string; monitorId: string }
+
+/** Macht die Kopie öffentlich (Zuschauer-Seite) und legt einen Monitor mit „Nächste Spiele“ an. */
+export async function oeffentlichMachen(cup: Cup): Promise<Oeffentlich> {
+  const monitorId = randomUUID();
+  const jetzt = new Date().toISOString();
+  const [row] = await svc('GET', `/rest/v1/tournaments?id=eq.${cup.id}&select=config`);
+  const monitor = {
+    id: monitorId, name: 'Haupthalle', defaultSlideDuration: 15, transition: 'none', transitionDuration: 0, theme: 'dark', performanceMode: 'high',
+    slides: [{ id: randomUUID(), type: 'next-matches', config: { matchCount: 5 }, duration: null, order: 0 }], createdAt: jetzt, updatedAt: jetzt,
+  };
+  // „Freigegeben“ steht in `config.publishedAt` (ohne das lehnt `make_tournament_public` ab).
+  await svc('PATCH', `/rest/v1/tournaments?id=eq.${cup.id}`, { config: { ...(row.config as object), publishedAt: jetzt, monitors: [monitor] } });
+  const { url, anonKey } = getLocalServiceRoleClient();
+  const res = await fetch(`${url}/rest/v1/rpc/make_tournament_public`, {
+    method: 'POST',
+    headers: { apikey: anonKey, Authorization: `Bearer ${getStoredAccessToken('owner')}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ tournament_id: cup.id }),
+  });
+  expect(res.ok, `make_tournament_public: ${res.status}`).toBe(true);
+  const code = `W${randomUUID().replace(/[^2-9a-f]/g, '').slice(0, 5).toUpperCase()}`;
+  await svc('PATCH', `/rest/v1/tournaments?id=eq.${cup.id}`, { share_code: code });
+  return { code, monitorId };
+}
+
+/** Korrektur eines beendeten Spiels durch die Turnierleitung: `sieger` gewinnt 2:1. */
+export async function korrigieren(cup: Cup, matchId: string, sieger: string): Promise<void> {
+  const match = await spiel(cup, matchId);
+  const heim = match.team_a_id === cup.teamId(sieger);
+  // Die Korrektur nennt den Stand, auf dem sie beruht: das letzte Tor (sonst STALE_BASE).
+  const tore = (await fetchEngineRows(matchId)).filter((row) => row.type === 'GOAL');
+  await eintragen(matchId, 'CORRECTION', {
+    section: null, clockMs: null, payload: {
+      scores: { [match.team_a_id ?? '']: heim ? 2 : 1, [match.team_b_id ?? '']: heim ? 1 : 2 },
+      reason: 'Schreibfehler', basedOn: tore.at(-1)?.id ?? null,
+    },
+  });
 }

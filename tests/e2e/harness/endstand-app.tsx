@@ -3,7 +3,7 @@
  * „vorläufig“) – ECHTE Komponenten, echte Design-Tokens, echte i18n, Hell/Dunkel über den echten ThemeProvider; ersetzt ist nur das
  * Lesen der gespeicherten Zeile (feste Werte), weil Konto, Server und ein abgeschlossenes Turnier offline fehlen. Nur Testumgebung,
  * nicht Teil des Builds. Beispiel wie die Mockups Runde 2 (Nikolaus-Turnier, 6 Teams). Adresse: `?szene=<id>` (`&sprache=en`);
- * ids: klar, ps, vor, vornetz (vorläufig, Torschützen evtl. unvollständig), lang, ko, ohnenr (nur Tore ohne Nummer), laden, nichtlesbar, fehlt, leer (Zustände ohne Liste).
+ * ids: festgelegt (Finale festgelegt, Platz 3 geteilt, @ET-070/@ET-071), klar, ps, vor, vornetz (vorläufig, Torschützen evtl. unvollständig), lang, ko, ohnenr (nur Tore ohne Nummer), laden, nichtlesbar, fehlt, leer (Zustände ohne Liste).
  */
 import ReactDOM from 'react-dom/client';
 import i18n from '../../../src/i18n';
@@ -62,7 +62,7 @@ const scorers: ScorerRow[] = [
   scorer(6, NK.petting, 2, 2), { kind: 'noNumber', rank: null, teamId: NK.kammer as never, teamName: name(NK.kammer), goals: 2 },
 ];
 
-const ranking: FinalStandingRow[] = szene === 'ko'
+const ranking: FinalStandingRow[] = szene === 'ko' || szene === 'festgelegt'
   ? [
     { place: 1, teamId: NK.kammer as never, teamName: name(NK.kammer), origin: { kind: 'placementGame', finalType: 'final', role: 'winner' } },
     { place: 2, teamId: NK.waging1 as never, teamName: name(NK.waging1), origin: { kind: 'placementGame', finalType: 'final', role: 'loser' } },
@@ -72,6 +72,22 @@ const ranking: FinalStandingRow[] = szene === 'ko'
     { place: 5, teamId: NK.waging2 as never, teamName: name(NK.waging2), origin: { kind: 'groupPlace', group: 'B', place: 3 }, tableValues: { games: 3, goalsFor: 2, goalsAgainst: 5, goalDiff: -3, points: 3 } },
   ]
   : computeFinalStandings(anzeige).ranking;
+
+// „festgelegt“: im Finale und im Spiel um Platz 3 fehlten beide Teams; Finale festgelegt, Platz 3 geteilt
+const beide = (id: string, finalType: 'final' | 'thirdPlace', a: string, b: string, zusatz: object): Tournament['matches'][number] => ({
+  id, round: 9, field: 1, isFinal: true, finalType, slotA: { kind: 'team', teamId: a as never }, slotB: { kind: 'team', teamId: b as never },
+  matchStatus: 'finished', scoreA: 0, scoreB: 0, decidedBy: 'forfeit', forfeitAbsent: 'both', ...zusatz,
+});
+const festgelegt = szene === 'festgelegt';
+const gewertet: Tournament = !festgelegt ? anzeige : {
+  ...anzeige,
+  matches: [...anzeige.matches,
+    beide('endspiel', 'final', NK.kammer, NK.waging1, { advanceTeamId: NK.kammer }),
+    beide('platz3', 'thirdPlace', NK.otting, NK.petting, { advanceShared: true })],
+};
+const gezeigterEndstand: FinalStandingRow[] = festgelegt
+  ? ranking.map((row) => (row.teamId === (NK.petting as never) ? { ...row, place: 3 } : row))
+  : ranking;
 
 const ZUSTAENDE: Record<string, FinalStandingsStatusKind> = { laden: 'loading', nichtlesbar: 'unavailable', fehlt: 'missing', leer: 'empty' };
 const zustand = ZUSTAENDE[szene];
@@ -85,7 +101,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
         <h2 style={{ margin: 0 }}>Nikolaus-Turnier 2026</h2>
         {zustand !== undefined ? <FinalStandingsStatus kind={zustand} onRetry={() => undefined} /> : (
           <FinalStandingsView
-            tournament={anzeige} ranking={ranking} scorers={gezeigteTore}
+            tournament={gewertet} ranking={gezeigterEndstand} scorers={gezeigteTore}
             provisional={vorlaeufig} scorersIncomplete={szene === 'vornetz'} finishedAt={vorlaeufig ? undefined : '2026-11-28T13:10:00+01:00'}
           />
         )}

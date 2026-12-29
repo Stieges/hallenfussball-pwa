@@ -27,7 +27,7 @@ describe('useScheduleForfeit: Sprung zum Weiterkommen', () => {
   afterEach(() => { h.engine.stop(); vi.unstubAllGlobals(); });
 
   const wrapper = ({ children }: { children: ReactNode }) => createElement(MatchEngineContext.Provider, { value: h.value },
-    createElement(MatchAdvancementContext.Provider, { value: { open, stateOf: () => undefined } }, children));
+    createElement(MatchAdvancementContext.Provider, { value: { open, stateOf: () => undefined, leadDecided: () => false } }, children));
 
   async function werten(matchId: string, answer: string, finalType?: 'final') {
     const tournament = scheduleTournament({ [HALBFINALE_1]: { id: HF1_ID, ...(finalType ? { finalType } : {}) } });

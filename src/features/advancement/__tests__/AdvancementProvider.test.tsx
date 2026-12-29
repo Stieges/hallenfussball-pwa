@@ -6,7 +6,8 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.unmock('i18next');
 vi.unmock('react-i18next');
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { StrictMode } from 'react';
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 
 const env = vi.hoisted(() => ({
   setAdvancement: vi.fn(),
@@ -46,6 +47,12 @@ beforeEach(() => {
 
 function Address() {
   return <output data-testid="address">{useLocation().search}</output>;
+}
+
+/** Die Person geht weiter: die Adresse verliert den Link, die Seite darum bleibt. */
+function Leave() {
+  const navigate = useNavigate();
+  return <button type="button" onClick={() => { void navigate('/tournament/T-adv/live'); }}>woanders hin</button>;
 }
 
 function mount(tournament: Tournament = bothAbsentTournament(), matchId: string = ADV.hf1, reload: () => Promise<void> = vi.fn(async () => undefined)) {
@@ -323,5 +330,94 @@ describe('@TM-083 Recht und Adresse', () => {
     mount(bothAbsentTournament(), ADV.finale);
     await waitFor(() => { expect(screen.getByTestId('address').textContent).toBe(''); });
     expect(screen.queryByTestId('advancement-dialog')).toBeNull();
+  });
+});
+
+/** Ein Gerät, das Halbfinale 1 noch als nicht gespielt kennt. */
+const old = () => patchMatch(bothAbsentTournament(), ADV.hf1, { matchStatus: 'scheduled', scoreA: undefined, scoreB: undefined, decidedBy: undefined, forfeitAbsent: undefined });
+
+describe('@TM-242 Link auf einem Gerät mit altem Stand', () => {
+  /** `reload` bringt den frischen Stand: wie in der App kommt er als neues Turnier an. */
+  function mountStale(fresh: Tournament, matchId: string = ADV.hf1) {
+    const holder: { update?: (t: Tournament) => void } = {};
+    // der Effekt läuft schon beim ersten Zeichnen; erst danach steht `update`
+    const reload = vi.fn(async () => { await Promise.resolve(); holder.update?.(fresh); });
+    const view = mount(old(), matchId, reload);
+    holder.update = view.update;
+    return { reload };
+  }
+
+  it('erst frisch lesen: danach fragt die App „Wer kommt weiter?“, die Adresse bleibt', async () => {
+    const { reload } = mountStale(bothAbsentTournament());
+    expect(await screen.findByText('Wer kommt weiter?')).toBeTruthy();
+    expect(screen.getByTestId('address').textContent).toContain('weiterkommen');
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('auch frisch nichts festzulegen: genau ein Lesen, still zu', async () => {
+    const { reload } = mountStale(old());
+    await waitFor(() => { expect(screen.getByTestId('address').textContent).toBe(''); });
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(env.toast.showWarning).not.toHaveBeenCalled();
+  });
+
+  it('unbekanntes Spiel: genau ein Lesen, still zu', async () => {
+    const { reload } = mountStale(old(), 'gibt-es-nicht');
+    await waitFor(() => { expect(screen.getByTestId('address').textContent).toBe(''); });
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(env.toast.showWarning).not.toHaveBeenCalled();
+  });
+
+  it('das Lesen antwortet nicht: nach der Frist Meldung, dann zu', async () => {
+    vi.useFakeTimers();
+    try {
+      const reload = vi.fn(() => new Promise<void>(() => undefined));
+      mount(old(), ADV.hf1, reload);
+      await act(async () => { await vi.advanceTimersByTimeAsync(14_999); });
+      expect(screen.getByTestId('address').textContent).toContain('weiterkommen');
+      await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+      expect(screen.getByTestId('address').textContent).toBe('');
+      expect(env.toast.showWarning).toHaveBeenCalledWith('Das hat nicht geklappt. Bitte versuche es noch einmal.');
+      expect(reload).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('@TM-242 Seite verlassen, während noch gelesen wird', () => {
+  const FAILED = 'Das hat nicht geklappt. Bitte versuche es noch einmal.';
+  const hanging = () => new Promise<void>(() => undefined);
+  const stale = () => (
+    <MemoryRouter initialEntries={[`/tournament/T-adv/schedule?weiterkommen=${ADV.hf1}`]}>
+      <AdvancementProvider tournament={old()} reload={hanging}><Address /><Leave /></AdvancementProvider>
+    </MemoryRouter>
+  );
+
+  it.each<[string, (unmount: () => void) => void]>([
+    ['die ganze Seite ist weg', (unmount) => { unmount(); }],
+    ['nur die Adresse hat gewechselt', () => { fireEvent.click(screen.getByRole('button', { name: 'woanders hin' })); }],
+  ])('%s → keine späte Meldung', async (_name, leave) => {
+    vi.useFakeTimers();
+    try {
+      const { unmount } = render(<StrictMode>{stale()}</StrictMode>);
+      await act(async () => { await vi.advanceTimersByTimeAsync(2_000); });
+      act(() => { leave(unmount); });
+      await act(async () => { await vi.advanceTimersByTimeAsync(20_000); });
+      expect(env.toast.showWarning).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('Gegenbeispiel: wer im Strict Mode bleibt, bekommt nach der Frist die Meldung', async () => {
+    vi.useFakeTimers();
+    try {
+      render(<StrictMode>{stale()}</StrictMode>);
+      await act(async () => { await vi.advanceTimersByTimeAsync(15_000); });
+      expect(env.toast.showWarning).toHaveBeenCalledExactlyOnceWith(FAILED);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

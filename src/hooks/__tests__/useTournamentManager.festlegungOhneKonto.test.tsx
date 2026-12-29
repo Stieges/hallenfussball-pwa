@@ -38,6 +38,8 @@ vi.mock('../useActorRole', () => ({ useActorRole: () => 'leitung' }));
 import type { Tournament } from '../../types/tournament';
 import { LocalStorageRepository } from '../../core/repositories/LocalStorageRepository';
 import { pendingSlot } from '../../core/models/matchSlot';
+import { MatchCommands } from '../../core/match/client';
+import { enqueueKo } from '../koResolutionQueue';
 import { TeamIdSchema } from '../../core/models/schemas/MatchSlotSchema';
 import { MatchEngineContext } from '../../features/match-engine/matchEngineContextInstance';
 import { useScheduleForfeit } from '../../features/tournament-management/hooks/useScheduleForfeit';
@@ -146,5 +148,57 @@ describe('Weiterkommen festlegen ohne Konto (@TM-231, @TM-234)', () => {
     expect((await storedMatch(HF1_ID))?.localAdvance).toMatchObject({ teamId: BERG, reason: 'Los' });
     expect((await storedMatch(HF1_ID))?.advanceTeamId).toBeUndefined();
     expect(shown(wieder, HF1_ID)?.advanceTeamId).toBe(BERG);
+  });
+
+  it('@ET-072: Platz 3 gewertet und festgelegt, Wertung zurück, Halbfinale 1 korrigiert → „FC Nord gegen SV Süd“, nicht gewertet', async () => {
+    const PLATZ3 = 'platz-3';
+    const VERLIERER = { kind: 'matchResult' as const, matchId: HF1_ID, role: 'loser' as const };
+    const base = turnier(id);
+    const platz3 = createMockMatch({ id: PLATZ3, matchNumber: 13, group: undefined, phase: 'final', isFinal: true, finalType: 'thirdPlace', ...slots(pendingSlot(VERLIERER), { kind: 'team', teamId: TeamIdSchema.parse(SV_SUED) }), matchStatus: 'scheduled' });
+    await repo.save({ ...base, matches: [...base.matches, platz3] });
+    const ctx = { matchId: HF1_ID, teamAId: FC_NORD, teamBId: BERG };
+    const commands = new MatchCommands({ engine: h.engine, store: h.store, sender: h.sender, accountId: 'guest' });
+    const screen = await mount();
+
+    // Ergebnis wie im Spielplan eintragen: die Folgespiele werden nach dem Eintrag besetzt
+    const halbfinale = async (command: () => Promise<string | null | undefined>): Promise<string> => {
+      let eventId = '';
+      await act(async () => {
+        await h.engine.ensureMatch(HF1_ID, ctx, id);
+        eventId = (await command()) ?? '';
+        enqueueKo('guest', id, { eventId, matchId: HF1_ID });
+        await settle();
+      });
+      return eventId;
+    };
+    const lautet = () => shown(screen, PLATZ3);
+    const erstes = await halbfinale(() => commands.enterResult(HF1_ID, ctx, 'leitung', { [FC_NORD]: 2, [BERG]: 1 }, undefined, true));
+    expect(lautet()?.slotA).toEqual({ kind: 'team', teamId: BERG, resolvedFrom: VERLIERER });
+
+    const platz3Bedienen = async (run: 'mark' | 'revoke', answer: string) => {
+      let done: Promise<boolean> = Promise.resolve(false);
+      await act(async () => {
+        const f = screen.result.current.forfeit;
+        done = run === 'mark' ? f.markForfeit(PLATZ3) : f.revokeForfeit(PLATZ3);
+        for (let i = 0; i < 100 && !screen.result.current.forfeit.prompt; i++) { await settle(1); }
+      });
+      await act(async () => { screen.result.current.forfeit.answerPrompt(answer); expect(await done).toBe(true); await settle(); });
+    };
+    await platz3Bedienen('mark', 'both');
+    const localState = await readAdvancementLocalState(h.value, screen.result.current.manager.tournament ?? EMPTY, PLATZ3);
+    await act(async () => {
+      expect(await repo.setAdvancement(id, { matchId: PLATZ3, choice: { teamId: TeamIdSchema.parse(BERG) }, reason: 'Los', localState }))
+        .toEqual({ status: 'ok', alreadyApplied: false });
+    });
+
+    await platz3Bedienen('revoke', 'yes');
+    await halbfinale(() => commands.correct(HF1_ID, ctx, 'leitung', { [FC_NORD]: 1, [BERG]: 2 }, 'Tor falsch', erstes, { knockout: true }));
+
+    expect(lautet()?.slotA).toEqual({ kind: 'team', teamId: FC_NORD, resolvedFrom: VERLIERER });
+    expect(lautet()?.slotB).toEqual({ kind: 'team', teamId: SV_SUED });
+    expect(lautet()).toMatchObject({ matchStatus: 'scheduled' });
+    expect(lautet()?.decidedBy).toBeUndefined();
+    expect(lautet()?.advanceTeamId).toBeUndefined();
+    expect((await storedMatch(PLATZ3))?.slotA).toEqual({ kind: 'team', teamId: FC_NORD, resolvedFrom: VERLIERER });
   });
 });

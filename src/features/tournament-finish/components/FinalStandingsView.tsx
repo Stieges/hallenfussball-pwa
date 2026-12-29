@@ -10,6 +10,7 @@ import { cssVars, iconSizeValues } from '../../../design-tokens';
 import { Icons } from '../../../components/ui/Icons';
 import { InlineNotice } from '../../../components/ui/molecules/InlineNotice';
 import { formatClock, formatDay, formatSigned } from '../model/finishFormat';
+import { placementDecision } from '../../../core/models/advancementOrigin';
 import { placeOriginLabel } from '../model/placeOrigin';
 import { shootoutNote, type ShootoutTournament } from '../model/finishSummary';
 import { ScorerList } from './ScorerList';
@@ -43,10 +44,12 @@ export function FinalStandingsView({ tournament, ranking, scorers, provisional, 
   const note = provisional || hideTableDetails ? null : shootoutNote(tournament, ranking);
   const winners = ranking.filter((row) => row.place === 1);
   const winner = !provisional && winners.length === 1 ? winners[0] : undefined;
+  // @TM-239 (Produktfrage 1): Zuschauern fehlt die Herkunftszeile, deshalb steht die Festlegung an der Karte „Sieger“
+  const winnerDecided = gold && !hideTableDetails && winner !== undefined && placementDecision(tournament.matches, 'final', winner.teamId) === 'decided';
   const day = formatDay(finishedAt, i18n.language);
   const clock = formatClock(finishedAt, i18n.language);
   const originOf = (row: FinalStandingRow): string | null =>
-    hideTableDetails || gold ? null : row.place === 1 && note !== null ? t('finalStandings.originShootout') : placeOriginLabel(row.origin, t, tournament);
+    hideTableDetails || gold ? null : row.place === 1 && note !== null ? t('finalStandings.originShootout') : placeOriginLabel(row.origin, t, tournament, row.teamId);
   // Spalten Sp, Diff, Pkt nur, wenn der gespeicherte Stand Tabellenwerte trägt; gezeigt wird, was gespeichert ist, nie neu gerechnet (@ET-045)
   const withValues = !hideTableDetails && ranking.some((row) => row.tableValues !== undefined);
   return (
@@ -63,6 +66,7 @@ export function FinalStandingsView({ tournament, ranking, scorers, provisional, 
           <div style={tightStack}>
             <span style={small}>{t('finalStandings.winner')}</span>
             <p style={winnerName}><TeamName name={winner.teamName} /></p>
+            {winnerDecided && <span style={small} data-testid="final-standings-winner-decided">{t('finalStandings.winnerDecided')}</span>}
             {note !== null && <span style={small}>{t('finalStandings.winnerShootout', { winner: note.winner, loser: note.loser, other: note.otherName })}</span>}
             {note === null && gold && !hideTableDetails && winner.tableValues !== undefined && (
               <span style={small} data-testid="final-standings-winner-values">

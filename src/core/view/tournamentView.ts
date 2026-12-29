@@ -12,6 +12,7 @@ import { resolveBoxColors } from '../models/scoreBoxColors';
 import { parseSpectatorDisplay, type SpectatorDisplaySettings } from '../models/spectatorDisplay';
 import { matchBadgeModel, type MatchBadgeEngineDetail } from './badge';
 import { matchFinalScore } from './finalScore';
+import { isLeadDecided } from './leadDecided';
 import { matchLabelText, type SlotLabelContext } from './originText';
 import { placementView } from './placement';
 import { sideView, type SideContext } from './sides';
@@ -148,6 +149,8 @@ function matchView(match: Match, input: TournamentViewInput, options: ViewOption
   const correctedAt = blank ? undefined : correctedAtFor(match, input, options, rules);
   const final = match.isFinal === true;
   const boxes = matchBoxes(match, input.teams, display);
+  // `awardedMark` ist im Kindermodus für Zuschauer und Monitor aus (@TM-244); die Vorlage kennt keine Zustände
+  const leadDecided = !blank && status === 'scheduled' && rules.awardedMark && isLeadDecided(match, input.matches);
   return {
     id: match.id,
     ...(match.matchNumber === undefined ? {} : { matchNumber: match.matchNumber }),
@@ -158,6 +161,7 @@ function matchView(match: Match, input: TournamentViewInput, options: ViewOption
     ...(match.group === undefined ? {} : { group: match.group }),
     ...(match.label === undefined || match.label === '' ? {} : { labelText: matchLabelText(match.label, options.locale) }),
     status,
+    ...(leadDecided ? { leadDecided: true as const } : {}),
     isLive: isLive(status),
     isUpcoming: isUpcoming(status),
     ...(score === undefined ? {} : { score }),

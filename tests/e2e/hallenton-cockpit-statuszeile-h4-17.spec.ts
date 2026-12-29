@@ -133,3 +133,22 @@ test.describe('@HT-059 H4-17 Cockpit: Statuszeile nur bei Störungen (Prüfstand
     }
   }
 });
+
+test.describe('„Turnierleitung hat entschieden“ im Cockpit vor dem Anpfiff (@TM-239)', () => {
+  test.skip(!!process.env.CI_E2E_USE_PREVIEW, 'Prüfstand nur am Dev-Server (im gebauten Stand nicht vorhanden)');
+  for (const g of GROESSEN) {
+    for (const thema of ['light', 'dark'] as const) {
+      test(`${g.name}, ${thema}: der Satz steht, ohne Querlauf, die Anpfiff-Taste bleibt im Bild`, async ({ page }, testInfo) => {
+        test.skip(testInfo.project.name !== 'desktop', 'nur Projekt desktop (setzt das Fenster selbst)');
+        await page.setViewportSize({ width: g.width, height: g.height });
+        await page.emulateMedia({ colorScheme: thema });
+        await page.clock.setFixedTime(new Date(2026, 10, 21, 14, 0));
+        await page.goto('/tests/e2e/harness/cockpit-statuszeile.html?fall=entschieden');
+        await expect(page.getByTestId('cockpit-entscheidung')).toHaveText('Turnierleitung hat entschieden');
+        await expect(page.getByRole('button', { name: 'Anpfiff' })).toBeInViewport({ ratio: 1 });
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+        await expect(page.getByText('Los', { exact: true })).toHaveCount(0);
+      });
+    }
+  }
+});

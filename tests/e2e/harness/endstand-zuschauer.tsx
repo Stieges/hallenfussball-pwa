@@ -4,7 +4,7 @@
  * (`buildTournamentView` mit Zielgruppe Zuschauer); ersetzt ist nur die Antwort von `public_final_standings` (feste Werte), weil Server
  * und ein abgeschlossenes Turnier offline fehlen. Nur Testumgebung, nicht Teil des Builds. Beispiel wie die Mockups Runde 2.
  * Adresse: `?szene=<id>`; ids: klar, ps, lang, ohnetor (Torschützen-Schalter aus), ohnetab (Tabellen für Zuschauer aus), kinder (Kindermodus),
- * vor (vor dem Abschluss: nichts).
+ * vor (vor dem Abschluss: nichts), festgelegt (im Finale fehlten beide, FC Nord von der Turnierleitung auf Platz 1).
  */
 import ReactDOM from 'react-dom/client';
 import '../../../src/i18n';
@@ -66,8 +66,17 @@ const final: PublicFinalStandings = szene === 'vor' || szene === 'kinder' ? { st
   status: 'final', finishedAt: '2026-11-28T13:10:00+01:00', scorersPublic: szene !== 'ohnetor',
   snapshot: { format: 1, ranking: computeFinalStandings(anzeige).ranking, scorers, appVersion: 'harness', computedAt: '2026-11-28T13:10:00+01:00' },
 };
-const view = buildTournamentView({
+// „festgelegt“: das Finale ist „beide nicht angetreten“, die Turnierleitung hat FC Nord auf Platz 1 festgelegt
+const gezeigt: Tournament = szene !== 'festgelegt' ? anzeige : {
   ...anzeige,
+  matches: [...anzeige.matches, {
+    id: 'endspiel', round: 9, field: 1, isFinal: true, finalType: 'final', slotA: { kind: 'team', teamId: NK.kammer as never },
+    slotB: { kind: 'team', teamId: NK.waging1 as never }, matchStatus: 'finished', scoreA: 0, scoreB: 0, decidedBy: 'forfeit', forfeitAbsent: 'both',
+    advanceTeamId: NK.kammer as never,
+  }],
+};
+const view = buildTournamentView({
+  ...gezeigt,
   ...(final.status === 'final'
     ? { closed: true, finalRanking: final.snapshot.ranking.map((row) => ({ place: row.place, team: { id: row.teamId, name: row.teamName } })) }
     : {}),
@@ -79,8 +88,8 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
       <div style={{ background: cssVars.colors.background, minHeight: '100vh', color: cssVars.colors.textPrimary }}>
         <div style={{ padding: cssVars.spacing.md, maxWidth: '720px', margin: '0 auto', display: 'grid', gap: cssVars.spacing.md }}>
           <h1 style={{ margin: 0 }}>Nikolaus-Turnier 2026</h1>
-          {(showsFinalStandings(view, final) || showsKidsEnded(anzeige, view)) && <div><PublicEndedBadge /></div>}
-          <PublicFinalStandingsBlock tournament={anzeige} view={view} finalStandings={final} />
+          {(showsFinalStandings(view, final) || showsKidsEnded(gezeigt, view)) && <div><PublicEndedBadge /></div>}
+          <PublicFinalStandingsBlock tournament={gezeigt} view={view} finalStandings={final} />
           <div data-testid="spielplan-platzhalter" style={{ color: cssVars.colors.textSecondary }}>Spielplan</div>
         </div>
       </div>

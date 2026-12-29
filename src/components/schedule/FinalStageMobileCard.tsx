@@ -17,7 +17,7 @@ import type { ScheduledMatch } from '../../core/generators';
 import { MatchStatusBadge } from '../ui/molecules/MatchStatusBadge';
 import { MatchClock } from '../ui/molecules/MatchClock';
 import { ZeitstrafeHinweis } from '../ui/molecules/ZeitstrafeHinweis';
-import { ScoreDraftInput } from '../ui/atoms';
+import { LeadDecidedNote, ScoreDraftInput } from '../ui/atoms';
 import { entryScore } from './runningEntryScore';
 import { ScoreChangedHint, ScoreDraftHint, ScoreSaveButton, useScoreDraft, type ScoreCommitResult } from '../ui/molecules';
 import type { MatchBadgeModel, MatchView, SpectatorClock, ViewMatchStatus } from '../../core/view';
@@ -72,6 +72,8 @@ export interface FinalStageMobileCardProps {
   extraAction?: ReactNode;
   /** Kästen der Ansicht (`MatchView.boxes`) beim laufenden und beim beendeten Finalspiel; ohne Angabe steht die Zahl wie bisher */
   kasten?: MatchView['boxes'];
+  /** „Turnierleitung hat entschieden“ (@TM-239, `MatchView.leadDecided`) */
+  leadDecided?: boolean;
 }
 
 const nameStyle: CSSProperties = { overflowWrap: 'break-word' };
@@ -236,6 +238,7 @@ export const FinalStageMobileCard: React.FC<FinalStageMobileCardProps> = (props)
         {label}
       </div>
       <MatchNeuBesetztSlot matchId={match.id} zentriert />
+      {props.leadDecided && <LeadDecidedNote testId={`match-lead-decided-${match.id}`} zentriert />}
 
       {renderRow('a', homeName, homePending)}
       {renderRow('b', awayName, awayPending)}

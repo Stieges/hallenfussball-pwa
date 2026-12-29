@@ -14,6 +14,7 @@ import { effectiveFieldCount, type MatchView, type TournamentView, type ViewLoca
 import type { Match, Tournament } from '../../../types/tournament';
 import { getGroupShortCode } from '../../../utils/displayNames';
 import { CurrentMatchCard } from '../../../components/schedule/CurrentMatchCard';
+import { LeadDecidedNote } from '../../../components/ui/atoms/LeadDecidedNote';
 import { MatchStatusBadge } from '../../../components/ui/molecules/MatchStatusBadge';
 import { MatchClock } from '../../../components/ui/molecules/MatchClock';
 import { buildSideContext, matchHeading } from '../../../components/schedule/matchSides';
@@ -83,7 +84,8 @@ export function PublicCurrentBlock({ view, schedule, tournament, currentMatches,
         headVariant="strip"
         frame="active"
         showPlannedZero
-        belowScore={clock !== null ? <MatchClock clock={clock} size="card" testId={`public-current-clock-${mv.id}`} /> : undefined}
+        belowScore={clock !== null ? <MatchClock clock={clock} size="card" testId={`public-current-clock-${mv.id}`} />
+          : mv.leadDecided ? <LeadDecidedNote testId={`public-current-lead-${mv.id}`} zentriert /> : undefined}
         testIdPrefix="public-current"
         kind={current.kind}
       />

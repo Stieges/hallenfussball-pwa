@@ -156,8 +156,10 @@ function activeSkip(state: MatchState): EngineEvent | null {
 
 export function cacheColumns(state: MatchState, ctx: MatchContext): CacheColumns {
   const { teamAId, teamBId } = ctx;
-  const scoreA = state.scores[teamAId];
-  const scoreB = state.scores[teamBId];
+  // Teams eines Spiels können nach seinen Einträgen wechseln (Halbfinale korrigiert, @ET-072): ein Team ohne Stand zählt 0
+  const noGoals = { regular: 0, overtime: 0, shootout: 0 };
+  const scoreA = Object.hasOwn(state.scores, teamAId) ? state.scores[teamAId] : noGoals;
+  const scoreB = Object.hasOwn(state.scores, teamBId) ? state.scores[teamBId] : noGoals;
   const unplayed = state.status === 'scheduled' || state.status === 'skipped';
   const hasOverride = state.overrides.length > 0;
   const hadOvertime =

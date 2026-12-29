@@ -393,3 +393,53 @@ test.describe('Finalrunde in „Alle Tabellen“ blättert nach gemessener Höhe
     }
   }
 });
+
+test.describe('„Turnierleitung hat entschieden“ in der Zwischenzeile (@TM-239)', () => {
+  test.skip(imGebautenStand, 'Prüfstand nur am Dev-Server (gehört nicht in den Build)');
+
+  for (const szene of ['plan', 'naechste'] as const) {
+    for (const namen of ['kurz', 'lang'] as const) {
+      for (const p of PROFILE) {
+        for (const rand of RAENDER) {
+          test(`${szene}, Namen ${namen}, ${p.name}, Rand ${String(rand)} %: der Satz steht ganz in der Breite der Karte, die Zeilenhöhen bleiben`, async ({ browser }, testInfo) => {
+            test.skip(testInfo.project.name !== 'desktop', 'nur Projekt desktop (setzt das Fenster selbst)');
+            const ctx = await browser.newContext({ viewport: { width: p.width, height: p.height }, colorScheme: 'dark', serviceWorkers: 'block', locale: 'de-DE' });
+            const page = await ctx.newPage();
+            const url = (seite: number, entschieden: 0 | 1) => `/tests/e2e/harness/listen-folien-monitor.html?szene=${szene}&seite=${String(seite)}&namen=${namen}&rand=${String(rand)}&finale=3&anzahl=8&entschieden=${String(entschieden)}`;
+            /** Höhe je Zeile (Zwischenzeile plus Karte) und Lage jedes Satzes zur Karte, über alle Seiten */
+            const messen = async (entschieden: 0 | 1) => {
+              await page.goto(url(0, entschieden));
+              await expect(page.getByTestId('monitor-slide')).toBeVisible();
+              const seiten = Number(await page.getByTestId('monitor-slide').getAttribute('data-pages'));
+              const hoehen: Record<string, number> = {};
+              const lagen: { links: number; rechts: number; ueberKarte: number }[] = [];
+              for (let seite = 0; seite < seiten; seite += 1) {
+                if (seite > 0) { await page.goto(url(seite, entschieden)); }
+                await page.evaluate(() => document.fonts.ready.then(() => undefined));
+                for (const label of await page.getByTestId('monitor-match-label').filter({ hasText: 'Turnierleitung hat entschieden' }).all()) {
+                  lagen.push(await label.evaluate((el) => {
+                    const karte = el.closest('[data-testid="monitor-match-block"]')!.querySelector('[data-testid="monitor-match-row"]')!.getBoundingClientRect();
+                    const l = el.getBoundingClientRect();
+                    return { links: l.left - karte.left, rechts: karte.right - l.right, ueberKarte: karte.top - l.bottom };
+                  }));
+                }
+                Object.assign(hoehen, await page.evaluate(() => Object.fromEntries([...document.querySelectorAll<HTMLElement>('[data-testid="monitor-match-row"]')]
+                  .map((r) => [r.dataset.matchId ?? '', r.parentElement!.getBoundingClientRect().height]))));
+              }
+              return { hoehen, lagen };
+            };
+            const ohne = await messen(0);
+            const mit = await messen(1);
+            expect(ohne.lagen).toHaveLength(0);
+            expect(mit.lagen, 'der Satz steht genau an einem Spiel').toHaveLength(1);
+            expect(mit.lagen[0].links, 'links in der Karte').toBeGreaterThanOrEqual(-0.5);
+            expect(mit.lagen[0].rechts, 'rechts in der Karte').toBeGreaterThanOrEqual(-0.5);
+            expect(mit.lagen[0].ueberKarte, 'über der Karte').toBeGreaterThanOrEqual(-0.5);
+            expect(mit.hoehen, 'mit Bezeichnung kostet der Satz keine Höhe').toEqual(ohne.hoehen);
+            await ctx.close();
+          });
+        }
+      }
+    }
+  }
+});
