@@ -7,7 +7,7 @@
  * @see docs/concepts/TOURNAMENT-ADMIN-CENTER-KONZEPT-v1.2.md Section 5.3
  */
 
-import { CSSProperties, useState, useCallback, useEffect, useMemo, useRef } from 'react';
+import { CSSProperties, useState, useCallback, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cssVars, iconSizeValues } from '../../../../design-tokens';
 import { Icons } from '../../../../components/ui/Icons';
@@ -24,8 +24,6 @@ import type { Match, Tournament } from '../../../../types/tournament';
 import { slotLabel } from '../../../../core/models/slotLabel';
 import { matchInvolvesTeam, matchSideTeamId } from '../../../../core/models/matchSlot';
 import type { MatchUpdate } from '../../../../core/models/types';
-import { useMatchEntryGuard } from '../../../../hooks/useMatchEntryGuard';
-import { keepResultsOnRestore } from './restoreKeepingResults';
 import { StatisticsReportView, StatisticsLeadOnly } from './StatisticsReportView';
 import { StatisticsSection } from './StatisticsSection';
 import { useExportEngineEvents } from './useExportEngineEvents';
@@ -33,12 +31,11 @@ import { useZeitgeber } from '../../../../hooks/useZeitgeber';
 import { useStatisticsRoute } from './useStatisticsRoute';
 import i18next from 'i18next';
 import { exportMinute } from './exportMinute';
-import { useBackupDownload } from './backup/useBackupDownload';
-import { withoutLocalAdvance } from './backup/buildBackup';
-import { BackupNotices } from './backup/BackupNotices';
+import { BackupSection } from './backup/BackupSection';
+import { RestoreSection } from './backup/RestoreSection';
+import { backupStyles } from './backup/backupStyles';
 import { minutenRegelnOf } from '../../../../core/view/tournamentView';
 import { AdminCategoryIcon } from '../../components/AdminCategoryIcon';
-import { HinweisSymbol } from '../shared/HinweisSymbol';
 
 // =============================================================================
 // PROPS
@@ -64,11 +61,7 @@ const styles = {
     marginBottom: cssVars.spacing.md,
   } as CSSProperties,
 
-  label: {
-    fontSize: cssVars.fontSizes.labelSm,
-    color: cssVars.colors.textSecondary,
-    marginBottom: cssVars.spacing.xs,
-  } as CSSProperties,
+  label: backupStyles.label,
 
   select: {
     padding: `${cssVars.spacing.sm} ${cssVars.spacing.md}`,
@@ -95,68 +88,8 @@ const styles = {
     cursor: 'pointer',
   } as CSSProperties,
 
-  button: {
-    padding: `${cssVars.spacing.sm} ${cssVars.spacing.lg}`,
-    background: cssVars.colors.primary,
-    border: 'none',
-    borderRadius: cssVars.borderRadius.md,
-    color: cssVars.colors.onPrimary,
-    fontSize: cssVars.fontSizes.bodyMd,
-    fontWeight: cssVars.fontWeights.medium,
-    cursor: 'pointer',
-    transition: 'all 0.15s ease',
-    marginTop: cssVars.spacing.md,
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: cssVars.spacing.sm,
-  } as CSSProperties,
-
-  buttonDisabled: {
-    opacity: 0.6,
-    cursor: 'not-allowed',
-  } as CSSProperties,
-
-  dropZone: {
-    padding: cssVars.spacing.xl,
-    border: `2px dashed ${cssVars.colors.borderControl}`,
-    borderRadius: cssVars.borderRadius.lg,
-    textAlign: 'center',
-    color: cssVars.colors.textMuted,
-    cursor: 'pointer',
-    transition: 'all 0.15s ease',
-  } as CSSProperties,
-
-  dropZoneActive: {
-    borderColor: cssVars.colors.primary,
-    background: cssVars.colors.primarySubtle,
-  } as CSSProperties,
-
-  warning: {
-    display: 'flex',
-    alignItems: 'flex-start',
-    gap: cssVars.spacing.sm,
-    padding: cssVars.spacing.md,
-    background: cssVars.colors.warningSubtle,
-    border: `1px solid ${cssVars.colors.warningBorder}`,
-    borderRadius: cssVars.borderRadius.md,
-    fontSize: cssVars.fontSizes.bodySm,
-    color: cssVars.colors.warning,
-    marginTop: cssVars.spacing.md,
-  } as CSSProperties,
-
-  success: {
-    display: 'flex',
-    alignItems: 'flex-start',
-    gap: cssVars.spacing.sm,
-    padding: cssVars.spacing.md,
-    background: cssVars.colors.successLight,
-    border: `1px solid ${cssVars.colors.success}`,
-    borderRadius: cssVars.borderRadius.md,
-    fontSize: cssVars.fontSizes.bodySm,
-    color: cssVars.colors.success,
-    marginTop: cssVars.spacing.md,
-  } as CSSProperties,
+  button: backupStyles.button,
+  buttonDisabled: backupStyles.buttonDisabled,
 
   badge: {
     display: 'inline-block',
@@ -167,10 +100,6 @@ const styles = {
     fontSize: cssVars.fontSizes.labelSm,
     fontWeight: cssVars.fontWeights.medium,
     marginTop: cssVars.spacing.sm,
-  } as CSSProperties,
-
-  hiddenInput: {
-    display: 'none',
   } as CSSProperties,
 } as const;
 
@@ -187,18 +116,14 @@ export function ExportsCategory({
   const canFinal = useCan('writeMatchData', tournament.id, { openAfterClose: true }); // @DR-048: Leitung, Co-Admin und Helfer; druckt nur
   const closed = useTournamentClosed(tournament.id); // R3-3 (@LZ-036): Wiederherstellen überschriebe ein abgeschlossenes Turnier
   const { t: tSport } = useTranslation('sport');
-  const { t: tTournament } = useTranslation('tournament');
   const loadEngineEvents = useExportEngineEvents(tournament);
   const statistics = useStatisticsRoute();
-  const entryGuard = useMatchEntryGuard(); // A-08f3e4 (@FU-091)
   // State
   const [showPDFDialog, setShowPDFDialog] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [exportSuccess, setExportSuccess] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
   const blendeErfolgAus = useZeitgeber();
-  const [isDragOver, setIsDragOver] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Export Settings
   const [exportFormat, setExportFormat] = useState<'csv' | 'json'>('csv');
@@ -228,110 +153,7 @@ export function ExportsCategory({
     setExportSuccess(message);
     blendeErfolgAus(() => setExportSuccess(null), 3000);
   }, [blendeErfolgAus]);
-  const backup = useBackupDownload(tournament, { onError: setExportError, onSuccess: showBackupSuccess });
-
-  // Restore handler
-  const handleRestore = useCallback(
-    async (file: File) => {
-      try {
-        setIsExporting(true);
-        setExportError(null);
-
-        const text = await file.text();
-        const data = JSON.parse(text) as { version?: string; tournament?: Tournament };
-
-        // Validate backup data
-        if (!data.tournament?.id) {
-          throw new Error(t('exports.invalidBackupFormat'));
-        }
-
-        // Create automatic backup before restore
-        const preRestoreBackup = {
-          version: '1.0',
-          exportedAt: new Date().toISOString(),
-          tournament: withoutLocalAdvance(tournament),
-          note: 'Auto-Backup vor Wiederherstellung',
-        };
-        const preRestoreBlob = new Blob([JSON.stringify(preRestoreBackup, null, 2)], {
-          type: 'application/json',
-        });
-        const preRestoreUrl = URL.createObjectURL(preRestoreBlob);
-        const preRestoreLink = document.createElement('a');
-        preRestoreLink.href = preRestoreUrl;
-        preRestoreLink.download = `${tournament.title.replace(/[^a-zA-Z0-9]/g, '_')}_pre_restore_${new Date().toISOString().split('T')[0]}.json`;
-        document.body.appendChild(preRestoreLink);
-        preRestoreLink.click();
-        document.body.removeChild(preRestoreLink);
-        URL.revokeObjectURL(preRestoreUrl);
-
-        // Apply restored data (keep the current tournament ID). A-08f3e4 (@FU-091): Ergebnisse von Spielen mit Einträgen
-        // bleiben (F2: bei Konto-Turnieren alle), Hinweis mit Anzahl; Spielplan-/Turnierdaten wie bisher über das Speichern.
-        const { restored, keptCount, serverLedCount } = keepResultsOnRestore(tournament, { ...data.tournament, id: tournament.id, updatedAt: new Date().toISOString() },
-          await entryGuard.read(tournament), entryGuard.isGuest);
-        await onTournamentUpdate(restored);
-        if (keptCount > 0) { entryGuard.notify(tTournament('schedule.entriesGuard.restoreKept', { count: keptCount })); }
-        if (serverLedCount > 0) { entryGuard.notify(tTournament('schedule.entriesGuard.restoreServerLed')); } // F-c
-        setExportSuccess(t('exports.restoreSuccess'));
-        blendeErfolgAus(() => setExportSuccess(null), 3000);
-      } catch (error) {
-        console.error('Restore failed:', error);
-        setExportError(
-          error instanceof Error
-            ? t('exports.errorWithMessage', { message: error.message })
-            : t('exports.restoreError')
-        );
-      } finally {
-        setIsExporting(false);
-      }
-    },
-    [tournament, onTournamentUpdate, entryGuard, t, tTournament, blendeErfolgAus]
-  );
-
-  // File input change handler
-  const handleFileSelect = useCallback(
-    (event: React.ChangeEvent<HTMLInputElement>) => {
-      const file = event.target.files?.[0];
-      if (file) {
-        void handleRestore(file);
-      }
-      // Reset input
-      if (fileInputRef.current) {
-        fileInputRef.current.value = '';
-      }
-    },
-    [handleRestore]
-  );
-
-  // Drag and drop handlers
-  const handleDragOver = useCallback((event: React.DragEvent) => {
-    event.preventDefault();
-    setIsDragOver(true);
-  }, []);
-
-  const handleDragLeave = useCallback(() => {
-    setIsDragOver(false);
-  }, []);
-
-  const handleDrop = useCallback(
-    (event: React.DragEvent) => {
-      event.preventDefault();
-      setIsDragOver(false);
-
-      const file = event.dataTransfer.files[0];
-       
-      if (file?.type === 'application/json') {
-        void handleRestore(file);
-      } else {
-        setExportError(t('exports.selectJsonOnly'));
-      }
-    },
-    [handleRestore, t]
-  );
-
-  // Click on drop zone
-  const handleDropZoneClick = useCallback(() => {
-    fileInputRef.current?.click();
-  }, []);
+  const saveRestored = useCallback((restored: Tournament) => onTournamentUpdate(restored), [onTournamentUpdate]);
 
   if (statistics.open) {
     return (
@@ -357,6 +179,9 @@ export function ExportsCategory({
         </button>
       </CollapsibleSection>
 
+      {/* Spielereignisse und Audit-Log nur für die Turnierleitung (@TE-015), wie die Sicherung */}
+      {canNotice && (
+      <>
       {/* Game Events Export */}
       <CollapsibleSection title={t('exports.eventsTitle')}>
         <p style={{ color: cssVars.colors.textSecondary, marginBottom: cssVars.spacing.md }}>
@@ -850,94 +675,22 @@ export function ExportsCategory({
           {isExporting ? t('exports.exporting') : <><Icons.Download size={iconSizeValues.sm} />{t('exports.downloadCsv')}</>}
         </button>
       </CollapsibleSection>
+      </>
+      )}
 
       {/* Statistik-Bericht (@DR-065; @BM-058: nur die Turnierleitung) */}
       {canNotice && <StatisticsSection />}
 
-      {/* Backup & Restore */}
-      <CollapsibleSection title={t('exports.backupTitle')} defaultOpen>
-        {/* Sichern nur mit Turniereinstellungen, auch nach dem Abschluss (@TE-007, @TE-008) */}
-        {canNotice && (
-          <>
-            <h4 style={{ ...styles.label, marginTop: 0 }}>{t('exports.createBackup')}</h4>
-            <p style={{ color: cssVars.colors.textSecondary, marginBottom: cssVars.spacing.md }}>
-              {t('exports.backupDescription')}
-            </p>
-            <p style={{ color: cssVars.colors.textSecondary, marginBottom: cssVars.spacing.md }}>{t('exports.backupNotIncluded')}</p>
-            <button
-              type="button"
-              data-testid="backup-download"
-              style={{
-                ...styles.button,
-                minHeight: cssVars.touchTargets.minimum,
-                ...(isExporting || backup.busy ? styles.buttonDisabled : {}),
-              }}
-              onClick={() => void backup.run(false)}
-              disabled={isExporting || backup.busy}
-            >
-              {backup.busy ? t('exports.exporting') : <><Icons.Download size={iconSizeValues.sm} />{t('exports.downloadBackup')}</>}
-            </button>
-            <BackupNotices notice={backup.notice} busy={backup.busy} onFromDevice={() => void backup.run(true)} />
-          </>
-        )}
-
-        {exportSuccess && (
-          <div style={styles.success}>
-            <HinweisSymbol><Icons.CheckCircle size={iconSizeValues.sm} /></HinweisSymbol>
-            <span>{exportSuccess}</span>
-          </div>
-        )}
-
-        {exportError && (
-          <div style={styles.warning}>
-            <HinweisSymbol><Icons.CircleX size={iconSizeValues.sm} /></HinweisSymbol>
-            <span>{exportError}</span>
-          </div>
-        )}
-
+      <BackupSection tournament={tournament} canBackup={canNotice} exporting={isExporting} success={exportSuccess} error={exportError}
+        onError={setExportError} onSuccess={showBackupSuccess}>
         {closed ? (
           <div style={{ marginTop: cssVars.spacing.xl }}><TournamentClosedHint /></div>
         ) : (
-        <RightSlot permission="tournamentSettings" tournamentId={tournament.id}>
-        <div style={{ marginTop: cssVars.spacing.xl }}>
-          <h4 style={styles.label}>{t('exports.restoreBackup')}</h4>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".json,application/json"
-            onChange={handleFileSelect}
-            style={styles.hiddenInput}
-          />
-          <div
-            style={{
-              ...styles.dropZone,
-              ...(isDragOver ? styles.dropZoneActive : {}),
-            }}
-            onClick={handleDropZoneClick}
-            onDragOver={handleDragOver}
-            onDragLeave={handleDragLeave}
-            onDrop={handleDrop}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                handleDropZoneClick();
-              }
-            }}
-          >
-            <p>{t('exports.selectJsonFile')}</p>
-            <p style={{ fontSize: cssVars.fontSizes.labelSm }}>{t('exports.orDragDrop')}</p>
-          </div>
-          <div style={styles.warning}>
-            <HinweisSymbol><Icons.AlertTriangle size={iconSizeValues.sm} /></HinweisSymbol>
-            <span>
-              {t('exports.restoreWarning')}
-            </span>
-          </div>
-        </div>
-        </RightSlot>
+          <RightSlot permission="tournamentSettings" tournamentId={tournament.id}>
+            <RestoreSection tournament={tournament} save={saveRestored} onBusy={setIsExporting} onError={setExportError} onSuccess={showBackupSuccess} />
+          </RightSlot>
         )}
-      </CollapsibleSection>
+      </BackupSection>
 
       {/* PDF Export Dialog */}
       <PDFExportDialog isOpen={showPDFDialog} onClose={() => setShowPDFDialog(false)} tournament={tournament} schedule={schedule}

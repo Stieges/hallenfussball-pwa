@@ -1,6 +1,6 @@
 /**
  * D14 Sicherung mit Spiel-Einträgen (@TE-002, C-BACKUP-EREIGNISSE). Besitzer: B-34. Das PDF (Record drucken) ist gebaut und hat eigene Tests.
- * Besitzer: B-28a/B-34 -- Soll: die Turnierleitung lädt unter "Exporte" mit „Backup herunterladen“ die Sicherung des
+ * Besitzer: B-28a/B-34 -- Soll: die Turnierleitung lädt unter "Exporte" mit „Turnier exportieren“ die Sicherung des
  * Turniers herunter; sie enthält alle Ereignisse.
  */
 import { readFile } from 'node:fs/promises';
@@ -13,12 +13,12 @@ async function pdfSicherung({ asRole }: StepContext): Promise<void> {
   const ownerPage = await asRole('owner');
   await openTurniertagPath(ownerPage, '/admin/exports');
   await expectPageAnchor(ownerPage.getByText('Exporte', { exact: true }).first(), 'Admin-Kategorie Exporte');
-  // Die Taste hat keine eigene Kennung (die erfundene „backup-download-button“ gibt es nicht), sie heißt „Backup herunterladen“.
-  const sicherung = ownerPage.getByRole('button', { name: /Backup herunterladen/ });
-  await expect(sicherung, 'Taste „Backup herunterladen“').toBeVisible({ timeout: SOLL_TIMEOUT_MS });
+  const sicherung = ownerPage.getByTestId('backup-download');
+  await expect(sicherung, 'Taste „Turnier exportieren“').toHaveText('Turnier exportieren', { timeout: SOLL_TIMEOUT_MS });
   // Soll-Wirkung: der Klick lädt eine nicht leere Sicherung herunter, die dieses Turnier enthält.
   const download = ownerPage.waitForEvent('download', { timeout: SOLL_TIMEOUT_MS });
   await sicherung.click();
+  await ownerPage.getByTestId('confirm-dialog-confirm').click(); // @TE-009: Datenschutz-Hinweis vor dem Speichern
   const path = await (await download).path();
   const inhalt = await readFile(path, 'utf8');
   expect(inhalt.length, 'Sicherung ist nicht leer').toBeGreaterThan(0);
