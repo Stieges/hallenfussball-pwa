@@ -8,7 +8,7 @@ import type { Team, Tournament } from '../../../types/tournament';
 import { TournamentCreationService } from '../../../core/services/TournamentCreationService';
 import { generateFullSchedule } from '../../../core/generators';
 import type { GeneratedSchedule } from '../../../core/generators/scheduleTypes';
-import { generateGroupLabels } from '../../../utils/groupHelpers';
+import { distributeEvenly, groupAssignmentProblem } from '../../../core/models/groupAssignment';
 import { teamsFor } from './roundCountEstimate';
 
 export interface PhaseEstimate {
@@ -23,11 +23,12 @@ export interface GroupPlanEstimate {
   finals: PhaseEstimate;
 }
 
-function groupedTeams(formData: Partial<Tournament>, teamCount: number, groupCount: number): Team[] {
-  const teams = teamsFor(formData, teamCount);
-  if (teams.every((team) => Boolean(team.group))) { return teams; }
-  const labels = generateGroupLabels(groupCount);
-  return teams.map((team, index) => ({ ...team, group: labels[index % groupCount] }));
+/** Die echte Zuteilung zählt nur, wenn sie zur Gruppenzahl passt; sonst gilt die gleichmäßige Verteilung. */
+function groupedTeams(formData: Partial<Tournament>, teamCount: number, groupCount: number): Team[] | null {
+  const data = { groupSystem: formData.groupSystem, numberOfGroups: groupCount, teams: teamsFor(formData, teamCount) };
+  const problem = groupAssignmentProblem(data);
+  if (!problem) { return data.teams; }
+  return problem.kind === 'tooFewTeams' ? null : distributeEvenly(data);
 }
 
 function phaseOf(schedule: GeneratedSchedule, name: string): PhaseEstimate {
@@ -58,10 +59,12 @@ function planGroups(formData: Partial<Tournament>): GroupPlanEstimate | null {
   const groupCount = formData.numberOfGroups ?? 0;
   if (!needsGroupPlan(formData)) { return null; }
 
+  const teams = groupedTeams(formData, teamCount, groupCount);
+  if (!teams) { return null; }
   try {
     const schedule = generateFullSchedule({
       ...TournamentCreationService.draftFrom(formData),
-      teams: groupedTeams(formData, teamCount, groupCount),
+      teams,
       matches: [],
       refereeConfig: undefined, // ändert keine Zeiten
       date: '2030-01-07', // fester Tag ohne Zeitumstellung

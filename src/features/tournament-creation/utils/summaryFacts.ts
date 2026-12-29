@@ -4,6 +4,7 @@
  */
 import { generateFullSchedule, type GeneratedSchedule } from '../../../core/generators';
 import type { Tournament } from '../../../types/tournament';
+import { assertGroupAssignment } from '../../../core/models/groupAssignment';
 import { dayWithWeekday } from '../../../lib/pdf/headerFacts';
 import { modeText, pdfRuleEntries, pdfRulesFrom, type PdfRuleKind } from '../../../lib/pdf/rules';
 import type { PdfTexts } from '../../../lib/pdf/translations';
@@ -34,6 +35,7 @@ export interface SummaryFacts {
 /** Plan wie in der Vorschau; lässt er sich noch nicht erzeugen, bleibt die Zusammenfassung ohne Spielzahl. */
 function planOf(draft: Tournament): GeneratedSchedule | undefined {
   try {
+    assertGroupAssignment(draft);
     return generateFullSchedule(draft);
   } catch {
     return undefined;

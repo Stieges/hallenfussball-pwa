@@ -16,6 +16,7 @@ import {
 } from '../../../utils/matchStartState';
 import { matchHasEvents } from '../../../utils/teamHelpers';
 import { replaceSides } from './matchSides';
+import { assertGroupAssignment, GroupAssignmentError } from '../../../core/models/groupAssignment';
 import { transitionalTeamRef } from '../../../core/models/matchSlot';
 import { matchOrigins } from '../../../core/models/matchOrigin';
 import { ensureMatchNumbers } from '../../../core/models/matchNumbers';
@@ -30,6 +31,7 @@ export type ReplanTextKey =
   | 'replan.reasonOverlap'
   | 'replan.reasonGeneratorFailed'
   | 'replan.reasonFinals'
+  | 'replan.reasonGroupAssignment'
   | 'replan.reasonScheduleIncomplete'
   | 'replan.reasonRefusedKickoff'
   | 'replan.reasonRefusedUnknown';
@@ -105,6 +107,7 @@ export function buildReplanPreview(
     matches: [],
   };
   try {
+    assertGroupAssignment(replanInput); // @GB-026: neuer Plan nur mit passender Einteilung
     const schedule = generateFullSchedule(replanInput);
     // @W5-009: Ein Spiel mit Ereignissen darf die Neuplanung nicht entfallen
     // lassen – es bleibt erhalten und ERSETZT das generierte Spiel mit
@@ -242,6 +245,9 @@ export function buildReplanPreview(
         reasonCount: err.missingMatches,
         suggestionKey: 'replan.suggestionMinRestOrAddField',
       };
+    }
+    if (err instanceof GroupAssignmentError) {
+      return { status: 'impossible', reasonKey: 'replan.reasonGroupAssignment', suggestionKey: 'replan.suggestionFinals.assignGroups', error: err };
     }
     const finalsSuggestion = finalsSuggestionKey(err);
     if (finalsSuggestion !== null) {

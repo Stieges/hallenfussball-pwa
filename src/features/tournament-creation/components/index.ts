@@ -20,3 +20,4 @@ export { SportSelector } from './SportSelector';
 export { PlayOutPlacesSection, PlayOutPlacesField } from './PlayOutPlacesSection';
 export { PlacementAfterRow } from './PlacementAfterRow';
 export { RoundCountField, RoundCountSummary } from './RoundCountField';
+export { GroupAssignmentModeHint } from './GroupAssignmentNotice';

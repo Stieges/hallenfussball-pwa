@@ -18,7 +18,7 @@ import {
   SmartConfig,
   PlayOutPlacesSection,
   RoundCountField,
-  RoundCountSummary,
+  RoundCountSummary, GroupAssignmentModeHint,
 } from './components';
 import { useRoundRobinEstimate } from './hooks/useRoundRobinEstimate';
 import { useCockpitTon } from '../../components/live-cockpit/hooks/useCockpitTon';
@@ -256,7 +256,7 @@ export const Step2_ModeAndSystem: React.FC<Step2Props> = ({
             </div>
 
             {isRoundRobin && <RoundCountSummary estimate={roundEstimate} />}
-
+            <GroupAssignmentModeHint formData={formData} />
             {/* Duration Estimate - Always visible as it's important */}
             <DurationEstimate formData={formData} plannedMinutes={roundEstimate?.durationMinutes ?? null} />
 

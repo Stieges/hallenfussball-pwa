@@ -4,6 +4,7 @@ import { Tournament } from '../models/types';
 import { generateTournamentId } from '../../utils/idGenerator';
 import { getSportConfig, DEFAULT_SPORT_ID } from '../../config/sports';
 import { generateFullSchedule } from '../generators';
+import { assertGroupAssignment, describeGroupAssignment, groupAssignmentProblem } from '../models/groupAssignment';
 import { effectiveFinalsChoice } from '../generators/finalsChoice';
 import { getUniqueGroups } from '../../utils/groupHelpers';
 import { generateShareCode } from '../../utils/shareCode';
@@ -222,11 +223,10 @@ export class TournamentCreationService {
                 }
                 // @W1-014: Bei Gruppen braucht jedes aktive Team eine Gruppe -- sonst faellt es
                 // in generateGroupStageMatches still aus dem Spielplan (nur Teams mit Gruppe).
-                if (data.groupSystem === 'groupsAndFinals') {
-                    const withoutGroup = activeTeams.filter(t => !t.group).length;
-                    if (withoutGroup > 0) {
-                        errors.push(`${withoutGroup} Teams ohne Gruppe`);
-                    }
+                // @GB-024: dieselbe Regel, die auch das Erzeugen eines Plans sperrt
+                const assignment = groupAssignmentProblem(data);
+                if (assignment) {
+                    errors.push(describeGroupAssignment(assignment));
                 }
                 break;
             }
@@ -253,6 +253,10 @@ export class TournamentCreationService {
     async publish(data: Partial<Tournament>): Promise<Tournament> {
         const previous = data.id ? await this.repository.get(data.id) : null;
         const tournament = this.createDraft(data, data.id);
+        // @GB-024: ein NEUER Plan braucht eine passende Einteilung -- vor Speichern und Link; vorhandene Pläne bleiben
+        if (tournament.matches.length === 0) {
+            assertGroupAssignment(tournament);
+        }
 
         // Veröffentlichen IST die Freigabe — aber nur beim ersten Mal. "Erweiterte Bearbeitung"
         // ruft publish() beim Speichern erneut auf; ohne diesen Guard würde ein bewusst privat

@@ -9,11 +9,11 @@
  * C-GENERATOR-GRUPPENZAHL-DEFAULT (`numberOfGroups ?? 2`).
  */
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { generateFullSchedule } from '..';
 import { TournamentCreationService } from '../../services/TournamentCreationService';
 import { mapTournamentToSupabase } from '../../repositories/supabaseMappers';
 import type { ITournamentRepository } from '../../repositories/ITournamentRepository';
 import type { FinalsConfig, Team, Tournament } from '../../../types/tournament';
-import { generateFullSchedule } from '..';
 import { testUuid } from '../../../test/testIds';
 import { createMockTournament } from '../../../test/factories';
 
@@ -163,7 +163,10 @@ describe('@TM-013 A-12a der Generator prüft die Herkunft beim Anlegen (validate
     const teams = [...teamsIn(['A'], 4), ...teamsIn(['B'], 1).map((t) => ({ ...t, id: testUuid(99) }))];
     const input = { ...hallencup({ preset: 'top-4' }), teams, numberOfTeams: teams.length };
 
-    await expect(publishedRows(input)).rejects.toThrow(/Halbfinale 1, Gastseite: „Zweiter Gruppe B“: Gruppe B hat nur 1 Team/);
+    // @GB-024: Festlegen weist eine Gruppe mit nur einem Team schon vorher ab; die Herkunfts-Prüfung des Generators bleibt
+    await expect(publishedRows(input)).rejects.toThrow(/singleTeam/);
+    expect(() => generateFullSchedule(new TournamentCreationService(repository()).createDraft(input)))
+      .toThrow(/Halbfinale 1, Gastseite: „Zweiter Gruppe B“: Gruppe B hat nur 1 Team/);
   });
 
   it('@TM-013 Gegenbeispiel: gültige Pläne für 1 und 2 Gruppen gehen ohne Meldung durch', async () => {
