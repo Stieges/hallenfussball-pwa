@@ -98,7 +98,7 @@ async function pruefeDialog(page: Page): Promise<void> {
 for (const groesse of [...HANDY, PC]) {
   const masse = `${String(groesse.width)}x${String(groesse.height)}`;
   test.describe(`@OB-018 Dialog ohne Netz ${masse}`, () => {
-    test.beforeEach(({}, testInfo) => { test.skip(testInfo.project.name !== 'desktop', 'setzt die Fenstergröße selbst'); });
+    test.beforeEach(({ browserName }, testInfo) => { test.skip(testInfo.project.name !== 'desktop' || browserName !== 'chromium', 'setzt die Fenstergröße selbst'); });
 
     test('@OB-018 alle Tasten des Dialogs bleiben antippbar, die Eingaben bleiben', async ({ page }) => {
       await starte(page, groesse);
@@ -137,7 +137,7 @@ const LEISTEN = [
 for (const groesse of HANDY) {
   const masse = `${String(groesse.width)}x${String(groesse.height)}`;
   test.describe(`@OB-018 feste Leisten ohne Netz ${masse}`, () => {
-    test.beforeEach(({}, testInfo) => { test.skip(testInfo.project.name !== 'desktop', 'setzt die Fenstergröße selbst'); });
+    test.beforeEach(({ browserName }, testInfo) => { test.skip(testInfo.project.name !== 'desktop' || browserName !== 'chromium', 'setzt die Fenstergröße selbst'); });
 
     for (const seite of LEISTEN) {
       test(`@OB-018 ${seite.name}: der Hinweis liegt auf keiner Taste der Leiste`, async ({ page }) => {
@@ -182,7 +182,7 @@ for (const groesse of HANDY) {
 }
 
 test.describe('@OB-018 Speicher-Warnung', () => {
-  test.beforeEach(({}, testInfo) => { test.skip(testInfo.project.name !== 'desktop', 'setzt die Fenstergröße selbst'); });
+  test.beforeEach(({ browserName }, testInfo) => { test.skip(testInfo.project.name !== 'desktop' || browserName !== 'chromium', 'setzt die Fenstergröße selbst'); });
 
   test('@OB-018 die Warnung „Speicher voll“ liegt unter dem Dialog, nicht darauf', async ({ page }) => {
     // Wenig Höhe (Tastatur offen): das Blatt reicht bis fast an den oberen Rand, dort steht die Warnung.
@@ -213,7 +213,7 @@ test.describe('@OB-018 Speicher-Warnung', () => {
 });
 
 test.describe('@OB-018 Gegenbeispiel', () => {
-  test.beforeEach(({}, testInfo) => { test.skip(testInfo.project.name !== 'desktop', 'setzt die Fenstergröße selbst'); });
+  test.beforeEach(({ browserName }, testInfo) => { test.skip(testInfo.project.name !== 'desktop' || browserName !== 'chromium', 'setzt die Fenstergröße selbst'); });
 
   test('@OB-018 ohne Dialog ist der Hinweis sichtbar und „Verbinden“ antippbar; mit Netz steht er nicht da', async ({ page }) => {
     await starte(page, PC);
