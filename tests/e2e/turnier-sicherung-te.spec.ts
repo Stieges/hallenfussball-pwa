@@ -1,5 +1,5 @@
 /**
- * Turnier-Sicherung im gebauten Stand ohne Server (Gast): @TE-003, @TE-006, @TE-011, @TE-012. Die Wege mit Server
+ * Turnier-Sicherung im gebauten Stand ohne Server (Gast): @TE-001, @TE-003, @TE-006, @TE-009, @TE-011, @TE-012. Die Wege mit Server
  * prüfen die Komponententests (`Exports.sicherung.test.tsx`) und der Turniertag-Schritt D14.
  */
 import { readFile } from 'node:fs/promises';
@@ -35,10 +35,30 @@ async function oeffnen(page: Page, seed: (data: Record<string, unknown>) => Prom
 }
 
 test.describe('Turnier-Sicherung', () => {
+  test('@TE-009 vor dem Speichern steht der Datenschutz-Hinweis; Abbrechen speichert nichts', async ({ page, seedIndexedDB }) => {
+    await oeffnen(page, seedIndexedDB);
+    let downloads = 0;
+    page.on('download', () => { downloads += 1; });
+    const taste = page.getByTestId('backup-download');
+    await expect(taste).toHaveText('Turnier exportieren');
+
+    await taste.click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toContainText('Die Datei enthält Namen und Kontaktdaten. Sie ist nur für den Veranstalter bestimmt.');
+    for (const id of ['confirm-dialog-cancel', 'confirm-dialog-confirm']) {
+      expect((await page.getByTestId(id).boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    }
+    await page.getByTestId('confirm-dialog-cancel').click();
+    await expect(dialog).toBeHidden();
+    await expect(taste).toBeEnabled();
+    expect(downloads).toBe(0);
+  });
+
   test('@TE-003 @TE-011 @TE-012 Stand vom Gerät: Datei, Hinweis, fehlender Endstand und fehlende Einträge', async ({ page, seedIndexedDB }) => {
     await oeffnen(page, seedIndexedDB);
     const download = page.waitForEvent('download');
     await page.getByTestId('backup-download').click();
+    await page.getByTestId('confirm-dialog-confirm').click();
     const file = await download;
 
     // @TE-006: Titel, Datum und Uhrzeit im Namen, Version im Inhalt

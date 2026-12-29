@@ -74,10 +74,10 @@ describe('@HE-113 Gefahrenbereich: „Spielplan zurücksetzen“ nur mit Recht l
 });
 
 describe('@HE-113 Exportieren: „Sicherung wiederherstellen“ nur mit Recht tournamentSettings', () => {
-  it.each(['helper', 'collaborator'])('@HE-113 %s findet kein „Backup wiederherstellen“ (Sicherung wiederherstellen), dafür den Hinweis; die Sicherung laden bleibt', (r) => {
+  it.each(['helper', 'collaborator'])('@HE-113 %s findet kein „Sicherung wiederherstellen“ (Sicherung wiederherstellen), dafür den Hinweis; die Sicherung laden bleibt', (r) => {
     role.current = r;
     renderExports();
-    expect(screen.queryByText('Backup wiederherstellen')).not.toBeInTheDocument();
+    expect(screen.queryByText('Sicherung wiederherstellen')).not.toBeInTheDocument();
     expect(document.querySelector('input[type="file"]')).toBeNull();
     expect(screen.getByTestId('right-slot-hint')).toHaveTextContent(HINT);
   });
@@ -85,7 +85,7 @@ describe('@HE-113 Exportieren: „Sicherung wiederherstellen“ nur mit Recht to
   it.each(['owner', 'co-admin'])('@HE-113 %s sieht „Sicherung wiederherstellen“ wie bisher', (r) => {
     role.current = r;
     renderExports();
-    expect(screen.getByText('Backup wiederherstellen')).toBeInTheDocument();
+    expect(screen.getByText('Sicherung wiederherstellen')).toBeInTheDocument();
     expect(document.querySelector('input[type="file"]')).not.toBeNull();
   });
 
@@ -107,10 +107,10 @@ describe('@HE-113 Rolle unbekannt (Prüfung scheitert, auf diesem Gerät nie gel
     expect(screen.queryByText(HINT)).not.toBeInTheDocument();
   });
 
-  it('@HE-113 Konto + Rolle unbekannt: „Backup wiederherstellen“ bleibt sichtbar', () => {
+  it('@HE-113 Konto + Rolle unbekannt: „Sicherung wiederherstellen“ bleibt sichtbar', () => {
     session.anonymous = false;
     renderExports();
-    expect(screen.getByText('Backup wiederherstellen')).toBeInTheDocument();
+    expect(screen.getByText('Sicherung wiederherstellen')).toBeInTheDocument();
   });
 
   it('@HE-113 anonym + Rolle unbekannt: Hinweis, nie der Inhalt (Gefahrenbereich und Exporte)', () => {
@@ -119,7 +119,7 @@ describe('@HE-113 Rolle unbekannt (Prüfung scheitert, auf diesem Gerät nie gel
     expect(screen.getByTestId('right-slot-hint')).toHaveTextContent(HINT);
     expect(screen.queryByRole('button', { name: 'Spielplan zurücksetzen' })).not.toBeInTheDocument();
     renderExports();
-    expect(screen.queryByText('Backup wiederherstellen')).not.toBeInTheDocument();
+    expect(screen.queryByText('Sicherung wiederherstellen')).not.toBeInTheDocument();
   });
 });
 
