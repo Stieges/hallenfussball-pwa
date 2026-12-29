@@ -4,6 +4,7 @@
  * Wahl des aktuellen Spiels je Feld mit Halten.
  */
 import type { MatchContext, MatchState } from '../../../core/match';
+import { anpfiffBrauchbar } from '../../../core/models/feldAnpfiff';
 import { aktuellesSpielJeFeld, feldKennung, type FeldKennung, type FeldSpiel, type FeldSpielStatus } from './aktuellesSpielJeFeld';
 import type { SpielplanZeile } from './feldStandAbfragen';
 
@@ -46,14 +47,9 @@ function statusAus(zeile: SpielplanZeile): FeldSpielStatus | undefined {
   return zeile.score_a !== null && zeile.score_b !== null ? 'FINISHED' : status;
 }
 
-/**
- * Anpfiff laut Server als Zeit in ms; `null` = unbekannt. `actual_start` ist die Ankunftszeit am Server, `actual_end` die Zeit
- * des Abpfiffs am Gerät. Liegt der Abpfiff vor dem Anpfiff, kamen beide verspätet an (Netzausfall); dann sagt der Anpfiff
- * nichts über die Reihenfolge der Spiele und gilt als unbekannt (@HT-003).
- */
+/** Anpfiff laut Server als Zeit in ms, `null` = unbekannt oder verspätet angekommen (`anpfiffBrauchbar`, @HT-003). */
 export function anpfiffAus(anpfiff: string | null | undefined, abpfiff: string | null | undefined): number | null {
-  const ms = anpfiff ? Date.parse(anpfiff) : Number.NaN;
-  return Number.isNaN(ms) || (abpfiff && Date.parse(abpfiff) < ms) ? null : ms;
+  return anpfiffBrauchbar(anpfiff ? Date.parse(anpfiff) : null, abpfiff ? Date.parse(abpfiff) : null);
 }
 
 export function planSpielAus(zeile: SpielplanZeile, datum: string): PlanSpiel {

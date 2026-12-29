@@ -18,7 +18,7 @@ export const T0 = Date.UTC(2026, 11, 9, 15, 30, 0);
 export const min = (m: number): number => T0 - m * 60_000;
 
 /** Spiel des Turniers, wie die Kopie es kennt (Status und Anpfiff laut Server). */
-export interface KopieSpiel { id: string; matchStatus?: string; actualStart?: string }
+export interface KopieSpiel { id: string; matchStatus?: string; actualStart?: string; finishedAt?: string }
 export const turnier = (felder = 1, kopien: readonly KopieSpiel[] = []): Tournament => ({ id: 'tournament-1', title: 'Test-Turnier', numberOfFields: felder, teams: [], matches: kopien.map((k) => ({ slotA: { kind: 'team', teamId: 'team-a' }, slotB: { kind: 'team', teamId: 'team-b' }, ...k })) } as unknown as Tournament);
 
 export const spiel = (nr: number, feld = 1, ergebnis = false) => ({

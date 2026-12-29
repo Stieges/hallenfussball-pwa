@@ -63,6 +63,8 @@ export interface FeldSpiel {
   laeuft: boolean;
   angepfiffenAm: number | null;
   actualStart?: number | null;
+  /** Abpfiff eines beendeten Spiels (ms, Zeit am Gerät) – nur für „hängt“ (@SL-295); Regel D liest ihn nicht. */
+  abgepfiffenAm?: number | null;
   ausgefallen?: boolean;
 }
 

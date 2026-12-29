@@ -33,7 +33,7 @@ function msOf(iso: string | undefined): number | null {
 }
 
 /** Ein Spiel der Turnierkopie; Feld und Herkunft nur für die K.-o.-Sperre (@SL-266). */
-export type TurnierSpielKopie = { id: string; matchStatus?: string; actualStart?: string; field?: number; matchNumber?: number } & MatchOrigins;
+export type TurnierSpielKopie = { id: string; matchStatus?: string; actualStart?: string; finishedAt?: string; field?: number; matchNumber?: number } & MatchOrigins;
 
 /** Rein: die Spiele des Felds, wie dieses Gerät sie kennt (Engine-Sicht, Spielstatus und Anpfiff der Turnierkopie) – Grundlage für Regel D und „hängend“ (@SL-264). */
 export function feldSpieleOf(
@@ -50,6 +50,7 @@ export function feldSpieleOf(
       laeuft: laeuftOderRuht({ liveStatus: liveMatches.get(m.id)?.status, kopieStatus: kopie?.matchStatus }),
       angepfiffenAm: anpfiffOf(engine?.view(m.id)?.result.state),
       actualStart: msOf(kopie?.actualStart),
+      abgepfiffenAm: msOf(kopie?.finishedAt),
       ausgefallen: kopie?.matchStatus === 'skipped',
     };
   });
