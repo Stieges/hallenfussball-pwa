@@ -18,7 +18,7 @@ import { isGroupMatchDecided } from '../countsForStandings';
 import { rankTournamentGroup } from '../tournamentTable';
 import { compareByCriteria, KO_ROUNDS, koLossRounds, koRoundOf, perGameCriteria, perGameOf, tallyTeams, type KoRound, type Tally } from './koLosers';
 import { legacyStandings } from './legacy';
-import { orderAcrossGroups, sharesAcrossGroups } from './rankAcrossGroups';
+import { rankAcrossGroups } from './rankAcrossGroups';
 import type { ComputedFinalStandings, FinalStandingRow } from './types';
 import type { FinalStandingsTournament } from './index';
 
@@ -78,8 +78,7 @@ export function finalRoundStandings(t: FinalStandingsTournament): ComputedFinalS
     })));
   const koIds = new Set(koLosers.map((row) => row.teamId));
   // In der Gruppenphase Ausgeschiedene (@ET-010, @ET-017, @ET-018, @ET-019): Reihenfolge über die Gruppen (`rankAcrossGroups.ts`).
-  const wertung = { tallyOf, criteria };
-  const fromGroup = orderAcrossGroups(rest.filter((row) => !koIds.has(row.teamId)), wertung);
+  const fromGroup = rankAcrossGroups(rest.filter((row) => !koIds.has(row.teamId)), { tallyOf, criteria });
 
   // Platzziffern: die freien Plätze der Reihe nach; geteilt = Ziffer des Vorgängers, danach geht es so viele Plätze später weiter.
   const taken = takenPlaces(placed);
@@ -89,13 +88,13 @@ export function finalRoundStandings(t: FinalStandingsTournament): ComputedFinalS
       free.push(place);
     }
   }
-  const sequence = [...koLosers, ...fromGroup];
+  const sequence = [...koLosers, ...fromGroup.map(({ row }) => row)];
   const numbered: FinalStandingRow[] = [];
   sequence.forEach((row, i) => {
     const previous = sequence[i - 1];
-    const shares = i > 0 && (row.origin.kind === 'koRound'
-      ? previous.origin.kind === 'koRound' && previous.origin.round === row.origin.round && sameWertung(previous, row)
-      : previous.origin.kind !== 'koRound' && sharesAcrossGroups(previous, row, wertung));
+    const shares = row.origin.kind === 'koRound'
+      ? i > 0 && previous.origin.kind === 'koRound' && previous.origin.round === row.origin.round && sameWertung(previous, row)
+      : fromGroup[i - koLosers.length].shares;
     numbered.push({ ...row, place: shares ? numbered[i - 1].place : free[i] });
   });
 

@@ -180,7 +180,8 @@ describe('@ET-067 Zwei völlig gleiche Gruppenerste teilen Platz 1', () => {
 });
 
 describe('@ET-064 Teams ohne gewertetes Spiel', () => {
-  it('stehen hinter den übrigen mit demselben Gruppenplatz und teilen nicht über Gruppen hinweg', () => {
+  // Anforderung geändert (@ET-087, 29.12.2026): zwei Teams ohne gewertetes Spiel teilen jetzt den Platz.
+  it('stehen hinter den übrigen mit demselben Gruppenplatz; untereinander teilen sie (@ET-087)', () => {
     const basis = freieGruppen([
       { group: 'A', size: 2, results: '1-2 0:1' }, { group: 'B', size: 2, results: '1-2 1:0' }, { group: 'C', size: 1, results: '' },
       { group: 'D', size: 1, results: '' },
@@ -189,7 +190,7 @@ describe('@ET-064 Teams ohne gewertetes Spiel', () => {
     const firsts = rows.filter((row) => row.origin.kind === 'groupPlace' && row.origin.place === 1);
     expect(firsts.slice(0, 2).map((row) => row.teamName).sort()).toEqual(['A2', 'B1']);
     const places = new Map(rows.map((row) => [row.teamName, row.place]));
-    expect(places.get('C1')).not.toBe(places.get('D1'));
+    expect(places.get('C1')).toBe(places.get('D1'));
     expect(places.get('A2')).toBe(places.get('B1'));
     expect(places.get('C1')).toBeGreaterThan(places.get('B1') ?? 99);
   });

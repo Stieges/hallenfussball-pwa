@@ -12,7 +12,7 @@ import { OVERALL_GROUP } from '../../models/standingsGroups';
 import { rankTournamentGroup } from '../tournamentTable';
 import { perGameCriteria, tallyTeams, type Tally } from './koLosers';
 import { legacyStandings } from './legacy';
-import { orderAcrossGroups, sharesAcrossGroups, type Wertung } from './rankAcrossGroups';
+import { rankAcrossGroups, type Wertung } from './rankAcrossGroups';
 import { roundRobinStandings } from './roundRobin';
 import { placeNumbers } from './sharedPlaces';
 import type { ComputedFinalStandings, FinalStandingRow } from './types';
@@ -50,10 +50,8 @@ export function groupsOnlyStandings(t: FinalStandingsTournament, groups: readonl
     .map((block) => block.filter((id) => !removed.has(id)))
     .filter((block) => block.length > 1)
     .flat()));
-  const sequence = orderAcrossGroups(legacyStandings(t).ranking, wertung);
   const ranking: FinalStandingRow[] = [];
-  sequence.forEach((row, i) => {
-    const shares = i > 0 && sharesAcrossGroups(sequence[i - 1], row, wertung, openTies);
+  rankAcrossGroups(legacyStandings(t).ranking, wertung, openTies).forEach(({ row, shares }, i) => {
     ranking.push({ ...row, place: shares ? ranking[i - 1].place : i + 1 });
   });
   const fixed = groups.every((groupId) => groupId !== OVERALL_GROUP && groupIsFixed(t, groupId));
