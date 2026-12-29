@@ -27,6 +27,7 @@ import { useTournaments } from '../hooks/useTournaments';
 import { useTournamentWizard } from '../hooks/useTournamentWizard';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { generateFullSchedule } from '../core/generators';
+import { withEffectiveFinals } from '../core/generators/finalsChoice';
 import { IncompleteScheduleError } from '../core/generators/incompleteScheduleError';
 import { cssVars } from '../design-tokens'
 import { useToast } from '../components/ui/Toast';
@@ -272,10 +273,9 @@ export const TournamentCreationScreen: React.FC<TournamentCreationScreenProps> =
         startReplan(lastSaved, tournament, matchStartState);
         return;
       }
-      const schedule = generateFullSchedule(tournament);
-      // Store generated schedule for preview
-      // Note: We're already on step 6, just setting the schedule triggers re-render
-      // which switches from Overview to Preview view
+      const schedule = generateFullSchedule(withEffectiveFinals(tournament));
+      // Store generated schedule for preview. Note: We're already on step 6, just setting the schedule
+      // triggers re-render which switches from Overview to Preview view
       setGeneratedSchedule(schedule);
     } catch (error) {
       // Capture error and display to user

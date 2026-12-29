@@ -10,6 +10,7 @@ import {
   generateFullSchedule,
   type GeneratedSchedule,
 } from '../../../core/generators';
+import { withEffectiveFinals } from '../../../core/generators/finalsChoice';
 import {
   getMatchStartState,
   type MatchStartState,
@@ -108,7 +109,8 @@ export function buildReplanPreview(
   };
   try {
     assertGroupAssignment(replanInput); // @GB-026: neuer Plan nur mit passender Einteilung
-    const schedule = generateFullSchedule(replanInput);
+    // @TM-229: die abgeleitete Finalrunde, gelesen an den GESPEICHERTEN Spielen (replanInput hat keine mehr)
+    const schedule = generateFullSchedule(withEffectiveFinals(replanInput, tournament.matches));
     // @W5-009: Ein Spiel mit Ereignissen darf die Neuplanung nicht entfallen
     // lassen – es bleibt erhalten und ERSETZT das generierte Spiel mit
     // derselben Paarung und Phase (ohne Anhängen). Nach dem Controller-Ruling

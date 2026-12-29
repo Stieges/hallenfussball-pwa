@@ -72,9 +72,10 @@ export const SYMBOL_AUSNAHMEN: Readonly<Record<string, number>> = {
   'features/tournament-creation/Step2_ModeAndSystem.tsx': 3,
   'features/tournament-creation/Step4_Teams.tsx': 3,
   'features/tournament-creation/Step_GroupsAndFields.tsx': 1,
-  'features/tournament-creation/TournamentPreview.tsx': 3,
+  'features/tournament-creation/TournamentPreview.tsx': 1,
   'features/tournament-creation/components/DFBKeySystem.tsx': 1,
   'features/tournament-creation/components/DurationEstimate.tsx': 3,
+  'features/tournament-creation/components/PreviewFinalsBox.tsx': 2, // umgezogen aus TournamentPreview, nicht neu
   'features/tournament-creation/components/FinalsSizeQuestion.tsx': 4,
   'features/tournament-creation/components/FinalsTiebreaker.tsx': 1,
   'features/tournament-creation/components/GroupFieldMatrix.tsx': 3,

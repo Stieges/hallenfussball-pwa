@@ -2,6 +2,7 @@
 import { useTranslation } from 'react-i18next';
 import { cssVars } from '../../../design-tokens';
 import { Tournament, FinalsConfig } from '../../../types/tournament';
+import { planHasQuarterfinals } from '../model/finalsChoices';
 import { zeileMitAuswahl } from './zeileMitAuswahl';
 
 interface FinalsPlacementOptionsProps {
@@ -57,7 +58,7 @@ export const FinalsPlacementOptions: React.FC<FinalsPlacementOptionsProps> = ({ 
             </label>
           )}
 
-          {['top-8', 'top-16', 'all-places'].includes(currentPreset) && (
+          {planHasQuarterfinals(formData) && (
             <label style={{ ...zeileMitAuswahl, marginBottom: cssVars.spacing.sm }}>
               <input
                 type="checkbox"
