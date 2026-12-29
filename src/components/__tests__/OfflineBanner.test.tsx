@@ -55,4 +55,22 @@ describe('OfflineBanner — Verbinden-Knopf (A-06h)', () => {
       minHeight: cssVars.touchTargets.minimum,
     });
   });
+
+  it('@OB-018 liegt unter jedem Dialog: Stapelhöhe der festen Leisten, nicht darüber', () => {
+    renderWithResync(<OfflineBanner />);
+
+    erwarteInlineStil(screen.getByTestId('offline-banner'), { zIndex: String(cssVars.zIndex.sticky) });
+    expect(Number(cssVars.zIndex.sticky)).toBeLessThan(Number(cssVars.zIndex.navigation));
+  });
+
+  it('@OB-018 legt seine Höhe für die Leisten ab und nimmt sie beim Verschwinden wieder weg', () => {
+    const hoehe = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(64);
+    const { unmount } = renderWithResync(<OfflineBanner />);
+    const wert = () => document.documentElement.style.getPropertyValue('--offline-banner-height');
+
+    expect(wert()).toBe('64px');
+    unmount();
+    expect(wert()).toBe('');
+    hoehe.mockRestore();
+  });
 });

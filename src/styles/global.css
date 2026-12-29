@@ -1574,3 +1574,18 @@ textarea[aria-invalid="true"]:focus-visible {
 .live-pulse-bg {
   animation: live-pulse-bg 3s ease-in-out infinite;
 }
+
+/* @OB-018 – Hinweis ohne Netz am unteren Rand (Höhe: components/offlineBalken.ts, ohne Balken 0).
+   Das Seitenende bleibt erreichbar. Die drei Regeln darunter heben Leisten an, deren Lage nicht aus offlineBalken.ts kommt. */
+#root {
+  padding-bottom: var(--offline-banner-height, 0px);
+}
+
+[data-testid="wizard-footer-bar"],
+[data-testid="statistik-leiste"] {
+  bottom: var(--offline-banner-height, 0px) !important;
+}
+
+.save-notification {
+  margin-bottom: var(--offline-banner-height, 0px);
+}

@@ -20,6 +20,7 @@ import { leisteFuer, type LeistenAktion } from '../model/thumbBarModel';
 import type { LiveCockpitLeisteProps, TiebreakWahl } from '../typesLeiste';
 import { NurLesenLeiste } from './NurLesenLeiste';
 import { TiebreakChoiceSheet } from './TiebreakChoiceSheet';
+import { BALKEN_HOEHE } from '../../offlineBalken';
 
 export interface ThumbBarAreaProps {
   phase: CockpitPhase;
@@ -49,7 +50,7 @@ export interface ThumbBarAreaProps {
   karte?: ReactNode;
 }
 
-const klebtUnten = { flex: 'none', position: 'sticky', bottom: 0, zIndex: cssVars.zIndex.sticky } as const;
+const klebtUnten = { flex: 'none', position: 'sticky', bottom: BALKEN_HOEHE, zIndex: cssVars.zIndex.sticky } as const;
 
 function plattformName(): string {
   if (typeof navigator === 'undefined') { return ''; }

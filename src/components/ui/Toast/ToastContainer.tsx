@@ -6,8 +6,9 @@
  */
 
 import { CSSProperties } from 'react';
-import { zIndex } from '../../../design-tokens';
+import { cssVars, zIndex } from '../../../design-tokens';
 import { Toast, ToastProps } from './Toast';
+import { ueberBalken } from '../../offlineBalken';
 
 interface ToastContainerProps {
   toasts: Omit<ToastProps, 'onDismiss' | 'onExit'>[];
@@ -17,8 +18,8 @@ interface ToastContainerProps {
 
 const containerStyle: CSSProperties = {
   position: 'fixed',
-  bottom: 24,
-  right: 24,
+  bottom: ueberBalken(cssVars.spacing.lg),
+  right: cssVars.spacing.lg,
   zIndex: zIndex.banner,
   display: 'flex',
   flexDirection: 'column',

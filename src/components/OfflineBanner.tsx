@@ -13,7 +13,9 @@ import { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useVerbinden } from '../features/match-engine/useVerbinden';
-import { cssVars } from '../design-tokens'
+import { cssVars, iconSizeValues } from '../design-tokens';
+import { Icons } from './ui/Icons';
+import { messeBalken } from './offlineBalken';
 interface OfflineBannerProps {
   /** Optional: Number of pending changes waiting to sync (Phase 3) */
   pendingSyncCount?: number;
@@ -47,40 +49,44 @@ export const OfflineBanner: React.FC<OfflineBannerProps> = ({
     bottom: 0,
     left: 0,
     right: 0,
-    padding: '10px 16px',
+    padding: `${cssVars.spacing.sm} ${cssVars.spacing.md}`,
+    paddingBottom: `calc(${cssVars.spacing.sm} + env(safe-area-inset-bottom, 0px))`,
     textAlign: 'center',
-    zIndex: 9999,
+    // @OB-018: unter jedem Dialog und Blatt (ab `navigation`); feste Leisten rücken über den Balken (offlineBalken.ts)
+    zIndex: cssVars.zIndex.sticky,
     display: 'flex',
     justifyContent: 'center',
     alignItems: 'center',
-    gap: '8px',
+    gap: cssVars.spacing.sm,
     backgroundColor: getBackgroundColor(),
     color: cssVars.colors.onWarning,
     fontSize: cssVars.fontSizes.sm,
     fontWeight: cssVars.fontWeights.medium,
-    boxShadow: '0 -2px 10px rgba(0, 0, 0, 0.2)',
+    boxShadow: cssVars.shadows.md,
     animation: 'slideUp 0.3s ease-out',
   };
 
   const badgeStyle: CSSProperties = {
-    background: 'rgba(0, 0, 0, 0.2)',
-    borderRadius: '12px',
-    padding: '2px 10px',
+    border: `${cssVars.borderWidth.thin} solid currentColor`,
+    borderRadius: cssVars.borderRadius.full,
+    padding: `0 ${cssVars.spacing.sm}`,
     fontSize: cssVars.fontSizes.xs,
   };
+
+  const zeichenStyle: CSSProperties = { display: 'flex', flex: 'none' };
 
   // Offline state
   if (!isOnline) {
     return (
-      <div style={bannerStyle} role="status" aria-live="polite" data-testid="offline-banner">
-        <span role="img" aria-label="Offline">📡</span>
+      <div ref={messeBalken} style={bannerStyle} role="status" aria-live="polite" data-testid="offline-banner">
+        <span aria-hidden="true" style={zeichenStyle}><Icons.WifiOff size={iconSizeValues.sm} color="currentColor" /></span>
         <span>{t('offlineBanner.message')}</span>
         <button
           onClick={verbinden}
           data-testid="offline-banner-connect"
           style={{
             background: 'transparent',
-            border: '1px solid currentColor',
+            border: `${cssVars.borderWidth.thin} solid currentColor`,
             borderRadius: cssVars.borderRadius.sm,
             padding: `${cssVars.spacing.xs} ${cssVars.spacing.sm}`,
             color: 'inherit',
@@ -104,8 +110,8 @@ export const OfflineBanner: React.FC<OfflineBannerProps> = ({
   // Just reconnected
   if (wasOffline) {
     return (
-      <div style={bannerStyle} role="status" aria-live="polite" data-testid="offline-banner">
-        <span role="img" aria-label="Connected">✓</span>
+      <div ref={messeBalken} style={bannerStyle} role="status" aria-live="polite" data-testid="offline-banner">
+        <span aria-hidden="true" style={zeichenStyle}><Icons.Check size={iconSizeValues.sm} color="currentColor" /></span>
         <span>{t('offlineBanner.reconnected')}</span>
         {pendingSyncCount > 0 && (
           <span style={badgeStyle}>
@@ -116,13 +122,11 @@ export const OfflineBanner: React.FC<OfflineBannerProps> = ({
     );
   }
 
-
-
   // Online with pending syncs (Phase 3)
   if (pendingSyncCount > 0) {
     return (
-      <div style={bannerStyle} role="status" aria-live="polite" data-testid="offline-banner">
-        <span role="img" aria-label="Syncing">🔄</span>
+      <div ref={messeBalken} style={bannerStyle} role="status" aria-live="polite" data-testid="offline-banner">
+        <span aria-hidden="true" style={zeichenStyle}><Icons.Refresh size={iconSizeValues.sm} color="currentColor" /></span>
         <span>
           {t('offlineBanner.syncing', { count: pendingSyncCount })}
         </span>
@@ -132,9 +136,3 @@ export const OfflineBanner: React.FC<OfflineBannerProps> = ({
 
   return null;
 };
-
-// CSS animation (add to global styles or use CSS-in-JS)
-// @keyframes slideUp {
-//   from { transform: translateY(100%); }
-//   to { transform: translateY(0); }
-// }

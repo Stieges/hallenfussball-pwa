@@ -14,6 +14,7 @@ import type { CSSProperties, ComponentType } from 'react';
 import { cssVars, iconSizeValues } from '../../design-tokens'
 import { Icons } from './Icons';
 import { MatchIcons } from './IconsMatch';
+import { BALKEN_HOEHE } from '../offlineBalken';
 
 export type BottomNavTab = 'schedule' | 'tabellen' | 'management' | 'more';
 
@@ -42,7 +43,7 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
 }) => {
   const containerStyle: CSSProperties = {
     position: 'fixed',
-    bottom: 0,
+    bottom: BALKEN_HOEHE,
     left: 0,
     right: 0,
     display: 'flex',
