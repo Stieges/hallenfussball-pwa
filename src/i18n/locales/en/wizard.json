@@ -363,6 +363,7 @@
       "goldenGoalDuration": "Golden Goal time:",
       "overtimeDuration": "Extra time:",
       "minutes": "minutes",
+      "byRoundOvertimeThenShootout": "Extra time, then penalties",
       "byRound": {
         "title": "Decision per knockout round",
         "roundOf16": "Round of 16",

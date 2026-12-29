@@ -6,7 +6,6 @@ import { Tournament, FinalsConfig, TiebreakerMode, TiebreakerRoundKey } from '..
 import { knockoutRoundsForPreset, presetHasPlacementGames } from '../../../core/match/tiebreakDecision';
 import { getSportConfig, DEFAULT_SPORT_ID } from '../../../config/sports';
 import { zeileMitAuswahl } from './zeileMitAuswahl';
-import { useIsMobile } from '../../../hooks/useIsMobile';
 
 interface FinalsTiebreakerProps {
   formData: Partial<Tournament>;
@@ -34,8 +33,9 @@ const roundRowStyle: CSSProperties = {
   flexWrap: 'wrap',
   alignItems: 'center',
   justifyContent: 'space-between',
-  gap: cssVars.spacing.sm,
-  marginTop: cssVars.spacing.sm,
+  columnGap: cssVars.spacing.sm,
+  rowGap: cssVars.spacing.xs,
+  marginTop: cssVars.spacing.md, // mehr als zwischen Name und Feld: man sieht, was zusammengehört
   cursor: 'pointer',
 };
 
@@ -45,10 +45,14 @@ interface RoundRuleProps {
   onChange: (mode: TiebreakerMode) => void;
 }
 
-/** Eine Zeile „Entscheidung je K.-o.-Runde“. Am Handy steht der lange Eintrag, den das Feld kürzt, darunter ausgeschrieben. */
+/** Kurzer Eintrag im Feld: der volle Name passt am Handy nicht und steht in der Auswahl „Bei Unentschieden“ darüber. */
+const roundOptionKey = (mode: TiebreakerMode) => (mode === 'overtime-then-shootout'
+  ? 'finalsConfig.tiebreaker.byRoundOvertimeThenShootout' as const
+  : `finalsConfig.tiebreaker.options.${mode}` as const);
+
+/** Eine Zeile „Entscheidung je K.-o.-Runde“. */
 const RoundRule: React.FC<RoundRuleProps> = ({ round, value, onChange }) => {
   const { t } = useTranslation('wizard');
-  const isMobile = useIsMobile();
   return (
     <label style={roundRowStyle}>
       <span style={{ color: cssVars.colors.textPrimary, fontSize: cssVars.fontSizes.sm }}>
@@ -67,19 +71,10 @@ const RoundRule: React.FC<RoundRuleProps> = ({ round, value, onChange }) => {
       >
         {TIEBREAKER_MODES.map((mode) => (
           <option key={mode} value={mode}>
-            {t(`finalsConfig.tiebreaker.options.${mode}`)}
+            {t(roundOptionKey(mode))}
           </option>
         ))}
       </select>
-      {isMobile && value === 'overtime-then-shootout' && (
-        <span
-          aria-hidden="true"
-          data-testid={`tiebreaker-round-${round}-full`}
-          style={{ flexBasis: '100%', color: cssVars.colors.textSecondary, fontSize: cssVars.fontSizes.sm }}
-        >
-          {t(`finalsConfig.tiebreaker.options.${value}`)}
-        </span>
-      )}
     </label>
   );
 };
