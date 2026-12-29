@@ -13,7 +13,7 @@
  * - floating (1100): Dropdowns, combobox, action menus, bottom sheets
  * - overlay (1500): Animations, overlays
  * - modal (2000): Dialogs, modals
- * - banner (9999): System banners (offline, storage warnings)
+ * - banner (9999): Toasts (the offline and storage banners sit at `sticky`, below every dialog, @OB-018)
  * - critical (10000): Confirm dialogs, blocking UI
  */
 export const zIndex = {

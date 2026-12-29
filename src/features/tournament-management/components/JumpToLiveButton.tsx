@@ -13,6 +13,7 @@ import { breakpointValues } from '../../../design-tokens/breakpoints';
 import { Icons } from '../../../components/ui/Icons';
 import { useIstBlattOffen } from '../../../components/ui/molecules/dialogScrollLock';
 import { footerLiftOf, jumpButtonBottom } from './jumpToLivePosition';
+import { ueberBalken } from '../../../components/offlineBalken';
 
 /** Erst nach so viel Scrollen (Bildpunkte) kann die Taste erscheinen (@ZP-109) */
 export const SHOW_AFTER_SCROLL = 200;
@@ -91,7 +92,7 @@ export function JumpToLiveButton({ targetId }: JumpToLiveButtonProps): ReactElem
     target?.focus({ preventScroll: true });
   };
   return (
-    <button type="button" style={{ ...buttonStyle, bottom: jumpButtonBottom(onPhone, footerLift) }} onClick={jump} data-testid="schedule-jump-to-live">
+    <button type="button" style={{ ...buttonStyle, bottom: `max(${jumpButtonBottom(onPhone, footerLift)}, ${ueberBalken(jumpButtonBottom(onPhone))})` }} onClick={jump} data-testid="schedule-jump-to-live">
       <Icons.ArrowUp size={iconSizeValues.sm} />
       {t('scheduleCurrent.jumpToLive')}
     </button>

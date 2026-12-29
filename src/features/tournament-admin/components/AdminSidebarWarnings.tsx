@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { cssVars, iconSizeValues } from '../../../design-tokens';
 import { Icons } from '../../../components/ui/Icons';
 import type { AdminWarning } from '../types/admin.types';
+import { ueberBalken } from '../../../components/offlineBalken';
 
 const warnStyles = {
   warningsWidget: {
@@ -17,7 +18,7 @@ const warnStyles = {
     margin: cssVars.spacing.md,
     marginTop: 'auto',
     position: 'sticky',
-    bottom: cssVars.spacing.md,
+    bottom: ueberBalken(cssVars.spacing.md),
   } as CSSProperties,
 
   warningsHeader: {

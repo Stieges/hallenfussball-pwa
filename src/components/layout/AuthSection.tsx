@@ -28,7 +28,7 @@ import { useNavigate } from 'react-router-dom';
 import { useGuardedLogout } from '../../features/collaboration/outbox/useGuardedLogout';
 import { LogoutWarningDialog } from '../../features/collaboration/outbox/LogoutWarningDialog';
 import { Button } from '../ui/Button';
-import { cssVars } from '../../design-tokens';
+import { cssVars, iconSizeValues } from '../../design-tokens';
 import { Icons } from '../ui/Icons';
 
 interface AuthSectionProps {
@@ -115,7 +115,7 @@ const HeaderOfflineBadge: React.FC<{
           : {}),
       }}
     >
-      <span role="img" aria-hidden="true">📡</span>
+      <span aria-hidden="true" style={{ display: 'flex' }}><Icons.WifiOff size={iconSizeValues.sm} color="currentColor" /></span>
       {!kompakt && <span>{t('authSection.offline')}</span>}
     </Button>
   );

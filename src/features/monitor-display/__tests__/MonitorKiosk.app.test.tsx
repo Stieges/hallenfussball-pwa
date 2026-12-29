@@ -102,14 +102,14 @@ describe('Kiosk-Route Monitor (B-19a, @ME-003, @OB-028)', { timeout: 15_000 }, (
     await starteKiosk();
     ereignis();
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.queryByLabelText('Offline')).toBeNull();
+    expect(screen.queryByTestId('offline-banner')).toBeNull();
     expect(screen.getByText('Folie A')).toBeInTheDocument();
   });
 
   it('@ME-003 Offline auf der Monitor-Route: kein Offline-Hinweis, keine Einwilligung', async () => {
     online.value = false;
     await starteKiosk();
-    expect(screen.queryByLabelText('Offline')).toBeNull();
+    expect(screen.queryByTestId('offline-banner')).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
@@ -129,8 +129,7 @@ describe('Kiosk-Route Monitor (B-19a, @ME-003, @OB-028)', { timeout: 15_000 }, (
     await starteKiosk();
     setzeNetz(false);
     setzeNetz(true);
-    expect(screen.queryByLabelText('Connected')).toBeNull();
-    expect(screen.queryByLabelText('Offline')).toBeNull();
+    expect(screen.queryByTestId('offline-banner')).toBeNull();
     expect(screen.getByText('Folie A')).toBeInTheDocument();
   });
 
@@ -158,7 +157,8 @@ describe('Kiosk-Route Monitor (B-19a, @ME-003, @OB-028)', { timeout: 15_000 }, (
     expect(await screen.findByTestId('sw-update-notice', {}, LADEZEIT)).toBeInTheDocument();
     setzeNetz(false);
     setzeNetz(true);
-    expect(await screen.findByLabelText('Connected', {}, LADEZEIT)).toBeInTheDocument();
+    // @OB-038: vor dem Wort steht ein gezeichnetes, stummes Symbol; geprüft wird das sichtbare Wort im Hinweis (früher der Name des ✓-Zeichens).
+    await waitFor(() => expect(screen.getByTestId('offline-banner')).toHaveTextContent(/offlineBanner\.reconnected|wiederhergestellt/), LADEZEIT);
   });
 
   it('Gegenbeispiel „/“: Speicherwarnung erscheint', async () => {

@@ -8,6 +8,7 @@ import { PDFExportDialog } from './dialogs/PDFExportDialog';
 import { cssVars, mediaQueries, layoutHeights } from '../design-tokens'
 import { Tournament, Standing } from '../types/tournament';
 import { GeneratedSchedule } from '../core/generators';
+import { BALKEN_HOEHE } from './offlineBalken';
 
 export interface ScheduleActionButtonsProps {
   tournament: Tournament;
@@ -129,7 +130,7 @@ export const ScheduleActionButtons = ({
           ${mediaQueries.tabletDown} {
             .schedule-action-buttons {
               position: fixed !important;
-              bottom: calc(${layoutHeights.bottomNav} + ${cssVars.spacing.lg} + env(safe-area-inset-bottom, 0px)) !important;
+              bottom: calc(${layoutHeights.bottomNav} + ${cssVars.spacing.lg} + env(safe-area-inset-bottom, 0px) + ${BALKEN_HOEHE}) !important;
               right: ${cssVars.spacing.lg} !important;
               flex-direction: column !important;
               z-index: 100 !important;
