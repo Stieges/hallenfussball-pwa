@@ -6,7 +6,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Page } from '@playwright/test';
 import { deleteCup, svc } from './coadminEinsatz';
-import { getStoredAccessToken } from './engineHelpers';
+import { fetchEngineRows, getStoredAccessToken } from './engineHelpers';
 import { getLocalServiceRoleClient } from './helpers';
 import { appendOwner, eventOf, regularResultEvents } from './turniertag/steps/playViaRpc';
 import type { TurniertagMatch } from './turniertag/steps/shared';
@@ -180,7 +180,8 @@ export async function oeffentlichMachen(cup: Cup): Promise<Oeffentlich> {
     id: monitorId, name: 'Haupthalle', defaultSlideDuration: 15, transition: 'none', transitionDuration: 0, theme: 'dark', performanceMode: 'high',
     slides: [{ id: randomUUID(), type: 'next-matches', config: { matchCount: 5 }, duration: null, order: 0 }], createdAt: jetzt, updatedAt: jetzt,
   };
-  await svc('PATCH', `/rest/v1/tournaments?id=eq.${cup.id}`, { published_at: jetzt, config: { ...(row.config as object), monitors: [monitor] } });
+  // „Freigegeben“ steht in `config.publishedAt` (ohne das lehnt `make_tournament_public` ab).
+  await svc('PATCH', `/rest/v1/tournaments?id=eq.${cup.id}`, { config: { ...(row.config as object), publishedAt: jetzt, monitors: [monitor] } });
   const { url, anonKey } = getLocalServiceRoleClient();
   const res = await fetch(`${url}/rest/v1/rpc/make_tournament_public`, {
     method: 'POST',
@@ -193,11 +194,16 @@ export async function oeffentlichMachen(cup: Cup): Promise<Oeffentlich> {
   return { code, monitorId };
 }
 
-/** Ergebnis nach einer Rücknahme neu eintragen (Korrektur): `sieger` gewinnt 2:1. */
+/** Korrektur eines beendeten Spiels durch die Turnierleitung: `sieger` gewinnt 2:1. */
 export async function korrigieren(cup: Cup, matchId: string, sieger: string): Promise<void> {
   const match = await spiel(cup, matchId);
   const heim = match.team_a_id === cup.teamId(sieger);
-  await eintragen(matchId, 'RESULT_ENTRY', {
-    section: null, clockMs: null, payload: { scores: { [match.team_a_id ?? '']: heim ? 2 : 1, [match.team_b_id ?? '']: heim ? 1 : 2 } },
+  // Die Korrektur nennt den Stand, auf dem sie beruht: das letzte Tor (sonst STALE_BASE).
+  const tore = (await fetchEngineRows(matchId)).filter((row) => row.type === 'GOAL');
+  await eintragen(matchId, 'CORRECTION', {
+    section: null, clockMs: null, payload: {
+      scores: { [match.team_a_id ?? '']: heim ? 2 : 1, [match.team_b_id ?? '']: heim ? 1 : 2 },
+      reason: 'Schreibfehler', basedOn: tore.at(-1)?.id ?? null,
+    },
   });
 }

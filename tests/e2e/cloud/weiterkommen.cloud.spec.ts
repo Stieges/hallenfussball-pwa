@@ -429,7 +429,6 @@ test.describe('Weiterkommen festlegen mit Konto (@TM-231, @LZ-105)', () => {
       await festlegen(page, 'DJK Berg');
 
       await zuruecknehmen(finals.platz3);
-      await zuruecknehmen(finals.hf1);
       await korrigieren(cup, finals.hf1, 'DJK Berg');
       await finalrundeOeffnen(page, cup);
       await folgespielHat(page, cup, finals.platz3, 'FC Nord');
