@@ -185,6 +185,7 @@ test.describe('R3-5 Endstand in der App (T2-UI)', () => {
 });
 
 test('@ET-070 @ET-071 Finale festgelegt und Platz 3 geteilt: die Herkunft sagt es, nirgends „Sieger Finale“; Handy 390 ohne Querlauf', async ({ page }, testInfo) => {
+  test.skip(imGebautenStand, 'Prüfstand nur am Dev-Server (gehört nicht in den Build)');
   test.skip(testInfo.project.name !== 'desktop', 'nur Projekt desktop (setzt das Fenster selbst)');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/tests/e2e/harness/endstand-app.html?szene=festgelegt');

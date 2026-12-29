@@ -135,6 +135,7 @@ test.describe('@HT-059 H4-17 Cockpit: Statuszeile nur bei Störungen (Prüfstand
 });
 
 test.describe('„Turnierleitung hat entschieden“ im Cockpit vor dem Anpfiff (@TM-239)', () => {
+  test.skip(!!process.env.CI_E2E_USE_PREVIEW, 'Prüfstand nur am Dev-Server (im gebauten Stand nicht vorhanden)');
   for (const g of GROESSEN) {
     for (const thema of ['light', 'dark'] as const) {
       test(`${g.name}, ${thema}: der Satz steht, ohne Querlauf, die Anpfiff-Taste bleibt im Bild`, async ({ page }, testInfo) => {
