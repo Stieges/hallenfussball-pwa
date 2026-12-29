@@ -27,6 +27,7 @@ import {
   type SpectatorDisplaySettings,
 } from '../../../../core/models/spectatorDisplay';
 import type { Tournament } from '../../../../types/tournament';
+import { BALKEN_HOEHE } from '../../../../components/offlineBalken';
 
 export interface SpectatorDisplaySectionProps {
   tournament: Tournament;
@@ -86,7 +87,7 @@ const S = {
   label: { display: 'block', margin: `${cssVars.spacing.md} 0 ${cssVars.spacing.xs}`, fontSize: cssVars.fontSizes.bodyMd, fontWeight: cssVars.fontWeights.semibold, color: cssVars.colors.textPrimary },
   // Fußleiste (Mockup `.foot2`): am unteren Fensterrand fest, damit „Speichern“ am Handy ohne Scrollen erreichbar ist. Damit sie
   // am Seitenende die Fußzeile der App nicht verdeckt, hält die Seite solange `FOOTER_HEIGHT` Platz unten frei (Effekt unten)
-  footer: { position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: zIndex.sticky },
+  footer: { position: 'fixed', left: 0, right: 0, bottom: BALKEN_HOEHE, zIndex: zIndex.sticky },
   footerInner: {
     boxSizing: 'border-box', padding: cssVars.spacing.md,
     background: cssVars.colors.background, borderTop: `${cssVars.borderWidth.thin} solid ${cssVars.colors.border}`,

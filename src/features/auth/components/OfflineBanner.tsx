@@ -11,7 +11,8 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { cssVars } from '../../../design-tokens';
+import { cssVars, iconSizeValues } from '../../../design-tokens';
+import { Icons } from '../../../components/ui/Icons';
 
 /** Time the banner must stay visible before the recovery button arms. */
 export const RECOVERY_ARM_DELAY_MS = 5000;
@@ -127,7 +128,7 @@ export const OfflineBanner: React.FC<OfflineBannerProps> = ({
   return (
     <div style={styles.banner} role="alert" data-testid={testId}>
       <div style={styles.primaryRow}>
-        <span style={styles.icon}>📡</span>
+        <span aria-hidden="true" style={styles.icon}><Icons.WifiOff size={iconSizeValues.sm} color="currentColor" /></span>
         <div style={styles.textContainer}>
           <span style={styles.title}>Cloud nicht erreichbar</span>
           <span style={styles.subtitle}>{subtitle}</span>

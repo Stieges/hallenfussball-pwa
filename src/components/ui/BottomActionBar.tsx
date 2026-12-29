@@ -13,6 +13,7 @@
 
 import { type CSSProperties, type ReactNode } from 'react';
 import { cssVars, layoutHeights } from '../../design-tokens';
+import { ueberBalken } from '../offlineBalken';
 
 export interface BottomActionBarProps {
   /** Primary action (e.g., Save) */
@@ -42,7 +43,7 @@ export const BottomActionBar: React.FC<BottomActionBarProps> = ({
 }) => {
   const containerStyle: CSSProperties = {
     position: 'fixed',
-    bottom: layoutHeights.bottomNav, // Position above bottom nav
+    bottom: ueberBalken(layoutHeights.bottomNav), // Position above bottom nav
     left: 0,
     right: 0,
     height: layoutHeights.bottomActionBar,
