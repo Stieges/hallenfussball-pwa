@@ -12,6 +12,7 @@ import { groupAssignmentErrorText } from '../features/tournament-creation/utils/
 import { ScheduleErrorNotice } from '../features/tournament-creation/components/ScheduleErrorNotice';
 import { usePublishedSaveLock } from '../features/tournament-creation/hooks/usePublishedSaveLock';
 import { PendingReplanNotice } from '../features/tournament-creation/components/PendingReplanNotice';
+import { WizardSaveNotice } from '../features/tournament-creation/components/WizardSaveNotice';
 import { assertGroupAssignment, GroupAssignmentError } from '../core/models/groupAssignment';
 import { PublishErrorNotice } from '../features/tournament-creation/components/PublishErrorNotice';
 import type { ReplanSession } from '../features/tournament-creation/utils/replan';
@@ -703,9 +704,10 @@ export const TournamentCreationScreen: React.FC<TournamentCreationScreenProps> =
             paddingBottom: `calc(${cssVars.spacing.sm} + env(safe-area-inset-bottom, 0px))`,
             background: cssVars.colors.background,
             borderTop: `${cssVars.borderWidth.thin} solid ${cssVars.colors.border}`,
-          } : { marginTop: cssVars.spacing.lg }}
+          } : { position: 'relative', marginTop: cssVars.spacing.lg }}
           data-testid="wizard-footer-bar"
         >
+          <WizardSaveNotice visible={showSaveNotification && !pendingReplan} aboveFooter />
           {/* G4 / WCAG 2.4.11: fokussierte Felder landen nicht hinter der festen Leiste (Leistenhöhe + Safe-Area + Hinweis ohne Netz, @OB-018) */}
           {isMobile && (
             <style>{`html { scroll-padding-bottom: calc(${cssVars.touchTargets.primary} + ${cssVars.spacing.xl} + env(safe-area-inset-bottom, 0px) + ${BALKEN_HOEHE}); }`}</style>
@@ -759,33 +761,8 @@ export const TournamentCreationScreen: React.FC<TournamentCreationScreenProps> =
         </div>
       )}
 
-      {/* Auto-Save Notification Toast */}
-      {showSaveNotification && !pendingReplan && (
-        <div
-          className="save-notification"
-          style={{
-            position: 'fixed',
-            bottom: '24px',
-            right: '24px',
-            padding: '12px 16px',
-            background: 'rgba(0, 230, 118, 0.9)',
-            borderRadius: cssVars.borderRadius.sm,
-            color: cssVars.colors.background,
-            fontSize: cssVars.fontSizes.sm,
-            fontWeight: cssVars.fontWeights.medium,
-            boxShadow: cssVars.shadows.lg,
-            zIndex: 1000,
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-          }}
-        >
-          <span style={{ width: '16px', height: '16px', display: 'flex', alignItems: 'center' }}>
-            <Icons.Check />
-          </span>
-          Gespeichert
-        </div>
-      )}
+      {/* Schritt 6 hat keine Fußleiste: Meldung unten rechts */}
+      {step === 6 && <WizardSaveNotice visible={showSaveNotification && !pendingReplan} />}
 
       {/* Unsaved Changes Confirmation Dialog */}
       <ConfirmDialog
