@@ -190,15 +190,23 @@ describe('B5b Bestandsschutz: Turniere ohne Finalrunde liefern denselben Endstan
     ['1 Gruppe, 6 Teams, erst die Hälfte gespielt', jgj('MNUSWO', 'M–N 1:0; M–U 2:0; M–S 1:0; M–W 3:1; M–O 1:0; N–U 1:1; N–S 2:0; N–W 1:0')],
     ['Nikolaus-Turnier (echt erzeugt, 6 Teams)', { ...tournamentFromFixture('nikolaus'), version: 1 }],
     ['2 Gruppen à 4 Teams, nur Gruppenphase, alle Spiele entschieden', hallencup({ ko: [] })],
-    ['2 Gruppen à 4 Teams, nur Gruppenphase, ein Spiel offen', (() => {
-      const t = hallencup({ ko: [] });
-      return { ...t, matches: t.matches.map((m) => (m.id === 'gB3' ? { ...m, matchStatus: 'scheduled' as const, scoreA: undefined, scoreB: undefined } : m)) };
-    })()],
   ];
 
   it.each(formate)('%s', (_name, t) => {
     expect(hasFinalRound(t)).toBe(false);
     expect(computeFinalStandings(t)).toEqual(alterWeg(t));
+  });
+
+  // A5-1 (@ET-062, @ET-064): hier ändert sich die Reihenfolge bewusst. Mitte hat 6 Punkte aus 2 Spielen (3,00), Nord 7 aus 3
+  // (2,33); Zweite: Süd und Berg je 2,00 Punkte, Süd mit dem besseren Torverhältnis je Spiel; Vierte: Tal −1,00 vor Ost −2,33.
+  it('2 Gruppen à 4 Teams, nur Gruppenphase, ein Spiel offen: je Spiel gerechnet, vorläufig', () => {
+    const base = hallencup({ ko: [] });
+    const t = { ...base, matches: base.matches.map((m) => (m.id === 'gB3' ? { ...m, matchStatus: 'scheduled' as const, scoreA: undefined, scoreB: undefined } : m)) };
+    const result = computeFinalStandings(t);
+    expect(result.state).toBe('provisional');
+    expect(result.ranking.map((row) => [row.teamName, row.place])).toEqual([
+      ['SG Mitte', 1], ['FC Nord', 2], ['SV Süd', 3], ['DJK Berg', 4], ['TSV West', 5], ['VfB Ufer', 6], ['TuS Tal', 7], ['SC Ost', 8],
+    ]);
   });
 
   it('die Vergleichsformate enthalten feste und vorläufige Endstände (der Vergleich prüft beide Zustände)', () => {

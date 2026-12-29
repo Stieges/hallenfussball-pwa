@@ -32,11 +32,13 @@ export function FinishReadyBody({ ready, tournament, topNotice, showWarnings = t
   const { t } = useTranslation('tournament');
   const [expanded, setExpanded] = useState(false);
   const { ranking } = ready.snapshot;
-  const winner = ranking.find((row) => row.place === 1) ?? ranking[0];
+  // Teilen sich mehrere Teams Platz 1, stehen alle da (@ET-080) – im Kopf und in der Liste
+  const first = ranking.filter((row) => row.place === 1);
+  const winners = first.length > 0 ? first : ranking.slice(0, 1);
   const note = shootoutNote(tournament, ranking);
   const points = pointsByTeam(tournament);
   const facts = finishFacts(tournament);
-  const rows = expanded ? ranking : ranking.slice(0, 3);
+  const rows = expanded ? ranking : ranking.slice(0, Math.max(3, winners.length));
   const scorers = tournament.publicScorers === true;
   return (
     <div style={stack} data-testid="finish-ready">
@@ -45,8 +47,13 @@ export function FinishReadyBody({ ready, tournament, topNotice, showWarnings = t
       <div style={winnerBox} data-testid="finish-winner">
         <span style={winnerIcon} aria-hidden="true"><Icons.Trophy size={iconSizeValues.lg} /></span>
         <span style={{ ...tightStack, gap: cssVars.spacing.xs, minWidth: 0 }}>
-          <span style={small}>{t('finish.ready.winner')}</span>
-          <strong style={{ fontSize: cssVars.fontSizes.xxl, lineHeight: cssVars.lineHeights.headlineMd, overflowWrap: 'anywhere' }}><TeamName name={winner.teamName} /></strong>
+          <span style={small}>{winners.length > 1 ? t('finish.ready.sharedFirst') : t('finish.ready.winner')}</span>
+          {/* Mehr Abstand zwischen den Namen, damit zwei umbrochene Namen nicht wie einer gelesen werden */}
+          <span style={{ ...tightStack, gap: cssVars.spacing.md }}>
+            {winners.map((winner) => (
+              <strong key={winner.teamId} style={{ fontSize: cssVars.fontSizes.xxl, lineHeight: cssVars.lineHeights.headlineMd, overflowWrap: 'anywhere' }}><TeamName name={winner.teamName} /></strong>
+            ))}
+          </span>
           {note !== null && <span style={small}><HyphenSafe text={t('finish.ready.shootout', { winner: note.winner, loser: note.loser, other: note.otherName })} /></span>}
         </span>
       </div>
@@ -61,7 +68,7 @@ export function FinishReadyBody({ ready, tournament, topNotice, showWarnings = t
             </li>
           ))}
         </ol>
-        {ranking.length > 3 && (
+        {ranking.length > Math.max(3, winners.length) && (
           <button type="button" style={secondaryButton} aria-expanded={expanded} data-testid="finish-places-toggle" onClick={() => { setExpanded((open) => !open); }}>
             <span>{expanded ? t('finish.ready.hideAll') : t('finish.ready.showAll', { count: ranking.length })}</span>
             <span style={disclosureIcon} aria-hidden="true">{expanded ? <Icons.ChevronUp size={iconSizeValues.sm} /> : <Icons.ChevronDown size={iconSizeValues.sm} />}</span>

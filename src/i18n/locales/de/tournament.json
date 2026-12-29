@@ -640,6 +640,7 @@
     "fullscreen": "Vollbild",
     "placementLogic": "Platzierungslogik:",
     "placementLogicFinals": "Finalspiele entscheiden zuerst, sonst der Platz in der Gruppe. Bei Gleichstand zählen die Werte je Spiel:",
+    "placementLogicGroups": "Zuerst zählt der Platz in der Gruppe. Bei gleichem Gruppenplatz zählen die Werte je Spiel:",
     "playoff": "Playoff",
     "open": "{{match}} – offen",
     "groupStage": "Gruppenphase",
@@ -1990,6 +1991,7 @@
     },
     "ready": {
       "winner": "Sieger",
+      "sharedFirst": "Platz 1, geteilt",
       "shootout": "Platz 1 per Strafstoßschießen entschieden: {{winner}}:{{loser}} gegen {{other}}",
       "podium": "Endstand: Plätze 1 bis 3",
       "points": "$t(sport:tabelle.pointsCount, {\"count\": {{points}} })",
