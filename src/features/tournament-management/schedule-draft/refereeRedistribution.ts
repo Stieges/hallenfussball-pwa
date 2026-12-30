@@ -7,6 +7,7 @@
  * Rein (kein React).
  */
 import { assignReferees } from '../../../core/generators/refereeAssigner';
+import { matchDurationMinutes } from '../../../core/services/scheduleShift';
 import type { Tournament } from '../../../types/tournament';
 import { isStartedMatch } from '../../schedule-editor/utils/startedGuard';
 import type { DraftStep, MatchPatch } from './draftSteps';
@@ -18,11 +19,13 @@ export interface RefereeRedistribution {
   overwrittenManualIds: string[];
 }
 
-const timeOf = (value: Date | string | undefined): number => (value ? new Date(value).getTime() : 0);
+const timeOf = (value: Date | string | undefined): number | undefined => (value ? new Date(value).getTime() : undefined);
 
 /**
  * Neu verteilen für alle offenen Spiele. Die Reihenfolge der Spiele kommt aus den aktuellen Uhrzeiten (nach Tauschen
- * stimmt der gespeicherte Platz `slot` nicht mehr), deshalb wird `slot` für die Rechnung neu gezählt.
+ * stimmt der gespeicherte Platz `slot` nicht mehr), deshalb wird `slot` für die Rechnung neu gezählt. Gleichzeitig ist,
+ * was sich von Anpfiff bis Abpfiff überschneidet (@W3-045, nach „Zeiten verschieben“ auch nur zum Teil); die Dauer
+ * rechnet der Zeitplan. Spiele ohne Anstoßzeit (Import) ordnen sich dahinter nach ihrem gespeicherten Platz.
  */
 export function redistributeOpenReferees(
   tournament: Tournament,
@@ -32,13 +35,22 @@ export function redistributeOpenReferees(
   if (!config || config.mode === 'none') { return { step: null, overwrittenManualIds: [] }; }
 
   const startedIds = new Set(tournament.matches.filter(isStartedMatch).map((m) => m.id));
-  const times = [...new Set(tournament.matches.map((m) => timeOf(m.scheduledTime)))].sort((a, b) => a - b);
+  const times = [...new Set(tournament.matches.flatMap((m) => timeOf(m.scheduledTime) ?? []))].sort((a, b) => a - b);
   const slotOf = new Map(times.map((t, index) => [t, index]));
-  const input = tournament.matches.map((m) => ({
-    ...m,
-    slot: slotOf.get(timeOf(m.scheduledTime)) ?? 0,
-    referee: startedIds.has(m.id) ? m.referee : undefined,
-  }));
+  const input = tournament.matches.map((m) => {
+    const start = timeOf(m.scheduledTime);
+    return {
+      ...m,
+      ...(start === undefined
+        ? { slot: times.length + (m.slot ?? m.round - 1) }
+        : {
+            slot: slotOf.get(start),
+            startTime: new Date(start),
+            endTime: new Date(start + matchDurationMinutes(m, tournament) * 60_000),
+          }),
+      referee: startedIds.has(m.id) ? m.referee : undefined,
+    };
+  });
   const startedManual = Object.fromEntries(
     Object.entries(config.manualAssignments ?? {}).filter(([id]) => startedIds.has(id)),
   );

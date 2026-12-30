@@ -752,6 +752,8 @@
     "message_other": "{{count}} results will be deleted!\n\nThis action cannot be undone.\n\nDo you really want to continue?",
     "confirm": "Reset"
   },
+  "refereeOpen_one": "{{count}} match has no referee yet",
+  "refereeOpen_other": "{{count}} matches have no referee yet",
   "refereeHand": {
     "stale_one": "{{count}} manual referee choice no longer applies. Please assign it again.",
     "stale_other": "{{count}} manual referee choices no longer apply. Please assign them again.",
