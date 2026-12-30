@@ -1495,6 +1495,7 @@
       "effect": "Danach im Endstand: {{list}}",
       "notSaved": "Dein Eintrag wurde nicht gespeichert. Der Endstand zeigt die geltende Entscheidung.",
       "reasonLabel": "Grund",
+      "reasonHint": "Zum Speichern bitte einen Grund angeben, keine Spielernamen.",
       "errors": {
         "BLOCK_CHANGED": "Der Gleichstand hat sich inzwischen geändert. Bitte schließe den Dialog und prüfe den Endstand.",
         "OFFLINE": "Entscheiden geht nur mit Netz.",

@@ -7,10 +7,11 @@ import { describe, expect, it } from 'vitest';
 import type { Tournament } from '../../../types/tournament';
 import { buildFinalStandingsSnapshot } from '../../services/finishPreparation';
 import { computeFinalStandings } from '../finalStandings';
-import { completeGroup, placed } from '../finalStandings/__tests__/finalStandingsKit';
-import { abgeschlossen, DREIER, freieGruppen, geteilterErster, VIERER } from '../finalStandings/__tests__/gruppenOhneFinalrundeKit';
+import { completeGroup, decide, placed } from '../finalStandings/__tests__/finalStandingsKit';
+import { abgeschlossen, DREIER, freieGruppen, GROUP_B_WIE_NORD, geteilterErster, VIERER, west } from '../finalStandings/__tests__/gruppenOhneFinalrundeKit';
 import { H } from '../finalStandings/__tests__/hallencupKit';
 import { groupTieView } from '../tieViews';
+import { rankTournamentGroup } from '../tournamentTable';
 import type { DecisionDraft } from '../decisions';
 import { MemoryRepo } from './decisionTestKit';
 
@@ -138,5 +139,29 @@ describe('@ET-082 Bis zum Abschluss nimmt Olli die freiwillige Entscheidung zur�
     const again = await repo.service(['neu']).decide(repo.tournament.id, fuerMitte);
     expect(again.ok).toBe(true);
     expect(plaetze(repo.tournament)[0]).toEqual(['SG Mitte', 1]);
+  });
+});
+
+describe('@ET-092 Die Entscheidung zwischen Gruppen ordnet auch Teams, die sich in ihrer Gruppe Platz 1 teilen', () => {
+  /** FC Nord und SV Süd je 7 Punkte, 6:2 Tore und 1:1 gegeneinander; SG Mitte mit denselben Werten. */
+  const nordUndSuedGleich = async () => abgeschlossen(await decide({ ...west({
+    groupA: [
+      ['nord', 'sued', 1, 1], ['nord', 'west', 3, 1], ['nord', 'ost', 2, 0],
+      ['sued', 'west', 3, 1], ['sued', 'ost', 2, 0], ['west', 'ost', 1, 0],
+    ],
+    groupB: GROUP_B_WIE_NORD,
+  }), placementsToPlayOut: [] }, { groupId: 'A', teamIds: [H.nord, H.sued], order: [H.nord, H.sued], kind: 'shared' }));
+
+  it('@ET-092 Nord, Mitte, Süd ergibt 1, 2, 3; in Gruppe A teilen sich Nord und Süd weiter Platz 1', async () => {
+    const vorher = await nordUndSuedGleich();
+    expect(plaetze(vorher)).toEqual([['FC Nord', 1], ['SV Süd', 1], ['SG Mitte', 1]]);
+    const order = [H.nord, H.mitte, H.sued];
+    const repo = new MemoryRepo(vorher);
+    const result = await repo.service(['ordnung']).decide(repo.tournament.id, { groupId: '', teamIds: order, order, kind: 'order', reason: 'Strafstoßschießen zu dritt' });
+    expect(result.ok).toBe(true);
+    expect(plaetze(repo.tournament)).toEqual([['FC Nord', 1], ['SG Mitte', 2], ['SV Süd', 3]]);
+    expect(groupTieView(repo.tournament, 'A')).toEqual(groupTieView(vorher, 'A'));
+    expect(repo.tournament.groupCompletions).toEqual(vorher.groupCompletions);
+    expect(rankTournamentGroup(repo.tournament, 'A').rows.slice(0, 2).map((r) => [r.team.name, r.place])).toEqual([['FC Nord', 1], ['SV Süd', 1]]);
   });
 });

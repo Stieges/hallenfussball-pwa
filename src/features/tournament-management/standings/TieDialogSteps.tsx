@@ -140,9 +140,11 @@ export interface OrderStepProps extends BlockProps {
   reasonTestId?: string;
   context?: string;
   reasonLabel?: string;
+  /** Satz unter dem Feld (Standard: keine Spielernamen). */
+  reasonHint?: string;
 }
 
-export const OrderStep = ({ block, nameOf, order, onMove, reason, onReason, onRules, reasonTestId = 'tie-reason', context, reasonLabel }: OrderStepProps) => {
+export const OrderStep = ({ block, nameOf, order, onMove, reason, onReason, onRules, reasonTestId = 'tie-reason', context, reasonLabel, reasonHint }: OrderStepProps) => {
   const { t } = useTranslation('tournament');
   const area: CSSProperties = {
     display: 'block',
@@ -190,7 +192,7 @@ export const OrderStep = ({ block, nameOf, order, onMove, reason, onReason, onRu
           aria-describedby="tie-reason-hint"
           onChange={(e) => onReason(e.target.value)}
         />
-        <p id="tie-reason-hint" style={strongHint}>{t('standingsTie.dialog.reasonHint')}</p>
+        <p id="tie-reason-hint" style={strongHint}>{reasonHint ?? t('standingsTie.dialog.reasonHint')}</p>
       </div>
     </>
   );

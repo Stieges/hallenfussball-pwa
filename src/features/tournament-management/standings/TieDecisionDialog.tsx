@@ -149,7 +149,7 @@ export const TieDecisionDialog = ({ tournament, block, onClose, mode = 'table', 
           <ShootoutStep block={block} nameOf={nameOf} scores={draft.scores} onScore={draft.setScore} fieldError={draft.shootoutFieldError} effect={effect} onRules={goRules} context={context} info={acrossGroups ? t('standingsTie.acrossGroups.shootoutInfo') : undefined} />
         ) : null}
         {step === 'order' ? (
-          <OrderStep block={block} nameOf={nameOf} order={draft.order} onMove={draft.move} reason={draft.reason} onReason={draft.setReason} onRules={goRules} reasonTestId={closing ? 'group-close-reason' : 'tie-reason'} context={context} reasonLabel={acrossGroups ? t('standingsTie.acrossGroups.reasonLabel') : undefined} />
+          <OrderStep block={block} nameOf={nameOf} order={draft.order} onMove={draft.move} reason={draft.reason} onReason={draft.setReason} onRules={goRules} reasonTestId={closing ? 'group-close-reason' : 'tie-reason'} context={context} reasonLabel={acrossGroups ? t('standingsTie.acrossGroups.reasonLabel') : undefined} reasonHint={acrossGroups ? t('standingsTie.acrossGroups.reasonHint') : undefined} />
         ) : null}
         {step === 'seen' ? (
           <>

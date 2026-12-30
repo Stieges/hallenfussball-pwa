@@ -98,6 +98,8 @@ describe('@ET-068 Gleichstand entscheiden im Reiter „Endstand“', () => {
     const dialog = screen.getByTestId('tie-decision-dialog');
     expect(dialog.textContent).not.toMatch(VERBOTEN);
     expect(screen.getByTestId('tie-decision-save')).toBeDisabled();
+    expect(dialog).toHaveTextContent('Zum Speichern bitte einen Grund angeben, keine Spielernamen.');
+    expect(screen.getByTestId('tie-reason')).toHaveAccessibleDescription('Zum Speichern bitte einen Grund angeben, keine Spielernamen.');
     await userEvent.type(screen.getByTestId('tie-reason'), 'Strafstoßschießen zu dritt');
     await userEvent.click(screen.getByTestId('tie-decision-save'));
     await waitFor(() => expect(screen.queryByTestId('tie-decision-dialog')).toBeNull());
@@ -161,6 +163,7 @@ describe('@ET-068 keine Taste', () => {
     ['Helfer', geteilterErster, { canDecide: false }],
     ['abgeschlossenes Turnier', () => ({ ...geteilterErster(), lifecycleStatus: 'finished' as const }), {}],
     ['mit Finalrunde', () => ({ ...geteilterErster(), finalsConfig: { preset: 'top-4' as const } }), {}],
+    ['abgebrochenes Turnier', () => ({ ...geteilterErster(), lifecycleStatus: 'cancelled' as const }), {}],
   ])('%s', async (_name, build, lage) => {
     await show(build(), lage);
     expect(taste()).toBeNull();

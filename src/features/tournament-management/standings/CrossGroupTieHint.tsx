@@ -13,6 +13,7 @@ import { InlineNotice } from '../../../components/ui/molecules/InlineNotice';
 import { decidedBy } from '../../../core/standings/decisionLog';
 import { crossGroupTie } from '../../../core/standings/finalStandings';
 import type { OpenTieBlock } from '../../../core/standings/tieViews';
+import { useIsMobile } from '../../../hooks/useIsMobile';
 import { OVERALL_GROUP } from '../../../core/models/standingsGroups';
 import type { Tournament } from '../../../types/tournament';
 import { DecidedInfo } from './DecidedInfo';
@@ -28,6 +29,7 @@ const actionButton: CSSProperties = { minHeight: cssVars.touchTargets.primary, p
 export const CrossGroupTieHint = ({ tournament }: { tournament: Tournament }) => {
   const { t, i18n } = useTranslation('tournament');
   const tie = useStandingTie();
+  const isMobile = useIsMobile();
   const view = useMemo(() => crossGroupTie(tournament), [tournament]);
   const [dialogBlock, setDialogBlock] = useState<OpenTieBlock | null>(null);
   const { busyId, failed, withdraw } = useWithdrawDecision(tournament.id);
@@ -53,9 +55,9 @@ export const CrossGroupTieHint = ({ tournament }: { tournament: Tournament }) =>
               <Button
                 variant="secondary"
                 size="lg"
-                fullWidth
+                fullWidth={isMobile}
                 disabled={!tie.online}
-                style={actionButton}
+                style={isMobile ? actionButton : { ...actionButton, alignSelf: 'flex-start' }}
                 onClick={() => setDialogBlock({ groupId: OVERALL_GROUP, teamIds: view.teamIds, place: 1, size: view.teamIds.length, mayShare: false })}
                 data-testid="cross-tie-decide"
               >

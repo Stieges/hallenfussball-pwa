@@ -1495,6 +1495,7 @@
       "effect": "Afterwards in the final standings: {{list}}",
       "notSaved": "Your entry was not saved. The final standings show the decision in effect.",
       "reasonLabel": "Reason",
+      "reasonHint": "To save, please enter a reason, without player names.",
       "errors": {
         "BLOCK_CHANGED": "The tie has changed in the meantime. Please close the dialog and check the final standings.",
         "OFFLINE": "Deciding needs a connection.",
