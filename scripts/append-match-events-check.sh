@@ -431,6 +431,7 @@ if [[ "$MODE" != "without-migration" ]]; then
   # W-M: das erneute 20261113_003 oben setzt finish_open_items/final_standings_payload auf die Fassung ohne W-M zurueck,
   # 008: ebenso public_final_standings auf die Fassung ohne Zweig B.
   if [[ "$MODE" != "without-sw" ]]; then psql_stdin < "$WM_FILE"; psql_stdin < "$MEND_FILE"; fi
+  if [[ "$MODE" != "without-sw" ]]; then psql_stdin < "$REPO_ROOT/supabase/migrations/20261230_001_monitor_zaehlrichtung.sql"; fi  # 008 stellt config_for ohne timerDirection wieder her
   # A1: das erneute 20261113_003 oben setzt tournaments_guard_lifecycle auf c_free ohne gathering_id zurueck.
   if [[ -n "$GA_FILE" ]]; then psql_stdin < "$GA_FILE"; fi
   # Weg 3: save_fingerprint in der Abschluss-Sperre (das erneute 20261119_001 stellt die Fassung ohne ihn her)

@@ -341,7 +341,7 @@
     "timerDirection": "Zählrichtung der Uhr",
     "countdown": "Rückwärts (Restzeit)",
     "elapsed": "Vorwärts (gespielte Zeit)",
-    "timerDescription": "Gilt für die Uhr im Cockpit. Hallenmonitor und Zuschauer sehen die Restzeit.",
+    "timerDescription": "Gilt für Cockpit, Hallenmonitor und Zuschauer.",
     "timePenalty": "Zeitstrafe",
     "timePenaltyDuration": "Dauer der Zeitstrafe",
     "timePenaltyDurationDesc": "Spielregel – gilt ab dem nächsten Anpfiff",

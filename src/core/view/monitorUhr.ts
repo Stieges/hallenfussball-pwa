@@ -14,7 +14,7 @@
  * - `monitorUhrMitSperre`: Innerhalb desselben Uhr-Ankers steigt die angezeigte Restzeit nie (@ZM-176 „springt nie zurück“).
  *   Ein neuer Anker (Pause, Weiter, Abschnitt, Zeitkorrektur) übernimmt den neuen Wert.
  */
-import { getClockDisplay } from '../match/clockDisplay';
+import { gespieltImAbschnitt, getClockDisplay } from '../match/clockDisplay';
 import { badgeDetailFromLiveState, liveStateAnchorKey, type MatchBadgeEngineDetail } from './badge';
 import { zeitBalkenLaufend, zeitBalkenPause, type ZeitBalkenModell } from './zeitBalken';
 import type { MatchView, SpectatorClockRules } from './types';
@@ -25,6 +25,8 @@ export type MonitorUhrText = 'restzeit' | 'angehalten' | 'pauseHalbzeit' | 'paus
 export interface MonitorUhrModell {
   /** Restzeit in ganzen Sekunden, nie negativ; `null` = keine Ziffern (Pause ohne Pausen-Daten) */
   restSekunden: number | null;
+  /** Gespielte Sekunden im Abschnitt, nur wenn die Uhr vorwärts zählt (@ZM-139): dann zeigt die Anzeige sie statt der Restzeit. */
+  gespieltSekunden?: number;
   text: MonitorUhrText;
   /** Zeitbalken; `null` = keiner */
   balken: ZeitBalkenModell | null;
@@ -82,9 +84,10 @@ function laufend(rules: SpectatorClockRules, lauf: Lauf): MonitorUhrModell {
   const schlussphase = anzeige.phase === 'schlussphaseAngehalten';
   const text: MonitorUhrText = abgelaufen ? 'zeitAbgelaufen' : lauf.steht ? 'angehalten' : lauf.verlaengerung ? 'verlaengerung' : 'restzeit';
   const tickt = !lauf.steht && !abgelaufen;
+  const vorwaerts = rules.timerDirection === 'elapsed';
   return {
-    restSekunden: anzeige.restSekunden, text, schlussphase, steht: lauf.steht, anker: lauf.anker, abschnitt: lauf.abschnitt, abschnitte: lauf.abschnitte, verlaengerung: lauf.verlaengerung,
-    balken: zeitBalkenLaufend(anzeige.restSekunden, lauf.laenge, lauf.steht, schlussphase),
+    restSekunden: anzeige.restSekunden, ...(vorwaerts ? { gespieltSekunden: gespieltImAbschnitt(lauf.gespieltMs / MS_PER_SECOND, lauf.laenge) } : {}), text, schlussphase, steht: lauf.steht, anker: lauf.anker, abschnitt: lauf.abschnitt, abschnitte: lauf.abschnitte, verlaengerung: lauf.verlaengerung,
+    balken: zeitBalkenLaufend(anzeige.restSekunden, lauf.laenge, lauf.steht, schlussphase, vorwaerts),
     msBisWechsel: !tickt ? null : lauf.genau ? MS_PER_SECOND - (lauf.gespieltMs % MS_PER_SECOND) : ZEITFELDER_TAKT_MS,
   };
 }
@@ -168,5 +171,5 @@ export function monitorUhrMitSperre(jetzt: MonitorUhrModell | null, vorher: Moni
   if (jetzt.restSekunden === null || vorher.restSekunden === null || jetzt.restSekunden <= vorher.restSekunden) {
     return jetzt;
   }
-  return { ...jetzt, restSekunden: vorher.restSekunden, text: vorher.text, balken: vorher.balken, schlussphase: vorher.schlussphase };
+  return { ...jetzt, restSekunden: vorher.restSekunden, ...(jetzt.gespieltSekunden === undefined ? {} : { gespieltSekunden: vorher.gespieltSekunden }), text: vorher.text, balken: vorher.balken, schlussphase: vorher.schlussphase };
 }

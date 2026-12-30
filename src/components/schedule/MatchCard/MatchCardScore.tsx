@@ -74,7 +74,7 @@ export const MatchCardScore: React.FC<MatchCardScoreProps> = ({
   const label = (() => {
     if (!showsResult) { return t('matchCard.startMatch'); }
     const values = { homeScore: result.goalsA, awayScore: result.goalsB, homePenalty: result.penaltyA, awayPenalty: result.penaltyB };
-    if (isLive) { return t('matchCard.scoreAriaLive', { ...values, elapsed: clock?.remaining === undefined || clock.remaining === null ? t('matchCard.live') : t('matchClock.ariaRemaining', { time: clock.remaining }) }); }
+    if (isLive) { return t('matchCard.scoreAriaLive', { ...values, elapsed: clock?.remaining === undefined || clock.remaining === null ? t('matchCard.live') : clock.played === undefined ? t('matchClock.ariaRemaining', { time: clock.remaining }) : t('matchClock.ariaPlayed', { time: clock.played }) }); }
     if (result.decision === 'penalty') { return t('matchResult.scoreAriaPenalty', values); }
     if (result.decision === 'overtime') { return t('matchResult.scoreAriaOvertime', values); }
     return t('matchCard.scoreAriaFinal', values);
@@ -101,7 +101,7 @@ export const MatchCardScore: React.FC<MatchCardScoreProps> = ({
       {isLive && clock?.remaining && (
         // Tabellenzeile: nur die Zahl, klein und grau unter dem Stand, ohne das Wort „Restzeit“ (Daniel 18.10.; die Handy-Karte behält es)
         <span style={{ fontSize: cssVars.fontSizes.xs, color: cssVars.colors.textSecondary, fontVariantNumeric: 'tabular-nums', fontWeight: cssVars.fontWeights.semibold }} data-testid={`match-row-clock-${matchId ?? ''}`}>
-          {clock.remaining}
+          {clock.played ?? clock.remaining}
         </span>
       )}
     </button>

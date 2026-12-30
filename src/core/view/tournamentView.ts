@@ -101,6 +101,8 @@ export function clockRulesOf(match: Match, input: TournamentViewInput): Spectato
   return {
     sections: rules.sections, sectionSeconds: rules.sectionSeconds, overtimeSeconds: rules.overtimeSeconds, clockMode: input.matchCockpitSettings?.clockMode ?? DEFAULT_CLOCK_MODE,
     ...(finalPhaseMinutes === undefined ? {} : { finalPhaseMinutes }),
+    // Nur „elapsed“ zählt vorwärts; fehlt der Wert oder ist er unbekannt, bleibt es beim Countdown (@ZM-139)
+    ...(input.matchCockpitSettings?.timerDirection === 'elapsed' ? { timerDirection: 'elapsed' as const } : {}),
   };
 }
 

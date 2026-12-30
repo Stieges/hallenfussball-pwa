@@ -319,4 +319,49 @@ test.describe('R5 Sofort-Kanal: Monitor ohne Anmeldung folgt dem Cockpit', () =>
       await halle.close();
     }
   });
+
+  test('@ZM-139 @ZM-199 Umschalten auf „vorwärts“ im laufenden Spiel: Cockpit und Monitor zeigen dieselbe gespielte Zeit', async ({ browser }, testInfo) => {
+    test.setTimeout(120_000);
+    const ids = engineCupIds('MONUHR');
+    const olli = await newRoleContext(browser, 'owner');
+    const halle = await browser.newContext(); // nicht angemeldet
+    const sekunden = (text: string | null): number => {
+      const m = /(\d{1,2}):(\d{2})/.exec(text ?? '');
+      if (m === null) { throw new Error(`keine Uhrzeit in „${text ?? ''}“`); }
+      return Number(m[1]) * 60 + Number(m[2]);
+    };
+    const richtungSetzen = async (wert: 'elapsed' | 'countdown'): Promise<void> => {
+      await olli.page.getByTestId('cockpit-more-button').click();
+      await olli.page.getByTestId('mehr-einstellungen').click();
+      await olli.page.locator('select:has(option[value="elapsed"])').selectOption(wert);
+      await olli.page.getByRole('button', { name: 'Fertig' }).click();
+    };
+    try {
+      await openCockpit(olli.page, ids.tournamentId, ids.matchId);
+      await expectEngineMatchRunningUi(olli.page);
+      const monitor = await anonymerMonitor(halle, ids.tournamentId, E2E_MONUHR_MONITOR_ID, '[data-testid="monitor-clock"]');
+      const cockpitUhr = olli.page.getByTestId('scoreboard-clock-rest');
+      const monitorUhr = monitor.getByTestId('monitor-clock');
+      const beide = async (): Promise<[number, number]> =>
+        [sekunden(await cockpitUhr.textContent()), sekunden(await monitorUhr.textContent())];
+      const [, vorher] = await beide();
+
+      await richtungSetzen('elapsed');
+      const umgestellt = Date.now();
+      const [cockpitSofort, monitorSofort] = await beide();
+      // Gespielt + Restzeit ergeben die Abschnittslänge: der Monitor folgt, sobald er hochzählt und zum Cockpit passt
+      await expect.poll(async () => { const [c, m] = await beide(); return Math.abs(c - m); }, { timeout: 30_000, intervals: [100] }).toBeLessThanOrEqual(1);
+      const nachMs = Date.now() - umgestellt;
+      const [cockpit, amMonitor] = await beide();
+      await expect.poll(async () => (await beide())[1], { timeout: 5_000 }).toBeGreaterThan(amMonitor);
+
+      const daten = { titel: 'Umschalten Zählrichtung', monitor_vorher_s: vorher, cockpit_sofort_s: cockpitSofort, monitor_sofort_s: monitorSofort, monitor_folgt_nach_ms: nachMs, cockpit_s: cockpit, monitor_s: amMonitor };
+      await testInfo.attach('messwerte-zaehlrichtung', { body: JSON.stringify(daten, null, 2), contentType: 'application/json' });
+      process.stdout.write(`[ZM139-Messwerte] ${JSON.stringify(daten)}\n`);
+    } finally {
+      await richtungSetzen('countdown').catch(() => undefined);
+      await olli.context.close();
+      await halle.close();
+    }
+  });
 });

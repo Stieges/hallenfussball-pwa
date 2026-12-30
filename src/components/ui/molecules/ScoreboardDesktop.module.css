@@ -172,7 +172,7 @@
   color: var(--color-scoreboard-text-muted);
 }
 
-/* Uhr „vorwärts“: „Restzeit 5:20“ neben dem Balken, der den Rest zeigt – keine zusätzliche Zeile (@SL-061) */
+/* Uhr „vorwärts“: „Restzeit 5:20“ neben dem Balken, der den Rest zeigt – keine zusätzliche Zeile (@SL-061); Schrift wie die übrigen Zeilen unter der Uhr */
 .balkenZeile {
   display: flex;
   align-items: center;
@@ -186,7 +186,7 @@
 }
 
 .balkenText {
-  font-size: var(--font-size-sm);
+  font-size: var(--font-size-md);
   line-height: var(--line-height-body-sm);
   color: var(--color-scoreboard-text-muted);
   font-variant-numeric: tabular-nums;

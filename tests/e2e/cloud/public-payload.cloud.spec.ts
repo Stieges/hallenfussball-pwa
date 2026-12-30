@@ -195,6 +195,49 @@ test.describe('B-14 Öffentliche Daten nur über die Positivliste (rohe REST-Auf
     }
   });
 
+  test('@ZM-139 @ZM-180 Zählrichtung „vorwärts“: Zuschauer ohne Anmeldung sehen die gespielte Zeit; Ton- und Bedien-Einstellungen bleiben drin', async ({ browser }) => {
+    test.setTimeout(90_000);
+    const intern = { soundId: 'horn-intern', soundVolume: 37, hapticEnabled: false };
+    const cup = await sharedCopy('zm139', { matchCockpitSettings: { timerDirection: 'elapsed', ...intern } });
+    const handy = await browser.newContext({ viewport: { width: 390, height: 844 } }); // nicht angemeldet
+    try {
+      const gestartet = await appendAsRole('owner', cup.matchId, [
+        { id: randomUUID(), type: 'MATCH_START', at: Date.now() - 60_000, section: 1, clockMs: null, teamId: null, targetId: null, payload: {} },
+      ]);
+      expect(gestartet.results.map((r) => r.status)).toEqual(['accepted']);
+
+      const einstellungen = (raw: Raw): unknown => ((reply(raw).tournament as Record<string, unknown>).config as Record<string, unknown>).matchCockpitSettings;
+      const monitor = (): Promise<Raw> => anon('POST', 'rpc/display_tournament', { tournament_id: cup.id, monitor_id: cup.monitorId, since_version: null });
+      for (const antwort of [await pub(cup.code), await monitor()]) {
+        expect(einstellungen(antwort)).toEqual({ timerDirection: 'elapsed' });
+        // Gegenbeispiel: Ton- und Bedien-Einstellungen kommen weiter nicht heraus
+        for (const name of ['horn-intern', 'soundVolume', 'hapticEnabled']) { expect(antwort.text, name).not.toContain(name); }
+      }
+
+      // Die Zuschauer-Seite ohne Anmeldung zählt hoch: gespielt seit 1:00, nicht die Restzeit
+      const seite = await handy.newPage();
+      await seite.goto(`/#/live/${cup.code}`);
+      const uhr = seite.getByTestId(`public-current-clock-${cup.matchId}`);
+      const sekunden = async (): Promise<number> => {
+        const [m, s] = ((await uhr.textContent()) ?? '').split(':').map(Number);
+        return m * 60 + s;
+      };
+      await expect(uhr).toBeVisible({ timeout: 15_000 });
+      const erst = await sekunden();
+      expect(erst).toBeGreaterThanOrEqual(60);
+      expect(erst).toBeLessThan(150);
+      await expect.poll(sekunden, { timeout: 10_000 }).toBeGreaterThan(erst);
+      await expect(seite.getByTestId(`public-current-clock-${cup.matchId}-area`)).toContainText('Gespielt');
+
+      // Unbekannter Wert: kommt nicht heraus, die App zählt rückwärts
+      await patchConfig(cup.id, { matchCockpitSettings: { timerDirection: 'seitwaerts', ...intern } });
+      expect(einstellungen(await pub(cup.code))).toBeUndefined();
+    } finally {
+      await handy.close();
+      await safeCleanup('Kopie löschen', () => deleteCup(cup.id));
+    }
+  });
+
   // eslint-disable-next-line no-empty-pattern
   test('Messung: Bytes je Antwort mit echten Gateway-Kopfzeilen (Voll, keine Änderung, Delta 1 Tor)', async ({}, testInfo) => {
     test.setTimeout(90_000);

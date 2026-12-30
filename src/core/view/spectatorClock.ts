@@ -7,9 +7,10 @@
  * gibt es keine Uhr (nie „abgelaufen“ zwischen zwei Abschnitten). Kein React. Weiterzählen zwischen Abrufen, Server-Zeitbezug
  * und „unsicher“ ohne Netz bleiben B-15; hier gilt: `nowMs - engine.asOfMs` zählt eine laufende Uhr seit dem Abruf weiter.
  */
-import { getClockDisplay, type ClockMode } from '../match/clockDisplay';
+import { gespieltImAbschnitt, getClockDisplay, type ClockMode } from '../match/clockDisplay';
 import type { MatchBadgeEngineDetail } from './badge';
 import type { MatchView } from './types';
+import type { TimerDirection } from '../../types/tournament';
 import type { OeffentlicheZeitstrafen } from './zeitstrafen';
 
 export interface SpectatorClockInput {
@@ -23,6 +24,8 @@ export interface SpectatorClockInput {
   /** Die Uhr steht (Spiel unterbrochen) */
   stopped: boolean;
   clockMode?: ClockMode;
+  /** Zählrichtung vorwärts (@ZM-139); fehlt sie, der Countdown */
+  timerDirection?: TimerDirection;
   /** Feinstatus mit Vorrang (Verwaltung: Engine; Monitor/Zuschauer: live_state) */
   engine?: MatchBadgeEngineDetail;
   /** Jetzt (Geräteuhr, ms): zählt eine laufende Uhr seit `engine.asOfMs` weiter */
@@ -35,6 +38,8 @@ export type SpectatorSectionKey =
 export interface SpectatorClock {
   /** „1:50“ (m:ss), nie negativ; `null` = keine Uhr (Pause ohne Pausen-Daten, Entscheidung offen, Strafstoßschießen) */
   remaining: string | null;
+  /** Gespielte Zeit im Abschnitt „4:10“, nur wenn die Uhr vorwärts zählt (@ZM-139): dann zeigt die Anzeige sie statt `remaining`. */
+  played?: string;
   sectionKey: SpectatorSectionKey | null;
   section: number;
   sections: number;
@@ -74,6 +79,11 @@ function sinceFetch(engine: MatchBadgeEngineDetail, nowMs: number | undefined): 
   return nowMs === undefined || engine.asOfMs === undefined ? 0 : Math.max(0, Math.floor((nowMs - engine.asOfMs) / MS_PER_SECOND));
 }
 
+/** `played` nur für die vorwärts zählende Uhr. */
+function gespielteZeit(input: SpectatorClockInput, gespielt: number, abschnittSekunden: number): { played?: string } {
+  return input.timerDirection === 'elapsed' ? { played: formatRemaining(gespieltImAbschnitt(gespielt, abschnittSekunden)) } : {};
+}
+
 function fromEngine(input: SpectatorClockInput, engine: MatchBadgeEngineDetail): SpectatorClock {
   const { stopped } = input;
   const sections = engine.sections;
@@ -98,7 +108,7 @@ function fromEngine(input: SpectatorClockInput, engine: MatchBadgeEngineDetail):
       });
       const lastSection = overtime || engine.section >= sections;
       return {
-        remaining: formatRemaining(display.restSekunden), sectionKey: key, section: engine.section, sections, stopped,
+        remaining: formatRemaining(display.restSekunden), ...gespielteZeit(input, played, length), sectionKey: key, section: engine.section, sections, stopped,
         expired: display.phase === 'abgelaufen' && lastSection && !stopped,
       };
     }
@@ -122,12 +132,13 @@ function fromCache(input: SpectatorClockInput): SpectatorClock {
     return NO_CLOCK(section, sections, sections === 2 ? 'halftimeBreak' : 'sectionBreak', stopped);
   }
   const section = Math.min(sections, Math.floor(Math.max(0, total - 1) / sectionSec) + 1);
+  const imAbschnitt = total - (section - 1) * sectionSec;
   const display = getClockDisplay({
-    gespielt: total - (section - 1) * sectionSec, abschnittSekunden: sectionSec, uhrArt: input.clockMode, angehalten: stopped,
+    gespielt: imAbschnitt, abschnittSekunden: sectionSec, uhrArt: input.clockMode, angehalten: stopped,
     abschnitt: section, abschnitteGesamt: sections,
   });
   return {
-    remaining: formatRemaining(display.restSekunden), sectionKey: regularKey(section, sections), section, sections, stopped,
+    remaining: formatRemaining(display.restSekunden), ...gespielteZeit(input, imAbschnitt, sectionSec), sectionKey: regularKey(section, sections), section, sections, stopped,
     expired: display.phase === 'abgelaufen' && section >= sections && !stopped,
   };
 }
@@ -147,6 +158,6 @@ export function spectatorClockForMatch(match: MatchView, totalElapsedSec: number
   }
   return spectatorClockOf({
     totalElapsedSec: totalElapsedSec ?? 0, sectionSec: rules.sectionSeconds, sections: rules.sections, overtimeSec: rules.overtimeSeconds,
-    stopped: match.status === 'paused', clockMode: rules.clockMode, engine: match.engine, nowMs,
+    stopped: match.status === 'paused', clockMode: rules.clockMode, timerDirection: rules.timerDirection, engine: match.engine, nowMs,
   });
 }

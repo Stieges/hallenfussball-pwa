@@ -156,7 +156,7 @@ function HallTimedBand(props: HallBandProps): ReactElement {
       props={props}
       inhalt={{
         bar, symbole: uhrSymbole(modell), section: abschnittVon(modell), uhrText: modell.text,
-        slot: { kind: 'clock', text: formatRemaining(modell.restSekunden), testId: 'hall-clock', phase, schlussphase: modell.schlussphase, gedaempft: ziffernGedaempft(modell) },
+        slot: { kind: 'clock', text: formatRemaining(modell.gespieltSekunden ?? modell.restSekunden), testId: 'hall-clock', phase, schlussphase: modell.schlussphase, gedaempft: ziffernGedaempft(modell) },
       }}
     />
   );

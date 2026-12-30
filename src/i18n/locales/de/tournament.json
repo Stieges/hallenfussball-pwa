@@ -1222,6 +1222,8 @@
     "breakPrefix": "Pause",
     "expired": "Zeit abgelaufen",
     "ariaRemaining": "Restzeit {{time}}",
+    "played": "Gespielt",
+    "ariaPlayed": "Gespielt {{time}}",
     "section": {
       "firstHalf": "1. Halbzeit",
       "secondHalf": "2. Halbzeit",

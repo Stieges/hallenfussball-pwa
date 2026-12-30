@@ -77,10 +77,11 @@ done <<< "$(migrations_newer_than_baseline "$MIGRATIONS_DIR" "$BASELINE_FILE")"
 # A1 stehen (Fremdschluessel auf gatherings) bzw. braeche ihr Fail-fast an jeder Mutation von public_gathering ab.
 #   20261122_001_gathering_screens.sql -> scripts/gathering-screens-check.sh
 #   20261229_001_weiterkommen_festlegen.sql (public_payload traegt advance_team_id/advance_shared) -> scripts/weiterkommen-festlegen-check.sh
+#   20261230_001_monitor_zaehlrichtung.sql (config_for, setzt 20261118_008 voraus) -> scripts/public-payload-check.sh
 #   20261219_001_konto_loeschen.sql (Regeln an Fremdschluesseln auf auth.users, Vorpruefung) -> scripts/konto-loeschen-check.sh
 #   20261207_001_speichern_in_einem_schritt.sql -> scripts/speichern-eins-check.sh (fasst tournaments_guard_lifecycle erneut, c_free + save_fingerprint;
 #     der md5-Waechter von 20261119_001 kennt diese Fassung nicht, das Rueckwaerts- und Wiedereinspielen von A1 liefe hier in den Abbruch)
-OWN_HARNESS_LATER=" 20261122_001_gathering_screens.sql 20261207_001_speichern_in_einem_schritt.sql 20261219_001_konto_loeschen.sql 20261229_001_weiterkommen_festlegen.sql "
+OWN_HARNESS_LATER=" 20261122_001_gathering_screens.sql 20261207_001_speichern_in_einem_schritt.sql 20261219_001_konto_loeschen.sql 20261229_001_weiterkommen_festlegen.sql 20261230_001_monitor_zaehlrichtung.sql "
 KEPT=()
 for f in ${AFTER[@]+"${AFTER[@]}"}; do [[ "$OWN_HARNESS_LATER" == *" $(basename "$f") "* ]] || KEPT+=("$f"); done
 AFTER=(${KEPT[@]+"${KEPT[@]}"})

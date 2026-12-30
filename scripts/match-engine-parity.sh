@@ -389,6 +389,7 @@ psql_stdin < "$M1_FILE"  # M1: server_rules nach dem erneuten 20261028_001 zurue
 psql_stdin < "$S5_FILE"  # 20261218_001: Vorgabe 5 Schuetzen nach M1
 psql_stdin < "$WM_FILE"  # W-M: finish_open_items/final_standings_payload nach dem erneuten 20261113_003 zurueck
 psql_stdin < "$MEND_FILE"  # 008: public_final_standings (Zweig B) nach dem erneuten 20261113_003 zurueck
+psql_stdin < "$REPO_ROOT/supabase/migrations/20261230_001_monitor_zaehlrichtung.sql"  # 008 stellt config_for ohne timerDirection wieder her
 if [[ -n "$GA_FILE" ]]; then psql_stdin < "$GA_FILE"; fi  # A1: Abschluss-Sperre mit gathering_id nach dem erneuten 20261113_003 zurueck
 if [[ -n "$SV_FILE" ]]; then psql_stdin < "$SV_FILE"; fi  # Weg 3: save_fingerprint in der Abschluss-Sperre nach dem erneuten 20261119_001 zurueck
 if [[ -n "$K2A_FILE" ]]; then psql_stdin < "$K2A_FILE"; fi  # Leibchen 2a: Waechter/Projektion mit kit_decision nach dem erneuten 20261028_004 zurueck
@@ -486,6 +487,7 @@ sys.stdout.write(s)' < "$A25B_FILE" | psql_stdin
   psql_stdin < "$S5_FILE"  # 20261218_001: Vorgabe 5 Schuetzen nach M1
   psql_stdin < "$WM_FILE"  # W-M: finish_open_items/final_standings_payload nach dem erneuten 20261113_003 zurueck
   psql_stdin < "$MEND_FILE"  # 008: public_final_standings (Zweig B) nach dem erneuten 20261113_003 zurueck
+  psql_stdin < "$REPO_ROOT/supabase/migrations/20261230_001_monitor_zaehlrichtung.sql"  # 008 stellt config_for ohne timerDirection wieder her
   if [[ -n "$GA_FILE" ]]; then psql_stdin < "$GA_FILE"; fi  # A1: Abschluss-Sperre mit gathering_id nach dem erneuten 20261113_003 zurueck
   if [[ -n "$SV_FILE" ]]; then psql_stdin < "$SV_FILE"; fi  # Weg 3: save_fingerprint in der Abschluss-Sperre nach dem erneuten 20261119_001 zurueck
   if [[ -n "$K2A_FILE" ]]; then psql_stdin < "$K2A_FILE"; fi  # Leibchen 2a: Waechter/Projektion mit kit_decision nach dem erneuten 20261028_004 zurueck
@@ -758,6 +760,7 @@ if [[ "$MODE" == "gegenprobe" ]]; then
   psql_stdin < "$S5_FILE"  # 20261218_001: Vorgabe 5 Schuetzen nach M1
   psql_stdin < "$WM_FILE"  # W-M: finish_open_items/final_standings_payload nach dem erneuten 20261113_003 zurueck
   psql_stdin < "$MEND_FILE"  # 008: public_final_standings (Zweig B) nach dem erneuten 20261113_003 zurueck
+  psql_stdin < "$REPO_ROOT/supabase/migrations/20261230_001_monitor_zaehlrichtung.sql"  # 008 stellt config_for ohne timerDirection wieder her
   if [[ -n "$GA_FILE" ]]; then psql_stdin < "$GA_FILE"; fi  # A1: Abschluss-Sperre mit gathering_id nach dem erneuten 20261113_003 zurueck
   if [[ -n "$SV_FILE" ]]; then psql_stdin < "$SV_FILE"; fi  # Weg 3: save_fingerprint in der Abschluss-Sperre nach dem erneuten 20261119_001 zurueck
   if [[ -n "$K2A_FILE" ]]; then psql_stdin < "$K2A_FILE"; fi  # Leibchen 2a: Waechter/Projektion mit kit_decision nach dem erneuten 20261028_004 zurueck

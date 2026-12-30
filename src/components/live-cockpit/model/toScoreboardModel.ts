@@ -5,7 +5,7 @@
  * @ZM-139); der Stand ist der Endstand-Zwischenstand aus `getEffectiveScore` (regulär + Verlängerung, ohne
  * Strafstoßschießen). Texte laufen über den übergebenen Übersetzer, Zahlen und Teamnamen bleiben Zahlen und Namen.
  */
-import { getClockDisplay, type ClockMode } from '../../../core/match/clockDisplay';
+import { gespieltImAbschnitt, getClockDisplay, type ClockMode } from '../../../core/match/clockDisplay';
 import type { LiveMatch } from '../types';
 import type { TimerDirection } from '../../../types/tournament';
 import type { PhaseView } from '../../../core/match/client/phaseView';
@@ -140,7 +140,7 @@ function uhrOf(input: ScoreboardInput, t: Uebersetzer): UhrErgebnis {
     // @SL-198 „vorwärts“: groß die gespielte Zeit im Abschnitt (wie im Dialog, höchstens die Abschnittszeit), darunter die Restzeit
     const vorwaerts = input.zaehlweise === 'elapsed';
     const rest = formatUhr(anzeige.restSekunden);
-    const imAbschnitt = formatUhr(Math.min(view.sectionElapsedMs, view.sectionLimitMs) / 1000);
+    const imAbschnitt = formatUhr(gespieltImAbschnitt(view.sectionElapsedMs / 1000, view.sectionLimitMs / 1000));
     const unterzeile = vorwaerts ? t('tafel.unterzeile.restzeit', { zeit: rest }) : t('tafel.unterzeile.spielzeit', { zeit: gespielt });
     if (anzeige.hinweisUhrHaelt && !schlussphase) { hinweise.push(t('tafel.uhrHaelt')); }
     return {
