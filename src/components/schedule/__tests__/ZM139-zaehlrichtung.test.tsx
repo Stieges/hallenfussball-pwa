@@ -22,7 +22,7 @@ import { NeuBesetztProvider } from '../../../hooks/NeuBesetztProvider';
 import { toScoreboardModel } from '../../live-cockpit/model/toScoreboardModel';
 import { cockpitPhaseOf } from '../../live-cockpit/model/cockpitPhase';
 import { makeLiveMatch, makePhaseView } from '../../live-cockpit/__tests__/cockpitFixtures';
-import type { Tournament, TimerDirection } from '../../../types/tournament';
+import { completeMatchCockpitSettings, type Tournament, type TimerDirection } from '../../../types/tournament';
 
 const RICHTUNGEN = [['countdown', '1:50'], ['elapsed', '4:10']] as const;
 const T0 = Date.UTC(2026, 10, 28, 14, 0, 0);
@@ -82,7 +82,7 @@ async function nord(richtung: TimerDirection): Promise<Tournament> {
   const { tournament } = await fPAUSE();
   return {
     ...tournament, gamePeriods: 2, groupPhaseGameDuration: 12,
-    matchCockpitSettings: { ...tournament.matchCockpitSettings, timerDirection: richtung },
+    matchCockpitSettings: completeMatchCockpitSettings({ ...tournament.matchCockpitSettings, timerDirection: richtung }),
     matches: tournament.matches.map((m) => (m.matchStatus === 'running' ? { ...m, timerElapsedSeconds: 610, timerStartTime: undefined } : m)),
   };
 }

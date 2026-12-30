@@ -21,7 +21,7 @@ SET LOCAL lock_timeout = '5s';
 DO $$
 BEGIN
   IF to_regprocedure('public_view.config_for(jsonb,text,text,boolean)') IS NULL THEN
-    RAISE EXCEPTION '20261230_001_monitor_zaehlrichtung: Voraussetzungen fehlen – zuerst 20261118_008 einspielen';
+    RAISE EXCEPTION '20261230_001_monitor_zaehlrichtung: Voraussetzungen fehlen – zuerst 20261117_104 und 20261118_008 einspielen';
   END IF;
   IF md5((SELECT prosrc FROM pg_proc WHERE oid = to_regprocedure('public_view.config_for(jsonb,text,text,boolean)'))) <> '4aed3d4925b10e80c0bed72e8dd840d0'
      AND position('20261230_001 (Z)' IN (SELECT prosrc FROM pg_proc WHERE oid = to_regprocedure('public_view.config_for(jsonb,text,text,boolean)'))) = 0 THEN
