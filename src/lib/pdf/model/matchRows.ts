@@ -187,8 +187,11 @@ function sideOf(lines: string[], col: ColumnModel, mid: number): SideModel {
   return { name: lines, runs };
 }
 
-/** Lage der Ergebniszelle in der Zeile: Höhe der Schreiblinien und Mitte des Inhalts (Ziffern, „ausgefallen“). */
-export interface CellGeometry { lineY: number; centerY: number }
+/**
+ * Lage der Ergebniszelle in der Zeile: Höhe der Schreiblinien und Mitte des Inhalts (Ziffern, „ausgefallen“). Mit `markY` hat das
+ * Kennzeichen eigenen Platz (Finalrunde): Es steht auf dieser Grundlinie, und die Ziffern bleiben, wo sie ohne Kennzeichen stünden.
+ */
+export interface CellGeometry { lineY: number; centerY: number; markY?: number }
 
 export function cellOf(src: RowSource, cols: ColumnModel[], top: number, height: number, texts: RowTexts, geometry?: CellGeometry): { cell: ResultCell; lines: WriteLine[] } {
   const col = column(cols, 'result');
@@ -207,13 +210,15 @@ export function cellOf(src: RowSource, cols: ColumnModel[], top: number, height:
   const state = src.state;
   if (state.kind === 'final') {
     const marks = src.markText === undefined ? [] : [src.markText];
-    const centerY = middle - (marks.length > 0 ? printMatchTable.markGap + printMatchTable.liveInset : 0);
+    // Ohne eigenen Platz (Gruppenspiele) rücken die Ziffern für das Kennzeichen nach oben
+    const lift = marks.length > 0 && geometry?.markY === undefined ? printMatchTable.markGap + printMatchTable.liveInset : 0;
+    const centerY = middle - lift;
     const base = centeredBaseline(centerY, printType.result);
     const runs = [
       run(String(state.scoreA), cx - printMatchTable.scoreGap, base, printType.result, 'bold', 'right'),
       run(':', cx, centeredBaseline(centerY, printType.resultColon), printType.resultColon, 'bold', 'center'),
       run(String(state.scoreB), cx + printMatchTable.scoreGap, base, printType.result, 'bold', 'left'),
-      ...marks.map(text => run(text, cx, bottom - printMatchTable.markGap, printType.mark, 'normal', 'center')),
+      ...marks.map(text => run(text, cx, geometry?.markY ?? bottom - printMatchTable.markGap, printType.mark, 'normal', 'center')),
     ];
     return { cell: { kind: 'score', a: String(state.scoreA), b: String(state.scoreB), marks, runs }, lines: [] };
   }

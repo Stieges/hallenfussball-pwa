@@ -255,6 +255,11 @@ export const printFinals = {
   pairColumn: 22,
   /** Abstand Hinweis „K.-o.: …“ → Spaltenkopf. */
   koGap: 1.5,
+  /**
+   * Lichter Abstand zwischen zwei Texten übereinander, mm: Kennzeichen („gewertet“, „korrigiert 12:00“) unter Ergebnis und Zusatz,
+   * und Kennzeichen über der Zeilengrenze (@DR-001, hf-5vdj).
+   */
+  stackGap: 0.8,
 } as const;
 
 /** Gruppentabellen (@DR-035): Zeilenhöhe, Innenabstände, Abstand der Tabellen; Raster grau (`printTableGrid`). */
