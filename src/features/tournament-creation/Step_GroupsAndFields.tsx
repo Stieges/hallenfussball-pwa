@@ -154,11 +154,11 @@ export const Step_GroupsAndFields: React.FC<StepGroupsAndFieldsProps> = ({
       <style>{`
         @media (max-width: 480px) {
           .groups-fields-grid {
-            grid-template-columns: 50px 1fr 60px !important;
+            grid-template-columns: 50px minmax(0, 1fr) 80px !important;
             gap: 8px !important;
           }
           .groups-fields-header {
-            grid-template-columns: 50px 1fr 60px !important;
+            grid-template-columns: 50px minmax(0, 1fr) 80px !important;
             gap: 8px !important;
           }
         }

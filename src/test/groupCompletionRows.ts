@@ -39,6 +39,9 @@ const HALLENCUP_TEAMS: ReadonlyArray<readonly [string, 'A' | 'B']> = [
   ['SG Mitte', 'B'], ['DJK Berg', 'B'], ['VfB Ufer', 'B'], ['TuS Tal', 'B'],
 ];
 
+/** Wie aus dem Assistenten: ein neues Turnier trägt Regel und Dauer seiner Sportart schon mit (publish ergänzt sie nicht). */
+const ENTSCHEIDUNG = { tiebreaker: 'shootout', tiebreakerDuration: 5 } as const;
+
 function ensureWindowCrypto(): void {
   // publish() erzeugt den Teilen-Code über window.crypto (src/utils/shareCode.ts); unter Node fehlt window.
   const g = globalThis as unknown as { window?: { crypto?: unknown } };
@@ -56,7 +59,7 @@ function input(key: GeneratedTournamentKey): Partial<Tournament> {
       numberOfFields: 1,
       numberOfTeams: 6,
       groupSystem: 'roundRobin',
-      finalsConfig: { preset: 'none' },
+      finalsConfig: { preset: 'none', ...ENTSCHEIDUNG },
       placementsToPlayOut: [1, 2],
       teams: NIKOLAUS_TEAMS.map((name, i) => ({ id: testUuid(910 + i), name })),
     };
@@ -69,7 +72,7 @@ function input(key: GeneratedTournamentKey): Partial<Tournament> {
     numberOfTeams: 8,
     numberOfGroups: 2,
     groupSystem: 'groupsAndFinals',
-    finalsConfig: { preset: 'top-4' },
+    finalsConfig: { preset: 'top-4', ...ENTSCHEIDUNG },
     teams: HALLENCUP_TEAMS.map(([name, group], i) => ({ id: testUuid(920 + i), name, group })),
   };
 }

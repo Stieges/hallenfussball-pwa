@@ -33,6 +33,24 @@ export function getGroupDisplayName(
 }
 
 /**
+ * Eigener Name der Gruppe ohne Leerzeichen am Rand, sonst undefined (@W1-048).
+ * Für Stellen, die ohne eigenen Namen ihren übersetzten Standardtext zeigen („Group A“).
+ */
+export function getGroupCustomName(
+  group: TournamentGroup | string,
+  source?: GroupLookupSource
+): string | undefined {
+  const name = resolveGroup(group, source).customName?.trim();
+  return name === '' ? undefined : name;
+}
+
+/** Eingetragenes Kürzel ohne Leerzeichen am Rand; nur Leerzeichen zählt wie keines. */
+function enteredShortCode(group: TournamentGroup): string | undefined {
+  const code = group.shortCode?.trim();
+  return code === '' ? undefined : code;
+}
+
+/**
  * Gibt das Kürzel einer Gruppe zurück (für kompakte Anzeigen, @W1-047):
  * eingetragenes Kürzel, sonst aus dem eigenen Namen abgeleitet, sonst die Gruppen-ID.
  * Wäre ein abgeleitetes Kürzel dasselbe wie das einer anderen Gruppe aus `source`, gilt der Gruppenbuchstabe.
@@ -42,8 +60,9 @@ export function getGroupShortCode(
   source?: GroupLookupSource
 ): string {
   const resolvedGroup = resolveGroup(group, source);
-  if (resolvedGroup.shortCode) {
-    return resolvedGroup.shortCode;
+  const entered = enteredShortCode(resolvedGroup);
+  if (entered !== undefined) {
+    return entered;
   }
   const others = (source?.groups ?? []).filter(g => g.id !== resolvedGroup.id);
   return uniqueShortCodes([resolvedGroup, ...others])[0];
@@ -59,8 +78,9 @@ function derivedShortCode(customName: string | undefined): string | undefined {
 /** Kürzel aller Gruppen in der Reihenfolge der Liste; eindeutig, außer zwei eingetragene Kürzel sind gleich. */
 function uniqueShortCodes(groups: readonly TournamentGroup[]): string[] {
   const entries = groups.map(g => {
-    const derived = g.shortCode ? undefined : derivedShortCode(g.customName);
-    const code = g.shortCode !== undefined && g.shortCode !== '' ? g.shortCode : derived ?? g.id;
+    const entered = enteredShortCode(g);
+    const derived = entered === undefined ? derivedShortCode(g.customName) : undefined;
+    const code = entered ?? derived ?? g.id;
     return { id: g.id, code, derived: derived !== undefined };
   });
   const isTaken = (code: string, self: number): boolean =>
@@ -78,7 +98,7 @@ function uniqueShortCodes(groups: readonly TournamentGroup[]): string[] {
 
   // Rest: Die Turnierleitung hat den Buchstaben einer anderen Gruppe eingetragen – diese bekommt eine Ziffer dazu.
   entries.forEach((entry, i) => {
-    if (groups[i].shortCode || !isTaken(entry.code, i)) { return; }
+    if (enteredShortCode(groups[i]) !== undefined || !isTaken(entry.code, i)) { return; }
     let n = 2;
     while (isTaken(`${entry.id}${n}`, i)) { n += 1; }
     entry.code = `${entry.id}${n}`;

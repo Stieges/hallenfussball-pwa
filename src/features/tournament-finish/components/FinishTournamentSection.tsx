@@ -8,7 +8,9 @@
  * bekommt den frisch gelesenen rohen Cloud-Stand, nie die Überlagerung der Anzeige (Review #393 H-2).
  */
 import { useFolgenHinweise } from '../../folgenhinweise/useFolgenHinweise';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useKlaerungen } from '../../klaerungen/useKlaerungen';
+import { useNachlesen } from '../hooks/useNachlesen';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { Tournament } from '../../../types/tournament';
 import { LocalStorageRepository } from '../../../core/repositories/LocalStorageRepository';
@@ -52,6 +54,7 @@ export function FinishTournamentSection({ tournament, onReload, placement = 'ove
   const [open, setOpen] = useState(false);
   // nur bei geöffnetem Dialog lesen: der Kopf (ManagementChrome) fragt dieselben Hinweise schon, im Spielplan-Tab also nicht doppelt (N10)
   const folgen = useFolgenHinweise(tournament.id, { aktiv: open });
+  const klaerungen = useKlaerungen(tournament.id, { aktiv: open });
   const [now] = useState(() => new Date());
   const lifecycle = lifecycleOf(tournament);
   const openReviews = openReviewCount(reviews) + unbekanntOffen; // @TM-183
@@ -70,21 +73,11 @@ export function FinishTournamentSection({ tournament, onReload, placement = 'ove
   // über den Notweg. Nur dieser Zustand schließt: ein kurzes Neuladen der Ansicht (Cloud-Stand wird gelesen) darf den Dialog nicht schließen.
   const ended = lifecycle === 'finished' || lifecycle === 'cancelled';
   useEffect(() => { if (ended) { setOpen(false); } }, [ended]);
-  // @LZ-029 „kurz danach“: der Server nennt einen Folgen-Hinweis, den der letzte Abruf noch nicht kannte → sofort neu lesen,
-  // damit der Eintrag die Teams nennt („DJK Berg statt FC Nord im Finale“) und nicht den neutralen Satz. Je Kennung einmal.
-  const abgefragt = useRef(new Set<number>());
-  const fehlend = finish.state.phase === 'rejected' && finish.state.reason.code === 'OPEN_ITEMS'
-    ? finish.state.reason.items.flatMap((item) => (item.kind === 'notice_open' && !folgen.alle.some((h) => h.id === item.noticeId) ? [item.noticeId] : []))
-    : [];
-  const fehlendKey = fehlend.join(',');
-  const { enabled: folgenAktiv, online: folgenOnline, refresh: folgenRefresh } = folgen;
-  useEffect(() => {
-    const neu = fehlendKey === '' ? [] : fehlendKey.split(',').map(Number).filter((id) => !abgefragt.current.has(id));
-    if (neu.length > 0 && folgenAktiv && folgenOnline) {
-      neu.forEach((id) => abgefragt.current.add(id));
-      void folgenRefresh();
-    }
-  }, [fehlendKey, folgenAktiv, folgenOnline, folgenRefresh]);
+  // @LZ-029, @LZ-102: nennt der Server einen Hinweis oder eine Klärung, die der letzte Abruf noch nicht kannte, sofort neu lesen,
+  // damit der Eintrag Teams bzw. Gruppe nennt und nicht den neutralen Satz
+  const items = finish.state.phase === 'rejected' && finish.state.reason.code === 'OPEN_ITEMS' ? finish.state.reason.items : [];
+  useNachlesen(items.flatMap((item) => (item.kind === 'notice_open' ? [item.noticeId] : [])), folgen);
+  useNachlesen(items.flatMap((item) => (item.kind === 'clarification_open' ? [item.clarificationId] : [])), klaerungen);
 
   if (!canManage || local) {
     return null;
@@ -109,7 +102,7 @@ export function FinishTournamentSection({ tournament, onReload, placement = 'ove
       <FinishSectionCards suggest={suggest} facts={facts} openReviews={openReviews} lateSince={placement === 'schedule' ? null : lateHint} onOpen={() => { setOpen(true); }} />
       <FinishTournamentDialog
         isOpen={open} tournament={tournament} finish={finish} onClose={closeDialog} onJump={jump}
-        onReloadState={async () => { await reloadFresh(); }} hinweise={folgen.alle}
+        onReloadState={async () => { await reloadFresh(); }} hinweise={folgen.alle} klaerungen={klaerungen.alle}
       />
     </div>
   );

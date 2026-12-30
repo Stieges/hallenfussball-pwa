@@ -66,12 +66,12 @@ describe('B-04c @W2A-008 – Finalmodus wechseln behält die Entscheidungsregel'
     render(<Harness />);
 
     fireEvent.click(screen.getByTestId('finals-preset-top-4'));
-    fireEvent.click(screen.getByTestId('tiebreaker-goldenGoal'));
-    expect(screen.getByTestId('tiebreaker-goldenGoal')).toBeChecked();
+    fireEvent.change(screen.getByTestId('tiebreaker-all'), { target: { value: 'goldenGoal' } });
+    expect(screen.getByTestId('tiebreaker-all')).toHaveValue('goldenGoal');
 
     fireEvent.click(screen.getByTestId('finals-preset-all-places'));
 
-    expect(screen.getByTestId('tiebreaker-goldenGoal')).toBeChecked();
+    expect(screen.getByTestId('tiebreaker-all')).toHaveValue('goldenGoal');
     expect(entwurf().finalsConfig?.tiebreaker).toBe('goldenGoal');
   });
 
@@ -80,14 +80,14 @@ describe('B-04c @W2A-008 – Finalmodus wechseln behält die Entscheidungsregel'
     render(<Harness />);
 
     fireEvent.click(screen.getByTestId('finals-preset-top-4'));
-    fireEvent.click(screen.getByTestId('tiebreaker-goldenGoal'));
+    fireEvent.change(screen.getByTestId('tiebreaker-all'), { target: { value: 'goldenGoal' } });
 
     fireEvent.click(screen.getByTestId('finals-preset-none'));
-    expect(screen.queryByTestId('tiebreaker-goldenGoal')).toBeNull();
+    expect(screen.queryByTestId('tiebreaker-all')).toBeNull();
     expect(entwurf().finalsConfig?.tiebreaker).toBe('goldenGoal');
 
     fireEvent.click(screen.getByTestId('finals-preset-top-4'));
-    expect(screen.getByTestId('tiebreaker-goldenGoal')).toBeChecked();
+    expect(screen.getByTestId('tiebreaker-all')).toHaveValue('goldenGoal');
     expect(entwurf().finalsConfig?.tiebreaker).toBe('goldenGoal');
   });
 });

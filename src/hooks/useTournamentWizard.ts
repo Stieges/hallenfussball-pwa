@@ -13,7 +13,9 @@ import { Tournament, TournamentType, PlacementCriterion } from '../types/tournam
 import { countMatchesWithResults, deleteTeamSafely } from '../utils/teamHelpers';
 import { getSportConfig, DEFAULT_SPORT_ID } from '../config/sports';
 import { TournamentCreationService } from '../core/services/TournamentCreationService';
+import { finalsConfigWithPreset } from '../core/models/finalsDefaults';
 import { withGroupCount } from '../core/models/groupAssignment';
+import { followRefereeDefault } from '../core/models/refereeDefault';
 import { useRepository } from './useRepository';
 import { useResultsReset } from '../features/tournament-admin/hooks/useResultsReset';
 import { generateTeamId } from '../utils/idGenerator';
@@ -169,6 +171,11 @@ export function useTournamentWizard(
       // @GB-016: eine neue Gruppenzahl löst die Einteilung auf
       const updated = field === 'numberOfGroups' ? withGroupCount(prev, value as number) : { ...prev, [field]: value };
 
+      // @W3-047: die unveränderte Schiedsrichter-Vorgabe folgt der Feldzahl; ein festgelegtes Turnier bleibt
+      if (field === 'numberOfFields' && prev.status !== 'published' && prev.refereeConfig) {
+        updated.refereeConfig = followRefereeDefault(prev.refereeConfig, prev.numberOfFields, value as number);
+      }
+
       // When switching to roundRobin, remove group assignments from teams – und die Gruppen selbst (@ZM-181: eine Gruppe, keine A/B)
       if (field === 'groupSystem' && value === 'roundRobin') {
         updated.groups = undefined;
@@ -183,13 +190,7 @@ export function useTournamentWizard(
       // When switching to groupsAndFinals, apply sport-specific default finals preset
       if (field === 'groupSystem' && value === 'groupsAndFinals') {
         const sportConfig = getSportConfig(prev.sportId ?? DEFAULT_SPORT_ID);
-        updated.finalsConfig = {
-          ...prev.finalsConfig,
-          preset: sportConfig.defaults.defaultFinalsPreset,
-          tiebreaker: prev.finalsConfig?.tiebreaker ?? sportConfig.rules.defaultTiebreaker,
-          tiebreakerDuration:
-            prev.finalsConfig?.tiebreakerDuration ?? sportConfig.rules.defaultTiebreakerDuration,
-        };
+        updated.finalsConfig = finalsConfigWithPreset(prev.finalsConfig, sportConfig.defaults.defaultFinalsPreset, prev);
       }
 
       return updated;

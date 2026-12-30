@@ -182,7 +182,7 @@ jobs:
           retention-days: 14
 
   e2e-tests:
-    name: E2E Tests (${{ matrix.project }})
+    name: E2E Tests (${{ matrix.abschnitt || matrix.project }})
     runs-on: ubuntu-latest
     timeout-minutes: 25
     # desktop-webkit läuft im offiziellen Playwright-Container (Muster wie visual.yml): WebKit samt
@@ -204,7 +204,14 @@ jobs:
           - project: mobile-md
           - project: cockpit-390x664
           - project: tablet-portrait
+          # @TA-046: „desktop“ läuft in zwei Teilen (allein 18 bis 20 der 25 Minuten). Teil 1 trägt den Namen der
+          # Pflicht-Prüfung „E2E Tests (desktop)“; Teil 2 sperrt über den Job „Build“ (needs + Gate).
+          # Wächter: scripts/__tests__/ciAufteilung.test.ts.
           - project: desktop
+            shard: 1/2
+          - project: desktop
+            abschnitt: desktop-2
+            shard: 2/2
           - project: desktop-webkit
             container: mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
 
@@ -289,7 +296,7 @@ jobs:
           VITE_VORBEREITEN_VORSCHAU: 'true'
 
       - name: Run E2E tests
-        run: npx playwright test --project="${{ matrix.project }}"
+        run: npx playwright test --project="${{ matrix.project }}" ${{ matrix.shard && format('--shard={0}', matrix.shard) || '' }}
         env:
           CI_E2E_USE_PREVIEW: 'true'
 
@@ -312,7 +319,7 @@ jobs:
         uses: actions/upload-artifact@v7
         if: failure() || (always() && steps.belege.outputs.vorhanden == 'true')
         with:
-          name: playwright-report-${{ matrix.project }}-v${{ github.run_attempt }}
+          name: playwright-report-${{ matrix.abschnitt || matrix.project }}-v${{ github.run_attempt }}
           path: playwright-report/
           if-no-files-found: ignore
           retention-days: 7
@@ -321,7 +328,7 @@ jobs:
         uses: actions/upload-artifact@v7
         if: failure() || (always() && steps.belege.outputs.vorhanden == 'true')
         with:
-          name: test-results-${{ matrix.project }}-v${{ github.run_attempt }}
+          name: test-results-${{ matrix.abschnitt || matrix.project }}-v${{ github.run_attempt }}
           path: test-results/
           if-no-files-found: ignore
           retention-days: 7

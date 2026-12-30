@@ -1999,7 +1999,8 @@
       "noticeOpenTeams": "{{neu}} instead of {{aktuell}} {{im}}. Check the notice.",
       "noticeOpenDetailPlain": "A correction changes who plays in a follow-up game. Check the notice.",
       "clarificationOpen": "A clarification is open",
-      "clarificationOpenDetail": "An action by the tournament director ran into a conflict. Check it in the table.",
+      "clarificationOpenDetail": "Review and check it.",
+      "clarificationOpenNamed": "Not applied: {{was}}",
       "reviewOpen": "Review list: entry for game {{number}}",
       "reviewOpenPlain": "Review list: entry open",
       "reviewOpenDetail": "The entry has to be reviewed first",
@@ -2337,6 +2338,7 @@
     "sprung": {
       "aria": "Jump to a section",
       "klaeren": "{{count}} to clarify",
+      "konflikte": "{{count}} not applied",
       "folgen_one": "{{count}} follow-up",
       "folgen_other": "{{count}} follow-ups"
     },
@@ -2346,6 +2348,45 @@
       "anleitung": "You accept or discard. A case can have several entries.",
     "neueHinweise_one": "{{count}} new notice is in the list below.",
     "neueHinweise_other": "{{count}} new notices are in the list below."
+    },
+    "konflikte": {
+      "titel": "Not applied",
+      "titelMitZahl": "Not applied ({{count}})",
+      "anleitung": "Done without network, rejected by the server.",
+      "leer": "Nothing left open here.",
+      "hinweis": {
+        "gruppe": "Check the table and complete the group again there if needed. “Done” only ticks it off.",
+        "tabelle": "Check the table and complete it again there if needed. “Done” only ticks it off.",
+        "spiel": "Check the match and change it again if needed. “Done” only ticks it off.",
+        "sonst": "Check the current state and repeat the action if needed. “Done” only ticks it off."
+      },
+      "erledigt": "Done",
+      "zurTabelle": "Go to table",
+      "wann": "Reported on {{zeit}}",
+      "was": {
+        "complete_group": "Close {{gruppe}}",
+        "complete_group_tabelle": "Close the table",
+        "complete_group_ohne": "Close group",
+        "reopen_group": "Reopen {{gruppe}}",
+        "reopen_group_tabelle": "Reopen the table",
+        "reopen_group_ohne": "Reopen group",
+        "set_slot": "Place a team",
+        "swap_sides": "Swap sides",
+        "set_advancement": "Decide who advances",
+        "set_slot_source": "Change origin",
+        "unknown": "Tournament director action",
+        "amSpiel": "{{spiel}}: {{aktion}}"
+      },
+      "grund": {
+        "STALE_VERSION": "The data had changed in the meantime.",
+        "MATCH_STARTED": "The game had kicked off in the meantime.",
+        "COMPLETED_DIFFERENTLY": "The group had been closed differently in the meantime.",
+        "GROUP_REOPENED": "The group had been reopened in the meantime.",
+        "NOT_COMPLETED": "The group was no longer closed.",
+        "DECIDED_ELSEWHERE": "The tie had been decided differently in the meantime.",
+        "SHARED_NOT_ALLOWED": "A shared place was no longer allowed.",
+        "unknown": "The server did not apply the action."
+      }
     },
     "folgen": {
       "titel": "Follow-ups of corrections",

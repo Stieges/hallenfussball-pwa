@@ -40,7 +40,7 @@ function zustandMit(opts: { neueHinweise?: number; eintraege?: number; folgen?: 
   const folgen = zustand(Array.from({ length: opts.folgen ?? 0 }, offenerHinweis), { enabled: !opts.folgenAus });
   return { enabled: !opts.klaerenAus || !opts.folgenAus, klaeren, folgen, zahlen: berechneZahlen(klaeren, folgen, 0), neueHinweise: opts.neueHinweise ?? 0 };
 }
-function zeige(state: OffenePunkteState, extra: { abschnitt?: 'klaeren' | 'folgen'; hervorgehoben?: number; onSpringe?: (a: 'klaeren' | 'folgen') => void; onClose?: () => void } = {}) {
+function zeige(state: OffenePunkteState, extra: { abschnitt?: 'klaeren' | 'folgen'; hervorgehoben?: number; onSpringe?: (a: 'klaeren' | 'konflikte' | 'folgen') => void; onClose?: () => void } = {}) {
   return render(
     <MemoryRouter>
       <OffenePunkteAnsicht tournament={turnier} state={state} onClose={extra.onClose ?? vi.fn()} onSpringe={extra.onSpringe ?? vi.fn()}
