@@ -124,7 +124,9 @@ export class TournamentCreationService {
             ...data,
             id,
             // Ensure critical fields are set if they were missing in data but present in base
-            finalsConfig: { ...base.finalsConfig, ...data?.finalsConfig },
+            // Regel und Dauer nur vorbelegen, wenn es noch gar keine Finalrunden-Einstellung gibt: eine vorhandene ohne Regel
+            // spielt „Verlängerung, dann Strafstoßschießen“ – Speichern darf daran nichts ändern (@W2A-007).
+            finalsConfig: data?.finalsConfig ? Object.assign({ preset: 'none' }, data.finalsConfig) : base.finalsConfig,
             refereeConfig: { ...base.refereeConfig, ...data?.refereeConfig },
             // @W4-044: Markierungen gelöschter Teams werden beim Speichern entfernt (Reihenfolge = Teamliste).
             ...(data?.hostTeamIds && data.teams ? { hostTeamIds: effectiveHostTeamIds(data.hostTeamIds, data.teams) } : {}),

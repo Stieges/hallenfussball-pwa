@@ -183,12 +183,16 @@ export function useTournamentWizard(
       // When switching to groupsAndFinals, apply sport-specific default finals preset
       if (field === 'groupSystem' && value === 'groupsAndFinals') {
         const sportConfig = getSportConfig(prev.sportId ?? DEFAULT_SPORT_ID);
+        // Regel und Dauer nur, solange es noch keine Finalrunde gab: sonst wechselte die gespielte Regel still (@W2A-007)
+        const hatteFinalrunde = prev.finalsConfig !== undefined && prev.finalsConfig.preset !== 'none';
         updated.finalsConfig = {
           ...prev.finalsConfig,
           preset: sportConfig.defaults.defaultFinalsPreset,
-          tiebreaker: prev.finalsConfig?.tiebreaker ?? sportConfig.rules.defaultTiebreaker,
-          tiebreakerDuration:
-            prev.finalsConfig?.tiebreakerDuration ?? sportConfig.rules.defaultTiebreakerDuration,
+          ...(hatteFinalrunde ? {} : {
+            tiebreaker: prev.finalsConfig?.tiebreaker ?? sportConfig.rules.defaultTiebreaker,
+            tiebreakerDuration:
+              prev.finalsConfig?.tiebreakerDuration ?? sportConfig.rules.defaultTiebreakerDuration,
+          }),
         };
       }
 
