@@ -22,9 +22,11 @@ export const REPARATUR_LABEL = 'main-reparatur'
 /**
  * Pflicht-Prüfungen der Branch-Regel für main (Stand 30.10.2026, `gh api …/branches/main/protection`), je Workflow.
  * „Forbidden Terms Guard (PR-Text)“ läuft nur auf PRs und fehlt deshalb. Ändert sich die Branch-Regel, hier nachziehen.
+ * „E2E Tests (desktop-2)“ ist der zweite Teil von „desktop“ (@TA-046): keine eigene Pflicht-Prüfung der Branch-Regel
+ * (sie sperrt über „Build“), zählt hier aber wie Teil 1.
  */
 export const PFLICHT = {
-  CI: ['Forbidden Terms Guard', 'Unit Tests', 'Build', 'E2E Tests (mobile-sm)', 'E2E Tests (mobile-md)', 'E2E Tests (tablet-portrait)', 'E2E Tests (desktop)', 'E2E Tests (desktop-webkit)'],
+  CI: ['Forbidden Terms Guard', 'Unit Tests', 'Build', 'E2E Tests (mobile-sm)', 'E2E Tests (mobile-md)', 'E2E Tests (tablet-portrait)', 'E2E Tests (desktop)', 'E2E Tests (desktop-2)', 'E2E Tests (desktop-webkit)'],
   'E2E Cloud': ['Cloud E2E Tests (lokaler Supabase-Stack)'],
   'CodeQL Security Scan': ['Analyze (javascript-typescript)'],
   'Visual Regression': ['Visual Regression (Playwright-Container)'],
