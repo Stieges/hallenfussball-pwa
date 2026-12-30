@@ -104,3 +104,61 @@ test.describe('@TM-077 @TM-076 B2b: Folgen-Hinweis sperrt den Abschluss, die Lis
     }
   });
 });
+
+async function legeKlaerungAn(ids: ReturnType<typeof engineCupIds>, requestedBy: string): Promise<number> {
+  const { url, headers } = getLocalServiceRoleClient();
+  const res = await fetch(`${url}/rest/v1/clarifications`, {
+    method: 'POST',
+    headers: { ...headers, 'Content-Type': 'application/json', Prefer: 'return=representation' },
+    body: JSON.stringify({ tournament_id: ids.tournamentId, match_id: ids.matchId, kind: 'set_slot', requested: {}, conflict_code: 'MATCH_STARTED', requested_by: requestedBy }),
+  });
+  if (!res.ok) {
+    throw new Error(`Klärung anlegen fehlgeschlagen: ${res.status} ${await res.text()}`);
+  }
+  return ((await res.json()) as Array<{ id: number }>)[0].id;
+}
+
+/** Entfernt die Klärung und ihre Verlaufszeile `clarification_resolved`. */
+async function raeumeKlaerung(tournamentId: string, id: number): Promise<void> {
+  const { url, headers } = getLocalServiceRoleClient();
+  await fetch(`${url}/rest/v1/bracket_log?tournament_id=eq.${tournamentId}&kind=eq.clarification_resolved&detail->>clarificationId=eq.${id}`, { method: 'DELETE', headers });
+  await fetch(`${url}/rest/v1/clarifications?id=eq.${id}`, { method: 'DELETE', headers });
+}
+
+test.describe('@LZ-102 „Klärung offen“ führt zur Klärung und lässt sich dort erledigen', () => {
+  test.describe.configure({ timeout: 90_000 });
+
+  // eslint-disable-next-line no-empty-pattern
+  test.beforeEach(async ({}, testInfo) => {
+    test.skip(!testInfo.project.name.includes('desktop'), 'beide Bildschirmgrößen setzt der Test selbst');
+  });
+
+  for (const geraet of [{ name: 'PC', width: 1280, height: 720 }, { name: 'Handy', width: 390, height: 844 }]) {
+    test(`@LZ-102 [E2E-Cloud] ${geraet.name}: Eintrag → Klärung mit Tasten → „Erledigt“ → der Eintrag fehlt beim nächsten Abschluss`, async ({ browser }) => {
+      const ids = engineCupIds('FOLGENHINWEIS');
+      const id = await legeKlaerungAn(ids, await fetchUserIdByEmail(E2E_USERS.owner.email));
+      const context = await browser.newContext({ storageState: path.join(AUTH_DIR, 'owner.json'), viewport: { width: geraet.width, height: geraet.height } });
+      try {
+        const page = await context.newPage();
+        const oeffne = async () => {
+          await page.goto(`/#/tournament/${ids.tournamentId}/admin/dashboard`);
+          await page.getByTestId('tournament-finish-open').click({ timeout: 20_000 });
+          await expect(page.getByTestId('finish-open-list')).toBeVisible({ timeout: 20_000 });
+          return page.locator('[data-testid="finish-open-item"][data-target*="abschnitt=konflikte"]');
+        };
+        const eintrag = await oeffne();
+        await expect(eintrag).toContainText('Nicht übernommen');
+        await eintrag.click();
+        await expect(page).toHaveURL(new RegExp(`offen=1&abschnitt=konflikte&konflikt=${id}`));
+        const karte = page.getByTestId(`konflikt-karte-${id}`);
+        await expect(karte).toContainText('Das Spiel war inzwischen angepfiffen.', { timeout: 20_000 });
+        await page.getByTestId(`konflikt-erledigt-${id}`).click();
+        await expect(karte).toHaveCount(0, { timeout: 20_000 });
+        await expect(await oeffne()).toHaveCount(0);
+      } finally {
+        await context.close();
+        await safeCleanup('Klärung des Tests entfernen', () => raeumeKlaerung(ids.tournamentId, id));
+      }
+    });
+  }
+});

@@ -1,6 +1,7 @@
 /**
- * Die Ansicht „Offene Punkte“ (@TM-110, Variante A des Mockups, Daniel 18.12.): EINE Ansicht mit den zwei Abschnitten „Einträge klären (n)“
- * (Klärungsliste) und „Folgen von Korrekturen (n)“ (Folgen-Hinweise) untereinander. Am Laptop ein Seitenpanel rechts, am Handy ein Vollbild-Blatt.
+ * Die Ansicht „Offene Punkte“ (@TM-110, Variante A des Mockups, Daniel 18.12.): EINE Ansicht mit den Abschnitten „Einträge klären (n)“
+ * (Klärungsliste), „Nicht übernommen (n)“ (Klärungen aus `clarifications`, @LZ-102; eigener Abschnitt, weil anderes Recht und nur Abhaken
+ * statt Übernehmen/Verwerfen; nur solange etwas offen ist oder das Ziel dorthin zeigt) und „Folgen von Korrekturen (n)“ untereinander. Am Laptop ein Seitenpanel rechts, am Handy ein Vollbild-Blatt.
  * - Kopf (bleibt stehen): Titel und Schließen – ohne Gesamtzahl, die steht schon im Knopf –, darunter der Sperr-Hinweis „Turnier abschließen ist
  *   gesperrt“ (nur solange etwas sperrt) und am Handy – solange etwas offen ist – die Sprungzeile „2 klären · 1 Folge“; eine Linie trennt den Kopf vom Rollbereich.
  * - Zuerst „Finalrunde“ (@TM-062): je offene Festlegung ein Eintrag, der den Dialog öffnet; nur solange etwas offen ist.
@@ -19,6 +20,7 @@ import type { Tournament } from '../../types/tournament';
 import { KlaerungslisteInhalt } from '../klaerungsliste/KlaerungslisteInhalt';
 import { useLooseT } from '../klaerungsliste/useLooseT';
 import { FolgenHinweisInhalt } from '../folgenhinweise/FolgenHinweisInhalt';
+import { KlaerungenInhalt } from '../klaerungen/KlaerungenInhalt';
 import { OffenePunkteSprungzeile } from './OffenePunkteSprungzeile';
 import { OffenePunkteFestlegen } from './OffenePunkteFestlegen';
 import { ZahlMarke } from '../../components/ui/atoms/ZahlMarke';
@@ -36,6 +38,8 @@ export interface OffenePunkteAnsichtProps {
   abschnitt?: Abschnitt;
   /** Kennung eines Folgen-Hinweises, der hervorgehoben wird (Sprung aus dem Abschluss). */
   hervorgehoben?: number;
+  /** Kennung einer Klärung, die hervorgehoben wird (@LZ-102). */
+  konflikt?: number;
 }
 
 const kopfZeile: CSSProperties = { display: 'flex', alignItems: 'center', gap: cssVars.spacing.sm, padding: `${cssVars.spacing.sm} ${cssVars.spacing.md}` };
@@ -55,7 +59,7 @@ const abschnittKopf: CSSProperties = { display: 'flex', alignItems: 'center', ga
 const abschnittTitel: CSSProperties = { margin: 0, minWidth: 0, fontSize: cssVars.fontSizes.lg, fontWeight: cssVars.fontWeights.extrabold, color: cssVars.colors.textPrimary };
 const anleitung: CSSProperties = { margin: 0, fontSize: cssVars.fontSizes.md, color: cssVars.colors.textSecondary };
 
-export function OffenePunkteAnsicht({ tournament, state, onClose, onSpringe, onFestlegen, abschnitt, hervorgehoben }: OffenePunkteAnsichtProps): ReactElement {
+export function OffenePunkteAnsicht({ tournament, state, onClose, onSpringe, onFestlegen, abschnitt, hervorgehoben, konflikt }: OffenePunkteAnsichtProps): ReactElement {
   const t = useLooseT();
   const { isMobile } = useBreakpoint();
   const titelId = useId();
@@ -67,18 +71,24 @@ export function OffenePunkteAnsicht({ tournament, state, onClose, onSpringe, onF
   const festlegenRef = useRef<HTMLElement>(null);
   const zeigeKlaeren = state.klaeren.enabled;
   const zeigeFolgen = state.folgen.enabled;
+  const konflikte = state.konflikte;
+  const nKonflikte = zahlen.konflikte ?? 0;
+  const zeigeKonflikte = konflikte?.enabled === true && (nKonflikte > 0 || abschnitt === 'konflikte');
+  const konflikteRef = useRef<HTMLElement>(null);
 
   const { key: verlaufsschluessel } = useLocation();
-  const abschnittsZiel = (a: Abschnitt): RefObject<HTMLElement | null> => (a === 'folgen' ? folgenRef : a === 'klaeren' ? klaerenRef : festlegenRef);
+  const abschnittsZiel = (a: Abschnitt): RefObject<HTMLElement | null> => (
+    a === 'folgen' ? folgenRef : a === 'klaeren' ? klaerenRef : a === 'konflikte' ? konflikteRef : festlegenRef
+  );
 
   // Sprungziel aus der Adresse (Aufbau der Ansicht und jeder neue Verlaufseintrag, auch mit gleichen Parametern, z. B. erneuter Sprung aus dem
   // Abschluss): zum Abschnitt rollen; bei einem Hinweis rollt dessen Karte selbst (sonst überrollte der Abschnitt sie)
   useEffect(() => {
-    if (hervorgehoben !== undefined || abschnitt === undefined) {
+    if (hervorgehoben !== undefined || konflikt !== undefined || abschnitt === undefined) {
       return;
     }
     abschnittsZiel(abschnitt).current?.scrollIntoView?.({ block: 'start' });
-  }, [abschnitt, hervorgehoben, verlaufsschluessel]);
+  }, [abschnitt, hervorgehoben, konflikt, verlaufsschluessel]);
 
   // Tipp auf die Sprungzeile: die Ansicht rollt selbst, denn bei gleicher Adresse (zweiter Tipp auf dasselbe Ziel) liefe kein Effekt
   const springe = (a: Exclude<Abschnitt, 'festlegen'>) => {
@@ -108,7 +118,9 @@ export function OffenePunkteAnsicht({ tournament, state, onClose, onSpringe, onF
           </span>
         </InlineNotice>
       </div>
-      {isMobile && zeigeKlaeren && zeigeFolgen && zahlen.klaeren + zahlen.folgen > 0 && <OffenePunkteSprungzeile klaeren={zahlen.klaeren} folgen={zahlen.folgen} onSpringe={springe} />}
+      {isMobile && zeigeKlaeren && zeigeFolgen && zahlen.klaeren + zahlen.folgen + nKonflikte > 0 && (
+        <OffenePunkteSprungzeile klaeren={zahlen.klaeren} konflikte={nKonflikte} folgen={zahlen.folgen} onSpringe={springe} />
+      )}
     </div>
   );
 
@@ -143,8 +155,20 @@ export function OffenePunkteAnsicht({ tournament, state, onClose, onSpringe, onF
               {...(state.klaeren.unbekanntOffen === undefined ? {} : { unbekanntOffen: state.klaeren.unbekanntOffen })} />
           </section>
         )}
+        {zeigeKonflikte && (
+          <section ref={konflikteRef} style={abschnittStil(!zeigeKlaeren && !zeigeFestlegen)} aria-labelledby={`${titelId}-konflikte`} data-testid="offene-punkte-abschnitt-konflikte">
+            <div style={abschnittKopf}>
+              <h3 id={`${titelId}-konflikte`} style={abschnittTitel} aria-label={t('tournament:offenePunkte.konflikte.titelMitZahl', { count: nKonflikte })}>
+                {t('tournament:offenePunkte.konflikte.titel')}
+              </h3>
+              <ZahlMarke zahl={nKonflikte} versteckt data-testid="offene-punkte-zahl-konflikte" />
+            </div>
+            {nKonflikte > 0 && <p style={anleitung}>{t('tournament:offenePunkte.konflikte.anleitung')}</p>}
+            <KlaerungenInhalt tournament={tournament} state={konflikte} onSchliessen={onClose} {...(konflikt === undefined ? {} : { hervorgehoben: konflikt })} />
+          </section>
+        )}
         {zeigeFolgen && (
-          <section ref={folgenRef} style={abschnittStil(!zeigeKlaeren && !zeigeFestlegen)} aria-labelledby={`${titelId}-folgen`} data-testid="offene-punkte-abschnitt-folgen">
+          <section ref={folgenRef} style={abschnittStil(!zeigeKlaeren && !zeigeFestlegen && !zeigeKonflikte)} aria-labelledby={`${titelId}-folgen`} data-testid="offene-punkte-abschnitt-folgen">
             <div style={abschnittKopf}>
               <h3 id={`${titelId}-folgen`} style={abschnittTitel} aria-label={t('tournament:offenePunkte.folgen.titelMitZahl', { count: zahlen.folgen })}>
                 {t('tournament:offenePunkte.folgen.titel')}

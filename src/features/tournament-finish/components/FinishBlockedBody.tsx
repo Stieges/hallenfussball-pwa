@@ -6,6 +6,7 @@
 import { useTranslation } from 'react-i18next';
 import type { Tournament } from '../../../types/tournament';
 import type { FolgenHinweis } from '../../../core/repositories/bracketNoticesCloud';
+import type { OffeneKlaerung } from '../../../core/repositories/clarificationsCloud';
 import type { FinishItem } from '../../../core/repositories/lifecycleRpc';
 import { cssVars, iconSizeValues } from '../../../design-tokens';
 import { Icons } from '../../../components/ui/Icons';
@@ -23,9 +24,11 @@ export interface FinishBlockedBodyProps {
   onJump: (target: string) => void;
   /** Folgen-Hinweise (B2b): liefern die Teams für „DJK Berg statt FC Nord im Finale“ (@LZ-029); ohne sie steht der neutrale Satz. */
   hinweise?: readonly FolgenHinweis[];
+  /** Offene Klärungen (@LZ-102): benennen die Aktion im Eintrag. */
+  klaerungen?: readonly OffeneKlaerung[];
 }
 
-export function FinishBlockedBody({ items, tournament, onJump, hinweise }: FinishBlockedBodyProps) {
+export function FinishBlockedBody({ items, tournament, onJump, hinweise, klaerungen }: FinishBlockedBodyProps) {
   const { t, i18n } = useTranslation('tournament');
   const tt = useFinishT();
   // @LZ-105: was am Gerät festzulegen ist, steht zuerst und führt zum Dialog
@@ -38,7 +41,7 @@ export function FinishBlockedBody({ items, tournament, onJump, hinweise }: Finis
       </InlineNotice>
       <ul style={listReset} data-testid="finish-open-list">
         {finishItemsInOrder(items, open).map((item, index) => {
-          const view = describeFinishItem(item, tournament, tt, index, i18n.language, hinweise, open);
+          const view = describeFinishItem(item, tournament, tt, index, i18n.language, hinweise, open, klaerungen);
           return (
             <li key={view.id}>
               <button type="button" style={rowButton} data-testid="finish-open-item" data-target={view.target} onClick={() => { onJump(view.target); }}>
