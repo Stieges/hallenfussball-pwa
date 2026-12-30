@@ -75,7 +75,7 @@ const FAELLE: Fall[] = [
   {
     name: 'konflikte-editor',
     titel: 'Konflikte im Spielplan',
-    tasten: ['Automatisch beheben', 'Verstanden'],
+    tasten: ['Verstanden'],
     hatKreuz: true,
     oeffne: async (page, seed) => {
       await seed({ tournaments: [turnierMitKonflikten()] });

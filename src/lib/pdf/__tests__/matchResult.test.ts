@@ -93,17 +93,22 @@ describe('@BM-011 @BM-012 @BM-045 Ergebniszustand je Status des Spiels', () => {
     expect(zustand.kind).not.toBe('empty');
   });
 
-  it('N6 @DR-019 beendetes Spiel trägt Verlängerung und Strafstoßschießen, wenn das Turnier sie hat', () => {
+  it('N6 @DR-019 @OB-097 Verlängerung zählt im Ergebnis, das Strafstoßschießen steht getrennt', () => {
     const zustand = zustandVon({
       matchStatus: 'finished', scoreA: 2, scoreB: 2, overtimeScoreA: 3, overtimeScoreB: 3, penaltyScoreA: 4, penaltyScoreB: 3, decidedBy: 'penalty',
     });
-    expect(zustand).toEqual({ kind: 'final', scoreA: 2, scoreB: 2, overtime: { a: 3, b: 3 }, penalty: { a: 4, b: 3 } });
+    expect(zustand).toEqual({ kind: 'final', scoreA: 5, scoreB: 5, penalty: { a: 4, b: 3 } });
   });
 
   it('N6 gegenbeispiel: nur das Strafstoßschießen ist eingetragen → keine Verlängerung im Zustand', () => {
-    const zustand = zustandVon({ matchStatus: 'finished', scoreA: 1, scoreB: 1, penaltyScoreA: 5, penaltyScoreB: 4 });
+    const zustand = zustandVon({ matchStatus: 'finished', scoreA: 1, scoreB: 1, penaltyScoreA: 5, penaltyScoreB: 4, decidedBy: 'penalty' });
     expect(zustand).toEqual({ kind: 'final', scoreA: 1, scoreB: 1, penalty: { a: 5, b: 4 } });
-    expect(zustand).not.toHaveProperty('overtime');
+    expect(zustand).not.toHaveProperty('afterOvertime');
+  });
+
+  it('@OB-097 gegenbeispiel: Strafstoß-Zahlen ohne `decidedBy` stehen nicht im Zustand', () => {
+    const zustand = zustandVon({ matchStatus: 'finished', scoreA: 1, scoreB: 1, penaltyScoreA: 5, penaltyScoreB: 4 });
+    expect(zustand).toEqual({ kind: 'final', scoreA: 1, scoreB: 1 });
   });
 
   it('Fassung „blank“ (Spielplan ohne Ergebnisse): alle Zustände sind leer, auch ein laufendes oder beendetes Spiel', () => {
