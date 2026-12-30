@@ -26,6 +26,7 @@ import {
   E2E_MONSOFORT_EINGANG_MONITOR_ID,
   E2E_MONSCHLECHT_MONITOR_ID,
   E2E_MONUHR_MONITOR_ID,
+  E2E_MONZAEHL_MONITOR_ID,
   E2E_MONRUECKNAHME_MONITOR_ID,
   E2E_MONZEITSTRAFE_MONITOR_ID,
   E2E_MONZEITSTRAFE_SHARE_CODE,
@@ -223,7 +224,7 @@ async function seedOneEngineCup(
       },
     ];
   }
-  if (cup.slug === 'MONSOFORT' || cup.slug === 'MONSCHLECHT' || cup.slug === 'MONUHR' || cup.slug === 'MONZEITSTRAFE' || cup.slug === 'MONRUECKNAHME') {
+  if (cup.slug === 'MONSOFORT' || cup.slug === 'MONSCHLECHT' || cup.slug === 'MONUHR' || cup.slug === 'MONZAEHL' || cup.slug === 'MONZEITSTRAFE' || cup.slug === 'MONRUECKNAHME') {
     // R5 PR 1/2 (monitor-sofort.cloud.spec.ts): Feld-Monitor mit Live-Folie Feld 1, bei MONSOFORT dazu „Eingang“.
     const nowIso = new Date().toISOString();
     const monitor = (id: string, name: string, slide: MonitorSlide) => ({
@@ -238,6 +239,8 @@ async function seedOneEngineCup(
           id: e2eUuid(`${E2E_MONSOFORT_EINGANG_MONITOR_ID}:slide:text`), type: 'custom-text', config: { headline: 'Willkommen' }, duration: null, order: 0,
         }),
       ]
+      : cup.slug === 'MONZAEHL'
+        ? [monitor(E2E_MONZAEHL_MONITOR_ID, 'Feld 1', feld1(E2E_MONZAEHL_MONITOR_ID))]
       : cup.slug === 'MONUHR'
         ? [monitor(E2E_MONUHR_MONITOR_ID, 'Feld 1', feld1(E2E_MONUHR_MONITOR_ID))]
         : cup.slug === 'MONZEITSTRAFE'

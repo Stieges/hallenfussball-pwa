@@ -25,6 +25,7 @@ import { enterGoal } from './helpers';
 import {
   E2E_MONSCHLECHT_MONITOR_ID,
   E2E_MONUHR_MONITOR_ID,
+  E2E_MONZAEHL_MONITOR_ID,
   E2E_MONSOFORT_EINGANG_MONITOR_ID,
   E2E_MONSOFORT_MONITOR_ID,
   engineCupIds,
@@ -141,7 +142,7 @@ async function anonymerMonitor(context: BrowserContext, tournamentId: string, mo
 
 // Ohne Wiederholung greift `on-first-retry` nie: ein roter Versuch soll trotzdem einen Trace liefern.
 // `test.use({ trace })` ist in einer describe-Gruppe verboten (erzwingt einen neuen Worker) und gilt daher für die ganze
-// Datei – das sind genau die drei Tests dieser einen Gruppe, andere Tests gibt es hier nicht.
+// Datei – das sind genau die Tests dieser einen Gruppe, andere Tests gibt es hier nicht.
 test.use({ trace: 'retain-on-failure' });
 
 test.describe('R5 Sofort-Kanal: Monitor ohne Anmeldung folgt dem Cockpit', () => {
@@ -322,7 +323,8 @@ test.describe('R5 Sofort-Kanal: Monitor ohne Anmeldung folgt dem Cockpit', () =>
 
   test('@ZM-139 @ZM-199 Umschalten auf „vorwärts“ im laufenden Spiel: Cockpit und Monitor zeigen dieselbe gespielte Zeit', async ({ browser }, testInfo) => {
     test.setTimeout(120_000);
-    const ids = engineCupIds('MONUHR');
+    const ids = engineCupIds('MONZAEHL');
+    await expectSeededEngineMatch(engineCupTarget('MONZAEHL'));
     const olli = await newRoleContext(browser, 'owner');
     const halle = await browser.newContext(); // nicht angemeldet
     const sekunden = (text: string | null): number => {
@@ -339,7 +341,7 @@ test.describe('R5 Sofort-Kanal: Monitor ohne Anmeldung folgt dem Cockpit', () =>
     try {
       await openCockpit(olli.page, ids.tournamentId, ids.matchId);
       await expectEngineMatchRunningUi(olli.page);
-      const monitor = await anonymerMonitor(halle, ids.tournamentId, E2E_MONUHR_MONITOR_ID, '[data-testid="monitor-clock"]');
+      const monitor = await anonymerMonitor(halle, ids.tournamentId, E2E_MONZAEHL_MONITOR_ID, '[data-testid="monitor-clock"]');
       const cockpitUhr = olli.page.getByTestId('scoreboard-clock-rest');
       const monitorUhr = monitor.getByTestId('monitor-clock');
       const beide = async (): Promise<[number, number]> =>
