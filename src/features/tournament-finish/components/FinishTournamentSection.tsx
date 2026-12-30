@@ -18,6 +18,7 @@ import { useRepositories } from '../../../core/contexts/RepositoryContext';
 import { openReviewCount } from '../../../core/match/review/reviewCases';
 import { cssVars } from '../../../design-tokens';
 import { lifecycleOf } from '../../../core/services/lifecycle';
+import { readServerTournament } from '../../../core/services/readServerTournament';
 import { useFinishTournament } from '../../../hooks/useFinishTournament';
 import { useCan } from '../../auth/hooks/useCan';
 import { useMatchReviews } from '../../klaerungsliste/useMatchReviews';
@@ -57,7 +58,7 @@ export function FinishTournamentSection({ tournament, onReload, placement = 'ove
   const [now] = useState(() => new Date());
   const lifecycle = lifecycleOf(tournament);
   const openReviews = openReviewCount(reviews) + unbekanntOffen; // @TM-183
-  const loadRaw = useCallback(() => tournamentRepository.get(tournament.id, { fresh: true }), [tournamentRepository, tournament.id]);
+  const loadRaw = useCallback(() => readServerTournament(tournamentRepository, tournament.id), [tournamentRepository, tournament.id]);
   const reloadFresh = useCallback(async () => { await onReload(); }, [onReload]);
   const finish = useFinishTournament(tournament, { reload: reloadFresh, loadRaw });
   const facts = useMemo(() => finishFacts(tournament), [tournament]);

@@ -34,6 +34,7 @@ import { rankingFromStandings } from './ranking/rankingFromStandings';
 import { rankingStandings } from './ranking/rankingStandings';
 import { FinalRoundStatusLine } from './ranking/FinalRoundStatusLine';
 import { FinalStandingsPanel } from '../tournament-finish/components/FinalStandingsPanel';
+import { CrossGroupTieHint } from './standings/CrossGroupTieHint';
 
 export interface TabellenTabProps {
   tournament: Tournament;
@@ -216,7 +217,11 @@ export const TabellenTab: React.FC<TabellenTabProps> = ({
         {viewMode === 'groups' && renderGroupsView()}
         {viewMode === 'ranking' && renderRankingView()}
         {viewMode === 'final' && (
-          <FinalStandingsPanel tournament={tournament} schedule={schedule} standings={currentStandings} />
+          <>
+            {/* A5-2: freiwillige Entscheidung um Platz 1, vor dem Abschluss */}
+            <CrossGroupTieHint tournament={tournament} />
+            <FinalStandingsPanel tournament={tournament} schedule={schedule} standings={currentStandings} />
+          </>
         )}
       </Card>
     </div>

@@ -4,7 +4,6 @@
  * entscheiden darf und der Dienst kommen aus `StandingTieContext`. Ohne Anbieter erscheinen nur Texte, keine Tasten.
  */
 import { useMemo, useState } from 'react';
-import { useTranslation } from 'react-i18next';
 import type { CSSProperties } from 'react';
 import { cssVars } from '../../../design-tokens';
 import type { Tournament } from '../../../types/tournament';
@@ -15,6 +14,7 @@ import { OpenTieNotice } from './OpenTieNotice';
 import { TieDecisionDialog } from './TieDecisionDialog';
 import { useGroupCompletionUi } from '../group-completion/groupCompletionContext';
 import { useStandingTie } from './standingTieContext';
+import { useWithdrawDecision } from './useWithdrawDecision';
 
 export interface TieGroupHintProps {
   tournament: Tournament;
@@ -25,12 +25,10 @@ export interface TieGroupHintProps {
 const list: CSSProperties = { display: 'grid', gap: cssVars.spacing.sm, marginBottom: cssVars.spacing.md };
 
 export const TieGroupHint = ({ tournament, groupId }: TieGroupHintProps) => {
-  const { t } = useTranslation('tournament');
   const tie = useStandingTie();
   const view = useMemo(() => groupTieView(tournament, groupId), [tournament, groupId]);
   const [dialogBlock, setDialogBlock] = useState<OpenTieBlock | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
-  const [failed, setFailed] = useState<Record<string, string>>({});
+  const { busyId, failed, withdraw } = useWithdrawDecision(tournament.id);
   const completion = useGroupCompletionUi();
   const nameOf = (teamId: string): string => tournament.teams.find((team) => team.id === teamId)?.name ?? '';
   const canDecide = tie?.canDecide ?? false;
@@ -43,27 +41,6 @@ export const TieGroupHint = ({ tournament, groupId }: TieGroupHintProps) => {
   if (openBlocks.length === 0 && view.decided.length === 0) {
     return null;
   }
-
-  const withdraw = async (decisionId: string): Promise<void> => {
-    if (tie === null) {
-      return;
-    }
-    setBusyId(decisionId);
-    setFailed(({ [decisionId]: _drop, ...rest }) => rest);
-    try {
-      const result = await tie.service.withdraw(tournament.id, decisionId);
-      if (result.ok) {
-        void tie.onChanged();
-      } else {
-        const message = result.code === 'OFFLINE' ? t('standingsTie.decided.withdrawOffline') : t('standingsTie.decided.withdrawFailed');
-        setFailed((current) => ({ ...current, [decisionId]: message }));
-      }
-    } catch {
-      setFailed((current) => ({ ...current, [decisionId]: t('standingsTie.decided.withdrawFailed') })); // Netz- oder Serverfehler: nie still
-    } finally {
-      setBusyId(null);
-    }
-  };
 
   return (
     <div style={list} data-testid="tie-hints">
