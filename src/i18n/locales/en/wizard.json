@@ -376,7 +376,9 @@
         "title": "Discard differences?",
         "message": "All rounds will follow the choice for “All knockout matches” again.",
         "confirm": "Discard"
-      }
+      },
+      "mixedDuration": "Extra time length:",
+      "thenShootout": "Still level after that: penalty shootout."
     }
   },
   "finalsOptions": {

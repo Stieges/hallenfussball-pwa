@@ -63,7 +63,7 @@ describe('eine Regel für alle', () => {
   });
 
   it('die Dauer steht nur bei Verlängerung oder Golden Goal und hat einen Namen', () => {
-    zeige();
+    zeige({ preset: 'top-4', tiebreaker: 'shootout' });
     expect(screen.queryByRole('spinbutton')).toBeNull();
     waehle(alle(), 'overtime-then-shootout');
     expect(screen.getByRole('spinbutton', { name: k('finalsConfig.tiebreaker.overtimeDuration') })).toBeTruthy();
@@ -159,5 +159,105 @@ describe('Zuklappen', () => {
     zeige(abweichend);
     waehle(runde('final'), 'shootout');
     expect(klapper().getAttribute('aria-expanded')).toBe('true');
+  });
+});
+
+const abweichendImFinale: FinalsConfig = {
+  preset: 'top-4', tiebreaker: 'shootout', tiebreakerByRound: { final: 'overtime-then-shootout' },
+};
+const dauerfeld = (name: string) => screen.getByRole('spinbutton', { name: k(`finalsConfig.tiebreaker.${name}`) });
+
+describe('Dauer bei abweichender Runde und Wechsel oben (@W2A-007)', () => {
+  it('oben Strafstoßschießen, Finale mit Verlängerung: die Dauer ist einstellbar', () => {
+    zeige(abweichendImFinale);
+    fireEvent.change(dauerfeld('overtimeDuration'), { target: { value: '8' } });
+
+    expect(gespeichert?.tiebreakerDuration).toBe(8);
+  });
+
+  it('oben hin und zurück: das Finale behält seine Regel und die Dauer bleibt', () => {
+    zeige(abweichendImFinale);
+    waehle(alle(), 'goldenGoal');
+    waehle(alle(), 'shootout');
+
+    expect(regel('final')).toBe('overtime-then-shootout');
+    expect(regel('semifinal')).toBe('shootout');
+    expect(dauerfeld('overtimeDuration')).toBeTruthy();
+  });
+
+  it('Grenzfall: oben genau auf die Regel des Finales und zurück – das Finale behält sie, der Block bleibt offen', () => {
+    zeige(abweichendImFinale);
+    waehle(alle(), 'overtime-then-shootout');
+    expect(klapper().getAttribute('aria-expanded')).toBe('true');
+    waehle(alle(), 'shootout');
+
+    expect(regel('final')).toBe('overtime-then-shootout');
+    expect(regel('semifinal')).toBe('shootout');
+  });
+
+  it('Platzierungsspiele werden bei offenem Block wie jede andere Runde behandelt', () => {
+    zeige({ preset: 'top-4', tiebreaker: 'shootout', tiebreakerByRound: { final: 'goldenGoal', semifinal: 'shootout', placement: 'shootout' } });
+    waehle(alle(), 'overtime-then-shootout');
+
+    expect(runde('semifinal').value).toBe('shootout');
+    expect(runde('placement').value).toBe('shootout');
+    expect(runde('final').value).toBe('goldenGoal');
+  });
+
+  it('gemischt (Golden Goal und Verlängerung) heißt die eine Dauer neutral', () => {
+    zeige({ preset: 'top-4', tiebreaker: 'goldenGoal', tiebreakerByRound: { final: 'overtime-then-shootout' } });
+    expect(dauerfeld('mixedDuration')).toBeTruthy();
+  });
+
+  it('nutzt keine wirksame Runde Verlängerung oder Golden Goal, steht keine Dauer da', () => {
+    zeige({ preset: 'final-only', tiebreaker: 'goldenGoal', tiebreakerByRound: { final: 'shootout', placement: 'shootout' } });
+    expect(screen.queryByRole('spinbutton')).toBeNull();
+  });
+});
+
+describe('ohne gespeicherte Regel', () => {
+  it('zeigt, wonach wirklich gespielt wird, und speichert beim Öffnen nichts', () => {
+    const start: FinalsConfig = { preset: 'top-4' };
+    zeige(start);
+
+    expect(alle().value).toBe(regel('final'));
+    expect(alle().value).toBe('overtime-then-shootout');
+    expect(gespeichert).toBe(start);
+  });
+
+  it('Strafstoßschießen lässt sich dann wählen', () => {
+    zeige();
+    waehle(alle(), 'shootout');
+    expect(regel('final')).toBe('shootout');
+  });
+});
+
+describe('Satz zum Ausgang nach Verlängerung oder Golden Goal', () => {
+  const satz = () => screen.queryAllByText(k('finalsConfig.tiebreaker.thenShootout'));
+
+  it('fehlt, wenn alles per Strafstoßschießen entschieden wird', () => {
+    zeige({ preset: 'top-4', tiebreaker: 'shootout' });
+    expect(satz()).toHaveLength(0);
+  });
+
+  it.each(['overtime-then-shootout', 'goldenGoal'] as const)('steht bei %s genau einmal, auch aufgeklappt', (mode) => {
+    zeige({ preset: 'top-4', tiebreaker: mode });
+    fireEvent.click(klapper());
+    expect(satz()).toHaveLength(1);
+  });
+
+  it('steht auch, wenn nur eine Runde Verlängerung hat', () => {
+    zeige(abweichendImFinale);
+    expect(satz()).toHaveLength(1);
+  });
+});
+
+describe('Rückfrage und Tastatur', () => {
+  it('der Fokus liegt zuerst auf „Abbrechen“ und bleibt dort', async () => {
+    zeige(abweichendImFinale);
+    fireEvent.click(klapper());
+    await new Promise((fertig) => { setTimeout(fertig, 80); });
+
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: k('actions.cancel') }));
   });
 });

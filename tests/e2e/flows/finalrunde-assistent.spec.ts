@@ -149,3 +149,59 @@ test('@W2A-007 eine Regel für alle, Abweichung je Runde per Tastatur, Verwerfen
   await expect(knopf).toHaveAttribute('aria-expanded', 'false');
   await expect(finale).toHaveCount(0);
 });
+
+/** Kasten aufgeklappt, mit einer Abweichung im Finale. */
+const mitAbweichung = async (page: Page, breite: number): Promise<Record<string, unknown>> => {
+  const wizard = await zurFinalrunde(page, 'de', breite);
+  await page.getByTestId('tiebreaker-all').selectOption('shootout');
+  await page.getByTestId('tiebreaker-by-round-knopf').click();
+  await page.getByTestId('tiebreaker-round-final').selectOption('goldenGoal');
+  return wizard;
+};
+
+test('@W2A-007 zweimal Enter auf der Aufklapp-Zeile verwirft nichts', async ({ page }) => {
+  const wizard = await mitAbweichung(page, 390);
+  await page.getByTestId('tiebreaker-by-round-knopf').press('Enter');
+  const abbrechen = page.getByRole('button', { name: 'Abbrechen' });
+  await expect(abbrechen).toBeVisible();
+  // der gemeinsame Dialog setzt den Fokus teils erst nach 50 ms
+  await page.waitForTimeout(200);
+  await expect(abbrechen).toBeFocused();
+  await page.keyboard.press('Enter');
+
+  await expect(page.getByTestId('tiebreaker-round-final')).toHaveValue('goldenGoal');
+  await expect(page.getByRole('button', { name: text(wizard, 'finalsConfig.tiebreaker.discard.confirm'), exact: true })).toBeVisible();
+});
+
+test('@W2A-007 am Handy nutzen die Rundenfelder die volle Breite, der Pfeil lässt Tipps durch', async ({ page }) => {
+  await mitAbweichung(page, 390);
+  for (const testId of ['tiebreaker-all', 'tiebreaker-round-semifinal', 'tiebreaker-round-final']) {
+    const feld = (await page.getByTestId(testId).boundingBox())!;
+    const zeile = (await page.getByTestId(`${testId}-row`).boundingBox())!;
+    expect(feld.width, `${testId}: volle Breite`).toBeGreaterThanOrEqual(zeile.width - 1);
+
+    const pfeil = page.getByTestId(`${testId}-pfeil`);
+    await expect(pfeil).toBeVisible();
+    await pfeil.scrollIntoViewIfNeeded();
+    const trifft = await pfeil.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const select = element.previousElementSibling as HTMLSelectElement;
+      const ende = select.getBoundingClientRect().right - parseFloat(getComputedStyle(select).paddingRight);
+      return {
+        ziel: document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2) === select,
+        textEndetDavor: ende <= box.left,
+      };
+    });
+    expect(trifft, testId).toEqual({ ziel: true, textEndetDavor: true });
+  }
+});
+
+test('@W2A-007 am PC stehen Rundenname und Feld nebeneinander', async ({ page }) => {
+  await mitAbweichung(page, 1280);
+  const zeile = page.getByTestId('tiebreaker-round-final-row');
+  const name = (await zeile.locator('label').boundingBox())!;
+  const feld = (await page.getByTestId('tiebreaker-round-final').boundingBox())!;
+
+  expect(feld.x).toBeGreaterThan(name.x + name.width);
+  expect(feld.y).toBeLessThan(name.y + name.height);
+});

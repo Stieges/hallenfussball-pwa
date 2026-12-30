@@ -15,3 +15,8 @@ export function OptionenKasten({ titel, testId, children }: OptionenKastenProps)
     </section>
   );
 }
+
+/** Ein kurzer erklärender Satz unter einer Auswahl im Kasten. */
+export function KastenHinweis({ children }: { children: ReactNode }): ReactElement {
+  return <p className="m-0 text-body-sm text-text-secondary">{children}</p>;
+}

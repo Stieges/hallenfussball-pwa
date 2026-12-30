@@ -376,7 +376,9 @@
         "title": "Abweichungen verwerfen?",
         "message": "Alle Runden folgen dann wieder der Auswahl bei „Alle K.-o.-Spiele“.",
         "confirm": "Verwerfen"
-      }
+      },
+      "mixedDuration": "Dauer der Verlängerung:",
+      "thenShootout": "Danach noch unentschieden: Strafstoßschießen."
     }
   },
   "finalsOptions": {

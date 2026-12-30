@@ -15,7 +15,7 @@ interface TiebreakerRowProps {
 export const TiebreakerRow: React.FC<TiebreakerRowProps> = ({ testId, label, value, options, onChange }) => {
   const id = useId();
   return (
-    <BeschriftungsZeile testId={`${testId}-row`} feldId={id} beschriftung={label}>
+    <BeschriftungsZeile testId={`${testId}-row`} feldId={id} beschriftung={label} feldBreit>
       <Select
         id={id}
         data-testid={testId}
@@ -27,7 +27,7 @@ export const TiebreakerRow: React.FC<TiebreakerRowProps> = ({ testId, label, val
             onChange(gewaehlt.value);
           }
         }}
-        style={{ width: 'auto', maxWidth: '100%', minWidth: 0 }}
+        style={{ maxWidth: '100%', minWidth: 0 }}
       />
     </BeschriftungsZeile>
   );

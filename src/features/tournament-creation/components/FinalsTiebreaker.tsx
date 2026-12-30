@@ -1,19 +1,19 @@
 /**
  * Schritt 2: Entscheidung bei Unentschieden in der Finalrunde – eine Regel für alle K.-o.-Spiele, je Runde nur auf Wunsch
  * abweichend (@W2A-007, @W2A-039). Weicht eine Runde ab, ist der Block „Je Runde unterschiedlich“ immer offen.
+ * Ein Wechsel oben löscht bei offenem Block nichts; verworfen wird nur über die Rückfrage.
  */
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Tournament, FinalsConfig, TiebreakerMode, TiebreakerRoundKey } from '../../../types/tournament';
-import { knockoutRoundsForPreset, presetHasPlacementGames } from '../../../core/match/tiebreakDecision';
-import { getSportConfig, DEFAULT_SPORT_ID } from '../../../config/sports';
+import { TIEBREAK_FALLBACK_MODE } from '../../../core/match/tiebreakDecision';
 import { AufklappBlock } from '../../../components/ui/molecules/AufklappBlock';
-import { OptionenKasten } from '../../../components/ui/molecules/OptionenKasten';
+import { KastenHinweis, OptionenKasten } from '../../../components/ui/molecules/OptionenKasten';
 import { ZeilenStapel } from '../../../components/ui/molecules/BeschriftungsZeile';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { TiebreakerRow } from './TiebreakerRow';
 import { TiebreakerDuration } from './TiebreakerDuration';
-import { hatAbweichung, ohneMitlaeufer } from './tiebreakerAbweichung';
+import { hatAbweichung, ohneRunden, sichtbareRunden, wirksameRegel } from './tiebreakerAbweichung';
 
 interface FinalsTiebreakerProps {
   formData: Partial<Tournament>;
@@ -27,6 +27,16 @@ const nameKey = (mode: TiebreakerMode) => (mode === 'overtime-then-shootout'
   ? 'finalsConfig.tiebreaker.byRoundOvertimeThenShootout' as const
   : `finalsConfig.tiebreaker.options.${mode}` as const);
 
+/** Eine Dauer für alle Runden: bei Mischung aus Golden Goal und Verlängerung neutral benannt. */
+const dauerKey = (modi: ReadonlySet<TiebreakerMode>) => {
+  if (modi.size > 1) {
+    return 'finalsConfig.tiebreaker.mixedDuration' as const;
+  }
+  return modi.has('goldenGoal')
+    ? 'finalsConfig.tiebreaker.goldenGoalDuration' as const
+    : 'finalsConfig.tiebreaker.overtimeDuration' as const;
+};
+
 export const FinalsTiebreaker: React.FC<FinalsTiebreakerProps> = ({ formData, onUpdate }) => {
   const { t } = useTranslation('wizard');
   const rundenId = useId();
@@ -39,19 +49,21 @@ export const FinalsTiebreaker: React.FC<FinalsTiebreakerProps> = ({ formData, on
   }
 
   const auswahl = MODES.map((mode) => ({ value: mode, label: t(nameKey(mode)) }));
-  const sportRules = getSportConfig(formData.sportId ?? DEFAULT_SPORT_ID).rules;
-  const alle = formData.finalsConfig?.tiebreaker ?? sportRules.defaultTiebreaker ?? 'shootout';
-  const dauer = formData.finalsConfig?.tiebreakerDuration ?? sportRules.defaultTiebreakerDuration ?? 5;
+  // Ohne gespeicherte Werte: genau das, womit gespielt wird (`tiebreakSource`, `serverRules`); gespeichert wird dadurch nichts.
+  const alle = formData.finalsConfig?.tiebreaker ?? TIEBREAK_FALLBACK_MODE;
+  const dauer = formData.finalsConfig?.tiebreakerDuration ?? 5;
   const runden = formData.finalsConfig?.tiebreakerByRound;
   const abweichung = hatAbweichung(preset, alle, runden);
   const offen = abweichung || geoeffnet;
+  const rundenZeilen = sichtbareRunden(preset);
+  const mitZeit = new Set(rundenZeilen.map((runde) => wirksameRegel(runde, alle, runden)).filter((mode) => mode !== 'shootout'));
 
   const speichere = (aenderung: Partial<FinalsConfig>) =>
     onUpdate('finalsConfig', { ...formData.finalsConfig, preset, ...aenderung });
 
   const waehleAlle = (tiebreaker: TiebreakerMode) => {
     setGeoeffnet(offen);
-    speichere({ tiebreaker, tiebreakerByRound: ohneMitlaeufer(runden, alle) });
+    speichere({ tiebreaker, tiebreakerByRound: offen ? runden : ohneRunden(runden, rundenZeilen) });
   };
 
   const waehleRunde = (runde: TiebreakerRoundKey, mode: TiebreakerMode) => {
@@ -73,11 +85,6 @@ export const FinalsTiebreaker: React.FC<FinalsTiebreakerProps> = ({ formData, on
     speichere({ tiebreakerByRound: undefined });
   };
 
-  const rundenZeilen: TiebreakerRoundKey[] = [
-    ...knockoutRoundsForPreset(preset),
-    ...(presetHasPlacementGames(preset) ? ['placement' as const] : []),
-  ];
-
   return (
     <OptionenKasten testId="finals-tiebreaker" titel={t('finalsConfig.tiebreaker.title')}>
       <TiebreakerRow
@@ -88,13 +95,16 @@ export const FinalsTiebreaker: React.FC<FinalsTiebreakerProps> = ({ formData, on
         onChange={waehleAlle}
       />
 
-      {alle !== 'shootout' && (
-        <TiebreakerDuration
-          label={t(alle === 'goldenGoal' ? 'finalsConfig.tiebreaker.goldenGoalDuration' : 'finalsConfig.tiebreaker.overtimeDuration')}
-          unit={t('finalsConfig.tiebreaker.minutes')}
-          value={dauer}
-          onChange={(tiebreakerDuration) => speichere({ tiebreakerDuration })}
-        />
+      {mitZeit.size > 0 && (
+        <>
+          <TiebreakerDuration
+            label={t(dauerKey(mitZeit))}
+            unit={t('finalsConfig.tiebreaker.minutes')}
+            value={dauer}
+            onChange={(tiebreakerDuration) => speichere({ tiebreakerDuration })}
+          />
+          <KastenHinweis>{t('finalsConfig.tiebreaker.thenShootout')}</KastenHinweis>
+        </>
       )}
 
       <AufklappBlock
@@ -110,7 +120,7 @@ export const FinalsTiebreaker: React.FC<FinalsTiebreakerProps> = ({ formData, on
               key={runde}
               testId={`tiebreaker-round-${runde}`}
               label={t(`finalsConfig.tiebreaker.byRound.${runde}`)}
-              value={runden?.[runde] ?? (runde === 'placement' ? runden?.final ?? alle : alle)}
+              value={wirksameRegel(runde, alle, runden)}
               options={auswahl}
               onChange={(mode) => waehleRunde(runde, mode)}
             />
@@ -120,6 +130,8 @@ export const FinalsTiebreaker: React.FC<FinalsTiebreakerProps> = ({ formData, on
 
       {fragtNach && (
         <ConfirmDialog
+          // Fokus zuerst auf „Abbrechen“, Enter löst nichts aus: zweimal Enter verwirft nichts
+          variant="danger"
           title={t('finalsConfig.tiebreaker.discard.title')}
           message={t('finalsConfig.tiebreaker.discard.message')}
           confirmText={t('finalsConfig.tiebreaker.discard.confirm')}
