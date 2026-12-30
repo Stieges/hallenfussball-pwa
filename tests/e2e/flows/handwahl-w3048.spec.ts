@@ -138,3 +138,52 @@ for (const [breite, hoehe] of [[390, 844], [1440, 900]] as const) {
     await expect(page.getByText(/\d+ Spiele haben noch keinen Schiedsrichter/)).toBeVisible();
   });
 }
+
+/** Passt der längste Eintrag der Auswahl ganz hinein? Gemessen mit der Schrift der Auswahl selbst. */
+const passt = (page: Page): Promise<Array<{ fehlt: number; hoehe: number }>> =>
+  editorSpiele(page).evaluateAll((selects) => selects.map((element) => {
+    const select = element as HTMLSelectElement;
+    const stil = getComputedStyle(select);
+    const stift = document.createElement('canvas').getContext('2d')!;
+    stift.font = `${stil.fontWeight} ${stil.fontSize} ${stil.fontFamily}`;
+    const text = Math.max(...Array.from(select.options, (o) => stift.measureText(o.text).width));
+    const platz = select.clientWidth - parseFloat(stil.paddingLeft) - parseFloat(stil.paddingRight);
+    return { fehlt: Math.max(0, Math.ceil(text - platz)), hoehe: select.getBoundingClientRect().height };
+  }));
+
+for (const [breite, hoehe] of [[360, 740], [390, 844], [1440, 900]] as const) {
+  test(`@W3-048 Auswahl je Spiel ist ganz lesbar, Block per Tastatur bedienbar (${String(breite)} px)`, async ({ page }) => {
+    await page.setViewportSize({ width: breite, height: hoehe });
+    await oeffneVorschau(page);
+    const schalter = page.getByRole('button', { name: /Manuelle Schiedsrichter-Zuweisung/ });
+    await expect(schalter).toHaveAttribute('aria-expanded', 'false');
+    await schalter.focus();
+    await page.keyboard.press('Enter');
+    await expect(schalter).toHaveAttribute('aria-expanded', 'true');
+    await expect(schalter).not.toContainText(/[▼🟨]/u);
+    for (const auswahl of await passt(page)) {
+      expect(auswahl.fehlt).toBe(0);
+      expect(auswahl.hoehe).toBeGreaterThanOrEqual(44);
+    }
+    // nichts läuft seitlich über, weder die Seite noch die Liste der Spiele
+    const ueberlauf = await editorSpiele(page).first().evaluate((select) => {
+      let weit = document.documentElement.scrollWidth - document.documentElement.clientWidth;
+      for (let e = select.parentElement; e; e = e.parentElement) {
+        if (getComputedStyle(e).overflowX !== 'visible') { weit = Math.max(weit, e.scrollWidth - e.clientWidth); }
+      }
+      return weit;
+    });
+    expect(ueberlauf).toBe(0);
+    await page.keyboard.press('Space');
+    await expect(schalter).toHaveAttribute('aria-expanded', 'false');
+    // derselbe Block im Spielplan des fertigen Turniers
+    const id = await stelleFertig(page);
+    await page.goto(`/#/tournament/${id}/schedule`);
+    await schalter.click();
+    for (const auswahl of await passt(page)) { expect(auswahl.fehlt).toBe(0); }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+    const block = (await page.locator('.referee-assignment-editor').boundingBox())!;
+    expect(block.x).toBeGreaterThanOrEqual(0);
+    expect(block.x + block.width).toBeLessThanOrEqual(breite);
+  });
+}

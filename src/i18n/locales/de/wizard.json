@@ -759,6 +759,8 @@
     "affectedMore": "Betrifft: {{games}} und {{count}} weitere",
     "lost_one": "{{count}} Schiedsrichter-Wahl von Hand entfällt. Bitte teile im Spielplan neu ein.",
     "lost_other": "{{count}} Schiedsrichter-Wahlen von Hand entfallen. Bitte teile im Spielplan neu ein.",
+    "lostOff_one": "{{count}} Schiedsrichter-Wahl von Hand entfällt.",
+    "lostOff_other": "{{count}} Schiedsrichter-Wahlen von Hand entfallen.",
     "dismiss": "Verstanden"
   },
   "refereeEditor": {

@@ -133,6 +133,7 @@ export const ReplanPanel: React.FC<ReplanPanelProps> = ({
             {/* @W3-049: beim Neuplanen entfallende Wahlen nur melden, nicht übertragen */}
             <HandRefereeHint
               lost
+              refereesOff={(preview.schedule.refereeConfig?.mode ?? 'none') === 'none'}
               count={preview.lostRefereeMatches?.length ?? 0}
               games={preview.lostRefereeMatches?.map((m) => matchGameName(m, teams))}
             />

@@ -13,6 +13,8 @@ interface HandRefereeHintProps {
   games?: ReadonlyArray<string | null>;
   /** @W3-049: beim Neuplanen entfallende Wahlen */
   lost?: boolean;
+  /** Schiedsrichter sind ausgeschaltet: im Spielplan gibt es nichts neu einzuteilen */
+  refereesOff?: boolean;
   /** Überholte Wahlen verwerfen (Vorschau); ohne die Angabe („Neuplanung prüfen“) gibt es hier nichts einzuteilen */
   onDismiss?: () => void;
 }
@@ -20,13 +22,15 @@ interface HandRefereeHintProps {
 /** So viele Spiele nennt der Hinweis, der Rest wird gezählt. */
 const NAMED_GAMES = 3;
 
-export const HandRefereeHint: React.FC<HandRefereeHintProps> = ({ count, games, lost, onDismiss }) => {
+export const HandRefereeHint: React.FC<HandRefereeHintProps> = ({ count, games, lost, refereesOff, onDismiss }) => {
   const { t } = useTranslation('wizard');
   if (count === 0) { return null; }
-  const names = games && !games.includes(null) ? [...new Set(games)] : [];
-  const listed = names.slice(0, NAMED_GAMES).join(', ');
-  const more = names.length - NAMED_GAMES;
-  const replanKey = lost ? 'refereeHand.lost' : 'refereeHand.staleReplan';
+  const named = (games && !games.includes(null) ? [...new Set(games)] : []).slice(0, NAMED_GAMES);
+  const listed = named.join(', ');
+  // gezählt werden Wahlen, nicht Namen: zwei Spiele derselben Teams heißen gleich
+  const more = count - named.length;
+  const lostKey = refereesOff ? 'refereeHand.lostOff' : 'refereeHand.lost';
+  const replanKey = lost ? lostKey : 'refereeHand.staleReplan';
   return (
     <div style={{ marginBottom: cssVars.spacing.md }}>
       <InlineNotice

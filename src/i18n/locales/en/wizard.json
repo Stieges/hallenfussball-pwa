@@ -759,6 +759,8 @@
     "affectedMore": "Affected: {{games}} and {{count}} more",
     "lost_one": "{{count}} manual referee choice will be dropped. Please assign it again in the schedule.",
     "lost_other": "{{count}} manual referee choices will be dropped. Please assign them again in the schedule.",
+    "lostOff_one": "{{count}} manual referee choice will be dropped.",
+    "lostOff_other": "{{count}} manual referee choices will be dropped.",
     "dismiss": "Got it"
   },
   "refereeEditor": {

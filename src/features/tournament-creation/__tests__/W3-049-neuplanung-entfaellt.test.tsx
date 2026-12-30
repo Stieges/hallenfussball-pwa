@@ -62,6 +62,13 @@ describe('@W3-049 „Neuplanung prüfen“', () => {
     expect(zeige({ ...t, numberOfFields: 3 })).toContain('1 Schiedsrichter-Wahl von Hand entfällt. Bitte teile im Spielplan neu ein.');
   });
 
+  it('Schiedsrichter beim Neuplanen ausgeschaltet: nennt die Wahlen, verlangt aber kein Neueinteilen', () => {
+    const t = festgelegt(2);
+    const text = zeige({ ...t, refereeConfig: { ...t.refereeConfig!, mode: 'none' } });
+    expect(text).toContain('2 Schiedsrichter-Wahlen von Hand entfallen.');
+    expect(text).not.toContain('Bitte teile');
+  });
+
   it('Gegenbeispiel: ohne Wahl von Hand kein Hinweis', () => {
     const t = festgelegt(0);
     expect(zeige({ ...t, numberOfFields: 3 })).toBe('');
