@@ -2,11 +2,7 @@
  * B1.4 – Bedingungen der Vorlage mit eingeschaltetem Schalter (Record Turniermodi, „Welche Finalrunden angeboten
  * werden“, @TM-176) und @TM-053 (jedes Team hat höchstens einen Platz in der ersten K.-o.-Runde). `:teil`.
  */
-import { describe, expect, it, vi } from 'vitest';
-
-vi.mock('../finalsSwitches', () => ({
-  FINALS_NEW_TEMPLATES_ENABLED: true, FINALS_ALLOCATION_ENABLED: false, FINALS_ROUND_OF_16_ENABLED: false,
-}));
+import { describe, expect, it } from 'vitest';
 
 import { buildFinalsTemplate, FinalsTemplateError } from '../finalsTemplates';
 import { finalsOffers } from '../finalsOffer';

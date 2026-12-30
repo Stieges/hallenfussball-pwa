@@ -1,7 +1,7 @@
 /**
- * B1.4 – Sperre bis B1.5: Ohne Schalter-Ersatz ändert sich für 1 und 2 Gruppen nichts, und ab 3 Gruppen bleibt die
- * Finalrunde gesperrt wie vorher. Vergleichsmaßstab ist die eingefrorene Kopie des Stands vor dem Umbau
- * (`legacyFinalsDefinitions`). Record Turniermodi: @TM-142, @TM-181; Bestand.
+ * B1.5 – nach dem Öffnen der Finalrunde für 4 und 8 Gruppen (Record Turniermodi: @TM-142, @TM-175, @TM-176, @TM-181; Bestand).
+ * Für 1 und 2 Gruppen ändert sich bei „Nur Finale“, „Top 4“ und „Alle Plätze“ nichts gegenüber dem eingefrorenen Stand
+ * vor dem Umbau (`legacyFinalsDefinitions`).
  */
 import { describe, expect, it } from 'vitest';
 import { buildFinalsTemplate, FinalsTemplateError } from '../finalsTemplates';
@@ -15,38 +15,43 @@ const SEMIFINALS = [
 ];
 const FINAL = 'Finale: semi1-winner – semi2-winner';
 
-describe('Sperre: die Finalrunde ab 3 Gruppen bleibt gesperrt wie vorher', () => {
-  it.each([3, 4, 8])('%i Gruppen → „nur für 1 oder 2 Gruppen“', (groups) => {
-    const sizes = Array.from({ length: groups }, () => 4);
-    for (const preset of ['top-4', 'top-8', 'all-places'] as const) {
-      expect(() => buildFinalsTemplate(groups, sizes, { preset })).toThrow(FinalsTemplateError);
-      expect(() => buildFinalsTemplate(groups, sizes, { preset })).toThrow(/nur für 1 oder 2 Gruppen/);
-    }
+describe('Finalrunde ab 3 Gruppen (@TM-175)', () => {
+  const sizesOf = (groups: number): number[] => Array.from({ length: groups }, () => 4);
+  const quarterfinals = (plan: readonly PlayoffMatchDefinition[]): number => plan.filter((d) => d.phase === 'quarterfinal').length;
+
+  it.each([4, 8])('%i Gruppen mit „top-8“ → vier Viertelfinale', (groups) => {
+    expect(quarterfinals(buildFinalsTemplate(groups, sizesOf(groups), { preset: 'top-8' }))).toBe(4);
+  });
+
+  it('4 Gruppen mit „top-4“ → die Gruppensieger im Halbfinale', () => {
+    expect(sides(buildFinalsTemplate(4, sizesOf(4), { preset: 'top-4' })).slice(0, 2).join(' ')).not.toMatch(/2nd/);
+  });
+
+  it('3 Gruppen → „folgt“, kein Plan ohne Gruppe C', () => {
+    expect(() => buildFinalsTemplate(3, sizesOf(3), { preset: 'top-8' })).toThrow(FinalsTemplateError);
+    expect(() => buildFinalsTemplate(3, sizesOf(3), { preset: 'top-8' })).toThrow(/folgt/);
   });
 });
 
-describe('Sperre: 2 Gruppen mit gespeichertem „top-8“ oder „top-16“ spielen weiter das Halbfinale über Kreuz', () => {
-  it.each([[4, 'top-8'], [4, 'top-16'], [5, 'top-8'], [5, 'top-16']] as const)('2 × %i mit %s', (perGroup, preset) => {
-    const plan = buildFinalsTemplate(2, [perGroup, perGroup], { preset });
-
-    expect(sides(plan)).toEqual([...SEMIFINALS, 'Spiel um Platz 3: semi1-loser – semi2-loser', FINAL]);
+describe('2 Gruppen mit „top-8“', () => {
+  it('2 × 5 → Viertelfinale', () => {
+    expect(buildFinalsTemplate(2, [5, 5], { preset: 'top-8' }).filter((d) => d.phase === 'quarterfinal')).toHaveLength(4);
   });
 
-  it('„top-8“ mit Platz 5 → Spiel um Platz 5 wie vorher', () => {
-    const plan = buildFinalsTemplate(2, [4, 4], { preset: 'top-8', placements: [5] });
-
-    expect(sides(plan)).toEqual([...SEMIFINALS, 'Spiel um Platz 5: group-a-3rd – group-b-3rd', FINAL]);
+  it('2 × 4 → zu klein, sichtbarer Fehler (niemand bliebe zurück)', () => {
+    expect(() => buildFinalsTemplate(2, [4, 4], { preset: 'top-8' })).toThrow(FinalsTemplateError);
+    expect(() => buildFinalsTemplate(2, [4, 4], { preset: 'top-8' })).toThrow(/zu klein/);
   });
 
   it('die gespeicherte Einstellung wird dabei nicht verändert', () => {
     const config: FinalsConfig = { preset: 'top-8' };
-    buildFinalsTemplate(2, [4, 4], config);
+    buildFinalsTemplate(2, [5, 5], config);
 
     expect(config).toEqual({ preset: 'top-8' });
   });
 });
 
-describe('@TM-142 (ohne Schalter) 4 Teams in der Finalrunde', () => {
+describe('@TM-142 4 Teams in der Finalrunde', () => {
   it('2 Gruppen: über Kreuz, dann Platz 3 und Finale', () => {
     expect(sides(buildFinalsTemplate(2, [4, 4], { preset: 'top-4' })))
       .toEqual([...SEMIFINALS, 'Spiel um Platz 3: semi1-loser – semi2-loser', FINAL]);
@@ -60,7 +65,7 @@ describe('@TM-142 (ohne Schalter) 4 Teams in der Finalrunde', () => {
   });
 });
 
-const PRESETS: FinalsPreset[] = ['none', 'final-only', 'top-4', 'top-8', 'top-16', 'all-places'];
+const PRESETS: FinalsPreset[] = ['none', 'final-only', 'top-4', 'all-places'];
 const PLACEMENTS: Array<number[] | undefined> = [undefined, [], [3], [5], [7], [3, 5], [3, 7], [5, 7], [3, 5, 7], [9]];
 const SIZES = [2, 3, 4, 5, 6];
 const TEAMS_PER_GROUP: number[][] = [...SIZES.map((a) => [a]), ...SIZES.flatMap((a) => SIZES.map((b) => [a, b]))];

@@ -9,14 +9,14 @@ export function wirksameRegel(runde: TiebreakerRoundKey, alle: TiebreakerMode, r
   return runden[runde] ?? (runde === 'placement' ? runden.final ?? alle : alle);
 }
 
-/** Die Zeilen, die der Kasten für diesen Finalrunden-Typ zeigt. */
+/** Die Zeilen eines Finalrunden-Typs, wenn es keinen erzeugbaren Plan gibt. */
 export function sichtbareRunden(preset: FinalsPreset): TiebreakerRoundKey[] {
   return [...knockoutRoundsForPreset(preset), ...(presetHasPlacementGames(preset) ? ['placement' as const] : [])];
 }
 
 /** Gilt in irgendeiner sichtbaren Runde etwas anderes als in „Alle K.-o.-Spiele“? */
-export function hatAbweichung(preset: FinalsPreset, alle: TiebreakerMode, runden: RundenRegeln = {}): boolean {
-  return sichtbareRunden(preset).some((runde) => wirksameRegel(runde, alle, runden) !== alle);
+export function hatAbweichung(zeilen: readonly TiebreakerRoundKey[], alle: TiebreakerMode, runden: RundenRegeln = {}): boolean {
+  return zeilen.some((runde) => wirksameRegel(runde, alle, runden) !== alle);
 }
 
 /**

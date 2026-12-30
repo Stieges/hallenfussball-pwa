@@ -205,3 +205,173 @@ test('@W2A-007 am PC stehen Rundenname und Feld nebeneinander', async ({ page })
   expect(feld.x).toBeGreaterThan(name.x + name.width);
   expect(feld.y).toBeLessThan(name.y + name.height);
 });
+
+// ── @TM-175 Turniertag-Kette im Browser: 4 Gruppen, 8 Teams ins Viertelfinale, bis zum Finale ──────────────────────
+
+interface GespeichertesSpiel {
+  id: string; group?: string; isFinal?: boolean; phase?: string; finalType?: string; teamA?: string; teamB?: string;
+  slotA?: { kind: string; teamId?: string }; slotB?: { kind: string; teamId?: string };
+}
+interface GespeichertesTurnier { id: string; teams: { id: string; name: string; group?: string }[]; matches: GespeichertesSpiel[] }
+
+const gespeichert = (page: Page): Promise<GespeichertesTurnier> =>
+  page.evaluate(() => new Promise<GespeichertesTurnier>((resolve, reject) => {
+    const anfrage = indexedDB.open('hallenfussball', 1);
+    anfrage.onerror = () => { reject(new Error('IndexedDB nicht lesbar')); };
+    anfrage.onsuccess = () => {
+      const lesen = anfrage.result.transaction('cache', 'readonly').objectStore('cache').get('tournaments');
+      lesen.onsuccess = () => {
+        anfrage.result.close();
+        resolve((lesen.result as { value: GespeichertesTurnier[] }).value[0]);
+      };
+    };
+  }));
+
+/** Teamname einer Seite (leer, solange der Platz nicht besetzt ist). */
+const seite = (t: GespeichertesTurnier, spiel: GespeichertesSpiel, s: 'A' | 'B'): string => {
+  const slot = s === 'A' ? spiel.slotA : spiel.slotB;
+  const id = slot?.kind === 'team' ? slot.teamId : (s === 'A' ? spiel.teamA : spiel.teamB);
+  return t.teams.find((team) => team.id === id)?.name ?? '';
+};
+const paarung = (t: GespeichertesTurnier, spiel: GespeichertesSpiel): string => `${seite(t, spiel, 'A')} - ${seite(t, spiel, 'B')}`;
+const runde = (t: GespeichertesTurnier, phase: string): GespeichertesSpiel[] => t.matches.filter((m) => m.isFinal === true && m.phase === phase);
+const nummer = (name: string): number => Number(name.replace(/\D/g, ''));
+
+/** Das Turnier liegt in der Zukunft: die App fragt je Gruppenspiel nach („noch nicht angepfiffen“, die Finalrunde nicht). */
+const trotzVorAnstoss = async (page: Page): Promise<void> => {
+  await page.getByRole('button', { name: 'Ja', exact: true }).click();
+};
+
+const trageEin = async (page: Page, id: string, heim: number, gast: number): Promise<void> => {
+  await page.getByTestId(`match-score-input-${id}-home`).fill(String(heim));
+  await page.getByTestId(`match-score-input-${id}-away`).fill(String(gast));
+  await page.getByTestId(`match-score-save-${id}`).click();
+};
+
+/** Gruppenspiele: in der Tabelle öffnet das Ergebnisfeld das Blatt „Endergebnis“ (@SL-195). */
+const trageInsBlatt = async (page: Page, id: string, heim: number, gast: number): Promise<void> => {
+  await page.locator(`[data-testid="match-circle-${id}"]:visible, [data-testid="match-goals-${id}"]:visible`).first().click();
+  if (await page.getByTestId('match-action-enterResult').isVisible()) { await page.getByTestId('match-action-enterResult').click(); }
+  await page.getByTestId('result-sheet-score-home').fill(String(heim));
+  await page.getByTestId('result-sheet-score-away').fill(String(gast));
+  await page.getByTestId('result-sheet-save').click();
+  await trotzVorAnstoss(page);
+  await expect(page.getByTestId('result-sheet')).toHaveCount(0);
+};
+
+/** Ohne Konto steht der Spielstatus nur in den Einträgen des Geräts, nicht im gespeicherten Turnier: daher an der Anzeige prüfen. */
+const gruppenspielFertig = async (page: Page, id: string): Promise<void> => {
+  await expect(page.getByTestId(`match-row-time-${id}`).first()).toContainText('Ende');
+};
+/** Finalrunden-Tabelle: ein gespeichertes Spiel hat keine Eingabefelder mehr. */
+const fertig = async (page: Page, id: string): Promise<void> => {
+  await expect(page.getByTestId(`match-score-input-${id}-home`)).toHaveCount(0);
+};
+
+test('@TM-175 4 Gruppen: acht Teams ins Viertelfinale, bis zum Finale (Kette im Browser)', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'Ergebniseingabe in der Tabelle (Desktop)');
+  test.setTimeout(240_000);
+  const wizard = texte('de', 'wizard');
+  const next = text(wizard, 'navigation.next');
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/#/tournament/new');
+  await page.locator('input[type="text"]').first().fill('Hallencup Nord');
+  await page.getByPlaceholder(text(wizard, 'location.placeholder')).first().fill('Sporthalle Nordheim');
+  await page.locator('input[type="date"]').first().fill('2030-01-05');
+  await page.locator('input[type="time"]').first().fill('10:00');
+  await weiter(page, next, 2);
+  await page.getByTestId('wizard-type-classic').click();
+  await weiter(page, next, 3);
+  await page.locator('select').filter({ has: page.locator('option[value="groupsAndFinals"]') }).selectOption('groupsAndFinals');
+  await stelle(page, text(wizard, 'step2.teamCount'), 16);
+  await stelle(page, text(wizard, 'step2.groupCount'), 4);
+  await stelle(page, text(wizard, 'step2.fieldCount'), 2);
+  const finalrunde = page.getByRole('button', { name: new RegExp(text(wizard, 'step2.finalsSection')) })
+    .and(page.locator('[aria-expanded]')).last();
+  if (await finalrunde.getAttribute('aria-expanded') !== 'true') { await finalrunde.click(); }
+  await page.getByTestId('finals-preset-top-8').click();
+  await page.getByTestId('tiebreaker-all').selectOption('shootout');
+  await weiter(page, next, 4);
+  await weiter(page, next, 5);
+  await page.getByTestId('wizard-generate-teams').click();
+  await page.getByTestId('wizard-auto-assign-groups').first().click();
+  await weiter(page, next, 6);
+  await page.getByTestId('wizard-show-preview').click();
+  await page.getByTestId('preview-publish').click();
+  await expect(page).not.toHaveURL(/\/tournament\/new/, { timeout: 45_000 });
+
+  let turnier = await gespeichert(page);
+  const gruppenSpiele = turnier.matches.filter((m) => m.isFinal !== true);
+  expect(gruppenSpiele).toHaveLength(24);
+  expect(runde(turnier, 'quarterfinal')).toHaveLength(4);
+
+  // Gruppenspiele: die kleinere Teamnummer gewinnt 2:0
+  await page.goto(`/#/tournament/${turnier.id}/schedule`);
+  for (const spiel of gruppenSpiele) {
+    const heim = nummer(seite(turnier, spiel, 'A')) < nummer(seite(turnier, spiel, 'B'));
+    await trageInsBlatt(page, spiel.id, heim ? 2 : 0, heim ? 0 : 2);
+    await gruppenspielFertig(page, spiel.id);
+  }
+
+  const buchstaben = ['A', 'B', 'C', 'D'];
+  await page.goto(`/#/tournament/${turnier.id}/standings`);
+  for (const gruppe of buchstaben) {
+    await page.getByTestId(`group-close-button-${gruppe}`).click();
+    await page.getByTestId('group-close-confirm').click();
+    await expect(page.getByTestId('group-close-dialog')).toHaveCount(0);
+  }
+
+  turnier = await gespeichert(page);
+  const platz = (rang: number, gruppe: string): string => turnier.teams
+    .filter((team) => team.group === gruppe).map((team) => team.name).sort((a, b) => nummer(a) - nummer(b))[rang - 1];
+  expect(runde(turnier, 'quarterfinal').map((spiel) => paarung(turnier, spiel))).toEqual([
+    `${platz(1, 'A')} - ${platz(2, 'B')}`, `${platz(1, 'C')} - ${platz(2, 'D')}`,
+    `${platz(1, 'B')} - ${platz(2, 'A')}`, `${platz(1, 'D')} - ${platz(2, 'C')}`,
+  ]);
+
+  await page.goto(`/#/tournament/${turnier.id}/schedule`);
+  const viertel = runde(turnier, 'quarterfinal');
+  const sieger: string[] = [];
+  for (const [i, spiel] of viertel.entries()) {
+    if (i === 0) {
+      // Viertelfinale 1 mit Strafstoßschießen
+      await trageEin(page, spiel.id, 1, 1);
+      await page.getByTestId('result-entry-shootout-home').fill('4');
+      await page.getByTestId('result-entry-shootout-away').fill('3');
+      await page.getByTestId('result-entry-shootout-save').click();
+    } else {
+      await trageEin(page, spiel.id, 2, 1);
+    }
+    await fertig(page, spiel.id);
+    sieger.push(seite(turnier, spiel, 'A'));
+    // Nach jedem Viertelfinale steht der Sieger im Halbfinale
+    await expect.poll(async () => {
+      const stand = await gespeichert(page);
+      return runde(stand, 'semifinal').flatMap((hf) => [seite(stand, hf, 'A'), seite(stand, hf, 'B')])[i];
+    }).toBe(sieger[i]);
+  }
+
+  turnier = await gespeichert(page);
+  expect(runde(turnier, 'semifinal').map((spiel) => paarung(turnier, spiel)))
+    .toEqual([`${sieger[0]} - ${sieger[1]}`, `${sieger[2]} - ${sieger[3]}`]);
+  for (const spiel of runde(turnier, 'semifinal')) {
+    await trageEin(page, spiel.id, 2, 1);
+    await fertig(page, spiel.id);
+  }
+
+  // Das Weiterkommen wird nach dem Speichern geschrieben: warten, bis beide Endspiele besetzt sind
+  await expect.poll(async () => {
+    const stand = await gespeichert(page);
+    return ['final', 'thirdPlace'].map((art) => paarung(stand, stand.matches.find((m) => m.finalType === art)!));
+  }).toEqual([`${sieger[0]} - ${sieger[2]}`, `${sieger[1]} - ${sieger[3]}`]);
+  turnier = await gespeichert(page);
+  const platz3 = turnier.matches.find((m) => m.finalType === 'thirdPlace')!;
+  const finale = turnier.matches.find((m) => m.finalType === 'final')!;
+  for (const spiel of [platz3, finale]) {
+    await trageEin(page, spiel.id, 3, 1);
+    await fertig(page, spiel.id);
+  }
+
+  await page.goto(`/#/tournament/${turnier.id}/standings`);
+  await page.screenshot({ path: testInfo.outputPath('endstand-4-gruppen.png'), fullPage: true });
+});

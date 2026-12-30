@@ -3,17 +3,16 @@
  * öffnen, und gespeichert bleibt die ursprüngliche Einstellung (@TM-004, @TM-229; `:teil`, Hinweis folgt mit 2b-2).
  */
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import type { Tournament } from '../../../types/tournament';
 
-vi.mock('../../../core/generators/finalsSwitches', () => ({
-  FINALS_ALLOCATION_ENABLED: false, FINALS_ROUND_OF_16_ENABLED: false, FINALS_NEW_TEMPLATES_ENABLED: true,
-}));
 vi.unmock('i18next');
 vi.unmock('react-i18next');
 
 import { initRealDeI18n } from '../../../test/realDeI18n';
+import { testUuid } from '../../../test/testIds';
+import { TournamentCreationService } from '../../../core/services/TournamentCreationService';
 
 await initRealDeI18n();
 
@@ -50,49 +49,31 @@ import { TournamentCreationScreen } from '../../../screens/TournamentCreationScr
 import { ToastProvider } from '../../../components/ui/Toast';
 
 const click = (element: Element): void => { fireEvent.click(element); };
-const weiter = (): void => click(screen.getByRole('button', { name: 'Weiter' }));
-
-function stepper(label: string, clicks: number): void {
-  const group = screen.getByText(label, { selector: 'label' }).parentElement!;
-  for (let i = 0; i < clicks; i++) { click(within(group).getByRole('button', { name: '+' })); }
-}
 
 describe('@TM-004:teil Vorschau mit „Alle Plätze“ und 4 Gruppen', () => {
-  it('öffnet mit derselben Finalrunde wie beim Festlegen; gespeichert bleibt „Alle Plätze“', async () => {
+  it('plant aus dem gespeicherten Entwurf dieselbe Finalrunde wie beim Festlegen; gespeichert bleibt „Alle Plätze“', async () => {
+    // „Alle Plätze“ ist seit dem Öffnen keine eigene Wahl mehr: so liegt es nur noch in einem gespeicherten Entwurf
+    const entwurf = TournamentCreationService.draftFrom({
+      title: 'Hallencup Nord', date: '2030-01-05', timeSlot: '09:00', location: { name: 'Sporthalle Nordheim' },
+      groupSystem: 'groupsAndFinals', numberOfTeams: 16, numberOfGroups: 4, numberOfFields: 1,
+      finalsConfig: { preset: 'all-places' },
+      teams: Array.from({ length: 16 }, (_, i) => ({ id: testUuid(i + 1), name: `Team ${String(i + 1)}`, group: 'ABCD'[i % 4] })),
+    });
     const element = (
-      <TournamentCreationScreen onBack={() => undefined} onSave={() => undefined} onNavigateToLogin={() => undefined}
-        onNavigateToRegister={() => undefined} onNavigateToProfile={() => undefined} />
+      <TournamentCreationScreen existingTournament={entwurf} onBack={() => undefined} onSave={() => undefined}
+        onNavigateToLogin={() => undefined} onNavigateToRegister={() => undefined} onNavigateToProfile={() => undefined} />
     );
-    const { container } = render(
-      <MemoryRouter initialEntries={['/tournament/new']}>
-        <ToastProvider><Routes><Route path="/tournament/new" element={element} /></Routes></ToastProvider>
+    render(
+      <MemoryRouter initialEntries={['/tournament/x/edit?step=6']}>
+        <ToastProvider><Routes><Route path="*" element={element} /></Routes></ToastProvider>
       </MemoryRouter>
     );
-    const [titel, ort, datum, uhrzeit] = Array.from(container.querySelectorAll('input[required]'));
-    fireEvent.change(titel, { target: { value: 'Hallencup Nord' } });
-    fireEvent.change(ort, { target: { value: 'Sporthalle Nordheim' } });
-    fireEvent.change(datum, { target: { value: '2030-01-05' } });
-    fireEvent.change(uhrzeit, { target: { value: '09:00' } });
-    weiter();
-    click(screen.getByTestId('wizard-type-classic'));
-    weiter();
-    fireEvent.change(screen.getByLabelText('Grundsystem'), { target: { value: 'groupsAndFinals' } });
-    stepper('Anzahl Teams', 12);
-    stepper('Anzahl Gruppen', 2);
-    stepper('Anzahl Felder', 1);
-    click(screen.getAllByRole('button', { name: /Finalrunde/ }).filter((b) => b.hasAttribute('aria-expanded')).slice(-1)[0]);
-    if (!screen.queryByTestId('finals-preset-all-places')) { click(screen.getByTestId('finals-advanced-options-toggle')); }
-    click(screen.getByTestId('finals-preset-all-places'));
-    weiter();
-    weiter();
-    click(screen.getByTestId('wizard-generate-teams'));
-    click(screen.getAllByTestId('wizard-auto-assign-groups')[0]);
-    weiter();
     click(screen.getByTestId('wizard-show-preview'));
-    click(await screen.findByTestId('preview-publish'));
-    await waitFor(() => expect((spies.saved as Tournament[]).some((t) => t.status === 'published')).toBe(true));
-    const published = (spies.saved as Tournament[]).filter((t) => t.status === 'published').slice(-1)[0];
-    expect(published.finalsConfig?.preset).toBe('all-places');
-    expect(published.matches.filter((m) => m.phase !== 'groupStage')).toHaveLength(4);
+    // ein gespeicherter Entwurf wird über das Neu-Planen mit Vorschau erzeugt (@W5-005)
+    click(await screen.findByTestId('replan-confirm'));
+    await waitFor(() => expect((spies.saved as Tournament[]).some((t) => t.matches.length > 0)).toBe(true));
+    const saved = (spies.saved as Tournament[]).filter((t) => t.matches.length > 0).slice(-1)[0];
+    expect(saved.finalsConfig?.preset).toBe('all-places');
+    expect(saved.matches.filter((m) => m.phase !== 'groupStage')).toHaveLength(4);
   }, 60000);
 });

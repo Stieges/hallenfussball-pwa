@@ -20,6 +20,8 @@ import {
   RoundCountField,
   RoundCountSummary, GroupAssignmentModeHint,
 } from './components';
+import { FinalsDefaultNotice } from './components/FinalsDefaultNotice';
+import { finalsSummaryKey } from './components/finalsSummary';
 import { useRoundRobinEstimate } from './hooks/useRoundRobinEstimate';
 import { useCockpitTon } from '../../components/live-cockpit/hooks/useCockpitTon';
 import { MatchCockpitSettingsPanel } from '../../components/match-settings/MatchCockpitSettingsPanel';
@@ -80,19 +82,6 @@ export const Step2_ModeAndSystem: React.FC<Step2Props> = ({
     const gameDuration = formData.groupPhaseGameDuration ?? 10;
     const breakDuration = formData.groupPhaseBreakDuration ?? 2;
     return t('step2.summaries.time', { game: gameDuration, break: breakDuration });
-  };
-
-  // Helper to get finals summary
-  const getFinalsSummary = (): string => {
-    const preset = formData.finalsConfig?.preset ?? 'none';
-    switch (preset) {
-      case 'none': return t('step2.summaries.finalsNone');
-      case 'final-only': return t('step2.summaries.finalsFinalOnly');
-      case 'top-4': return t('step2.summaries.finalsTop4');
-      case 'top-8': return t('step2.summaries.finalsTop8');
-      case 'top-16': return t('step2.summaries.finalsTop16');
-      case 'all-places': return t('step2.summaries.finalsAllPlaces');
-    }
   };
 
   // Helper to get special rules summary
@@ -257,6 +246,7 @@ export const Step2_ModeAndSystem: React.FC<Step2Props> = ({
 
             {isRoundRobin && <RoundCountSummary estimate={roundEstimate} />}
             <GroupAssignmentModeHint formData={formData} />
+            <FinalsDefaultNotice formData={formData} />
             {/* Duration Estimate - Always visible as it's important */}
             <DurationEstimate formData={formData} plannedMinutes={roundEstimate?.durationMinutes ?? null} />
 
@@ -384,7 +374,7 @@ export const Step2_ModeAndSystem: React.FC<Step2Props> = ({
           {canUseGroups && (
             <CollapsibleSection
               title={t('step2.finalsSection')}
-              badge={getFinalsSummary()}
+              badge={t(finalsSummaryKey(formData))}
               variant="primary"
               defaultOpen={false}
             >

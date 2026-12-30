@@ -141,8 +141,10 @@ describe('Regeln folgen dem erzeugten Plan, nicht der Voreinstellung (Fixliste 1
   });
 
   it('top-8 mit zwei Gruppen und Viertelfinal-Regel: keine Zeile „Viertelfinale“', () => {
+    // 2 × 4 mit gespeichertem „top-8“ und Spielen ohne Viertelfinale: bisher als Halbfinale gespielt (@TM-229)
+    const matches = storedMatches(hallencupTournament({ finalsConfig: { preset: 'top-4' } }));
     const rules = rulesOf({
-      finalsConfig: { preset: 'top-8', tiebreakerByRound: { quarterfinal: 'goldenGoal' } },
+      matches, finalsConfig: { preset: 'top-8', tiebreakerByRound: { quarterfinal: 'goldenGoal' } },
     });
     expect(koLines(rules, de).join('\n')).not.toContain('Viertelfinale');
   });

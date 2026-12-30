@@ -13,9 +13,15 @@ const GROUP_COUNTS = [2, 3, 4, 8];
 
 describe('A-04a K1: Generator-Bezeichnungen sind übersetzbar', () => {
   const cases = PRESETS.flatMap((preset) => GROUP_COUNTS.map((groups) => [preset, groups] as const));
+  // Spielzahl je Fall; 0 = diese Wahl wird nicht angeboten (3 Gruppen folgen, zu viele Sieger, „Alle Plätze“ nur bei 2)
+  const GAMES: Record<string, readonly number[]> = {
+    'final-only': [1, 0, 0, 0], 'top-4': [4, 0, 4, 0], 'top-8': [8, 0, 8, 8], 'top-16': [0, 0, 0, 16], 'all-places': [6, 0, 0, 0],
+  };
 
   it.each(cases)('A-04a K1: Preset %s mit %i Gruppen – jede Bezeichnung hat einen Schlüssel', (preset, groups) => {
     const matches = generatePlayoffMatches(groups, { preset });
+    // damit kein Fall unbemerkt ohne Spiele (und damit ohne Prüfung) durchläuft
+    expect(matches).toHaveLength(GAMES[preset][GROUP_COUNTS.indexOf(groups)]);
     for (const match of matches) {
       const description = describeMatchLabel(match.label);
       expect(description, `Bezeichnung „${match.label}“ (${match.id}) ist unübersetzt`).toHaveProperty('key');

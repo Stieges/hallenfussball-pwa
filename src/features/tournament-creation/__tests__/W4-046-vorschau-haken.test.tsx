@@ -127,7 +127,6 @@ async function oeffneVorschau({ teams, groups, preset }: Setup): Promise<void> {
   stepper('Anzahl Gruppen', groups - 2);
   stepper('Anzahl Felder', 1);
   oeffneFinalrunde();
-  if (!screen.queryByTestId(`finals-preset-${preset}`)) { click(byTestId('finals-advanced-options-toggle')); }
   click(byTestId(`finals-preset-${preset}`));
   weiter();
   weiter();

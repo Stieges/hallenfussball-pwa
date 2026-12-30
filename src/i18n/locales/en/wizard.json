@@ -76,9 +76,9 @@
       "time": "{{game}}′ Game / {{break}}′ Break",
       "finalsNone": "None",
       "finalsFinalOnly": "Final only",
-      "finalsTop4": "Semifinal + Final",
-      "finalsTop8": "With quarterfinal",
-      "finalsTop16": "With round of 16",
+      "finalsTop4": "4 teams",
+      "finalsTop8": "8 teams",
+      "finalsTop16": "16 teams",
       "finalsAllPlaces": "All places",
       "specialNone": "None",
       "specialBambini": "Bambini mode",
@@ -330,16 +330,6 @@
     "minuteSuffix": "minutes"
   },
   "finalsConfig": {
-    "title": "Final Round",
-    "recommendedHint_one": "⭐ = Recommended for {{count}} group",
-    "recommendedHint_other": "⭐ = Recommended for {{count}} groups",
-    "advancedOptions": "More options (theoretically possible, but less recommended)",
-    "warnings": {
-      "top8TooFewGroups": "<strong>Note:</strong> Top 8 with quarterfinals requires at least 4 groups (8 teams). With {{count}} groups, Top 4 (semifinals) will be used automatically.",
-      "allPlacesInfo": "<strong>Info:</strong> All possible placements will be played out.",
-      "allPlaces2Groups": "With 2 groups: Semifinals + places 3, 5, and 7.",
-      "allPlaces4Groups": "With 4+ groups: Quarterfinals + all placements."
-    },
     "parallelization": {
       "title": "Parallelization",
       "semifinals": "Play semifinals simultaneously",
@@ -373,75 +363,6 @@
       },
       "mixedDuration": "Extra time length:",
       "thenShootout": "Still level after that: penalty shootout."
-    }
-  },
-  "finalsOptions": {
-    "none": {
-      "label": "No Final Round",
-      "description": "Group stage only, placement by table",
-      "explanation": "Recommended for very limited time or pure tournament days"
-    },
-    "finalOnly": {
-      "label": "Final Only",
-      "description2g": "Direct final: 1A vs 1B",
-      "description3g": "Best 2 teams directly in final",
-      "description4g": "Best 2 group winners directly in final",
-      "descriptionDefault": "Best 2 teams directly in final",
-      "explanation2g": "Too few final matches, second places don't play for 3rd",
-      "explanation3g": "Too few final matches, unfair due to bye issues",
-      "explanation4g": "Too few final matches for 4 groups",
-      "explanation5to7g": "Too few final matches for many groups",
-      "explanation8g": "Far too few final matches for this many groups"
-    },
-    "top4": {
-      "label2g": "Top 4 (Semifinals + Final)",
-      "description2g": "Cross matches: 1A-2B, 1B-2A → Final + 3rd place",
-      "explanation2g": "Standard for 2 groups - fair and clear",
-      "label3g": "Top 4 (Semifinals + Final)",
-      "description3g": "Best 4 teams → Semifinals → Final + 3rd place",
-      "explanation3g": "Sensible for 3 groups - best group winner gets bye",
-      "label4g": "Top 4 (Group Winners Only)",
-      "description4g": "Only group winners → Semifinals → Final",
-      "explanation4g": "Shorter variant - good when time is limited",
-      "label5to7g": "Top 4 (Semifinals)",
-      "description5to7g": "Best 4 teams → Semifinals → Final",
-      "explanation5to7g": "Shorter variant for many groups",
-      "label8g": "Top 4 (Semifinals Only)",
-      "description8g": "Best 4 teams → Semifinals → Final",
-      "explanation8g": "Very short variant - only the absolute best teams"
-    },
-    "top8": {
-      "label4g": "Top 8 (with Quarterfinals)",
-      "description4g": "Top 2 per group → Quarterfinals → Semifinals → Final",
-      "explanation4g": "Classic for 4 groups - perfect symmetry",
-      "label5to7g": "Top 8 (with Quarterfinals)",
-      "description5to7g": "Best 8 teams → Quarterfinals → Semifinals → Final",
-      "explanation5to7g": "Standard for large tournaments - proven structure",
-      "label8g": "Top 8 (with Quarterfinals)",
-      "description8g": "Best 8 teams → Quarterfinals → Semifinals → Final",
-      "explanation8g": "Shorter variant - good when time is limited"
-    },
-    "top16": {
-      "label": "Top 16 (with Round of 16)",
-      "description": "Best 16 teams → Round of 16 → Quarterfinals → Semifinals → Final",
-      "explanation": "Classic for 8+ groups - perfect symmetry for large tournaments"
-    },
-    "allPlaces": {
-      "label2g": "Play All Places",
-      "description2g": "Semifinals + places 3, 5, 7",
-      "explanation2g": "Every team has another final match - high participation",
-      "label3g": "Top 6 (all group winners + runners-up)",
-      "description3g": "6-team final round with intermediate groups or knockout stage",
-      "explanation3g": "Complex - two 3-team intermediate groups needed, much time required",
-      "label4g": "All Places (Top 16)",
-      "description4g": "All teams in final round - complete placements",
-      "explanation4g": "Many matches - only realistic for all-day tournaments",
-      "label5to7g": "All Places",
-      "description5to7g": "Maximum number of teams in final round",
-      "explanation5to7g": "Only sensible for very large, multi-day tournaments",
-      "label8g": "All Places",
-      "description8g": "Maximum number of teams in final round",
-      "explanation8g": "Only realistic for multi-day large tournaments - very many matches"
     }
   },
   "referees": {
@@ -687,9 +608,11 @@
     "reasonFinals": "The final round cannot be created like this.",
     "suggestionFinals": {
       "assignGroups": "Assign the teams to groups and check the number of groups.",
-      "chooseFinals": "Choose a different final round or plan with 1 or 2 groups.",
+      "chooseFinals": "Choose different finals or plan without finals.",
       "placements": "Deselect the match for this place or change the final round.",
-      "moreTeams": "Take fewer teams into the final round or make the groups larger."
+      "moreTeams": "Take fewer teams into the final round or make the groups larger.",
+      "followsLater": "Plan without finals or choose 2, 4 or 8 groups.",
+      "roundOf16": "Choose 8 teams or fewer for the finals."
     },
     "reasonGroupAssignment": "{{reason}}"
   },
@@ -833,5 +756,36 @@
     "discardMessage": "The changes are not saved yet and will be lost.",
     "discard": "Discard",
     "keep": "Keep editing"
+  },
+  "finalsQuestion": {
+    "title": "How many teams play the finals?",
+    "none": "No finals",
+    "noneHint": "The group stage decides the placing.",
+    "finalOnly": "Final only",
+    "teams_one": "{{count}} team",
+    "teams_other": "{{count}} teams",
+    "rounds": {
+      "final-only": "2 teams",
+      "top-4": "Semi-finals and final",
+      "top-8": "From the quarter-finals",
+      "top-16": "From the round of 16"
+    },
+    "games_one": "{{count}} knockout match",
+    "games_other": "{{count}} knockout matches",
+    "notOffered": "{{choices}}: {{reason}}",
+    "fourSoFar": "So far, 4 teams reach the finals.",
+    "placesTitle": "Placement matches",
+    "place": "Match for place {{place}}",
+    "choice": {
+      "none": "No finals",
+      "final-only": "Final only",
+      "top-4": "4 teams",
+      "top-8": "8 teams",
+      "top-16": "16 teams",
+      "all-places": "All places"
+    },
+    "noticeGroups": "The finals were set to the default for {{groups}} groups: {{choice}}.",
+    "noticeDefault": "The finals were set to the default: {{choice}}.",
+    "noticePlaces": "No longer possible and deselected: {{places}}."
   }
 }

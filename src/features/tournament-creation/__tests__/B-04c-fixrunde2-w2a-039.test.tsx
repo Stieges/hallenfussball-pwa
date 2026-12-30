@@ -24,6 +24,7 @@ import { FinalsConfiguration } from '../components/FinalsConfiguration';
 import { resolveTiebreakMode } from '../../../core/match/tiebreakDecision';
 import { startEngineSpiel, type RegelSpiel } from '../../../test/engineSpielFixture';
 import type { Tournament, TiebreakerMode } from '../../../types/tournament';
+import { TournamentCreationService } from '../../../core/services/TournamentCreationService';
 
 vi.mock('../../../hooks/useRepository', () => ({
   useRepository: () => ({
@@ -34,10 +35,13 @@ vi.mock('../../../hooks/useRepository', () => ({
   }),
 }));
 
+// Acht Teams in zwei Gruppen: erst damit gibt es „4 Teams“ zu wählen (@TM-175, @TM-176)
+const ACHT_TEAMS = TournamentCreationService.draftFrom({ numberOfTeams: 8, numberOfGroups: 2 });
+
 type WizardApi = ReturnType<typeof useTournamentWizard>;
 
 function Harness({ onDraft }: { onDraft: (t: Tournament) => void }) {
-  const api: WizardApi = useTournamentWizard(undefined, () => Promise.resolve(false));
+  const api: WizardApi = useTournamentWizard(ACHT_TEAMS, () => Promise.resolve(false));
   return (
     <>
       <FinalsConfiguration formData={api.formData} onUpdate={api.updateForm} />
@@ -140,7 +144,6 @@ describe('B-04c Fixrunde 2 – @W2A-039 Platzierungsspiele eigene Entscheidungsr
 
   it('Gegenbeispiel (Wizard) @W2A-039: Modus ohne Platzierungsspiele zeigt die Zeile nicht', () => {
     entwurfPerUi(() => {
-      fireEvent.click(screen.getByTestId('finals-advanced-options-toggle'));
       fireEvent.click(screen.getByTestId('finals-preset-final-only'));
       fireEvent.click(screen.getByTestId('tiebreaker-by-round-knopf'));
       fireEvent.change(screen.getByTestId('tiebreaker-round-final'), {

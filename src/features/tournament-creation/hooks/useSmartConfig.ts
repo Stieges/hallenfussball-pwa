@@ -211,6 +211,7 @@ export function useSmartConfig({
       ? {
           groupCount: formData.numberOfGroups ?? 2,
           finalsPlan: formData.finalsConfig?.preset ?? 'none',
+          finalsPlacements: formData.finalsConfig?.placements,
         }
       : { rounds: effectiveRoundCount({ groupSystem: formData.groupSystem, numberOfRounds: formData.numberOfRounds }) }; // @TM-152
     const result = calculateRecommendation(availableHours, teamsToUse, constraints, structure);
@@ -233,6 +234,7 @@ export function useSmartConfig({
     formData.numberOfTeams,
     formData.numberOfGroups,
     formData.finalsConfig?.preset,
+    formData.finalsConfig?.placements,
     formData.groupSystem,
     formData.numberOfRounds,
     availableHours,

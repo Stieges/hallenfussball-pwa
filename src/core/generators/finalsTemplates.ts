@@ -11,9 +11,8 @@
  *  - Platzierungsspiele, die es nicht gibt (nur 3, 5, 7), ohne Halbfinale, Platz 5/7 ohne zweite Gruppe oder mit zu
  *    kleinen Gruppen.
  *
- * Schalter `FINALS_NEW_TEMPLATES_ENABLED` (bis B1.5 aus): ab 3 Gruppen keine Finalrunde („nur für 1 oder 2 Gruppen“),
- * 2 Gruppen mit gespeichertem „top-8“/„top-16“ spielen wie bisher das Halbfinale über Kreuz. An: die Vorlagen der
- * Setzregel; was das Angebot (`finalsOffers`) nicht hergibt, ist ein Fehler mit Grund.
+ * Schalter `FINALS_NEW_TEMPLATES_ENABLED` (seit B1.5 an): die Vorlagen der Setzregel; aus wäre der Stand davor (ab 3
+ * Gruppen keine Finalrunde, 2 Gruppen mit „top-8“/„top-16“ = Halbfinale). Was das Angebot (`finalsOffers`) nicht hergibt, ist ein Fehler mit Grund.
  * `generatePlayoffMatches` beschreibt nur die Struktur und ist nachsichtig (leere Liste statt Fehler).
  *
  * `assertValidFinalsPlan` prüft die fertig geplante Finalrunde mit `validateFinalsPlan` (A-12b). Beides gilt nur beim
@@ -104,8 +103,8 @@ function lockedConfig(config: FinalsConfig, groupCount: number): FinalsConfig {
   return groupCount === 2 && (config.preset === 'top-8' || config.preset === 'top-16') ? { ...config, preset: 'top-4' } : config;
 }
 
-/** Warum eine Wahl nicht angeboten wird (`finalsOffers`), als Fehler für Menschen. */
-function offerError(reason: OfferReason, teams: number): FinalsTemplateError {
+/** Warum eine Wahl nicht angeboten wird (`finalsOffers`), als Fehler für Menschen (auch für die Begründung im Assistenten). */
+export function offerError(reason: OfferReason, teams: number): FinalsTemplateError {
   switch (reason) {
     case 'notYetAvailable':
       return teams === 16

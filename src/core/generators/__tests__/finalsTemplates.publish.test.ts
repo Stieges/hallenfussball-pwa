@@ -153,8 +153,8 @@ describe('@TM-002 Pflichttest echter Weg: jede Gruppe in der Herkunft, keine fre
     expect(table(finals).slice(0, 2).map((row) => row.slice(1, 3))).toEqual([['1Nord', '2Sued'], ['1Sued', '2Nord']]);
   });
 
-  it('@TM-002 Gegenbeispiel: 3 Gruppen ergeben beim Anlegen einen sichtbaren Fehler (nur 1 oder 2 Gruppen), keinen Plan ohne Gruppe C', async () => {
-    await expect(publishedRows(hallencup({ preset: 'top-4' }, ['A', 'B', 'C']))).rejects.toThrow(/nur für 1 oder 2 Gruppen/);
+  it('@TM-002 Gegenbeispiel: 3 Gruppen ergeben beim Anlegen einen sichtbaren Fehler, keinen Plan ohne Gruppe C', async () => {
+    await expect(publishedRows(hallencup({ preset: 'top-4' }, ['A', 'B', 'C']))).rejects.toThrow(/folgt/);
   });
 });
 

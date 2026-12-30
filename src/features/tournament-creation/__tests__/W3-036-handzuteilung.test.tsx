@@ -130,7 +130,6 @@ async function oeffneVorschau(modus: Modus = 'organizer'): Promise<void> {
   stepper('Anzahl Teams', 4);
   stepper('Anzahl Felder', 1);
   oeffne(/Finalrunde/);
-  if (!screen.queryByTestId('finals-preset-top-4')) { click(byTestId('finals-advanced-options-toggle')); }
   click(byTestId('finals-preset-top-4'));
   oeffne(/Schiedsrichter/);
   fireEvent.change(screen.getByLabelText('Schiedsrichter-Modus'), { target: { value: modus } });

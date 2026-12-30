@@ -1,13 +1,9 @@
 /**
  * @TM-199 (Record Turniermodi): Die Verlierer der Viertelfinals stehen ohne Platzierungsspiel auf den Plätzen 5 bis 8
- * nach Wertung je Spiel (3/1/0), auch wenn einer von ihnen Gruppenerster war. `:teil`: 3 Gruppen gibt es bis B1.5 nur als
- * gespeicherte Spiele, 4 Gruppen kommen aus der neuen Vorlage (Schalter an).
+ * nach Wertung je Spiel (3/1/0), auch wenn einer von ihnen Gruppenerster war. `:teil`: 3 Gruppen gibt es nur als
+ * gespeicherte Spiele, 4 Gruppen kommen aus der Vorlage.
  */
-import { describe, expect, it, vi } from 'vitest';
-
-vi.mock('../../../generators/finalsSwitches', () => ({
-  FINALS_NEW_TEMPLATES_ENABLED: true, FINALS_ALLOCATION_ENABLED: false, FINALS_ROUND_OF_16_ENABLED: false,
-}));
+import { describe, expect, it } from 'vitest';
 
 import { computeFinalStandings } from '..';
 import { testUuid, vs } from '../../../../test/matchSlotFixtures';

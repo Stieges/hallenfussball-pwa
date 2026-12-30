@@ -110,9 +110,9 @@ describe('@W4-020 Finalrunde „Alle Plätze“ zählt mit echten Gruppengröße
     }
   });
 
-  it('A-12a Gegenbeispiel: ab 3 Gruppen erzeugt der Spielplan keine Finalrunde mehr (sichtbarer Fehler), die Zählung hat kein Gegenstück', () => {
-    for (const [teams, groups, preset] of [[8, 4, 'top-8'], [8, 4, 'all-places'], [12, 4, 'top-16']] as const) {
-      expect(() => generateFullSchedule(gruppenTurnier(teams, groups, preset))).toThrow(/nur für 1 oder 2 Gruppen/);
+  it('A-12a Gegenbeispiel: bei 3 Gruppen erzeugt der Spielplan keine Finalrunde (sichtbarer Fehler), die Zählung hat kein Gegenstück', () => {
+    for (const [teams, groups, preset] of [[12, 3, 'top-8'], [12, 3, 'all-places'], [12, 3, 'top-4']] as const) {
+      expect(() => generateFullSchedule(gruppenTurnier(teams, groups, preset))).toThrow(/folgt/);
     }
   });
 });

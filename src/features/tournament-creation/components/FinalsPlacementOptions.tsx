@@ -7,13 +7,15 @@ import { zeileMitAuswahl } from './zeileMitAuswahl';
 
 interface FinalsPlacementOptionsProps {
   formData: Partial<Tournament>;
+  /** Die angezeigte (abgeleitete) Wahl; fehlt sie, gilt die gespeicherte. */
+  shown?: FinalsConfig;
   onUpdate: <K extends keyof Tournament>(field: K, value: Tournament[K]) => void;
 }
 
-export const FinalsPlacementOptions: React.FC<FinalsPlacementOptionsProps> = ({ formData, onUpdate }) => {
+export const FinalsPlacementOptions: React.FC<FinalsPlacementOptionsProps> = ({ formData, shown, onUpdate }) => {
   const { t } = useTranslation('wizard');
   const numberOfFields = formData.numberOfFields ?? 1;
-  const currentPreset = formData.finalsConfig?.preset ?? 'none';
+  const currentPreset = (shown ?? formData.finalsConfig)?.preset ?? 'none';
 
   const handleParallelChange = (field: keyof FinalsConfig, value: boolean) => {
     if (!formData.finalsConfig) {return;}

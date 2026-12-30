@@ -8,9 +8,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import type { FinalsConfig, Match, Tournament } from '../../../types/tournament';
 
-vi.mock('../../../core/generators/finalsSwitches', () => ({
-  FINALS_ALLOCATION_ENABLED: false, FINALS_ROUND_OF_16_ENABLED: false, FINALS_NEW_TEMPLATES_ENABLED: true,
-}));
 vi.unmock('i18next');
 vi.unmock('react-i18next');
 vi.mock('../../../hooks/useMatchEntryGuard', () => ({ useMatchEntryGuard: () => ({ blocks: () => Promise.resolve(false) }) }));

@@ -117,7 +117,7 @@ describe('A-12a Lesepfade bleiben tolerant (Prüfung nur beim Erzeugen/Anlegen)'
 
   it('A-12a Gegenbeispiel: dasselbe Turnier OHNE gespeicherte Spiele (Anlegen) meldet den Fehler sichtbar', () => {
     const teams = HALLENCUP_TEAMS.map((t, i) => ({ ...t, group: ['A', 'B', 'C'][i % 3] }));
-    expect(() => generateFullSchedule(hallencupTournament({ teams, numberOfGroups: 3 }))).toThrow(/nur für 1 oder 2 Gruppen/);
+    expect(() => generateFullSchedule(hallencupTournament({ teams, numberOfGroups: 3 }))).toThrow(/zu klein/);
   });
 
   it('A-12a Gegenbeispiel: ein gespeichertes Turnier mit 2 Gruppen bekommt die fehlende Finalrunde weiterhin erzeugt', () => {
