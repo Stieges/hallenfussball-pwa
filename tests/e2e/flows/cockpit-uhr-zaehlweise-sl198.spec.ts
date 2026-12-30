@@ -5,7 +5,7 @@
  */
 import type { Page } from '@playwright/test';
 import { test, expect } from '../helpers/test-fixtures';
-import { cup, ID, anpfeifen } from '../helpers/laptopCup';
+import { cup, ID, anpfeifen, unterkante } from '../helpers/laptopCup';
 
 const START = new Date('2026-03-14T09:30:00.000Z');
 const nach = (sekunden: number): Date => new Date(START.getTime() + sekunden * 1000);
@@ -51,3 +51,20 @@ for (const geraet of [
     });
   });
 }
+
+test.describe('@SL-061 @SL-198 Laptop: „vorwärts“ schiebt keine Taste aus dem Bild', () => {
+  test.beforeEach(async ({ browserName: _b }, testInfo) => {
+    test.skip(testInfo.project.name.includes('iPhone'), 'Safe-Area-Emulation verdeckt Tasten (wie live-cockpit.spec.ts)');
+  });
+
+  for (const hoehe of [620, 800]) {
+    test(`1280 × ${String(hoehe)}: Foul, Zeitstrafe und Karte stehen ohne Scrollen über der Leiste`, async ({ page, seedIndexedDB }) => {
+      await page.setViewportSize({ width: 1280, height: hoehe });
+      await seedIndexedDB({ tournaments: [cup({ einstellungen: { timerDirection: 'elapsed' } })] });
+      await anpfeifen(page);
+      await expect(page.getByTestId('scoreboard-clock-sub')).toContainText('Restzeit');
+      const leiste = await page.getByRole('toolbar').boundingBox();
+      expect(await unterkante(page, 'penalty-button-home')).toBeLessThanOrEqual(Math.round(leiste?.y ?? 0));
+    });
+  }
+});

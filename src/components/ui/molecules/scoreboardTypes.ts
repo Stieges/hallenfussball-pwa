@@ -33,6 +33,8 @@ export interface ScoreboardUhr {
   label?: string | null;
   /** Zeile unter der Uhr („Spielzeit 3:12“); fehlt sie, steht `gespielt`. */
   unterzeile?: string | null;
+  /** Laptop: `unterzeile` steht in der Zeile des Zeitbalkens statt darunter, damit die Tafel nicht höher wird (Uhr „vorwärts“, @SL-198, @SL-061). */
+  unterzeileAmBalken?: boolean;
   ton?: 'gedaempft' | 'ok';
   /** Kleiner Vorsatz vor den Ziffern, vor dem Anpfiff bei mehreren Abschnitten „2 ד (@SL-197). */
   vorsatz?: string | null;

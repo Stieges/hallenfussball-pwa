@@ -151,7 +151,7 @@ function uhrOf(input: ScoreboardInput, t: Uebersetzer): UhrErgebnis {
         schlussphase, steht, hervorgehoben: anzeige.hervorhebung || steht,
         balken: zeitBalkenLaufend(anzeige.restSekunden * 1000, view.sectionLimitMs, steht, schlussphase),
         label: abgelaufen ? t('tafel.uhr.zeitAbgelaufen') : steht ? (input.angehalten?.seitText ?? t('tafel.uhr.steht')) : t(vorwaerts ? 'tafel.uhr.gespielt' : 'tafel.uhr.restzeit'),
-        unterzeile: abgelaufen ? '' : unterzeile, // '' statt null: sonst setzt die Handy-Tafel die gespielte Zeit darunter
+        ...(vorwaerts ? { unterzeileAmBalken: true } : {}), unterzeile: abgelaufen ? '' : unterzeile, // '' statt null: sonst setzt die Handy-Tafel die gespielte Zeit darunter
       },
     };
   }

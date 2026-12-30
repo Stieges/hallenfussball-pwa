@@ -28,6 +28,11 @@ describe('@SL-198 vorwärts: die Uhr zeigt die gespielte Zeit im Abschnitt', () 
     expect(m.kopfText).not.toContain('tafel.kopf.gespielt');
   });
 
+  it('am Laptop steht die Restzeit in der Zeile des Zeitbalkens (keine zusätzliche Zeile, @SL-061); rückwärts gibt es das nicht', () => {
+    expect(vor({ sectionElapsedMs: min(3, 40) }).uhr?.unterzeileAmBalken).toBe(true);
+    expect(rueck({ sectionElapsedMs: min(3, 40) }).uhr).not.toHaveProperty('unterzeileAmBalken');
+  });
+
   it('Verlängerung: gespielt im Abschnitt der Verlängerung', () => {
     const m = vor({ phase: 'overtime', section: 3, sectionLimitMs: min(2), sectionElapsedMs: min(0, 40) });
     expect(m.uhr).toMatchObject({ ziffern: '0:40', unterzeile: 'tafel.unterzeile.restzeit:{"zeit":"1:20"}' });
