@@ -67,19 +67,25 @@ export function PublicFilterRow({ groups, tournamentGroups, selectedGroup, hidde
           <ChipButton {...CHIP} selected={selectedGroup === null} onClick={() => onGroupChange(null)} data-testid="public-group-chip-all" data-overlap-ok={WISCHBEREICH}>
             {t('filter.all')}
           </ChipButton>
-          {groups.map((group) => (
-            <ChipButton
-              key={group}
-              {...CHIP}
-              selected={selectedGroup === group}
-              aria-label={getGroupCustomName(group, source) ?? t('filter.groupAria', { group })}
-              onClick={() => onGroupChange(group)}
-              data-testid={`public-group-chip-${group}`}
-              data-overlap-ok={WISCHBEREICH}
-            >
-              {getGroupShortCode(group, source)}
-            </ChipButton>
-          ))}
+          {groups.map((group) => {
+            const code = getGroupShortCode(group, source);
+            const name = getGroupCustomName(group, source);
+            const spoken = name ?? t('filter.groupAria', { group });
+            return (
+              <ChipButton
+                key={group}
+                {...CHIP}
+                selected={selectedGroup === group}
+                // Der Vorlesename enthält auch das sichtbare Kürzel (Sprachsteuerung, WCAG 2.5.3)
+                aria-label={name === undefined && code === group ? spoken : `${spoken} (${code})`}
+                onClick={() => onGroupChange(group)}
+                data-testid={`public-group-chip-${group}`}
+                data-overlap-ok={WISCHBEREICH}
+              >
+                {code}
+              </ChipButton>
+            );
+          })}
         </div>
       )}
       <button
