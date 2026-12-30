@@ -454,8 +454,9 @@ export async function seedZweitesTurnier(
       numberOfGroups: 2,
       groupPhaseGameDuration: 60,
       gamePeriods: 1,
-      finals: { final: true, thirdPlace: false, fifthSixth: false, seventhEighth: false },
-      finalsConfig: { preset: 'top-2', ...SEED_ENTSCHEIDUNG },
+      // Nur die Gruppenspiele: D15 braucht den Cup allein als zweites Turnier am selben Tag.
+      finals: { final: false, thirdPlace: false, fifthSixth: false, seventhEighth: false },
+      finalsConfig: { preset: 'none', ...SEED_ENTSCHEIDUNG },
       teams,
     },
     /* isPublic */ false
