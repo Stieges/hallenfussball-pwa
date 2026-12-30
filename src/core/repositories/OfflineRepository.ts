@@ -304,7 +304,13 @@ export class OfflineRepository implements ITournamentRepository, ServerRevisionS
             this.serverRevisions.record(id, await this.localRepo.readServerRevisions(id));
             const refreshed = this.refreshFromCloudInBackground(id, options?.fresh);
             // @AB-062: nur gemeldet, ob der Abruf beim Server gelang; am Laden und am Ergebnis ändert das nichts
-            const gemeldet = refreshed.then((ausgang) => { if (ausgang !== 'abgebrochen') { options?.onServerOutcome?.(ausgang); } return ausgang; });
+            const gemeldet = refreshed.then(async (ausgang) => {
+                if (ausgang === 'abgebrochen') { return ausgang; }
+                // @FU-155: beim Laden ohne `fresh` hat der Aufrufer die alte Kopie schon -- eine Änderung geht mit der Meldung mit
+                const neuerStand = ausgang === 'ok' && !options?.fresh && options?.onServerOutcome ? await this.changedCopy(id, localData) : undefined;
+                if (neuerStand) { options?.onServerOutcome?.(ausgang, neuerStand); } else { options?.onServerOutcome?.(ausgang); }
+                return ausgang;
+            });
             if (!options?.fresh) { return localData; }
             if ((await gemeldet) !== 'ok') { options.onLocalFallback?.(); } // Y3: der Cloud-Stand kam nicht, es gilt die lokale Kopie
             return (await this.localRepo.get(id)) ?? localData;
@@ -329,6 +335,14 @@ export class OfflineRepository implements ITournamentRepository, ServerRevisionS
         }
 
         return null;
+    }
+
+    /** @FU-155: die Kopie, falls sie sich gegenüber `delivered` sichtbar geändert hat (die bestätigte Basis-Version zählt nicht). */
+    private async changedCopy(id: string, delivered: Tournament): Promise<Tournament | undefined> {
+        const copy = await this.localRepo.get(id);
+        if (!copy || this.isForeignCopy(copy)) { return undefined; }
+        const shown = (t: Tournament): string => JSON.stringify({ ...t, serverVersion: undefined });
+        return shown(copy) === shown(delivered) ? undefined : copy;
     }
 
     /** Background sync: Cloud lesen und zusammenführen (Versionsweg oder Feldweg). Fehler werden nur gemeldet. */

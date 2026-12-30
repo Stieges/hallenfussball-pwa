@@ -16,8 +16,12 @@ export type ServerAbruf = 'ok' | 'fehler' | 'abgelaufen';
 export interface TournamentGetOptions {
     fresh?: boolean;
     onLocalFallback?: () => void;
-    /** Nur Meldung, ändert nichts am Laden: wird gerufen, sobald der Abruf beim Server zu Ende ist (nur `OfflineRepository`). */
-    onServerOutcome?: (ausgang: ServerAbruf) => void;
+    /**
+     * Nur Meldung, ändert nichts am Laden: wird gerufen, sobald der Abruf beim Server zu Ende ist (nur `OfflineRepository`).
+     * `neuerStand` (@FU-155) gibt es nur beim Laden ohne `fresh`: die Kopie auf dem Gerät, falls der Abruf im Hintergrund sie
+     * gegenüber dem gelieferten Stand geändert hat – der Aufrufer zeigt sie, ohne noch einmal beim Server zu lesen.
+     */
+    onServerOutcome?: (ausgang: ServerAbruf, neuerStand?: Tournament) => void;
 }
 
 /**

@@ -3,7 +3,7 @@
  * Gruppen abschließen → „Alles entschieden“ → Turnier abschließen → Endstand (@ET-061, @ET-067, @ET-080, @LZ-007).
  * Grundlage ist eine eigene Kopie der Vorlage „Weiterkommen“ ohne deren Finalspiele; beide Gruppen enden gleich, also
  * teilen sich die Gruppenersten Platz 1. Zweiter Durchgang: freiwilliges Strafstoßschießen um Platz 1 eintragen,
- * zurücknehmen, erneut eintragen, abschließen (@ET-068, @ET-082). Läuft in der CI auf `cloud-desktop`.
+ * zurücknehmen, erneut eintragen, abschließen (@ET-068, @ET-082). Dritter: ein Gerät mit älterer Kopie (@FU-155). Läuft in der CI.
  */
 import { test, expect } from './fixtures';
 import { deleteCup, svc } from './coadminEinsatz';
@@ -98,6 +98,43 @@ test('@ET-068 @ET-082 Strafstoßschießen um Platz 1: eintragen, zurücknehmen, 
     await expect(page.getByTestId('cross-tie'), 'nach dem Abschluss keine Taste').toHaveCount(0);
   } finally {
     await context.close();
+    await safeCleanup('Kopie der Vorlage löschen', () => deleteCup(cup.id));
+  }
+});
+
+test('@FU-155 älterer Laptop öffnet nach dem Abschluss am Handy die Tabellen: Endstand ohne „vorläufig“', async ({ browser }) => {
+  const cup = await kopiere();
+  const laptop = await newRoleContext(browser, 'owner');
+  const handy = await newRoleContext(browser, 'owner');
+  try {
+    await gruppenOhneFinalrundeAbschliessen(cup, handy.page);
+
+    // Der Laptop bekommt seine Kopie, solange das Turnier läuft, und wird dann zugeklappt.
+    const endstand = `/#/tournament/${cup.id}/standings?ansicht=endstand`;
+    await laptop.page.goto(endstand);
+    await expect(laptop.page.getByTestId('final-standing-row')).toHaveCount(8, { timeout: WARTEN });
+    await laptop.page.close();
+
+    await handy.page.goto(`/#/tournament/${cup.id}/admin/dashboard`);
+    await handy.page.getByTestId('tournament-finish-open').click({ timeout: WARTEN });
+    const dialog = handy.page.getByTestId('finish-dialog');
+    await dialog.getByTestId('tournament-finish-confirm').click({ timeout: WARTEN });
+    await expect.poll(() => lifecycle(cup), { timeout: WARTEN }).toBe('finished');
+
+    // Der Server antwortet dem Laptop erst, nachdem er seine alte Kopie gezeigt hat (der Weg, der vorher liegen blieb).
+    let freigeben = (): void => undefined;
+    const tor = new Promise<void>((resolve) => { freigeben = resolve; });
+    await laptop.context.route('**/rest/v1/tournaments?*', async (route) => { await tor; await route.continue(); });
+    const page = await laptop.context.newPage();
+    await page.goto(endstand);
+    await expect(page.getByText('vorläufig', { exact: true }), 'alte Kopie vom Gerät').toBeVisible({ timeout: WARTEN });
+    freigeben();
+
+    await expect(page.getByText(/vorläufig/i), 'gespeicherter Endstand ohne Neuladen').toHaveCount(0, { timeout: 10_000 });
+    await expect(page.getByTestId('final-standing-row')).toHaveCount(8);
+  } finally {
+    await handy.context.close();
+    await laptop.context.close();
     await safeCleanup('Kopie der Vorlage löschen', () => deleteCup(cup.id));
   }
 });
