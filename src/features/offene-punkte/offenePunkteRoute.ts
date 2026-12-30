@@ -2,35 +2,43 @@
  * Adresse der Ansicht „Offene Punkte“ (@TM-110, URL-ROUTING „Query-Parameter“): der Zustand steht in der Adresse, Zurück schließt die Ansicht,
  * Neuladen behält sie. Rein, ohne React.
  * - `?offen=1` öffnet die Ansicht (Spielplan, Live und Cockpit gleichermaßen).
- * - `&abschnitt=festlegen|klaeren|folgen` springt zu einem Abschnitt, `&hinweis=<id>` hebt einen Folgen-Hinweis hervor (Sprung aus dem Abschluss).
+ * - `&abschnitt=festlegen|klaeren|konflikte|folgen` springt zu einem Abschnitt, `&hinweis=<id>` hebt einen Folgen-Hinweis hervor,
+ *   `&konflikt=<id>` eine Klärung (@LZ-102; nicht `klaerung`, das ist die alte Adresse der Klärungsliste). Sprünge aus dem Abschluss.
  * - Alte Adressen `?klaerung=1` und `?folgen=1[&hinweis=<id>]` (vor dem 18.12.) werden auf die neuen umgeschrieben.
  */
 export const OFFENE_PUNKTE_PARAM = 'offen';
 export const ABSCHNITT_PARAM = 'abschnitt';
 export const HINWEIS_PARAM = 'hinweis';
+export const KONFLIKT_PARAM = 'konflikt';
 const ALT_KLAERUNG_PARAM = 'klaerung';
 const ALT_FOLGEN_PARAM = 'folgen';
 
-export type Abschnitt = 'festlegen' | 'klaeren' | 'folgen';
+export type Abschnitt = 'festlegen' | 'klaeren' | 'konflikte' | 'folgen';
 
 export function leseAbschnitt(params: URLSearchParams): Abschnitt | undefined {
   const wert = params.get(ABSCHNITT_PARAM);
-  return wert === 'festlegen' || wert === 'klaeren' || wert === 'folgen' ? wert : undefined;
+  return wert === 'festlegen' || wert === 'klaeren' || wert === 'konflikte' || wert === 'folgen' ? wert : undefined;
 }
 
-export function leseHinweis(params: URLSearchParams): number | undefined {
-  const nummer = Number(params.get(HINWEIS_PARAM));
+const leseNummer = (params: URLSearchParams, name: string): number | undefined => {
+  const nummer = Number(params.get(name));
   return Number.isInteger(nummer) && nummer > 0 ? nummer : undefined;
-}
+};
+
+export const leseHinweis = (params: URLSearchParams): number | undefined => leseNummer(params, HINWEIS_PARAM);
+export const leseKonflikt = (params: URLSearchParams): number | undefined => leseNummer(params, KONFLIKT_PARAM);
 
 /** Suchteil (ohne `?`) für ein Sprungziel, z. B. aus dem Abschluss: `offen=1&abschnitt=folgen&hinweis=4`. */
-export function offenePunkteSuche(ziel: { abschnitt?: Abschnitt; hinweis?: number } = {}): string {
+export function offenePunkteSuche(ziel: { abschnitt?: Abschnitt; hinweis?: number; konflikt?: number } = {}): string {
   const teile = [`${OFFENE_PUNKTE_PARAM}=1`];
   if (ziel.abschnitt !== undefined) {
     teile.push(`${ABSCHNITT_PARAM}=${ziel.abschnitt}`);
   }
   if (ziel.hinweis !== undefined) {
     teile.push(`${HINWEIS_PARAM}=${ziel.hinweis}`);
+  }
+  if (ziel.konflikt !== undefined) {
+    teile.push(`${KONFLIKT_PARAM}=${ziel.konflikt}`);
   }
   return teile.join('&');
 }
@@ -41,6 +49,7 @@ export function mitOffenePunkte(params: URLSearchParams): URLSearchParams {
   next.set(OFFENE_PUNKTE_PARAM, '1');
   next.delete(ABSCHNITT_PARAM);
   next.delete(HINWEIS_PARAM);
+  next.delete(KONFLIKT_PARAM);
   return next;
 }
 
@@ -50,6 +59,7 @@ export function ohneOffenePunkte(params: URLSearchParams): URLSearchParams {
   next.delete(OFFENE_PUNKTE_PARAM);
   next.delete(ABSCHNITT_PARAM);
   next.delete(HINWEIS_PARAM);
+  next.delete(KONFLIKT_PARAM);
   return next;
 }
 
@@ -59,6 +69,7 @@ export function mitAbschnitt(params: URLSearchParams, abschnitt: Abschnitt): URL
   next.set(OFFENE_PUNKTE_PARAM, '1');
   next.set(ABSCHNITT_PARAM, abschnitt);
   next.delete(HINWEIS_PARAM);
+  next.delete(KONFLIKT_PARAM);
   return next;
 }
 

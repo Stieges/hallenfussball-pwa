@@ -16,6 +16,7 @@ vi.mock('../../../core/utils/safeStorage', () => ({
 vi.mock('../../klaerungsliste/useMatchReviews', () => ({ useMatchReviews: () => ({ ...klaeren, refresh: vi.fn() }) }));
 const folgen = zustand([]);
 vi.mock('../../folgenhinweise/useFolgenHinweise', () => ({ useFolgenHinweise: () => folgen, FOLGEN_POLL_MS: 15_000 }));
+vi.mock('../../klaerungen/useKlaerungen', () => ({ useKlaerungen: () => ({ enabled: false, online: true, alle: [], standVom: null, refresh: vi.fn(), verwerfe: vi.fn() }) }));
 const { useOffenePunkte } = await import('../useOffenePunkte');
 
 beforeEach(() => { klaeren.enabled = true; klaeren.reviews = [review({ eventId: 'h-1', kind: 'notice' })]; speicher.clear(); });
