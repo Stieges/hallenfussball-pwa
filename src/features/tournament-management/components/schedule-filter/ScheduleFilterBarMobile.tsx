@@ -12,6 +12,7 @@
 import { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScheduleFilters } from '../../../../types/scheduleFilters';
+import type { TournamentGroup } from '../../../../types/tournament';
 import { cssVars } from '../../../../design-tokens';
 import { Icons } from '../../../../components/ui/Icons';
 import { FilterChips } from './FilterChips';
@@ -19,6 +20,8 @@ import { FilterChips } from './FilterChips';
 interface ScheduleFilterBarMobileProps {
   /** Current filter values */
   filters: ScheduleFilters;
+  /** Gruppen des Turniers für die eigenen Namen (@W1-048) */
+  groupDefs?: readonly TournamentGroup[];
   /** Called when filter chips are removed */
   onFilterChange: (updates: Partial<ScheduleFilters>) => void;
   /** Open the filter sheet */
@@ -33,6 +36,7 @@ interface ScheduleFilterBarMobileProps {
 
 export const ScheduleFilterBarMobile: React.FC<ScheduleFilterBarMobileProps> = ({
   filters,
+  groupDefs,
   onFilterChange,
   onOpenSheet,
   activeFilterCount,
@@ -90,6 +94,7 @@ export const ScheduleFilterBarMobile: React.FC<ScheduleFilterBarMobileProps> = (
 
   const chipsContainerStyle: CSSProperties = {
     flex: 1,
+    minWidth: 0,
     overflow: 'auto',
     scrollbarWidth: 'none',
     msOverflowStyle: 'none',
@@ -124,6 +129,7 @@ export const ScheduleFilterBarMobile: React.FC<ScheduleFilterBarMobileProps> = (
         {activeFilterCount > 0 ? (
           <FilterChips
             filters={filters}
+            groupDefs={groupDefs}
             onFilterChange={onFilterChange}
             data-testid={testId ? `${testId}-chips` : 'filter-chips-mobile'}
           />

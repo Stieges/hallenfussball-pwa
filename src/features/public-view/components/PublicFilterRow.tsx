@@ -8,9 +8,13 @@ import type { CSSProperties, ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cssVars } from '../../../design-tokens';
 import { ChipButton } from '../../../components/ui/atoms/ChipButton';
+import { getGroupCustomName, getGroupShortCode } from '../../../utils/displayNames';
+import type { TournamentGroup } from '../../../types/tournament';
 
 export interface PublicFilterRowProps {
   groups: string[];
+  /** Gruppen des Turniers für die eigenen Namen (@W1-048) */
+  tournamentGroups?: readonly TournamentGroup[];
   selectedGroup: string | null;
   /** Zahl der gesetzten Filter hinter der Taste (Phase, Status) */
   hiddenCount: number;
@@ -52,8 +56,9 @@ function SlidersIcon(): ReactElement {
   );
 }
 
-export function PublicFilterRow({ groups, selectedGroup, hiddenCount, sheetOpen, onGroupChange, onOpenSheet }: PublicFilterRowProps): ReactElement {
+export function PublicFilterRow({ groups, tournamentGroups, selectedGroup, hiddenCount, sheetOpen, onGroupChange, onOpenSheet }: PublicFilterRowProps): ReactElement {
   const { t } = useTranslation('publicView');
+  const source = { groups: tournamentGroups };
   return (
     <div style={rowStyle} data-testid="public-filter-bar">
       {groups.length > 1 && (
@@ -67,12 +72,12 @@ export function PublicFilterRow({ groups, selectedGroup, hiddenCount, sheetOpen,
               key={group}
               {...CHIP}
               selected={selectedGroup === group}
-              aria-label={t('filter.groupAria', { group })}
+              aria-label={getGroupCustomName(group, source) ?? t('filter.groupAria', { group })}
               onClick={() => onGroupChange(group)}
               data-testid={`public-group-chip-${group}`}
               data-overlap-ok={WISCHBEREICH}
             >
-              {group}
+              {getGroupShortCode(group, source)}
             </ChipButton>
           ))}
         </div>

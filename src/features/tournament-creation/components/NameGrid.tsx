@@ -93,7 +93,7 @@ export const NameGrid: React.FC<NameGridProps> = ({
                   placeholder={shortCodePlaceholder}
                   value={item.shortCode ?? ''}
                   onChange={(value) => onUpdateItem(item.id, { shortCode: value.slice(0, 3).toUpperCase() || undefined })}
-                  style={{ width: '80px', textAlign: 'center' }}
+                  style={{ width: '100%', textAlign: 'center' }}
                 />
               </div>
               {hasError && (

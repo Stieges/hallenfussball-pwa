@@ -9,11 +9,14 @@ import type { CSSProperties, ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cssVars } from '../../../design-tokens';
 import { TeamAvatar } from '../../../components/ui/TeamAvatar';
-import type { Team } from '../../../types/tournament';
+import type { Team, TournamentGroup } from '../../../types/tournament';
+import { getGroupCustomName } from '../../../utils/displayNames';
 import { participantsByGroup } from '../publicParticipantsList';
 
 export interface PublicParticipantsProps {
   teams: readonly Team[];
+  /** Gruppen des Turniers für die eigenen Namen (@W1-048) */
+  tournamentGroups?: readonly TournamentGroup[];
 }
 
 const boxStyle: CSSProperties = { background: cssVars.colors.surface, border: `${cssVars.borderWidth.thin} solid ${cssVars.colors.border}`, borderRadius: cssVars.borderRadius.lg, marginBottom: cssVars.spacing.sm, minWidth: 0 };
@@ -23,7 +26,7 @@ const toggleStyle: CSSProperties = {
   color: cssVars.colors.textPrimary, fontSize: cssVars.fontSizes.md, fontWeight: cssVars.fontWeights.bold, fontFamily: 'inherit',
 };
 const listWrapStyle: CSSProperties = { padding: `0 ${cssVars.spacing.md} ${cssVars.spacing.sm}`, borderTop: `${cssVars.borderWidth.thin} solid ${cssVars.colors.border}` };
-const groupTitleStyle: CSSProperties = { margin: `${cssVars.spacing.md} 0 ${cssVars.spacing.xs}`, fontSize: cssVars.fontSizes.md, fontWeight: cssVars.fontWeights.bold, color: cssVars.colors.primary };
+const groupTitleStyle: CSSProperties = { margin: `${cssVars.spacing.md} 0 ${cssVars.spacing.xs}`, fontSize: cssVars.fontSizes.md, fontWeight: cssVars.fontWeights.bold, color: cssVars.colors.primary, overflowWrap: 'anywhere' };
 const listStyle: CSSProperties = { listStyle: 'none', margin: 0, padding: 0 };
 const itemStyle: CSSProperties = { display: 'flex', alignItems: 'center', gap: cssVars.spacing.sm, padding: `${cssVars.spacing.sm} 0`, borderBottom: `${cssVars.borderWidth.thin} solid ${cssVars.colors.border}`, minWidth: 0 };
 const numberStyle: CSSProperties = { width: cssVars.spacing.lg, flex: 'none', textAlign: 'right', fontSize: cssVars.fontSizes.sm, color: cssVars.colors.textSecondary, fontVariantNumeric: 'tabular-nums' };
@@ -39,12 +42,13 @@ export function Chevron({ up }: { up: boolean }): ReactElement {
   );
 }
 
-export function PublicParticipants({ teams }: PublicParticipantsProps): ReactElement {
+export function PublicParticipants({ teams, tournamentGroups }: PublicParticipantsProps): ReactElement {
   const { t } = useTranslation('publicView');
   const { t: tSport } = useTranslation('sport');
   const [open, setOpen] = useState(false);
   const groups = participantsByGroup(teams);
   const showTitles = groups.length > 1;
+  const title = (group: string): string => getGroupCustomName(group, { groups: tournamentGroups }) ?? tSport('tournament.groupWithLetter', { letter: group });
   return (
     <div style={boxStyle} data-testid="public-participants">
       <button type="button" style={toggleStyle} aria-expanded={open} aria-controls={open ? 'public-participants-list' : undefined} onClick={() => setOpen(!open)} data-testid="public-participants-toggle">
@@ -57,8 +61,8 @@ export function PublicParticipants({ teams }: PublicParticipantsProps): ReactEle
       {open && (
         <div style={listWrapStyle} id="public-participants-list" data-testid="public-participants-list">
           {groups.map(({ group, entries }) => (
-            <section key={group} aria-label={showTitles ? tSport('tournament.groupWithLetter', { letter: group }) : undefined}>
-              {showTitles && <h3 style={groupTitleStyle}>{tSport('tournament.groupWithLetter', { letter: group })}</h3>}
+            <section key={group} aria-label={showTitles ? title(group) : undefined}>
+              {showTitles && <h3 style={groupTitleStyle}>{title(group)}</h3>}
               <ul style={listStyle}>
                 {entries.map(({ team, number }) => (
                   <li key={team.id} style={itemStyle} data-testid={`public-participant-${team.id}`}>

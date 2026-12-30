@@ -106,6 +106,7 @@ export const ScheduleFilterBar: React.FC<ScheduleFilterBarProps> = ({
         <>
           <ScheduleFilterBarMobile
             filters={filters}
+            groupDefs={filterOptions.groupDefs}
             onFilterChange={onFilterChange}
             onOpenSheet={onOpenSheet}
             activeFilterCount={activeFilterCount}
