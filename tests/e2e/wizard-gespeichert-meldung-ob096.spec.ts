@@ -10,6 +10,8 @@ import { test, expect } from './helpers/test-fixtures';
 import { buildVisualTournament } from './visual/helpers';
 
 const BILDER = process.env.OB_BILDER;
+/** Für die Bildseite auch dunkel. */
+const THEMA = process.env.OB_THEMA === 'dark' ? 'dark' as const : 'light' as const;
 const START = new Date('2027-01-10T09:00:00+01:00');
 const SPAETER = new Date('2027-01-10T10:00:00+01:00');
 
@@ -75,7 +77,7 @@ test.beforeEach(({ browserName }, testInfo) => {
 for (const groesse of [{ width: 360, height: 800 }, { width: 390, height: 844 }]) {
   const masse = `${String(groesse.width)}x${String(groesse.height)}`;
   test.describe(`@OB-096 Handy ${masse}`, () => {
-    test.use({ viewport: groesse, hasTouch: true, isMobile: true, colorScheme: 'light' });
+    test.use({ viewport: groesse, hasTouch: true, isMobile: true, colorScheme: THEMA });
 
     test('@OB-096 sofortiger Tipp auf „Weiter“ zeigt Schritt 4', async ({ page }) => {
       await bisSchritt3(page);
@@ -102,13 +104,7 @@ for (const groesse of [{ width: 360, height: 800 }, { width: 390, height: 844 }]
         await leiste(page).getByRole('button', { name: taste }).click();
         await schritt(page, n);
       };
-      const pruefe = async (n: number) => {
-        await expect(meldung(page)).toBeVisible();
-        for (const ziel of ['oben', 'unten'] as const) {
-          await page.evaluate((z) => { window.scrollTo({ top: z === 'oben' ? 0 : document.documentElement.scrollHeight, behavior: 'instant' }); }, ziel);
-          expect(await ueberlappt(page), `Schritt ${String(n)}, ${ziel}`).toEqual([]);
-        }
-      };
+      const pruefe = (n: number) => pruefeImFenster(page, `Schritt ${String(n)}`);
       await pruefe(3);
       await gehe(2, 'Zurück'); await pruefe(2);
       await gehe(1, 'Zurück'); await pruefe(1);
@@ -139,21 +135,82 @@ for (const groesse of [{ width: 360, height: 800 }, { width: 390, height: 844 }]
   });
 }
 
-for (const groesse of [{ width: 768, height: 1024 }, { width: 1024, height: 768 }]) {
-  test.describe(`@OB-096 Tablet ${String(groesse.width)}x${String(groesse.height)}`, () => {
-    test.use({ viewport: groesse });
+/** Ganz im Fenster (nicht nur im Dokument) und über keiner Taste der Fußleiste – ganz oben und ganz unten. */
+async function pruefeImFenster(page: Page, ort: string): Promise<void> {
+  for (const ziel of ['oben', 'unten'] as const) {
+    await page.evaluate((z) => { window.scrollTo({ top: z === 'oben' ? 0 : document.documentElement.scrollHeight, behavior: 'instant' }); }, ziel);
+    await expect(meldung(page), `${ort}, ${ziel}`).toBeInViewport({ ratio: 1 });
+    // Nach dem Rollen rückt die Meldung erst mit dem Scroll-Ereignis: warten, bis sie frei steht.
+    await expect.poll(() => ueberlappt(page), { message: `${ort}, ${ziel}` }).toEqual([]);
+  }
+}
 
-    test('@OB-096 die Meldung liegt in keiner Scroll-Lage über einer Taste der Fußleiste', async ({ page }) => {
+/** Geht alle Scroll-Lagen durch: die Meldung liegt über keiner Taste der Fußleiste. */
+async function pruefeAlleLagen(page: Page, ort: string): Promise<void> {
+  const hoechste = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+  for (let y = 0; y <= hoechste + 8; y += 8) {
+    await page.evaluate((top) => { window.scrollTo({ top, behavior: 'instant' }); }, y);
+    await expect.poll(() => ueberlappt(page), { message: `${ort}, Scroll ${String(y)}` }).toEqual([]);
+  }
+}
+
+for (const groesse of [{ width: 768, height: 1024 }, { width: 1024, height: 768 }, { width: 844, height: 390 }, { width: 1025, height: 768 }]) {
+  const masse = `${String(groesse.width)}x${String(groesse.height)}`;
+  test.describe(`@OB-096 Tablet und Handy quer ${masse}`, () => {
+    test.use({ viewport: groesse, colorScheme: THEMA });
+
+    test('@OB-096 Schritt 1: die Meldung steht im Fenster und über keiner Taste der Fußleiste', async ({ page }) => {
+      await page.clock.install({ time: START });
+      await page.goto('/#/tournament/new');
+      await page.locator('input[placeholder*="Hallencup"]').fill('Probelauf Cup');
+      await meldungErscheint(page);
+      await bild(page, `meldung-${masse}-schritt1`);
+      await pruefeImFenster(page, 'Schritt 1');
+    });
+
+    test('@OB-096 Schritt 3: die Meldung steht im Fenster und in keiner Scroll-Lage über einer Taste', async ({ page }) => {
       await bisSchritt3(page);
       await meldungErscheint(page);
-      for (const n of [3, 4, 5]) {
-        if (n > 3) { await weiter(page).click(); }
+      await page.evaluate(() => { window.scrollTo({ top: 0, behavior: 'instant' }); });
+      await bild(page, `meldung-${masse}`);
+      await pruefeImFenster(page, 'Schritt 3');
+      await pruefeAlleLagen(page, 'Schritt 3');
+      for (const n of [4, 5]) {
+        await weiter(page).click();
         await schritt(page, n);
-        const hoechste = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
-        for (let y = 0; y <= hoechste + 8; y += 8) {
-          await page.evaluate((top) => { window.scrollTo({ top, behavior: 'instant' }); }, y);
-          expect(await ueberlappt(page), `Schritt ${String(n)}, Scroll ${String(y)}`).toEqual([]);
-        }
+        await pruefeImFenster(page, `Schritt ${String(n)}`);
+        await pruefeAlleLagen(page, `Schritt ${String(n)}`);
+      }
+    });
+  });
+}
+
+for (const groesse of [{ width: 360, height: 800 }, { width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 1440, height: 900 }]) {
+  const masse = `${String(groesse.width)}x${String(groesse.height)}`;
+  test.describe(`@OB-096 Schritt 6 ${masse}`, () => {
+    test.use({ viewport: groesse, colorScheme: THEMA });
+
+    test('@OB-096 die Meldung liegt nicht auf „Vorschau anzeigen“, der Ansage-Bereich bleibt eingehängt', async ({ page }) => {
+      await bisSchritt3(page);
+      await meldungErscheint(page);
+      await weiter(page).click();
+      await weiter(page).click();
+      await schritt(page, 5);
+      const bereich = await page.$('[data-testid="wizard-save-notice"]');
+      await page.getByTestId('wizard-generate-teams').click();
+      await weiter(page).click();
+      await schritt(page, 6);
+      expect.soft(await bereich?.evaluate((el) => el.isConnected), 'Ansage-Bereich bleibt derselbe').toBe(true);
+      const vorschau = page.getByTestId('wizard-show-preview');
+      for (const ziel of ['oben', 'unten'] as const) {
+        await page.evaluate((z) => { window.scrollTo({ top: z === 'oben' ? 0 : document.documentElement.scrollHeight, behavior: 'instant' }); }, ziel);
+        await expect(meldung(page)).toBeInViewport({ ratio: 1 });
+        if (ziel === 'unten') { await bild(page, `meldung-${masse}-schritt6`); }
+        await expect.poll(async () => {
+          const m = await meldung(page).boundingBox();
+          const v = await vorschau.boundingBox();
+          return !!m && !!v && (m.x >= v.x + v.width || m.x + m.width <= v.x || m.y >= v.y + v.height || m.y + m.height <= v.y);
+        }, { message: `frei von „Vorschau anzeigen“, ${ziel}` }).toBe(true);
       }
     });
   });

@@ -704,10 +704,9 @@ export const TournamentCreationScreen: React.FC<TournamentCreationScreenProps> =
             paddingBottom: `calc(${cssVars.spacing.sm} + env(safe-area-inset-bottom, 0px))`,
             background: cssVars.colors.background,
             borderTop: `${cssVars.borderWidth.thin} solid ${cssVars.colors.border}`,
-          } : { position: 'relative', marginTop: cssVars.spacing.lg }}
+          } : { marginTop: cssVars.spacing.lg }}
           data-testid="wizard-footer-bar"
         >
-          <WizardSaveNotice visible={showSaveNotification && !pendingReplan} aboveFooter />
           {/* G4 / WCAG 2.4.11: fokussierte Felder landen nicht hinter der festen Leiste (Leistenhöhe + Safe-Area + Hinweis ohne Netz, @OB-018) */}
           {isMobile && (
             <style>{`html { scroll-padding-bottom: calc(${cssVars.touchTargets.primary} + ${cssVars.spacing.xl} + env(safe-area-inset-bottom, 0px) + ${BALKEN_HOEHE}); }`}</style>
@@ -761,8 +760,7 @@ export const TournamentCreationScreen: React.FC<TournamentCreationScreenProps> =
         </div>
       )}
 
-      {/* Schritt 6 hat keine Fußleiste: Meldung unten rechts */}
-      {step === 6 && <WizardSaveNotice visible={showSaveNotification && !pendingReplan} />}
+      <WizardSaveNotice visible={showSaveNotification && !pendingReplan} step={step} />
 
       {/* Unsaved Changes Confirmation Dialog */}
       <ConfirmDialog
