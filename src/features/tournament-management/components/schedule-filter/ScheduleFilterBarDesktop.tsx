@@ -19,6 +19,7 @@ import { MatchStatus } from '../../../../types/tournament';
 import { cssVars } from '../../../../design-tokens';
 import { Icons } from '../../../../components/ui/Icons';
 import { FilterDropdown, FilterOption } from './FilterDropdown';
+import { getGroupCustomName } from '../../../../utils/displayNames';
 import { StatusMultiSelect } from './StatusMultiSelect';
 import { TeamSearchInput } from './TeamSearchInput';
 
@@ -64,7 +65,7 @@ export const ScheduleFilterBarDesktop: React.FC<ScheduleFilterBarDesktopProps> =
   // Build group options from tournament data
   const groupOptions: FilterOption[] = [
     { value: null, label: t('filter.allGroups') },
-    ...filterOptions.groups.map((g) => ({ value: g, label: t('filter.groupLabel', { group: g }) })),
+    ...filterOptions.groups.map((g) => ({ value: g, label: getGroupCustomName(g, { groups: filterOptions.groupDefs }) ?? t('filter.groupLabel', { group: g }) })),
   ];
 
   // Build field options from tournament data

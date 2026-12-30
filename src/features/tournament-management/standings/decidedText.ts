@@ -18,6 +18,8 @@ export function decidedTexts(
   block: { place: number; size: number },
   nameOf: (teamId: string) => string,
   forLeadership: boolean,
+  /** Zwischen Gruppen (A5-2): die Entscheidung ordnet nur den Endstand, keine Tabelle. */
+  acrossGroups = false,
 ): DecidedTexts {
   const names = listText(decision.teamIds.map(nameOf), language);
   if (decision.kind === 'shared') {
@@ -30,7 +32,7 @@ export function decidedTexts(
   if (decision.kind === 'shootout' && win !== undefined) {
     return {
       heading: t('standingsTie.decided.shootoutTitle', { winner: win.winner, loser: win.loser, team: nameOf(decision.order[0]) }),
-      body: t('standingsTie.decided.shootoutBody', { team: nameOf(decision.order[0]), other: nameOf(decision.order[1]) }),
+      body: t(acrossGroups ? 'standingsTie.acrossGroups.shootoutBody' : 'standingsTie.decided.shootoutBody', { team: nameOf(decision.order[0]), other: nameOf(decision.order[1]) }),
     };
   }
   return { heading: t('standingsTie.decided.orderTitle'), body: t('standingsTie.decided.orderBody', { names }) };

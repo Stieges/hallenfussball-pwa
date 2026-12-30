@@ -10,6 +10,7 @@
 
 import i18next from 'i18next';
 import { Match, RefereeConfig } from '../../../types/tournament';
+import { matchDurationMinutes, type ShiftTimingRules } from '../../../core/services/scheduleShift';
 import { getMatchStartState } from '../../../utils/matchStartState';
 import { MatchChange, ReassignmentResult, ReassignmentOptions } from '../types';
 import { detectAllConflicts } from './scheduleConflicts';
@@ -107,6 +108,7 @@ function findBestReferee(
   matches: Match[],
   refereeConfig: RefereeConfig,
   workloads: Map<number, RefereeWorkload>,
+  timing?: ShiftTimingRules,
   excludeReferees: number[] = []
 ): number | null {
   const numReferees = refereeConfig.numberOfReferees ?? 0;
@@ -122,7 +124,7 @@ function findBestReferee(
     if (!workload) {continue;}
 
     // Check for time conflicts
-    const hasConflict = checkRefereeTimeConflict(refId, match, matches);
+    const hasConflict = checkRefereeTimeConflict(refId, match, matches, timing);
     if (hasConflict) {continue;}
 
     // Check consecutive match limit
@@ -150,18 +152,26 @@ function findBestReferee(
   return candidates[0].id;
 }
 
+/** Ohne Spielregeln (Aufrufer ohne Turnier) angenommene Spieldauer in Minuten. */
+const FALLBACK_DURATION_MINUTES = 15;
+
+/** Dauer des Spiels in Millisekunden, samt Halbzeitpausen und Finalrundendauer. */
+function durationMs(match: Match, timing: ShiftTimingRules | undefined): number {
+  return (timing ? matchDurationMinutes(match, timing) : FALLBACK_DURATION_MINUTES) * 60 * 1000;
+}
+
 /**
  * Check if a referee has a time conflict with a match
  */
 function checkRefereeTimeConflict(
   refereeId: number,
   match: Match,
-  allMatches: Match[]
+  allMatches: Match[],
+  timing?: ShiftTimingRules
 ): boolean {
   if (!match.scheduledTime) {return false;}
 
   const matchTime = new Date(match.scheduledTime).getTime();
-  const matchDuration = 15 * 60 * 1000; // Assume 15 min matches
 
   for (const other of allMatches) {
     if (other.id === match.id) {continue;}
@@ -170,8 +180,8 @@ function checkRefereeTimeConflict(
     if (!other.scheduledTime) {continue;}
 
     const otherTime = new Date(other.scheduledTime).getTime();
-    const otherEnd = otherTime + matchDuration;
-    const matchEnd = matchTime + matchDuration;
+    const otherEnd = otherTime + durationMs(other, timing);
+    const matchEnd = matchTime + durationMs(match, timing);
 
     // Check for overlap
     if (matchTime < otherEnd && matchEnd > otherTime) {
@@ -246,13 +256,15 @@ export function autoReassignReferees(
   // Calculate current workloads
   const workloads = calculateRefereeWorkloads(matches, refereeConfig);
 
-  // Assign referees
+  // Assign referees; jede Prüfung sieht die eigenen Zuteilungen davor (@W3-046)
+  let current = matches;
   for (const match of matchesNeedingRef) {
     const bestRef = findBestReferee(
       match,
-      matches,
+      current,
       refereeConfig,
-      workloads
+      workloads,
+      options.timing
     );
 
     if (bestRef && bestRef !== match.referee) {
@@ -263,6 +275,7 @@ export function autoReassignReferees(
         newValue: bestRef,
         timestamp: Date.now(),
       });
+      current = current.map(m => (m.id === match.id ? { ...m, referee: bestRef } : m));
 
       // Update workload for next iteration
       if (match.referee) {
@@ -280,17 +293,8 @@ export function autoReassignReferees(
     }
   }
 
-  // Check for remaining conflicts
-  const updatedMatches = matches.map(m => {
-    const change = changes.find(c => c.matchId === m.id && c.field === 'referee');
-    if (change) {
-      return { ...m, referee: change.newValue as number };
-    }
-    return m;
-  });
-
-  const remainingConflicts = detectAllConflicts(updatedMatches, [], {
-    matchDurationMinutes: 10,
+  const remainingConflicts = detectAllConflicts(current, [], {
+    matchDurationMinutes: options.timing?.groupPhaseGameDuration ?? FALLBACK_DURATION_MINUTES,
     minBreakMinutes: 5,
     checkRefereeConflicts: true,
     checkFieldConflicts: false,

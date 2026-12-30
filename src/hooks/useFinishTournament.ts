@@ -9,8 +9,9 @@
  * - Nur mit Netz (@LZ-019): ohne Netz kein Aufruf, nichts wird gemerkt oder später nachgereicht.
  * - Nur mit Recht `manageLifecycle` (@LZ-022, @LZ-023) und nicht im Gast-Speicher (E9) – sonst kein Aufruf.
  * - `start()` liest `finish_preflight` und die Klärungsliste und rechnet den Endstand auf dem bestätigten Stand (E4, E5).
- * - `confirm()` liest die Klärungsliste unmittelbar vor dem Senden erneut (S2) und sendet mit der `request_id` dieses
- *   Durchlaufs; bleibt die Antwort 15 s aus (@LZ-021) → `unconfirmed`, der Stand wird beim Server abgefragt, und
+ * - `confirm()` liest die Klärungsliste (S2) und das Turnier (@ET-090) unmittelbar vor dem Senden erneut – weicht die
+ *   Rangfolge vom gezeigten Endstand ab, wird nichts gesendet; ebenso `retry()`, außer das Turnier ist schon abgeschlossen,
+ *   und ohne lesbaren Stand bleibt es dort bei `unconfirmed` – und sendet mit der `request_id` dieses Durchlaufs; bleibt die Antwort 15 s aus (@LZ-021) → `unconfirmed`, der Stand wird beim Server abgefragt, und
  *   `retry()` sendet mit derselben ID (der Server antwortet dann `alreadyApplied`).
  * - Nach `ok` lädt die App das Turnier neu (E3, Review H-1). Ein abgelehnter oder unbestätigter Abschluss ändert lokal nichts
  *   (@LZ-024: kein Teilzustand).
@@ -23,14 +24,15 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Tournament } from '../types/tournament';
+import type { EngineEventsById } from '../utils/calculations';
 import { useRepositories } from '../core/contexts/RepositoryContext';
 import { LocalStorageRepository } from '../core/repositories/LocalStorageRepository';
 import { readMatchReviews } from '../core/repositories/matchReviewsRpc';
 import {
   callFinishTournament, readFinishPreflight, readTournamentLifecycle, type FinishTournamentResult,
 } from '../core/repositories/lifecycleRpc';
-import { openReviewItems, prepareFinish, type FinishBlocker, type FinishReady } from '../core/services/finishPreparation';
-import type { TournamentLifecycle } from '../core/services/lifecycle';
+import { openReviewItems, prepareFinish, sameRanking, type FinishBlocker, type FinishReady } from '../core/services/finishPreparation';
+import { lifecycleOf, type TournamentLifecycle } from '../core/services/lifecycle';
 import { useCan } from '../features/auth/hooks/useCan';
 import { loadEngineEventsForExport } from '../features/match-engine/loadEngineEventsForExport';
 import { useMatchEngineContextOptional } from '../features/match-engine/useMatchEngineContext';
@@ -116,6 +118,12 @@ async function stage<T>(work: Promise<T>): Promise<T | typeof STAGE_TIMED_OUT> {
   }
 }
 
+/** Der rohe Cloud-Stand mit Zeitgrenze; ohne `loadRaw` gilt `current`. `null` = nicht lesbar. */
+async function readRaw(loadRaw: FinishTournamentOptions['loadRaw'], current: Tournament): Promise<Tournament | null> {
+  const raw = await stage(loadRaw ? loadRaw().catch(() => null) : Promise.resolve(current));
+  return raw === STAGE_TIMED_OUT ? null : raw;
+}
+
 /** H-6 (Review #393): die Startseite lädt ihre Liste neu, sonst bliebe das Turnier dort unter „Läuft“ (@LZ-006). */
 const announceTournamentUpdated = (): void => {
   if (typeof window !== 'undefined') {
@@ -134,13 +142,17 @@ export function useFinishTournament(tournament: Tournament | null, { reload, loa
   const local = tournamentRepository instanceof LocalStorageRepository;
   const latest = useRef({ tournament, online, canManage, engineContext, reload, loadRaw, local });
   latest.current = { tournament, online, canManage, engineContext, reload, loadRaw, local };
-  const run = useRef<{ requestId: string; ready: FinishReady | null; attempt: number }>({ requestId: '', ready: null, attempt: 0 });
+  const run = useRef<{ requestId: string; ready: FinishReady | null; events?: EngineEventsById; attempt: number }>({ requestId: '', ready: null, attempt: 0 });
   const phase = useRef<FinishState['phase']>('idle'); // synchron lesbar: confirm()/retry()/start() prüfen die Phase (m-1)
+  const seenLifecycle = useRef<TournamentLifecycle | null | undefined>(undefined); // „nicht bestätigt“: Stand beim Server
   const mounted = useRef(true);
   // StrictMode (Entwicklung, CI) hängt Effekte aus und wieder ein: „eingehängt“ muss beim erneuten Einhängen wieder gelten, sonst gingen alle Zustandswechsel verloren
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const set = useCallback((next: FinishState) => {
     phase.current = next.phase;
+    if (next.phase === 'unconfirmed') {
+      seenLifecycle.current = next.serverLifecycle;
+    }
     if (next.phase === 'rejected') {
       run.current = { ...run.current, requestId: '', ready: null }; // E3: nach einer Ablehnung gilt nichts vom alten Durchlauf
     }
@@ -176,12 +188,12 @@ export function useFinishTournament(tournament: Tournament | null, { reload, loa
     try {
       const [preflight, reviews, raw] = await Promise.all([
         readFinishPreflight(client(), current.id), readMatchReviews(client(), current.id),
-        stage(latest.current.loadRaw ? latest.current.loadRaw().catch(() => null) : Promise.resolve(current)),
+        readRaw(latest.current.loadRaw, current),
       ]);
       if (outdated()) {
         return;
       }
-      if (preflight.status !== 'ok' || !reviews.ok || raw === null || raw === STAGE_TIMED_OUT) {
+      if (preflight.status !== 'ok' || !reviews.ok || raw === null) {
         set({ phase: 'rejected', reason: preflight.status === 'forbidden' ? { code: 'FORBIDDEN' } : { code: 'CHECK_FAILED' } });
         return;
       }
@@ -215,6 +227,7 @@ export function useFinishTournament(tournament: Tournament | null, { reload, loa
         return;
       }
       run.current.ready = prepared.ready;
+      run.current.events = engineEventsById;
       set({ phase: 'confirming', ready: prepared.ready });
     } catch {
       // Eine unerwartete Ausnahme in der Prüfung (Rechnung, Lesen) darf nie als „wird geprüft“ stehen bleiben
@@ -264,6 +277,19 @@ export function useFinishTournament(tournament: Tournament | null, { reload, loa
     }
   }, [set]);
 
+  /**
+   * @ET-090/@ET-091: Turnier direkt vor dem Senden frisch lesen – eine Entscheidung vom zweiten Gerät ändert die Rangfolge.
+   * Ist es schon abgeschlossen, entscheidet der Server (`alreadyApplied` bzw. `ALREADY_FINISHED`).
+   */
+  const recheck = useCallback(async (t: Tournament): Promise<'send' | 'unreadable' | 'stale'> => {
+    const { ready, events } = run.current;
+    const raw = await readRaw(latest.current.loadRaw, t);
+    if (raw === null || ready === null) {
+      return 'unreadable';
+    }
+    return lifecycleOf(raw) === 'finished' || sameRanking(ready.snapshot, raw, events) ? 'send' : 'stale';
+  }, []);
+
   const confirm = useCallback(async () => {
     const t = latest.current.tournament;
     if (phase.current !== 'confirming' || run.current.ready === null || t === null) {
@@ -290,11 +316,20 @@ export function useFinishTournament(tournament: Tournament | null, { reload, loa
       set({ phase: 'rejected', reason: { code: 'OPEN_ITEMS', items: open } });
       return;
     }
+    const checked = await recheck(t);
+    if (mine !== run.current.attempt) {
+      return;
+    }
+    if (checked !== 'send') {
+      set({ phase: 'rejected', reason: { code: checked === 'stale' ? 'STALE_STATE' : 'CHECK_FAILED' } });
+      return;
+    }
     await send();
-  }, [gate, send, set]);
+  }, [gate, recheck, send, set]);
 
   const retry = useCallback(async () => {
-    if (phase.current !== 'unconfirmed') {
+    const t = latest.current.tournament;
+    if (phase.current !== 'unconfirmed' || t === null) {
       return; // m-1: erneut senden nur nach ausgebliebener Antwort, mit derselben request_id
     }
     const blocked = gate();
@@ -302,8 +337,23 @@ export function useFinishTournament(tournament: Tournament | null, { reload, loa
       set({ phase: 'rejected', reason: blocked });
       return;
     }
+    const mine = run.current.attempt;
+    const serverLifecycle = seenLifecycle.current;
+    set({ phase: 'sending' }); // sperrt den Doppelklick schon während des Lesens
+    const checked = await recheck(t);
+    if (mine !== run.current.attempt) {
+      return;
+    }
+    if (checked === 'unreadable') {
+      set({ phase: 'unconfirmed', serverLifecycle }); // der erste Versuch kann angekommen sein: Durchlauf behalten
+      return;
+    }
+    if (checked === 'stale') {
+      set({ phase: 'rejected', reason: { code: 'STALE_STATE' } });
+      return;
+    }
     await send();
-  }, [gate, send, set]);
+  }, [gate, recheck, send, set]);
 
   const reset = useCallback(() => {
     if (phase.current === 'sending') {

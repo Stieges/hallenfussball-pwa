@@ -535,18 +535,18 @@ export const ScheduleEditor: React.FC<ScheduleEditorProps> = ({
     setIsConflictDialogOpen(false);
   }, [saveChanges]);
 
-  // Handle auto-reassign
+  // Handle auto-reassign (nur Leiste; im Konfliktfenster löst die Automatik keinen Konflikt, @W3-051)
   const handleAutoReassign = useCallback(() => {
-    const result = autoReassignReferees(
-      tournament.matches,
-      tournament.refereeConfig,
-      { target: 'referee', optimizeForFairness: true }
-    );
-
+    const result = autoReassignReferees(tournament.matches, tournament.refereeConfig, {
+      target: 'referee',
+      optimizeForFairness: true,
+      timing: tournament,
+      excludeMatchIds: tournament.matches.filter(m => getMatchStartState([m]) === 'started').map(m => m.id),
+    });
     for (const change of result.changes) {
       updateMatchReferee(change.matchId, change.newValue as number);
     }
-  }, [tournament.matches, tournament.refereeConfig, updateMatchReferee]);
+  }, [tournament, updateMatchReferee]);
 
   // Handle balance workloads
   const handleBalanceWorkloads = useCallback(() => {
@@ -751,8 +751,6 @@ export const ScheduleEditor: React.FC<ScheduleEditorProps> = ({
           conflicts={conflictResult.conflicts}
           matches={tournament.matches}
           onSaveAnyway={!conflictResult.hasErrors ? handleSaveAnyway : undefined}
-          onAutoResolve={handleAutoReassign}
-          canAutoResolve={tournament.refereeConfig?.mode === 'organizer'}
         />
       </div>
     </DndContext>

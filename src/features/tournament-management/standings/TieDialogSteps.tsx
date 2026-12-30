@@ -25,13 +25,13 @@ interface BlockProps {
 }
 
 /** Satz „Gleichauf auf Platz 3 und 4 nach allen Kriterien: A und B.“ */
-export const TieContext = ({ block, nameOf, extra }: BlockProps & { extra?: string }) => {
+export const TieContext = ({ block, nameOf, extra, text }: BlockProps & { extra?: string; text?: string }) => {
   const { t, i18n } = useTranslation('tournament');
   const placeTexts = useTiePlaceTexts();
   const places = placeText(placeTexts, block.place, block.place + block.size - 1);
   return (
     <p style={stepText} data-testid="tie-dialog-context">
-      {t('standingsTie.dialog.context', { places, names: listText(block.teamIds.map(nameOf), i18n.language) })}
+      {text ?? t('standingsTie.dialog.context', { places, names: listText(block.teamIds.map(nameOf), i18n.language) })}
       {extra !== undefined ? ` ${extra}` : ''}
     </p>
   );
@@ -104,14 +104,17 @@ export interface ShootoutStepProps extends BlockProps {
   fieldError: { a: string; b: string } | null;
   effect: string | null;
   onRules: () => void;
+  /** Zwischen Gruppen (A5-2): eigener Einleitungssatz und Wirkung nur im Endstand. */
+  context?: string;
+  info?: string;
 }
 
-export const ShootoutStep = ({ block, nameOf, scores, onScore, fieldError, effect, onRules }: ShootoutStepProps) => {
+export const ShootoutStep = ({ block, nameOf, scores, onScore, fieldError, effect, onRules, context, info }: ShootoutStepProps) => {
   const { t } = useTranslation('tournament');
   const [a, b] = block.teamIds;
   return (
     <>
-      <TieContext block={block} nameOf={nameOf} />
+      <TieContext block={block} nameOf={nameOf} text={context} />
       {!block.mayShare ? <WhyOnly block={block} onRules={onRules} /> : null}
       <ShootoutScoreInput
         legend={t('standingsTie.dialog.shootoutLegend')}
@@ -120,7 +123,7 @@ export const ShootoutStep = ({ block, nameOf, scores, onScore, fieldError, effec
         values={scores}
         onChange={onScore}
         error={fieldError === null ? undefined : t('standingsTie.dialog.needWinner', fieldError)}
-        hint={t('standingsTie.dialog.shootoutInfo')}
+        hint={info ?? t('standingsTie.dialog.shootoutInfo')}
       />
       {effect !== null && fieldError === null ? <InlineNotice tone="info" data-testid="tie-effect"><span>{effect}</span></InlineNotice> : null}
     </>
@@ -135,9 +138,13 @@ export interface OrderStepProps extends BlockProps {
   onRules: () => void;
   /** Kennung des Grund-Feldes (Standard `tie-reason`; im Abschluss `group-close-reason`). */
   reasonTestId?: string;
+  context?: string;
+  reasonLabel?: string;
+  /** Satz unter dem Feld (Standard: keine Spielernamen). */
+  reasonHint?: string;
 }
 
-export const OrderStep = ({ block, nameOf, order, onMove, reason, onReason, onRules, reasonTestId = 'tie-reason' }: OrderStepProps) => {
+export const OrderStep = ({ block, nameOf, order, onMove, reason, onReason, onRules, reasonTestId = 'tie-reason', context, reasonLabel, reasonHint }: OrderStepProps) => {
   const { t } = useTranslation('tournament');
   const area: CSSProperties = {
     display: 'block',
@@ -157,7 +164,7 @@ export const OrderStep = ({ block, nameOf, order, onMove, reason, onReason, onRu
   const label: CSSProperties = { display: 'flex', justifyContent: 'space-between', gap: cssVars.spacing.sm, fontWeight: cssVars.fontWeights.semibold, fontSize: cssVars.fontSizes.md, marginBottom: cssVars.spacing.xs };
   return (
     <>
-      <TieContext block={block} nameOf={nameOf} />
+      <TieContext block={block} nameOf={nameOf} text={context} />
       {!block.mayShare ? <WhyOnly block={block} onRules={onRules} /> : null}
       <OrderPicker
         legend={t('standingsTie.dialog.orderLegend')}
@@ -170,7 +177,7 @@ export const OrderStep = ({ block, nameOf, order, onMove, reason, onReason, onRu
       <p style={hint}>{t('standingsTie.dialog.orderAfter')}</p>
       <div>
         <div style={label}>
-          <label htmlFor="tie-reason">{t('standingsTie.dialog.reasonLabel')}</label>
+          <label htmlFor="tie-reason">{reasonLabel ?? t('standingsTie.dialog.reasonLabel')}</label>
           <span style={{ color: cssVars.colors.textSecondary, fontWeight: cssVars.fontWeights.normal, fontSize: cssVars.fontSizes.sm }}>
             {t('standingsTie.dialog.reasonCount', { count: reason.length, max: DECISION_REASON_MAX_LENGTH })}
           </span>
@@ -185,7 +192,7 @@ export const OrderStep = ({ block, nameOf, order, onMove, reason, onReason, onRu
           aria-describedby="tie-reason-hint"
           onChange={(e) => onReason(e.target.value)}
         />
-        <p id="tie-reason-hint" style={strongHint}>{t('standingsTie.dialog.reasonHint')}</p>
+        <p id="tie-reason-hint" style={strongHint}>{reasonHint ?? t('standingsTie.dialog.reasonHint')}</p>
       </div>
     </>
   );

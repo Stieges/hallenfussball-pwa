@@ -1453,7 +1453,6 @@
       "undecided": "noch offen"
     },
     "finalTable": "Abschlusstabelle",
-    "overtimeWord": "Verlängerung",
     "sectionCeremony": "Siegerehrung",
     "tiebreakHint": "{{label}}: {{criteria}}",
     "ceremony": {
@@ -1486,6 +1485,22 @@
     "closedSaveBlocked": "Das Turnier ist abgeschlossen – die Änderung wurde nicht gespeichert."
   },
   "standingsTie": {
+    "acrossGroups": {
+      "teamsShare": "{{names}} teilen sich Platz 1.",
+      "offline": "Entscheiden geht nur mit Netz.",
+      "shootoutBody": "{{team}} steht im Endstand vor {{other}}. Die Spielergebnisse bleiben unverändert.",
+      "withdrawUntil": "Möglich bis zum Turnierabschluss.",
+      "shootoutInfo": "Der Sieger steht im Endstand vorn. Die Spielergebnisse bleiben unverändert.",
+      "effect": "Danach im Endstand: {{list}}",
+      "notSaved": "Dein Eintrag wurde nicht gespeichert. Der Endstand zeigt die geltende Entscheidung.",
+      "reasonLabel": "Grund",
+      "reasonHint": "Zum Speichern bitte einen Grund angeben, keine Spielernamen.",
+      "errors": {
+        "BLOCK_CHANGED": "Der Gleichstand hat sich inzwischen geändert. Bitte schließe den Dialog und prüfe den Endstand.",
+        "OFFLINE": "Entscheiden geht nur mit Netz.",
+        "ALREADY_DECIDED": "Dieser Gleichstand ist schon entschieden. Bitte prüfe den Endstand."
+      }
+    },
     "publicMark": {
       "follows": "Strafstoß folgt",
       "deciding": "wird entschieden"
