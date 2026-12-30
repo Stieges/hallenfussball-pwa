@@ -1,6 +1,6 @@
 /**
- * Eine Karte „Nicht übernommen“ (@LZ-102): worum es geht, was passiert ist, wann. „Erledigt“ hakt nur ab; bei einer Gruppe führt
- * „Zur Tabelle“ dorthin, wo sie neu abgeschlossen wird. Keine Personennamen (wie die Folgen-Hinweise).
+ * Eine Karte „Nicht übernommen“ (@LZ-102): worum es geht, was passiert ist, was zu tun ist, wann. „Erledigt“ hakt nur ab; bei einer
+ * Gruppe ist „Zur Tabelle“ die Haupttaste und führt dorthin, wo sie neu abgeschlossen wird. Keine Personennamen (wie die Folgen-Hinweise).
  */
 import { useEffect, useRef, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -49,10 +49,11 @@ export function KlaerungKarte(p: KlaerungKarteProps) {
         <span data-testid="konflikt-titel">{p.beschreibung.titel}</span>
       </div>
       <p style={satzStil} data-testid={`konflikt-satz-${p.id}`}>{p.beschreibung.satz}</p>
+      <p style={satzStil} data-testid={`konflikt-hinweis-${p.id}`}>{p.beschreibung.hinweis}</p>
       <p style={wann}>{t('tournament:offenePunkte.konflikte.wann', { zeit })}</p>
       <div style={reihe}>
         {p.onZurTabelle !== undefined && (
-          <Button variant="secondary" onClick={p.onZurTabelle} data-testid={`konflikt-tabelle-${p.id}`}>
+          <Button variant="primary" onClick={p.onZurTabelle} data-testid={`konflikt-tabelle-${p.id}`}>
             {t('tournament:offenePunkte.konflikte.zurTabelle')}
           </Button>
         )}

@@ -19,6 +19,16 @@ test.describe('@LZ-102 „Klärung offen“ führt zur Klärung (Prüfstand)', (
       test(`${g.name}, ${thema}: Eintrag → Karte mit Tasten → Tabelle der Gruppe`, async ({ page }, testInfo) => {
         await page.setViewportSize({ width: g.width, height: g.height });
         await page.emulateMedia({ colorScheme: thema, reducedMotion: 'reduce' });
+        // mitschreiben, wohin die Seite rollt: am PC ist die Gruppe auch ohne Rollen sichtbar
+        await page.addInitScript(() => {
+          const gerollt: (string | null)[] = [];
+          const echt = Element.prototype.scrollIntoView;
+          Element.prototype.scrollIntoView = function rolle(arg?: boolean | ScrollIntoViewOptions) {
+            gerollt.push(this.getAttribute('data-testid'));
+            echt.call(this, arg);
+          };
+          Object.assign(window, { gerollt });
+        });
         await page.goto('/tests/e2e/harness/klaerung-offen.html');
         const eintrag = page.getByTestId('finish-open-item');
         await expect(eintrag).toContainText('Nicht übernommen: Gruppe B abschließen', { timeout: 15_000 });
@@ -33,6 +43,7 @@ test.describe('@LZ-102 „Klärung offen“ führt zur Klärung (Prüfstand)', (
         const karte = page.getByTestId('konflikt-karte-9');
         await expect(karte).toBeVisible();
         await expect(karte).toContainText('Inzwischen hatte sich der Stand geändert.');
+        await expect(karte).toContainText('Prüfe die Tabelle und schließe die Gruppe dort bei Bedarf neu ab.');
         for (const id of ['konflikt-erledigt-9', 'konflikt-tabelle-9']) {
           await expect(page.getByTestId(id)).toBeVisible();
           expect((await page.getByTestId(id).boundingBox())?.height ?? 0, `${id} ≥ 44 px`).toBeGreaterThanOrEqual(44);
@@ -42,7 +53,8 @@ test.describe('@LZ-102 „Klärung offen“ führt zur Klärung (Prüfstand)', (
         await bild('ziel');
 
         await page.getByTestId('konflikt-tabelle-9').click();
-        await expect(page.getByTestId('group-state-B').or(page.getByRole('heading', { name: /Gruppe B/ })).first()).toBeInViewport();
+        await expect(page.getByTestId('group-state-B')).toBeInViewport();
+        expect(await page.evaluate(() => (window as unknown as { gerollt: (string | null)[] }).gerollt)).toContain('group-state-B');
       });
     }
   }

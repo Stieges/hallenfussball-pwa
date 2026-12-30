@@ -14,6 +14,8 @@ import { folgenSpielName, type HinweisT } from '../folgenhinweise/model/hinweisT
 export interface KlaerungBeschreibung {
   titel: string;
   satz: string;
+  /** Was jetzt zu tun ist; die Karte zeigt ihn unter dem Satz. */
+  hinweis: string;
   /** Nur bei einer Gruppen-Aktion, deren Gruppe es noch gibt: Ziel „Zur Tabelle“. */
   gruppe?: string;
 }
@@ -30,20 +32,26 @@ export function beschreibeKlaerung(
   const satz = t(`tournament:offenePunkte.konflikte.grund.${code}`);
   const was = (key: string, werte: Record<string, unknown> = {}): string => t(`tournament:offenePunkte.konflikte.was.${key}`, werte);
 
+  const tu = (key: 'gruppe' | 'tabelle' | 'spiel' | 'sonst'): string => t(`tournament:offenePunkte.konflikte.hinweis.${key}`);
+
   const gruppenArt = GRUPPEN_ARTEN.find((art) => art === klaerung.kind);
   if (gruppenArt !== undefined) {
     const gruppe = groupKeyOf(klaerung.groupId);
     if (groupMatches(tournament, gruppe).length === 0) {
-      return { titel: was(`${gruppenArt}_ohne`), satz };
+      return { titel: was(`${gruppenArt}_ohne`), satz, hinweis: tu('sonst') };
     }
     const titel = gruppe === OVERALL_GROUP
       ? was(`${gruppenArt}_tabelle`)
       : was(gruppenArt, { gruppe: getGroupDisplayName(gruppe, { groups: tournament.groups ?? [] }) });
-    return { titel, satz, gruppe };
+    return { titel, satz, gruppe, hinweis: tu(gruppe === OVERALL_GROUP ? 'tabelle' : 'gruppe') };
   }
 
   const spielArt = SPIEL_ARTEN.find((art) => art === klaerung.kind) ?? 'unknown';
   const match = tournament.matches.find((candidate) => candidate.id.toLowerCase() === klaerung.matchId?.toLowerCase());
   const aktion = was(spielArt);
-  return { titel: match === undefined ? aktion : was('amSpiel', { spiel: folgenSpielName(match, t), aktion }), satz };
+  return {
+    titel: match === undefined ? aktion : was('amSpiel', { spiel: folgenSpielName(match, t), aktion }),
+    satz,
+    hinweis: tu(spielArt === 'unknown' ? 'sonst' : 'spiel'),
+  };
 }

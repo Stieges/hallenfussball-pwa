@@ -1981,7 +1981,7 @@
       "noticeOpenTeams": "{{neu}} instead of {{aktuell}} {{im}}. Check the notice.",
       "noticeOpenDetailPlain": "A correction changes who plays in a follow-up game. Check the notice.",
       "clarificationOpen": "A clarification is open",
-      "clarificationOpenDetail": "Review it and mark it as done.",
+      "clarificationOpenDetail": "Review and check it.",
       "clarificationOpenNamed": "Not applied: {{was}}",
       "reviewOpen": "Review list: entry for game {{number}}",
       "reviewOpenPlain": "Review list: entry open",
@@ -2334,8 +2334,14 @@
     "konflikte": {
       "titel": "Not applied",
       "titelMitZahl": "Not applied ({{count}})",
-      "anleitung": "Done without network, rejected by the server. “Done” only ticks it off: group and results stay as they are.",
+      "anleitung": "Done without network, rejected by the server.",
       "leer": "Nothing left open here.",
+      "hinweis": {
+        "gruppe": "Check the table and complete the group again there if needed. “Done” only ticks it off.",
+        "tabelle": "Check the table and complete it again there if needed. “Done” only ticks it off.",
+        "spiel": "Check the match and change it again if needed. “Done” only ticks it off.",
+        "sonst": "Check the current state and repeat the action if needed. “Done” only ticks it off."
+      },
       "erledigt": "Done",
       "zurTabelle": "Go to table",
       "wann": "Reported on {{zeit}}",

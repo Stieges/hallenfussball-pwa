@@ -13,6 +13,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom';
 import type { FinishState } from '../../../hooks/useFinishTournament';
 import { KLAERUNG_SPIEL, klaerungServer, klaerungTurnier, zeile } from './klaerungKit';
 
+const { cssVars } = await import('../../../design-tokens');
 const server = klaerungServer();
 const netz = { online: true };
 let rolle = 'owner';
@@ -108,14 +109,59 @@ describe('@LZ-102 vom Eintrag im Abschluss zur Klärung und zurück', () => {
     expect(screen.getByTestId('offene-punkte-zaehler')).toHaveTextContent('1');
   });
 
-  it('die Karte sagt, was passiert ist, und dass „Erledigt“ nichts ändert; „Zur Tabelle“ führt zur Gruppe', async () => {
+  it('Gruppe: die Karte sagt, was passiert ist und was zu tun ist; „Zur Tabelle“ ist die Haupttaste und führt zur Gruppe', async () => {
     server.stand.zeilen = [zeile({ id: 11 })];
     await zeige('/tournament/klaerung-cup/schedule?offen=1&abschnitt=konflikte');
     expect(screen.getByTestId('konflikt-satz-11')).toHaveTextContent('Inzwischen hatte sich der Stand geändert.');
-    expect(screen.getByTestId('offene-punkte-abschnitt-konflikte')).toHaveTextContent('Gruppe und Ergebnisse bleiben, wie sie sind');
+    expect(screen.getByTestId('konflikt-hinweis-11').textContent)
+      .toBe('Prüfe die Tabelle und schließe die Gruppe dort bei Bedarf neu ab. „Erledigt“ hakt nur ab.');
+    // der Satz steht nur auf der Karte, nicht noch einmal in der Abschnittserklärung
+    expect(screen.getByTestId('offene-punkte-abschnitt-konflikte').textContent?.split('hakt nur ab')).toHaveLength(2);
+    expect(screen.getByTestId('konflikt-tabelle-11')).toHaveProperty('style.background', cssVars.colors.primary);
+    expect(screen.getByTestId('konflikt-erledigt-11')).toHaveProperty('style.background', cssVars.colors.surface);
     await tippe('konflikt-tabelle-11');
     expect(screen.getByTestId('adresse').textContent).toBe('/tournament/klaerung-cup/standings?ansicht=tabelle&gruppe=B');
     expect(server.stand.aufrufe).toEqual([]);
+  });
+
+  it('Spiel: sinngleicher Satz ohne Tabelle, „Erledigt“ ist die einzige Taste', async () => {
+    server.stand.zeilen = [zeile({ id: 9, kind: 'set_slot', group_id: null, match_id: KLAERUNG_SPIEL.hf2, conflict_code: 'MATCH_STARTED' })];
+    await zeige('/tournament/klaerung-cup/schedule?offen=1&abschnitt=konflikte');
+    expect(screen.getByTestId('konflikt-hinweis-9').textContent).toBe('Prüfe das Spiel und ändere es bei Bedarf neu. „Erledigt“ hakt nur ab.');
+    expect(within(screen.getByTestId('konflikt-karte-9')).getAllByRole('button')).toHaveLength(1);
+  });
+
+  it('der Abschluss lädt zum Prüfen ein, nicht zum Abhaken', async () => {
+    server.stand.zeilen = [zeile({ id: 11 })];
+    await zeige();
+    await tippe('tournament-finish-open');
+    expect(eintraege()[0]).toHaveTextContent('Ansehen und prüfen.');
+    expect(eintraege()[0]).not.toHaveTextContent('abhaken');
+  });
+
+  it.each([
+    { fall: 'unbekannte Kennung', id: 999 },
+    { fall: 'schon erledigte Kennung', id: 8 },
+  ])('Link mit $fall, andere Klärungen offen: rollt zum Abschnitt, hebt nichts hervor', async ({ id }) => {
+    const gerollt: (string | null)[] = [];
+    Element.prototype.scrollIntoView = function rolle() { gerollt.push(this.getAttribute('data-testid')); };
+    server.stand.zeilen = [zeile({ id: 8, resolved_at: '2026-12-30T11:00:00Z' }), zeile({ id: 11 })];
+    await zeige(`/tournament/klaerung-cup/schedule?offen=1&abschnitt=konflikte&konflikt=${id}`);
+    await warte();
+    expect(gerollt).toEqual(['offene-punkte-abschnitt-konflikte']);
+    expect(screen.getByTestId('konflikt-karte-11')).toHaveAttribute('data-hervorgehoben', 'false');
+    // später abhaken rollt nicht noch einmal
+    await tippe('konflikt-erledigt-11');
+    expect(gerollt).toEqual(['offene-punkte-abschnitt-konflikte']);
+  });
+
+  it('Link mit offener Kennung: nur die Karte rollt, nicht der Abschnitt; nach „Erledigt“ springt nichts', async () => {
+    const gerollt: (string | null)[] = [];
+    Element.prototype.scrollIntoView = function rolle() { gerollt.push(this.getAttribute('data-testid')); };
+    server.stand.zeilen = [zeile({ id: 11 }), zeile({ id: 12, group_id: 'A' })];
+    await zeige('/tournament/klaerung-cup/schedule?offen=1&abschnitt=konflikte&konflikt=12');
+    await tippe('konflikt-erledigt-12');
+    expect(gerollt).toEqual(['konflikt-karte-12']);
   });
 
   it('von jemand anderem schon erledigt (ALREADY_RESOLVED): kein Fehler, Karte weg', async () => {

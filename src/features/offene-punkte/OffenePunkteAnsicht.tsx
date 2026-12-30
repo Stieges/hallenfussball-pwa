@@ -77,6 +77,8 @@ export function OffenePunkteAnsicht({ tournament, state, onClose, onSpringe, onF
   const konflikteRef = useRef<HTMLElement>(null);
 
   const { key: verlaufsschluessel } = useLocation();
+  // Die verlinkte Klärung gibt es nicht (mehr): erst nach dem ersten Lesen entscheidbar
+  const linkGeprueft = useRef<string>(undefined);
   const abschnittsZiel = (a: Abschnitt): RefObject<HTMLElement | null> => (
     a === 'folgen' ? folgenRef : a === 'klaeren' ? klaerenRef : a === 'konflikte' ? konflikteRef : festlegenRef
   );
@@ -89,6 +91,17 @@ export function OffenePunkteAnsicht({ tournament, state, onClose, onSpringe, onF
     }
     abschnittsZiel(abschnitt).current?.scrollIntoView?.({ block: 'start' });
   }, [abschnitt, hervorgehoben, konflikt, verlaufsschluessel]);
+
+  // Link auf eine unbekannte oder erledigte Klärung: keine Karte rollt, also der Abschnitt – nur einmal je Sprung, nicht nach „Erledigt“
+  useEffect(() => {
+    if (konflikt === undefined || !konflikte?.standVom || linkGeprueft.current === verlaufsschluessel) {
+      return;
+    }
+    linkGeprueft.current = verlaufsschluessel;
+    if (!konflikte.alle.some((k) => k.id === konflikt)) {
+      konflikteRef.current?.scrollIntoView?.({ block: 'start' });
+    }
+  }, [konflikt, konflikte?.standVom, konflikte?.alle, verlaufsschluessel]);
 
   // Tipp auf die Sprungzeile: die Ansicht rollt selbst, denn bei gleicher Adresse (zweiter Tipp auf dasselbe Ziel) liefe kein Effekt
   const springe = (a: Exclude<Abschnitt, 'festlegen'>) => {

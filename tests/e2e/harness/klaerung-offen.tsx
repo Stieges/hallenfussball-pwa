@@ -17,6 +17,7 @@ import type { FinishTournamentApi } from '../../../src/hooks/useFinishTournament
 import { FinishTournamentDialog } from '../../../src/features/tournament-finish/components/FinishTournamentDialog';
 import { OffenePunkteEinstiegAnzeige } from '../../../src/features/offene-punkte/OffenePunkteEinstieg';
 import { TabellenTabMitAdresse } from '../../../src/features/tournament-management/TabellenTabMitAdresse';
+import { GroupCompletionContext } from '../../../src/features/tournament-management/group-completion/groupCompletionContext';
 import { createMockMatch, createMockTeam, createMockTournament } from '../../../src/test/factories';
 import { testUuid } from '../../../src/test/testIds';
 import { teamSlot } from '../../../src/core/models/matchSlot';
@@ -48,6 +49,11 @@ const finish: FinishTournamentApi = {
   state: { phase: 'rejected', reason: { code: 'OPEN_ITEMS', items: [{ kind: 'clarification_open', clarificationId: 9, groupId: 'B' }] } },
   start: fertig, confirm: fertig, retry: fertig, reset: nichts,
 };
+// wie in der App trägt jede Gruppe ihre Zustandsmarke (`group-state-<Gruppe>`), das Ziel von „Zur Tabelle“; ohne Server
+const gruppen = {
+  canManage: true, online: true, tournament: turnier, flow: { step: 'idle' as const }, proposals: [], staleGroups: [],
+  begin: nichts, beginReopen: nichts, setReopenReason: nichts, confirmReopen: nichts, acceptDraft: nichts, dismissTie: nichts, confirm: nichts, close: nichts,
+};
 const seite = { padding: cssVars.spacing.md, display: 'grid', gap: cssVars.spacing.md, justifyItems: 'start' } as const;
 
 // eslint-disable-next-line react-refresh/only-export-components -- Prüfstand, kein Teil der App
@@ -71,7 +77,11 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
         <Routes>
           <Route path="/tournament/:id/management" element={<Abschluss />} />
           <Route path="/tournament/:id/schedule" element={<div style={seite}><h2 style={{ margin: 0 }}>Spielplan</h2><OffenePunkteEinstiegAnzeige tournament={turnier} state={state} /></div>} />
-          <Route path="/tournament/:id/standings" element={<TabellenTabMitAdresse tournament={turnier} schedule={{ teams } as never} currentStandings={calculateStandingsPerGroup(turnier)} />} />
+          <Route path="/tournament/:id/standings" element={
+            <GroupCompletionContext.Provider value={gruppen}>
+              <TabellenTabMitAdresse tournament={turnier} schedule={{ teams } as never} currentStandings={calculateStandingsPerGroup(turnier)} />
+            </GroupCompletionContext.Provider>
+          } />
         </Routes>
       </MemoryRouter>
     </div>

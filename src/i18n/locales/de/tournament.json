@@ -1981,7 +1981,7 @@
       "noticeOpenTeams": "{{neu}} statt {{aktuell}} {{im}}. Prüfe den Hinweis.",
       "noticeOpenDetailPlain": "Eine Korrektur ändert, wer in einem Folgespiel antritt. Prüfe den Hinweis.",
       "clarificationOpen": "Eine Klärung ist offen",
-      "clarificationOpenDetail": "Ansehen und als erledigt abhaken.",
+      "clarificationOpenDetail": "Ansehen und prüfen.",
       "clarificationOpenNamed": "Nicht übernommen: {{was}}",
       "reviewOpen": "Klärungsliste: Eintrag zu Spiel {{number}}",
       "reviewOpenPlain": "Klärungsliste: Eintrag offen",
@@ -2334,8 +2334,14 @@
     "konflikte": {
       "titel": "Nicht übernommen",
       "titelMitZahl": "Nicht übernommen ({{count}})",
-      "anleitung": "Ohne Netz ausgeführt, vom Server nicht angenommen. „Erledigt“ hakt nur ab: Gruppe und Ergebnisse bleiben, wie sie sind.",
+      "anleitung": "Ohne Netz ausgeführt, vom Server nicht angenommen.",
       "leer": "Hier ist nichts mehr offen.",
+      "hinweis": {
+        "gruppe": "Prüfe die Tabelle und schließe die Gruppe dort bei Bedarf neu ab. „Erledigt“ hakt nur ab.",
+        "tabelle": "Prüfe die Tabelle und schließe sie dort bei Bedarf neu ab. „Erledigt“ hakt nur ab.",
+        "spiel": "Prüfe das Spiel und ändere es bei Bedarf neu. „Erledigt“ hakt nur ab.",
+        "sonst": "Prüfe den Stand und wiederhole die Aktion bei Bedarf. „Erledigt“ hakt nur ab."
+      },
       "erledigt": "Erledigt",
       "zurTabelle": "Zur Tabelle",
       "wann": "Gemeldet am {{zeit}}",
