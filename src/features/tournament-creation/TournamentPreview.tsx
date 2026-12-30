@@ -11,6 +11,7 @@ import { CSSProperties, useContext, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Tournament, FinalsConfig } from '../../types/tournament';
 import { GeneratedSchedule, generateFullSchedule } from '../../core/generators';
+import { withEffectiveFinals } from '../../core/generators/finalsChoice';
 import { resolveHandReferees, withHandReferee } from '../../core/generators/handReferees';
 import { HandRefereeHint } from './components/HandRefereeHint';
 import { IncompleteScheduleError } from '../../core/generators/incompleteScheduleError';
@@ -21,6 +22,7 @@ import { cssVars } from '../../design-tokens'
 import { PreviewPdfButton } from '../../components/PreviewPdfButton';
 import { getLocationName, getLocationAddressLine } from '../../utils/locationHelpers';
 import { PreviewFacts } from './components/PreviewFacts';
+import { PreviewFinalsBox } from './components/PreviewFinalsBox';
 import { visibilityAfterPublish } from '../../core/services/TournamentCreationService';
 import { useMatchEntryGuard } from '../../hooks/useMatchEntryGuard';
 import { useIsOnline } from '../../hooks/useOnlineStatus';
@@ -67,7 +69,7 @@ export const TournamentPreview: React.FC<TournamentPreviewProps> = ({
   // on failure and surfaces the error in the UI without crashing the wizard.
   const regenerateSchedule = (updatedTournament: Tournament): boolean => {
     try {
-      const newSchedule = generateFullSchedule(updatedTournament);
+      const newSchedule = generateFullSchedule(withEffectiveFinals(updatedTournament));
       setSchedule(newSchedule);
       setScheduleError(null);
       return true;
@@ -246,83 +248,13 @@ export const TournamentPreview: React.FC<TournamentPreviewProps> = ({
         {currentTournament.groupSystem === 'groupsAndFinals' &&
          currentTournament.finalsConfig?.preset &&
          currentTournament.finalsConfig.preset !== 'none' && (
-          <div className="finals-config-box" style={{ marginBottom: '24px', padding: '16px', background: cssVars.colors.accentBadge, borderRadius: cssVars.borderRadius.md, border: `1px solid ${cssVars.colors.accentLight}` }}>
-            <h3 style={{ color: cssVars.colors.accent, fontSize: cssVars.fontSizes.md, margin: '0 0 12px 0', fontWeight: cssVars.fontWeights.semibold }}>
-              Finalrunden-Einstellungen
-            </h3>
-            <p style={{ fontSize: cssVars.fontSizes.sm, color: cssVars.colors.textSecondary, margin: '0 0 12px 0' }}>
-              Preset: <strong>{
-                currentTournament.finalsConfig.preset === 'final-only' ? 'Nur Finale' :
-                currentTournament.finalsConfig.preset === 'top-4' ? 'Top 4 (Halbfinale + Finale)' :
-                currentTournament.finalsConfig.preset === 'top-8' ? 'Top 8 (mit Viertelfinale)' :
-                currentTournament.finalsConfig.preset === 'all-places' ? 'Alle Plätze' :
-                currentTournament.finalsConfig.preset
-              }</strong>
-            </p>
-
-            {/* Warnung: Top-8 benötigt mindestens 4 Gruppen */}
-            {currentTournament.finalsConfig.preset === 'top-8' && (currentTournament.numberOfGroups ?? 2) < 4 && (
-              <div style={{ marginTop: '12px', padding: '10px 12px', background: cssVars.colors.correctionBg, borderRadius: cssVars.borderRadius.sm, border: `1px solid ${cssVars.colors.warningBorder}` }}>
-                <p style={{ fontSize: cssVars.fontSizes.xs, color: cssVars.colors.textPrimary, margin: 0, lineHeight: '1.5' }}>
-                  ⚠️ <strong>Hinweis:</strong> Top-8 mit Viertelfinale benötigt mindestens 4 Gruppen (8 Teams).
-                  Mit {currentTournament.numberOfGroups ?? 2} Gruppen wird automatisch Top-4 (Halbfinale) verwendet.
-                </p>
-              </div>
-            )}
-
-            {/* Info: Alle Plätze */}
-            {currentTournament.finalsConfig.preset === 'all-places' && (
-              <div style={{ marginTop: '12px', padding: '10px 12px', background: cssVars.colors.secondaryMedium, borderRadius: cssVars.borderRadius.sm, border: `1px solid ${cssVars.colors.secondaryBorderActive}` }}>
-                <p style={{ fontSize: cssVars.fontSizes.xs, color: cssVars.colors.textPrimary, margin: 0, lineHeight: '1.5' }}>
-                  ℹ️ <strong>Info:</strong> Es werden alle möglichen Platzierungen ausgespielt.
-                  {(currentTournament.numberOfGroups ?? 2) === 2 && ' Bei 2 Gruppen: Halbfinale + Plätze 3, 5 und 7.'}
-                  {(currentTournament.numberOfGroups ?? 2) >= 4 && ' Bei 4+ Gruppen: Viertelfinale + alle Platzierungen.'}
-                </p>
-              </div>
-            )}
-
-            {['top-4', 'top-8', 'all-places'].includes(currentTournament.finalsConfig.preset) && currentTournament.numberOfFields > 1 && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '12px', cursor: 'pointer' }}>
-                  <input
-                    type="checkbox"
-                    checked={currentTournament.finalsConfig.parallelSemifinals ?? true}
-                    onChange={(e) => {
-                      handleFinalsConfigChange({
-                        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- Checked in parent conditional
-                        ...currentTournament.finalsConfig!,
-                        parallelSemifinals: e.target.checked,
-                      });
-                    }}
-                    style={{ width: '18px', height: '18px', cursor: 'pointer', accentColor: cssVars.colors.accent }}
-                  />
-                  <span style={{ color: cssVars.colors.textPrimary, fontSize: cssVars.fontSizes.sm }}>
-                    Halbfinale gleichzeitig austragen
-                  </span>
-                </label>
-
-                {['top-8', 'all-places'].includes(currentTournament.finalsConfig.preset) && (
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '12px', cursor: 'pointer' }}>
-                    <input
-                      type="checkbox"
-                      checked={currentTournament.finalsConfig.parallelQuarterfinals ?? true}
-                      onChange={(e) => {
-                        handleFinalsConfigChange({
-                          // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- Checked in parent conditional
-                          ...currentTournament.finalsConfig!,
-                          parallelQuarterfinals: e.target.checked,
-                        });
-                      }}
-                      style={{ width: '18px', height: '18px', cursor: 'pointer', accentColor: cssVars.colors.accent }}
-                    />
-                    <span style={{ color: cssVars.colors.textPrimary, fontSize: cssVars.fontSizes.sm }}>
-                      Viertelfinale gleichzeitig austragen
-                    </span>
-                  </label>
-                )}
-              </div>
-            )}
-          </div>
+          <PreviewFinalsBox
+            config={currentTournament.finalsConfig}
+            numberOfGroups={currentTournament.numberOfGroups ?? 2}
+            numberOfFields={currentTournament.numberOfFields}
+            hasQuarterfinals={schedule.allMatches.some((match) => match.phase === 'quarterfinal')}
+            onChange={handleFinalsConfigChange}
+          />
         )}
 
         <HandRefereeHint count={schedule.staleHandReferees ?? 0} onDismiss={handleDismissStaleReferees} />

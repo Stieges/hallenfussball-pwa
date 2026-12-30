@@ -2,6 +2,16 @@ import type { Tournament } from '../../../types/tournament';
 import { effectiveRoundCount } from '../../../core/generators/repeatRounds';
 import { effectiveHostTeamIds } from '../../../core/models/hostTeams';
 
+/** Finalrunden-Einstellung in fester Reihenfolge: Schlüssel und Plätze sortiert, sonst zählt „wieder gesetzt“ als Änderung. */
+function finalsSignature(config: Tournament['finalsConfig']): string {
+  const ordered = (value: unknown): unknown => {
+    if (Array.isArray(value)) { return value.map(ordered).sort(); }
+    if (value === null || typeof value !== 'object') { return value; }
+    return Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)).map(([key, entry]) => [key, ordered(entry)]));
+  };
+  return JSON.stringify(ordered(config)) ?? '';
+}
+
 /** E2 + Controller-Ruling Fixrunde 2: Struktur = alles, was die Generatoren
  *  außer Metadaten lesen — Teams, Felder, Modus, Gruppen, Finalrunde,
  *  Startzeit und Datum. Übrige Metadaten (Name, Ort, Texte) zählen nicht. */
@@ -44,7 +54,7 @@ export function hasStructuralChanges(current: Tournament, next: Tournament): boo
     current.useDFBKeys !== next.useDFBKeys ||
     current.dfbKeyPattern !== next.dfbKeyPattern ||
     groupSignature(current) !== groupSignature(next) ||
-    JSON.stringify(current.finalsConfig) !== JSON.stringify(next.finalsConfig) ||
+    finalsSignature(current.finalsConfig) !== finalsSignature(next.finalsConfig) ||
     JSON.stringify(current.finals) !== JSON.stringify(next.finals) ||
     refereeSignature(current) !== refereeSignature(next)
   );

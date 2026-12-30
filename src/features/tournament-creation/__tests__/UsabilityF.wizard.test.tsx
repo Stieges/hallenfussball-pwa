@@ -72,7 +72,8 @@ describe('F-08 Schritt 3: kleine Bedienelemente', () => {
       />,
     );
     const zeilen = Array.from(document.querySelectorAll('label')).filter((l) => l.querySelector('input[type="checkbox"], input[name="tiebreaker"]'));
-    expect(zeilen.length).toBeGreaterThanOrEqual(5);
+    // @W4-046: ohne Viertelfinale im Plan (hier nicht erzeugbar) kein Haken dafür: 3 Regeln + Halbfinale
+    expect(zeilen.length).toBeGreaterThanOrEqual(4);
     for (const z of zeilen) { expect(z.style.minHeight).toBe(MIN); }
     const dauer = document.querySelector<HTMLInputElement>('input[type="number"]');
     expect(dauer?.style.fontSize).toBe(cssVars.fontSizes.lg);

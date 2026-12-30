@@ -4,9 +4,8 @@ import { Tournament } from '../models/types';
 import { generateTournamentId } from '../../utils/idGenerator';
 import { getSportConfig, DEFAULT_SPORT_ID } from '../../config/sports';
 import { generateFullSchedule } from '../generators';
+import { withEffectiveFinals } from '../generators/finalsChoice';
 import { assertGroupAssignment, describeGroupAssignment, groupAssignmentProblem } from '../models/groupAssignment';
-import { effectiveFinalsChoice } from '../generators/finalsChoice';
-import { getUniqueGroups } from '../../utils/groupHelpers';
 import { generateShareCode } from '../../utils/shareCode';
 import { matchOrigins } from '../models/matchOrigin';
 import { effectiveHostTeamIds } from '../models/hostTeams';
@@ -25,15 +24,6 @@ export function visibilityAfterPublish(
     data: Pick<Tournament, 'publishedAt' | 'isPublic'>
 ): 'shareable' | 'private' {
     return !data.publishedAt || data.isPublic ? 'shareable' : 'private';
-}
-
-/** Alte Finalrunden-Einstellungen so erzeugen, wie sie gespielt werden (@TM-229, @TM-004); ändert nichts Gespeichertes. */
-function withEffectiveFinals(tournament: Tournament): Tournament {
-    if (!tournament.finalsConfig) {
-        return tournament;
-    }
-    const sizes = getUniqueGroups(tournament.teams).map((group) => tournament.teams.filter((team) => team.group === group).length);
-    return { ...tournament, finalsConfig: effectiveFinalsChoice(tournament.finalsConfig, sizes, tournament.matches).config };
 }
 
 export class TournamentCreationService {

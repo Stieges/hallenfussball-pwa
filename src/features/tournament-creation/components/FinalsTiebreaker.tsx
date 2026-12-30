@@ -22,6 +22,61 @@ const roundSelectStyle: CSSProperties = {
   borderRadius: cssVars.borderRadius.sm,
   color: cssVars.colors.textPrimary,
   fontSize: cssVars.fontSizes.lg,
+  maxWidth: '100%',
+  minWidth: 0,
+  flexShrink: 0, // passt sie nicht neben die Beschriftung, rutscht sie darunter statt über den Rand
+};
+
+/** Runde und Auswahl: passt beides nicht nebeneinander (Handy), steht die Auswahl darunter. */
+const roundRowStyle: CSSProperties = {
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  columnGap: cssVars.spacing.sm,
+  rowGap: cssVars.spacing.xs,
+  marginTop: cssVars.spacing.md, // mehr als zwischen Name und Feld: man sieht, was zusammengehört
+  cursor: 'pointer',
+};
+
+interface RoundRuleProps {
+  round: TiebreakerRoundKey;
+  value: TiebreakerMode;
+  onChange: (mode: TiebreakerMode) => void;
+}
+
+/** Kurzer Eintrag im Feld: der volle Name passt am Handy nicht und steht in der Auswahl „Bei Unentschieden“ darüber. */
+const roundOptionKey = (mode: TiebreakerMode) => (mode === 'overtime-then-shootout'
+  ? 'finalsConfig.tiebreaker.byRoundOvertimeThenShootout' as const
+  : `finalsConfig.tiebreaker.options.${mode}` as const);
+
+/** Eine Zeile „Entscheidung je K.-o.-Runde“. */
+const RoundRule: React.FC<RoundRuleProps> = ({ round, value, onChange }) => {
+  const { t } = useTranslation('wizard');
+  return (
+    <label style={roundRowStyle}>
+      <span style={{ color: cssVars.colors.textPrimary, fontSize: cssVars.fontSizes.sm }}>
+        {t(`finalsConfig.tiebreaker.byRound.${round}`)}
+      </span>
+      <select
+        data-testid={`tiebreaker-round-${round}`}
+        value={value}
+        onChange={(e) => {
+          const mode = TIEBREAKER_MODES.find((m) => m === e.target.value);
+          if (mode) {
+            onChange(mode);
+          }
+        }}
+        style={roundSelectStyle}
+      >
+        {TIEBREAKER_MODES.map((mode) => (
+          <option key={mode} value={mode}>
+            {t(roundOptionKey(mode))}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
 };
 
 export const FinalsTiebreaker: React.FC<FinalsTiebreakerProps> = ({ formData, onUpdate }) => {
@@ -167,77 +222,25 @@ export const FinalsTiebreaker: React.FC<FinalsTiebreakerProps> = ({ formData, on
 
           {/* Entscheidung je K.-o.-Runde (@W2A-007) */}
           {knockoutRoundsForPreset(currentPreset).map((round) => (
-            <label
+            <RoundRule
               key={round}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '12px',
-                marginTop: cssVars.spacing.sm,
-                cursor: 'pointer',
-              }}
-            >
-              <span style={{ color: cssVars.colors.textPrimary, fontSize: cssVars.fontSizes.sm }}>
-                {t(`finalsConfig.tiebreaker.byRound.${round}`)}
-              </span>
-              <select
-                data-testid={`tiebreaker-round-${round}`}
-                value={formData.finalsConfig?.tiebreakerByRound?.[round] ?? currentTiebreaker}
-                onChange={(e) => {
-                  const mode = TIEBREAKER_MODES.find((m) => m === e.target.value);
-                  if (mode) {
-                    handleTiebreakerRoundChange(round, mode);
-                  }
-                }}
-                style={roundSelectStyle}
-              >
-                {TIEBREAKER_MODES.map((mode) => (
-                  <option key={mode} value={mode}>
-                    {t(`finalsConfig.tiebreaker.options.${mode}`)}
-                  </option>
-                ))}
-              </select>
-            </label>
+              round={round}
+              value={formData.finalsConfig?.tiebreakerByRound?.[round] ?? currentTiebreaker}
+              onChange={(mode) => handleTiebreakerRoundChange(round, mode)}
+            />
           ))}
 
           {/* Platzierungsspiele: eigene Entscheidungsregel, vorbelegt mit der Finale-Regel (@W2A-039) */}
           {presetHasPlacementGames(currentPreset) && (
-            <label
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: cssVars.spacing.sm,
-                marginTop: cssVars.spacing.sm,
-                cursor: 'pointer',
-              }}
-            >
-              <span style={{ color: cssVars.colors.textPrimary, fontSize: cssVars.fontSizes.sm }}>
-                {t('finalsConfig.tiebreaker.byRound.placement')}
-              </span>
-              <select
-                data-testid="tiebreaker-round-placement"
-                value={
-                  formData.finalsConfig?.tiebreakerByRound?.placement
-                  ?? formData.finalsConfig?.tiebreakerByRound?.final
-                  ?? currentTiebreaker
-                }
-                onChange={(e) => {
-                  const mode = TIEBREAKER_MODES.find((m) => m === e.target.value);
-                  if (mode) {
-                    handleTiebreakerRoundChange('placement', mode);
-                  }
-                }}
-                style={roundSelectStyle}
-              >
-                {TIEBREAKER_MODES.map((mode) => (
-                  <option key={mode} value={mode}>
-                    {t(`finalsConfig.tiebreaker.options.${mode}`)}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <RoundRule
+              round="placement"
+              value={
+                formData.finalsConfig?.tiebreakerByRound?.placement
+                ?? formData.finalsConfig?.tiebreakerByRound?.final
+                ?? currentTiebreaker
+              }
+              onChange={(mode) => handleTiebreakerRoundChange('placement', mode)}
+            />
           )}
         </div>
       )}

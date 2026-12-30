@@ -7,6 +7,7 @@
 import type { Team, Tournament } from '../../../types/tournament';
 import { TournamentCreationService } from '../../../core/services/TournamentCreationService';
 import { generateFullSchedule } from '../../../core/generators';
+import { withEffectiveFinals } from '../../../core/generators/finalsChoice';
 import type { GeneratedSchedule } from '../../../core/generators/scheduleTypes';
 import { distributeEvenly, groupAssignmentProblem } from '../../../core/models/groupAssignment';
 import { teamsFor } from './roundCountEstimate';
@@ -62,13 +63,14 @@ function planGroups(formData: Partial<Tournament>): GroupPlanEstimate | null {
   const teams = groupedTeams(formData, teamCount, groupCount);
   if (!teams) { return null; }
   try {
-    const schedule = generateFullSchedule({
+    const input = {
       ...TournamentCreationService.draftFrom(formData),
       teams,
       matches: [],
       refereeConfig: undefined, // ändert keine Zeiten
       date: '2030-01-07', // fester Tag ohne Zeitumstellung
-    });
+    };
+    const schedule = generateFullSchedule(withEffectiveFinals(input, formData.matches));
     if (schedule.allMatches.length === 0) { return null; }
     return { durationMinutes: schedule.totalDuration, group: phaseOf(schedule, 'groupStage'), finals: phaseOf(schedule, 'final') };
   } catch {

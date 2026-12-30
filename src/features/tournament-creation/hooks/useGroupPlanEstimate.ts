@@ -20,7 +20,7 @@ export function useGroupPlanEstimate(formData: Partial<Tournament>): GroupPlanEs
   const {
     groupSystem, numberOfTeams, numberOfGroups, numberOfFields, teams, fields, groups, sportId,
     groupPhaseGameDuration, groupPhaseBreakDuration, finalRoundGameDuration, finalRoundBreakDuration,
-    breakBetweenPhases, gamePeriods, halftimeBreak, minRestSlots, hostTeamIds, openingMode, finals, finalsConfig,
+    breakBetweenPhases, gamePeriods, halftimeBreak, minRestSlots, hostTeamIds, openingMode, finals, finalsConfig, matches,
   } = current;
   const pending = settled === null;
   const plan = useMemo(
@@ -28,7 +28,7 @@ export function useGroupPlanEstimate(formData: Partial<Tournament>): GroupPlanEs
     // eslint-disable-next-line react-hooks/exhaustive-deps -- nur die planbestimmenden Felder
     [pending, groupSystem, numberOfTeams, numberOfGroups, numberOfFields, teams, fields, groups, sportId,
       groupPhaseGameDuration, groupPhaseBreakDuration, finalRoundGameDuration, finalRoundBreakDuration,
-      breakBetweenPhases, gamePeriods, halftimeBreak, minRestSlots, hostTeamIds, openingMode, finals, finalsConfig],
+      breakBetweenPhases, gamePeriods, halftimeBreak, minRestSlots, hostTeamIds, openingMode, finals, finalsConfig, matches],
   );
   return pending && needsGroupPlan(formData) ? undefined : plan;
 }

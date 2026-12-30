@@ -3,6 +3,7 @@
  * Quellen wie der Kopf des Spielplan-PDFs (`lib/pdf`): gleiche Texte, gleiche Wortlaute, nichts ein zweites Mal gebaut.
  */
 import { generateFullSchedule, type GeneratedSchedule } from '../../../core/generators';
+import { withEffectiveFinals } from '../../../core/generators/finalsChoice';
 import type { Tournament } from '../../../types/tournament';
 import { assertGroupAssignment } from '../../../core/models/groupAssignment';
 import { dayWithWeekday } from '../../../lib/pdf/headerFacts';
@@ -36,7 +37,7 @@ export interface SummaryFacts {
 function planOf(draft: Tournament): GeneratedSchedule | undefined {
   try {
     assertGroupAssignment(draft);
-    return generateFullSchedule(draft);
+    return generateFullSchedule(withEffectiveFinals(draft));
   } catch {
     return undefined;
   }

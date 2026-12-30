@@ -76,7 +76,6 @@ vi.mock('../../../features/auth/hooks/useTournamentMembers', () => ({
 }));
 
 const SEMIFINALS = 'Halbfinale gleichzeitig austragen';
-const QUARTERFINALS = 'Viertelfinale gleichzeitig austragen';
 
 const click = (element: Element): void => { fireEvent.click(element); };
 const byTestId = (id: string): HTMLElement => screen.getByTestId(id);
@@ -92,7 +91,7 @@ const oeffneFinalrunde = (): void => {
   click(screen.getAllByRole('button', { name: /Finalrunde/ }).filter((b) => b.hasAttribute('aria-expanded')).slice(-1)[0]);
 };
 
-interface Setup { teams: 8; groups: 2; preset: 'top-4' | 'all-places' }
+interface Setup { teams: 8; groups: 2; preset: 'top-4' }
 
 /** Ein neues Turnier mit Gruppen und Finalrunde auf zwei Feldern, bis zur Vorschau. */
 async function oeffneVorschau({ teams, groups, preset }: Setup): Promise<void> {
@@ -165,9 +164,7 @@ const gespeicherteZeiten = (t: Tournament): string[] =>
   zeiten(t.matches.map((m) => ({ ...m, time: m.scheduledTime })));
 
 const HALBFINALE: Setup = { teams: 8, groups: 2, preset: 'top-4' };
-// Den Haken „Viertelfinale“ zeigt die Vorschau bei „Alle Plätze“. Heute gibt es Finalrunden nur mit 1 oder 2 Gruppen,
-// also ohne Viertelfinalspiele: der Plan ändert sich nicht, die Einstellung muss trotzdem ankommen.
-const VIERTELFINALE: Setup = { teams: 8, groups: 2, preset: 'all-places' };
+// Der Haken „Viertelfinale“ erscheint nur bei einem Plan mit Viertelfinale: B1-5-2b1-finalrunde-ableitung.test.tsx
 
 beforeEach(() => {
   spies.saved.length = 0;
@@ -177,9 +174,8 @@ beforeEach(() => {
 });
 
 describe.each([
-  [SEMIFINALS, 'parallelSemifinals' as const, HALBFINALE, true],
-  [QUARTERFINALS, 'parallelQuarterfinals' as const, VIERTELFINALE, false],
-])('@W4-046 Haken „%s“ aus der Vorschau', (label, key, setup, aendertPlan) => {
+  [SEMIFINALS, 'parallelSemifinals' as const, HALBFINALE],
+])('@W4-046 Haken „%s“ aus der Vorschau', (label, key, setup) => {
   it('weggenommen: das fertige Turnier hat Einstellung, Anstoßzeiten und Ende der Vorschau', async () => {
     await oeffneVorschau(setup);
     const vorher = { zeiten: previewZeiten(), ende: ende() };
@@ -187,8 +183,8 @@ describe.each([
 
     click(haken(label));
 
-    expect(previewZeiten().join() !== vorher.zeiten.join()).toBe(aendertPlan);
-    expect(ende() !== vorher.ende).toBe(aendertPlan);
+    expect(previewZeiten()).not.toEqual(vorher.zeiten);
+    expect(ende()).not.toBe(vorher.ende);
     const gezeigt = previewZeiten();
     const saved = await fertigstellen();
     expect.soft(saved.finalsConfig?.[key]).toBe(false);

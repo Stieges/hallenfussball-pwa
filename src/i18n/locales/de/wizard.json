@@ -363,6 +363,7 @@
       "goldenGoalDuration": "Golden Goal-Zeit:",
       "overtimeDuration": "Verlängerung:",
       "minutes": "Minuten",
+      "byRoundOvertimeThenShootout": "Mit Verlängerung",
       "byRound": {
         "title": "Entscheidung je K.-o.-Runde",
         "roundOf16": "Achtelfinale",

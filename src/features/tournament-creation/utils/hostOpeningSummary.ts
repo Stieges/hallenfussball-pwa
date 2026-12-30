@@ -3,6 +3,7 @@
  * (@W4-034, @W4-033, @W4-048, @W4-050). Rein: liest nur Entwurf und erzeugten Plan, ändert nichts.
  */
 import { generateFullSchedule, type GeneratedSchedule } from '../../../core/generators';
+import { withEffectiveFinals } from '../../../core/generators/finalsChoice';
 import { hostDuelNumber, hostFollowCount } from '../../../core/generators/hostSpacing';
 import { hostOpeningInfo } from '../../../core/models/hostTeams';
 import { assertGroupAssignment } from '../../../core/models/groupAssignment';
@@ -32,7 +33,8 @@ export function planForHostSummary(draft: Tournament): GeneratedSchedule | null 
     // wie `buildReplanPreview`: entfernte Teams spielen nicht mit, sonst nennen Übersicht und Vorschau verschiedene Nummern
     const teams = draft.teams.filter((team) => !team.isRemoved);
     assertGroupAssignment(draft);
-    return generateFullSchedule({ ...draft, teams, numberOfTeams: teams.length, matches: [] });
+    const input = { ...draft, teams, numberOfTeams: teams.length, matches: [] };
+    return generateFullSchedule(withEffectiveFinals(input, draft.matches));
   } catch {
     return null;
   }

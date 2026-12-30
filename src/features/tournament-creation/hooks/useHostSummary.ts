@@ -19,5 +19,5 @@ export function useHostSummary(formData: Partial<Tournament>): HostSummary | und
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [formData.teams, formData.hostTeamIds, formData.openingMode, formData.groupSystem, formData.numberOfFields, formData.numberOfRounds,
     formData.groupPhaseGameDuration, formData.groupPhaseBreakDuration, formData.minRestSlots, formData.numberOfGroups,
-    formData.startTime, formData.timeSlot, formData.date, formData.gamePeriods, formData.halftimeBreak, formData.numberOfTeams]);
+    formData.startTime, formData.timeSlot, formData.date, formData.gamePeriods, formData.halftimeBreak, formData.numberOfTeams, formData.finalsConfig, formData.matches]);
 }
