@@ -12,7 +12,7 @@
  * `resolveTiebreakMode`, verdrahtet im Anpfiff der Engine).
  *
  * UI-Ort: src/features/tournament-creation/components/FinalsConfiguration.tsx
- * (Block „Bei Unentschieden“, Selektoren `tiebreaker-round-semifinal` und
+ * (Block „Bei Unentschieden“ → „Je Runde unterschiedlich“, Selektoren `tiebreaker-round-semifinal` und
  * `tiebreaker-round-final`).
  *
  * Gegenbeispiel: Gruppenspiel unentschieden → keine Entscheidung.
@@ -63,6 +63,7 @@ function speichereMitRundenRegeln(): Tournament {
   draftSpy.mockClear();
   render(<Harness />);
   fireEvent.click(screen.getByTestId('finals-preset-top-4'));
+  fireEvent.click(screen.getByTestId('tiebreaker-by-round-knopf'));
   waehleRunde('semifinal', 'shootout');
   waehleRunde('final', 'overtime-then-shootout');
   fireEvent.click(screen.getByTestId('probe-create-draft'));

@@ -7,6 +7,8 @@ interface SelectOption {
 
 interface SelectProps {
   label?: string;
+  /** Kennung des Felds, wenn die Beschriftung außerhalb steht (`<label htmlFor>`) */
+  id?: string;
   value: string | number;
   onChange?: (value: string) => void;
   options: SelectOption[];
@@ -21,6 +23,7 @@ interface SelectProps {
 
 export const Select: React.FC<SelectProps> = ({
   label,
+  id,
   value,
   onChange,
   options,
@@ -30,7 +33,8 @@ export const Select: React.FC<SelectProps> = ({
   error = false,
   'data-testid': testId,
 }) => {
-  const selectId = React.useId();
+  const eigeneId = React.useId();
+  const selectId = id ?? eigeneId;
   const containerStyles: CSSProperties = {
     display: 'flex',
     flexDirection: 'column',

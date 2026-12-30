@@ -355,17 +355,11 @@
     },
     "tiebreaker": {
       "title": "Bei Unentschieden",
-      "shootout": "Direkt $t(sport:events.penaltyShootout)",
-      "shootoutHint": "(privates Turnier)",
-      "overtimeThenShootout": "Verlängerung, dann $t(sport:events.penaltyShootout)",
-      "overtimeHint": "(offiziell)",
-      "goldenGoal": "Golden Goal",
       "goldenGoalDuration": "Golden Goal-Zeit:",
       "overtimeDuration": "Verlängerung:",
       "minutes": "Minuten",
       "byRoundOvertimeThenShootout": "Mit Verlängerung",
       "byRound": {
-        "title": "Entscheidung je K.-o.-Runde",
         "roundOf16": "Achtelfinale",
         "quarterfinal": "Viertelfinale",
         "semifinal": "Halbfinale",
@@ -374,8 +368,14 @@
       },
       "options": {
         "shootout": "Strafstoßschießen",
-        "overtime-then-shootout": "Verlängerung, dann Strafstoßschießen",
         "goldenGoal": "Golden Goal"
+      },
+      "allKnockout": "Alle K.-o.-Spiele",
+      "perRound": "Je Runde unterschiedlich",
+      "discard": {
+        "title": "Abweichungen verwerfen?",
+        "message": "Alle Runden folgen dann wieder der Auswahl bei „Alle K.-o.-Spiele“.",
+        "confirm": "Verwerfen"
       }
     }
   },
