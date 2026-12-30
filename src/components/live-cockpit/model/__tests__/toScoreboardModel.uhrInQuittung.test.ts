@@ -66,7 +66,7 @@ describe('@SL-240 der Uhr-Bereich wandert in die Quittungszeile', () => {
 describe('@SL-240 Gegenbeispiele: ohne Karte, Tablet und Desktop bleibt der Uhr-Bereich wie in @SL-169', () => {
   it('ohne das Flag: Uhr-Bereich „Gespielt 9:00“, die Quittung ohne Zusatz', () => {
     const m = toScoreboardModel(ende({ playedMs: min(9), plannedMs: min(9) }), t);
-    expect(m.uhr).toMatchObject({ label: 'tafel.uhr.gespielt', rest: '9:00' });
+    expect(m.uhr).toMatchObject({ label: 'tafel.uhr.gespielt', ziffern: '9:00' });
     expect(m.quittungText).toBe(quittung);
   });
 
@@ -80,6 +80,6 @@ describe('@SL-240 Gegenbeispiele: ohne Karte, Tablet und Desktop bleibt der Uhr-
   it('Strafstoßschießen ohne das Flag: Uhr-Bereich mit dem Ergebnis wie bisher', () => {
     const match = makeLiveMatch({ status: 'FINISHED', homeScore: 2, awayScore: 2, penaltyScoreA: 4, penaltyScoreB: 3 });
     const m = toScoreboardModel(ende({ phase: 'shootout', playedMs: min(14), plannedMs: min(14) }, { match }), t);
-    expect(m.uhr).toMatchObject({ label: 'tafel.uhr.strafstoss', rest: '4:3' });
+    expect(m.uhr).toMatchObject({ label: 'tafel.uhr.strafstoss', ziffern: '4:3' });
   });
 });

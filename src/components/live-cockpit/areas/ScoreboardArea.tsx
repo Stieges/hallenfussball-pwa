@@ -28,7 +28,7 @@ export interface ScoreboardAreaProps {
   match: LiveMatch | null;
   phase: CockpitPhase;
   view: PhaseView | null;
-  settings: Pick<MatchCockpitSettings, 'clockMode' | 'finalPhaseMinutes'>;
+  settings: Pick<MatchCockpitSettings, 'clockMode' | 'finalPhaseMinutes'> & Partial<Pick<MatchCockpitSettings, 'timerDirection'>>;
   /** Anzeige-Reihenfolge der Seiten (`useSideOrder`). */
   order: { links: Side; rechts: Side };
   size: 'compact' | 'regular' | 'wide';
@@ -118,11 +118,11 @@ export function ScoreboardArea(props: ScoreboardAreaProps): ReactElement {
   const kickoff = match?.scheduledKickoff;
   const model = useMemo(
     () => toScoreboardModel({
-      match, phase, view, links: order.links, rechts: order.rechts, uhrArt: settings.clockMode,
+      match, phase, view, links: order.links, rechts: order.rechts, uhrArt: settings.clockMode, zaehlweise: settings.timerDirection,
       uhrInQuittung, spielzeitKlein, schlussphaseMinuten: settings.finalPhaseMinutes, kasten, eintraegeWarten, helferAnfragen, jetztMs, fieldName, tournamentName,
       vor: { anstoss: anstossText(kickoff, i18n.language), mindestpause, sperrHinweise, leer, uebernahmeVon, spielzeit, farbHinweis: farbKonflikt === 'none' ? null : t(farbKonflikt === 'same' ? 'anpfiff.hinweisGleich' : 'anpfiff.hinweisAehnlich') }, eingetragenVon, angehalten,
     }, alsUebersetzer(t)),
-    [match, phase, view, kasten, order.links, order.rechts, settings.clockMode, settings.finalPhaseMinutes, eintraegeWarten, helferAnfragen, jetztMs, fieldName, tournamentName, kickoff, mindestpause, sperrHinweise, leer, uebernahmeVon, eingetragenVon, farbKonflikt, spielzeit, uhrInQuittung, spielzeitKlein, angehalten, t, i18n.language],
+    [match, phase, view, kasten, order.links, order.rechts, settings.clockMode, settings.timerDirection, settings.finalPhaseMinutes, eintraegeWarten, helferAnfragen, jetztMs, fieldName, tournamentName, kickoff, mindestpause, sperrHinweise, leer, uebernahmeVon, eingetragenVon, farbKonflikt, spielzeit, uhrInQuittung, spielzeitKlein, angehalten, t, i18n.language],
   );
   // @SL-152: solange die Quittung steht, sagt sie dasselbe genauer („Abgepfiffen · 2:1 gespeichert“); nur diese Meldung entfällt
   const meldung = notices.aktuell?.kennung === 'abgepfiffen' && model.quittungText ? null : notices.aktuell;

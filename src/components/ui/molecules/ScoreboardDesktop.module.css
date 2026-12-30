@@ -172,6 +172,27 @@
   color: var(--color-scoreboard-text-muted);
 }
 
+/* Uhr „vorwärts“: „Restzeit 5:20“ neben dem Balken, der den Rest zeigt – keine zusätzliche Zeile (@SL-061) */
+.balkenZeile {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+  min-width: 0;
+}
+
+.balkenSpur {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.balkenText {
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-body-sm);
+  color: var(--color-scoreboard-text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .meldungen {
   display: flex;
   flex-direction: column;

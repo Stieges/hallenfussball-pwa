@@ -67,6 +67,7 @@
     },
     "unterzeile": {
       "spielzeit": "Spielzeit {{zeit}}",
+      "restzeit": "Restzeit {{zeit}}",
       "bisWiederanpfiff": "bis Wiederanpfiff",
       "bisVerlaengerung": "bis Verlängerung",
       "wiederanpfiff": "Wiederanpfiff",
@@ -337,10 +338,10 @@
   },
   "settings": {
     "timer": "Timer",
-    "timerDirection": "Timer-Richtung",
-    "countdown": "Countdown (5:00 → 0:00)",
-    "elapsed": "Elapsed (0:00 → 5:00)",
-    "timerDescription": "Wie soll der Timer angezeigt werden?",
+    "timerDirection": "Zählrichtung der Uhr",
+    "countdown": "Rückwärts (Restzeit)",
+    "elapsed": "Vorwärts (gespielte Zeit)",
+    "timerDescription": "Gilt für die Uhr im Cockpit. Hallenmonitor und Zuschauer sehen die Restzeit.",
     "timePenalty": "Zeitstrafe",
     "timePenaltyDuration": "Dauer der Zeitstrafe",
     "timePenaltyDurationDesc": "Spielregel – gilt ab dem nächsten Anpfiff",

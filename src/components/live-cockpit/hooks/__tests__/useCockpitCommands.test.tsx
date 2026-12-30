@@ -278,3 +278,11 @@ describe('useCockpitCommands – Zeitstrafen nach dem automatischen Abpfiff (Eng
     }
   });
 });
+
+describe('useCockpitCommands – Zeit im Blatt „Spielzeit anpassen“', () => {
+  it('@SL-198 läuft die Zeit über den Abschnitt hinaus, zeigt der Dialog höchstens die volle Abschnittszeit (wie die Uhr)', () => {
+    const engineView = makePhaseView({ sectionElapsedMs: 542_000, sectionLimitMs: 540_000 });
+    const { hook } = setup({ engineView });
+    expect(hook.result.current.dialogs.zeit?.current).toBe(540);
+  });
+});

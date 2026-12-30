@@ -39,6 +39,7 @@ export function ScoreboardDesktop({ model, stufe, meldezeile, onHelferAnfragen, 
   const uhr = model.uhr;
   const icon = iconSizeValues.xs;
   const hoehe = zeileHoehe(true);
+  const amBalken = uhr?.unterzeileAmBalken === true && Boolean(uhr.balken); // Uhr „vorwärts“: Restzeit neben dem Balken (@SL-198)
   const nurLabel = stufe === 'knapp'; // Variante a (@SL-181): unter 720 px Fensterhöhe nur „Heim“/„Gast“ über dem Kasten
   // Die angehaltene Uhr trägt den Rahmen um Stand und Uhr (@AP-018, Klassen `rahmenAngehaltenKlassen`), keine Warnfarbe an der Uhr selbst
   const markierung = uhr?.ton === 'ok' && !uhr.steht ? cssVars.colors.scoreboardOk : null;
@@ -107,11 +108,18 @@ export function ScoreboardDesktop({ model, stufe, meldezeile, onHelferAnfragen, 
             >
               {uhr.label && <div className={desktop.etikett}>{uhr.steht && <TafelIcons.Pause size={icon} />}<span data-testid={id('clock-label')}>{uhr.label}</span></div>}
               {uhr.vorsatz
-                ? <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: cssVars.spacing.xs }}><span style={{ ...uhrZahl(uhrFarbe), fontSize: `calc(${String(uhrZahl(uhrFarbe).fontSize)} * 0.5)` }} data-testid={id('clock-vorsatz')}>{uhr.vorsatz}</span><ClockDigits text={uhr.rest} style={uhrZahl(uhrFarbe)} testId={id('clock-rest')} /></div>
-                : <ClockDigits text={uhr.rest} style={uhrZahl(uhrFarbe)} testId={id('clock-rest')} />}
-              {uhr.balken && <ZeitBalken anteil={uhr.balken.anteil} ton={uhr.balken.ton} testId={id('zeitbalken')} />}
+                ? <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: cssVars.spacing.xs }}><span style={{ ...uhrZahl(uhrFarbe), fontSize: `calc(${String(uhrZahl(uhrFarbe).fontSize)} * 0.5)` }} data-testid={id('clock-vorsatz')}>{uhr.vorsatz}</span><ClockDigits text={uhr.ziffern} style={uhrZahl(uhrFarbe)} testId={id('clock-rest')} /></div>
+                : <ClockDigits text={uhr.ziffern} style={uhrZahl(uhrFarbe)} testId={id('clock-rest')} />}
+              {uhr.balken && (amBalken
+                ? (
+                  <div className={desktop.balkenZeile}>
+                    <div className={desktop.balkenSpur}><ZeitBalken anteil={uhr.balken.anteil} ton={uhr.balken.ton} testId={id('zeitbalken')} /></div>
+                    {uhr.unterzeile && <div className={desktop.balkenText} data-testid={id('clock-sub')}>{uhr.unterzeile}</div>}
+                  </div>
+                )
+                : <ZeitBalken anteil={uhr.balken.anteil} ton={uhr.balken.ton} testId={id('zeitbalken')} />)}
               {/* Die gespielte Zeit steht in der Kopfzeile; die Zeile unter der Uhr nur dort, wo sie etwas anderes sagt (Pause, Endstand) */}
-              {uhr.gespielt === null && <div className={desktop.unterzeile} data-testid={id('clock-sub')}>{uhr.unterzeile}</div>}
+              {uhr.gespielt === null && !amBalken && <div className={desktop.unterzeile} data-testid={id('clock-sub')}>{uhr.unterzeile}</div>}
             </div>
           )}
         </div>

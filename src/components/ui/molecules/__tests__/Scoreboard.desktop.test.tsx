@@ -20,7 +20,7 @@ await initRealDeI18n();
 const model = (aenderung: Partial<ScoreboardModel> = {}): ScoreboardModel => ({
   badge: { kind: 'badge', state: 'live' },
   links: { name: 'TSV Petting', label: 'Heim', tore: 2 }, rechts: { name: 'DJK Otting', label: 'Gast', tore: 0 },
-  uhr: { rest: '5:54', gespielt: '4:06', label: 'Restzeit', unterzeile: 'Spielzeit 4:06', hervorgehoben: false, steht: false, schlussphase: false, balken: { anteil: 0.59, ton: 'gruen' } },
+  uhr: { ziffern: '5:54', gespielt: '4:06', label: 'Restzeit', unterzeile: 'Spielzeit 4:06', hervorgehoben: false, steht: false, schlussphase: false, balken: { anteil: 0.59, ton: 'gruen' } },
   abschnittText: '2. Halbzeit', kopfText: 'Spiel 3 · Feld 1 · 2. Halbzeit · Gespielt 4:06', hinweise: [],
   eintraegeWartenText: null, helferAnfragenText: null, ariaStand: 'TSV Petting 2, DJK Otting 0',
   ...aenderung,
@@ -45,7 +45,7 @@ describe('@SL-180 Am Laptop zeigt die Tafel die Uhr wie der Hallenmonitor', () =
   });
 
   it('Gegenbeispiel: in der Pause (keine gespielte Zeit) steht die Zeile „bis Wiederanpfiff“ unter der Uhr', () => {
-    zeige(model({ uhr: { rest: '0:30', gespielt: null, label: 'Pause', unterzeile: 'bis Wiederanpfiff', hervorgehoben: false, steht: false, schlussphase: false, ton: 'gedaempft' } }));
+    zeige(model({ uhr: { ziffern: '0:30', gespielt: null, label: 'Pause', unterzeile: 'bis Wiederanpfiff', hervorgehoben: false, steht: false, schlussphase: false, ton: 'gedaempft' } }));
     expect(screen.getByTestId('scoreboard-clock-sub')).toHaveTextContent('bis Wiederanpfiff');
   });
 

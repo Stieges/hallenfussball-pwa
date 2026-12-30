@@ -7,6 +7,7 @@
  */
 import { getClockDisplay, type ClockMode } from '../../../core/match/clockDisplay';
 import type { LiveMatch } from '../types';
+import type { TimerDirection } from '../../../types/tournament';
 import type { PhaseView } from '../../../core/match/client/phaseView';
 import type { CockpitPhase, CockpitZustand } from './cockpitPhase';
 import type { ScoreboardModel, ScoreboardSeite, ScoreboardStrafe, ScoreboardUhr } from '../../ui/molecules/Scoreboard';
@@ -30,6 +31,8 @@ export interface ScoreboardInput {
   links: Side;
   rechts: Side;
   uhrArt: ClockMode;
+  /** Zählrichtung der großen Uhr (`timerDirection`, @SL-198): `elapsed` = gespielte Zeit im Abschnitt; fehlt sie, die Restzeit. */
+  zaehlweise?: TimerDirection;
   /** Länge der Schlussphase in Minuten (Turnierregel `finalPhaseMinutes`, @SL-136); fehlt sie, gilt die Vorgabe. */
   schlussphaseMinuten?: number;
   eintraegeWarten: number;
@@ -134,14 +137,21 @@ function uhrOf(input: ScoreboardInput, t: Uebersetzer): UhrErgebnis {
     const schlussphase = anzeige.phase === 'schlussphaseAngehalten';
     const gespielt = formatUhr(view.sectionElapsedMs / 1000);
     const abgelaufen = anzeige.phase === 'abgelaufen'; // @ZM-166: „Zeit abgelaufen“ über der Uhr, keine Zeile darunter
+    // @SL-198 „vorwärts“: groß die gespielte Zeit im Abschnitt (wie im Dialog, höchstens die Abschnittszeit), darunter die Restzeit
+    const vorwaerts = input.zaehlweise === 'elapsed';
+    const rest = formatUhr(anzeige.restSekunden);
+    const imAbschnitt = formatUhr(Math.min(view.sectionElapsedMs, view.sectionLimitMs) / 1000);
+    const unterzeile = vorwaerts ? t('tafel.unterzeile.restzeit', { zeit: rest }) : t('tafel.unterzeile.spielzeit', { zeit: gespielt });
     if (anzeige.hinweisUhrHaelt && !schlussphase) { hinweise.push(t('tafel.uhrHaelt')); }
     return {
       hinweise,
       uhr: {
-        rest: formatUhr(anzeige.restSekunden), gespielt, schlussphase, steht, hervorgehoben: anzeige.hervorhebung || steht,
+        ziffern: vorwaerts ? imAbschnitt : rest,
+        gespielt: vorwaerts ? null : gespielt, // „vorwärts“ steht die gespielte Zeit schon groß da: nicht zusätzlich in der Kopfzeile
+        schlussphase, steht, hervorgehoben: anzeige.hervorhebung || steht,
         balken: zeitBalkenLaufend(anzeige.restSekunden * 1000, view.sectionLimitMs, steht, schlussphase),
-        label: abgelaufen ? t('tafel.uhr.zeitAbgelaufen') : steht ? (input.angehalten?.seitText ?? t('tafel.uhr.steht')) : t('tafel.uhr.restzeit'),
-        unterzeile: abgelaufen ? '' : t('tafel.unterzeile.spielzeit', { zeit: gespielt }), // '' statt null: sonst setzt die Handy-Tafel die gespielte Zeit darunter
+        label: abgelaufen ? t('tafel.uhr.zeitAbgelaufen') : steht ? (input.angehalten?.seitText ?? t('tafel.uhr.steht')) : t(vorwaerts ? 'tafel.uhr.gespielt' : 'tafel.uhr.restzeit'),
+        ...(vorwaerts ? { unterzeileAmBalken: true } : {}), unterzeile: abgelaufen ? '' : unterzeile, // '' statt null: sonst setzt die Handy-Tafel die gespielte Zeit darunter
       },
     };
   }
@@ -152,7 +162,7 @@ function uhrOf(input: ScoreboardInput, t: Uebersetzer): UhrErgebnis {
     return {
       hinweise,
       uhr: {
-        rest: formatUhr(rest), gespielt: null, schlussphase: false, steht: false, hervorgehoben: vorbei, ton: vorbei ? 'ok' : 'gedaempft',
+        ziffern: formatUhr(rest), gespielt: null, schlussphase: false, steht: false, hervorgehoben: vorbei, ton: vorbei ? 'ok' : 'gedaempft',
         balken: zeitBalkenPause(rest * 1000, view.breakTotalMs ?? undefined),
         label: t(vorbei ? 'tafel.uhr.pauseVorbei' : 'tafel.uhr.pause'),
         unterzeile: t(vorbei ? (vorVerlaengerung ? 'tafel.unterzeile.anpfiffVerlaengerung' : 'tafel.unterzeile.wiederanpfiff') : (vorVerlaengerung ? 'tafel.unterzeile.bisVerlaengerung' : 'tafel.unterzeile.bisWiederanpfiff')),
@@ -166,14 +176,14 @@ function uhrOf(input: ScoreboardInput, t: Uebersetzer): UhrErgebnis {
     return {
       hinweise,
       uhr: {
-        rest: `${tore(input.links)}:${tore(input.rechts)}`, gespielt: null, schlussphase: false, steht: false, hervorgehoben: false,
+        ziffern: `${tore(input.links)}:${tore(input.rechts)}`, gespielt: null, schlussphase: false, steht: false, hervorgehoben: false,
         label: t('tafel.uhr.schuesse'), unterzeile: teamName ? t('tafel.unterzeile.amSchuss', { team: teamName }) : null,
       },
     };
   }
   if (phase.zustand === 'entscheidung') {
     hinweise.push(t('tafel.entscheidungOffen'));
-    return { hinweise, uhr: { rest: abgelaufenRest, gespielt: null, schlussphase: false, steht: false, hervorgehoben: false, ton: 'gedaempft', label: t('tafel.uhr.endstand'), unterzeile: null } };
+    return { hinweise, uhr: { ziffern: abgelaufenRest, gespielt: null, schlussphase: false, steht: false, hervorgehoben: false, ton: 'gedaempft', label: t('tafel.uhr.endstand'), unterzeile: null } };
   }
   if (phase.zustand === 'abgepfiffen') {
     // B2: nie eine Restzeit unter „Ende“ – nach dem Strafstoßschießen dessen Ergebnis, sonst die gespielte Zeit
@@ -184,7 +194,7 @@ function uhrOf(input: ScoreboardInput, t: Uebersetzer): UhrErgebnis {
       return {
         hinweise,
         endeText: t('tafel.quittungZusatz.strafstoss', { ergebnis }),
-        uhr: { rest: ergebnis, gespielt: null, schlussphase: false, steht: false, hervorgehoben: false, ton: 'gedaempft', label: t('tafel.uhr.strafstoss'), unterzeile: null },
+        uhr: { ziffern: ergebnis, gespielt: null, schlussphase: false, steht: false, hervorgehoben: false, ton: 'gedaempft', label: t('tafel.uhr.strafstoss'), unterzeile: null },
       };
     }
     if (view.status === 'skipped') { return { uhr: null, hinweise }; } // ausgefallen: nichts gespielt, keine Zeit
@@ -196,7 +206,7 @@ function uhrOf(input: ScoreboardInput, t: Uebersetzer): UhrErgebnis {
       hinweise,
       endeText: vorzeitig ? t('tafel.quittungZusatz.gespieltVon', { zeit: formatUhr(gespielt / 1000), geplant: formatUhr(view.plannedMs / 1000) }) : t('tafel.quittungZusatz.gespielt', { zeit: formatUhr(gespielt / 1000) }),
       uhr: {
-        rest: formatUhr(gespielt / 1000), gespielt: null, schlussphase: false, steht: false, hervorgehoben: false, ton: 'gedaempft',
+        ziffern: formatUhr(gespielt / 1000), gespielt: null, schlussphase: false, steht: false, hervorgehoben: false, ton: 'gedaempft',
         label: t('tafel.uhr.gespielt'), unterzeile: vorzeitig ? t('tafel.unterzeile.vonGeplant', { zeit: formatUhr(view.plannedMs / 1000) }) : null,
       },
     };

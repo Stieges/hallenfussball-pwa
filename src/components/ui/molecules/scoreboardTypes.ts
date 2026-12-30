@@ -25,13 +25,16 @@ export interface ScoreboardStrafe { id: string; text: string; aria: string; steh
 /** Zeitbalken: Anteil (Rest durch Länge) und Ton – Regel und Typ in `core/view/zeitBalken` (eine Quelle mit dem Hallenmonitor, @ZM-166). */
 export type ScoreboardBalken = ZeitBalkenModell;
 export interface ScoreboardUhr {
-  rest: string; gespielt: string | null; hervorgehoben: boolean; steht: boolean; schlussphase: boolean;
+  /** Die große Zahl: Restzeit, gespielte Zeit (Zählrichtung „vorwärts“, @SL-198), Pausenrest oder Ergebnis. */
+  ziffern: string; gespielt: string | null; hervorgehoben: boolean; steht: boolean; schlussphase: boolean;
   /** Zeitbalken unter der Uhr (Laptop, @SL-180); fehlt er, steht keiner. */
   balken?: ScoreboardBalken | null;
   /** Zeile über der Uhr („Restzeit“, „angehalten“, „Pause“, „Anstoß“). */
   label?: string | null;
   /** Zeile unter der Uhr („Spielzeit 3:12“); fehlt sie, steht `gespielt`. */
   unterzeile?: string | null;
+  /** Laptop: `unterzeile` steht in der Zeile des Zeitbalkens statt darunter, damit die Tafel nicht höher wird (Uhr „vorwärts“, @SL-198, @SL-061). */
+  unterzeileAmBalken?: boolean;
   ton?: 'gedaempft' | 'ok';
   /** Kleiner Vorsatz vor den Ziffern, vor dem Anpfiff bei mehreren Abschnitten „2 ד (@SL-197). */
   vorsatz?: string | null;

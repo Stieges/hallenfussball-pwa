@@ -29,7 +29,7 @@ describe('@SL-169 Tafel nach Ende: Zusatz und Uhr-Bereich', () => {
     const m = toScoreboardModel(ende({ playedMs: min(14), plannedMs: min(14) }), t);
     expect(m.badge).toEqual({ kind: 'badge', state: 'ended' });
     expect(m.abschnittText).toBeNull();
-    expect(m.uhr).toMatchObject({ label: 'tafel.uhr.gespielt', rest: '14:00', unterzeile: null });
+    expect(m.uhr).toMatchObject({ label: 'tafel.uhr.gespielt', ziffern: '14:00', unterzeile: null });
   });
 
   it('Gegenbeispiel: der Abschnitt „2. Halbzeit“ steht nur im laufenden Spiel, nicht nach dem Ende', () => {
@@ -42,7 +42,7 @@ describe('@SL-169 Tafel nach Ende: Zusatz und Uhr-Bereich', () => {
   it('in der 2. Halbzeit nach 4:20 gespielter Zeit abgepfiffen: „Gespielt 11:20 von 14:00“, kein Zusatz', () => {
     const m = toScoreboardModel(ende({ sectionElapsedMs: min(4, 20), playedMs: min(11, 20), plannedMs: min(14) }), t);
     expect(m.abschnittText).toBeNull();
-    expect(m.uhr).toMatchObject({ label: 'tafel.uhr.gespielt', rest: '11:20', unterzeile: 'tafel.unterzeile.vonGeplant:{"zeit":"14:00"}' });
+    expect(m.uhr).toMatchObject({ label: 'tafel.uhr.gespielt', ziffern: '11:20', unterzeile: 'tafel.unterzeile.vonGeplant:{"zeit":"14:00"}' });
   });
 
   it('Gegenbeispiel: regulär zu Ende gespielt trägt kein „von 14:00“', () => {
@@ -52,27 +52,27 @@ describe('@SL-169 Tafel nach Ende: Zusatz und Uhr-Bereich', () => {
 
   it('die gespielte Zeit zählt alle Abschnitte, nicht nur den letzten (7:00 des letzten Abschnitts wären falsch)', () => {
     const m = toScoreboardModel(ende({ playedMs: min(14), plannedMs: min(14), sectionElapsedMs: min(7) }), t);
-    expect(m.uhr?.rest).not.toBe('7:00');
-    expect(m.uhr?.rest).toBe('14:00');
+    expect(m.uhr?.ziffern).not.toBe('7:00');
+    expect(m.uhr?.ziffern).toBe('14:00');
   });
 
   it('nach Verlängerung 3:2: „nach Verlängerung“ und die ganze gespielte Zeit (14 + 3 Minuten)', () => {
     const m = toScoreboardModel(ende({ phase: 'overtime', section: 3, tiebreakMode: 'overtime-then-shootout', sectionLimitMs: min(3), sectionElapsedMs: min(3), playedMs: min(17), plannedMs: min(17) }), t);
     expect(m.abschnittText).toBe('tafel.nachEnde.verlaengerung');
-    expect(m.uhr).toMatchObject({ label: 'tafel.uhr.gespielt', rest: '17:00', unterzeile: null });
+    expect(m.uhr).toMatchObject({ label: 'tafel.uhr.gespielt', ziffern: '17:00', unterzeile: null });
   });
 
   it('Golden Goal nach 1:10 der Verlängerung: „nach Verlängerung“, „Gespielt 15:10“ ohne „von“', () => {
     const m = toScoreboardModel(ende({ phase: 'overtime', section: 3, tiebreakMode: 'goldenGoal', sectionLimitMs: min(3), sectionElapsedMs: min(1, 10), playedMs: min(15, 10), plannedMs: min(17) }), t);
     expect(m.abschnittText).toBe('tafel.nachEnde.verlaengerung');
-    expect(m.uhr).toMatchObject({ rest: '15:10', unterzeile: null });
+    expect(m.uhr).toMatchObject({ ziffern: '15:10', unterzeile: null });
   });
 
   it('nach Strafstoßschießen 4:3: „nach Strafstoßschießen“ und dessen Ergebnis im Uhr-Bereich, nicht die gespielte Zeit', () => {
     const match = makeLiveMatch({ status: 'FINISHED', homeScore: 2, awayScore: 2, penaltyScoreA: 4, penaltyScoreB: 3 });
     const m = toScoreboardModel(ende({ phase: 'shootout', playedMs: min(14), plannedMs: min(14) }, { match }), t);
     expect(m.abschnittText).toBe('tafel.nachEnde.strafstoss');
-    expect(m.uhr).toMatchObject({ label: 'tafel.uhr.strafstoss', rest: '4:3' });
+    expect(m.uhr).toMatchObject({ label: 'tafel.uhr.strafstoss', ziffern: '4:3' });
   });
 
   it('Gegenbeispiel: ohne Verlängerung und ohne Strafstoßschießen steht kein „nach …“', () => {

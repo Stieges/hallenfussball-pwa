@@ -32,7 +32,7 @@ describe('Tafel vor dem Anpfiff', () => {
     const m = toScoreboardModel(vorAnpfiff(), t);
     expect(m.badge).toEqual({ kind: 'none' }); // @OB-068: der Platz des Abzeichens bleibt leer, die Anstoßzeit steht bei der Uhr
     expect([m.links.name, m.rechts.name]).toEqual(['TSV West', 'SG Mitte']);
-    expect(m.uhr).toMatchObject({ rest: '15:15', label: 'tafel.uhr.anstoss', unterzeile: 'tafel.vor.spielFeld:{"nummer":13,"feld":"Feld 1"}' });
+    expect(m.uhr).toMatchObject({ ziffern: '15:15', label: 'tafel.uhr.anstoss', unterzeile: 'tafel.vor.spielFeld:{"nummer":13,"feld":"Feld 1"}' });
     expect(m.abschnittText).toBe('Hallencup Süd');
   });
 
@@ -128,7 +128,7 @@ describe('@OB-068 Anstoßzeit nur einmal auf der Tafel', () => {
   it('@OB-068 um 15:10: „Anstoß 15:15“ groß bei der Uhr, der Platz des Abzeichens bleibt leer', () => {
     const m = toScoreboardModel(vorAnpfiff({}, um('15:10')), t);
     expect(m.badge).toEqual({ kind: 'none' });
-    expect(m.uhr).toMatchObject({ rest: '15:15', label: 'tafel.uhr.anstoss' });
+    expect(m.uhr).toMatchObject({ ziffern: '15:15', label: 'tafel.uhr.anstoss' });
     expect(m.ueberfaelligText).toBeNull();
   });
 
@@ -136,7 +136,7 @@ describe('@OB-068 Anstoßzeit nur einmal auf der Tafel', () => {
     const m = toScoreboardModel(vorAnpfiff({}, um('15:22')), t);
     expect(m.ueberfaelligText).toBe('tafel.vor.ueberfaellig:{"minuten":7}');
     expect(m.badge).toEqual({ kind: 'none' });
-    expect(m.uhr).toMatchObject({ rest: '15:15', label: 'tafel.uhr.anstoss' });
+    expect(m.uhr).toMatchObject({ ziffern: '15:15', label: 'tafel.uhr.anstoss' });
   });
 
   it('@OB-068 Gegenbeispiel: genau 15:15 ist nicht überfällig, der Platz bleibt leer', () => {

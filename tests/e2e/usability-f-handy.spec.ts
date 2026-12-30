@@ -62,8 +62,8 @@ const messeBereich = (page: Page, wurzel: string) =>
       if (r.height < 43.5) { befunde.push(`${art} „${name}“ ${r.width.toFixed(0)}×${r.height.toFixed(1)} (Höhe < 44)`); }
       const cs = getComputedStyle(el);
       if (['select', 'textarea', 'text', 'number', 'email', 'tel', 'time', 'date'].includes(art) && parseFloat(cs.fontSize) < 16) { befunde.push(`${art} „${name}“ Schrift ${cs.fontSize} (< 16)`); }
-      // Ausnahme (eigener Befund, nicht F): „Timer-Richtung“ im Panel Match Cockpit – die Karte begrenzt die Breite (@OB-021), der Wert wird dort gekürzt
-      if (el instanceof HTMLSelectElement && el.getAttribute('aria-label') !== 'Timer-Richtung') {
+      // Ausnahme (eigener Befund, nicht F): „Zählrichtung der Uhr“ im Panel Match Cockpit – die Karte begrenzt die Breite (@OB-021), der Wert wird dort gekürzt
+      if (el instanceof HTMLSelectElement && el.getAttribute('aria-label') !== 'Zählrichtung der Uhr') {
         ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
         const text = el.selectedOptions[0]?.textContent ?? '';
         const frei = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);

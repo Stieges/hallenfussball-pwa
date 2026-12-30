@@ -35,7 +35,7 @@ describe('@SL-241 Spielzeit klein in der Zeile der Tafel', () => {
   it('Gegenbeispiel ohne das Merkmal (kein Handy oder keine Karte): groß wie in @SL-197', () => {
     const uhr = toScoreboardModel(eingang({}), t).uhr;
     expect(uhr?.nurZeile).toBeUndefined();
-    expect(uhr).toMatchObject({ rest: '9:00', label: 'tafel.uhr.spielzeit' });
+    expect(uhr).toMatchObject({ ziffern: '9:00', label: 'tafel.uhr.spielzeit' });
   });
   it('Gegenbeispiel nach dem Anpfiff: das Merkmal ändert die laufende Uhr nicht (groß, mit Restzeit)', () => {
     const laeuft = makeLiveMatch({ id: 'm3', number: 3, status: 'RUNNING', elapsedSeconds: 60 });

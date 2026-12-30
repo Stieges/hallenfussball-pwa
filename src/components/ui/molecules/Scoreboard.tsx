@@ -163,8 +163,8 @@ function ScoreboardKompakt({ model, size, stufe, meldezeile, onHelferAnfragen, t
               <>
                 {uhr.label && uhr.nurZeile !== true && <div style={{ ...klein, fontWeight: cssVars.fontWeights.bold, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: cssVars.spacing.xs }}>{uhr.steht && <TafelIcons.Pause size={iconSizeValues.xs} />}<span data-testid={id('clock-label')}>{uhr.label}</span></div>}
                 {uhr.nurZeile === true ? null : uhr.vorsatz
-                  ? <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: cssVars.spacing.xs }}><span style={{ ...uhrZahl, fontSize: `calc(${uhrZahl.fontSize as string} * 0.5)` }} data-testid={id('clock-vorsatz')}>{uhr.vorsatz}</span><ClockDigits text={uhr.rest} style={uhrZahl} testId={id('clock-rest')} /></div>
-                  : <ClockDigits text={uhr.rest} style={uhrZahl} testId={id('clock-rest')} />}
+                  ? <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: cssVars.spacing.xs }}><span style={{ ...uhrZahl, fontSize: `calc(${uhrZahl.fontSize as string} * 0.5)` }} data-testid={id('clock-vorsatz')}>{uhr.vorsatz}</span><ClockDigits text={uhr.ziffern} style={uhrZahl} testId={id('clock-rest')} /></div>
+                  : <ClockDigits text={uhr.ziffern} style={uhrZahl} testId={id('clock-rest')} />}
                 <div style={{ ...klein, minHeight: gross ? cssVars.lineHeights.bodyMd : cssVars.lineHeights.bodySm }} data-testid={id('clock-sub')}>{uhr.unterzeile ?? uhr.gespielt}</div>
                 {gestapelt && <TafelStrafen links={model.links.strafen} rechts={model.rechts.strafen} gross={gross} testId={testId} />}
               </>

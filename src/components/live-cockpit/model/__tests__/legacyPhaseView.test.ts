@@ -19,7 +19,7 @@ function modell(match: ReturnType<typeof makeLiveMatch>, elapsed: number) {
 describe('legacyPhaseViewOf', () => {
   it('@SL-081 Verlängerung von 3 Minuten bei Spielzeit 2:00: Restzeit 1:00, Abschnitt „Verlängerung“, Schlussphase', () => {
     const m = modell(makeLiveMatch({ durationSeconds: 180, playPhase: 'overtime', tiebreakerMode: 'overtime-then-shootout' }), 120);
-    expect(m.uhr).toMatchObject({ rest: '1:00', gespielt: '2:00', schlussphase: true });
+    expect(m.uhr).toMatchObject({ ziffern: '1:00', gespielt: '2:00', schlussphase: true });
     expect(m.abschnittText).toBe('tafel.abschnitt.verlaengerung');
   });
 
@@ -29,12 +29,12 @@ describe('legacyPhaseViewOf', () => {
 
   it('@SL-004 angehaltenes Spiel bei 4:10: die Uhr steht', () => {
     const m = modell(makeLiveMatch({ status: 'PAUSED', durationSeconds: 360 }), 250);
-    expect(m.uhr).toMatchObject({ steht: true, gespielt: '4:10', rest: '1:50' });
+    expect(m.uhr).toMatchObject({ steht: true, gespielt: '4:10', ziffern: '1:50' });
   });
 
   it('Gegenbeispiel: ein laufendes Spiel in der regulären Zeit ist keine Verlängerung und steht nicht', () => {
     const m = modell(makeLiveMatch({ durationSeconds: 360 }), 100);
-    expect(m.uhr).toMatchObject({ steht: false, rest: '4:20' });
+    expect(m.uhr).toMatchObject({ steht: false, ziffern: '4:20' });
     expect(m.abschnittText).toBeNull();
   });
 

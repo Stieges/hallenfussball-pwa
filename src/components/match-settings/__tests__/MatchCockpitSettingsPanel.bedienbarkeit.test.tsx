@@ -47,7 +47,7 @@ function istMindestens16(el: HTMLElement): boolean {
 describe('Match-Cockpit-Einstellungen: Namen und Mindestgrößen (C-MATCHCOCKPIT-EINSTELLUNGEN-HART)', () => {
   it('@OB-022 jede Auswahl und jedes Eingabefeld hat einen Namen', () => {
     zeige();
-    expect(screen.getByRole('combobox', { name: /Zeitanzeige|Timer/i })).toBeTruthy();
+    expect(screen.getByRole('combobox', { name: /Zählrichtung der Uhr/ })).toBeTruthy();
     expect(screen.getByRole('combobox', { name: /Dauer.*Zeitstrafe|Zeitstrafe/i })).toBeTruthy();
     expect(screen.getByRole('combobox', { name: /Sound/i })).toBeTruthy();
     expect(screen.getByRole('spinbutton', { name: /Sch(ü|ue)tzen/i })).toBeTruthy();
