@@ -8,6 +8,7 @@
  *   ohne Spiele), macht den Endstand vorläufig – kein Team verschwindet.
  * Rein, ohne React.
  */
+import { isRemovedTeam } from '../../models/activeTeams';
 import { OVERALL_GROUP } from '../../models/standingsGroups';
 import { rankTournamentGroup } from '../tournamentTable';
 import { perGameCriteria, tallyTeams, type Tally } from './koLosers';
@@ -19,7 +20,7 @@ import type { ComputedFinalStandings, FinalStandingRow } from './types';
 import type { FinalStandingsTournament } from './index';
 
 const removedIds = (t: FinalStandingsTournament): ReadonlySet<string> =>
-  new Set(t.teams.filter((team) => team.isRemoved === true).map((team) => team.id));
+  new Set(t.teams.filter(isRemovedTeam).map((team) => team.id));
 
 /** Die Plätze des festen Gruppen-Endstands sind die Plätze der heutigen Tabelle (geteilte Blöcke wie dort). */
 function groupIsFixed(t: FinalStandingsTournament, groupId: string): boolean {
