@@ -7,6 +7,7 @@
  *   + Ober- und Unterlänge + 2 × Polster, mit Stundentrenner + dessen Platz), die Spalte „SR“ zählt mit ihren Zeilen (Schrift `refPt`).
  * - Der Inhalt sitzt `contentDrop` unter der Zeilenmitte, höchstens so weit, dass die Unterlänge im Zeilenboden bleibt (`contentMid`).
  * - Schreiblinie = Zeilenboden − `printWriteLine.aboveRowBottom`, in jeder Zeile gleich, auch bei mehrzeiligem Namen.
+ * - Eine Zeile mit Kennzeichen ist höher (`markedRow`): Ergebnis und Kennzeichen stehen als Block mittig, Name und Zeit auf den Ziffern.
  * - Ergebnislinien liegen mittig in der Spalte „Ergebnis“: Linie, Doppelpunkt, Linie.
  */
 import { printType } from '../../../design-tokens/print';
@@ -149,10 +150,29 @@ export function contentMid(top: number, height: number, reach: ContentReach): nu
 }
 
 /**
+ * Maße einer Zeile mit Kennzeichen (@DR-001), `undefined` ohne. Der Block aus Ziffern (mit Name und Zeit auf ihrer Mitte) und
+ * Kennzeichen steht mittig in der Zeile, mit Stundentrenner darunter; oben und unten mindestens `edgeAir`. `up`/`down`: Reichweite
+ * um die Ziffernmitte, `drop`: Grundlinie des Kennzeichens darunter. Unabhängig vom Polster der Stufe „eng“.
+ */
+function markedRow(src: RowSource, cols: ColumnModel[], measure: TextMeasure, hourRule: boolean): { height: number; rule: number; up: number; down: number; drop: number } | undefined {
+  if (src.state.kind !== 'final' || src.markText === undefined) { return undefined; }
+  const reach = contentReach(src, cols, measure);
+  const digitsHalf = centeredBaseline(0, printType.result);
+  const rule = hourRule ? printHourRule.inset + printHourRule.stroke : 0;
+  const drop = digitsHalf + printMatchTable.stackGap + ascent(printType.mark);
+  const up = Math.max(digitsHalf, reach.up);
+  const down = Math.max(drop + descent(printType.mark), reach.down);
+  const height = Math.max(minRowHeight(hourRule), rule + up + down + 2 * printMatchTable.edgeAir);
+  return { height, rule, up, down, drop };
+}
+
+/**
  * Höhe einer Zeile ohne Dehnung bei Polster `pad`; `hourRule`: über der Zeile liegt ein Stundentrenner. Der Inhalt zählt mit Ober- und
  * Unterlänge, der Trenner mit seinem Platz über dem Inhalt: so ragt in keiner Stufe ein Text über die Zeile oder in den Trenner.
  */
 export function naturalHeight(src: RowSource, cols: ColumnModel[], pad: number, measure: TextMeasure, hourRule = false): number {
+  const marked = markedRow(src, cols, measure, hourRule);
+  if (marked) { return marked.height; }
   const reach = contentReach(src, cols, measure);
   const ruleRoom = hourRule ? printHourRule.inset + printHourRule.stroke : 0;
   return Math.max(minRowHeight(hourRule), reach.up + reach.down + 2 * pad + ruleRoom);
@@ -187,18 +207,13 @@ function sideOf(lines: string[], col: ColumnModel, mid: number): SideModel {
   return { name: lines, runs };
 }
 
-/**
- * Lage der Ergebniszelle in der Zeile: Höhe der Schreiblinien und Mitte des Inhalts (Ziffern, „ausgefallen“). Mit `markY` hat das
- * Kennzeichen eigenen Platz (Finalrunde): Es steht auf dieser Grundlinie, und die Ziffern bleiben, wo sie ohne Kennzeichen stünden.
- */
-export interface CellGeometry { lineY: number; centerY: number; markY?: number }
+/** Lage der Ergebniszelle in der Zeile: Höhe der Schreiblinien, Mitte des Inhalts (Ziffern, „ausgefallen“), Grundlinie eines Kennzeichens. */
+export interface CellGeometry { lineY: number; centerY: number; markY: number }
 
-export function cellOf(src: RowSource, cols: ColumnModel[], top: number, height: number, texts: RowTexts, geometry?: CellGeometry): { cell: ResultCell; lines: WriteLine[] } {
+export function cellOf(src: RowSource, cols: ColumnModel[], texts: RowTexts, geometry: CellGeometry): { cell: ResultCell; lines: WriteLine[] } {
   const col = column(cols, 'result');
   const cx = (col?.x ?? 0) + (col?.w ?? 0) / 2;
-  const bottom = top + height;
-  const lineY = geometry?.lineY ?? bottom - printWriteLine.aboveRowBottom;
-  const middle = geometry?.centerY ?? top + height / 2 + printMatchRow.contentDrop;
+  const { lineY, centerY: middle, markY } = geometry;
   const narrow = column(cols, 'referee') !== undefined || column(cols, 'shootout') !== undefined || (col?.w ?? 0) < 2 * printWriteLine.result + printWriteLine.colon;
   const w = narrow ? printWriteLine.resultNarrow : printWriteLine.result;
   const colon = narrow ? printWriteLine.colonNarrow : printWriteLine.colon;
@@ -210,15 +225,12 @@ export function cellOf(src: RowSource, cols: ColumnModel[], top: number, height:
   const state = src.state;
   if (state.kind === 'final') {
     const marks = src.markText === undefined ? [] : [src.markText];
-    // Ohne eigenen Platz (Gruppenspiele) rücken die Ziffern für das Kennzeichen nach oben
-    const lift = marks.length > 0 && geometry?.markY === undefined ? printMatchTable.markGap + printMatchTable.liveInset : 0;
-    const centerY = middle - lift;
-    const base = centeredBaseline(centerY, printType.result);
+    const base = centeredBaseline(middle, printType.result);
     const runs = [
       run(String(state.scoreA), cx - printMatchTable.scoreGap, base, printType.result, 'bold', 'right'),
-      run(':', cx, centeredBaseline(centerY, printType.resultColon), printType.resultColon, 'bold', 'center'),
+      run(':', cx, centeredBaseline(middle, printType.resultColon), printType.resultColon, 'bold', 'center'),
       run(String(state.scoreB), cx + printMatchTable.scoreGap, base, printType.result, 'bold', 'left'),
-      ...marks.map(text => run(text, cx, geometry?.markY ?? bottom - printMatchTable.markGap, printType.mark, 'normal', 'center')),
+      ...marks.map(text => run(text, cx, markY, printType.mark, 'normal', 'center')),
     ];
     return { cell: { kind: 'score', a: String(state.scoreA), b: String(state.scoreB), marks, runs }, lines: [] };
   }
@@ -238,13 +250,14 @@ export function buildRow(
   src: RowSource, cols: ColumnModel[], top: number, height: number, flags: { zebra: boolean; hourRule: boolean },
   texts: RowTexts, measure: TextMeasure, bounds: { left: number; width: number }
 ): MatchRowModel {
-  const mid = contentMid(top, height, contentReach(src, cols, measure));
+  const marked = markedRow(src, cols, measure, flags.hourRule);
+  const mid = marked ? top + marked.rule + (height - marked.rule - marked.up - marked.down) / 2 + marked.up : contentMid(top, height, contentReach(src, cols, measure));
   const get = (key: ColumnKey): ColumnModel => column(cols, key) ?? { key, x: 0, w: 0 };
   const homeCol = get('home');
   const awayCol = get('away');
   const nr = get('nr');
   const time = get('time');
-  const { cell, lines } = cellOf(src, cols, top, height, texts, { lineY: top + height - printWriteLine.aboveRowBottom, centerY: mid });
+  const { cell, lines } = cellOf(src, cols, texts, { lineY: top + height - printWriteLine.aboveRowBottom, centerY: mid, markY: mid + (marked?.drop ?? 0) });
   const groupCol = column(cols, 'group');
   const group: GroupMark | undefined = groupCol && src.group
     ? {

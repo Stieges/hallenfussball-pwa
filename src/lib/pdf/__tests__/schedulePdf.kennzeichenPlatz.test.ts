@@ -6,25 +6,13 @@
  */
 import { describe, expect, it } from 'vitest';
 import { TeamIdSchema } from '../../../core/models/schemas/MatchSlotSchema';
-import { printUnit } from '../../../design-tokens/print';
 import type { Match, Tournament } from '../../../types/tournament';
 import type { PdfLocale } from '../translations';
 import { FALL_B } from './fixtures/handzettelFaelle';
 import { fallMatches, fallTournament } from './fixtures/handzettelTurnier';
 import { handzettelPdf } from './handzettelPdf';
+import { conflictsIn } from './pdfKennzeichenSupport';
 import { joinedTexts, type LayoutPage, type LayoutText } from './pdfjsLayout';
-
-/** Lichter Abstand zweier Texte übereinander, mm (Auftrag hf-5vdj). */
-const MIN_STACK = 0.8;
-/** Texte nebeneinander dürfen sich nicht berühren, mm. */
-const MIN_SIDE = 0.3;
-const TOL = 0.02;
-/** Tintenhöhe in em (Inter): Ziffern und Versalien 0,7275, Oberlängen wie „k“ und „ß“ 0,76; Unterlängen nur bei Zeichen, die eine haben. */
-const CAP_EM = 0.7275;
-const ASCENDER_EM = 0.76;
-const ASCENDER = /[bdfhklß]/;
-const DESCENT_EM = 0.21;
-const DESCENDER = /[gjpqy(),;/]/;
 
 type Kind = 'regular' | 'overtime' | 'shootout' | 'overtimeShootout';
 type Mark = 'corrected' | 'awarded' | 'none';
@@ -78,22 +66,8 @@ function finalsTexts(pages: LayoutPage[]): LayoutText[][] {
   });
 }
 
-function box(t: LayoutText): { x1: number; x2: number; y1: number; y2: number } {
-  const em = t.size * printUnit.mmPerPt;
-  return { x1: t.x, x2: t.x + t.w, y1: t.y - (ASCENDER.test(t.str) ? ASCENDER_EM : CAP_EM) * em, y2: t.y + (DESCENDER.test(t.str) ? DESCENT_EM * em : 0) };
-}
-
 /** Paare, die sich überdrucken, zu nah übereinander stehen oder sich seitlich berühren. */
-function conflicts(pages: LayoutPage[]): string[] {
-  return finalsTexts(pages).flatMap(texts => texts.flatMap((a, i) => texts.slice(i + 1).flatMap(b => {
-    const A = box(a);
-    const B = box(b);
-    const side = Math.max(A.x1, B.x1) - Math.min(A.x2, B.x2);
-    const stack = Math.max(A.y1, B.y1) - Math.min(A.y2, B.y2);
-    const bad = (side < 0 && stack < MIN_STACK - TOL) || (stack < 0 && side < MIN_SIDE);
-    return bad ? [`${a.str} | ${b.str} (seitlich ${side.toFixed(2)}, übereinander ${stack.toFixed(2)})`] : [];
-  })));
-}
+const conflicts = (pages: LayoutPage[]): string[] => finalsTexts(pages).flatMap(conflictsIn);
 
 const MARK_TEXT: Record<PdfLocale, Record<'corrected' | 'awarded', RegExp>> = {
   de: { corrected: /^korrigiert 12:00$/, awarded: /^gewertet$/ },
@@ -153,37 +127,19 @@ describe('@DR-001 Reihenfolge: Ergebnis, Strafstoßschießen, Kennzeichen', () =
   });
 });
 
-describe('@DR-001 Gegenfall: Zeilen ohne Kennzeichen bleiben, wie sie waren', () => {
-  /** Grundlinien der Spielnummern 21–28, mm: am Stand vor hf-5vdj (origin/main e1809111) gemessen. */
-  const MAIN: ReadonlyArray<readonly [number, Kind, readonly number[]]> = [
-    [1, 'regular', [70.99, 80.79, 90.6, 100.4, 115.8, 125.61, 141.01, 156.41]],
-    [1, 'overtime', [70.99, 80.79, 90.6, 100.4, 115.8, 125.61, 141.01, 156.41]],
-    [1, 'shootout', [70.99, 80.79, 90.6, 100.4, 115.8, 125.61, 141.01, 156.41]],
-    [1, 'overtimeShootout', [70.99, 80.79, 90.6, 100.4, 115.8, 125.61, 141.01, 156.41]],
-    [2, 'regular', [70.99, 80.79, 90.6, 100.4, 115.8, 125.61, 141.01, 156.41]],
-    [2, 'overtime', [70.99, 85.79, 100.6, 115.4, 135.8, 150.61, 171.01, 191.41]],
-    [2, 'shootout', [70.99, 85.79, 100.6, 115.4, 135.8, 150.61, 171.01, 191.41]],
-    [2, 'overtimeShootout', [70.99, 85.79, 100.6, 115.4, 135.8, 150.61, 171.01, 191.41]],
-    [3, 'regular', [70.99, 80.79, 90.6, 100.4, 115.8, 125.61, 141.01, 156.41]],
-    [3, 'overtime', [70.99, 85.79, 100.6, 115.4, 135.8, 150.61, 171.01, 191.41]],
-    [3, 'shootout', [70.99, 85.79, 100.6, 115.4, 135.8, 150.61, 171.01, 191.41]],
-    [3, 'overtimeShootout', [70.99, 85.79, 100.6, 115.4, 135.8, 150.61, 171.01, 191.41]],
-  ];
+describe('@DR-001 Gegenfall: ein Kennzeichen verschiebt nur, was darunter steht', () => {
+  // Die Lage offener Zeilen und die mittige Lage beendeter Zeilen prüft `schedulePdf.finalrundeMittig.test.ts` (@DR-074)
   const numbers = (pages: LayoutPage[]): number[] => {
     const texts = finalsTexts(pages).flat();
     return FINALS.map(nr => Number((texts.find(t => t.str === String(nr) && t.x < 20)?.y ?? 0).toFixed(2)));
   };
 
-  it.each(MAIN)('@DR-001 %i Feld/er, %s ohne Kennzeichen', async (fields, kind, expected) => {
-    expect(numbers(await finalsPdf({ fields, kind, mark: 'none' }))).toEqual(expected);
-  });
-
-  it('@DR-001 vor dem ersten Kennzeichen bleibt jede Zeile an ihrem Platz, die Zeile danach rückt nur nach unten', async () => {
+  it('@DR-001 vor dem Kennzeichen bleibt jede Zeile an ihrem Platz, die Zeilen danach rücken gemeinsam nach unten', async () => {
     const without = numbers(await finalsPdf({ fields: 1, kind: 'regular', mark: 'none' }));
     const one = numbers(await finalsPdf({ fields: 1, kind: 'regular', mark: 'corrected', marked: [23] }));
     const shift = one[3] - without[3];
 
-    expect(one.slice(0, 3)).toEqual(without.slice(0, 3));
+    expect(one.slice(0, 2)).toEqual(without.slice(0, 2));
     expect(shift).toBeGreaterThan(0);
     one.slice(3).forEach((y, i) => expect(y - without[3 + i]).toBeCloseTo(shift, 1));
   });
