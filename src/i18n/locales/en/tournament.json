@@ -1486,6 +1486,21 @@
     "closedSaveBlocked": "The tournament is finished – the change was not saved."
   },
   "standingsTie": {
+    "acrossGroups": {
+      "teamsShare": "{{names}} share place 1.",
+      "offline": "Deciding needs a connection.",
+      "shootoutBody": "{{team}} is ahead of {{other}} in the final standings. The match results stay unchanged.",
+      "withdrawUntil": "Possible until the tournament is finished.",
+      "shootoutInfo": "The winner is placed first in the final standings. The match results stay unchanged.",
+      "effect": "Afterwards in the final standings: {{list}}",
+      "notSaved": "Your entry was not saved. The final standings show the decision in effect.",
+      "reasonLabel": "Reason",
+      "errors": {
+        "BLOCK_CHANGED": "The tie has changed in the meantime. Please close the dialog and check the final standings.",
+        "OFFLINE": "Deciding needs a connection.",
+        "ALREADY_DECIDED": "This tie has already been decided. Please check the final standings."
+      }
+    },
     "publicMark": {
       "follows": "Penalty shootout follows",
       "deciding": "to be decided"

@@ -17,6 +17,8 @@ import { InlineNotice } from '../../../components/ui/molecules/InlineNotice';
 import type { Tournament } from '../../../types/tournament';
 import type { DecisionDraft } from '../../../core/standings/decisions';
 import { groupTieView, type OpenTieBlock } from '../../../core/standings/tieViews';
+import { crossGroupTie } from '../../../core/standings/finalStandings';
+import { listText } from './tieFormat';
 import { decidedTexts } from './decidedText';
 import { ChoiceStep, OrderStep, ShootoutStep } from './TieDialogSteps';
 import { stepText } from './tieStyles';
@@ -37,11 +39,13 @@ export interface TieDecisionDialogProps {
    * abschließen“ (bzw. „Erneut abschließen“) und die Tasten stehen untereinander, Haupttaste zuletzt (VISUAL-DESIGN § 6, Daniel 22.10.).
    */
   closeFlow?: { name: string | undefined; again: boolean };
+  /** Freiwillige Entscheidung um Platz 1 zwischen Gruppen (A5-2): Wortlaut zum Endstand statt zur Tabelle. */
+  acrossGroups?: boolean;
 }
 
 const bodyStack: CSSProperties = { display: 'grid', gap: cssVars.spacing.md, padding: `0 ${cssVars.spacing.md} ${cssVars.spacing.md}` };
 
-export const TieDecisionDialog = ({ tournament, block, onClose, mode = 'table', onDraft, closeFlow }: TieDecisionDialogProps) => {
+export const TieDecisionDialog = ({ tournament, block, onClose, mode = 'table', onDraft, closeFlow, acrossGroups = false }: TieDecisionDialogProps) => {
   const { t, i18n } = useTranslation('tournament');
   const tie = useStandingTie();
   const draft = useTieDraft({ tournament, block, mode, onDraft, onClose });
@@ -56,10 +60,10 @@ export const TieDecisionDialog = ({ tournament, block, onClose, mode = 'table', 
       return null;
     }
     const list = draft.shootoutDraft.order.map((teamId, i) => `${String(block.place + i)}. ${nameOf(teamId)}`).join(', ');
-    return t('standingsTie.dialog.effect', { list });
+    return t(acrossGroups ? 'standingsTie.acrossGroups.effect' : 'standingsTie.dialog.effect', { list });
     // nameOf liest nur `tournament.teams`
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draft.shootoutDraft, block.place, tournament.teams, t]);
+  }, [draft.shootoutDraft, block.place, tournament.teams, t, acrossGroups]);
 
   const goRules = (): void => {
     onClose();
@@ -67,9 +71,13 @@ export const TieDecisionDialog = ({ tournament, block, onClose, mode = 'table', 
   };
 
   const current = useMemo(() => {
+    if (acrossGroups) {
+      const decision = crossGroupTie(tournament)?.decision;
+      return decision === undefined ? undefined : { groupId: block.groupId, decision, place: block.place, size: block.size };
+    }
     const view = groupTieView(tournament, block.groupId);
     return view.decided.find((d) => block.teamIds.every((id) => d.decision.teamIds.includes(id)));
-  }, [tournament, block]);
+  }, [tournament, block, acrossGroups]);
 
   const header = (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: cssVars.spacing.sm, padding: `${cssVars.spacing.md} ${cssVars.spacing.sm} ${cssVars.spacing.sm} ${cssVars.spacing.md}` }}>
@@ -108,7 +116,13 @@ export const TieDecisionDialog = ({ tournament, block, onClose, mode = 'table', 
     />
   );
 
-  const errorText = draft.error === null ? null : t(`standingsTie.dialog.errors.${draft.error}`);
+  // Zwischen Gruppen (A5-2) nennen drei Meldungen den Endstand statt der Tabelle bzw. „Gruppe abschließen“.
+  const acrossError = !acrossGroups ? null
+    : draft.error === 'BLOCK_CHANGED' ? t('standingsTie.acrossGroups.errors.BLOCK_CHANGED')
+      : draft.error === 'OFFLINE' ? t('standingsTie.acrossGroups.errors.OFFLINE')
+        : draft.error === 'ALREADY_DECIDED' ? t('standingsTie.acrossGroups.errors.ALREADY_DECIDED') : null;
+  const errorText = draft.error === null ? null : acrossError ?? t(`standingsTie.dialog.errors.${draft.error}`);
+  const context = acrossGroups ? t('standingsTie.acrossGroups.teamsShare', { names: listText(block.teamIds.map(nameOf), i18n.language) }) : undefined;
 
   // Kein stiller Fehler: solange gespeichert wird, schließen weder Esc, Zurück, Abdunkelung noch Tasten den Dialog –
   // sonst ginge eine Ablehnung des Servers (etwa STALE) ungesehen verloren (Cloud-E2E N6d, @ET-055). Bewusst nicht über
@@ -132,10 +146,10 @@ export const TieDecisionDialog = ({ tournament, block, onClose, mode = 'table', 
           />
         ) : null}
         {step === 'shootout' ? (
-          <ShootoutStep block={block} nameOf={nameOf} scores={draft.scores} onScore={draft.setScore} fieldError={draft.shootoutFieldError} effect={effect} onRules={goRules} />
+          <ShootoutStep block={block} nameOf={nameOf} scores={draft.scores} onScore={draft.setScore} fieldError={draft.shootoutFieldError} effect={effect} onRules={goRules} context={context} info={acrossGroups ? t('standingsTie.acrossGroups.shootoutInfo') : undefined} />
         ) : null}
         {step === 'order' ? (
-          <OrderStep block={block} nameOf={nameOf} order={draft.order} onMove={draft.move} reason={draft.reason} onReason={draft.setReason} onRules={goRules} reasonTestId={closing ? 'group-close-reason' : 'tie-reason'} />
+          <OrderStep block={block} nameOf={nameOf} order={draft.order} onMove={draft.move} reason={draft.reason} onReason={draft.setReason} onRules={goRules} reasonTestId={closing ? 'group-close-reason' : 'tie-reason'} context={context} reasonLabel={acrossGroups ? t('standingsTie.acrossGroups.reasonLabel') : undefined} />
         ) : null}
         {step === 'seen' ? (
           <>
@@ -145,14 +159,14 @@ export const TieDecisionDialog = ({ tournament, block, onClose, mode = 'table', 
             </InlineNotice>
             {current !== undefined ? (
               <InlineNotice tone="info" data-testid="tie-seen-current">
-                <span>{t('standingsTie.dialog.seen.current', { what: decidedTexts(t, i18n.language, current.decision, current, nameOf, true).heading })}</span>
+                <span>{t('standingsTie.dialog.seen.current', { what: decidedTexts(t, i18n.language, current.decision, current, nameOf, true, acrossGroups).heading })}</span>
               </InlineNotice>
             ) : null}
-            <p style={stepText}>{t('standingsTie.dialog.seen.notSaved')}</p>
+            <p style={stepText}>{t(acrossGroups ? 'standingsTie.acrossGroups.notSaved' : 'standingsTie.dialog.seen.notSaved')}</p>
           </>
         ) : null}
         {draft.needsNet && step !== 'seen' ? (
-          <p style={{ ...stepText, fontWeight: cssVars.fontWeights.semibold }} data-testid="tie-offline-hint">{t('standingsTie.dialog.errors.OFFLINE')}</p>
+          <p style={{ ...stepText, fontWeight: cssVars.fontWeights.semibold }} data-testid="tie-offline-hint">{t(acrossGroups ? 'standingsTie.acrossGroups.errors.OFFLINE' : 'standingsTie.dialog.errors.OFFLINE')}</p>
         ) : null}
         {closing && step !== 'seen' ? <p style={stepText} data-testid="tie-then-closed">{t('standingsTie.dialog.thenClosed')}</p> : null}
         {closing && step !== 'seen' && tie !== null && !tie.online ? <OfflineQueuedNotice data-testid="tie-offline-queued" /> : null}
