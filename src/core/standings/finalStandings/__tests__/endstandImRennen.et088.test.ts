@@ -4,12 +4,13 @@
  * bei der Herkunft aus der Gruppe (Gruppenplatz, dann Werte je Spiel), dahinter K.-o.-Verlierer, dann die Ausgeschiedenen.
  */
 import { describe, expect, it, vi } from 'vitest';
-import type { Tournament } from '../../../../types/tournament';
+import type { Match, Tournament } from '../../../../types/tournament';
 import { groupRank, resultOf, testUuid } from '../../../../test/matchSlotFixtures';
 import { computeFinalStandings, type FinalStandingRow } from '..';
-import { fourGroupCup } from './tm199Kit';
+import { cup, fourGroupCup, groupGames, PATTERNS, played, teamId, teamsFor } from './tm199Kit';
 import { H, RECORD_KO, TEAMS, finale, hallencup, koMatch, semi1, semi2, type HKey, type KoGame } from './hallencupKit';
-import { cupWith, firstSemiPlayed, openFinale, openGame, openPlatz3, openSemi1, openSemi2 } from './imRennenKit';
+import { teamSlot } from '../../../models/matchSlot';
+import { closeGroup, cupWith, firstSemiPlayed, groupBRunning, openFinale, openGame, openPlatz3, openSemi1, openSemi2, type Side } from './imRennenKit';
 
 // 4 Gruppen mit Viertelfinale kommen aus der neuen Vorlage (wie @TM-199)
 vi.mock('../../../generators/finalsSwitches', () => ({
@@ -133,6 +134,74 @@ describe('@ET-088 Finalrunde in anderen Lagen', () => {
     expect(places({ ...base, matches })).toEqual([
       ['SG Mitte', 1], ['FC Nord', 2], ['SV Süd', 3], ['DJK Berg', 4], ['TSV West', 5], ['VfB Ufer', 6], ['TuS Tal', 7], ['SC Ost', 8],
     ]);
+  });
+});
+
+/** Gruppe A abgeschlossen, in Gruppe B noch ein Spiel offen: erst Gruppenplatz, dann Werte je Spiel; West und Ost sind raus. */
+const B_LAEUFT: Array<[string, number]> = [
+  ['SG Mitte', 1], ['FC Nord', 2], ['SV Süd', 3], ['DJK Berg', 4], ['VfB Ufer', 5], ['TuS Tal', 6], ['TSV West', 7], ['SC Ost', 8],
+];
+
+describe('@ET-089 solange eine Gruppe noch spielt', () => {
+  it('@ET-089 „Alle Plätze“, Gruppe A abgeschlossen: Nord, Süd und alle Teams aus B vor West und Ost', () => {
+    const t = closeGroup(groupBRunning(true), 'A');
+    expect(places(t)).toEqual(B_LAEUFT);
+  });
+
+  it('@ET-089 nur Halbfinals und Finale: SG Mitte fällt nicht zurück, Nord und Mitte vor den Gruppenzweiten', () => {
+    expect(places(closeGroup(groupBRunning(false), 'A'))).toEqual(B_LAEUFT);
+  });
+
+  it('@ET-089 4 Gruppen, Viertelfinals zwischen A und B gespielt, Gruppe D läuft: Verlierer hinter allen im Rennen', () => {
+    const groups = ['A', 'B', 'C', 'D'];
+    const teams = teamsFor(groups, []);
+    const id = (group: string, rank: number) => teamId(groups, group, rank);
+    // in jeder Gruppe 1 vor 2 vor 3 und 4; in Gruppe D ist das letzte Spiel offen
+    const games = groupGames(groups, [PATTERNS.secondSix, PATTERNS.secondSix, PATTERNS.secondSix, PATTERNS.secondSix])
+      .map((m, i) => (i === 23 ? { ...m, matchStatus: 'scheduled' as const, scoreA: undefined, scoreB: undefined } : m));
+    const viertel = (n: number, a: Side, b: Side): Match =>
+      openGame({ id: `vf${String(n)}`, home: 'nord', away: 'berg', result: { score: [0, 0] }, phase: 'quarterfinal' }, a, b, 20 + n);
+    const known = (group: string, rank: number): Side => teamSlot(id(group, rank));
+    const t = cup(teams, [
+      ...games,
+      played(viertel(1, known('A', 1), known('B', 2)), 'A'),
+      viertel(2, known('C', 1), groupRank('D', 2)),
+      played(viertel(3, known('B', 1), known('A', 2)), 'A'),
+      viertel(4, groupRank('D', 1), known('C', 2)),
+      openFinale(),
+    ], 4);
+    const rows = ranking(t);
+    const ids = (from: number, to: number) => rows.slice(from, to).map((row) => row.teamId as string).sort();
+    const imRennen = [id('A', 1), id('B', 1), id('C', 1), id('C', 2), id('D', 1), id('D', 2), id('D', 3), id('D', 4)];
+
+    expect(ids(0, 8)).toEqual([...imRennen].sort());
+    expect(ids(8, 10)).toEqual([id('A', 2), id('B', 2)].sort());
+  });
+
+  it('@ET-089 Gegenbeispiel: keine Gruppe abgeschlossen, Zeile für Zeile wie auf der Basis', () => {
+    expect(lines(groupBRunning(true))).toMatchInlineSnapshot(`
+      [
+        "1 | SG Mitte | groupPlace | 2/5:1/6 | -",
+        "2 | FC Nord | groupPlace | 3/6:2/7 | -",
+        "3 | SV Süd | groupPlace | 3/5:3/6 | -",
+        "4 | DJK Berg | groupPlace | 3/5:4/6 | -",
+        "5 | TSV West | groupPlace | 3/5:4/4 | -",
+        "6 | VfB Ufer | groupPlace | 3/3:6/3 | -",
+        "7 | TuS Tal | groupPlace | 2/2:4/0 | -",
+        "8 | SC Ost | groupPlace | 3/1:8/0 | -",
+      ]
+    `);
+  });
+
+  it('@ET-088 nur ein Finale mit einem bekannten Team: FC Nord ist im Rennen und steht vorn', () => {
+    const t = cupWith([openFinale('nord', resultOf(testUuid(970), 'winner'))]);
+    expect(places(t).slice(0, 2)).toEqual([['FC Nord', 1], ['SG Mitte', 2]]);
+  });
+
+  it('@ET-088 Altdaten ohne Runde: der Verlierer SG Mitte steht hinter allen Teams im Rennen', () => {
+    const ohneRunde = { ...koMatch({ id: 'alt', home: 'sued', away: 'mitte', result: { score: [1, 0] } }, 13), phase: undefined };
+    const t = cupWith([ohneRunde, openSemi2('nord', 'berg'), openFinale('sued')]);
+    expect(places(t).slice(0, 4)).toEqual([['FC Nord', 1], ['SV Süd', 2], ['DJK Berg', 3], ['SG Mitte', 4]]);
   });
 });
 

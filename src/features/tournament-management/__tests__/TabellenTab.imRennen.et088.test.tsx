@@ -14,14 +14,13 @@ import { calculateStandingsPerGroup } from '../../../utils/calculations';
 import { TableSortProvider } from '../../../hooks/TableSortProvider';
 import type { SortPreferenceStore } from '../../../core/standings/tableSortPreference';
 import { MemoryRouter } from 'react-router-dom';
-import { firstSemiPlayed } from '../../../core/standings/finalStandings/__tests__/imRennenKit';
+import { closeGroup, firstSemiPlayed, groupBRunning } from '../../../core/standings/finalStandings/__tests__/imRennenKit';
 import { realI18nWrapper, scheduleAndStandings } from './openPlacementTestHelpers';
 
 const emptyStore: SortPreferenceStore = { read: () => undefined, write: () => undefined };
 const AUSSER_BERG = ['FC Nord', 'SG Mitte', 'SV Süd'];
 
-async function show(view: 'ranking' | 'final') {
-  const tournament = firstSemiPlayed();
+async function show(view: 'ranking' | 'final', tournament = firstSemiPlayed()) {
   const { schedule } = scheduleAndStandings(tournament);
   const Wrapper = await realI18nWrapper('de');
   render(
@@ -101,5 +100,17 @@ describe('@ET-088 Reiter „Tabellen“ nach dem ersten Halbfinale', () => {
       }
     }
     expect(rows.filter((r) => r.sp === null).map((r) => r.team)).toEqual(['DJK Berg']);
+  });
+});
+
+describe('@ET-089 Reiter „Tabellen“, Gruppe A abgeschlossen, Gruppe B spielt noch', () => {
+  it('@ET-089 Gesamtplatzierung: TSV West hinter Nord, Süd und allen Teams aus B, ohne Medaille', async () => {
+    await show('ranking', closeGroup(groupBRunning(true), 'A'));
+    const rows = gesamtplatzierung();
+    const west = rows.get('TSV West');
+    for (const team of ['FC Nord', 'SV Süd', 'SG Mitte', 'DJK Berg', 'VfB Ufer', 'TuS Tal']) {
+      expect(Number(rows.get(team)?.platz)).toBeLessThan(Number(west?.platz));
+    }
+    expect(west?.medaille).toBe('none');
   });
 });

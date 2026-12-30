@@ -6,20 +6,19 @@
  * - Verlierer derselben K.-o.-Runde ohne Platzierungsspiel stehen vor allen in der Gruppenphase Ausgeschiedenen, spätere
  *   Runde zuerst, und werden nach der Wertung je Spiel geordnet (`koLosers.ts`); Herkunft `koRound`, Werte je Spiel `perGame`.
  *   Trennt die Wertung zwei Teams nicht, teilen sie sich den Platz;
- * - davor steht, wer noch im Rennen ist (@ET-088): als bekannte Mannschaft in einem Spiel der Finalrunde, ohne verlorenes
- *   Spiel dort und ohne Zeile aus einem Platzierungsspiel. Reihenfolge wie bei den in der Gruppe Ausgeschiedenen, Zahlen aus
- *   allen Spielen (wie die Gesamtplatzierung). Sind alle Spiele der Finalrunde entschieden, ist niemand mehr im Rennen;
+ * - davor steht, wer noch im Rennen ist (`inRace.ts`, @ET-088, @ET-089) und keine Zeile aus einem Platzierungsspiel hat.
+ *   Reihenfolge wie bei den in der Gruppe Ausgeschiedenen, Zahlen aus allen Spielen (wie die Gesamtplatzierung);
  * - fest (`complete`) ist der Endstand, wenn das Finale und alle anderen Spiele entschieden sind, kein Platzierungsspiel offen
  *   ist und unter den in der Gruppenphase Ausgeschiedenen kein Gleichstand offen ist. Sonst vorläufig.
  * Die in der Gruppenphase Ausgeschiedenen ordnet zuerst der Gruppenplatz, dann die Wertung je Spiel; gleichauf über Gruppen = geteilter Platz.
  * Rein, ohne React.
  */
-import { getMatchWinner, isFinalMatchDecided } from '../../../utils/calculations';
+import { isFinalMatchDecided } from '../../../utils/calculations';
 import { FINAL_TYPE_RANKS } from '../../../utils/openPlacements';
-import { matchTeamIds } from '../../models/matchSlot';
 import { groupIds } from '../../services/GroupCompletionService';
 import { isGroupMatchDecided } from '../countsForStandings';
 import { rankTournamentGroup } from '../tournamentTable';
+import { teamsInRace } from './inRace';
 import { compareByCriteria, emptyTally, KO_ROUNDS, koLossRounds, koRoundOf, perGameCriteria, perGameOf, tallyTeams, type KoRound, type Tally } from './koLosers';
 import { legacyStandings } from './legacy';
 import { rankAcrossGroups } from './rankAcrossGroups';
@@ -42,16 +41,6 @@ function takenPlaces(placed: readonly FinalStandingRow[]): Set<number> {
     }
   }
   return taken;
-}
-
-/** Teams, die noch in der Finalrunde gewinnen können (@ET-088). Ein Platzhalter („Sieger Halbfinale 1“) ist kein Team. */
-function teamsInRace(matches: FinalStandingsTournament['matches']): Set<string> {
-  const finals = matches.filter((match) => match.isFinal === true);
-  if (finals.every(isFinalMatchDecided)) {
-    return new Set();
-  }
-  const beaten = new Set<string>(finals.flatMap((match) => getMatchWinner(match)?.loser ?? []));
-  return new Set(finals.flatMap(matchTeamIds).filter((id) => !beaten.has(id)));
 }
 
 /** Tabellenwerte aus den Summen aller Spiele – dieselbe Zählung wie die Gesamtplatzierung (@ET-083, @ET-088). */
@@ -99,7 +88,7 @@ export function finalRoundStandings(t: FinalStandingsTournament): ComputedFinalS
   const koIds = new Set(koLosers.map((row) => row.teamId));
   const others = rest.filter((row) => !koIds.has(row.teamId));
   // Noch im Rennen (@ET-088): vor allen Ausgeschiedenen; Zahlen aus allen Spielen.
-  const racing = teamsInRace(t.matches);
+  const racing = teamsInRace(t);
   const inRace = rankAcrossGroups(others.filter((row) => racing.has(row.teamId)), { tallyOf, criteria })
     .map(({ row, shares }) => ({ shares, row: { ...row, tableValues: valuesFromTally(tallyOf(row)) } }));
   // In der Gruppenphase Ausgeschiedene (@ET-010, @ET-017, @ET-018, @ET-019): Reihenfolge über die Gruppen (`rankAcrossGroups.ts`).

@@ -7,13 +7,16 @@ import { mkdirSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { test, expect } from './helpers/test-fixtures';
 import { animationenFertig } from './helpers/animationenFertig';
-import { firstSemiPlayed } from '../../src/core/standings/finalStandings/__tests__/imRennenKit';
+import { closeGroup, firstSemiPlayed, groupBRunning } from '../../src/core/standings/finalStandings/__tests__/imRennenKit';
 
 type Seed = (data: Record<string, unknown>) => Promise<void>;
 type Ansicht = 'platzierung' | 'endstand';
 
-async function oeffnen(page: Page, seed: Seed, ansicht: Ansicht): Promise<void> {
-  const tournament = { ...firstSemiPlayed(), id: 'zwischenstand', title: 'Hallencup Nord', sportId: 'football-indoor' };
+/** @ET-089: Gruppe A abgeschlossen, in Gruppe B ist noch ein Spiel offen, Spiele um alle Plätze. */
+const gruppeBSpielt = () => closeGroup(groupBRunning(true), 'A');
+
+async function oeffnen(page: Page, seed: Seed, ansicht: Ansicht, lage = firstSemiPlayed): Promise<void> {
+  const tournament = { ...lage(), id: 'zwischenstand', title: 'Hallencup Nord', sportId: 'football-indoor' };
   await seed({ tournaments: [tournament] });
   await page.goto(`/#/tournament/zwischenstand/standings?ansicht=${ansicht}`);
   const anker = ansicht === 'platzierung'
@@ -59,6 +62,18 @@ test.describe('@ET-088 nach dem ersten Halbfinale', () => {
     });
   }
 
+  for (const [breite, hoehe] of BREITEN) {
+    test(`@ET-089 ${String(breite)}: solange Gruppe B spielt, steht TSV West hinter allen Teams aus B, ohne Medaille`, async ({ page, seedIndexedDB }) => {
+      await page.setViewportSize({ width: breite, height: hoehe });
+      await oeffnen(page, seedIndexedDB, 'platzierung', gruppeBSpielt);
+      const zeilen = page.locator('.ranking-tables tbody tr');
+      for (const [i, team] of ['SG Mitte', 'FC Nord', 'SV Süd', 'DJK Berg', 'VfB Ufer', 'TuS Tal', 'TSV West', 'SC Ost'].entries()) {
+        await expect(zeilen.nth(i)).toContainText(team);
+      }
+      await expect(zeilen.filter({ hasText: 'TSV West' }).getByTestId('place-medal')).toHaveAttribute('data-medal', 'none');
+    });
+  }
+
   test('Bilder (nur mit ZWISCHENSTAND_BILDER)', async ({ page, seedIndexedDB }) => {
     const ordner = process.env.ZWISCHENSTAND_BILDER;
     test.skip(ordner === undefined, 'nur auf Anforderung');
@@ -72,6 +87,9 @@ test.describe('@ET-088 nach dem ersten Halbfinale', () => {
         await oeffnen(page, seedIndexedDB, ansicht);
         await page.screenshot({ path: join(ordner ?? '', `${ansicht}-${String(breite)}.png`) });
       }
+      await page.setViewportSize({ width: breite, height: breite > 1000 ? 1500 : 1900 });
+      await oeffnen(page, seedIndexedDB, 'platzierung', gruppeBSpielt);
+      await page.screenshot({ path: join(ordner ?? '', `gruppe-b-spielt-${String(breite)}.png`) });
     }
   });
 });
