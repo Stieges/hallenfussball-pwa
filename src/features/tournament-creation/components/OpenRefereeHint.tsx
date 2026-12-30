@@ -10,12 +10,14 @@ import type { RefereeConfig } from '../../../types/tournament';
 
 interface OpenRefereeHintProps {
   config: RefereeConfig | undefined;
-  matches: ReadonlyArray<{ referee?: number }>;
+  matches: ReadonlyArray<{ id: string; referee?: number }>;
+  /** Spiele mit „Kein Schiedsrichter“ von Hand: eine Wahl, nicht offen (@W3-048) */
+  chosenWithout?: readonly string[];
 }
 
-export const OpenRefereeHint: React.FC<OpenRefereeHintProps> = ({ config, matches }) => {
+export const OpenRefereeHint: React.FC<OpenRefereeHintProps> = ({ config, matches, chosenWithout }) => {
   const { t } = useTranslation('wizard');
-  const count = config?.mode === 'organizer' ? matches.filter((match) => match.referee === undefined).length : 0;
+  const count = config?.mode === 'organizer' ? matches.filter((match) => match.referee === undefined && !chosenWithout?.includes(match.id)).length : 0;
   if (count === 0) { return null; }
   return (
     <div style={{ marginBottom: cssVars.spacing.md }}>

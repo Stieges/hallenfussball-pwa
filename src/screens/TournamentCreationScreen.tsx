@@ -17,6 +17,7 @@ import { assertGroupAssignment, GroupAssignmentError } from '../core/models/grou
 import { PublishErrorNotice } from '../features/tournament-creation/components/PublishErrorNotice';
 import type { ReplanSession } from '../features/tournament-creation/utils/replan';
 import { useGuardedReplan } from '../features/tournament-creation/hooks/useGuardedReplan';
+import { handRefereesNeedReview } from '../features/tournament-creation/utils/handRefereeReview';
 import { useTournamentStartState } from '../hooks/useTournamentStartState';
 import { Step5_Overview as Step5_OverviewDirect } from '../features/tournament-creation/Step5_Overview';
 import {
@@ -404,12 +405,12 @@ export const TournamentCreationScreen: React.FC<TournamentCreationScreenProps> =
 
   // E2: „Speichern & Zurück" – nur Metadaten geändert speichert direkt,
   // eine Strukturänderung führt über handlePreview ins Neuplanen-Panel.
-  // @W3-036: ein Entwurf mit Hand-Zuteilungen auch – dort steht, ob eine Wahl nicht mehr gilt.
+  // @W3-036: ein Entwurf mit überholter Hand-Zuteilung auch – dort steht, dass sie nicht mehr gilt.
   // @GB-027: veröffentlicht entscheidet derselbe Vergleich wie bei der Sperre
   const handleSaveAndBack = () => {
     if (
       existingTournament &&
-      (createDraftTournament().refereeConfig?.handAssignments?.length ||
+      (handRefereesNeedReview(createDraftTournament()) ||
         (existingTournament.publishedAt ? holdsBackSave() : hasStructuralChanges(existingTournament, createDraftTournament())))
     ) {
       handlePreview();

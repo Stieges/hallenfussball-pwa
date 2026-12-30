@@ -145,8 +145,8 @@ export const RefereeAssignmentEditor: React.FC<RefereeAssignmentEditorProps> = (
     setDragOverMatch(null);
   };
 
-  const hasManualAssignments = refereeConfig.manualAssignments &&
-    Object.keys(refereeConfig.manualAssignments).length > 0;
+  // auch „Kein Schiedsrichter“ ist eine Wahl, die sich zurücksetzen lässt (@W3-048)
+  const hasManualAssignments = Object.keys(refereeConfig.manualAssignments ?? {}).length + (refereeConfig.handAssignments?.length ?? 0) > 0;
 
   // Styles
   const containerStyle: CSSProperties = {
@@ -159,7 +159,7 @@ export const RefereeAssignmentEditor: React.FC<RefereeAssignmentEditorProps> = (
 
   const headerStyle: CSSProperties = {
     display: 'flex',
-    justifyContent: 'space-between',
+    justifyContent: 'space-between', flexWrap: 'wrap', gap: cssVars.spacing.sm, // Taste bricht am Handy um
     alignItems: 'center',
     marginBottom: isCollapsed ? '0' : '20px',
     cursor: 'pointer',

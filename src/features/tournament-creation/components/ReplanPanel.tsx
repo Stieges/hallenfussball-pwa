@@ -17,6 +17,7 @@ import { formatReplanTime } from '../utils/replan';
 import { Dialog } from '../../../components/dialogs/Dialog';
 import { Button } from '../../../components/ui';
 import { HandRefereeHint } from './HandRefereeHint';
+import { handGameName, matchGameName } from '../utils/handGameNames';
 import { OpenRefereeHint } from './OpenRefereeHint';
 import { HostSummaryLines } from './HostSummaryLines';
 import { hostSummary, type HostSummaryInput } from '../utils/hostOpeningSummary';
@@ -125,11 +126,21 @@ export const ReplanPanel: React.FC<ReplanPanelProps> = ({
       <div data-testid="replan-panel">
         {preview.status === 'preview' && (
           <>
-            <HandRefereeHint count={preview.schedule.staleHandReferees ?? 0} />
+            <HandRefereeHint
+              count={preview.schedule.staleHandReferees ?? 0}
+              games={preview.schedule.staleHandGames?.map((game) => handGameName(game, teams))}
+            />
+            {/* @W3-049: beim Neuplanen entfallende Wahlen nur melden, nicht übertragen */}
+            <HandRefereeHint
+              lost
+              count={preview.lostRefereeMatches?.length ?? 0}
+              games={preview.lostRefereeMatches?.map((m) => matchGameName(m, teams))}
+            />
             {/* @W3-046: gezählt am Stand, der bestätigt wird – behaltene Spiele behalten ihren Schiedsrichter */}
             <OpenRefereeHint
               config={preview.schedule.refereeConfig}
               matches={preview.schedule.allMatches.map((m) => preview.keptMatches.find((k) => k.id === m.id) ?? m)}
+              chosenWithout={preview.schedule.noRefereeByHand}
             />
             <div style={boxStyle} data-testid="replan-end-time">
               <strong>{t('replan.endTime')}:</strong> {formatReplanTime(preview.endTime, i18n.language)}

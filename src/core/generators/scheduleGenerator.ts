@@ -17,8 +17,8 @@ import { legacyFinalsPreset } from './playoffGenerator'
 import { legacyFinalsConfig, legacyFinalsDefinitions } from './legacyPlayoffMatches'
 import { assertValidFinalsPlan, buildFinalsTemplate, isFinalsPlanError } from './finalsTemplates'
 import { getUniqueGroups } from '../../utils/groupHelpers'
-import { assignReferees } from './refereeAssigner'
 import { refereeConfigForPlan, resolveHandReferees } from './handReferees'
+import { assignRefereesWithChoices, type RefereeChoiceEntry } from './handOverlay'
 import { transitionalTeamRef } from '../models/matchSlot'
 import { slotLabel } from '../models/slotLabel'
 import { ensureMatchNumbers } from '../models/matchNumbers'
@@ -255,7 +255,14 @@ export function generateFullSchedule(
 
     const generatedConfig = refereeConfigForPlan(tournament, allMatches)
     if (generatedConfig && generatedConfig.mode !== 'none') {
-      allMatches = assignReferees(allMatches, tournament.teams, generatedConfig)
+      // @W3-048, @W3-050: Wahlen von Hand liegen über der automatischen Zuteilung, statt in sie einzugehen
+      const hand = resolveHandReferees(tournament, allMatches).choices
+      const handIds = new Set(hand.map(([id]) => id))
+      const choices: RefereeChoiceEntry[] = [
+        ...Object.entries(generatedConfig.manualAssignments ?? {}).filter(([id]) => !handIds.has(id)),
+        ...hand,
+      ]
+      allMatches = assignRefereesWithChoices(allMatches, tournament.teams, generatedConfig, choices)
     }
   }
 
@@ -293,11 +300,21 @@ export function generateFullSchedule(
     gameDuration: tournament.groupPhaseGameDuration,
     // @W3-036: Hand-Zuteilungen nach Spiel-ID dieses Plans; überholte Wahlen nur zählen, nie woanders anwenden
     refereeConfig: refereeConfigForPlan(tournament, allMatches),
-    staleHandReferees: resolveHandReferees(tournament, allMatches).stale.length,
+    ...handSummary(tournament, allMatches),
     scheduleNotices,
     roundsPlan,
     restPauses: finalsRestPauses(tournament, allMatches),
     phasePause: derivePhasePause(tournament, allMatches),
+  }
+}
+
+/** Was die Ansichten über Wahlen von Hand sagen: überholte (Zahl, Spiele) und bewusst leere Spiele. */
+function handSummary(tournament: Tournament, plan: ScheduledMatch[]) {
+  const { stale, choices } = resolveHandReferees(tournament, plan)
+  return {
+    staleHandReferees: stale.length,
+    staleHandGames: stale.map((hand) => hand.game),
+    noRefereeByHand: choices.filter(([, referee]) => referee === null).map(([id]) => id),
   }
 }
 
