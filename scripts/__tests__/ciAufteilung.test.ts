@@ -23,6 +23,13 @@ interface Job {
   if?: string
   steps: Schritt[]
   'continue-on-error'?: unknown
+  'timeout-minutes'?: number
+  strategy?: { 'fail-fast'?: boolean; matrix: { include: Abschnitt[] } }
+}
+interface Abschnitt {
+  project: string
+  abschnitt?: string
+  shard?: string
 }
 type Jobs = Record<string, Job>
 
@@ -121,5 +128,68 @@ describe('@TA-042 ci.yml', () => {
     expect(gate.if).toBeUndefined()
     const lauf = spawnSync('bash', ['-e', '-c', gate.run ?? 'exit 99'], { env: { ...process.env, VORJOBS: ergebnisse } })
     expect(lauf.status).toBe(status)
+  })
+})
+
+/** Der angezeigte Name eines Matrix-Jobs: `matrix.abschnitt`, sonst das Projekt. */
+const NAME_VORLAGE = 'E2E Tests (${{ matrix.abschnitt || matrix.project }})'
+const BELEG_KENNUNG = '${{ matrix.abschnitt || matrix.project }}-v${{ github.run_attempt }}'
+
+/** Alle Verstöße gegen @TA-046 (soweit statisch prüfbar); leer = in Ordnung. Laufzeiten misst nur der echte CI-Lauf. */
+function verstoesseDesktop(alle: Jobs): string[] {
+  const funde: string[] = []
+  const e2e = alle['e2e-tests']
+  if (e2e.name !== NAME_VORLAGE) funde.push('Job-Name folgt nicht der Vorlage')
+  const teile = e2e.strategy?.matrix.include.filter((a) => a.project === 'desktop') ?? []
+  const namen = teile.map((a) => `E2E Tests (${a.abschnitt ?? a.project})`)
+  if (namen.filter((n) => n === 'E2E Tests (desktop)').length !== 1) funde.push('„E2E Tests (desktop)“ nicht genau einmal')
+  if (new Set(namen).size !== namen.length) funde.push('Teile mit gleichem Namen')
+  // Jeder Test genau einmal: entweder ein Lauf ohne Shard oder genau die Teile 1/n … n/n
+  const erwartet = teile.length === 1 ? [undefined] : teile.map((_, i) => `${i + 1}/${teile.length}`)
+  if (JSON.stringify(teile.map((a) => a.shard).sort()) !== JSON.stringify(erwartet)) funde.push('Teile decken die Tests nicht genau einmal ab')
+  if (teile.length < 2) funde.push('„desktop“ ist nicht geteilt')
+  const lauf = e2e.steps.filter((s) => s.run?.startsWith('npx playwright test'))
+  if (lauf.length !== 1 || !lauf[0].run?.includes("${{ matrix.shard && format('--shard={0}', matrix.shard) || '' }}")) {
+    funde.push('Playwright-Aufruf reicht den Teil nicht weiter')
+  }
+  for (const s of e2e.steps.filter((s) => s.uses?.startsWith('actions/upload-artifact@'))) {
+    if (!String(s.with?.name).endsWith(BELEG_KENNUNG)) funde.push(`Beleg-Name je Teil nicht eindeutig: ${String(s.with?.name)}`)
+  }
+  if (e2e.strategy?.['fail-fast'] !== false) funde.push('fail-fast nicht false')
+  if (e2e['timeout-minutes'] !== 25) funde.push('Zeitgrenze nicht 25 Minuten')
+  if (!liste(alle.build?.needs).includes('e2e-tests')) funde.push('e2e-tests fehlt in build.needs')
+  return funde
+}
+
+describe('@TA-046 ci.yml: der Abschnitt „desktop“ läuft in zwei Teilen', () => {
+  const teile = (k: Jobs) => (k['e2e-tests'].strategy?.matrix.include ?? []).filter((a) => a.project === 'desktop')
+
+  it('@TA-046 „jeder Test genau einmal“, „behält ihren Namen“, „Build ist rot“: keine Verstöße', () => {
+    expect(verstoesseDesktop(jobs)).toEqual([])
+  })
+
+  it('@TA-046 Gegenprobe: fehlt der zweite Teil, laufen nicht mehr alle Tests', () => {
+    const k = kopie()
+    const include = k['e2e-tests'].strategy!.matrix.include
+    include.splice(include.indexOf(teile(k)[1]), 1)
+    expect(verstoesseDesktop(k)).toContain('Teile decken die Tests nicht genau einmal ab')
+  })
+
+  it('@TA-046 Gegenprobe: zweimal derselbe Teil wird erkannt', () => {
+    const k = kopie()
+    teile(k)[1].shard = '1/2'
+    expect(verstoesseDesktop(k)).toContain('Teile decken die Tests nicht genau einmal ab')
+  })
+
+  it('@TA-046 Gegenprobe: umbenannte Pflicht-Prüfung wird erkannt', () => {
+    const k = kopie()
+    teile(k)[0].abschnitt = 'desktop-1'
+    expect(verstoesseDesktop(k)).toContain('„E2E Tests (desktop)“ nicht genau einmal')
+  })
+
+  it('@TA-046 Gegenprobe: e2e-tests nicht in build.needs wird erkannt', () => {
+    const k = kopie()
+    k.build.needs = liste(k.build.needs).filter((n) => n !== 'e2e-tests')
+    expect(verstoesseDesktop(k)).toContain('e2e-tests fehlt in build.needs')
   })
 })

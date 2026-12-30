@@ -42,7 +42,7 @@ process.stderr.write('unbekannt: ' + a.join(' ')); process.exit(2)
 const ordner: string[] = []
 afterEach(() => { for (const o of ordner.splice(0)) rmSync(o, { recursive: true, force: true }) })
 
-const PFLICHT_CI = ['Forbidden Terms Guard', 'Unit Tests', 'Build', 'E2E Tests (mobile-sm)', 'E2E Tests (mobile-md)', 'E2E Tests (tablet-portrait)', 'E2E Tests (desktop)', 'E2E Tests (desktop-webkit)']
+const PFLICHT_CI = ['Forbidden Terms Guard', 'Unit Tests', 'Build', 'E2E Tests (mobile-sm)', 'E2E Tests (mobile-md)', 'E2E Tests (tablet-portrait)', 'E2E Tests (desktop)', 'E2E Tests (desktop-2)', 'E2E Tests (desktop-webkit)']
 const gruen = (namen: string[]) => namen.map((name) => ({ name, conclusion: 'success', url: `https://x/job/${name}` }))
 const lauf = (id: number, conclusion: string, sha = `${String(id)}`.padEnd(40, 'a')) => ({ databaseId: id, conclusion, headSha: sha, url: `https://x/run/${String(id)}` })
 
@@ -131,6 +131,14 @@ describe('@TA-022 Main-Ampel: rot auf dem Hauptzweig hält weitere Merges an', (
     const r = ampel(f, AUF_MAIN)
     expect(r.status.every((s) => s.state === 'success')).toBe(true)
     expect(r.aus).not.toContain('Supabase Schema Drift Check')
+  })
+
+  it('@TA-046 ist nur der zweite Teil von „desktop“ auf main rot, hält die Ampel die Merges an', () => {
+    const f = grundFixture()
+    f.jobs[1] = f.jobs[1].map((j) => (j.name === 'E2E Tests (desktop-2)' ? { ...j, conclusion: 'failure' } : j))
+    const r = ampel(f, AUF_MAIN)
+    expect(r.status.map((s) => s.state)).toEqual(['failure', 'failure'])
+    expect(r.status[0].description).toContain('E2E Tests (desktop-2)')
   })
 
   it('@TA-022 fehlt ein Pflicht-Job im Lauf auf main (umbenannt, entfallen), ist die Ampel rot statt still grün', () => {
