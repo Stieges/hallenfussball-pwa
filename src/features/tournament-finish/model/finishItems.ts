@@ -3,10 +3,11 @@
  * (`finish_preflight`/`finish_tournament`) und der Klärungsliste entsteht je Punkt EIN Eintrag mit Titel, Zusatzzeile und
  * Sprungziel. Rein bis auf das übergebene `t`; die Texte stehen in `tournament:finish.item.*`.
  *
- * Sprungziele (Plan R3-4, Mockup Zustand A): Spiel → Cockpit mit dem Spiel; Gruppe, Gleichstand und
- * Klärung der Gruppe → Tabelle (dort stehen Abschluss, Entscheidung und Hinweise); Klärungsliste → Spielplan mit geöffneter Ansicht „Offene Punkte“ (Abschnitt „Einträge klären“, `?offen=1&abschnitt=klaeren`);
+ * Sprungziele (Plan R3-4, Mockup Zustand A): Spiel → Cockpit mit dem Spiel; Gruppe und Gleichstand
+ * → Tabelle (dort stehen Abschluss, Entscheidung und Hinweise); Klärungsliste → Spielplan mit geöffneter Ansicht „Offene Punkte“ (Abschnitt „Einträge klären“, `?offen=1&abschnitt=klaeren`);
  * Finalrunden-Spiel ohne Festlegung (@LZ-105, @LZ-015): Spiel und Aufgabe statt „ist noch offen“, Ziel ist der Dialog
  * „Weiterkommen festlegen“ im Spielplan; diese Einträge stehen zuerst.
+ * Klärung aus `clarifications` (@LZ-102) → Ansicht „Offene Punkte“, Abschnitt „Nicht übernommen“, zur Karte; der Titel nennt Aktion, Gruppe oder Spiel.
  * Folgen-Hinweis (Zeile mit den Teams aus `bracket_notices`, @LZ-029) → Spielplan mit geöffneter Ansicht „Offene Punkte“, Abschnitt Folgen, zum Hinweis (`?offen=1&abschnitt=folgen&hinweis=<id>`, @TM-077, @TM-110).
  */
 import type { Tournament } from '../../../types/tournament';
@@ -14,12 +15,14 @@ import type { AdvancementGame } from '../../../core/services/openAdvancements';
 import { advancementMatchName } from '../../advancement/advancementNames';
 import { advancementSearch } from '../../advancement/advancementRoute';
 import type { FolgenHinweis } from '../../../core/repositories/bracketNoticesCloud';
+import type { OffeneKlaerung } from '../../../core/repositories/clarificationsCloud';
+import { beschreibeKlaerung } from '../../klaerungen/klaerungText';
 import type { FinishItem, ReviewOpenItem } from '../../../core/repositories/lifecycleRpc';
 import { slotLabel, teamDisplayName } from '../../../core/view/originText';
 import { getGroupDisplayName } from '../../../utils/displayNames';
 import { formatClock } from './finishFormat';
 import { OVERALL_GROUP } from '../../../core/models/standingsGroups';
-import { abschlussTeamsSatz, folgenImSpiel } from '../../folgenhinweise/model/hinweisText';
+import { abschlussTeamsSatz, folgenImSpiel, folgenSpielName } from '../../folgenhinweise/model/hinweisText';
 import { offenePunkteSuche } from '../../offene-punkte/offenePunkteRoute';
 
 export type FinishT = (key: string, options?: Record<string, unknown>) => string;
@@ -50,10 +53,11 @@ export function finishItemTarget(item: FinishItem, tournamentId: string): string
     case 'notice_open':
       // B2b (@TM-077): in die Ansicht „Offene Punkte“, Abschnitt Folgen, zum betroffenen Hinweis (vorher /standings ohne Hinweis)
       return `${base}/schedule?${offenePunkteSuche({ abschnitt: 'folgen', hinweis: item.noticeId })}`;
+    case 'clarification_open':
+      return `${base}/schedule?${offenePunkteSuche({ abschnitt: 'konflikte', konflikt: item.clarificationId })}`;
     case 'group_open':
     case 'group_stale':
     case 'tie_open':
-    case 'clarification_open':
     case 'unknown':
       return `${base}/standings`;
   }
@@ -79,6 +83,16 @@ function matchLine(tournament: TournamentForItems, item: { matchId: string; fiel
   return { title: '', detail: parts.join(' · ') };
 }
 
+/** Worum es bei der Klärung geht: aus der gelesenen Zeile, sonst Spiel oder Gruppe aus dem Punkt, sonst nichts. */
+function klaerungWas(item: { clarificationId: number; matchId?: string; groupId?: string }, tournament: TournamentForItems, t: FinishT, klaerungen: readonly OffeneKlaerung[]): string | null {
+  const zeile = klaerungen.find((candidate) => candidate.id === item.clarificationId);
+  if (zeile !== undefined) {
+    return beschreibeKlaerung(zeile, tournament, t).titel;
+  }
+  const match = tournament.matches.find((candidate) => candidate.id === item.matchId);
+  return match === undefined ? groupName(tournament, item.groupId) : folgenSpielName(match, t);
+}
+
 /** „A und B“, „A, B und C“. */
 function joinNames(names: readonly string[], and: string): string {
   return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} ${and} ${names[names.length - 1]}`;
@@ -92,7 +106,7 @@ function matchName(item: { matchNumber?: number; finalType?: string }, t: Finish
   return item.matchNumber === undefined ? t('tournament:finish.item.matchUnknown') : t('tournament:finish.item.match', { number: item.matchNumber });
 }
 
-function serverItemView(item: Exclude<FinishItem, ReviewOpenItem>, tournament: TournamentForItems, t: FinishT, language: string, hinweise: readonly FolgenHinweis[]): Omit<FinishItemView, 'id' | 'target'> {
+function serverItemView(item: Exclude<FinishItem, ReviewOpenItem>, tournament: TournamentForItems, t: FinishT, language: string, hinweise: readonly FolgenHinweis[], klaerungen: readonly OffeneKlaerung[]): Omit<FinishItemView, 'id' | 'target'> {
   switch (item.kind) {
     case 'match_running':
     case 'match_undecided': {
@@ -130,8 +144,13 @@ function serverItemView(item: Exclude<FinishItem, ReviewOpenItem>, tournament: T
         detail: teams ?? (match === undefined ? t('tournament:finish.item.noticeOpenDetailPlain') : t('tournament:finish.item.noticeOpenDetail', { im: folgenImSpiel(match, t) })),
       };
     }
-    case 'clarification_open':
-      return { title: t('tournament:finish.item.clarificationOpen'), detail: t('tournament:finish.item.clarificationOpenDetail') };
+    case 'clarification_open': {
+      const was = klaerungWas(item, tournament, t, klaerungen);
+      return {
+        title: was === null ? t('tournament:finish.item.clarificationOpen') : t('tournament:finish.item.clarificationOpenNamed', { was }),
+        detail: t('tournament:finish.item.clarificationOpenDetail'),
+      };
+    }
     case 'unknown':
       return { title: t('tournament:finish.item.unknown'), detail: t('tournament:finish.item.unknownDetail') };
   }
@@ -152,7 +171,7 @@ export function finishItemsInOrder<T extends FinishItem>(items: readonly T[], op
 }
 
 /** Der Eintrag zu einem offenen Punkt. */
-export function describeFinishItem(item: FinishItem, tournament: TournamentForItems, t: FinishT, index: number, language = 'de', hinweise: readonly FolgenHinweis[] = [], open: readonly AdvancementGame[] = []): FinishItemView {
+export function describeFinishItem(item: FinishItem, tournament: TournamentForItems, t: FinishT, index: number, language = 'de', hinweise: readonly FolgenHinweis[] = [], open: readonly AdvancementGame[] = [], klaerungen: readonly OffeneKlaerung[] = []): FinishItemView {
   const game = advancementOf(item, open);
   if (game !== undefined) {
     const match = tournament.matches.find((candidate) => candidate.id === game.match.id) ?? game.match;
@@ -173,5 +192,5 @@ export function describeFinishItem(item: FinishItem, tournament: TournamentForIt
       target,
     };
   }
-  return { id: `${item.kind}:${index}`, ...serverItemView(item, tournament, t, language, hinweise), target };
+  return { id: `${item.kind}:${index}`, ...serverItemView(item, tournament, t, language, hinweise, klaerungen), target };
 }

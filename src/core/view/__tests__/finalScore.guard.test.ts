@@ -42,8 +42,7 @@ const ALLOWED: Readonly<Record<string, string>> = {
   // Cockpit: bis Cockpit 4.3 (Neubau), danach nur noch matchFinalScore
   'components/live-cockpit/LiveCockpit.tsx': 'Cockpit, bis Cockpit 4.3',
   'hooks/engineEventEditingSupport.ts': 'Cockpit-Ereignisbearbeitung, bis Cockpit 4.3',
-  // PDF (Spur C, mit main gekommen): rechnet die Endstand-Darstellung selbst – ÜBERGANG bis A-36d (dann MatchView.score)
-  'lib/pdf/matchResult.ts': 'PDF liest Verlängerung/Strafstoß selbst, bis A-36d',
+  // PDF: transportiert nur noch; die Ergebniszelle rechnet über `matchFinalScore` (@OB-097)
   'lib/pdf/tournamentState.ts': 'PDF-Eingangstyp, transportiert, bis A-36d',
 };
 
@@ -106,6 +105,16 @@ describe('A-36b Wächter: Endstand nur zentral (@ET-002, @ET-013)', () => {
       { path: 'components/Kommentar.tsx', source: "// match['penaltyScoreA']\nconst w = 1;" },
     ];
     expect(readersIn(files)).toEqual(['features/public-view/rpc.ts', 'components/Klammer.tsx']);
+  });
+
+  it('@OB-097 Raster und PDF rechnen den Endstand nicht selbst: kein `match.scoreA`, nur `matchFinalScore`', () => {
+    const own = /\b(match|m)\??\.score[AB]\b/;
+    const dirs = ['lib/pdf/model', 'features/schedule-editor/components'].flatMap((dir) => sourceFiles(join(SRC, dir)));
+    const files = [...dirs, join(SRC, 'lib/pdf/matchResult.ts')];
+    expect(files.filter((path) => own.test(withoutComments(readFileSync(path, 'utf8')))).map((path) => relative(SRC, path))).toEqual([]);
+    for (const path of ['lib/pdf/matchResult.ts', 'features/schedule-editor/components/DraggableMatchScore.tsx']) {
+      expect(withoutComments(readFileSync(join(SRC, path), 'utf8'))).toContain('matchFinalScore(');
+    }
   });
 
   it('jede erlaubte Datei existiert noch (die Liste veraltet nicht)', () => {

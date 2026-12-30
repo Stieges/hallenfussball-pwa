@@ -58,21 +58,21 @@ describe('DA-2a Abmelden mit offenen Änderungen (LogoutWarningDialog)', () => {
 
 describe('DA-2a Konflikte im Spielplan-Editor (ConflictDialog)', () => {
   const mount = (props: Partial<React.ComponentProps<typeof ConflictDialog>> = {}) => {
-    const fns = { onClose: vi.fn(), onSaveAnyway: vi.fn(), onAutoResolve: vi.fn() };
-    render(<ConflictDialog isOpen conflicts={[fehler]} matches={[]} {...fns} canAutoResolve {...props} />);
+    const fns = { onClose: vi.fn(), onSaveAnyway: vi.fn() };
+    render(<ConflictDialog isOpen conflicts={[fehler]} matches={[]} {...fns} {...props} />);
     return fns;
   };
 
-  it('@OB-061: mit Fehlern „Automatisch beheben“ davor, „Verstanden“ als Haupttaste zuletzt, alles im Fuß', () => {
+  it('@OB-061 @W3-051: mit Fehlern nur „Verstanden“ als Haupttaste im Fuß, keine Taste „Automatisch beheben“', () => {
     mount();
-    expect(tastenImFuss()).toEqual(['Automatisch beheben', 'Verstanden']);
+    expect(tastenImFuss()).toEqual(['Verstanden']);
     expect(within(bodyOf()).queryByRole('button', { name: 'Verstanden' })).toBeNull();
     expect(screen.getByTestId('conflict-close')).toHaveAttribute('data-primary');
   });
 
-  it('@OB-061 Mischform bei drei Tasten: nur Warnungen → „Automatisch beheben“, „Trotzdem speichern“, dann „Verstanden“ zuletzt', () => {
+  it('@OB-061: nur Warnungen → „Trotzdem speichern“, dann „Verstanden“ zuletzt', () => {
     mount({ conflicts: [warnung] });
-    expect(tastenImFuss()).toEqual(['Automatisch beheben', 'Trotzdem speichern', 'Verstanden']);
+    expect(tastenImFuss()).toEqual(['Trotzdem speichern', 'Verstanden']);
   });
 
   it('keine Konflikte: nur die Haupttaste „Schließen“ im Fuß', () => {
@@ -87,12 +87,11 @@ describe('DA-2a Konflikte im Spielplan-Editor (ConflictDialog)', () => {
     expect(within(bodyOf()).getByText(/hat zwei Spiele gleichzeitig/)).toBeInTheDocument();
   });
 
-  it('Gegenbeispiel: „Verstanden“ und das Kreuz schließen, ohne zu beheben oder zu speichern; „Trotzdem speichern“ speichert ohne zu schließen', () => {
+  it('Gegenbeispiel: „Verstanden“ und das Kreuz schließen, ohne zu speichern; „Trotzdem speichern“ speichert ohne zu schließen', () => {
     const fns = mount({ conflicts: [warnung] });
     fireEvent.click(screen.getByTestId('conflict-close'));
     fireEvent.click(within(headerOf()).getByRole('button', { name: 'Schließen' }));
     expect(fns.onClose).toHaveBeenCalledTimes(2);
-    expect(fns.onAutoResolve).not.toHaveBeenCalled();
     expect(fns.onSaveAnyway).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId('conflict-save-anyway'));
     expect(fns.onSaveAnyway).toHaveBeenCalledTimes(1);

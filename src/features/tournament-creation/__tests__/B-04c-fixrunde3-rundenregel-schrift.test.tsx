@@ -7,7 +7,7 @@
  * Mutation: fontSize zurück auf cssVars.fontSizes.sm (12 px) → rot.
  */
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { FinalsConfiguration } from '../components/FinalsConfiguration';
 import { cssVars } from '../../../design-tokens';
 
@@ -20,6 +20,7 @@ describe('B-04c Fixrunde 3 – Schriftgröße Rundenregel-Auswahl (Eingabe ≥ 1
       />,
     );
 
+    fireEvent.click(screen.getByTestId('tiebreaker-by-round-knopf'));
     const auswahl = screen.getByTestId('tiebreaker-round-final');
     expect(auswahl.style.fontSize).toBe(cssVars.fontSizes.lg);
   });

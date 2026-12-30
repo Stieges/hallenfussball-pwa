@@ -1,7 +1,7 @@
 /**
  * Finalrunde im Endstand als Raster (@DR-054, Muster A, Bild-OK Daniel 08.11.). Rein, fertig vermessen: dünne graue Linien um jede
  * Zelle (wie die Tabellen), jede Spielzeile gleich hoch, Spalte „Ergebnis“ hinterlegt, Spaltenköpfe mittig, unter dem Ergebnis in derselben
- * Zelle die Zusatzzeile „Strafstoßschießen 4 : 3“ bzw. „Verlängerung 1 : 0“ (Wort klein, Zahl fett und mindestens 12 pt), Rundenname
+ * Zelle die Zusatzzeile „Strafstoßschießen 4 : 3“ (Wort klein, Zahl fett und mindestens 12 pt) bzw. „nach Verlängerung“ ohne zweiten Stand (@OB-097), Rundenname
  * fett über seinen Spielen, ab der zweiten Runde mit einer Linie in der Akzentfarbe darüber, keine abwechselnd hinterlegten Zeilen.
  *
  * Formeln (Tokens in `print-endstand.ts`): Zeilenhöhe = max(`rowHeight`, `rowTop` + Hauptzeile + Zusatzzeilen + `rowBottomPad`), für ALLE Zeilen gleich
@@ -58,11 +58,11 @@ function columnsOf(left: number, width: number, field: boolean): Col[] {
 }
 
 /** Zusatzzeilen eines Spiels in zeitlicher Folge: Verlängerung, Strafstoßschießen, dann ein Kennzeichen („gewertet“, „korrigiert 14:52“). */
-function extrasOf(src: RowSource, t: { overtimeWord: string; shootout: string }): Extra[] {
+function extrasOf(src: RowSource, t: { afterOvertime: string; shootout: string }): Extra[] {
   if (src.state.kind !== 'final') { return []; }
-  const { overtime, penalty } = src.state;
+  const { afterOvertime, penalty } = src.state;
   return [
-    ...(overtime ? [{ word: t.overtimeWord, value: `${overtime.a} : ${overtime.b}` }] : []),
+    ...(afterOvertime ? [{ word: t.afterOvertime }] : []),
     ...(penalty ? [{ word: t.shootout, value: `${penalty.a} : ${penalty.b}` }] : []),
     ...(src.markText === undefined ? [] : [{ word: src.markText }]),
   ];

@@ -19,6 +19,7 @@ import { Icons } from '../../../../components/ui/Icons';
 import { BottomSheet } from '../../../../components/ui/BottomSheet';
 import { DialogActions } from '../../../../components/ui/molecules/DialogActions';
 import { FilterDropdown, FilterOption } from './FilterDropdown';
+import { getGroupCustomName } from '../../../../utils/displayNames';
 import { StatusMultiSelect } from './StatusMultiSelect';
 import { TeamSearchInput } from './TeamSearchInput';
 
@@ -80,7 +81,7 @@ export const ScheduleFilterSheet: React.FC<ScheduleFilterSheetProps> = ({
   // Build group options from tournament data
   const groupOptions: FilterOption[] = [
     { value: null, label: t('filter.allGroups') },
-    ...filterOptions.groups.map((g) => ({ value: g, label: t('filter.groupLabel', { group: g }) })),
+    ...filterOptions.groups.map((g) => ({ value: g, label: getGroupCustomName(g, { groups: filterOptions.groupDefs }) ?? t('filter.groupLabel', { group: g }) })),
   ];
 
   // Build field options from tournament data

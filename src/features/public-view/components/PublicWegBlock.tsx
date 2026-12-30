@@ -44,9 +44,9 @@ export function PublicWegBlock(p: PublicWegBlockProps): ReactElement {
   const hasFinals = p.view.matches.some((m) => m.phase === 'final');
   return (
     <div data-testid="public-weg">
-      <PublicMyTeam teamName={teamName} facts={facts} onOpenSelector={() => p.onShowTeamSelector(true)} onlyMine={p.filters.showOnlyMyTeam} onOnlyMineChange={p.onOnlyMineChange} />
-      <PublicFilterRow groups={groups} selectedGroup={p.filters.selectedGroup} hiddenCount={keys.length} sheetOpen={sheetOpen} onGroupChange={p.onGroupChange} onOpenSheet={() => setSheetOpen(true)} />
-      <PublicParticipants teams={p.tournament.teams} />
+      <PublicMyTeam teamName={teamName} facts={facts} tournamentGroups={p.tournament.groups} onOpenSelector={() => p.onShowTeamSelector(true)} onlyMine={p.filters.showOnlyMyTeam} onOnlyMineChange={p.onOnlyMineChange} />
+      <PublicFilterRow groups={groups} tournamentGroups={p.tournament.groups} selectedGroup={p.filters.selectedGroup} hiddenCount={keys.length} sheetOpen={sheetOpen} onGroupChange={p.onGroupChange} onOpenSheet={() => setSheetOpen(true)} />
+      <PublicParticipants teams={p.tournament.teams} tournamentGroups={p.tournament.groups} />
       <PublicFilterNote keys={keys} onShowAll={p.onResetHidden} />
       <PublicFilterSheet
         isOpen={sheetOpen}
@@ -59,7 +59,7 @@ export function PublicWegBlock(p: PublicWegBlockProps): ReactElement {
         onClose={() => setSheetOpen(false)}
       />
       {p.showTeamSelector && (
-        <TeamSelectorDialog teams={p.tournament.teams} myTeamId={p.filters.myTeamId} onSelectTeam={p.onSelectTeam} onClose={() => p.onShowTeamSelector(false)} />
+        <TeamSelectorDialog teams={p.tournament.teams} tournamentGroups={p.tournament.groups} myTeamId={p.filters.myTeamId} onSelectTeam={p.onSelectTeam} onClose={() => p.onShowTeamSelector(false)} />
       )}
     </div>
   );

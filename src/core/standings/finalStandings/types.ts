@@ -49,7 +49,10 @@ export interface FinalStandingRow {
   teamName: string;
   origin: PlaceOrigin;
   perGame?: PerGameValues;
-  /** Nur Zeilen mit Herkunft `groupPlace`; nie neu gerechnet, die Ansichten zeigen die gespeicherten Zahlen (@ET-045). */
+  /**
+   * Nur Zeilen mit Herkunft `groupPlace`: Werte der Gruppentabelle, für ein Team, das noch in der Finalrunde im Rennen ist,
+   * die Summe aller Spiele (@ET-088, nur vorläufig). Nie neu gerechnet, die Ansichten zeigen die gespeicherten Zahlen (@ET-045).
+   */
   tableValues?: TableValues;
 }
 

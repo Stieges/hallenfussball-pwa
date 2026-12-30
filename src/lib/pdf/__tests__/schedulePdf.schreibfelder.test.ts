@@ -159,7 +159,7 @@ describe('@DR-019 laufend, ausgefallen, beendet', () => {
     expect(klein(zeile)).toEqual([]);
   });
 
-  it('beendetes Finale 2:2, nach Verlängerung 3:3, Strafstoßschießen 5:4: beide Stände stehen mit ihrer Beschriftung', async () => {
+  it('@OB-097 beendetes Finale 2:2, in der Verlängerung 3:3 dazu, Strafstoßschießen 5:4: Ergebnis 5:5, darunter nur das Strafstoßschießen', async () => {
     const zeile = fenster(zeileVon(
       await seiten({
         [FINALE]: {
@@ -169,8 +169,10 @@ describe('@DR-019 laufend, ausgefallen, beendet', () => {
       FINALE,
     ), 2);
 
-    expect(wort(zeile, '3 : 3')).toBeDefined();
+    expect(textsIn(zeile).filter(t => t.str.trim() === '5')).toHaveLength(2);
+    expect(wort(zeile, '3 : 3')).toBeUndefined();
     expect(wort(zeile, '5 : 4')).toBeDefined();
-    expect(wort(zeile, 'nach Verlängerung') && wort(zeile, 'Strafstoßschießen')).toBeTruthy();
+    expect(wort(zeile, 'Strafstoßschießen')).toBeDefined();
+    expect(wort(zeile, 'nach Verlängerung')).toBeUndefined();
   });
 });

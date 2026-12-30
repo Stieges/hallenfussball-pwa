@@ -102,7 +102,7 @@ describe('B-04c Fixrunde 1 – Regel geht nicht verloren, Rückfall wie der Serv
   it('Pflichttest: Golden Goal überlebt roundRobin → groupsAndFinals im Entwurf', () => {
     const entwurf = entwurfPerUi(() => {
       fireEvent.click(screen.getByTestId('finals-preset-top-4'));
-      fireEvent.click(screen.getByTestId('tiebreaker-goldenGoal'));
+      fireEvent.change(screen.getByTestId('tiebreaker-all'), { target: { value: 'goldenGoal' } });
       fireEvent.click(screen.getByTestId('setz-roundRobin'));
       fireEvent.click(screen.getByTestId('setz-groupsAndFinals'));
     });

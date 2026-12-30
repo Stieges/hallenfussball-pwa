@@ -16,7 +16,7 @@ import { isMatchInProgress } from '../../../core/view';
 import { ScheduleConflict } from '../types';
 import { cssVars } from '../../../design-tokens'
 import { SkippedMatchOverlay, SkippedBadge } from './SkippedMatchOverlay';
-import { Versus } from '../../../components/ui/atoms';
+import { DraggableMatchScore } from './DraggableMatchScore';
 
 // ============================================================================
 // Types
@@ -204,40 +204,6 @@ export const DraggableMatch: React.FC<DraggableMatchProps> = ({
     textAlign: 'left',
   };
 
-  const vsStyle: React.CSSProperties = {
-    fontSize: cssVars.fontSizes.sm,
-    fontWeight: cssVars.fontWeights.medium,
-    color: cssVars.colors.textMuted,
-    padding: `0 ${cssVars.spacing.sm}`,
-    flexShrink: 0,
-  };
-
-  const scoreContainerStyle: React.CSSProperties = {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: cssVars.spacing.xs,
-    padding: `${cssVars.spacing.xs} ${cssVars.spacing.md}`,
-    backgroundColor: cssVars.colors.background,
-    borderRadius: cssVars.borderRadius.sm,
-    border: `1px solid ${cssVars.colors.border}`,
-    flexShrink: 0,
-  };
-
-  const scoreStyle: React.CSSProperties = {
-    fontSize: cssVars.fontSizes.lg,
-    fontWeight: cssVars.fontWeights.bold,
-    color: cssVars.colors.textPrimary,
-    minWidth: '20px',
-    textAlign: 'center',
-  };
-
-  const scoreSeparatorStyle: React.CSSProperties = {
-    fontSize: cssVars.fontSizes.md,
-    color: cssVars.colors.textMuted,
-    fontWeight: cssVars.fontWeights.medium,
-  };
-
   const footerStyle: React.CSSProperties = {
     display: 'flex',
     alignItems: 'center',
@@ -284,7 +250,6 @@ export const DraggableMatch: React.FC<DraggableMatchProps> = ({
   const sideContext = buildSideContext(tournament ?? { teams }, [match]);
   const homeTeamName = sideName(match, 'A', sideContext);
   const awayTeamName = sideName(match, 'B', sideContext);
-  const hasScore = match.scoreA !== undefined && match.scoreB !== undefined;
 
   return (
     <div
@@ -307,15 +272,7 @@ export const DraggableMatch: React.FC<DraggableMatchProps> = ({
         {/* Teams & Score - Horizontal Layout */}
         <div style={teamsContainerStyle}>
           <span style={homeTeamStyle} data-teamname><SlashBreaks text={homeTeamName} /></span>
-          {hasScore ? (
-            <div style={scoreContainerStyle}>
-              <span style={scoreStyle}>{match.scoreA}</span>
-              <span style={scoreSeparatorStyle}>:</span>
-              <span style={scoreStyle}>{match.scoreB}</span>
-            </div>
-          ) : (
-            <span style={vsStyle}><Versus /></span>
-          )}
+          <DraggableMatchScore match={match} />
           <span style={awayTeamStyle} data-teamname><SlashBreaks text={awayTeamName} /></span>
         </div>
 

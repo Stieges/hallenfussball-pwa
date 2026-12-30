@@ -9,6 +9,7 @@ import type { Tournament } from '../../../types/tournament';
 import { cssVars } from '../../../design-tokens';
 import { generateGroupLabels } from '../../../utils/groupHelpers';
 import { groupAssignmentText } from '../utils/groupAssignmentText';
+import { getGroupCustomName } from '../../../utils/displayNames';
 
 export function GroupAssignmentModeHint({ formData }: { formData: Partial<Tournament> }) {
   const { t } = useTranslation('wizard');
@@ -29,7 +30,7 @@ function BalanceNotice({ formData }: { formData: Partial<Tournament> }) {
   const spread = Math.max(...counts) - Math.min(...counts);
   if (Math.min(...counts) === 0 || spread === 0) { return null; }
   const uneven = spread >= 2;
-  const distribution = labels.map((label, index) => `${label}: ${String(counts[index])}`).join(', ');
+  const distribution = labels.map((label, index) => `${getGroupCustomName(label, formData) ?? label}: ${String(counts[index])}`).join(', ');
   return (
     <InlineNotice tone={uneven ? 'warn' : 'info'}>
       <span>{t(uneven ? 'step4.warnings.unbalanced' : 'step4.warnings.distribution', { distribution })}</span>

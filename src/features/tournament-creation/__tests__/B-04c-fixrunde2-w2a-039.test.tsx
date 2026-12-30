@@ -80,6 +80,7 @@ function wert(select: HTMLElement): string {
 function entwurfPlatzierungUmgestellt(): Tournament {
   return entwurfPerUi(() => {
     fireEvent.click(screen.getByTestId('finals-preset-top-4'));
+    fireEvent.click(screen.getByTestId('tiebreaker-by-round-knopf'));
     fireEvent.change(screen.getByTestId('tiebreaker-round-final'), {
       target: { value: 'overtime-then-shootout' },
     });
@@ -94,6 +95,7 @@ function entwurfPlatzierungUmgestellt(): Tournament {
 function entwurfOhneEigeneAenderung(): Tournament {
   return entwurfPerUi(() => {
     fireEvent.click(screen.getByTestId('finals-preset-top-4'));
+    fireEvent.click(screen.getByTestId('tiebreaker-by-round-knopf'));
     fireEvent.change(screen.getByTestId('tiebreaker-round-final'), {
       target: { value: 'overtime-then-shootout' },
     });
@@ -105,6 +107,7 @@ function entwurfOhneEigeneAenderung(): Tournament {
 function entwurfHalbfinale(): Tournament {
   return entwurfPerUi(() => {
     fireEvent.click(screen.getByTestId('finals-preset-top-4'));
+    fireEvent.click(screen.getByTestId('tiebreaker-by-round-knopf'));
     fireEvent.change(screen.getByTestId('tiebreaker-round-semifinal'), {
       target: { value: 'goldenGoal' },
     });
@@ -139,6 +142,7 @@ describe('B-04c Fixrunde 2 – @W2A-039 Platzierungsspiele eigene Entscheidungsr
     entwurfPerUi(() => {
       fireEvent.click(screen.getByTestId('finals-advanced-options-toggle'));
       fireEvent.click(screen.getByTestId('finals-preset-final-only'));
+      fireEvent.click(screen.getByTestId('tiebreaker-by-round-knopf'));
       fireEvent.change(screen.getByTestId('tiebreaker-round-final'), {
         target: { value: 'overtime-then-shootout' },
       });

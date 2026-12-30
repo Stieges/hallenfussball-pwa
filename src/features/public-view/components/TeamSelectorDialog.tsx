@@ -9,10 +9,13 @@ import { useTranslation } from 'react-i18next';
 import { cssVars, dialogWidths } from '../../../design-tokens';
 import { DialogSurface } from '../../../components/ui/molecules/DialogSurface';
 import { Button } from '../../../components/ui/Button';
-import type { Team } from '../../../types/tournament';
+import type { Team, TournamentGroup } from '../../../types/tournament';
+import { getGroupCustomName } from '../../../utils/displayNames';
 
 export interface TeamSelectorDialogProps {
   teams: Team[];
+  /** Gruppen des Turniers für die eigenen Namen (@W1-048) */
+  tournamentGroups?: readonly TournamentGroup[];
   myTeamId: string | null;
   /** Wählt ein Team (oder null für „Kein Team“); schließt den Dialog über den Controller */
   onSelectTeam: (teamId: string | null) => void;
@@ -22,9 +25,13 @@ export interface TeamSelectorDialogProps {
 const teamSelectorContentStyle: CSSProperties = {
   padding: cssVars.spacing.lg,
 };
+// Lange Gruppennamen rücken in eine eigene Zeile, statt den Dialog zu verbreitern
+const teamButtonStyle: CSSProperties = { justifyContent: 'flex-start', flexWrap: 'wrap', textAlign: 'left' };
+const groupNameStyle: CSSProperties = { marginLeft: 'auto', minWidth: 0, textAlign: 'right', overflowWrap: 'anywhere', fontSize: cssVars.fontSizes.sm };
 
 export const TeamSelectorDialog: React.FC<TeamSelectorDialogProps> = ({
   teams,
+  tournamentGroups,
   myTeamId,
   onSelectTeam,
   onClose,
@@ -62,12 +69,12 @@ export const TeamSelectorDialog: React.FC<TeamSelectorDialogProps> = ({
             key={team.id}
             variant={myTeamId === team.id ? 'primary' : 'secondary'}
             onClick={() => onSelectTeam(team.id)}
-            style={{ justifyContent: 'flex-start' }}
+            style={teamButtonStyle}
           >
             {team.name}
             {team.group && (
-              <span style={{ marginLeft: 'auto', fontSize: cssVars.fontSizes.sm }}>
-                {tSport('tournament.groupWithLetter', { letter: team.group })}
+              <span style={groupNameStyle}>
+                {getGroupCustomName(team.group, { groups: tournamentGroups }) ?? tSport('tournament.groupWithLetter', { letter: team.group })}
               </span>
             )}
           </Button>
