@@ -33,22 +33,57 @@ export function getGroupDisplayName(
 }
 
 /**
- * Gibt das Kürzel einer Gruppe zurück (für kompakte Anzeigen)
- * Fallback-Logik: shortCode > customName[0:2] > id
+ * Gibt das Kürzel einer Gruppe zurück (für kompakte Anzeigen, @W1-047):
+ * eingetragenes Kürzel, sonst aus dem eigenen Namen abgeleitet, sonst die Gruppen-ID.
+ * Wäre ein abgeleitetes Kürzel dasselbe wie das einer anderen Gruppe aus `source`, gilt der Gruppenbuchstabe.
  */
 export function getGroupShortCode(
   group: TournamentGroup | string,
   source?: GroupLookupSource
 ): string {
   const resolvedGroup = resolveGroup(group, source);
-
   if (resolvedGroup.shortCode) {
     return resolvedGroup.shortCode;
   }
-  if (resolvedGroup.customName) {
-    return resolvedGroup.customName.substring(0, 2).toUpperCase();
+  const others = (source?.groups ?? []).filter(g => g.id !== resolvedGroup.id);
+  return uniqueShortCodes([resolvedGroup, ...others])[0];
+}
+
+/** Kürzel aus dem Namen: ohne führendes „Gruppe “/„Group “ die ersten zwei Zeichen (drei passen nicht ins Gruppenzeichen des PDFs). */
+function derivedShortCode(customName: string | undefined): string | undefined {
+  const rest = (customName ?? '').normalize('NFC').trim().replace(/^(gruppe|group)(\s+|$)/i, '');
+  const code = Array.from(rest).slice(0, 2).join('').trim();
+  return code === '' ? undefined : code.toUpperCase();
+}
+
+/** Kürzel aller Gruppen in der Reihenfolge der Liste; eindeutig, außer zwei eingetragene Kürzel sind gleich. */
+function uniqueShortCodes(groups: readonly TournamentGroup[]): string[] {
+  const entries = groups.map(g => {
+    const derived = g.shortCode ? undefined : derivedShortCode(g.customName);
+    const code = g.shortCode !== undefined && g.shortCode !== '' ? g.shortCode : derived ?? g.id;
+    return { id: g.id, code, derived: derived !== undefined };
+  });
+  const isTaken = (code: string, self: number): boolean =>
+    entries.some((other, i) => i !== self && other.code.toUpperCase() === code.toUpperCase());
+
+  // Abgeleitete Kürzel weichen dem Buchstaben – so lange, bis dadurch keine neue Dopplung mehr entsteht.
+  let clashing = entries.filter((e, i) => e.derived && isTaken(e.code, i));
+  while (clashing.length > 0) {
+    for (const entry of clashing) {
+      entry.code = entry.id;
+      entry.derived = false;
+    }
+    clashing = entries.filter((e, i) => e.derived && isTaken(e.code, i));
   }
-  return resolvedGroup.id; // 'A', 'B', etc.
+
+  // Rest: Die Turnierleitung hat den Buchstaben einer anderen Gruppe eingetragen – diese bekommt eine Ziffer dazu.
+  entries.forEach((entry, i) => {
+    if (groups[i].shortCode || !isTaken(entry.code, i)) { return; }
+    let n = 2;
+    while (isTaken(`${entry.id}${n}`, i)) { n += 1; }
+    entry.code = `${entry.id}${n}`;
+  });
+  return entries.map(e => e.code);
 }
 
 /**

@@ -5,7 +5,6 @@ import { Tournament } from '../../types/tournament';
 import { cssVars } from '../../design-tokens'
 import { useGroupsAndFieldsState } from './hooks/useGroupsAndFieldsState';
 import { NameGrid } from './components/NameGrid';
-import { GroupFieldMatrix } from './components/GroupFieldMatrix';
 
 interface StepGroupsAndFieldsProps {
   formData: Partial<Tournament>;
@@ -18,7 +17,6 @@ interface StepGroupsAndFieldsProps {
  * Ermöglicht:
  * - Benutzerdefinierte Gruppennamen und Kürzel
  * - Benutzerdefinierte Feldnamen und Kürzel
- * - Zuordnung von Gruppen zu Feldern (optional)
  */
 export const Step_GroupsAndFields: React.FC<StepGroupsAndFieldsProps> = ({
   formData,
@@ -30,9 +28,6 @@ export const Step_GroupsAndFields: React.FC<StepGroupsAndFieldsProps> = ({
     fields,
     updateGroup,
     updateField,
-    toggleFieldForGroup,
-    isDefaultAssignment,
-    capacityWarnings,
     isFieldDuplicate,
     isFieldOriginal,
     isGroupDuplicate,
@@ -135,30 +130,6 @@ export const Step_GroupsAndFields: React.FC<StepGroupsAndFieldsProps> = ({
             checkOriginal={isGroupOriginal}
             namePlaceholder="Löwen"
             shortCodePlaceholder="LÖ"
-          />
-        </CollapsibleSection>
-      )}
-
-      {/* Gruppen-Feld-Zuordnung (nur bei mehreren Feldern und Gruppen) */}
-      {hasGroups && fields.length > 1 && (
-        <CollapsibleSection
-          title={t('groupsAndFields.matrix.title')}
-          defaultOpen={false}
-        >
-          <p style={{
-            margin: `0 0 ${cssVars.spacing.md} 0`,
-            color: cssVars.colors.textSecondary,
-            fontSize: cssVars.fontSizes.sm,
-          }}>
-            {t('groupsAndFields.matrix.description')}
-          </p>
-
-          <GroupFieldMatrix
-            groups={groups}
-            fields={fields}
-            onToggle={toggleFieldForGroup}
-            capacityWarnings={capacityWarnings}
-            isDefaultAssignment={isDefaultAssignment}
           />
         </CollapsibleSection>
       )}
