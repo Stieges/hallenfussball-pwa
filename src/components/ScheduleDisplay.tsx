@@ -251,7 +251,7 @@ export const ScheduleDisplay: React.FC<ScheduleDisplayProps> = ({
 
       {/* Teilnehmer: mit Gruppen die Teamlisten je Gruppe; eingeklappt (Turnierleitung, @ZP-113) auch ohne Gruppen als eine Liste aller Teams */}
       {(hasGroups || participantsCollapsed) && showParticipants && (participantsCollapsed
-        ? <PublicParticipants teams={schedule.teams} />
+        ? <PublicParticipants teams={schedule.teams} tournamentGroups={schedule.tournament.groups} />
         : (
           <ParticipantsAndGroups
             teams={schedule.teams}

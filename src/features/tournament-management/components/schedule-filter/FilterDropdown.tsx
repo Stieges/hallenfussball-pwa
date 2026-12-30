@@ -41,6 +41,7 @@ export const FilterDropdown: React.FC<FilterDropdownProps> = ({
     flexDirection: 'column',
     gap: cssVars.spacing.xs,
     minWidth: '120px',
+    maxWidth: '100%',
   };
 
   const labelStyle: CSSProperties = {
@@ -68,6 +69,7 @@ export const FilterDropdown: React.FC<FilterDropdownProps> = ({
     textOverflow: 'ellipsis',
     whiteSpace: 'nowrap',
     lineHeight: cssVars.touchTargets.minimum,
+    maxWidth: '100%',
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLSelectElement>) => {

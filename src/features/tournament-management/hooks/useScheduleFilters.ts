@@ -19,7 +19,7 @@ import {
   FilterState,
   DEFAULT_FILTERS,
 } from '../../../types/scheduleFilters';
-import { Match, Team, Tournament } from '../../../types/tournament';
+import { Match, Team, Tournament, TournamentGroup } from '../../../types/tournament';
 import { filterMatches, countActiveFilters, hasActiveFilters } from '../../../utils/filterMatches';
 import {
   applyScheduleFiltersToParams,
@@ -245,6 +245,8 @@ export function useScheduleFilters(
 // ---------------------------------------------------------------------------
 
 export interface FilterOptions {
+  /** Gruppen des Turniers für die eigenen Namen (@W1-048); `groups` bleibt die Kennung (Filterwert, Adresse) */
+  groupDefs?: readonly TournamentGroup[];
   /** Available groups (e.g., ['A', 'B', 'C', 'D']) */
   groups: string[];
   /** Available fields (e.g., [1, 2, 3, 4]) */
@@ -277,6 +279,7 @@ export function getFilterOptions(tournament: Tournament): FilterOptions {
 
   return {
     groups,
+    groupDefs: tournament.groups,
     fields,
     hasFinals,
     showGroupFilter: groups.length > 1,

@@ -8,9 +8,13 @@ import type { CSSProperties, ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cssVars } from '../../../design-tokens';
 import { ChipButton } from '../../../components/ui/atoms/ChipButton';
+import { getGroupCustomName, getGroupShortCode } from '../../../utils/displayNames';
+import type { TournamentGroup } from '../../../types/tournament';
 
 export interface PublicFilterRowProps {
   groups: string[];
+  /** Gruppen des Turniers für die eigenen Namen (@W1-048) */
+  tournamentGroups?: readonly TournamentGroup[];
   selectedGroup: string | null;
   /** Zahl der gesetzten Filter hinter der Taste (Phase, Status) */
   hiddenCount: number;
@@ -52,8 +56,9 @@ function SlidersIcon(): ReactElement {
   );
 }
 
-export function PublicFilterRow({ groups, selectedGroup, hiddenCount, sheetOpen, onGroupChange, onOpenSheet }: PublicFilterRowProps): ReactElement {
+export function PublicFilterRow({ groups, tournamentGroups, selectedGroup, hiddenCount, sheetOpen, onGroupChange, onOpenSheet }: PublicFilterRowProps): ReactElement {
   const { t } = useTranslation('publicView');
+  const source = { groups: tournamentGroups };
   return (
     <div style={rowStyle} data-testid="public-filter-bar">
       {groups.length > 1 && (
@@ -62,19 +67,25 @@ export function PublicFilterRow({ groups, selectedGroup, hiddenCount, sheetOpen,
           <ChipButton {...CHIP} selected={selectedGroup === null} onClick={() => onGroupChange(null)} data-testid="public-group-chip-all" data-overlap-ok={WISCHBEREICH}>
             {t('filter.all')}
           </ChipButton>
-          {groups.map((group) => (
-            <ChipButton
-              key={group}
-              {...CHIP}
-              selected={selectedGroup === group}
-              aria-label={t('filter.groupAria', { group })}
-              onClick={() => onGroupChange(group)}
-              data-testid={`public-group-chip-${group}`}
-              data-overlap-ok={WISCHBEREICH}
-            >
-              {group}
-            </ChipButton>
-          ))}
+          {groups.map((group) => {
+            const code = getGroupShortCode(group, source);
+            const name = getGroupCustomName(group, source);
+            const spoken = name ?? t('filter.groupAria', { group });
+            return (
+              <ChipButton
+                key={group}
+                {...CHIP}
+                selected={selectedGroup === group}
+                // Der Vorlesename enthält auch das sichtbare Kürzel (Sprachsteuerung, WCAG 2.5.3)
+                aria-label={name === undefined && code === group ? spoken : `${spoken}, ${code}`}
+                onClick={() => onGroupChange(group)}
+                data-testid={`public-group-chip-${group}`}
+                data-overlap-ok={WISCHBEREICH}
+              >
+                {code}
+              </ChipButton>
+            );
+          })}
         </div>
       )}
       <button
