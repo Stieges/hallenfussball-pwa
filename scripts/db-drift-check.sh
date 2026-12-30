@@ -346,6 +346,11 @@ pending_assertions_for() {
     20261229_001_weiterkommen_festlegen.sql)
       echo "weiterkommen-festlegen-rpc weiterkommen-festlegen-schutz public-read-core-unchanged"
       ;;
+    # hf-0svt (@ZM-139): nur CREATE OR REPLACE public_view.config_for (timerDirection); die md5 des Sicherheitskerns
+    # (public-read-core-unchanged) ist auf die neue Fassung gezogen. Den Rumpf beweist scripts/public-payload-check.sh (G20/G21)
+    20261230_001_monitor_zaehlrichtung.sql)
+      echo "public-read-core-unchanged"
+      ;;
     *)
       return 1
       ;;

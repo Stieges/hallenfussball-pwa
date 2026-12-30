@@ -1,8 +1,8 @@
 /**
  * MatchClock – die Restzeit beim Stand (Aufgabe 5.1a Spielanzeige, @ZM-162, @OB-067, @ZM-040, @OB-066).
  *
- * Nur die Restzeit des Abschnitts (herunterzählend, nie die gespielte Zeit), in Schriftstärke 800 mit gleich breiten
- * Ziffern; der Abschnitt steht klein davor („Restzeit · 2. Halbzeit“). In der Pause steht die Pausen-Restzeit mit dem
+ * Die Restzeit des Abschnitts (herunterzählend) bzw. bei vorwärts zählender Uhr die gespielte Zeit (@ZM-139), in Schriftstärke 800 mit gleich breiten
+ * Ziffern; der Abschnitt steht klein davor („Restzeit · 2. Halbzeit“ bzw. „Gespielt · 2. Halbzeit“). In der Pause steht die Pausen-Restzeit mit dem
  * Wort der Pause. Nach Ablauf der Spielzeit bis zum Abpfiff steht „Zeit abgelaufen“.
  * Ohne Restzeit (Pause ohne Pausen-Daten) steht nur das Abschnittswort. Reine Anzeige.
  */
@@ -29,7 +29,7 @@ export function MatchClock({ clock, size, color, testId }: MatchClockProps): Rea
     return null;
   }
   // „Restzeit · 2. Halbzeit“, „Pause · Halbzeit“; „Pause vor der Verlängerung“ trägt das Wort schon
-  const prefix = key === 'breakBeforeOvertime' || key === 'breakBeforeShootout' ? null : key === 'halftimeBreak' || key === 'sectionBreak' ? t('matchClock.breakPrefix') : t('matchClock.remaining');
+  const prefix = key === 'breakBeforeOvertime' || key === 'breakBeforeShootout' ? null : key === 'halftimeBreak' || key === 'sectionBreak' ? t('matchClock.breakPrefix') : t(clock.played === undefined ? 'matchClock.remaining' : 'matchClock.played');
   const display = size === 'display';
   const wrap: CSSProperties = { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: cssVars.spacing.sm, minWidth: 0 };
   const meta: CSSProperties = { fontSize: display ? displayFontSizes.bodySM : cssVars.fontSizes.sm, color: cssVars.colors.textSecondary, minWidth: 0 };
@@ -48,7 +48,7 @@ export function MatchClock({ clock, size, color, testId }: MatchClockProps): Rea
         {section !== null && <span data-testid={testId === undefined ? 'match-clock-section' : `${testId}-section`}>{section}</span>}
       </span>
       {clock.remaining !== null && (
-        <span style={zeit} data-testid={testId ?? 'match-clock'} data-stopped={clock.stopped ? 'true' : undefined}>{clock.remaining}</span>
+        <span style={zeit} data-testid={testId ?? 'match-clock'} data-stopped={clock.stopped ? 'true' : undefined}>{clock.played ?? clock.remaining}</span>
       )}
       {clock.expired && (
         <span style={meta} data-testid="match-clock-expired">{t('matchClock.expired')}</span>

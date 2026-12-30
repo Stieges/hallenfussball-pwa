@@ -1,6 +1,7 @@
 /**
  * toScoreboardModel: Zählrichtung der Uhr (@SL-198). Die Werte kommen aus dem Gherkin (9 Minuten, gespielt 3:40);
- * unverändert bleiben Farbe und Balken der Schlussphase, Pausenuhr, Strafstoßschießen und die Anzeige nach dem Abpfiff.
+ * unverändert bleiben Farbe der Schlussphase, Pausenuhr, Strafstoßschießen und die Anzeige nach dem Abpfiff. Der Zeitbalken folgt
+ * der Zählrichtung wie am Hallenmonitor (@ZM-145, Daniel 25.10. „Monitor und Cockpit gleich“).
  */
 import { describe, it, expect } from 'vitest';
 import { toScoreboardModel, type ScoreboardInput } from '../toScoreboardModel';
@@ -48,13 +49,29 @@ describe('@SL-198 vorwärts: die Uhr zeigt die gespielte Zeit im Abschnitt', () 
     expect(uhr).toMatchObject({ ziffern: '9:00', label: 'tafel.uhr.zeitAbgelaufen', unterzeile: '' });
   });
 
-  it('Schlussphase: Farbe und Balken rechnen weiter mit der Restzeit', () => {
+  it('Schlussphase: Ton und Hervorhebung bleiben, der Balken zeigt den gespielten statt den restlichen Anteil (@ZM-145)', () => {
     const view = { sectionElapsedMs: min(8, 30) };
     const a = vor(view).uhr;
     const b = rueck(view).uhr;
     expect(a?.schlussphase).toBe(true);
-    expect({ schlussphase: a?.schlussphase, balken: a?.balken, hervorgehoben: a?.hervorgehoben })
-      .toEqual({ schlussphase: b?.schlussphase, balken: b?.balken, hervorgehoben: b?.hervorgehoben });
+    expect({ schlussphase: a?.schlussphase, ton: a?.balken?.ton, hervorgehoben: a?.hervorgehoben })
+      .toEqual({ schlussphase: b?.schlussphase, ton: b?.balken?.ton, hervorgehoben: b?.hervorgehoben });
+    expect((a?.balken?.anteil ?? 0) + (b?.balken?.anteil ?? 0)).toBeCloseTo(1, 10);
+    expect(a?.balken?.anteil).toBeCloseTo(510 / 540, 10);
+  });
+
+  it('@ZM-145 abgelaufen: vorwärts voll, rückwärts leer', () => {
+    const view = { sectionElapsedMs: min(9, 2) };
+    expect(vor(view).uhr?.balken?.anteil).toBe(1);
+    expect(rueck(view).uhr?.balken?.anteil).toBe(0);
+  });
+
+  it('@ZM-145 die Pause läuft in beiden Richtungen herunter', () => {
+    const pause = (rest: number): Partial<PhaseView> => ({ status: 'section_break', section: 1, sections: 2, breakRemainingMs: rest, breakTotalMs: min(1) });
+    for (const modell of [vor, rueck]) {
+      expect(modell(pause(min(0, 30))).uhr?.balken?.anteil).toBeCloseTo(0.5, 10);
+      expect(modell(pause(min(0, 15))).uhr?.balken?.anteil).toBeCloseTo(0.25, 10);
+    }
   });
 });
 

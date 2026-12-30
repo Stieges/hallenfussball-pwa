@@ -4,7 +4,7 @@
  * Eine Ansicht je Zielgruppe und Medium: Zuschauer-Seite, Monitor, PDF und Verwaltung lesen Status, Seitentexte,
  * Uhrzeit, Endstand und Sichtbarkeit aus EINEM Baustein (@TM-015, @ZM-102, @ZM-104, @ZM-111, @BM-032, @DR-005).
  */
-import type { Match, MatchDecidedBy, Team, Tournament } from '../../types/tournament';
+import type { Match, MatchDecidedBy, Team, Tournament, TimerDirection } from '../../types/tournament';
 import type { SlotSource, TeamId } from '../models/schemas/MatchSlotSchema';
 import type { MatchStatus as EngineStatus } from '../match/types';
 import type { SlotDescription } from './originText';
@@ -106,6 +106,8 @@ export interface SpectatorClockRules {
   clockMode: ClockMode;
   /** Länge der angehaltenen Schlussphase in Minuten (@W2A-040); fehlt sie, gilt die Vorgabe (1) */
   finalPhaseMinutes?: number;
+  /** Nur gesetzt, wenn die Uhr vorwärts zählt (`timerDirection` = `elapsed`, @ZM-139); sonst gilt der Countdown. */
+  timerDirection?: TimerDirection;
 }
 
 export interface MatchView {

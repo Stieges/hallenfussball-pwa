@@ -67,7 +67,7 @@
     },
     "unterzeile": {
       "spielzeit": "Played {{zeit}}",
-      "restzeit": "Remaining {{zeit}}",
+      "restzeit": "Time left {{zeit}}",
       "bisWiederanpfiff": "until restart",
       "bisVerlaengerung": "until extra time",
       "wiederanpfiff": "Restart",
@@ -339,9 +339,9 @@
   "settings": {
     "timer": "Timer",
     "timerDirection": "Clock direction",
-    "countdown": "Counting down (time remaining)",
+    "countdown": "Counting down (time left)",
     "elapsed": "Counting up (time played)",
-    "timerDescription": "Applies to the clock in the cockpit. The hall monitor and spectators see the time remaining.",
+    "timerDescription": "Applies to the cockpit, the hall monitor and spectators.",
     "timePenalty": "Time penalty",
     "timePenaltyDuration": "Time penalty duration",
     "timePenaltyDurationDesc": "Game rule – applies from the next kick-off",

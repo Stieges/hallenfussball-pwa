@@ -480,8 +480,12 @@ check S "Rechte-Assertion nachruecken-runde-achtelfinale" "nachruecken-runde-ach
 # diesen Assertion-Lauf einspielen und gleich wieder zurueckbauen.
 WK_DA=0
 if psql_stdin < "$MIGRATIONS_DIR/20261229_001_weiterkommen_festlegen.sql" >/dev/null 2>&1; then WK_DA=1; fi
+# 20261230_001 (Zaehlrichtung) aendert config_for und damit dieselbe md5.
+ZR_DA=0
+if psql_stdin < "$MIGRATIONS_DIR/20261230_001_monitor_zaehlrichtung.sql" >/dev/null 2>&1; then ZR_DA=1; fi
 check S "alle Rechte-Zusicherungen |t (auch die Zaehlungen der match_engine-Funktionen mit der neuen Hilfe)" "" \
   "$({ echo "SET ROLE ci_schema_reader;"; cat "$REPO_ROOT/scripts/db_privilege_assertions.sql"; } | psql_value 2>&1 | grep -v '|t$' | grep -vE '^(klaerung-ruecknahme-ende|sieger-nach-schiessen-engine)\|' | head -8 || true)"
+if [[ "$ZR_DA" -eq 1 ]]; then psql_stdin < "$REPO_ROOT/supabase/rollbacks/20261230_001_monitor_zaehlrichtung_rollback.sql" >/dev/null; fi
 if [[ "$WK_DA" -eq 1 ]]; then psql_stdin < "$REPO_ROOT/supabase/rollbacks/20261229_001_weiterkommen_festlegen_rollback.sql" >/dev/null; fi
 
 vergleich neu

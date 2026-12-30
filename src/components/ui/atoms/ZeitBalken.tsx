@@ -1,7 +1,7 @@
 /**
  * ZeitBalken – Balken unter der Uhr der Laptop-Tafel (@SL-180, Regeln des Hallenmonitors @ZM-145, @ZM-166).
  *
- * Reine Anzeige, für Bildschirmleser verborgen (die Zeit steht in der Uhr). Der gefüllte Anteil nimmt mit der Restzeit ab; die Farbe
+ * Reine Anzeige, für Bildschirmleser verborgen (die Zeit steht in der Uhr). Der gefüllte Anteil nimmt mit der Restzeit ab bzw. wächst bei vorwärts zählender Uhr mit der gespielten Zeit (@ZM-139); die Farbe
  * sagt den Zustand: Grün läuft, Grau angehalten, Gedämpft Pause, Violett nur wenn das Modell es setzt (`BALKEN_TON_SCHLUSSPHASE`) – nie Rot (Rot gehört dem Live-Abzeichen).
  * Höhe aus dem Token der Stufe (`--cockpit-balken`) bzw. `hoehe` (Hallenmonitor: `displayLayout.scoreArea.progressHeight`), Spur
  * optional in der Farbe des Monitor-Themas (`spur`); nur Farben und Maße aus Tokens. Die Regel steht in `core/view/zeitBalken`.

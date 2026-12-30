@@ -2,7 +2,9 @@
  * Regel des Zeitbalkens unter der Uhr – eine Quelle für Cockpit-Tafel und Hallenmonitor (@ZM-145, @ZM-166, @SL-180;
  * Daniel 25.10. „Monitor und Cockpit gleich“). Reine Funktionen, kein React.
  *
- * Der gefüllte Anteil ist der Rest durch die Länge (des Abschnitts bzw. der Pause) und nimmt mit der Restzeit ab.
+ * Der gefüllte Anteil ist der Rest durch die Länge (des Abschnitts bzw. der Pause) und nimmt mit der Restzeit ab. Zählt die
+ * Uhr vorwärts (@ZM-139), ist es beim Abschnitt die gespielte Zeit durch die Länge: der Balken wächst von links und ist am
+ * Ende voll (@ZM-145). Die Pause läuft in beiden Richtungen herunter.
  * Ton: Grün läuft, Grau angehalten, Gedämpft Pause, Violett nur in der Schlussphase der Uhr-Art „durchlaufend, letzte x
  * Minuten angehalten“ – nie Rot (Rot gehört dem Live-Abzeichen). Ist die Spielzeit abgelaufen, ist er leer; die Spur bleibt.
  */
@@ -24,11 +26,12 @@ function anteilOf(rest: number, laenge: number): number {
 
 /**
  * Balken der laufenden bzw. angehaltenen Spielzeit (@ZM-145, @ZM-166). `rest` und `laenge` in derselben Einheit.
- * Abgelaufen (`rest <= 0`): leer und grün (die Spur bleibt sichtbar).
+ * Abgelaufen (`rest <= 0`): leer bzw. vorwärts voll, grün (die Spur bleibt sichtbar).
  */
-export function zeitBalkenLaufend(rest: number, laenge: number, steht: boolean, schlussphase: boolean): ZeitBalkenModell {
-  if (rest <= 0) { return { anteil: 0, ton: 'gruen' }; }
-  return { anteil: anteilOf(rest, laenge), ton: steht ? 'grau' : schlussphase ? BALKEN_TON_SCHLUSSPHASE : 'gruen' };
+export function zeitBalkenLaufend(rest: number, laenge: number, steht: boolean, schlussphase: boolean, vorwaerts = false): ZeitBalkenModell {
+  const anteil = anteilOf(vorwaerts ? laenge - Math.max(0, rest) : rest, laenge);
+  if (rest <= 0) { return { anteil, ton: 'gruen' }; }
+  return { anteil, ton: steht ? 'grau' : schlussphase ? BALKEN_TON_SCHLUSSPHASE : 'gruen' };
 }
 
 /** Balken der Pause zwischen zwei Abschnitten: die Pausenzeit läuft gedämpft herunter (@ZM-166 „Pause · Halbzeit“). */
