@@ -34,7 +34,13 @@ export interface Tally {
   goalsFor: number;
   goalsAgainst: number;
   wins: number;
+  /** Nur für die Anzeige (@ET-083); die Reihenfolge nutzt sie nicht. */
+  draws: number;
+  losses: number;
 }
+
+/** Summen eines Teams ohne gezähltes Spiel. */
+export const emptyTally = (): Tally => ({ games: 0, points: 0, goalsFor: 0, goalsAgainst: 0, wins: 0, draws: 0, losses: 0 });
 
 type TallyTournament = Pick<Tournament, 'matches' | 'pointSystem' | 'forfeitScore' | 'placementLogic'>;
 
@@ -80,7 +86,7 @@ function sidesOf(match: Match, pointSystem: PointSystem, forfeitScore: ForfeitSc
 
 /** Summen je Team-ID über alle Spiele des Turniers, die zählen (Gruppe und K.-o., K.-o. mit Verlängerung ohne Strafstoßschießen). */
 export function tallyTeams(teams: readonly Team[], t: TallyTournament): Map<string, Tally> {
-  const tallies = new Map<string, Tally>(teams.map((team) => [team.id, { games: 0, points: 0, goalsFor: 0, goalsAgainst: 0, wins: 0 }]));
+  const tallies = new Map<string, Tally>(teams.map((team) => [team.id, emptyTally()]));
   const forfeitScore = effectiveForfeitScore(t);
   for (const match of t.matches) {
     for (const side of sidesOf(match, t.pointSystem, forfeitScore) ?? []) {
@@ -91,6 +97,8 @@ export function tallyTeams(teams: readonly Team[], t: TallyTournament): Map<stri
         tally.goalsFor += side.goalsFor;
         tally.goalsAgainst += side.goalsAgainst;
         tally.wins += side.result === 'won' ? 1 : 0;
+        tally.draws += side.result === 'drawn' ? 1 : 0;
+        tally.losses += side.result === 'lost' ? 1 : 0;
       }
     }
   }

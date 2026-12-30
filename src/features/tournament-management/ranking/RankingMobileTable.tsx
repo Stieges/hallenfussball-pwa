@@ -43,6 +43,24 @@ function Detail({ label, value, span, focus }: { label: string; value: number; s
   );
 }
 
+// Schrift je Teil: ≥ 11 px (grenzwerte schrift.min, @ET-042)
+const part: CSSProperties = { whiteSpace: 'nowrap', fontSize: cssVars.fontSizes.xs };
+
+/** Kleine Zeile unter dem Teamnamen: Kennzeichen oder Gruppe, dann die Zahl der Spiele (@ET-085); Umbruch nur zwischen den Teilen. */
+function TeamSubline({ badge, group, games }: { badge?: string; group?: string; games?: string }) {
+  const label = badge ?? group;
+  if (label === undefined && games === undefined) { return null; }
+  return (
+    <div style={{ fontSize: cssVars.fontSizes.xs, color: cssVars.colors.textSecondary, marginTop: cssVars.spacing.xs }}>
+      {label !== undefined && (badge === undefined
+        ? <span style={part}>{label}</span>
+        : <span style={{ ...part, color: cssVars.colors.primary }} data-testid="ranking-badge">{label}</span>)}
+      {label !== undefined && games !== undefined && ' '}
+      {games !== undefined && <span style={part}>{label === undefined ? games : `· ${games}`}</span>}
+    </div>
+  );
+}
+
 export function RankingMobileTable({ rows, tournament, hasGroups, medalOf, tieMarker, expandedRows, onToggleRow, sort = null, goalsFocus }: RankingMobileTableProps) {
   const { t } = useTranslation('tournament');
   const { table, th, fixedTh, td } = rankingStyles(true);
@@ -74,20 +92,11 @@ export function RankingMobileTable({ rows, tournament, hasGroups, medalOf, tieMa
                 </td>
                 <td style={{ ...td, fontWeight: cssVars.fontWeights.semibold, fontSize: cssVars.fontSizes.md }}>
                   {placement.team.name}
-                  {placement.decidedBy !== 'groupStage' ? (
-                    <div style={{
-                      fontSize: cssVars.fontSizes.xs, // F1-W3a: ≥ 11 px (grenzwerte schrift.min)
-                      color: cssVars.colors.primary,
-                      marginTop: '2px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '2px',
-                    }}>
-                      {placementBadgeText(placement, toLooseTranslate(t))}
-                    </div>
-                  ) : hasGroups && placement.team.group ? (
-                    <div style={{ fontSize: cssVars.fontSizes.xs, color: cssVars.colors.textSecondary, marginTop: '2px' }}>{groupCode}</div>
-                  ) : null}
+                  <TeamSubline
+                    badge={placement.decidedBy !== 'groupStage' ? placementBadgeText(placement, toLooseTranslate(t)) : undefined}
+                    group={hasGroups && placement.team.group ? groupCode : undefined}
+                    games={standing === undefined ? undefined : t('ranking.gamesCount', { count: standing.played })}
+                  />
                 </td>
                 <td style={{ ...td, textAlign: 'center' }}>
                   <HighlightedCell highlight={highlightPoints} baseWeight="bold" fontSize="lg">{standing?.points ?? '-'}</HighlightedCell>
