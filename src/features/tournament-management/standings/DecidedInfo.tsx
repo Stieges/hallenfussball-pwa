@@ -26,6 +26,8 @@ export interface DecidedInfoProps {
   busy: boolean;
   failed: string | null;
   onWithdraw: () => void;
+  /** Zwischen Gruppen im Endstand (A5-2): zurücknehmbar bis zum Turnierabschluss. */
+  acrossGroups?: boolean;
 }
 
 const title: CSSProperties = { fontWeight: cssVars.fontWeights.semibold, fontSize: cssVars.fontSizes.md };
@@ -41,10 +43,10 @@ const LockSymbol = () => (
   </svg>
 );
 
-export const DecidedInfo = ({ block, nameOf, canDecide, author, closed, busy, failed, onWithdraw }: DecidedInfoProps) => {
+export const DecidedInfo = ({ block, nameOf, canDecide, author, closed, busy, failed, onWithdraw, acrossGroups = false }: DecidedInfoProps) => {
   const { t, i18n } = useTranslation('tournament');
   const { decision } = block;
-  const { heading, body } = decidedTexts(t, i18n.language, decision, block, nameOf, canDecide);
+  const { heading, body } = decidedTexts(t, i18n.language, decision, block, nameOf, canDecide, acrossGroups);
   const withdrawLabel = decision.kind === 'shared' ? t('standingsTie.decided.withdrawShared') : decision.kind === 'shootout' ? t('standingsTie.decided.withdrawShootout') : t('standingsTie.decided.withdrawOrder');
   const showClosed = canDecide && closed;
 
@@ -60,7 +62,7 @@ export const DecidedInfo = ({ block, nameOf, canDecide, author, closed, busy, fa
               <Button variant="secondary" size="md" fullWidth disabled={busy} onClick={onWithdraw} style={withdrawButton} data-testid="tie-accept-withdraw">
                 {withdrawLabel}
               </Button>
-              <p style={{ ...line, fontWeight: cssVars.fontWeights.semibold }}>{t('standingsTie.decided.withdrawUntil')}</p>
+              <p style={{ ...line, fontWeight: cssVars.fontWeights.semibold }}>{t(acrossGroups ? 'standingsTie.acrossGroups.withdrawUntil' : 'standingsTie.decided.withdrawUntil')}</p>
             </>
           ) : null}
           {failed !== null ? <p role="alert" style={{ ...line, fontWeight: cssVars.fontWeights.semibold }}>{failed}</p> : null}

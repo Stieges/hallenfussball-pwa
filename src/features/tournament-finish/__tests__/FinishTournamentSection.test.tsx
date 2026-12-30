@@ -23,12 +23,17 @@ const roleMock = vi.hoisted((): { current: string } => ({ current: 'owner' }));
 vi.mock('../../auth/hooks/useMyTournamentRole', () => ({ useMyTournamentRole: () => ({ role: roleMock.current, isLoading: false }) }));
 vi.mock('../../../core/utils/safeStorage', () => ({ safeLocalStorage: { getItem: () => null, setItem: () => undefined, removeItem: () => undefined } }));
 
-interface Env { local: boolean; reviews: unknown[]; stored: unknown; late: unknown }
+interface Env { local: boolean; nurLokal?: boolean; reviews: unknown[]; stored: unknown; late: unknown }
 const env = vi.hoisted<Env>(() => ({ local: false, reviews: [], stored: { status: 'loading' }, late: { status: 'loading', entries: [] } }));
 vi.mock('../../../core/contexts/RepositoryContext', async () => {
   const { LocalStorageRepository } = await import('../../../core/repositories/LocalStorageRepository');
   const local = Object.create(LocalStorageRepository.prototype) as object;
-  const cloud = { get: vi.fn() };
+  const cloud = {
+    get: vi.fn((_id: string, options?: { onLocalFallback?: () => void }) => {
+      if (env.nurLokal) { options?.onLocalFallback?.(); }
+      return Promise.resolve({ id: 'kopie' });
+    }),
+  };
   return { useRepositories: () => ({ tournamentRepository: env.local ? local : cloud }) };
 });
 vi.mock('../../klaerungsliste/useMatchReviews', () => ({ useMatchReviews: () => ({ enabled: true, reviews: env.reviews as MatchReview[], refresh: vi.fn() }) }));
@@ -62,7 +67,7 @@ function zeige(t: Tournament, placement?: 'overview' | 'schedule') {
 beforeEach(async () => {
   fertig = await nikolausFertig();
   roleMock.current = 'owner';
-  env.local = false; env.reviews = []; env.stored = { status: 'loading' }; env.late = { status: 'loading', entries: [] };
+  env.local = false; env.nurLokal = false; env.reviews = []; env.stored = { status: 'loading' }; env.late = { status: 'loading', entries: [] };
   [finishSpy.start, finishSpy.confirm, finishSpy.retry, finishSpy.reset].forEach((spy) => { spy.mockReset(); });
   finishSpy.start.mockResolvedValue(undefined);
   onReload.mockClear();
@@ -198,7 +203,7 @@ describe('Review #393 H-2: der Dienst bekommt den frisch gelesenen rohen Cloud-S
     const { tournamentRepository } = (await import('../../../core/contexts/RepositoryContext')).useRepositories() as unknown as { tournamentRepository: { get: ReturnType<typeof vi.fn> } };
     const options = finishSpy.options as { loadRaw: () => Promise<unknown> };
     await options.loadRaw();
-    expect(tournamentRepository.get).toHaveBeenCalledWith(fertig.id, { fresh: true });
+    expect(tournamentRepository.get).toHaveBeenCalledWith(fertig.id, { fresh: true, onLocalFallback: expect.any(Function) });
   });
 });
 
@@ -371,5 +376,20 @@ describe('Der Dialog schließt, wenn der Abschluss durch ist; die Verwaltung fol
     fireEvent.click(screen.getByTestId('finish-close'));
     expect(screen.queryByTestId('finish-dialog')).toBeNull();
     expect(finishSpy.reset).toHaveBeenCalled();
+  });
+});
+
+describe('@ET-091 Der Abschluss bekommt nur den Stand vom Server', () => {
+  const lese = () => (finishSpy.options as { loadRaw: () => Promise<unknown> }).loadRaw();
+
+  it('@ET-091 kommt nur die lokale Kopie, gilt sie nicht', async () => {
+    env.nurLokal = true;
+    zeige(fertig);
+    await expect(lese()).resolves.toBeNull();
+  });
+
+  it('@ET-091 Gegenfall: der Stand vom Server gilt', async () => {
+    zeige(fertig);
+    await expect(lese()).resolves.toEqual({ id: 'kopie' });
   });
 });

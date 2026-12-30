@@ -7,6 +7,7 @@
 import type { Tournament } from '../../../types/tournament';
 import { OVERALL_GROUP, standingsGroups } from '../../../core/models/standingsGroups';
 import { computeFinalStandings, type FinalStandingRow } from '../../../core/standings/finalStandings';
+import { crossGroupDecision } from '../../../core/standings/crossGroupTie';
 import { rankTournamentGroup, type TableTournament } from '../../../core/standings/tournamentTable';
 import { hasFinalRound } from '../../../utils/openPlacements';
 import type { TournamentLifecycle } from '../../../core/services/lifecycle';
@@ -37,7 +38,7 @@ export type ShootoutTournament = Pick<Tournament, 'teams' | 'matches'> & TableTo
  * „Platz 1 per Strafstoßschießen entschieden: 4:3 gegen SV Süd“ (E6). Nur, wenn alles zutrifft: Platz 1 stammt aus Gruppenplatz 1
  * (Rangliste einer Gruppe, kein Finale), die Entscheidung `shootout` gehört zu dieser Gruppe, wird von der Tabelle der Gruppe angewendet
  * (`rankTournamentGroup`: Block, Grundlage und „die neueste gilt“ wie dort) und setzt den Sieger vor das Team auf Platz 2;
- * sonst `null`. Verfallene Entscheidungen bleiben am Server im `config` stehen und dürfen nichts beschriften (Review #397 M-1).
+ * sonst `null`. Ohne Finalrunde auch zwischen Ersten verschiedener Gruppen (`crossGroupTie.ts`, A5-2). Verfallene Entscheidungen bleiben am Server im `config` stehen und dürfen nichts beschriften (Review #397 M-1).
  */
 export function shootoutNote(tournament: ShootoutTournament, ranking: readonly FinalStandingRow[]): ShootoutNote | null {
   const first = ranking.find((row) => row.place === 1);
@@ -47,7 +48,10 @@ export function shootoutNote(tournament: ShootoutTournament, ranking: readonly F
   }
   const group = first.origin.group;
   // die Entscheidung, die die Tabelle tatsächlich angewendet hat (Block, Grundlage, „die neueste gilt“ wie dort; Review #397 m-7)
-  const decision = rankTournamentGroup(tournament, group).rows.find((row) => row.team.id === first.teamId)?.decision;
+  // Zwischen Gruppenersten ohne Finalrunde steht die freiwillige Entscheidung nicht in einer Gruppe (@ET-068).
+  const acrossGroups = second.origin.kind === 'groupPlace' && second.origin.group !== group;
+  const decision = (acrossGroups ? crossGroupDecision(tournament, [first.teamId, second.teamId]) : undefined)
+    ?? rankTournamentGroup(tournament, group).rows.find((row) => row.team.id === first.teamId)?.decision;
   if (decision?.kind !== 'shootout' || decision.shootout === undefined
     || decision.order[0] !== first.teamId || decision.order[1] !== second.teamId) {
     return null;

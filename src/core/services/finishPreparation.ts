@@ -122,6 +122,15 @@ export function buildFinalStandingsSnapshot(
     : { ok: false, blocker: { code: 'INVALID_STANDINGS', reason: 'SHAPE' } };
 }
 
+/**
+ * @ET-090: gilt der gezeigte Endstand noch für `tournament`? Entscheidungen der Turnierleitung stehen nicht im Stand der
+ * Spiele, den der Server vergleicht – deshalb hier je Team der Platz.
+ */
+export function sameRanking(shown: FinalStandingsSnapshot, tournament: FinishTournamentInput, engineEventsById?: EngineEventsById): boolean {
+  const places = (ranking: FinalStandingsSnapshot['ranking']) => ranking.map((row) => `${row.teamId}:${String(row.place)}`).sort().join();
+  return places(computeFinalStandings(tournament, engineEventsById).ranking) === places(shown.ranking);
+}
+
 export function prepareFinish(input: FinishPreparationInput): FinishPreparation {
   const { preflight } = input;
   if (preflight.lifecycle === 'finished') {

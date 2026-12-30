@@ -6,10 +6,15 @@
  * - fest (`complete`) nur, wenn jede Gruppe (aus Teams UND Spielen) für sich fest ist (`roundRobinStandings`) und ihre
  *   Tabelle dem Gruppenabschluss gleicht. Alles, was sich nicht einordnen lässt (Team oder Spiel ohne Gruppe, Gruppe
  *   ohne Spiele), macht den Endstand vorläufig – kein Team verschwindet.
+ * - eine gültige freiwillige Entscheidung um Platz 1 ordnet die Teams dort (A5-2, `crossGroupTie.ts`).
  * Rein, ohne React.
  */
-import { isRemovedTeam } from '../../models/activeTeams';
-import { OVERALL_GROUP } from '../../models/standingsGroups';
+import type { StandingDecision } from '../../../types/tournament';
+import { hasFinalRound } from '../../../utils/openPlacements';
+import { activeTeams, isRemovedTeam } from '../../models/activeTeams';
+import { groupKeyOf, OVERALL_GROUP } from '../../models/standingsGroups';
+import { groupIds } from '../../services/GroupCompletionService';
+import { applyCrossGroupDecision, crossGroupDecision, crossGroupTieTeams } from '../crossGroupTie';
 import { rankTournamentGroup } from '../tournamentTable';
 import { emptyTally, perGameCriteria, tallyTeams, type Tally } from './koLosers';
 import { legacyStandings } from './legacy';
@@ -37,8 +42,19 @@ function groupIsFixed(t: FinalStandingsTournament, groupId: string): boolean {
   return places !== undefined && rows.every((row, i) => placeOf.get(row.team.id) === places[i]);
 }
 
-/** `groups`: alle Gruppen aus Teams und Spielen (`OVERALL_GROUP` = Team oder Spiel ohne Gruppe). */
-export function groupsOnlyStandings(t: FinalStandingsTournament, groups: readonly string[]): ComputedFinalStandings {
+/**
+ * Alle Gruppen aus Teams und Spielen (`OVERALL_GROUP` = Team oder Spiel ohne Gruppe); `null` bei einer einzigen Tabelle
+ * (Jeder gegen jeden bzw. eine Gruppe, in der alle Teams stehen).
+ */
+export function groupsAcross(t: FinalStandingsTournament): { played: string[]; groups: string[] | null } {
+  const played = groupIds(t);
+  const teamGroups = activeTeams(t.teams).map((team) => groupKeyOf(team.group));
+  const single = played.length === 1 && (played[0] === OVERALL_GROUP || teamGroups.every((group) => group === played[0]));
+  return { played, groups: single ? null : [...new Set([...played, ...teamGroups])].sort() };
+}
+
+/** Reihenfolge und Zustand ohne die freiwillige Entscheidung um Platz 1. */
+function orderedByGroupPlace(t: FinalStandingsTournament, groups: readonly string[]): ComputedFinalStandings {
   const tallies = tallyTeams(t.teams, t);
   const wertung: Wertung = {
     tallyOf: (row): Tally => tallies.get(row.teamId) ?? emptyTally(),
@@ -57,4 +73,32 @@ export function groupsOnlyStandings(t: FinalStandingsTournament, groups: readonl
   });
   const fixed = groups.every((groupId) => groupId !== OVERALL_GROUP && groupIsFixed(t, groupId));
   return { state: fixed ? 'complete' : 'provisional', ranking };
+}
+
+export function groupsOnlyStandings(t: FinalStandingsTournament, groups: readonly string[]): ComputedFinalStandings {
+  const { state, ranking } = orderedByGroupPlace(t, groups);
+  return { state, ranking: applyCrossGroupDecision(t, ranking) };
+}
+
+export interface CrossGroupTie {
+  /** Teams, die sich ohne Entscheidung Platz 1 teilen (in der Reihenfolge des Endstands). */
+  teamIds: string[];
+  decision?: StandingDecision;
+  /** Alle Gruppen sind fest abgeschlossen; erst dann wird eine Entscheidung angeboten. */
+  fixed: boolean;
+}
+
+/** Gleichstand auf Platz 1 zwischen Gruppen bei Turnieren ohne Finalrunde, sonst `null`. */
+export function crossGroupTie(t: FinalStandingsTournament): CrossGroupTie | null {
+  const groups = hasFinalRound(t) ? null : groupsAcross(t).groups;
+  if (!groups?.some((group) => group !== OVERALL_GROUP)) {
+    return null;
+  }
+  const { state, ranking } = orderedByGroupPlace(t, groups);
+  const teamIds = crossGroupTieTeams(ranking);
+  if (teamIds === null) {
+    return null;
+  }
+  const decision = crossGroupDecision(t, teamIds);
+  return { teamIds, ...(decision === undefined ? {} : { decision }), fixed: state === 'complete' };
 }
