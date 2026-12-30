@@ -4,6 +4,7 @@
  * Daniel F12). Entfernte Teams bekommen keinen Platz (@ET-058, F5). Rein, ohne React.
  */
 import type { Team } from '../../../types/tournament';
+import { isRemovedTeam } from '../../models/activeTeams';
 import type { TeamId } from '../../models/schemas/MatchSlotSchema';
 import { groupKeyOf } from '../../models/standingsGroups';
 import { getMergedFinalRanking, type FinalPlacement } from '../../../utils/calculations';
@@ -45,7 +46,7 @@ export function legacyStandings(tournament: FinalStandingsTournament): ComputedF
   };
   return {
     state: 'provisional',
-    ranking: ranking.filter((placement) => placement.team.isRemoved !== true).map((placement): FinalStandingRow => {
+    ranking: ranking.filter((placement) => !isRemovedTeam(placement.team)).map((placement): FinalStandingRow => {
       const origin = originOf(placement, groupPlaces);
       return {
         place: placement.rank,

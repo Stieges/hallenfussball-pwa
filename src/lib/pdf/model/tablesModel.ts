@@ -143,7 +143,8 @@ export function tableParts(env: ModelEnv, finalOrder: RankEntry[] | undefined): 
     if (blank) {
       return tablePlaceable(env, caption, mark, teams.map(team => ({ name: team.name, cells: COLUMN_KEYS.map(() => '') })), true);
     }
-    const inGroup = all.filter(standing => teams.some(team => team.id === standing.team.id));
+    // Abschlusstabelle: nur wer im Endstand steht, ein entferntes Team hat dort keinen Platz (@ET-058)
+    const inGroup = all.filter(standing => teams.some(team => team.id === standing.team.id) && (!finalOrder || finalOrder.some(entry => entry.team.id === standing.team.id)));
     const ordered = finalOrder ? [...inGroup].sort((a, b) => placeOf(a.team.id) - placeOf(b.team.id)) : inGroup;
     const rows = ordered.map((standing, i) => ({
       name: standing.team.name,

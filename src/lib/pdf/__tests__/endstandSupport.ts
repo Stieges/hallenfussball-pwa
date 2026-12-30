@@ -3,10 +3,13 @@
  * Mockup (`mockups/endstand-pdf-gestaltung/bauen.mjs`): „Hallencup Nord“ mit 8 Teams, Finalrunde mit Strafstoßschießen und
  * Verlängerung und Torschützen als Zusatzfall; „Nikolausturnier“ mit 6 Teams in einer Gruppe ohne Torschützen. Nur Tests.
  */
+import { rankEntriesOf } from '../../../components/dialogs/pdfExport/finalPdfSource';
 import { generateFullSchedule, type GeneratedSchedule, type ScheduledMatch } from '../../../core/generators';
+import { buildFinalStandingsSnapshot } from '../../../core/services/finishPreparation';
 import type { ScorerRow } from '../../../core/standings/finalStandings/types';
 import type { TeamId } from '../../../core/models/schemas/MatchSlotSchema';
 import type { Match, Standing, Team, Tournament } from '../../../types/tournament';
+import { calculateStandingsPerGroup } from '../../../utils/calculations';
 import { testUuid } from '../../../test/testIds';
 import { buildSchedulePdf, type PDFExportOptions } from '../schedulePdf';
 import type { RankEntry } from '../placement';
@@ -123,6 +126,28 @@ export function endstandNikolaus(overrides: Partial<Tournament> = {}, scorers: S
     standings: teams.map((team, i) => row(team, ...NIKOLAUS_WERTE[i])),
     ranking: teams.map((team, i) => ({ place: i + 1, team })),
     scorers,
+  };
+}
+
+/**
+ * Abgeschlossenes Turnier dieser Form; die Plätze gehen den Weg der App (Snapshot, dann `rankEntriesOf`). `overrides` setzt, was
+ * der Plan des PDFs über die Form hinaus braucht (etwa „ohne Finalrunde“).
+ */
+export function endstandFallAus(form: Tournament, overrides: Partial<Tournament> = {}): EndstandFall {
+  const built = buildFinalStandingsSnapshot(form, { engineEventsById: new Map(), appVersion: 'test', computedAt: '2026-11-28T12:00:00.000+00:00' });
+  if (!built.ok) {
+    throw new Error(`Endstand nicht speicherbar: ${built.blocker.code}`);
+  }
+  const tournament = hallencupTournament({
+    teams: form.teams, numberOfTeams: form.teams.length, matches: form.matches, placementLogic: form.placementLogic,
+    groupCompletions: form.groupCompletions, lifecycleStatus: 'finished', ...overrides,
+  });
+  return {
+    tournament,
+    schedule: generateFullSchedule(tournament, 'de'),
+    standings: calculateStandingsPerGroup(tournament),
+    ranking: rankEntriesOf(built.snapshot.ranking, tournament.teams),
+    scorers: [],
   };
 }
 
