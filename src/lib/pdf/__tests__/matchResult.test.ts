@@ -106,6 +106,11 @@ describe('@BM-011 @BM-012 @BM-045 Ergebniszustand je Status des Spiels', () => {
     expect(zustand).not.toHaveProperty('afterOvertime');
   });
 
+  it('@OB-097 gegenbeispiel: Strafstoß-Zahlen ohne `decidedBy` stehen nicht im Zustand', () => {
+    const zustand = zustandVon({ matchStatus: 'finished', scoreA: 1, scoreB: 1, penaltyScoreA: 5, penaltyScoreB: 4 });
+    expect(zustand).toEqual({ kind: 'final', scoreA: 1, scoreB: 1 });
+  });
+
   it('Fassung „blank“ (Spielplan ohne Ergebnisse): alle Zustände sind leer, auch ein laufendes oder beendetes Spiel', () => {
     for (const { overrides } of Object.values(ERWARTET)) {
       expect(zustandVon(overrides, { edition: 'blank' })).toEqual({ kind: 'empty' });

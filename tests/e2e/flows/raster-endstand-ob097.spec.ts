@@ -1,6 +1,6 @@
 /**
  * E2E (@OB-097, @W3-051): Die Rasteransicht zeigt nach Verlängerung bzw. Strafstoßschießen den Endstand wie die Liste, ohne
- * höhere Karten; „Automatisch beheben“ steht im Konfliktfenster nur, wenn die Automatik etwas ändert. Offline (Gast =
+ * höhere Karten; „Automatisch beheben“ steht nicht im Konfliktfenster (sie löst keinen Konflikt). Offline (Gast =
  * Turnierleitung, Wegwerf-Turnier im lokalen Speicher), ohne Datenbank.
  */
 import { writeFileSync } from 'node:fs';
@@ -76,11 +76,10 @@ test('@W3-051 doppelt eingeteilt: keine Taste „Automatisch beheben“, Spiele 
   await bild(page, 'konflikte-pc');
 });
 
-test('@W3-051 ein Spiel ohne Schiedsrichter: Taste da, sie besetzt es im Entwurf und verschwindet', async ({ page, seedIndexedDB }) => {
+test('@W3-051 doppelt eingeteilt und ein Spiel ohne Schiedsrichter: auch dann keine Taste', async ({ page, seedIndexedDB }) => {
   await konflikte(page, seedIndexedDB, [...DOPPELT, spiel(3, '10:30', 1, 0, 2)]);
-  await page.getByTestId('conflict-auto-resolve').click();
-  await expect(page.getByTestId('conflict-auto-resolve')).toHaveCount(0);
   await expect(page.getByTestId('conflict-dialog')).toContainText('Schiedsrichter 1 ist zwei Spielen gleichzeitig zugewiesen');
-  await page.getByTestId('conflict-close').click();
-  await expect(page.getByTestId('schedule-unsaved-count')).toContainText('nicht gespeichert');
+  await expect(page.getByTestId('conflict-auto-resolve')).toHaveCount(0);
+  await expect(page.getByTestId('conflict-dialog').getByRole('button', { name: 'Automatisch beheben' })).toHaveCount(0);
+  await bild(page, 'konflikte-offen-pc');
 });

@@ -84,3 +84,32 @@ describe('@OB-097 Spielplan-PDF: Zusatz auch, wenn die Runde heute keine Verlän
     pruefe(texte, FAELLE[0]);
   });
 });
+
+describe('@OB-097 Spielplan (Zeilen): bei beendeten Spielen zählen nur belegte Stufen', () => {
+  const runden = finalsMatches(hallencupSchedule(hallencupTournament(REGELN)));
+  const halbfinale = runden.find(m => m.finalType === undefined)!.matchNumber;
+  /** Abstand des Strafstoß-Ergebnisses und seiner Beschriftung zur Grundlinie der großen Ziffern. */
+  async function abstaende(nr: number, spiel: Partial<Match>, wert: string): Promise<{ wert: number; beschriftung: number }> {
+    const pages = await hallencupMitStand({ [nr]: { matchStatus: 'finished', ...spiel } }, REGELN);
+    const zeile = zeileVon(pages, nr);
+    const texte = textsIn({ ...zeile, top: zeile.nr.y - 5, bottom: zeile.nr.y + 24 });
+    const ziffer = texte.find(t => /^\d+$/.test(t.str.trim()) && Math.abs(t.size - printType.result) < 0.05)!;
+    const y = (text: string): number => texte.find(t => t.str.trim() === text)!.y - ziffer.y;
+    return { wert: y(wert), beschriftung: y('Strafstoßschießen') };
+  }
+
+  it('@OB-097 2:2 in der Verlängerung, 5 : 4 im Strafstoßschießen: keine Lücke für die Verlängerung', async () => {
+    const finale = await abstaende(FINALE, { scoreA: 1, scoreB: 1, overtimeScoreA: 1, overtimeScoreB: 1, penaltyScoreA: 5, penaltyScoreB: 4, decidedBy: 'penalty' }, '5 : 4');
+    const direkt = await abstaende(halbfinale, { scoreA: 1, scoreB: 1, penaltyScoreA: 5, penaltyScoreB: 4, decidedBy: 'penalty' }, '5 : 4');
+    expect(finale.wert).toBeCloseTo(direkt.wert, 1);
+    expect(finale.beschriftung).toBeCloseTo(direkt.beschriftung, 1);
+  });
+});
+
+describe.each([['Spielplan (Zeilen)', spielplanZeile], ['Endstand (Raster)', rasterZeile]] as const)('@OB-097 Strafstoß-Zahlen ohne Entscheidung, %s', (_form, lesen) => {
+  it('@OB-097 ohne `decidedBy` werden sie nicht gedruckt', async () => {
+    const texte = await lesen({ scoreA: 1, scoreB: 1, penaltyScoreA: 5, penaltyScoreB: 4 });
+    pruefe(texte, { name: '', spiel: {}, ergebnis: ['1', '1'], verlaengerung: false });
+    expect(texte.some(t => t.str.trim() === 'Strafstoßschießen')).toBe(false);
+  });
+});

@@ -1,5 +1,5 @@
 /**
- * @W3-051 / @W3-046: Die Automatik des Spielplan-Editors („Automatisch beheben“) teilt einen Schiedsrichter nie zwei
+ * @W3-051 / @W3-046: Die Automatik des Spielplan-Editors („Schiedsrichter automatisch zuweisen“) teilt einen Schiedsrichter nie zwei
  * gleichzeitigen Spielen zu, rechnet mit der Dauer des Spiels und lässt ein Spiel offen, wenn niemand frei ist.
  */
 import { describe, expect, it } from 'vitest';

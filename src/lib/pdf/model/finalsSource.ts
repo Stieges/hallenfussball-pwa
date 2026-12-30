@@ -13,12 +13,13 @@ import { wrapName } from './nameLines';
 import { ascent, run } from './text';
 import type { TextBlock } from './types';
 
-/** Ein beendetes Spiel bekommt auch dann Platz für Zusatz bzw. Strafstoß, wenn die heutige Regel der Runde ihn nicht vorsieht (@OB-097). */
+/**
+ * Bei einem beendeten Spiel zählen nur die belegten Stufen (Zusatz bzw. Strafstoß, auch wenn die heutige Regel der Runde sie nicht
+ * vorsieht, @OB-097); so bleibt keine Lücke. Sonst gelten die Schreiblinien der Regel (@DR-019).
+ */
 function smallOfState(small: RowSource['small'], state: RowSource['state']): RowSource['small'] {
   if (state.kind !== 'final') { return small; }
-  const overtime = small.includes('overtime') || state.afterOvertime === true;
-  const shootout = small.includes('shootout') || state.penalty !== undefined;
-  return [...(overtime ? ['overtime' as const] : []), ...(shootout ? ['shootout' as const] : [])];
+  return [...(state.afterOvertime ? ['overtime' as const] : []), ...(state.penalty ? ['shootout' as const] : [])];
 }
 
 export function sourceOf(env: ModelEnv, match: StatefulMatch, small: RowSource['small']): RowSource {

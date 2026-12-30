@@ -21,9 +21,13 @@ const boxStyle: React.CSSProperties = {
   flexShrink: 0,
 };
 
-/** Ohne Zusatz etwas Luft um die Zahlen; mit Zusatz enge Zeilen, die leicht ins Polster der Namenszeile ragen – die Karte wird nicht höher. */
+/** Ohne Zusatz etwas Luft um die Zahlen; mit Zusatz enge Zeilen mit Luft über den Ziffern, die ins Polster der Namenszeile ragen – die Karte wird nicht höher. */
 const plainBoxStyle: React.CSSProperties = { ...boxStyle, padding: `${cssVars.spacing.xs} ${cssVars.spacing.md}` };
-const extraBoxStyle: React.CSSProperties = { ...boxStyle, margin: `calc(-1 * ${cssVars.spacing.xs}) 0` };
+const extraBoxStyle: React.CSSProperties = {
+  ...boxStyle,
+  paddingTop: cssVars.spacing.xs,
+  margin: `calc(-1 * ${cssVars.spacing.sm}) 0 calc(-1 * ${cssVars.spacing.xs})`,
+};
 const tightLineStyle: React.CSSProperties = { lineHeight: cssVars.lineHeights.bodySm };
 
 const scoreStyle: React.CSSProperties = {
