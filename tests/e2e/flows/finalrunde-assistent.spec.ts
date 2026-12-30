@@ -180,7 +180,7 @@ test('@W2A-007 am Handy nutzen die Rundenfelder die volle Breite, der Pfeil läs
     const zeile = (await page.getByTestId(`${testId}-row`).boundingBox())!;
     expect(feld.width, `${testId}: volle Breite`).toBeGreaterThanOrEqual(zeile.width - 1);
 
-    const pfeil = page.getByTestId(`${testId}-pfeil`);
+    const pfeil = page.getByTestId(testId).locator('xpath=following-sibling::span');
     await expect(pfeil).toBeVisible();
     await pfeil.scrollIntoViewIfNeeded();
     const trifft = await pfeil.evaluate((element) => {

@@ -119,7 +119,7 @@ export const Select: React.FC<SelectProps> = ({
           ))}
         </select>
         {/* Pfeil: ohne ihn sieht das Feld wie ein Textfeld aus (global.css schaltet den des Browsers ab) */}
-        <span data-testid={testId ? `${testId}-pfeil` : undefined} aria-hidden="true" style={pfeilStyles}>
+        <span aria-hidden="true" style={pfeilStyles}>
           <Icons.ChevronDown size={iconSizeValues.sm} />
         </span>
       </div>
