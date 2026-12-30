@@ -5,6 +5,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { generateFullSchedule } from '../../../../core/generators';
+import { applyDraftSteps, type DraftStep } from '../../schedule-draft/draftSteps';
 import { createMockTournament } from '../../../../test/factories';
 import { testUuid } from '../../../../test/testIds';
 import type { Match, Team, Tournament } from '../../../../types/tournament';
@@ -26,26 +27,42 @@ function turnier(sr: number): Tournament {
   return { ...base, matches };
 }
 
-function verteile(t: Tournament): string[] {
+function verteile(t: Tournament): { erfolg: string[]; hinweis: string[]; danach: Tournament } {
   const showSuccess = vi.fn();
-  const draft = { isEditing: true, draftTournament: t, addStep: vi.fn(() => true) } as unknown as ScheduleDraftControls;
-  const { result } = renderHook(() => useScheduleEditActions({ tournament: t, draft, onTournamentUpdate: vi.fn(), showSuccess, showWarning: vi.fn() }));
+  const showWarning = vi.fn();
+  let danach = t;
+  const addStep = vi.fn((step: DraftStep) => { danach = applyDraftSteps(t, [step]).tournament; return true; });
+  const draft = { isEditing: true, draftTournament: t, addStep } as unknown as ScheduleDraftControls;
+  const { result } = renderHook(() => useScheduleEditActions({ tournament: t, draft, onTournamentUpdate: vi.fn(), showSuccess, showWarning }));
   act(() => { result.current.handleRedistributeSR(); });
-  return showSuccess.mock.calls.map((c) => String(c[0]));
+  const texte = (spion: typeof showSuccess): string[] => spion.mock.calls.map((c) => String(c[0]));
+  return { erfolg: texte(showSuccess), hinweis: texte(showWarning), danach };
 }
 
 describe('@W3-046 „Schiedsrichter verteilen“ im Spielplan', () => {
-  it('1 Schiedsrichter, 2 Felder: die Meldung nennt die offenen Spiele', () => {
-    expect(verteile(turnier(1)).join(' ')).toContain('3 Spiele haben noch keinen Schiedsrichter');
+  it('es wird verbessert und bleibt trotzdem offen: Hinweis ohne Widerspruch, kein grüner Erfolg', () => {
+    const { erfolg, hinweis } = verteile(turnier(1));
+    expect(erfolg).toEqual([]);
+    expect(hinweis).toEqual(['Schiedsrichter von 3 Spielen neu verteilt. 3 Spiele haben noch keinen Schiedsrichter']);
   });
 
-  it('auch wenn nichts mehr zu ändern ist', () => {
-    const t = turnier(1);
-    const verteilt = { ...t, matches: t.matches.map((m, i) => ({ ...m, referee: i % 2 === 0 ? 1 : undefined })) };
-    expect(verteile(verteilt).join(' ')).toContain('Spiele haben noch keinen Schiedsrichter');
+  it('nichts mehr zu ändern, Spiele offen: „Mehr geht nicht“ als Hinweis', () => {
+    const { erfolg, hinweis } = verteile(verteile(turnier(1)).danach);
+    expect(erfolg).toEqual([]);
+    expect(hinweis).toEqual(['Mehr geht nicht: 3 Spiele haben noch keinen Schiedsrichter']);
   });
 
-  it('Gegenbeispiel: genug Schiedsrichter, keine solche Zeile', () => {
-    expect(verteile(turnier(2)).join(' ')).not.toContain('keinen Schiedsrichter');
+  it('Einzahl', () => {
+    const verteilt = verteile(turnier(1)).danach;
+    let offen = 0;
+    const eins = { ...verteilt, matches: verteilt.matches.map((m) => (!m.referee && ++offen > 1 ? { ...m, matchStatus: 'skipped' as const } : m)) };
+    expect(verteile(eins).hinweis).toEqual(['Mehr geht nicht: 1 Spiel hat noch keinen Schiedsrichter']);
+  });
+
+  it('Gegenbeispiel: genug Schiedsrichter, grüner Erfolg wie bisher', () => {
+    const erst = verteile(turnier(2));
+    expect(erst.hinweis).toEqual([]);
+    expect(erst.erfolg).toEqual(['Schiedsrichter von 6 Spielen neu verteilt']);
+    expect(verteile(erst.danach).erfolg).toEqual(['Schiedsrichter bereits optimal verteilt']);
   });
 });

@@ -85,17 +85,22 @@ export function useScheduleEditActions({ tournament, draft, onTournamentUpdate, 
   const handleRedistributeSR = useCallback(() => {
     if (!isEditing) { return; }
     const { step, overwrittenManualIds } = redistributeOpenReferees(working);
-    // Bleiben Spiele offen, nennt die Meldung die Zahl mit dem Wortlaut der Vorschau (@W3-046)
-    const report = (message: string, result: Tournament) => {
-      const open = openRefereeCount(result);
-      showSuccess(open === 0 ? message : `${message}. ${tWizard('refereeOpen', { count: open })}`);
+    // Bleiben Spiele offen, ist es ein Hinweis statt eines Erfolgs und nennt die Zahl (@W3-046)
+    if (!step) {
+      const open = openRefereeCount(working);
+      if (open === 0) { showSuccess(t('actions.refereesAlreadyOptimal')); } else { showWarning(t('actions.refereesNoMore', { count: open })); }
+      return;
+    }
+    const add = () => {
+      addStep(step);
+      const done = t('actions.refereesRedistributed', { count: step.patches.length });
+      const open = openRefereeCount(applyDraftSteps(working, [step]).tournament);
+      if (open === 0) { showSuccess(done); } else { showWarning(`${done}. ${tWizard('refereeOpen', { count: open })}`); }
     };
-    if (!step) { report(t('actions.refereesAlreadyOptimal'), working); return; }
-    const add = () => { addStep(step); report(t('actions.refereesRedistributed', { count: step.patches.length }), applyDraftSteps(working, [step]).tournament); };
     if (overwrittenManualIds.length === 0) { add(); return; }
     // @W3-035: Handarbeit geht nicht still verloren
     void askOverwrite({ message: t('draft.overwriteManual', { count: overwrittenManualIds.length }) }).then((ok) => { if (ok) { add(); } });
-  }, [isEditing, working, addStep, askOverwrite, showSuccess, t, tWizard]);
+  }, [isEditing, working, addStep, askOverwrite, showSuccess, showWarning, t, tWizard]);
 
   const handleRedistributeFields = useCallback(() => {
     if (!isEditing) { return; }

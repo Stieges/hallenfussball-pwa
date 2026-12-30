@@ -16,7 +16,7 @@ import { cssVars } from '../design-tokens'
 import { useTranslation } from 'react-i18next';
 import { Select, Button } from './ui';
 import { Icons } from './ui/Icons';
-import { useIsMobile } from '../hooks/useIsMobile';
+import { useBreakpoint } from '../hooks/useBreakpoint';
 import { ConfirmDialog, useConfirmDialog } from './ui/ConfirmDialog';
 import { useRefereeChoices } from './schedule/refereeChoices';
 
@@ -52,6 +52,9 @@ function findOverlappingConflict(
   return null;
 }
 
+/** Zeichen vor dem Titel; um dieselbe Breite rückt der Hinweis darunter ein. */
+const TOGGLE_ICON = 20;
+
 interface RefereeAssignmentEditorProps {
   matches: ScheduledMatch[];
   refereeConfig: RefereeConfig;
@@ -73,7 +76,8 @@ export const RefereeAssignmentEditor: React.FC<RefereeAssignmentEditorProps> = (
   lockedMatchIds,
 }) => {
   const { t } = useTranslation('wizard');
-  const isMobile = useIsMobile();
+  // Handy: ohne eigenen Kasten, damit die Breite reicht. Bis Tablet: Auswahl unter der Spielangabe, sonst wird eines gequetscht
+  const { isMobile, isMobileOrTablet: isStacked } = useBreakpoint();
   const choices = useRefereeChoices(refereeConfig, teams);
   const resetDialog = useConfirmDialog({ title: t('refereeEditor.resetTitle'), message: t('refereeEditor.resetMessage'), variant: 'warning', confirmText: t('refereeEditor.resetConfirm') });
   // @OB-017: Zeitkonflikt-Rückfrage im Dialog der App, nie als Fenster des Browsers
@@ -154,12 +158,15 @@ export const RefereeAssignmentEditor: React.FC<RefereeAssignmentEditorProps> = (
   // Styles
   const containerStyle: CSSProperties = {
     marginTop: '24px',
-    // Am Handy ragt der Block in den Rand der Karte, damit die Auswahl je Spiel ganz lesbar bleibt
-    marginInline: isMobile ? `calc(-1 * ${cssVars.spacing.md})` : undefined,
-    padding: isMobile ? cssVars.spacing.sm : '20px',
-    background: cssVars.colors.accentSubtle,
-    borderRadius: cssVars.borderRadius.md,
-    border: `1px solid ${cssVars.colors.accentLight}`,
+    // Am Handy nur eine Linie nach oben: ein Kasten nähme der Auswahl Breite weg
+    ...(isMobile
+      ? { paddingTop: cssVars.spacing.sm, borderTop: `1px solid ${cssVars.colors.accentLight}` }
+      : {
+          padding: '20px',
+          background: cssVars.colors.accentSubtle,
+          borderRadius: cssVars.borderRadius.md,
+          border: `1px solid ${cssVars.colors.accentLight}`,
+        }),
   };
 
   const headerStyle: CSSProperties = {
@@ -228,31 +235,37 @@ export const RefereeAssignmentEditor: React.FC<RefereeAssignmentEditorProps> = (
   const matchesListStyle: CSSProperties = {
     display: 'flex',
     flexDirection: 'column',
-    gap: '8px',
+    gap: isMobile ? 0 : '8px',
     maxHeight: '500px',
     overflowY: 'auto',
     padding: isMobile ? 0 : '4px',
   };
 
-  const matchRowStyle = (matchId: string): CSSProperties => ({
-    display: 'grid',
-    // Am Handy steht die Auswahl unter der Spielangabe in voller Breite, sonst wäre sie abgeschnitten
-    gridTemplateColumns: isMobile ? 'auto 1fr' : '60px 1fr minmax(200px, max-content)',
-    gap: '12px',
-    alignItems: 'center',
-    // Am Handy nur Trennlinien: jeder Kasten im Kasten nimmt der Auswahl Breite weg
-    padding: isMobile ? `${cssVars.spacing.sm} 0` : '12px',
-    background: dragOverMatch === matchId
-      ? cssVars.colors.accentLight
-      : cssVars.colors.background,
-    ...(isMobile
-      ? { borderBottom: `1px solid ${cssVars.colors.border}` }
-      : {
-          border: `1px solid ${dragOverMatch === matchId ? cssVars.colors.accent : cssVars.colors.border}`,
-          borderRadius: cssVars.borderRadius.sm,
-        }),
-    transition: 'all 0.2s ease',
-  });
+  const matchRowStyle = (matchId: string): CSSProperties => {
+    // feste Nummernspalte, damit die Teamnamen untereinander stehen
+    const columns = `${cssVars.spacing.xxl} 1fr`;
+    const dragged = dragOverMatch === matchId;
+    return {
+      display: 'grid',
+      gridTemplateColumns: isStacked ? columns : '60px 1fr fit-content(50%)',
+      gap: '12px',
+      alignItems: 'center',
+      transition: 'all 0.2s ease',
+      // Am Handy nur Trennlinien, kein weißer Kasten
+      ...(isMobile
+        ? {
+            padding: `${cssVars.spacing.md} 0`,
+            background: dragged ? cssVars.colors.accentLight : 'transparent',
+            borderBottom: `1px solid ${cssVars.colors.border}`,
+          }
+        : {
+            padding: '12px',
+            background: dragged ? cssVars.colors.accentLight : cssVars.colors.background,
+            border: `1px solid ${dragged ? cssVars.colors.accent : cssVars.colors.border}`,
+            borderRadius: cssVars.borderRadius.sm,
+          }),
+    };
+  };
 
   const matchNumberStyle: CSSProperties = {
     fontSize: cssVars.fontSizes.md,
@@ -272,12 +285,12 @@ export const RefereeAssignmentEditor: React.FC<RefereeAssignmentEditorProps> = (
           <h3 style={titleStyle}>
             {/* Klick und Tastatur laufen zum Kopf hoch, der auf- und zuklappt */}
             <button type="button" aria-expanded={!isCollapsed} style={toggleStyle}>
-              <span style={toggleIconStyle}><Icons.ChevronDown /></span>
+              <span style={toggleIconStyle}><Icons.ChevronDown size={TOGGLE_ICON} /></span>
               {t('refereeEditor.title')}
             </button>
           </h3>
           {isCollapsed && (
-            <p style={{ fontSize: cssVars.fontSizes.sm, color: cssVars.colors.textSecondary, margin: '4px 0 0 24px' }}>
+            <p style={{ fontSize: cssVars.fontSizes.sm, color: cssVars.colors.textSecondary, margin: '4px 0 0', paddingLeft: `calc(${String(TOGGLE_ICON)}px + ${cssVars.spacing.sm})` }}>
               {t('refereeEditor.expandHint')}
             </p>
           )}
@@ -353,9 +366,10 @@ export const RefereeAssignmentEditor: React.FC<RefereeAssignmentEditorProps> = (
                 {t('refereeEditor.matchMeta', { time: match.time, field: match.field })}
               </div>
             </div>
-            <div style={isMobile ? { gridColumn: '1 / -1' } : undefined}>
+            <div style={isStacked ? { gridColumn: '1 / -1' } : undefined}>
             <Select
               label=""
+              compact={isMobile}
               disabled={lockedMatchIds?.has(match.id)}
               data-testid={`referee-select-${match.id}`}
               value={match.referee?.toString() ?? ''}

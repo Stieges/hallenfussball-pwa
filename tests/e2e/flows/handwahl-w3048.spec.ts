@@ -25,7 +25,7 @@ async function zurVorschau(page: Page): Promise<void> {
   await expect(page.locator('[data-testid="preview-publish"]')).toBeVisible({ timeout: 15000 });
 }
 
-async function oeffneVorschau(page: Page, schiedsrichter = 4): Promise<void> {
+async function oeffneVorschau(page: Page, schiedsrichter = 4, teams = 6): Promise<void> {
   await page.goto('/#/tournament/new');
   await page.locator('input[placeholder*="Hallencup"]').first().fill('Hallencup Nord');
   await page.locator('input[placeholder*="Sporthalle"]').first().fill('Sporthalle Nordheim');
@@ -34,7 +34,7 @@ async function oeffneVorschau(page: Page, schiedsrichter = 4): Promise<void> {
   await weiter(page, 2);
   await page.locator('[data-testid="wizard-type-classic"]').click();
   await weiter(page, 3);
-  await stelle(page, 'Anzahl Teams', 6);
+  await stelle(page, 'Anzahl Teams', teams);
   await stelle(page, 'Anzahl Felder', 2);
   await page.getByRole('button', { name: /Schiedsrichter/ }).and(page.locator('[aria-expanded]')).click();
   await page.getByLabel('Schiedsrichter-Modus').selectOption('organizer');
@@ -151,39 +151,92 @@ const passt = (page: Page): Promise<Array<{ fehlt: number; hoehe: number }>> =>
     return { fehlt: Math.max(0, Math.ceil(text - platz)), hoehe: select.getBoundingClientRect().height };
   }));
 
-for (const [breite, hoehe] of [[360, 740], [390, 844], [1440, 900]] as const) {
-  test(`@W3-048 Auswahl je Spiel ist ganz lesbar, Block per Tastatur bedienbar (${String(breite)} px)`, async ({ page }) => {
+/** Abstände des Blocks zu den Rändern der Karte, in der er steht. */
+const luftZurKarte = (page: Page): Promise<{ links: number; rechts: number }> =>
+  page.locator('.referee-assignment-editor').evaluate((block) => {
+    let karte = block.parentElement!;
+    while (karte.parentElement) {
+      const stil = getComputedStyle(karte);
+      if (stil.boxShadow !== 'none' || parseFloat(stil.borderLeftWidth) > 0) { break; }
+      karte = karte.parentElement;
+    }
+    const innen = block.getBoundingClientRect();
+    const aussen = karte.getBoundingClientRect();
+    return { links: innen.left - aussen.left, rechts: aussen.right - innen.right };
+  });
+
+/** Lage von Nummer, Spielangabe und Auswahl in den ersten Zeilen. */
+const zeilen = (page: Page) => editorSpiele(page).evaluateAll((selects) => selects.slice(0, 12).map((select) => {
+  let zeile = select.parentElement!;
+  while (zeile.style.display !== 'grid') { zeile = zeile.parentElement!; }
+  const [nummer, angabe] = Array.from(zeile.children).map((c) => c.getBoundingClientRect());
+  const rahmen = zeile.getBoundingClientRect();
+  const feld = select.getBoundingClientRect();
+  return {
+    nummerLinks: nummer.left - rahmen.left,
+    auswahlRechts: rahmen.right - feld.right,
+    angabeX: angabe.left,
+    unterDerAngabe: feld.top >= angabe.bottom,
+    grund: getComputedStyle(zeile).backgroundColor,
+  };
+}));
+
+async function pruefeBlock(page: Page, breite: number): Promise<void> {
+  const luft = await luftZurKarte(page);
+  expect(luft.links).toBeGreaterThanOrEqual(8);
+  expect(luft.rechts).toBeGreaterThanOrEqual(8);
+  for (const auswahl of await passt(page)) {
+    expect(auswahl.fehlt).toBe(0);
+    expect(auswahl.hoehe).toBeGreaterThanOrEqual(44);
+  }
+  // nichts läuft seitlich über, weder die Seite noch die Liste der Spiele
+  const ueberlauf = await editorSpiele(page).first().evaluate((select) => {
+    let weit = document.documentElement.scrollWidth - document.documentElement.clientWidth;
+    for (let e = select.parentElement; e; e = e.parentElement) {
+      if (getComputedStyle(e).overflowX !== 'visible') { weit = Math.max(weit, e.scrollWidth - e.clientWidth); }
+    }
+    return weit;
+  });
+  expect(ueberlauf).toBe(0);
+  const reihen = await zeilen(page);
+  // Teamnamen untereinander bündig
+  expect(new Set(reihen.map((r) => Math.round(r.angabeX))).size).toBe(1);
+  for (const reihe of reihen) {
+    // gleicher Innenabstand links und rechts
+    expect(Math.abs(reihe.nummerLinks - reihe.auswahlRechts)).toBeLessThanOrEqual(1);
+    expect(reihe.unterDerAngabe).toBe(breite < 1024);
+    // am Handy kein weißer Kasten, nur Trennlinien
+    if (breite < 768) { expect(reihe.grund).toBe('rgba(0, 0, 0, 0)'); }
+  }
+}
+
+for (const [breite, hoehe] of [[360, 740], [390, 844], [768, 1024], [1440, 900]] as const) {
+  test(`@W3-048 Block „Zuweisung“: in der Karte, Auswahl lesbar, per Tastatur bedienbar (${String(breite)} px)`, async ({ page }) => {
     await page.setViewportSize({ width: breite, height: hoehe });
-    await oeffneVorschau(page);
+    // 8 Teams, 2 Schiedsrichter: zweistellige Spielzahl in der Auswahl
+    await oeffneVorschau(page, 2, 8);
     const schalter = page.getByRole('button', { name: /Manuelle Schiedsrichter-Zuweisung/ });
     await expect(schalter).toHaveAttribute('aria-expanded', 'false');
+    // Hinweis bündig mit dem Titel
+    const titel = await schalter.evaluate((taste) => {
+      const bereich = document.createRange();
+      bereich.selectNodeContents(taste.lastChild!);
+      return bereich.getBoundingClientRect().left;
+    });
+    const hinweis = (await page.getByText('Klicken zum Aufklappen').boundingBox())!;
+    const einzug = await page.getByText('Klicken zum Aufklappen').evaluate((p) => parseFloat(getComputedStyle(p).paddingLeft));
+    expect(Math.abs(hinweis.x + einzug - titel)).toBeLessThanOrEqual(1);
     await schalter.focus();
     await page.keyboard.press('Enter');
     await expect(schalter).toHaveAttribute('aria-expanded', 'true');
     await expect(schalter).not.toContainText(/[▼🟨]/u);
-    for (const auswahl of await passt(page)) {
-      expect(auswahl.fehlt).toBe(0);
-      expect(auswahl.hoehe).toBeGreaterThanOrEqual(44);
-    }
-    // nichts läuft seitlich über, weder die Seite noch die Liste der Spiele
-    const ueberlauf = await editorSpiele(page).first().evaluate((select) => {
-      let weit = document.documentElement.scrollWidth - document.documentElement.clientWidth;
-      for (let e = select.parentElement; e; e = e.parentElement) {
-        if (getComputedStyle(e).overflowX !== 'visible') { weit = Math.max(weit, e.scrollWidth - e.clientWidth); }
-      }
-      return weit;
-    });
-    expect(ueberlauf).toBe(0);
+    await pruefeBlock(page, breite);
     await page.keyboard.press('Space');
     await expect(schalter).toHaveAttribute('aria-expanded', 'false');
     // derselbe Block im Spielplan des fertigen Turniers
     const id = await stelleFertig(page);
     await page.goto(`/#/tournament/${id}/schedule`);
     await schalter.click();
-    for (const auswahl of await passt(page)) { expect(auswahl.fehlt).toBe(0); }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
-    const block = (await page.locator('.referee-assignment-editor').boundingBox())!;
-    expect(block.x).toBeGreaterThanOrEqual(0);
-    expect(block.x + block.width).toBeLessThanOrEqual(breite);
+    await pruefeBlock(page, breite);
   });
 }

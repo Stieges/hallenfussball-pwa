@@ -1169,6 +1169,8 @@
     "matchesSwapped": "Spiele {{match1}} und {{match2}} getauscht",
     "matchAlreadyFinished": "Dieses Spiel ist bereits beendet. Verwende \"Ergebnis korrigieren\".",
     "changesSaved": "Spielplan-Änderungen gespeichert",
+    "refereesNoMore_one": "Mehr geht nicht: {{count}} Spiel hat noch keinen Schiedsrichter",
+    "refereesNoMore_other": "Mehr geht nicht: {{count}} Spiele haben noch keinen Schiedsrichter",
     "refereesRedistributed_one": "Schiedsrichter von {{count}} Spiel neu verteilt",
     "refereesRedistributed_other": "Schiedsrichter von {{count}} Spielen neu verteilt",
     "fieldsRedistributed_one": "Feld von {{count}} Spiel neu verteilt",
