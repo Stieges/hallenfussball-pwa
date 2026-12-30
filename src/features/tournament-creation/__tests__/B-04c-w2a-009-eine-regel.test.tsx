@@ -59,7 +59,8 @@ function speichereTurnier(): Tournament {
   draftSpy.mockClear();
   render(<Harness />);
   fireEvent.click(screen.getByTestId('finals-preset-top-4'));
-  fireEvent.click(screen.getByTestId('tiebreaker-goldenGoal'));
+  fireEvent.change(screen.getByTestId('tiebreaker-all'), { target: { value: 'goldenGoal' } });
+  fireEvent.click(screen.getByTestId('tiebreaker-by-round-knopf'));
   fireEvent.change(screen.getByTestId('tiebreaker-round-semifinal'), {
     target: { value: 'shootout' },
   });

@@ -13,6 +13,7 @@ import { Tournament, TournamentType, PlacementCriterion } from '../types/tournam
 import { countMatchesWithResults, deleteTeamSafely } from '../utils/teamHelpers';
 import { getSportConfig, DEFAULT_SPORT_ID } from '../config/sports';
 import { TournamentCreationService } from '../core/services/TournamentCreationService';
+import { finalsConfigWithPreset } from '../core/models/finalsDefaults';
 import { withGroupCount } from '../core/models/groupAssignment';
 import { followRefereeDefault } from '../core/models/refereeDefault';
 import { useRepository } from './useRepository';
@@ -189,13 +190,7 @@ export function useTournamentWizard(
       // When switching to groupsAndFinals, apply sport-specific default finals preset
       if (field === 'groupSystem' && value === 'groupsAndFinals') {
         const sportConfig = getSportConfig(prev.sportId ?? DEFAULT_SPORT_ID);
-        updated.finalsConfig = {
-          ...prev.finalsConfig,
-          preset: sportConfig.defaults.defaultFinalsPreset,
-          tiebreaker: prev.finalsConfig?.tiebreaker ?? sportConfig.rules.defaultTiebreaker,
-          tiebreakerDuration:
-            prev.finalsConfig?.tiebreakerDuration ?? sportConfig.rules.defaultTiebreakerDuration,
-        };
+        updated.finalsConfig = finalsConfigWithPreset(prev.finalsConfig, sportConfig.defaults.defaultFinalsPreset, prev);
       }
 
       return updated;
