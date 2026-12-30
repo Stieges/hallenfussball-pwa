@@ -144,7 +144,8 @@ test.describe('@LZ-102 „Klärung offen“ führt zur Klärung und lässt sich 
           await page.goto(`/#/tournament/${ids.tournamentId}/admin/dashboard`);
           await page.getByTestId('tournament-finish-open').click({ timeout: 20_000 });
           await expect(page.getByTestId('finish-open-list')).toBeVisible({ timeout: 20_000 });
-          return page.locator('[data-testid="finish-open-item"][data-target*="abschnitt=konflikte"]');
+          // nur der eigene Eintrag: PC und Handy laufen gleichzeitig auf demselben Cup
+          return page.locator(`[data-testid="finish-open-item"][data-target$="abschnitt=konflikte&konflikt=${id}"]`);
         };
         const eintrag = await oeffne();
         await expect(eintrag).toContainText('Nicht übernommen');
