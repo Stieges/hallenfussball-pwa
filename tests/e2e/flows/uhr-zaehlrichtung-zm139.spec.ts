@@ -91,7 +91,7 @@ test.describe('@ZM-139 Zählrichtung auf den Sichten', () => {
   });
 
   for (const hoehe of [620, 800]) {
-    test(`@SL-198 Laptop-Cockpit 1280 × ${String(hoehe)}: „Restzeit x“ in der größeren Schrift macht die Tafel nicht höher`, async ({ page, seedIndexedDB }) => {
+    test(`@SL-198 Laptop-Cockpit 1280 × ${String(hoehe)}: Balken füllt sich, „Restzeit x“ in der größeren Schrift macht die Tafel nicht höher`, async ({ page, seedIndexedDB }) => {
       await page.clock.setFixedTime(START);
       await page.setViewportSize({ width: 1280, height: hoehe });
       await seedIndexedDB({ tournaments: [cup({ minuten: 9, perioden: 1, einstellungen: { timerDirection: 'elapsed' } })] });
@@ -99,6 +99,8 @@ test.describe('@ZM-139 Zählrichtung auf den Sichten', () => {
       await page.clock.setFixedTime(new Date(START.getTime() + 220_000));
       const zeile = page.getByTestId('scoreboard-clock-sub');
       await expect(zeile).toHaveText('Restzeit 5:20');
+      // @ZM-145: der Balken im Cockpit füllt sich wie am Monitor (3:40 von 9:00)
+      expect(Number(await page.getByTestId('scoreboard-zeitbalken').getAttribute('data-anteil'))).toBeCloseTo(220 / 540, 2);
       const tafel = async (): Promise<number> => (await page.getByTestId('scoreboard').boundingBox())?.height ?? -1;
       await bild(page, `cockpit-1280x${String(hoehe)}-elapsed`);
       const mitMittlerer = await tafel();

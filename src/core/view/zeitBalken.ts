@@ -5,7 +5,6 @@
  * Der gefüllte Anteil ist der Rest durch die Länge (des Abschnitts bzw. der Pause) und nimmt mit der Restzeit ab. Zählt die
  * Uhr vorwärts (@ZM-139), ist es beim Abschnitt die gespielte Zeit durch die Länge: der Balken wächst von links und ist am
  * Ende voll (@ZM-145). Die Pause läuft in beiden Richtungen herunter.
- * Die Cockpit-Tafel übergibt die Richtung noch nicht (offen: V2 aus dem Review zu #825, ein bestehender @SL-198-Test verlangt dort denselben Balken).
  * Ton: Grün läuft, Grau angehalten, Gedämpft Pause, Violett nur in der Schlussphase der Uhr-Art „durchlaufend, letzte x
  * Minuten angehalten“ – nie Rot (Rot gehört dem Live-Abzeichen). Ist die Spielzeit abgelaufen, ist er leer; die Spur bleibt.
  */
