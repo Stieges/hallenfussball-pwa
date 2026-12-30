@@ -5,7 +5,7 @@
 import { describe, it, expect } from 'vitest';
 import type { Match, Tournament } from '../../../../types/tournament';
 import { redistributeOpenReferees } from '../refereeRedistribution';
-import { hallencup, spiel } from './draftFixture';
+import { at, hallencup, spiel } from './draftFixture';
 
 function neu(t: Tournament): Array<number | undefined> {
   const { step } = redistributeOpenReferees(t);
@@ -52,5 +52,25 @@ describe('neu verteilen: beendete und laufende Spiele', () => {
     const beendet = (n: number, referee: number): Match => spiel(n, { matchStatus: 'finished', referee });
     const t = turnier(2, [beendet(1, 1), beendet(3, 1), beendet(5, 2), spiel(9, { referee: undefined })]);
     expect(neu(t)).toEqual([1, 1, 2, 2]);
+  });
+});
+
+describe('neu verteilen: angepfiffene Spiele ohne Schiedsrichter', () => {
+  it('ein beendetes Spiel ohne Schiedsrichter verbraucht keinen', () => {
+    const t = turnier(1, [
+      spiel(1, { matchStatus: 'finished', referee: 1 }),
+      spiel(2, { matchStatus: 'finished', referee: undefined }),
+      spiel(3, { field: 3, scheduledTime: at(0), referee: undefined }),
+    ]);
+    expect(neu(t)).toEqual([1, undefined, 1]);
+  });
+
+  it.each(['running', 'paused', 'finished'] as const)('ein Spiel im Stand „%s“ ohne Schiedsrichter nimmt dem Spiel daneben seinen nicht weg', (matchStatus) => {
+    const t = hallencup({
+      refereeConfig: { mode: 'organizer', numberOfReferees: 1, manualAssignments: { s2: 1 } },
+      matches: [spiel(1, { matchStatus, referee: undefined }), spiel(2, { referee: 1 })],
+    });
+    expect(neu(t)).toEqual([undefined, 1]);
+    expect(redistributeOpenReferees(t).overwrittenManualIds).toEqual([]);
   });
 });

@@ -5,12 +5,13 @@
  * Regeln = dieselben wie beim Erzeugen des Spielplans (`assignReferees`). Angepfiffene Spiele (läuft, Halbzeit,
  * beendet) behalten ihren Schiedsrichter und ihre Hand-Zuteilung; Uhrzeiten, Felder und Ergebnisse bleiben unberührt.
  * Belegt ist nur, wer noch pfeift: Beim Veranstalter-Schiedsrichter zählt ein beendetes Spiel als Einsatz, hält ihn
- * aber nicht fest; ein abgesetztes Spiel rechnet nicht mit und bleibt, wie es ist.
+ * aber nicht fest; ein abgesetztes Spiel rechnet nicht mit und bleibt, wie es ist. Ebenso rechnet ein angepfiffenes
+ * Spiel ohne Schiedsrichter nicht mit: Es bekommt keinen mehr und darf deshalb auch keinen belegen.
  * Rein (kein React).
  */
 import { assignReferees } from '../../../core/generators/refereeAssigner';
 import { matchDurationMinutes } from '../../../core/services/scheduleShift';
-import type { Tournament } from '../../../types/tournament';
+import type { Match, Tournament } from '../../../types/tournament';
 import { isStartedMatch } from '../../schedule-editor/utils/startedGuard';
 import type { DraftStep, MatchPatch } from './draftSteps';
 
@@ -38,7 +39,8 @@ export function redistributeOpenReferees(
 
   const startedIds = new Set(tournament.matches.filter(isStartedMatch).map((m) => m.id));
   // Bei „Teams pfeifen“ hängt die Zuteilung an der Reihenfolge je Feld, dort bleibt alles beim Alten.
-  const idle = new Set(config.mode === 'organizer' ? tournament.matches.filter((m) => m.matchStatus === 'skipped').map((m) => m.id) : []);
+  const out = (m: Match): boolean => m.matchStatus === 'skipped' || (startedIds.has(m.id) && !m.referee);
+  const idle = new Set(config.mode === 'organizer' ? tournament.matches.filter(out).map((m) => m.id) : []);
   const times = [...new Set(tournament.matches.flatMap((m) => timeOf(m.scheduledTime) ?? []))].sort((a, b) => a - b);
   const slotOf = new Map(times.map((t, index) => [t, index]));
   const input = tournament.matches.filter((m) => !idle.has(m.id)).map((m) => {
