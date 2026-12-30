@@ -22,7 +22,7 @@ function Harness({ start }: { start: FinalsConfig }) {
   );
 }
 
-const k = (schluessel: string) => new RegExp(`${schluessel.replace(/\./g, '\\.')}$`);
+const k = (schluessel: string) => (name: string) => name.endsWith(schluessel);
 const zeige = (start: FinalsConfig = { preset: 'top-4' }) => render(<Harness start={start} />);
 const alle = () => screen.getByRole<HTMLSelectElement>('combobox', { name: k('finalsConfig.tiebreaker.allKnockout') });
 const runde = (name: string) =>
