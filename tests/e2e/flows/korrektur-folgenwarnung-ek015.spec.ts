@@ -48,6 +48,16 @@ function turnierMitFolgespielen(folge: Folgestand): Record<string, unknown> {
 
 const folgeZeile = (page: Page, id: string) => page.locator(`[data-testid="final-row-${id}"]:visible, [data-testid="final-card-${id}"]:visible`).first();
 
+/**
+ * Die Paarung eines Folgespiels: die beiden Teamnamen. Nicht der ganze Zeilentext – bei laufenden Spielen gehört die Restzeit
+ * dazu, die später erscheint und weiterläuft.
+ */
+async function paarung(page: Page, id: string): Promise<string[]> {
+  const namen = folgeZeile(page, id).locator('[data-teamname]');
+  await expect(namen).toHaveCount(2);
+  return namen.allInnerTexts();
+}
+
 async function korrigiereHalbfinale1(page: Page, heim: number, gast: number): Promise<void> {
   await page.goto(`/#/tournament/${ID}/schedule`);
   const zeile = page.locator(`[data-testid="final-row-${HF1}"]:visible, [data-testid="final-card-${HF1}"]:visible`).first();
@@ -73,7 +83,7 @@ test.describe('@EK-015 Korrektur-Dialog: Folgenwarnung (offline, Gast = Turnierl
       await seedIndexedDB({ tournaments: [turnierMitFolgespielen(stand)] });
       await korrigiereHalbfinale1(page, 2, 3);
       // Paarungen von Finale und Spiel um Platz 3 vor der Korrektur (nach dem Eintrag 2:1)
-      const paarungenVorher = [await folgeZeile(page, FINALE).innerText(), await folgeZeile(page, PLATZ_3).innerText()];
+      const paarungenVorher = [await paarung(page, FINALE), await paarung(page, PLATZ_3)];
 
       const warnung = page.getByTestId('result-entry-folgen');
       await expect(warnung).toBeVisible();
@@ -97,7 +107,7 @@ test.describe('@EK-015 Korrektur-Dialog: Folgenwarnung (offline, Gast = Turnierl
       } else {
         await expect(folgeZeile(page, HF1).getByText(/2\s?:\s?3/)).toBeVisible({ timeout: 10_000 });
       }
-      expect([await folgeZeile(page, FINALE).innerText(), await folgeZeile(page, PLATZ_3).innerText()]).toEqual(paarungenVorher);
+      expect([await paarung(page, FINALE), await paarung(page, PLATZ_3)]).toEqual(paarungenVorher);
     });
   }
 
