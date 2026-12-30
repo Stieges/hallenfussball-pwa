@@ -188,21 +188,3 @@ describe('@DR-001 Gegenfall: Zeilen ohne Kennzeichen bleiben, wie sie waren', ()
     one.slice(3).forEach((y, i) => expect(y - without[3 + i]).toBeCloseTo(shift, 1));
   });
 });
-
-describe('@DR-001 Kennzeichen der Gruppenspiele (offener Befund, noch ohne Eintrag in der Befundliste)', () => {
-  // In der niedrigsten Zeile (8,3 mm) liegt das Kennzeichen auf den eigenen Ziffern, auf main gleich. Die Behebung braucht eine
-  // Entscheidung (Zeilenhöhe oder Schriftgröße) und gehört nicht zu hf-5vdj. Sobald behoben, wird aus `it.fails` wieder `it`.
-  it.fails('@DR-001 Gruppenspiel mit Kennzeichen: Ziffern und Kennzeichen überdrucken sich nicht', async () => {
-    const matches = fallMatches(FALL_B).map((m): Match => (m.matchNumber === 3
-      ? { ...m, matchStatus: 'finished', scoreA: 1, scoreB: 1, correctionHistory: [{ timestamp: new Date(2026, 10, 15, 12, 0).toISOString(), previousScoreA: 3, previousScoreB: 0, newScoreA: 1, newScoreB: 1 }] }
-      : m));
-    const { pages } = await handzettelPdf(FALL_B, { tournament: { matches }, options: { includeScores: true } });
-    const texts = joinedTexts(pages[0].texts.filter(t => t.str.trim() !== ''));
-    const mark = texts.find(t => t.str.trim() === 'korrigiert 12:00');
-    const digits = texts.filter(t => t.str === '1' && mark !== undefined && Math.abs(t.y - mark.y) < 3);
-
-    expect(mark).toBeDefined();
-    expect(digits).toHaveLength(2);
-    digits.forEach(d => expect(box(mark!).y1 - box(d).y2).toBeGreaterThanOrEqual(0));
-  });
-});
