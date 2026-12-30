@@ -65,7 +65,7 @@ function sideOf(name: string, origin: string | undefined, col: ColumnModel, key:
   return { side: { name: lines, runs } };
 }
 
-/** Kleine Paare in der Spalte `shootout`: je Art eine Stufe; bei einem beendeten Spiel steht der Wert statt der Linien. */
+/** Kleine Paare in der Spalte `shootout`: je Art eine Stufe; bei einem beendeten Spiel steht der Wert bzw. der Zusatz statt der Linien. */
 function smallOf(src: RowSource, cols: ColumnModel[], lineY: number, texts: RowTexts): { lines: WriteLine[]; runs: TextRun[] } {
   const lines: WriteLine[] = [];
   const runs: TextRun[] = [];
@@ -78,10 +78,17 @@ function smallOf(src: RowSource, cols: ColumnModel[], lineY: number, texts: RowT
   const first = stacked ? printWriteLine.minWriteSpace : 0;
   const half = printWriteLine.small + printWriteLine.smallColon / 2;
   src.small.forEach((kind, i) => {
-    const value = kind === 'overtime' ? done?.overtime : done?.penalty;
-    if (done && !value) { return; }
+    const value = kind === 'overtime' ? undefined : done?.penalty;
+    const note = kind === 'overtime' && done?.afterOvertime === true;
+    if (done && !value && !note) { return; }
     const y = lineY + first + i * pairStep();
     const label = kind === 'overtime' ? texts.overtime : texts.shootout;
+    // Verlängerung: nur der Zusatz, an der Stelle des Wertes – der Stand steht schon als Ergebnis da (@OB-097)
+    if (note) {
+      const noteY = y - printFinals.baselineRise;
+      runs.push(stacked ? run(label, mid, noteY, printFinals.smallPt, 'normal', 'center') : run(label, col.x + col.w, noteY, printFinals.smallPt, 'normal', 'right'));
+      return;
+    }
     if (value) {
       runs.push(run(`${value.a} : ${value.b}`, mid, y - printFinals.baselineRise, printType.body, 'bold', 'center'));
     } else {

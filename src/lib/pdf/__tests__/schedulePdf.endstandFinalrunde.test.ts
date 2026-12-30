@@ -1,6 +1,6 @@
 /**
  * @DR-054 Die Finalrunde im Endstand steht als ruhiges Raster mit lesbarem Zusatzergebnis: eigene Seite ohne Platzliste, dünne graue Linien um
- * jede Zelle, alle Spielzeilen gleich hoch, Ergebnis hinterlegt, Spaltenköpfe mittig, Zusatzzeile mit Wort und fetter Zahl nebeneinander,
+ * jede Zelle, alle Spielzeilen gleich hoch, Ergebnis hinterlegt, Spaltenköpfe mittig, Zusatzzeile mit Wort und fetter Zahl nebeneinander (nach Verlängerung ohne zweiten Stand, @OB-097),
  * Rundennamen fett mit Akzentlinie ab der zweiten Runde, keine Zebra-Zeilen. Gelesen aus dem fertigen PDF (pdfjs), Daten des Mockups.
  */
 import { describe, expect, it } from 'vitest';
@@ -71,12 +71,15 @@ describe('@DR-054 Finalrunde im Endstand', () => {
     expect(hoehen[0]).toBeGreaterThanOrEqual(printFinalsGrid.rowHeight - 0.05);
   });
 
-  it('Finale mit Verlängerung UND Strafstoßschießen (zwei Zusatzzeilen): alle Zeilen werden gleich hoch, nicht nur diese', async () => {
-    const pages = await endstandPages(endstandHallencup({}, [], { overtimeScoreA: 2, overtimeScoreB: 2, penaltyScoreA: 5, penaltyScoreB: 4, decidedBy: 'penalty' }));
+  it('Finale mit Strafstoßschießen UND Korrektur (zwei Zusatzzeilen): alle Zeilen werden gleich hoch, nicht nur diese', async () => {
+    const pages = await endstandPages(endstandHallencup({}, [], {
+      overtimeScoreA: 2, overtimeScoreB: 2, penaltyScoreA: 5, penaltyScoreB: 4, decidedBy: 'penalty',
+      correctionHistory: [{ timestamp: '2026-11-28T12:00:00', previousScoreA: 1, previousScoreB: 0, newScoreA: 1, newScoreB: 1 }],
+    }));
     const page = pages.find(p => p.texts.some(t => trim(t) === 'Halbfinale'))!;
     const hoehen = zeilen(page).map(z => z.bottom - z.top);
 
-    expect(page.texts.map(trim)).toEqual(expect.arrayContaining(['2 : 2', '5 : 4']));
+    expect(page.texts.map(trim)).toEqual(expect.arrayContaining(['5 : 4', 'korrigiert 12:00']));
     expect(Math.max(...hoehen) - Math.min(...hoehen)).toBeLessThan(0.05);
     expect(hoehen[0]).toBeGreaterThan(printFinalsGrid.rowHeight + 1);
   });
@@ -106,7 +109,7 @@ describe('@DR-054 Finalrunde im Endstand', () => {
     }
   });
 
-  it.each([['Strafstoßschießen', '4 : 3'], ['Verlängerung', '1 : 0']])('Zusatzzeile „%s %s“: Wort und fette Zahl nebeneinander auf einer Grundlinie, Zahl mindestens 12 pt, mittig in der Ergebnis-Zelle', async (wort, zahl) => {
+  it.each([['Strafstoßschießen', '4 : 3']])('Zusatzzeile „%s %s“: Wort und fette Zahl nebeneinander auf einer Grundlinie, Zahl mindestens 12 pt, mittig in der Ergebnis-Zelle', async (wort, zahl) => {
     const { page } = await finalSeite();
     const w = page.texts.find(t => trim(t) === wort && t.size < 10)!;
     const z = page.texts.find(t => trim(t) === zahl && t.size >= printFinalsGrid.extraValuePt - 0.05 && t.size < 13)!;
@@ -120,6 +123,15 @@ describe('@DR-054 Finalrunde im Endstand', () => {
     expect(istFett(page, w)).toBe(false);
     expect(Math.abs(w.size - printFinalsGrid.extraWordPt)).toBeLessThan(0.05);
     expect(Math.abs((w.x + z.x + z.w) / 2 - MITTEN.ergebnis)).toBeLessThan(0.3);
+  });
+
+  it('@OB-097 Zusatzzeile „nach Verlängerung“: allein, ohne Zahl, mittig in der Ergebnis-Zelle', async () => {
+    const { page } = await finalSeite();
+    const w = page.texts.find(t => trim(t) === 'nach Verlängerung')!;
+
+    expect(Math.abs(w.size - printFinalsGrid.extraWordPt)).toBeLessThan(0.05);
+    expect(Math.abs(w.x + w.w / 2 - MITTEN.ergebnis)).toBeLessThan(0.3);
+    expect(page.texts.map(trim)).not.toContain('1 : 0');
   });
 
   it('Spiele ohne Zusatz haben keine Zusatzzeile (14 und 15)', async () => {

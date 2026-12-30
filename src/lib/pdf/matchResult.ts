@@ -3,6 +3,7 @@
  * Rückgabe ist ein Zustand, kein Text: Ziffern nur bei `final`; `live` (laufend oder unterbrochen) steht im Ausdruck wie `empty`,
  * ohne „läuft“ und ohne Zwischenstand (@DR-019). Nur Rechnen, ohne Zeichnen.
  */
+import { matchFinalScore } from '../../core/view/finalScore';
 import type { StatefulMatch } from './tournamentState';
 
 /**
@@ -11,15 +12,16 @@ import type { StatefulMatch } from './tournamentState';
  */
 export type ResultMark = { kind: 'awarded' } | { kind: 'corrected'; at: Date };
 
-/** Zwei Tore-Zahlen eines Spielabschnitts (nach Verlängerung, Strafstoßschießen). */
+/** Zwei Tore-Zahlen (Strafstoßschießen). */
 export interface ScorePair { a: number; b: number }
 
 /**
  * `skipped` ist eine eigene Art (B-28 C1, a3-4-Review N5): ein ausgefallenes Spiel bekommt keine Schreibfelder, anders
- * als `empty`. `overtime` und `penalty` tragen die Zahlen, soweit das Turnier sie hat (N6).
+ * als `empty`. `scoreA`/`scoreB` sind der Endstand samt Verlängerung aus `matchFinalScore` (@OB-097), `afterOvertime` der Zusatz
+ * „nach Verlängerung“ ohne zweiten Stand; `penalty` steht getrennt, wenn das Strafstoßschießen entschieden hat (@ET-013).
  */
 export type ResultState =
-  | { kind: 'final'; scoreA: number; scoreB: number; mark?: ResultMark; overtime?: ScorePair; penalty?: ScorePair }
+  | { kind: 'final'; scoreA: number; scoreB: number; mark?: ResultMark; afterOvertime?: true; penalty?: ScorePair }
   | { kind: 'live' }
   | { kind: 'skipped' }
   | { kind: 'empty' };
@@ -50,21 +52,22 @@ export function resultState(match: StatefulMatch, options: ResultOptions = {}): 
     case 'paused':
       return { kind: 'live' };
     case 'finished': {
-      if (match.scoreA === undefined || match.scoreB === undefined) {
+      const score = matchFinalScore(match);
+      if (score === null) {
         return { kind: 'empty' };
       }
       const korrigiert = match.correctionHistory?.at(-1);
-      const state: ResultState = { kind: 'final', scoreA: match.scoreA, scoreB: match.scoreB };
+      const state: ResultState = { kind: 'final', scoreA: score.a, scoreB: score.b };
       if (match.decidedBy === 'forfeit') {
         state.mark = { kind: 'awarded' };
       } else if (korrigiert) {
         state.mark = { kind: 'corrected', at: new Date(korrigiert.timestamp) };
       }
-      if (match.overtimeScoreA !== undefined && match.overtimeScoreB !== undefined) {
-        state.overtime = { a: match.overtimeScoreA, b: match.overtimeScoreB };
+      if (score.decidedBy === 'overtime' || score.decidedBy === 'goldenGoal') {
+        state.afterOvertime = true;
       }
-      if (match.penaltyScoreA !== undefined && match.penaltyScoreB !== undefined) {
-        state.penalty = { a: match.penaltyScoreA, b: match.penaltyScoreB };
+      if (score.penalty !== undefined) {
+        state.penalty = score.penalty;
       }
       return state;
     }

@@ -535,18 +535,21 @@ export const ScheduleEditor: React.FC<ScheduleEditorProps> = ({
     setIsConflictDialogOpen(false);
   }, [saveChanges]);
 
-  // Handle auto-reassign
+  // Automatik vorab rein berechnen: die Taste steht nur da, wenn sie etwas ändert (@W3-051)
+  const autoResolveChanges = useMemo(
+    () => autoReassignReferees(tournament.matches, tournament.refereeConfig, {
+      target: 'referee',
+      optimizeForFairness: true,
+      timing: tournament,
+      excludeMatchIds: tournament.matches.filter(m => getMatchStartState([m]) === 'started').map(m => m.id),
+    }).changes,
+    [tournament]
+  );
   const handleAutoReassign = useCallback(() => {
-    const result = autoReassignReferees(
-      tournament.matches,
-      tournament.refereeConfig,
-      { target: 'referee', optimizeForFairness: true }
-    );
-
-    for (const change of result.changes) {
+    for (const change of autoResolveChanges) {
       updateMatchReferee(change.matchId, change.newValue as number);
     }
-  }, [tournament.matches, tournament.refereeConfig, updateMatchReferee]);
+  }, [autoResolveChanges, updateMatchReferee]);
 
   // Handle balance workloads
   const handleBalanceWorkloads = useCallback(() => {
@@ -752,7 +755,7 @@ export const ScheduleEditor: React.FC<ScheduleEditorProps> = ({
           matches={tournament.matches}
           onSaveAnyway={!conflictResult.hasErrors ? handleSaveAnyway : undefined}
           onAutoResolve={handleAutoReassign}
-          canAutoResolve={tournament.refereeConfig?.mode === 'organizer'}
+          canAutoResolve={tournament.refereeConfig?.mode === 'organizer' && autoResolveChanges.length > 0}
         />
       </div>
     </DndContext>

@@ -13,6 +13,14 @@ import { wrapName } from './nameLines';
 import { ascent, run } from './text';
 import type { TextBlock } from './types';
 
+/** Ein beendetes Spiel bekommt auch dann Platz für Zusatz bzw. Strafstoß, wenn die heutige Regel der Runde ihn nicht vorsieht (@OB-097). */
+function smallOfState(small: RowSource['small'], state: RowSource['state']): RowSource['small'] {
+  if (state.kind !== 'final') { return small; }
+  const overtime = small.includes('overtime') || state.afterOvertime === true;
+  const shootout = small.includes('shootout') || state.penalty !== undefined;
+  return [...(overtime ? ['overtime' as const] : []), ...(shootout ? ['shootout' as const] : [])];
+}
+
 export function sourceOf(env: ModelEnv, match: StatefulMatch, small: RowSource['small']): RowSource {
   const { t, input } = env.source;
   const state = printState(match, { edition: input.edition, results: env.includeScores });
@@ -32,7 +40,7 @@ export function sourceOf(env: ModelEnv, match: StatefulMatch, small: RowSource['
     state,
     ...(markText === undefined ? {} : { markText }),
     referee: env.refLabel(match),
-    small,
+    small: smallOfState(small, state),
   };
 }
 

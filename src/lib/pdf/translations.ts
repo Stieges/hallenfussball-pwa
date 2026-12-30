@@ -95,8 +95,6 @@ export interface PdfTexts {
   noDate: string;
   /** Titel der Gruppentabelle nach dem Abschluss bei Jeder gegen jeden in einer Gruppe ohne Finalrunde (@DR-009). */
   finalTable: string;
-  /** Wort der Zusatzzeile in der Finalrunde des Endstands („Verlängerung 1 : 0“, @DR-054); „Strafstoßschießen“ steht in `shootout`. */
-  overtimeWord: string;
   /** Untertitel des Kurzkopfs der Seite „Siegerehrung“ (@DR-052). */
   sectionCeremony: string;
   /** Zeile „Wertung: Punkte · Tordifferenz · Tore“ unter den Tabellen des Endstands (@DR-051); `criteria` ist die fertige Aufzählung. */
@@ -287,7 +285,6 @@ export function buildPdfTexts(translate: PdfTranslator, locale: PdfLocale): PdfT
     fontFallbackNote: s('fontFallbackNote'),
     noDate: s('noDate'),
     finalTable: s('finalTable'),
-    overtimeWord: s('overtimeWord'),
     sectionCeremony: s('sectionCeremony'),
     tiebreakHint: criteria => translate('pdf.tiebreakHint', { label: s('rules.label.tiebreak'), criteria }),
     ceremony: {
