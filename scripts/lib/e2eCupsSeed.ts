@@ -57,6 +57,9 @@ import {
   type EngineSeedDeps,
 } from './engineSeedDb';
 
+/** Wie aus dem Assistenten: ein neues Turnier trägt Regel und Dauer seiner Sportart schon mit (createDraft ergänzt sie nicht). */
+export const SEED_ENTSCHEIDUNG = { tiebreaker: 'shootout', tiebreakerDuration: 5 } as const;
+
 /**
  * Baut ein vollständig geplantes Tournament-Objekt (Teams + generierter Spielplan), OHNE die
  * `isPublic`/`shareCode`-Zwangslogik von `TournamentCreationService.publish()` — die setzt bei
@@ -386,7 +389,7 @@ export async function seedTurniertagCup(
       groupPhaseGameDuration: 60,
       gamePeriods: 2,
       finals: { final: true, thirdPlace: true, fifthSixth: false, seventhEighth: false },
-      finalsConfig: { preset: 'top-4' },
+      finalsConfig: { preset: 'top-4', ...SEED_ENTSCHEIDUNG },
       teams,
       monitors: [
         {
@@ -452,7 +455,7 @@ export async function seedZweitesTurnier(
       groupPhaseGameDuration: 60,
       gamePeriods: 1,
       finals: { final: true, thirdPlace: false, fifthSixth: false, seventhEighth: false },
-      finalsConfig: { preset: 'top-2' },
+      finalsConfig: { preset: 'top-2', ...SEED_ENTSCHEIDUNG },
       teams,
     },
     /* isPublic */ false
