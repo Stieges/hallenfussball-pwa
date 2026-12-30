@@ -22,7 +22,7 @@ import { TournamentPreview } from '../TournamentPreview';
 
 await initRealDeI18n();
 
-const turnier = (teams: number, felder: number, sr: number, mode: 'organizer' | 'none' = 'organizer'): Tournament =>
+const turnier = (teams: number, felder: number, sr: number, mode: 'organizer' | 'teams' | 'none' = 'organizer'): Tournament =>
   new TournamentCreationService({} as never).createDraft({
     title: 'Cup', date: '2030-01-05', timeSlot: '09:00', numberOfFields: felder, numberOfTeams: teams, groupSystem: 'roundRobin',
     refereeConfig: { mode, numberOfReferees: sr, maxConsecutiveMatches: 1 },
@@ -55,6 +55,12 @@ describe('@W3-046 Vorschau', () => {
   it('bei 0 steht nichts, ebenso ohne Schiedsrichter', () => {
     expect(zeige(turnier(4, 2, 2))).toEqual([]);
     expect(zeige(turnier(4, 2, 1, 'none'))).toEqual([]);
+  });
+
+  it('„Teams pfeifen“: kein Hinweis, obwohl das erste Spiel je Feld keinen hat', () => {
+    const t = turnier(4, 2, 1, 'teams');
+    expect(generateFullSchedule(t).allMatches.some((m) => m.referee === undefined)).toBe(true);
+    expect(zeige(t)).toEqual([]);
   });
 
   it('Fertigstellen bleibt möglich', () => {

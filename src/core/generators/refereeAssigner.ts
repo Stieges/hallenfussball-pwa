@@ -20,6 +20,8 @@ interface MatchLike extends MatchSides {
   /** nur an geplanten Spielen; ohne sie zählt der gleiche Slot als gleichzeitig */
   startTime?: Date;
   endTime?: Date;
+  /** schon vorbei: zählt als Einsatz, hält den Schiedsrichter aber nicht mehr fest */
+  released?: boolean;
 }
 
 /** Laufen beide Spiele zur selben Zeit? */
@@ -108,7 +110,7 @@ function assignOrganizerReferees<T extends MatchLike>(matches: T[], config: Refe
     const referee = match.referee ?? 0;
     if (referee >= 1 && referee <= numberOfReferees) {
       refereeWorkload[referee - 1]++;
-      busy.push({ match, referee });
+      if (!match.released) { busy.push({ match, referee }); }
     }
   }
 
