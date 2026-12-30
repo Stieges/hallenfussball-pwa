@@ -8,6 +8,7 @@ import { withEffectiveFinals } from '../generators/finalsChoice';
 import { assertGroupAssignment, describeGroupAssignment, groupAssignmentProblem } from '../models/groupAssignment';
 import { generateShareCode } from '../../utils/shareCode';
 import { matchOrigins } from '../models/matchOrigin';
+import { finalsConfigWithPreset } from '../models/finalsDefaults';
 import { effectiveHostTeamIds } from '../models/hostTeams';
 import { defaultPlacementLogic } from '../standings/placementDefaults';
 import { DEFAULT_PLACEMENTS_TO_PLAY_OUT } from '../standings/playOutPlaces';
@@ -87,11 +88,6 @@ export class TournamentCreationService {
                 fifthSixth: false,
                 seventhEighth: false,
             },
-            finalsConfig: {
-                preset: 'none',
-                tiebreaker: defaultConfig.rules.defaultTiebreaker,
-                tiebreakerDuration: defaultConfig.rules.defaultTiebreakerDuration,
-            },
             refereeConfig: {
                 mode: 'none',
             },
@@ -124,9 +120,8 @@ export class TournamentCreationService {
             ...data,
             id,
             // Ensure critical fields are set if they were missing in data but present in base
-            // Regel und Dauer nur vorbelegen, wenn es noch gar keine Finalrunden-Einstellung gibt: eine vorhandene ohne Regel
-            // spielt „Verlängerung, dann Strafstoßschießen“ – Speichern darf daran nichts ändern (@W2A-007).
-            finalsConfig: data?.finalsConfig ? Object.assign({ preset: 'none' }, data.finalsConfig) : base.finalsConfig,
+            // Regel und Dauer nur vor der ersten Finalrunde vorbelegen – Speichern ändert die gespielte Regel nie (@W2A-007).
+            finalsConfig: finalsConfigWithPreset(data?.finalsConfig, data?.finalsConfig?.preset ?? 'none', data ?? {}),
             refereeConfig: { ...base.refereeConfig, ...data?.refereeConfig },
             // @W4-044: Markierungen gelöschter Teams werden beim Speichern entfernt (Reihenfolge = Teamliste).
             ...(data?.hostTeamIds && data.teams ? { hostTeamIds: effectiveHostTeamIds(data.hostTeamIds, data.teams) } : {}),

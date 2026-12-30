@@ -75,7 +75,9 @@ export const JSON_TEMPLATE = {
   finalsConfig: {
     preset: "top-4",              // "none" | "final-only" | "top-4" | "top-8" | "all-places"
     parallelSemifinals: false,
-    parallelQuarterfinals: false
+    parallelQuarterfinals: false,
+    tiebreaker: "shootout",       // "shootout" | "overtime-then-shootout" | "goldenGoal"
+    tiebreakerDuration: 5         // Minuten Verlängerung bzw. Golden Goal
   },
 
   // Legacy Finals (für Abwärtskompatibilität)

@@ -13,6 +13,7 @@ import { Tournament, TournamentType, PlacementCriterion } from '../types/tournam
 import { countMatchesWithResults, deleteTeamSafely } from '../utils/teamHelpers';
 import { getSportConfig, DEFAULT_SPORT_ID } from '../config/sports';
 import { TournamentCreationService } from '../core/services/TournamentCreationService';
+import { finalsConfigWithPreset } from '../core/models/finalsDefaults';
 import { withGroupCount } from '../core/models/groupAssignment';
 import { useRepository } from './useRepository';
 import { useResultsReset } from '../features/tournament-admin/hooks/useResultsReset';
@@ -183,17 +184,7 @@ export function useTournamentWizard(
       // When switching to groupsAndFinals, apply sport-specific default finals preset
       if (field === 'groupSystem' && value === 'groupsAndFinals') {
         const sportConfig = getSportConfig(prev.sportId ?? DEFAULT_SPORT_ID);
-        // Regel und Dauer nur, solange es noch keine Finalrunde gab: sonst wechselte die gespielte Regel still (@W2A-007)
-        const hatteFinalrunde = prev.finalsConfig !== undefined && prev.finalsConfig.preset !== 'none';
-        updated.finalsConfig = {
-          ...prev.finalsConfig,
-          preset: sportConfig.defaults.defaultFinalsPreset,
-          ...(hatteFinalrunde ? {} : {
-            tiebreaker: prev.finalsConfig?.tiebreaker ?? sportConfig.rules.defaultTiebreaker,
-            tiebreakerDuration:
-              prev.finalsConfig?.tiebreakerDuration ?? sportConfig.rules.defaultTiebreakerDuration,
-          }),
-        };
+        updated.finalsConfig = finalsConfigWithPreset(prev.finalsConfig, sportConfig.defaults.defaultFinalsPreset, prev);
       }
 
       return updated;
