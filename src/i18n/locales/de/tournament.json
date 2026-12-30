@@ -1455,7 +1455,6 @@
       "undecided": "noch offen"
     },
     "finalTable": "Abschlusstabelle",
-    "overtimeWord": "Verlängerung",
     "sectionCeremony": "Siegerehrung",
     "tiebreakHint": "{{label}}: {{criteria}}",
     "ceremony": {
@@ -1488,6 +1487,22 @@
     "closedSaveBlocked": "Das Turnier ist abgeschlossen – die Änderung wurde nicht gespeichert."
   },
   "standingsTie": {
+    "acrossGroups": {
+      "teamsShare": "{{names}} teilen sich Platz 1.",
+      "offline": "Entscheiden geht nur mit Netz.",
+      "shootoutBody": "{{team}} steht im Endstand vor {{other}}. Die Spielergebnisse bleiben unverändert.",
+      "withdrawUntil": "Möglich bis zum Turnierabschluss.",
+      "shootoutInfo": "Der Sieger steht im Endstand vorn. Die Spielergebnisse bleiben unverändert.",
+      "effect": "Danach im Endstand: {{list}}",
+      "notSaved": "Dein Eintrag wurde nicht gespeichert. Der Endstand zeigt die geltende Entscheidung.",
+      "reasonLabel": "Grund",
+      "reasonHint": "Zum Speichern bitte einen Grund angeben, keine Spielernamen.",
+      "errors": {
+        "BLOCK_CHANGED": "Der Gleichstand hat sich inzwischen geändert. Bitte schließe den Dialog und prüfe den Endstand.",
+        "OFFLINE": "Entscheiden geht nur mit Netz.",
+        "ALREADY_DECIDED": "Dieser Gleichstand ist schon entschieden. Bitte prüfe den Endstand."
+      }
+    },
     "publicMark": {
       "follows": "Strafstoß folgt",
       "deciding": "wird entschieden"
@@ -1985,7 +2000,8 @@
       "noticeOpenTeams": "{{neu}} statt {{aktuell}} {{im}}. Prüfe den Hinweis.",
       "noticeOpenDetailPlain": "Eine Korrektur ändert, wer in einem Folgespiel antritt. Prüfe den Hinweis.",
       "clarificationOpen": "Eine Klärung ist offen",
-      "clarificationOpenDetail": "Eine Aktion der Turnierleitung traf auf einen Konflikt. Prüfe sie in der Tabelle.",
+      "clarificationOpenDetail": "Ansehen und prüfen.",
+      "clarificationOpenNamed": "Nicht übernommen: {{was}}",
       "reviewOpen": "Klärungsliste: Eintrag zu Spiel {{number}}",
       "reviewOpenPlain": "Klärungsliste: Eintrag offen",
       "reviewOpenDetail": "Der Eintrag muss erst geklärt werden",
@@ -2323,6 +2339,7 @@
     "sprung": {
       "aria": "Zu einem Abschnitt springen",
       "klaeren": "{{count}} klären",
+      "konflikte": "{{count}} nicht übernommen",
       "folgen_one": "{{count}} Folge",
       "folgen_other": "{{count}} Folgen"
     },
@@ -2332,6 +2349,45 @@
       "anleitung": "Du übernimmst oder verwirfst. Ein Fall kann mehrere Einträge haben.",
     "neueHinweise_one": "{{count}} neuer Hinweis steht unten in der Liste.",
     "neueHinweise_other": "{{count}} neue Hinweise stehen unten in der Liste."
+    },
+    "konflikte": {
+      "titel": "Nicht übernommen",
+      "titelMitZahl": "Nicht übernommen ({{count}})",
+      "anleitung": "Ohne Netz ausgeführt, vom Server nicht angenommen.",
+      "leer": "Hier ist nichts mehr offen.",
+      "hinweis": {
+        "gruppe": "Prüfe die Tabelle und schließe die Gruppe dort bei Bedarf neu ab. „Erledigt“ hakt nur ab.",
+        "tabelle": "Prüfe die Tabelle und schließe sie dort bei Bedarf neu ab. „Erledigt“ hakt nur ab.",
+        "spiel": "Prüfe das Spiel und ändere es bei Bedarf neu. „Erledigt“ hakt nur ab.",
+        "sonst": "Prüfe den Stand und wiederhole die Aktion bei Bedarf. „Erledigt“ hakt nur ab."
+      },
+      "erledigt": "Erledigt",
+      "zurTabelle": "Zur Tabelle",
+      "wann": "Gemeldet am {{zeit}}",
+      "was": {
+        "complete_group": "{{gruppe}} abschließen",
+        "complete_group_tabelle": "Tabelle abschließen",
+        "complete_group_ohne": "Gruppe abschließen",
+        "reopen_group": "{{gruppe}} wieder öffnen",
+        "reopen_group_tabelle": "Tabelle wieder öffnen",
+        "reopen_group_ohne": "Gruppe wieder öffnen",
+        "set_slot": "Team einsetzen",
+        "swap_sides": "Seiten tauschen",
+        "set_advancement": "Weiterkommen festlegen",
+        "set_slot_source": "Herkunft ändern",
+        "unknown": "Aktion der Turnierleitung",
+        "amSpiel": "{{spiel}}: {{aktion}}"
+      },
+      "grund": {
+        "STALE_VERSION": "Inzwischen hatte sich der Stand geändert.",
+        "MATCH_STARTED": "Das Spiel war inzwischen angepfiffen.",
+        "COMPLETED_DIFFERENTLY": "Die Gruppe war inzwischen anders abgeschlossen worden.",
+        "GROUP_REOPENED": "Die Gruppe war inzwischen wieder geöffnet worden.",
+        "NOT_COMPLETED": "Die Gruppe war nicht mehr abgeschlossen.",
+        "DECIDED_ELSEWHERE": "Der Gleichstand war inzwischen anders entschieden worden.",
+        "SHARED_NOT_ALLOWED": "Ein geteilter Platz war inzwischen nicht mehr erlaubt.",
+        "unknown": "Der Server hat die Aktion nicht übernommen."
+      }
     },
     "folgen": {
       "titel": "Folgen von Korrekturen",

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { cssVars } from '../../../design-tokens';
 import { Tournament, FinalsPreset, FinalsConfig } from '../../../types/tournament';
 import { getFinalsOptions, FinalsOption } from '../../../constants/finalsOptions';
+import { finalsConfigWithPreset } from '../../../core/models/finalsDefaults';
 
 interface FinalsSizeQuestionProps {
   formData: Partial<Tournament>;
@@ -24,10 +25,9 @@ export const FinalsSizeQuestion: React.FC<FinalsSizeQuestionProps> = ({ formData
   const handlePresetChange = (preset: FinalsPreset) => {
     // @W2A-008: Ein Moduswechsel setzt die Entscheidungsregel(n) bewusst NICHT zurück —
     // sie bleiben auch über „Modus ohne K.-o.“ hinweg gespeichert und werden beim
-    // Zurückwechseln wieder angezeigt.
+    // Zurückwechseln wieder angezeigt. Die erste Finalrunde bekommt die Vorgabe der Sportart.
     const newConfig: FinalsConfig = {
-      ...formData.finalsConfig,
-      preset,
+      ...finalsConfigWithPreset(formData.finalsConfig, preset, formData),
       parallelSemifinals: formData.finalsConfig?.parallelSemifinals,
       parallelQuarterfinals: formData.finalsConfig?.parallelQuarterfinals,
       parallelRoundOf16: formData.finalsConfig?.parallelRoundOf16,

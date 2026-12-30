@@ -40,6 +40,11 @@ import { expectedTournamentState } from '../../core/services/lifecycle';
 import { matchOf, NK, withMatch } from '../../core/standings/__tests__/groupCompletionKit';
 import { N7C, nikolausFertig } from '../../core/services/__tests__/finishKit';
 import { useFinishTournament } from '../useFinishTournament';
+import { readServerTournament } from '../../core/services/readServerTournament';
+import type { ITournamentRepository, TournamentGetOptions } from '../../core/repositories/ITournamentRepository';
+import { MemoryRepo } from '../../core/standings/__tests__/decisionTestKit';
+import { geteilterErster } from '../../core/standings/finalStandings/__tests__/gruppenOhneFinalrundeKit';
+import { H, hallencup, RECORD_KO } from '../../core/standings/finalStandings/__tests__/hallencupKit';
 
 const ok = (data: unknown): Answer => ({ data, error: null });
 let serverState: unknown[] = [];
@@ -525,6 +530,169 @@ describe('StrictMode (Entwicklung, Cloud-E2E): Zustandswechsel gehen beim erneut
     await act(async () => { await result.current.start(); });
     expect(result.current.state.phase).toBe('confirming');
     await act(async () => { await result.current.confirm(); });
+    expect(result.current.state.phase).toBe('done');
+  });
+});
+
+/** Zweites Gerät: der Server-Stand (`server.tournament`) kann sich nach dem Prüfen ändern. */
+function zweitesGeraet(start: Tournament) {
+  const stand = { tournament: start, nurLokal: false, haelt: Promise.resolve() };
+  serverState = expectedTournamentState(start);
+  env.tournamentId = start.id;
+  const repository: Pick<ITournamentRepository, 'get'> = {
+    get: (_id: string, options?: TournamentGetOptions) => {
+      if (stand.nurLokal) { options?.onLocalFallback?.(); }
+      return stand.haelt.then(() => stand.tournament);
+    },
+  };
+  const hook = renderHook(() => useFinishTournament(start, { reload, loadRaw: () => readServerTournament(repository, start.id) }));
+  return { stand, ...hook };
+}
+
+/** Maria trägt auf ihrem Gerät 4:3 für SG Mitte ein. */
+async function mariaTraegtEin(t: Tournament): Promise<Tournament> {
+  const repo = new MemoryRepo(t);
+  await repo.service().decide(t.id, {
+    groupId: '', teamIds: [H.mitte, H.nord], order: [H.mitte, H.nord], kind: 'shootout', shootout: { winner: 4, loser: 3 },
+  });
+  return repo.tournament;
+}
+
+async function mariaNimmtZurueck(t: Tournament): Promise<Tournament> {
+  const repo = new MemoryRepo(t);
+  await repo.service().withdraw(t.id, t.standingDecisions?.[0]?.id ?? '');
+  return repo.tournament;
+}
+
+type Hook = ReturnType<typeof zweitesGeraet>['result'];
+const pruefen = (result: Hook) => act(async () => { await result.current.start(); });
+const bestaetigen = (result: Hook) => act(async () => { await result.current.confirm(); });
+const vorneImDialog = (result: Hook) => (result.current.state.phase === 'confirming'
+  ? result.current.state.ready.snapshot.ranking.slice(0, 2).map((r) => [r.teamName, r.place])
+  : result.current.state.phase);
+
+describe('@ET-090 Eine Entscheidung vom zweiten Gerät geht beim Abschließen nicht verloren', () => {
+  it('@ET-090 Maria trägt ein, während der Dialog offen ist: nicht gesendet, „Stand geändert“; nach Neuladen Mitte 1, Nord 2', async () => {
+    const { stand, result } = zweitesGeraet(geteilterErster());
+    await pruefen(result);
+    expect(vorneImDialog(result)).toEqual([['FC Nord', 1], ['SG Mitte', 1]]);
+    stand.tournament = await mariaTraegtEin(stand.tournament);
+    await bestaetigen(result);
+    expect(result.current.state).toEqual({ phase: 'rejected', reason: { code: 'STALE_STATE' } });
+    expect(calls('finish_tournament')).toEqual([]);
+
+    await pruefen(result);
+    expect(vorneImDialog(result)).toEqual([['SG Mitte', 1], ['FC Nord', 2]]);
+    await bestaetigen(result);
+    expect(result.current.state.phase).toBe('done');
+    expect(calls('finish_tournament')).toHaveLength(1);
+  });
+
+  it('@ET-090 auch wenn Maria die Entscheidung zurücknimmt', async () => {
+    const { stand, result } = zweitesGeraet(await mariaTraegtEin(geteilterErster()));
+    await pruefen(result);
+    expect(vorneImDialog(result)).toEqual([['SG Mitte', 1], ['FC Nord', 2]]);
+    stand.tournament = await mariaNimmtZurueck(stand.tournament);
+    await bestaetigen(result);
+    expect(result.current.state).toEqual({ phase: 'rejected', reason: { code: 'STALE_STATE' } });
+    expect(calls('finish_tournament')).toEqual([]);
+  });
+
+  it.each([
+    ['nichts hat sich geändert', geteilterErster],
+    ['Turnier mit Finalrunde', (): Tournament => hallencup({ ko: RECORD_KO })],
+    ['Turnier mit einer Gruppe', (): Tournament => tournament],
+  ])('@ET-090 Gegenfall: %s, schließt normal ab', async (_name, build) => {
+    const { result } = zweitesGeraet(build());
+    await pruefen(result);
+    await bestaetigen(result);
+    expect(result.current.state.phase).toBe('done');
+    expect(calls('finish_tournament')).toHaveLength(1);
+  });
+
+  it('@ET-090 Gegenfall: eine Änderung ohne Wirkung auf die Rangfolge (Turniername) hält nicht auf', async () => {
+    const { stand, result } = zweitesGeraet(geteilterErster());
+    await pruefen(result);
+    stand.tournament = { ...stand.tournament, title: 'Hallencup Ost' };
+    await bestaetigen(result);
+    expect(result.current.state.phase).toBe('done');
+  });
+});
+
+describe('@ET-091 Ohne frischen Stand vom Server schließt die App nicht ab', () => {
+  it('@ET-091 schon beim Prüfen nur die lokale Kopie: Prüfung nicht geklappt, nichts gesendet', async () => {
+    const { stand, result } = zweitesGeraet(geteilterErster());
+    stand.nurLokal = true;
+    await pruefen(result);
+    expect(result.current.state).toEqual({ phase: 'rejected', reason: { code: 'CHECK_FAILED' } });
+    expect(calls('finish_tournament')).toEqual([]);
+  });
+
+  it('@ET-091 erst beim Bestätigen nur die lokale Kopie: Prüfung nicht geklappt, nichts gesendet', async () => {
+    const { stand, result } = zweitesGeraet(geteilterErster());
+    await pruefen(result);
+    stand.nurLokal = true;
+    await bestaetigen(result);
+    expect(result.current.state).toEqual({ phase: 'rejected', reason: { code: 'CHECK_FAILED' } });
+    expect(calls('finish_tournament')).toEqual([]);
+  });
+});
+
+describe('@ET-090 @LZ-021 „Erneut senden“ prüft vorher noch einmal', () => {
+  /** Die Antwort auf den ersten Versuch bleibt aus. */
+  async function unbestaetigt() {
+    const geraet = zweitesGeraet(geteilterErster());
+    finishAnswer = () => Promise.resolve({ data: null, error: { message: 'TypeError: Failed to fetch' } });
+    await pruefen(geraet.result);
+    await bestaetigen(geraet.result);
+    expect(geraet.result.current.state.phase).toBe('unconfirmed');
+    finishAnswer = () => Promise.resolve(ok({ status: 'ok', alreadyApplied: true, finishedAt: '2026-11-28T17:30:00+00:00' }));
+    return geraet;
+  }
+  const erneut = (result: Hook) => act(async () => { await result.current.retry(); });
+  const ids = () => calls('finish_tournament').map((args) => args.p_request_id);
+
+  it('laut frischem Stand schon abgeschlossen: mit derselben request_id senden, keine STALE-Meldung', async () => {
+    const { stand, result } = await unbestaetigt();
+    stand.tournament = { ...await mariaTraegtEin(stand.tournament), lifecycleStatus: 'finished' };
+    await erneut(result);
+    expect(result.current.state).toEqual({ phase: 'done', finishedAt: '2026-11-28T17:30:00+00:00', alreadyApplied: true });
+    expect(ids()).toHaveLength(2);
+    expect(ids()[1]).toBe(ids()[0]);
+  });
+
+  it('läuft noch und die Rangfolge weicht ab: „Stand geändert“, nichts gesendet', async () => {
+    const { stand, result } = await unbestaetigt();
+    stand.tournament = await mariaTraegtEin(stand.tournament);
+    await erneut(result);
+    expect(result.current.state).toEqual({ phase: 'rejected', reason: { code: 'STALE_STATE' } });
+    expect(ids()).toHaveLength(1);
+  });
+
+  it('Lesen gelingt nicht: zurück nach „nicht bestätigt“, der Durchlauf bleibt', async () => {
+    const { stand, result } = await unbestaetigt();
+    const vorher = result.current.state;
+    stand.nurLokal = true;
+    await erneut(result);
+    expect(result.current.state).toEqual(vorher);
+    expect(ids()).toHaveLength(1);
+
+    stand.nurLokal = false;
+    await erneut(result);
+    expect(result.current.state.phase).toBe('done');
+    expect(ids()[1]).toBe(ids()[0]);
+  });
+
+  it('Doppelklick während des Lesens sendet höchstens einmal', async () => {
+    const { stand, result } = await unbestaetigt();
+    let weiter = (): void => undefined;
+    stand.haelt = new Promise<void>((resolve) => { weiter = resolve; });
+    let laeufe: Array<Promise<void>> = [];
+    act(() => { laeufe = [result.current.retry()]; });
+    expect(result.current.state.phase).toBe('sending'); // die Taste ist schon während des Lesens gesperrt
+    act(() => { laeufe.push(result.current.retry()); result.current.reset(); });
+    await act(async () => { weiter(); await Promise.all(laeufe); });
+    expect(ids()).toHaveLength(2);
     expect(result.current.state.phase).toBe('done');
   });
 });

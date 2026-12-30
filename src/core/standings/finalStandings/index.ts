@@ -10,17 +10,16 @@
 import type { Tournament } from '../../../types/tournament';
 import type { EngineEventsById } from '../../../utils/calculations';
 import { hasFinalRound } from '../../../utils/openPlacements';
-import { activeTeams } from '../../models/activeTeams';
-import { groupKeyOf, OVERALL_GROUP } from '../../models/standingsGroups';
-import { groupIds } from '../../services/GroupCompletionService';
+import { OVERALL_GROUP } from '../../models/standingsGroups';
 import type { TableTournament } from '../tournamentTable';
 import { finalRoundStandings } from './finalRound';
-import { groupsOnlyStandings } from './groupsOnly';
+import { groupsAcross, groupsOnlyStandings } from './groupsOnly';
 import { legacyStandings } from './legacy';
 import { roundRobinStandings } from './roundRobin';
 import type { ComputedFinalStandings, FinalStandingsSnapshot, ReadFinalStandings } from './types';
 
 export type * from './types';
+export { crossGroupTie, type CrossGroupTie } from './groupsOnly';
 export { placeNumbers, placeNumbersValid } from './sharedPlaces';
 
 /** Was die Rechnung vom Turnier braucht. */
@@ -35,13 +34,11 @@ export function computeFinalStandings(t: FinalStandingsTournament, _engineEvents
   if (hasFinalRound(t)) {
     return finalRoundStandings(t);
   }
-  const played = groupIds(t);
-  const teamGroups = activeTeams(t.teams).map((team) => groupKeyOf(team.group));
+  const { played, groups } = groupsAcross(t);
   // Eine Tabelle: Jeder gegen jeden bzw. eine Gruppe, in der alle Teams stehen.
-  if (played.length === 1 && (played[0] === OVERALL_GROUP || teamGroups.every((group) => group === played[0]))) {
+  if (groups === null) {
     return roundRobinStandings(t, played[0]);
   }
-  const groups = [...new Set([...played, ...teamGroups])].sort();
   // Ohne jeden Gruppenbuchstaben und ohne Spiele gibt es nichts zu ordnen: der vorläufige heutige Weg.
   return groups.some((group) => group !== OVERALL_GROUP) ? groupsOnlyStandings(t, groups) : legacyStandings(t);
 }

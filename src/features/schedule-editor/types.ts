@@ -8,6 +8,7 @@
  * - Match changes tracking
  */
 
+import type { ShiftTimingRules } from '../../core/services/scheduleShift';
 import { Match } from '../../types/tournament';
 
 // ============================================================================
@@ -214,6 +215,8 @@ export interface ReassignmentResult {
  * Options for auto-reassignment
  */
 export interface ReassignmentOptions {
+  /** Spielregeln für die Dauer je Spiel; ohne sie gilt eine angenommene Dauer */
+  timing?: ShiftTimingRules;
   /** Which aspect to reassign */
   target: 'referee' | 'field' | 'time' | 'all';
   /** Whether to use fairness optimization */

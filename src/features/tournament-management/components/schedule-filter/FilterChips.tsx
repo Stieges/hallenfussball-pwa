@@ -8,6 +8,8 @@
 import { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScheduleFilters } from '../../../../types/scheduleFilters';
+import type { TournamentGroup } from '../../../../types/tournament';
+import { getGroupCustomName } from '../../../../utils/displayNames';
 import { cssVars } from '../../../../design-tokens';
 import { Icons } from '../../../../components/ui/Icons';
 
@@ -20,6 +22,8 @@ interface FilterChip {
 interface FilterChipsProps {
   /** Current filter values */
   filters: ScheduleFilters;
+  /** Gruppen des Turniers für die eigenen Namen (@W1-048) */
+  groupDefs?: readonly TournamentGroup[];
   /** Called to update filters */
   onFilterChange: (updates: Partial<ScheduleFilters>) => void;
   /** Test ID for E2E testing */
@@ -28,6 +32,7 @@ interface FilterChipsProps {
 
 export const FilterChips: React.FC<FilterChipsProps> = ({
   filters,
+  groupDefs,
   onFilterChange,
   'data-testid': testId,
 }) => {
@@ -47,7 +52,7 @@ export const FilterChips: React.FC<FilterChipsProps> = ({
   if (filters.group) {
     chips.push({
       key: 'group',
-      label: t('filter.groupLabel', { group: filters.group }),
+      label: getGroupCustomName(filters.group, { groups: groupDefs }) ?? t('filter.groupLabel', { group: filters.group }),
       onRemove: () => onFilterChange({ group: null }),
     });
   }
@@ -106,6 +111,8 @@ export const FilterChips: React.FC<FilterChipsProps> = ({
     fontSize: cssVars.fontSizes.sm,
     color: cssVars.colors.primary,
     minHeight: '44px',
+    maxWidth: '100%',
+    minWidth: 0,
   };
 
   const removeButtonStyle: CSSProperties = {
@@ -120,6 +127,7 @@ export const FilterChips: React.FC<FilterChipsProps> = ({
     background: 'none',
     border: 'none',
     cursor: 'pointer',
+    flexShrink: 0,
     color: cssVars.colors.primary,
     borderRadius: cssVars.borderRadius.sm,
     transition: 'background 0.2s',
@@ -129,7 +137,7 @@ export const FilterChips: React.FC<FilterChipsProps> = ({
     <div style={containerStyle} data-testid={testId}>
       {chips.map((chip) => (
         <span key={chip.key} style={chipStyle}>
-          <span>{chip.label}</span>
+          <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{chip.label}</span>
           <button
             style={removeButtonStyle}
             onClick={(e) => {

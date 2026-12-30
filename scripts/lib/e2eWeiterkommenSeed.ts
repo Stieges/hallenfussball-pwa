@@ -7,7 +7,7 @@ import type { ITournamentRepository } from '../../src/core/repositories/ITournam
 import type { Team } from '../../src/core/models/types';
 import { E2E_WEITERKOMMEN_CUP_ID, E2E_WEITERKOMMEN_CUP_TITLE, E2E_WEITERKOMMEN_GRUPPEN } from '../../tests/e2e/cloud/weiterkommenCup';
 import { e2eUuid } from '../../tests/e2e/cloud/e2eUuid';
-import { buildScheduledTournament } from './e2eCupsSeed';
+import { buildScheduledTournament, SEED_ENTSCHEIDUNG } from './e2eCupsSeed';
 import type { EngineSeedDeps } from './engineSeedDb';
 
 export async function seedWeiterkommenVorlage(
@@ -37,7 +37,7 @@ export async function seedWeiterkommenVorlage(
       groupPhaseGameDuration: 60,
       gamePeriods: 2,
       finals: { final: true, thirdPlace: true, fifthSixth: false, seventhEighth: false },
-      finalsConfig: { preset: 'top-4' },
+      finalsConfig: { preset: 'top-4', ...SEED_ENTSCHEIDUNG },
       teams,
     },
     /* isPublic */ false

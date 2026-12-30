@@ -111,7 +111,7 @@ const cupRanking: RankEntry[] = ['FC Nord', 'TSV West', 'SC Ost', 'SV Süd', 'DJ
 
 describe('@DR-011 @DR-009 (b) 2 Gruppen + Finalrunde: Gruppentabellen und Finalrunde sind gefüllt', () => {
   for (const [name, choice, audience] of [['Endstand-PDF', 'final', 'organizer'], ['Spielplan nach dem Abschluss', 'schedule', 'organizer'], ['Endstand-PDF der Zuschauer-Seite', 'final', 'viewer']] as const) {
-    it(`${name}: Gruppe A und B mit je 4 Teams und Werten; Finalrunde mit Teamnamen, Ergebnissen, „Strafstoßschießen“ und „Verlängerung“ (Spielplan: „nach Verlängerung“)`, async () => {
+    it(`${name}: Gruppe A und B mit je 4 Teams und Werten; Finalrunde mit Teamnamen, Ergebnissen, „Strafstoßschießen“ und „nach Verlängerung“ (@OB-097)`, async () => {
       const texte = await lese(hallencupVoll(), choice, cupRanking, audience);
       for (const [gruppe, namen] of [['Gruppe A', ['FC Nord', 'SV Süd', 'DJK Berg', 'TuS Tal']], ['Gruppe B', ['TSV West', 'SV Hof', 'SC Ost', 'FC Mitte']]] as const) {
         const start = texte.indexOf(gruppe);
@@ -122,13 +122,14 @@ describe('@DR-011 @DR-009 (b) 2 Gruppen + Finalrunde: Gruppentabellen und Finalr
           expect(zeile[5], `${gruppe} ${n}: Tore`).toMatch(/^\d+:\d+$/);
         }
       }
-      // Endstand (@DR-054): Raster mit Rundennamen in Normalschrift und Zusatzzeile „Wort Zahl“; Spielplan: Zebra, Versalien, Zahl vor dem Wort
+      // Endstand (@DR-054): Raster mit Rundennamen in Normalschrift und Zusatzzeile „Wort Zahl“; Spielplan: Zebra, Versalien, Zahl vor dem Wort.
+      // @OB-097: nach der Verlängerung steht der Endstand (2 : 1) und nur der Zusatz, kein zweiter Stand
       const endstand = choice === 'final';
       const finalrunde = texte.slice(texte.indexOf(endstand ? 'Halbfinale' : 'HALBFINALE')).join(' ');
       expect(finalrunde).toContain(endstand ? 'FC Nord 1 : 1 Strafstoßschießen 4 : 3 SC Ost' : 'FC Nord 1 : 1 4 : 3 Strafstoßschießen SC Ost');
       expect(finalrunde).toContain('TSV West 2 : 0 SV Süd');
       expect(finalrunde).toContain('SC Ost 3 : 1 SV Süd');
-      expect(finalrunde).toContain(endstand ? 'FC Nord 1 : 1 Verlängerung 1 : 0 TSV West' : 'FC Nord 1 : 1 1 : 0 nach Verlängerung TSV West');
+      expect(finalrunde).toContain('FC Nord 2 : 1 nach Verlängerung TSV West');
       expect(finalrunde, 'keine offene Herkunft mehr').not.toMatch(/Gruppe [AB] .*Gruppe [AB]|Sieger Spiel|Verlierer Spiel/);
       if (choice === 'final') { expect(texte.join(' ')).toContain(ABSCHLUSS); }
     });

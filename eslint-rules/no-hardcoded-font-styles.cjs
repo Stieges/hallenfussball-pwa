@@ -58,7 +58,6 @@ module.exports = {
       'NextMatchCard',     // Match preview with scores
       'StandingsDisplay',  // Standings table display
       'ConflictDialog',    // Conflict display icons
-      'GroupFieldMatrix',  // Matrix cell display
     ];
 
     // Skip allowed files/paths

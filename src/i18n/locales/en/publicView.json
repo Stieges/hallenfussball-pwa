@@ -38,6 +38,7 @@
     "noNext": "No further match",
     "table": "Standings",
     "place": "Place {{place}} in group {{group}} · {{points}} points",
+    "placeNamed": "Place {{place}} in {{group}} · {{points}} points",
     "placeNoGroup": "Place {{place}} · {{points}} points",
     "changeLower": "change"
   },

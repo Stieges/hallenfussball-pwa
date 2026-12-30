@@ -33,10 +33,6 @@ interface ConflictDialogProps {
   matches: Match[];
   /** Callback to save despite warnings (if no errors) */
   onSaveAnyway?: () => void;
-  /** Callback to auto-resolve conflicts */
-  onAutoResolve?: () => void;
-  /** Whether auto-resolve is available */
-  canAutoResolve?: boolean;
   /** Title override */
   title?: string;
 }
@@ -210,8 +206,6 @@ export const ConflictDialog: React.FC<ConflictDialogProps> = ({
   conflicts,
   matches,
   onSaveAnyway,
-  onAutoResolve,
-  canAutoResolve = false,
   title = 'Konflikte im Spielplan',
 }) => {
   // Group conflicts by type
@@ -233,9 +227,6 @@ export const ConflictDialog: React.FC<ConflictDialogProps> = ({
 
   // Tasten im festen Fuß (DA-2a, @OB-061/@OB-062): Nebentasten in der Reihenfolge der Seite, „Verstanden“/„Schließen“ zuletzt
   const secondary: DialogAction[] = [];
-  if (canAutoResolve && onAutoResolve && conflicts.length > 0) {
-    secondary.push({ label: 'Automatisch beheben', onClick: onAutoResolve, 'data-testid': 'conflict-auto-resolve' });
-  }
   if (!hasErrors && onSaveAnyway && warningCount > 0) {
     secondary.push({ label: 'Trotzdem speichern', onClick: onSaveAnyway, 'data-testid': 'conflict-save-anyway' });
   }

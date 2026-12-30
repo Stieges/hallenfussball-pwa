@@ -64,20 +64,23 @@ describe('F-08 Schritt 3: kleine Bedienelemente', () => {
     }
   });
 
-  it('@OB-022 Finalrunde: jede Zeile mit Auswahlknopf oder Häkchen ist mindestens 44 hoch, Dauerfeld ≥ 16 px', () => {
+  it('@OB-022 Finalrunde: jede Zeile mit Häkchen und jede Auswahl ist mindestens 44 hoch, Dauerfeld ≥ 16 px', () => {
     render(
       <FinalsConfiguration
         formData={{ numberOfGroups: 4, numberOfFields: 2, finalsConfig: { preset: 'top-8', tiebreaker: 'goldenGoal' } as never }}
         onUpdate={vi.fn()}
       />,
     );
-    const zeilen = Array.from(document.querySelectorAll('label')).filter((l) => l.querySelector('input[type="checkbox"], input[name="tiebreaker"]'));
-    // @W4-046: ohne Viertelfinale im Plan (hier nicht erzeugbar) kein Haken dafür: 3 Regeln + Halbfinale
-    expect(zeilen.length).toBeGreaterThanOrEqual(4);
+    const zeilen = Array.from(document.querySelectorAll('label')).filter((l) => l.querySelector('input[type="checkbox"]'));
+    // @W4-046: ohne Viertelfinale im Plan (hier nicht erzeugbar) kein Haken dafür: nur Halbfinale
+    expect(zeilen.length).toBeGreaterThanOrEqual(1);
     for (const z of zeilen) { expect(z.style.minHeight).toBe(MIN); }
     const dauer = document.querySelector<HTMLInputElement>('input[type="number"]');
-    expect(dauer?.style.fontSize).toBe(cssVars.fontSizes.lg);
-    expect(dauer?.style.minHeight).toBe(MIN);
+    expect(dauer?.className).toContain('text-body-lg');
+    expect(dauer?.className).toContain('min-h-(--touch-target-minimum)');
+    const auswahl = screen.getByTestId('tiebreaker-all');
+    expect(auswahl.style.height).toBe(MIN);
+    expect(auswahl.style.fontSize).toBe(cssVars.fontSizes.lg);
   });
 });
 

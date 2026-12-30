@@ -38,6 +38,7 @@
     "noNext": "Kein weiteres Spiel",
     "table": "Tabelle",
     "place": "Platz {{place}} in Gruppe {{group}} · {{points}} Punkte",
+    "placeNamed": "Platz {{place}} in {{group}} · {{points}} Punkte",
     "placeNoGroup": "Platz {{place}} · {{points}} Punkte",
     "changeLower": "ändern"
   },

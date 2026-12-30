@@ -10,11 +10,15 @@ import { cssVars } from '../../../design-tokens';
 import { ChipButton } from '../../../components/ui/atoms/ChipButton';
 import { Button } from '../../../components/ui/Button';
 import type { MyTeamFacts } from '../publicMyTeamFacts';
+import { getGroupCustomName } from '../../../utils/displayNames';
+import type { TournamentGroup } from '../../../types/tournament';
 
 export interface PublicMyTeamProps {
   /** Name des gewählten Teams, sonst null */
   teamName: string | null;
   facts: MyTeamFacts;
+  /** Gruppen des Turniers für die eigenen Namen (@W1-048) */
+  tournamentGroups?: readonly TournamentGroup[];
   onOpenSelector: () => void;
   /**
    * Schalter „Nur meine“ (`my=1`): steht in keinem Szenario und widerspricht @ZM-175 („Spielplan bleibt vollständig“); bleibt bis zur
@@ -43,7 +47,7 @@ const listStyle: CSSProperties = { margin: 0, display: 'grid', gridTemplateColum
 const termStyle: CSSProperties = { fontSize: cssVars.fontSizes.sm, color: cssVars.colors.textSecondary };
 const valueStyle: CSSProperties = { margin: 0, fontSize: cssVars.fontSizes.sm, fontWeight: cssVars.fontWeights.semibold, color: cssVars.colors.textPrimary, overflowWrap: 'break-word', minWidth: 0 };
 
-export function PublicMyTeam({ teamName, facts, onOpenSelector, onlyMine, onOnlyMineChange }: PublicMyTeamProps): ReactElement {
+export function PublicMyTeam({ teamName, facts, tournamentGroups, onOpenSelector, onlyMine, onOnlyMineChange }: PublicMyTeamProps): ReactElement {
   const { t } = useTranslation('publicView');
   if (teamName === null) {
     return (
@@ -55,6 +59,7 @@ export function PublicMyTeam({ teamName, facts, onOpenSelector, onlyMine, onOnly
   }
   const next = facts.next;
   const table = facts.table;
+  const groupName = table?.group === undefined ? undefined : getGroupCustomName(table.group, { groups: tournamentGroups });
   return (
     <div style={boxStyle} data-testid="my-team-bar" data-has-team="true">
       <div style={rowStyle}>
@@ -77,7 +82,9 @@ export function PublicMyTeam({ teamName, facts, onOpenSelector, onlyMine, onOnly
             <dd style={valueStyle} data-testid="my-team-table">
               {table.group === undefined
                 ? t('myTeam.placeNoGroup', { place: table.place, points: table.points })
-                : t('myTeam.place', { place: table.place, group: table.group, points: table.points })}
+                : groupName === undefined
+                  ? t('myTeam.place', { place: table.place, group: table.group, points: table.points })
+                  : t('myTeam.placeNamed', { place: table.place, group: groupName, points: table.points })}
             </dd>
           </>
         )}

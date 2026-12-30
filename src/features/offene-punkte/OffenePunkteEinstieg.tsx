@@ -1,7 +1,7 @@
 /**
  * Einstieg „Offene Punkte“ (@TM-110, @FU-131, @FU-132; Daniel 18.12., Variante A): der EINE Knopf im Kopf der Verwaltung und im Cockpit-Kopf
  * ersetzt die zwei früheren (Klärungsliste mit Fragezeichen, Folgen-Hinweise mit Doppelpfeil). Nur für die Turnierleitung; die Ansicht öffnet
- * über `?offen=1` (URL-ROUTING: Zustand in der Adresse, Zurück schließt sie, Neuladen behält sie), `&abschnitt=` und `&hinweis=` setzen das Sprungziel.
+ * über `?offen=1` (URL-ROUTING: Zustand in der Adresse, Zurück schließt sie, Neuladen behält sie), `&abschnitt=`, `&hinweis=` und `&konflikt=` setzen das Sprungziel.
  * - `variant="kopf"` (Verwaltung): zeigt `gesamt` (offene Einträge + offene Folgen + ungesehene Hinweise der Klärungsliste, je Gerät); ohne
  *   offene Punkte ein ruhiger Knopf mit Haken, ohne Zahl.
  * - `variant="cockpit"` (@FU-132): unauffällig, zeigt nur `sperrend` (ohne Hinweise) und verschwindet ohne offene Punkte.
@@ -19,7 +19,7 @@ import type { Tournament } from '../../types/tournament';
 import { OffenePunkteAnsicht } from './OffenePunkteAnsicht';
 import { OffenePunkteKnopf } from './OffenePunkteKnopf';
 import {
-  OFFENE_PUNKTE_PARAM, leseAbschnitt, leseHinweis, migriereAlteParameter, mitAbschnitt, mitOffenePunkte, ohneOffenePunkte,
+  OFFENE_PUNKTE_PARAM, leseAbschnitt, leseHinweis, leseKonflikt, migriereAlteParameter, mitAbschnitt, mitOffenePunkte, ohneOffenePunkte,
 } from './offenePunkteRoute';
 import { useOffenePunkte, type OffenePunkteState } from './useOffenePunkte';
 
@@ -83,6 +83,7 @@ export function OffenePunkteEinstiegAnzeige({ tournament, compact = false, varia
           onFestlegen={festlegen}
           {...(leseAbschnitt(params) === undefined ? {} : { abschnitt: leseAbschnitt(params) })}
           {...(leseHinweis(params) === undefined ? {} : { hervorgehoben: leseHinweis(params) })}
+          {...(leseKonflikt(params) === undefined ? {} : { konflikt: leseKonflikt(params) })}
         />
       )}
     </>

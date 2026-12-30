@@ -17,6 +17,7 @@ import { formatReplanTime } from '../utils/replan';
 import { Dialog } from '../../../components/dialogs/Dialog';
 import { Button } from '../../../components/ui';
 import { HandRefereeHint } from './HandRefereeHint';
+import { OpenRefereeHint } from './OpenRefereeHint';
 import { HostSummaryLines } from './HostSummaryLines';
 import { hostSummary, type HostSummaryInput } from '../utils/hostOpeningSummary';
 import { cssVars } from '../../../design-tokens';
@@ -125,6 +126,11 @@ export const ReplanPanel: React.FC<ReplanPanelProps> = ({
         {preview.status === 'preview' && (
           <>
             <HandRefereeHint count={preview.schedule.staleHandReferees ?? 0} />
+            {/* @W3-046: gezählt am Stand, der bestätigt wird – behaltene Spiele behalten ihren Schiedsrichter */}
+            <OpenRefereeHint
+              config={preview.schedule.refereeConfig}
+              matches={preview.schedule.allMatches.map((m) => preview.keptMatches.find((k) => k.id === m.id) ?? m)}
+            />
             <div style={boxStyle} data-testid="replan-end-time">
               <strong>{t('replan.endTime')}:</strong> {formatReplanTime(preview.endTime, i18n.language)}
             </div>

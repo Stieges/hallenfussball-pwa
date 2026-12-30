@@ -118,7 +118,8 @@ describe('Sprungziele sind App-intern und führen nie ins Leere', () => {
   it.each([
     ['match_running', { kind: 'match_running', matchId: 'a b', matchNumber: 1 }, '/live?matchId=a%20b'],
     ['group_stale', { kind: 'group_stale', groupId: 'A' }, '/standings'],
-    ['clarification_open', { kind: 'clarification_open', clarificationId: 3 }, '/standings'],
+    // geändert mit @LZ-102: der Eintrag führt zur Klärung selbst, nicht auf eine Seite, auf der sie nicht steht
+    ['clarification_open', { kind: 'clarification_open', clarificationId: 3 }, '/schedule?offen=1&abschnitt=konflikte&konflikt=3'],
   ] as const)('%s', (_name, item, suffix) => {
     expect(finishItemTarget(item, 'x1')).toBe(`/tournament/x1${suffix}`);
   });

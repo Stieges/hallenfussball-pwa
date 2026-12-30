@@ -349,17 +349,11 @@
     },
     "tiebreaker": {
       "title": "In Case of Draw",
-      "shootout": "Directly to $t(sport:events.penaltyShootout)",
-      "shootoutHint": "(private tournament)",
-      "overtimeThenShootout": "Extra time, then $t(sport:events.penaltyShootout)",
-      "overtimeHint": "(official)",
-      "goldenGoal": "Golden Goal",
       "goldenGoalDuration": "Golden Goal time:",
       "overtimeDuration": "Extra time:",
       "minutes": "minutes",
-      "byRoundOvertimeThenShootout": "Extra time, then penalties",
+      "byRoundOvertimeThenShootout": "With extra time",
       "byRound": {
-        "title": "Decision per knockout round",
         "roundOf16": "Round of 16",
         "quarterfinal": "Quarterfinal",
         "semifinal": "Semifinal",
@@ -368,9 +362,17 @@
       },
       "options": {
         "shootout": "Penalty shootout",
-        "overtime-then-shootout": "Extra time, then penalty shootout",
         "goldenGoal": "Golden Goal"
-      }
+      },
+      "allKnockout": "All knockout matches",
+      "perRound": "Different per round",
+      "discard": {
+        "title": "Discard differences?",
+        "message": "All rounds will follow the choice for “All knockout matches” again.",
+        "confirm": "Discard"
+      },
+      "mixedDuration": "Extra time length:",
+      "thenShootout": "Still level after that: penalty shootout."
     }
   },
   "finalsOptions": {
@@ -746,6 +748,8 @@
     "message_other": "{{count}} results will be deleted!\n\nThis action cannot be undone.\n\nDo you really want to continue?",
     "confirm": "Reset"
   },
+  "refereeOpen_one": "{{count}} match has no referee yet",
+  "refereeOpen_other": "{{count}} matches have no referee yet",
   "refereeHand": {
     "stale_one": "{{count}} manual referee choice no longer applies. Please assign it again.",
     "stale_other": "{{count}} manual referee choices no longer apply. Please assign them again.",
