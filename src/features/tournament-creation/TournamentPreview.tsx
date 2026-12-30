@@ -14,6 +14,7 @@ import { GeneratedSchedule, generateFullSchedule } from '../../core/generators';
 import { withEffectiveFinals } from '../../core/generators/finalsChoice';
 import { resolveHandReferees, withHandReferee } from '../../core/generators/handReferees';
 import { HandRefereeHint } from './components/HandRefereeHint';
+import { OpenRefereeHint } from './components/OpenRefereeHint';
 import { IncompleteScheduleError } from '../../core/generators/incompleteScheduleError';
 import { ScheduleDisplay } from '../../components/ScheduleDisplay';
 import { RefereeAssignmentEditor } from '../../components/RefereeAssignmentEditor';
@@ -257,6 +258,7 @@ export const TournamentPreview: React.FC<TournamentPreviewProps> = ({
           />
         )}
 
+        <OpenRefereeHint config={currentTournament.refereeConfig} matches={schedule.allMatches} />
         <HandRefereeHint count={schedule.staleHandReferees ?? 0} onDismiss={handleDismissStaleReferees} />
 
         <ScheduleDisplay

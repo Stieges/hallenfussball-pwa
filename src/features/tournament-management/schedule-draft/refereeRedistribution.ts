@@ -4,10 +4,14 @@
  *
  * Regeln = dieselben wie beim Erzeugen des Spielplans (`assignReferees`). Angepfiffene Spiele (läuft, Halbzeit,
  * beendet) behalten ihren Schiedsrichter und ihre Hand-Zuteilung; Uhrzeiten, Felder und Ergebnisse bleiben unberührt.
+ * Belegt ist nur, wer noch pfeift: Beim Veranstalter-Schiedsrichter zählt ein beendetes Spiel als Einsatz, hält ihn
+ * aber nicht fest; ein abgesetztes Spiel rechnet nicht mit und bleibt, wie es ist. Ebenso rechnet ein angepfiffenes
+ * Spiel ohne Schiedsrichter nicht mit: Es bekommt keinen mehr und darf deshalb auch keinen belegen.
  * Rein (kein React).
  */
 import { assignReferees } from '../../../core/generators/refereeAssigner';
-import type { Tournament } from '../../../types/tournament';
+import { matchDurationMinutes } from '../../../core/services/scheduleShift';
+import type { Match, Tournament } from '../../../types/tournament';
 import { isStartedMatch } from '../../schedule-editor/utils/startedGuard';
 import type { DraftStep, MatchPatch } from './draftSteps';
 
@@ -18,11 +22,13 @@ export interface RefereeRedistribution {
   overwrittenManualIds: string[];
 }
 
-const timeOf = (value: Date | string | undefined): number => (value ? new Date(value).getTime() : 0);
+const timeOf = (value: Date | string | undefined): number | undefined => (value ? new Date(value).getTime() : undefined);
 
 /**
  * Neu verteilen für alle offenen Spiele. Die Reihenfolge der Spiele kommt aus den aktuellen Uhrzeiten (nach Tauschen
- * stimmt der gespeicherte Platz `slot` nicht mehr), deshalb wird `slot` für die Rechnung neu gezählt.
+ * stimmt der gespeicherte Platz `slot` nicht mehr), deshalb wird `slot` für die Rechnung neu gezählt. Gleichzeitig ist,
+ * was sich von Anpfiff bis Abpfiff überschneidet (@W3-045, nach „Zeiten verschieben“ auch nur zum Teil); die Dauer
+ * rechnet der Zeitplan. Spiele ohne Anstoßzeit (Import) ordnen sich dahinter nach ihrem gespeicherten Platz.
  */
 export function redistributeOpenReferees(
   tournament: Tournament,
@@ -32,13 +38,26 @@ export function redistributeOpenReferees(
   if (!config || config.mode === 'none') { return { step: null, overwrittenManualIds: [] }; }
 
   const startedIds = new Set(tournament.matches.filter(isStartedMatch).map((m) => m.id));
-  const times = [...new Set(tournament.matches.map((m) => timeOf(m.scheduledTime)))].sort((a, b) => a - b);
+  // Bei „Teams pfeifen“ hängt die Zuteilung an der Reihenfolge je Feld, dort bleibt alles beim Alten.
+  const out = (m: Match): boolean => m.matchStatus === 'skipped' || (startedIds.has(m.id) && !m.referee);
+  const idle = new Set(config.mode === 'organizer' ? tournament.matches.filter(out).map((m) => m.id) : []);
+  const times = [...new Set(tournament.matches.flatMap((m) => timeOf(m.scheduledTime) ?? []))].sort((a, b) => a - b);
   const slotOf = new Map(times.map((t, index) => [t, index]));
-  const input = tournament.matches.map((m) => ({
-    ...m,
-    slot: slotOf.get(timeOf(m.scheduledTime)) ?? 0,
-    referee: startedIds.has(m.id) ? m.referee : undefined,
-  }));
+  const input = tournament.matches.filter((m) => !idle.has(m.id)).map((m) => {
+    const start = timeOf(m.scheduledTime);
+    return {
+      ...m,
+      ...(start === undefined
+        ? { slot: times.length + (m.slot ?? m.round - 1) }
+        : {
+            slot: slotOf.get(start),
+            startTime: new Date(start),
+            endTime: new Date(start + matchDurationMinutes(m, tournament) * 60_000),
+          }),
+      referee: startedIds.has(m.id) ? m.referee : undefined,
+      released: m.matchStatus === 'finished',
+    };
+  });
   const startedManual = Object.fromEntries(
     Object.entries(config.manualAssignments ?? {}).filter(([id]) => startedIds.has(id)),
   );
@@ -49,7 +68,7 @@ export function redistributeOpenReferees(
   const manual: Record<string, null> = {};
   const overwrittenManualIds: string[] = [];
   for (const match of tournament.matches) {
-    if (startedIds.has(match.id)) { continue; }
+    if (startedIds.has(match.id) || idle.has(match.id)) { continue; }
     const next = assigned.get(match.id) ?? null;
     const changed = (match.referee ?? null) !== next;
     if (changed) { patches.push({ matchId: match.id, referee: next, from: { referee: match.referee ?? null } }); }

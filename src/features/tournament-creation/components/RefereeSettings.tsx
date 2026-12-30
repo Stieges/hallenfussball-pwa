@@ -2,6 +2,7 @@ import { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Select, Input, NumberStepper } from '../../../components/ui';
 import { cssVars } from '../../../design-tokens'
+import { defaultRefereeCount } from '../../../core/models/refereeDefault';
 import { Tournament, RefereeMode, FinalsRefereeMode, RefereeConfig } from '../../../types/tournament';
 
 interface RefereeSettingsProps {
@@ -26,7 +27,7 @@ export const RefereeSettings: React.FC<RefereeSettingsProps> = ({
 
     // Initialize defaults when switching to organizer mode
     if (newMode === 'organizer' && !refereeConfig?.numberOfReferees) {
-      newConfig.numberOfReferees = 2;
+      newConfig.numberOfReferees = defaultRefereeCount(formData.numberOfFields); // @W3-047
       newConfig.maxConsecutiveMatches = 1;
     }
 

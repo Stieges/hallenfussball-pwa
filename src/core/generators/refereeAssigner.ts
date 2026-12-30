@@ -20,6 +20,8 @@ interface MatchLike extends MatchSides {
   /** nur an geplanten Spielen; ohne sie zählt der gleiche Slot als gleichzeitig */
   startTime?: Date;
   endTime?: Date;
+  /** schon vorbei: zählt als Einsatz, hält den Schiedsrichter aber nicht mehr fest */
+  released?: boolean;
 }
 
 /** Laufen beide Spiele zur selben Zeit? */
@@ -108,7 +110,7 @@ function assignOrganizerReferees<T extends MatchLike>(matches: T[], config: Refe
     const referee = match.referee ?? 0;
     if (referee >= 1 && referee <= numberOfReferees) {
       refereeWorkload[referee - 1]++;
-      busy.push({ match, referee });
+      if (!match.released) { busy.push({ match, referee }); }
     }
   }
 
@@ -121,6 +123,8 @@ function assignOrganizerReferees<T extends MatchLike>(matches: T[], config: Refe
 
     // Try referees in order of least workload
     const sortedRefs = Array.from({ length: numberOfReferees }, (_, i) => i + 1)
+      // @W3-044, @W3-046: wer zur selben Zeit schon pfeift, scheidet aus
+      .filter(ref => !busy.some(b => b.referee === ref && sameTime(b.match, match)))
       .sort((a, b) => {
         // Primary: least workload
         if (refereeWorkload[a - 1] !== refereeWorkload[b - 1]) {
@@ -130,9 +134,9 @@ function assignOrganizerReferees<T extends MatchLike>(matches: T[], config: Refe
         return refereeLastSlots[a - 1] - refereeLastSlots[b - 1];
       });
 
-    // @W3-044: wer zur selben Zeit schon pfeift, scheidet aus, solange ein anderer frei ist
-    const free = sortedRefs.filter(ref => !busy.some(b => b.referee === ref && sameTime(b.match, match)));
-    const candidates = free.length > 0 ? free : sortedRefs;
+    if (sortedRefs.length === 0) {
+      continue; // @W3-046: niemand frei – das Spiel bleibt ohne Schiedsrichter statt doppelt besetzt
+    }
 
     // Check if this referee can work (respecting maxConsecutive constraint)
     // If maxConsecutive = 1, referee needs at least 1 slot break
@@ -143,7 +147,7 @@ function assignOrganizerReferees<T extends MatchLike>(matches: T[], config: Refe
       !fixed.some(f => f.referee === ref && f.timeSlot > match.timeSlot && f.timeSlot - match.timeSlot < maxConsecutive);
 
     // Fallback: all violated maxConsecutive -> referee with least workload / longest rest
-    const assignedRef = candidates.find(rested) ?? candidates[0];
+    const assignedRef = sortedRefs.find(rested) ?? sortedRefs[0];
     refereeWorkload[assignedRef - 1]++;
     refereeLastSlots[assignedRef - 1] = match.timeSlot;
     assignments.set(match.id, assignedRef);
