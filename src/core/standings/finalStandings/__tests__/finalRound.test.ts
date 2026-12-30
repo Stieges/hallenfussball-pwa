@@ -25,7 +25,7 @@ const rowOf = (t: Tournament, key: HKey): FinalStandingRow => {
   if (row === undefined) { throw new Error(`Testlage: ${key} fehlt im Endstand`); }
   return row;
 };
-const tally = (games: number, points: number, goalsFor: number, goalsAgainst: number): Tally => ({ games, points, goalsFor, goalsAgainst, wins: 0 });
+const tally = (games: number, points: number, goalsFor: number, goalsAgainst: number): Tally => ({ games, points, goalsFor, goalsAgainst, wins: 0, draws: 0, losses: 0 });
 
 describe('B5b Vergleich je Spiel ist exakt (ganze Zahlen, über Kreuz)', () => {
   const criteria = perGameCriteria(undefined);
