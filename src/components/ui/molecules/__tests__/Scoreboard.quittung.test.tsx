@@ -8,7 +8,7 @@ import { Scoreboard, type ScoreboardModel } from '../Scoreboard';
 
 const ende: ScoreboardModel = {
   badge: { kind: 'badge', state: 'ended' }, links: { name: 'FC Nord', tore: 2 }, rechts: { name: 'SV Süd', tore: 1 },
-  uhr: { rest: '6:00', gespielt: null, label: 'Spielzeit', unterzeile: null, hervorgehoben: false, steht: false, schlussphase: false, ton: 'gedaempft' },
+  uhr: { ziffern: '6:00', gespielt: null, label: 'Spielzeit', unterzeile: null, hervorgehoben: false, steht: false, schlussphase: false, ton: 'gedaempft' },
   abschnittText: null, hinweise: [], eintraegeWartenText: null, helferAnfragenText: null, ariaStand: 'FC Nord 2, SV Süd 1',
   quittungText: 'Abgepfiffen · 2:1 gespeichert',
 };

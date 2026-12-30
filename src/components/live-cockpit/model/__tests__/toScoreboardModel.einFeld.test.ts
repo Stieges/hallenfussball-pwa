@@ -47,7 +47,7 @@ describe('@SL-243 Tafel vor dem Anpfiff', () => {
   it('ein Feld: Unterzeile „Anstoß 9:10 · Spiel 3“ ohne Feld', () => {
     const m = toScoreboardModel(vorAnpfiff(undefined), t);
     expect(m.uhr?.unterzeile).toBe('tafel.kopf.spiel:{"nummer":3}');
-    expect(m.uhr?.rest).toBe('9:10');
+    expect(m.uhr?.ziffern).toBe('9:10');
   });
 
   it('ein Feld, kleine Zeile am Handy mit Spielzeit: „Anstoß 9:10 · Spiel 3“, ohne Feld', () => {

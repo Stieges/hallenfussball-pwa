@@ -198,9 +198,10 @@ export function useCockpitCommands({ props, settings, tonAn, vibrationAn, sound,
     setShowTimeAdjust(false);
     setShowMore(false);
   }, [readOnly]);
+  // Höchstens die Abschnittszeit: läuft die Zeit darüber hinaus, zeigt der Dialog dieselbe Zahl wie die Uhr (@SL-198)
   const zeitGrenzen = engineView
     ? {
-      current: Math.floor(engineView.sectionElapsedMs / 1000),
+      current: Math.floor(Math.min(engineView.sectionElapsedMs, engineView.sectionLimitMs) / 1000),
       min: Math.ceil(engineView.earliestAdjustMs / 1000),
       max: Math.floor(engineView.sectionLimitMs / 1000),
       minIsGoal: engineView.earliestAdjustIsGoal,

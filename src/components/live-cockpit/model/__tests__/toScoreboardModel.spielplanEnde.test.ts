@@ -39,7 +39,7 @@ describe('@FU-112 @FU-115 Tafel nach dem Beenden im Spielplan', () => {
   it('Gegenbeispiel: abgepfiffen im Cockpit -- „Gespielt 8:00 von 20:00“ und die Quittung, kein Spielplan-Text', () => {
     const m = toScoreboardModel(ende({ eingetragenImSpielplan: null }, { eingetragenVon: 'Olli' }), t);
     expect(m.abschnittText).toBeNull();
-    expect(m.uhr).toMatchObject({ label: 'tafel.uhr.gespielt', rest: '8:00' });
+    expect(m.uhr).toMatchObject({ label: 'tafel.uhr.gespielt', ziffern: '8:00' });
     expect(m.quittungText).toBe('tafel.quittung:{"links":3,"rechts":1}');
   });
 });

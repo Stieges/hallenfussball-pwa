@@ -25,7 +25,8 @@ export interface ScoreboardStrafe { id: string; text: string; aria: string; steh
 /** Zeitbalken: Anteil (Rest durch Länge) und Ton – Regel und Typ in `core/view/zeitBalken` (eine Quelle mit dem Hallenmonitor, @ZM-166). */
 export type ScoreboardBalken = ZeitBalkenModell;
 export interface ScoreboardUhr {
-  rest: string; gespielt: string | null; hervorgehoben: boolean; steht: boolean; schlussphase: boolean;
+  /** Die große Zahl: Restzeit, gespielte Zeit (Zählrichtung „vorwärts“, @SL-198), Pausenrest oder Ergebnis. */
+  ziffern: string; gespielt: string | null; hervorgehoben: boolean; steht: boolean; schlussphase: boolean;
   /** Zeitbalken unter der Uhr (Laptop, @SL-180); fehlt er, steht keiner. */
   balken?: ScoreboardBalken | null;
   /** Zeile über der Uhr („Restzeit“, „angehalten“, „Pause“, „Anstoß“). */

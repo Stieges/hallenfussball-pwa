@@ -88,16 +88,16 @@ export function scoreboardVor(input: VorEingang, t: Uebersetzer): ScoreboardVorE
       // @SL-241: „Anstoß 10:20 · Spiel 3 · Feld 1 · Spielzeit 9:00“ klein, ohne große Ziffern
       const zeile = vor.anstoss ? t('tafel.vor.anstossSpielFeld', { zeit: vor.anstoss, spielFeld }) : spielFeld;
       uhr = {
-        rest: '', gespielt: null, schlussphase: false, steht: false, hervorgehoben: false, ton: 'gedaempft', nurZeile: true,
+        ziffern: '', gespielt: null, schlussphase: false, steht: false, hervorgehoben: false, ton: 'gedaempft', nurZeile: true,
         unterzeile: umbruchBevorzugtAmPunkt(kleinSpielzeit ? t('tafel.vor.zeileMitSpielzeit', { zeile, spielzeit: kleinSpielzeit }) : zeile),
       };
     } else {
       uhr = zeit ? {
-        rest: formatMinuten(zeit.abschnittSekunden), vorsatz: zeit.abschnitte > 1 ? t('tafel.vor.abschnitteMal', { anzahl: zeit.abschnitte }) : null,
+        ziffern: formatMinuten(zeit.abschnittSekunden), vorsatz: zeit.abschnitte > 1 ? t('tafel.vor.abschnitteMal', { anzahl: zeit.abschnitte }) : null,
         gespielt: null, schlussphase: false, steht: false, hervorgehoben: false, ton: 'gedaempft', label: t('tafel.uhr.spielzeit'),
         unterzeile: vor.anstoss ? t('tafel.vor.anstossSpielFeld', { zeit: vor.anstoss, spielFeld }) : spielFeld,
       } : {
-        rest: vor.anstoss, gespielt: null, schlussphase: false, steht: false, hervorgehoben: false, ton: 'gedaempft',
+        ziffern: vor.anstoss, gespielt: null, schlussphase: false, steht: false, hervorgehoben: false, ton: 'gedaempft',
         label: t('tafel.uhr.anstoss'), unterzeile: spielFeld,
       };
     }

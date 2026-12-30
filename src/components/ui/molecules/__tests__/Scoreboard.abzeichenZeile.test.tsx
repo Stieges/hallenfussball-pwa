@@ -10,7 +10,7 @@ import { Scoreboard, type ScoreboardModel } from '../Scoreboard';
 
 const model: ScoreboardModel = {
   badge: { kind: 'badge', state: 'live' }, links: { name: 'FC Nord', tore: 1 }, rechts: { name: 'SV Süd', tore: 0 },
-  uhr: { rest: '2:48', gespielt: '3:12', label: 'Restzeit', unterzeile: 'Spielzeit 3:12', hervorgehoben: false, steht: false, schlussphase: false },
+  uhr: { ziffern: '2:48', gespielt: '3:12', label: 'Restzeit', unterzeile: 'Spielzeit 3:12', hervorgehoben: false, steht: false, schlussphase: false },
   abschnittText: '1. Halbzeit', hinweise: [],
   eintraegeWartenText: '3 Einträge warten', eintraegeWartenKurz: '3', helferAnfragenText: null, ariaStand: 'FC Nord 1, SV Süd 0',
 };

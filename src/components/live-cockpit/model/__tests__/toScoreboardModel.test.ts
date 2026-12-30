@@ -29,7 +29,7 @@ function input(view: Partial<PhaseView>, extra: Partial<ScoreboardInput> = {}, m
 describe('toScoreboardModel: Restzeit und Spielzeit', () => {
   it('@ZM-139 zweiter Abschnitt bei gespielten 4:10: die Uhr steht bei 1:50 Restzeit, die Spielzeit steht klein darunter', () => {
     const m = toScoreboardModel(input({ sectionElapsedMs: min(4, 10) }), t);
-    expect(m.uhr).toMatchObject({ rest: '1:50', gespielt: '4:10' });
+    expect(m.uhr).toMatchObject({ ziffern: '1:50', gespielt: '4:10' });
   });
 
   it('formatUhr: Minuten ohne führende Null, Sekunden zweistellig, nie negativ', () => {
@@ -38,7 +38,7 @@ describe('toScoreboardModel: Restzeit und Spielzeit', () => {
 
   it('@SL-004 angehaltene Uhr: sie steht bei gespielten 4:10, markiert und mit „Uhr steht“ im Uhrfeld; das Abzeichen wird „Pause“ (@OB-066)', () => {
     const m = toScoreboardModel(input({ status: 'paused', sectionElapsedMs: min(4, 10) }), t);
-    expect(m.uhr).toMatchObject({ gespielt: '4:10', rest: '1:50', steht: true, hervorgehoben: true, label: 'tafel.uhr.steht' });
+    expect(m.uhr).toMatchObject({ gespielt: '4:10', ziffern: '1:50', steht: true, hervorgehoben: true, label: 'tafel.uhr.steht' });
     expect(m.badge).toEqual({ kind: 'badge', state: 'pause' });
   });
 
@@ -96,7 +96,7 @@ describe('toScoreboardModel: Hinweis und Farbe der Uhr nach Uhr-Art', () => {
   it('@SL-081 Verlängerung von 3 Minuten: bei 2:00 beginnt die Schlussphase, bei 1:59 noch nicht', () => {
     const verl = { phase: 'overtime' as const, tiebreakMode: 'overtime-then-shootout' as const, section: 3, isLastRegularSection: true, sectionLimitMs: min(3) };
     const bei2 = toScoreboardModel(input({ ...verl, sectionElapsedMs: min(2) }), t);
-    expect(bei2.uhr).toMatchObject({ schlussphase: true, rest: '1:00' });
+    expect(bei2.uhr).toMatchObject({ schlussphase: true, ziffern: '1:00' });
     expect(toScoreboardModel(input({ ...verl, sectionElapsedMs: min(1, 59) }), t).uhr?.schlussphase).toBe(false);
   });
 
@@ -126,7 +126,7 @@ describe('toScoreboardModel: @OB-065 Abzeichen wie auf der Spielkarte', () => {
   it('@OB-065 das Abzeichen enthält keine Uhrzeit oder Spielzeit; die Restzeit steht bei der Uhr', () => {
     const m = toScoreboardModel(input({ sectionElapsedMs: min(4, 10) }), t);
     expect(JSON.stringify(m.badge)).not.toMatch(/\d{1,2}:\d{2}/);
-    expect(m.uhr).toMatchObject({ rest: '1:50' });
+    expect(m.uhr).toMatchObject({ ziffern: '1:50' });
   });
 
   it('@OB-065 Gegenbeispiel: die Halbzeitpause zeigt „Halbzeit“, nie „Live“ (Abzeichen folgt dem Zustand, nicht der Uhr)', () => {
@@ -139,12 +139,12 @@ describe('toScoreboardModel: Zustand, Abschnitt und Stand', () => {
   it('@SL-005 Halbzeitpause: „Halbzeit“ mit der Pausen-Restzeit von 1:00; die Uhr der Pause zeigt keine Spielzeit', () => {
     const m = toScoreboardModel(input({ status: 'section_break', section: 1, isLastRegularSection: false, breakRemainingMs: min(1) }), t);
     expect(m.badge).toEqual({ kind: 'badge', state: 'halftime' });
-    expect(m.uhr).toMatchObject({ rest: '1:00', gespielt: null });
+    expect(m.uhr).toMatchObject({ ziffern: '1:00', gespielt: null });
   });
 
   it('@SL-070 ist die Pausen-Restzeit 0:00, bleibt sie dort stehen und die Tafel weist deutlich auf den Wiederanpfiff hin', () => {
     const m = toScoreboardModel(input({ status: 'section_break', section: 1, isLastRegularSection: false, breakRemainingMs: 0 }), t);
-    expect(m.uhr).toMatchObject({ rest: '0:00', hervorgehoben: true, ton: 'ok', label: 'tafel.uhr.pauseVorbei', unterzeile: 'tafel.unterzeile.wiederanpfiff' });
+    expect(m.uhr).toMatchObject({ ziffern: '0:00', hervorgehoben: true, ton: 'ok', label: 'tafel.uhr.pauseVorbei', unterzeile: 'tafel.unterzeile.wiederanpfiff' });
   });
 
   it('@SL-009 @SL-073 abgepfiffen mit 2:1: die Tafel zeigt „Ende“ mit dem Endstand, auch ohne Ton', () => {
@@ -157,28 +157,28 @@ describe('toScoreboardModel: Zustand, Abschnitt und Stand', () => {
   // B2 (Review 2c, Auflage A-36b „Endstand nur aus matchFinalScore“): unter „Ende“ steht nie eine Restzeit
   it('@SL-073 @SL-169 abgepfiffen nach Ablauf: unter dem Zustand steht die ganze gespielte Zeit (2 × 6 Minuten), keine Restzeit', () => {
     const m = toScoreboardModel(input({ status: 'finished', sectionElapsedMs: min(6) }, { match: makeLiveMatch({ status: 'FINISHED', homeScore: 2, awayScore: 1 }) }, 'FINISHED'), t);
-    expect(m.uhr).toMatchObject({ label: 'tafel.uhr.gespielt', rest: '12:00', ton: 'gedaempft' });
+    expect(m.uhr).toMatchObject({ label: 'tafel.uhr.gespielt', ziffern: '12:00', ton: 'gedaempft' });
   });
 
   it('@SL-082 @SL-169 Golden Goal bei 1:10 von 3:00 beendet das Spiel: die Tafel zeigt die ganze gespielte Zeit 13:10, nicht 1:50 „Rest“', () => {
     const m = toScoreboardModel(input(
       { status: 'finished', phase: 'overtime', tiebreakMode: 'goldenGoal', sectionLimitMs: min(3), sectionElapsedMs: min(1, 10), playedMs: min(13, 10), plannedMs: min(15) },
       { match: makeLiveMatch({ status: 'FINISHED', homeScore: 1, awayScore: 1, overtimeScoreA: 1, overtimeScoreB: 0 }) }, 'FINISHED'), t);
-    expect(m.uhr).toMatchObject({ label: 'tafel.uhr.gespielt', rest: '13:10' });
+    expect(m.uhr).toMatchObject({ label: 'tafel.uhr.gespielt', ziffern: '13:10' });
     expect([m.links.tore, m.rechts.tore]).toEqual([2, 1]);
   });
 
   it('@SL-073 @ET-013 nach dem Strafstoßschießen (2:2, 4:3) steht dessen Ergebnis in der Tafel, nicht „5:00“; der Stand bleibt 2:2', () => {
     const match = makeLiveMatch({ status: 'FINISHED', homeScore: 2, awayScore: 2, penaltyScoreA: 4, penaltyScoreB: 3 });
     const m = toScoreboardModel(input({ status: 'finished', phase: 'shootout', sectionElapsedMs: min(1) }, { match }, 'FINISHED'), t);
-    expect(m.uhr).toMatchObject({ label: 'tafel.uhr.strafstoss', rest: '4:3' });
+    expect(m.uhr).toMatchObject({ label: 'tafel.uhr.strafstoss', ziffern: '4:3' });
     expect([m.links.tore, m.rechts.tore]).toEqual([2, 2]);
     expect(m.ariaStand).toBe('tafel.ariaStandStrafstoss:{"links":"FC Nord","linksTore":2,"rechts":"SV Süd","rechtsTore":2,"linksStrafstoss":4,"rechtsStrafstoss":3}');
   });
 
   it('@SL-073 @ET-013 Gegenbeispiel: mit getauschten Seiten steht das Strafstoß-Ergebnis in der Anzeigereihenfolge (3:4)', () => {
     const match = makeLiveMatch({ status: 'FINISHED', homeScore: 2, awayScore: 2, penaltyScoreA: 4, penaltyScoreB: 3 });
-    expect(toScoreboardModel(input({ status: 'finished', phase: 'shootout' }, { match, links: 'away', rechts: 'home' }, 'FINISHED'), t).uhr?.rest).toBe('3:4');
+    expect(toScoreboardModel(input({ status: 'finished', phase: 'shootout' }, { match, links: 'away', rechts: 'home' }, 'FINISHED'), t).uhr?.ziffern).toBe('3:4');
   });
 
   it('@ET-013 Gegenbeispiel: Strafstoß-Spalten ohne Phase Strafstoßschießen ergeben keinen Strafstoß-Text', () => {
@@ -210,7 +210,7 @@ describe('toScoreboardModel: Zustand, Abschnitt und Stand', () => {
       shootout: { kicks: { 'fc-nord': 3, 'sv-sued': 2 }, goals: { 'fc-nord': 2, 'sv-sued': 1 }, results: { 'fc-nord': [true, false, true], 'sv-sued': [true, false] }, entries: [], shooters: 3, winner: null, nextTeam: 'sv-sued' } };
     const m = toScoreboardModel(input(view, { match: makeLiveMatch({ homeScore: 1, awayScore: 1 }) }), t);
     expect(m.badge).toEqual({ kind: 'badge', state: 'shootout' });
-    expect(m.uhr).toMatchObject({ rest: '2:1', unterzeile: 'tafel.unterzeile.amSchuss:{"team":"SV Süd"}' });
+    expect(m.uhr).toMatchObject({ ziffern: '2:1', unterzeile: 'tafel.unterzeile.amSchuss:{"team":"SV Süd"}' });
   });
 
   it('@FU-072 bei drei Abschnitten steht „Abschnitt 2 von 3“ statt „2. Halbzeit“', () => {

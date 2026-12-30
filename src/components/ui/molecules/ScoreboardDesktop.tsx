@@ -107,8 +107,8 @@ export function ScoreboardDesktop({ model, stufe, meldezeile, onHelferAnfragen, 
             >
               {uhr.label && <div className={desktop.etikett}>{uhr.steht && <TafelIcons.Pause size={icon} />}<span data-testid={id('clock-label')}>{uhr.label}</span></div>}
               {uhr.vorsatz
-                ? <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: cssVars.spacing.xs }}><span style={{ ...uhrZahl(uhrFarbe), fontSize: `calc(${String(uhrZahl(uhrFarbe).fontSize)} * 0.5)` }} data-testid={id('clock-vorsatz')}>{uhr.vorsatz}</span><ClockDigits text={uhr.rest} style={uhrZahl(uhrFarbe)} testId={id('clock-rest')} /></div>
-                : <ClockDigits text={uhr.rest} style={uhrZahl(uhrFarbe)} testId={id('clock-rest')} />}
+                ? <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: cssVars.spacing.xs }}><span style={{ ...uhrZahl(uhrFarbe), fontSize: `calc(${String(uhrZahl(uhrFarbe).fontSize)} * 0.5)` }} data-testid={id('clock-vorsatz')}>{uhr.vorsatz}</span><ClockDigits text={uhr.ziffern} style={uhrZahl(uhrFarbe)} testId={id('clock-rest')} /></div>
+                : <ClockDigits text={uhr.ziffern} style={uhrZahl(uhrFarbe)} testId={id('clock-rest')} />}
               {uhr.balken && <ZeitBalken anteil={uhr.balken.anteil} ton={uhr.balken.ton} testId={id('zeitbalken')} />}
               {/* Die gespielte Zeit steht in der Kopfzeile; die Zeile unter der Uhr nur dort, wo sie etwas anderes sagt (Pause, Endstand) */}
               {uhr.gespielt === null && <div className={desktop.unterzeile} data-testid={id('clock-sub')}>{uhr.unterzeile}</div>}
