@@ -189,7 +189,7 @@ describe('@DR-001 Gegenfall: Zeilen ohne Kennzeichen bleiben, wie sie waren', ()
   });
 });
 
-describe('@DR-001 Kennzeichen der Gruppenspiele (offener Befund C-PDF-KENNZEICHEN-GRUPPE-UEBERDRUCKT)', () => {
+describe('@DR-001 Kennzeichen der Gruppenspiele (offener Befund, noch ohne Eintrag in der Befundliste)', () => {
   // In der niedrigsten Zeile (8,3 mm) liegt das Kennzeichen auf den eigenen Ziffern, auf main gleich. Die Behebung braucht eine
   // Entscheidung (Zeilenhöhe oder Schriftgröße) und gehört nicht zu hf-5vdj. Sobald behoben, wird aus `it.fails` wieder `it`.
   it.fails('@DR-001 Gruppenspiel mit Kennzeichen: Ziffern und Kennzeichen überdrucken sich nicht', async () => {
