@@ -90,14 +90,14 @@ describe('@W1-048 Zuschauer-Seite', () => {
     await seite(BEIDE);
     expect(chip('A').textContent).toBe('NO');
     expect(chip('B').textContent).toBe('SÜ');
-    expect(chip('A')).toHaveAccessibleName('Gruppe Nord (NO)');
-    expect(chip('B')).toHaveAccessibleName('Gruppe Süd (SÜ)');
+    expect(chip('A')).toHaveAccessibleName('Gruppe Nord, NO');
+    expect(chip('B')).toHaveAccessibleName('Gruppe Süd, SÜ');
   });
 
   it('Gruppenfilter: „Gruppe Nord“ zeigt die Spiele der Gruppe A, die Adresse trägt weiter „A“', async () => {
     const { container } = await seite(BEIDE);
     expect(spielplan(container)).toContain('VfL Mitte');
-    fireEvent.click(screen.getByRole('button', { name: 'Gruppe Nord (NO)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Gruppe Nord, NO' }));
     expect(gruppeAdresse()).toBe('A');
     for (const name of GRUPPE_B_TEAMS) { expect(spielplan(container)).not.toContain(name); }
     expect(spielplan(container)).toContain('FC Nord');
@@ -105,8 +105,8 @@ describe('@W1-048 Zuschauer-Seite', () => {
 
   it('Alter Link mit „A“ wählt „Gruppe Nord“ vor', async () => {
     const { container } = await seite(BEIDE, '?g=A');
-    expect(screen.getByRole('button', { name: 'Gruppe Nord (NO)' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: 'Gruppe Süd (SÜ)' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: 'Gruppe Nord, NO' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Gruppe Süd, SÜ' })).toHaveAttribute('aria-pressed', 'false');
     for (const name of GRUPPE_B_TEAMS) { expect(spielplan(container)).not.toContain(name); }
   });
 
@@ -129,7 +129,7 @@ describe('@W1-048 Zuschauer-Seite', () => {
     expect(chip('A').textContent).toBe('A');
     expect(chip('A')).toHaveAccessibleName('Gruppe A');
     expect(chip('B').textContent).toBe('SÜ');
-    expect(chip('B')).toHaveAccessibleName('Gruppe Süd (SÜ)');
+    expect(chip('B')).toHaveAccessibleName('Gruppe Süd, SÜ');
     expect(teilnehmerTitel()).toEqual(['Gruppe A', 'Gruppe Süd']);
   });
 
@@ -163,7 +163,7 @@ describe('@W1-048 Bausteine auf Englisch', () => {
     ['mit eigenen Namen', BEIDE, 'Gruppe Nord', 'Place 1 in Gruppe Nord · 3 points'],
   ] as const)('%s', (_fall, groups, nameA, zeile) => {
     zeige(groups === undefined ? undefined : [...groups]);
-    expect(chip('A')).toHaveAccessibleName(groups === undefined ? nameA : `${nameA} (NO)`);
+    expect(chip('A')).toHaveAccessibleName(groups === undefined ? nameA : `${nameA}, NO`);
     expect(within(screen.getByTestId('team-selector-dialog')).getByRole('button', { name: /FC Nord/ }).textContent).toBe(`FC Nord${nameA}`);
     expect(screen.getByTestId('my-team-table').textContent).toBe(zeile);
     fireEvent.click(screen.getByTestId('public-participants-toggle'));

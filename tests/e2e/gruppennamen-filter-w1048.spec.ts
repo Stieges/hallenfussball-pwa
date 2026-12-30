@@ -63,7 +63,7 @@ test.describe('@W1-048 Gruppen heißen beim Filtern und Auswählen wie benannt',
         await seedIndexedDB({ tournaments: [turnier('w1048-public', nameA)] });
         await page.goto(`/#/live/${CODE}`);
         const taste = page.getByTestId('public-group-chip-A');
-        await expect(taste).toHaveAccessibleName(`${nameA} (NO)`);
+        await expect(taste).toHaveAccessibleName(`${nameA}, NO`);
         await expect(taste).toHaveText('NO');
         await expect(page.getByTestId('public-group-chip-B')).toHaveText('SÜ');
         await taste.click();

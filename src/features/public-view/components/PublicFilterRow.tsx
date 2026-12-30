@@ -77,7 +77,7 @@ export function PublicFilterRow({ groups, tournamentGroups, selectedGroup, hidde
                 {...CHIP}
                 selected={selectedGroup === group}
                 // Der Vorlesename enthält auch das sichtbare Kürzel (Sprachsteuerung, WCAG 2.5.3)
-                aria-label={name === undefined && code === group ? spoken : `${spoken} (${code})`}
+                aria-label={name === undefined && code === group ? spoken : `${spoken}, ${code}`}
                 onClick={() => onGroupChange(group)}
                 data-testid={`public-group-chip-${group}`}
                 data-overlap-ok={WISCHBEREICH}
