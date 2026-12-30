@@ -10,6 +10,7 @@
 import type { Tournament } from '../../../types/tournament';
 import type { EngineEventsById } from '../../../utils/calculations';
 import { hasFinalRound } from '../../../utils/openPlacements';
+import { activeTeams } from '../../models/activeTeams';
 import { groupKeyOf, OVERALL_GROUP } from '../../models/standingsGroups';
 import { groupIds } from '../../services/GroupCompletionService';
 import type { TableTournament } from '../tournamentTable';
@@ -35,7 +36,7 @@ export function computeFinalStandings(t: FinalStandingsTournament, _engineEvents
     return finalRoundStandings(t);
   }
   const played = groupIds(t);
-  const teamGroups = t.teams.filter((team) => team.isRemoved !== true).map((team) => groupKeyOf(team.group));
+  const teamGroups = activeTeams(t.teams).map((team) => groupKeyOf(team.group));
   // Eine Tabelle: Jeder gegen jeden bzw. eine Gruppe, in der alle Teams stehen.
   if (played.length === 1 && (played[0] === OVERALL_GROUP || teamGroups.every((group) => group === played[0]))) {
     return roundRobinStandings(t, played[0]);

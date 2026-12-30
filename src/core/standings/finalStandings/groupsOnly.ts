@@ -8,9 +8,10 @@
  *   ohne Spiele), macht den Endstand vorläufig – kein Team verschwindet.
  * Rein, ohne React.
  */
+import { isRemovedTeam } from '../../models/activeTeams';
 import { OVERALL_GROUP } from '../../models/standingsGroups';
 import { rankTournamentGroup } from '../tournamentTable';
-import { perGameCriteria, tallyTeams, type Tally } from './koLosers';
+import { emptyTally, perGameCriteria, tallyTeams, type Tally } from './koLosers';
 import { legacyStandings } from './legacy';
 import { rankAcrossGroups, type Wertung } from './rankAcrossGroups';
 import { roundRobinStandings } from './roundRobin';
@@ -19,7 +20,7 @@ import type { ComputedFinalStandings, FinalStandingRow } from './types';
 import type { FinalStandingsTournament } from './index';
 
 const removedIds = (t: FinalStandingsTournament): ReadonlySet<string> =>
-  new Set(t.teams.filter((team) => team.isRemoved === true).map((team) => team.id));
+  new Set(t.teams.filter(isRemovedTeam).map((team) => team.id));
 
 /** Die Plätze des festen Gruppen-Endstands sind die Plätze der heutigen Tabelle (geteilte Blöcke wie dort). */
 function groupIsFixed(t: FinalStandingsTournament, groupId: string): boolean {
@@ -40,7 +41,7 @@ function groupIsFixed(t: FinalStandingsTournament, groupId: string): boolean {
 export function groupsOnlyStandings(t: FinalStandingsTournament, groups: readonly string[]): ComputedFinalStandings {
   const tallies = tallyTeams(t.teams, t);
   const wertung: Wertung = {
-    tallyOf: (row): Tally => tallies.get(row.teamId) ?? { games: 0, points: 0, goalsFor: 0, goalsAgainst: 0, wins: 0 },
+    tallyOf: (row): Tally => tallies.get(row.teamId) ?? emptyTally(),
     criteria: perGameCriteria(t.placementLogic),
   };
   // Ein offener Gleichstand in einer Gruppe wird auch über Gruppen hinweg nie still zu einem geteilten Platz.

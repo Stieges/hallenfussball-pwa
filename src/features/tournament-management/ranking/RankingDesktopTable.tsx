@@ -61,7 +61,7 @@ export function RankingDesktopTable({ rows, tournament, hasGroups, hasPlayoffs, 
               {hasPlayoffs && (
                 <td style={{ ...td, textAlign: 'center' }}>
                   {placement.decidedBy !== 'groupStage' ? (
-                    <span style={{
+                    <span data-testid="ranking-badge" style={{
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: '4px',
@@ -69,7 +69,7 @@ export function RankingDesktopTable({ rows, tournament, hasGroups, hasPlayoffs, 
                       background: cssVars.colors.primaryLight,
                       borderRadius: '12px',
                       fontSize: cssVars.fontSizes.xs,
-                      color: cssVars.colors.primary,
+                      color: cssVars.colors.textPrimary,
                       fontWeight: cssVars.fontWeights.semibold,
                     }}>
                       {placementBadgeText(placement, toLooseTranslate(t))}

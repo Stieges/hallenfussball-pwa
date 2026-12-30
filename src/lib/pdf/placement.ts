@@ -5,6 +5,7 @@
  * Abschluss alle Plätze laut gespeichertem Endstand). Solange Abschluss und Endstand fehlen (bis A-19/A-21a), ist der
  * Zustand immer `open`; eine Rangfolge nach Punkten gibt es hier nie (C-RANK-FIN).
  */
+import { activeTeams } from '../../core/models/activeTeams';
 import type { Team } from '../../types/tournament';
 
 /** Ein Platz des gespeicherten Endstands (Record Endstand, @ET-011 bis @ET-013: alle Teams geordnet). */
@@ -22,14 +23,18 @@ export interface PlacementInput {
   ranking?: RankEntry[];
   /** Das Turnier ist abgeschlossen. */
   closed?: boolean;
-  /** Zahl der Teams des Plans. */
-  teamCount: number;
+  /** Teams des Turniers, auch entfernte (die Teams des Plans tragen `isRemoved` nicht). */
+  teams: readonly Team[];
 }
 
-/** `final` nur im Abschluss mit vollständigem Endstand (ein Eintrag je Team) und nicht in der Fassung zum Ausfüllen. */
-export function placementState({ edition, ranking, closed, teamCount }: PlacementInput): PlacementState {
+/**
+ * `final` nur im Abschluss mit vollständigem Endstand und nicht in der Fassung zum Ausfüllen. Vollständig: jedes Team, das zählt
+ * (`activeTeams`, wie beim Endstand), hat einen Platz; entfernte Teams brauchen keinen (@ET-058).
+ */
+export function placementState({ edition, ranking, closed, teams }: PlacementInput): PlacementState {
   if (edition === 'blank' || closed !== true || ranking === undefined) {
     return 'open';
   }
-  return ranking.length === teamCount ? 'final' : 'open';
+  const ranked = new Set(ranking.map(entry => entry.team.id));
+  return activeTeams(teams).every(team => ranked.has(team.id)) ? 'final' : 'open';
 }

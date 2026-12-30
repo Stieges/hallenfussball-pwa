@@ -307,12 +307,6 @@
       "description": "Give your groups custom names (e.g., \"Lions\", \"Tigers\").",
       "shortCodeHint": "The short code (max 3 characters) is used in compact views like PDF export."
     },
-    "matrix": {
-      "title": "Group-Field Assignment",
-      "description": "Optional: Define which fields each group can play on. By default, all groups can play on all fields.",
-      "minOneField": "At least one field must be assigned",
-      "defaultAssignment": "All groups can play on all fields – optimal schedule distribution"
-    },
     "roundRobinInfo": "In round robin, all matches are automatically distributed across available fields.",
     "defaultGroupName": "Group {{id}}"
   },

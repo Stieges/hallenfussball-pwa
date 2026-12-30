@@ -11,6 +11,7 @@
  * Rein, ohne React.
  */
 import type { Team } from '../../../types/tournament';
+import { isRemovedTeam } from '../../models/activeTeams';
 import type { TeamId } from '../../models/schemas/MatchSlotSchema';
 import { activeCompletion, groupState } from '../../services/GroupCompletionService';
 import { rankTournamentGroup } from '../tournamentTable';
@@ -44,7 +45,7 @@ function rows(
 
 /** Endstand einer Gruppe ohne Finalrunde (`groupId` '' bei Jeder gegen jeden). */
 export function roundRobinStandings(tournament: FinalStandingsTournament, groupId: string): ComputedFinalStandings {
-  const removed = new Set(tournament.teams.filter((team) => team.isRemoved === true).map((team) => team.id));
+  const removed = new Set(tournament.teams.filter(isRemovedTeam).map((team) => team.id));
   const keep = (ids: readonly string[]): string[] => ids.filter((teamId) => !removed.has(teamId));
   const teams = new Map(tournament.teams.map((team) => [team.id, team]));
 

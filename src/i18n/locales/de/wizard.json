@@ -307,12 +307,6 @@
       "description": "Gib deinen Gruppen eigene Namen (z.B. \"Löwen\", \"Tiger\").",
       "shortCodeHint": "Das Kürzel (max. 3 Zeichen) wird in kompakten Ansichten wie dem PDF-Export verwendet."
     },
-    "matrix": {
-      "title": "Gruppen-Feld-Zuordnung",
-      "description": "Optional: Lege fest, auf welchen Feldern jede Gruppe spielen darf. Standardmäßig können alle Gruppen auf allen Feldern spielen.",
-      "minOneField": "Mindestens ein Feld muss zugewiesen sein",
-      "defaultAssignment": "Alle Gruppen können auf allen Feldern spielen – optimale Spielplan-Verteilung"
-    },
     "roundRobinInfo": "Bei Jeder-gegen-Jeden werden alle Spiele automatisch auf die verfügbaren Felder verteilt.",
     "defaultGroupName": "Gruppe {{id}}"
   },

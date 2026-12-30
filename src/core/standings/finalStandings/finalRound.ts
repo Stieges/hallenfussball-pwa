@@ -16,7 +16,7 @@ import { FINAL_TYPE_RANKS } from '../../../utils/openPlacements';
 import { groupIds } from '../../services/GroupCompletionService';
 import { isGroupMatchDecided } from '../countsForStandings';
 import { rankTournamentGroup } from '../tournamentTable';
-import { compareByCriteria, KO_ROUNDS, koLossRounds, koRoundOf, perGameCriteria, perGameOf, tallyTeams, type KoRound, type Tally } from './koLosers';
+import { compareByCriteria, emptyTally, KO_ROUNDS, koLossRounds, koRoundOf, perGameCriteria, perGameOf, tallyTeams, type KoRound, type Tally } from './koLosers';
 import { legacyStandings } from './legacy';
 import { rankAcrossGroups } from './rankAcrossGroups';
 import type { ComputedFinalStandings, FinalStandingRow } from './types';
@@ -66,7 +66,7 @@ export function finalRoundStandings(t: FinalStandingsTournament): ComputedFinalS
 
   const rounds = koLossRounds(t.matches);
   const tallies = tallyTeams(t.teams, t);
-  const tallyOf = (row: FinalStandingRow): Tally => tallies.get(row.teamId) ?? { games: 0, points: 0, goalsFor: 0, goalsAgainst: 0, wins: 0 };
+  const tallyOf = (row: FinalStandingRow): Tally => tallies.get(row.teamId) ?? emptyTally();
   const criteria = perGameCriteria(t.placementLogic);
   const sameWertung = (a: FinalStandingRow, b: FinalStandingRow): boolean => compareByCriteria(tallyOf(a), tallyOf(b), criteria) === 0;
 

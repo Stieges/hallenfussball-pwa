@@ -1,0 +1,32 @@
+/*
+ * @OB-096 – Meldung „Gespeichert“ im Assistenten: unten rechts, ohne Zeiger-Ereignisse. Liegt sie dort auf der
+ * Fußleiste oder auf „Vorschau anzeigen“, rückt `useNoticeClearOf` sie davon weg.
+ */
+.card {
+  position: fixed;
+  right: var(--spacing-lg);
+  bottom: calc(var(--spacing-lg) + var(--offline-banner-height, 0px));
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+  padding: var(--spacing-sm) var(--spacing-md);
+  pointer-events: none;
+  border-radius: var(--border-radius-sm);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  box-shadow: var(--shadow-lg);
+}
+
+/* Der Abstand zum Hinweis ohne Netz steckt schon in `bottom`; die allgemeine Regel in global.css zählte ihn doppelt. */
+.status .card {
+  margin-bottom: 0;
+}
+
+.icon {
+  display: flex;
+  align-items: center;
+  width: var(--icon-size-xs);
+  height: var(--icon-size-xs);
+}

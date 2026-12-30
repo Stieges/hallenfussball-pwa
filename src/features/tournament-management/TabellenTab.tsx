@@ -20,7 +20,7 @@ import { GroupTables } from '../../components/schedule';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { Tournament, Standing } from '../../types/tournament';
 import { GeneratedSchedule } from '../../core/generators';
-import { calculateFinalsPlacement, hasFinalRound } from '../../utils/calculations';
+import { hasFinalRound } from '../../utils/calculations';
 import { groupKeyOf, standingsGroups } from '../../core/models/standingsGroups';
 import { computeFinalStandings } from '../../core/standings/finalStandings';
 import { useTieRenderers } from './standings/useTieRenderers';
@@ -31,6 +31,8 @@ import { TabellenReiterLeiste } from './TabellenReiterLeiste';
 import { PlacementLogicBox } from './ranking/PlacementLogicBox';
 import { RankingTables } from './ranking/RankingTables';
 import { rankingFromStandings } from './ranking/rankingFromStandings';
+import { rankingStandings } from './ranking/rankingStandings';
+import { FinalRoundStatusLine } from './ranking/FinalRoundStatusLine';
 import { FinalStandingsPanel } from '../tournament-finish/components/FinalStandingsPanel';
 
 export interface TabellenTabProps {
@@ -96,9 +98,6 @@ export const TabellenTab: React.FC<TabellenTabProps> = ({
   // RANKING VIEW (from RankingTab)
   // ============================================================================
 
-  // Fortschritt der Finalrunde für das Banner
-  const finalsResult = useMemo(() => calculateFinalsPlacement(tournament.teams, tournament.matches, []), [tournament]);
-
   const toggleFullscreen = () => {
     if (!document.fullscreenElement) {
       void document.documentElement.requestFullscreen();
@@ -123,52 +122,8 @@ export const TabellenTab: React.FC<TabellenTabProps> = ({
   const endstand = useMemo(() => computeFinalStandings(tournament).ranking, [tournament]);
   const finalRanking = rankingFromStandings(endstand, tournament.teams);
 
-  const standingsMap = useMemo(() => {
-    const map = new Map<string, Standing>();
-    currentStandings.forEach(s => {
-      map.set(s.team.id, s);
-      map.set(s.team.name, s);
-    });
-    return map;
-  }, [currentStandings]);
-
-  const getStanding = (team: { id: string; name: string }): Standing | undefined => {
-    return standingsMap.get(team.id) ?? standingsMap.get(team.name);
-  };
-
-  const getPlayoffStatusInfo = () => {
-    if (!hasPlayoffs) {return null;}
-
-    const { playoffStatus, completedFinalsCount, totalFinalsCount } = finalsResult;
-
-    if (playoffStatus === 'not-started') {
-      return {
-        icon: '⏳',
-        text: t('ranking.playoffNotStarted'),
-        color: cssVars.colors.textSecondary,
-        bgColor: cssVars.colors.neutralStatusBg,
-        borderColor: cssVars.colors.borderSubtle,
-      };
-    } else if (playoffStatus === 'in-progress') {
-      return {
-        icon: '▶',
-        text: t('ranking.playoffInProgress', { completed: completedFinalsCount, total: totalFinalsCount }),
-        color: cssVars.colors.warning,
-        bgColor: cssVars.colors.warningBannerBgStrong,
-        borderColor: cssVars.colors.warningBorderStrong,
-      };
-    } else {
-      return {
-        icon: '✅',
-        text: t('ranking.tournamentCompleted'),
-        color: cssVars.colors.primary,
-        bgColor: cssVars.colors.editorEditModeBg,
-        borderColor: cssVars.colors.primaryBorderStrong,
-      };
-    }
-  };
-
-  const playoffStatusInfo = getPlayoffStatusInfo();
+  // @ET-083: mit Finalrunde die Zahlen aus allen Spielen, sonst die der Gruppentabelle
+  const getStanding = useMemo(() => rankingStandings(tournament, currentStandings, hasPlayoffs), [tournament, currentStandings, hasPlayoffs]);
 
   // Styles for ranking view
   const titleStyle: CSSProperties = {
@@ -205,29 +160,7 @@ export const TabellenTab: React.FC<TabellenTabProps> = ({
           isMobile={isMobile}
         />
 
-        {/* Playoff Status Banner */}
-        {playoffStatusInfo && (
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: cssVars.spacing.sm,
-            marginBottom: cssVars.spacing.lg,
-            padding: isMobile ? cssVars.spacing.sm : cssVars.spacing.md,
-            background: playoffStatusInfo.bgColor,
-            borderRadius: cssVars.borderRadius.md,
-            border: `1px solid ${playoffStatusInfo.borderColor}`,
-          }}>
-            <span style={{ fontSize: isMobile ? '16px' : '20px' }}>{playoffStatusInfo.icon}</span>
-            <span style={{
-              fontSize: isMobile ? cssVars.fontSizes.sm : cssVars.fontSizes.md,
-              color: cssVars.colors.textPrimary, // F1-W3b: Kontrast ≥ 4,5:1, Farbe nur an Symbol und Rand
-              fontWeight: cssVars.fontWeights.semibold,
-            }}>
-              {playoffStatusInfo.text}
-            </span>
-          </div>
-        )}
+        {hasPlayoffs && <FinalRoundStatusLine matches={tournament.matches} isMobile={isMobile} />}
 
         <RankingTables
           finalRanking={finalRanking}

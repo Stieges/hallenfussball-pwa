@@ -12,6 +12,7 @@ import { groupAssignmentErrorText } from '../features/tournament-creation/utils/
 import { ScheduleErrorNotice } from '../features/tournament-creation/components/ScheduleErrorNotice';
 import { usePublishedSaveLock } from '../features/tournament-creation/hooks/usePublishedSaveLock';
 import { PendingReplanNotice } from '../features/tournament-creation/components/PendingReplanNotice';
+import { WizardSaveNotice } from '../features/tournament-creation/components/WizardSaveNotice';
 import { assertGroupAssignment, GroupAssignmentError } from '../core/models/groupAssignment';
 import { PublishErrorNotice } from '../features/tournament-creation/components/PublishErrorNotice';
 import type { ReplanSession } from '../features/tournament-creation/utils/replan';
@@ -759,33 +760,7 @@ export const TournamentCreationScreen: React.FC<TournamentCreationScreenProps> =
         </div>
       )}
 
-      {/* Auto-Save Notification Toast */}
-      {showSaveNotification && !pendingReplan && (
-        <div
-          className="save-notification"
-          style={{
-            position: 'fixed',
-            bottom: '24px',
-            right: '24px',
-            padding: '12px 16px',
-            background: 'rgba(0, 230, 118, 0.9)',
-            borderRadius: cssVars.borderRadius.sm,
-            color: cssVars.colors.background,
-            fontSize: cssVars.fontSizes.sm,
-            fontWeight: cssVars.fontWeights.medium,
-            boxShadow: cssVars.shadows.lg,
-            zIndex: 1000,
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-          }}
-        >
-          <span style={{ width: '16px', height: '16px', display: 'flex', alignItems: 'center' }}>
-            <Icons.Check />
-          </span>
-          Gespeichert
-        </div>
-      )}
+      <WizardSaveNotice visible={showSaveNotification && !pendingReplan} step={step} />
 
       {/* Unsaved Changes Confirmation Dialog */}
       <ConfirmDialog

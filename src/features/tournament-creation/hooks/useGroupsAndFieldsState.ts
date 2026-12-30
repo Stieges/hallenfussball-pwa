@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Tournament, TournamentGroup, TournamentField } from '../../../types/tournament';
 import { createDefaultGroups, createDefaultFields } from '../../../utils/displayNames';
 
@@ -12,9 +12,6 @@ interface UseGroupsAndFieldsStateReturn {
   fields: TournamentField[];
   updateGroup: (groupId: string, updates: Partial<TournamentGroup>) => void;
   updateField: (fieldId: string, updates: Partial<TournamentField>) => void;
-  toggleFieldForGroup: (groupId: string, fieldId: string) => void;
-  isDefaultAssignment: boolean;
-  capacityWarnings: string[];
   isFieldDuplicate: (fieldId: string, customName: string | undefined) => boolean;
   isFieldOriginal: (fieldId: string, customName: string | undefined) => boolean;
   isGroupDuplicate: (groupId: string, customName: string | undefined) => boolean;
@@ -99,57 +96,6 @@ export function useGroupsAndFieldsState({
     );
   }, []);
 
-  // Toggle field assignment for a group
-  const toggleFieldForGroup = useCallback((groupId: string, fieldId: string) => {
-    setGroups(prev =>
-      prev.map(g => {
-        if (g.id !== groupId) {return g;}
-
-        const currentAllowed = g.allowedFieldIds ?? fields.map(f => f.id);
-        const isCurrentlyAllowed = currentAllowed.includes(fieldId);
-
-        // At least one field must remain allowed
-        if (isCurrentlyAllowed && currentAllowed.length <= 1) {
-          return g;
-        }
-
-        const newAllowed = isCurrentlyAllowed
-          ? currentAllowed.filter(id => id !== fieldId)
-          : [...currentAllowed, fieldId];
-
-        return { ...g, allowedFieldIds: newAllowed };
-      })
-    );
-  }, [fields]);
-
-  // Check if all groups use all fields (default state)
-  const isDefaultAssignment = useMemo(() => {
-    return groups.every(g => !g.allowedFieldIds || g.allowedFieldIds.length === fields.length);
-  }, [groups, fields]);
-
-  // Capacity warnings
-  const capacityWarnings = useMemo(() => {
-    const warnings: string[] = [];
-
-    groups.forEach(group => {
-      const allowedFields = group.allowedFieldIds ?? fields.map(f => f.id);
-
-      // F-116: explicit empty assignment blocks scheduling
-      if (Array.isArray(group.allowedFieldIds) && group.allowedFieldIds.length === 0) {
-        const groupName = group.customName ?? `Gruppe ${group.id}`;
-        warnings.push(`${groupName} ist keinem Feld zugeordnet - bitte mindestens ein Feld auswählen`);
-        return;
-      }
-
-      if (allowedFields.length === 1 && (formData.numberOfTeams ?? 0) > 4) {
-        const groupName = group.customName ?? `Gruppe ${group.id}`;
-        warnings.push(`${groupName} hat nur 1 Feld - bei vielen Teams kann es eng werden`);
-      }
-    });
-
-    return warnings;
-  }, [groups, fields, formData.numberOfTeams]);
-
   // Duplicate checking functions
   const isFieldDuplicate = useCallback((fieldId: string, customName: string | undefined): boolean => {
     if (!customName?.trim()) {return false;}
@@ -192,9 +138,6 @@ export function useGroupsAndFieldsState({
     fields,
     updateGroup,
     updateField,
-    toggleFieldForGroup,
-    isDefaultAssignment,
-    capacityWarnings,
     isFieldDuplicate,
     isFieldOriginal,
     isGroupDuplicate,

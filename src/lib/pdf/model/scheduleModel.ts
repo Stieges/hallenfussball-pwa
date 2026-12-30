@@ -148,7 +148,7 @@ export function buildScheduleModel(source: ScheduleModelSource, measure: TextMea
     ? [{ section: 'matches', blocks: [header], y: header.top + header.height }]
     : plan.blocks.map((block, index) => ({ section: 'matches', blocks: index === 0 ? [header, block] : [block], y: block.top + block.height }));
   const hasFinalRound = finalCount > 0;
-  const placement = placementState({ edition, ranking: input.state.ranking, closed: input.state.closed, teamCount: schedule.teams.length });
+  const placement = placementState({ edition, ranking: input.state.ranking, closed: input.state.closed, teams: input.tournament.teams });
   // Jeder gegen jeden in einer Gruppe ohne Finalrunde, abgeschlossen (@DR-009): die Tabelle heißt „Abschlusstabelle“ und ist die
   // Platzierung, der Block „Platzierung“ entfällt. Vorher und in der Fassung ohne Ergebnisse bleibt er.
   const singleGroup = new Set(schedule.teams.map(team => team.group).filter(Boolean)).size <= 1;
