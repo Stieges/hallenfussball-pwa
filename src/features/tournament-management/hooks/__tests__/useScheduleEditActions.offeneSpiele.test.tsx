@@ -46,17 +46,17 @@ describe('@W3-046 „Schiedsrichter verteilen“ im Spielplan', () => {
     expect(hinweis).toEqual(['Schiedsrichter von 3 Spielen neu verteilt. 3 Spiele haben noch keinen Schiedsrichter']);
   });
 
-  it('nichts mehr zu ändern, Spiele offen: „Mehr geht nicht“ als Hinweis', () => {
+  it('nichts mehr zu ändern, Spiele offen: „Keine weitere Zuteilung gefunden“ als Hinweis', () => {
     const { erfolg, hinweis } = verteile(verteile(turnier(1)).danach);
     expect(erfolg).toEqual([]);
-    expect(hinweis).toEqual(['Mehr geht nicht: 3 Spiele haben noch keinen Schiedsrichter']);
+    expect(hinweis).toEqual(['Keine weitere Zuteilung gefunden: 3 Spiele haben noch keinen Schiedsrichter']);
   });
 
   it('Einzahl', () => {
     const verteilt = verteile(turnier(1)).danach;
     let offen = 0;
     const eins = { ...verteilt, matches: verteilt.matches.map((m) => (!m.referee && ++offen > 1 ? { ...m, matchStatus: 'skipped' as const } : m)) };
-    expect(verteile(eins).hinweis).toEqual(['Mehr geht nicht: 1 Spiel hat noch keinen Schiedsrichter']);
+    expect(verteile(eins).hinweis).toEqual(['Keine weitere Zuteilung gefunden: 1 Spiel hat noch keinen Schiedsrichter']);
   });
 
   it('Gegenbeispiel: genug Schiedsrichter, grüner Erfolg wie bisher', () => {

@@ -12,7 +12,7 @@
 import { CSSProperties, useState } from 'react';
 import { ScheduledMatch } from '../core/generators';
 import { RefereeConfig, Team } from '../types/tournament';
-import { cssVars } from '../design-tokens'
+import { cssVars, iconSizeValues } from '../design-tokens'
 import { useTranslation } from 'react-i18next';
 import { Select, Button } from './ui';
 import { Icons } from './ui/Icons';
@@ -53,7 +53,7 @@ function findOverlappingConflict(
 }
 
 /** Zeichen vor dem Titel; um dieselbe Breite rückt der Hinweis darunter ein. */
-const TOGGLE_ICON = 20;
+const TOGGLE_ICON = iconSizeValues.sm;
 
 interface RefereeAssignmentEditorProps {
   matches: ScheduledMatch[];
@@ -223,7 +223,7 @@ export const RefereeAssignmentEditor: React.FC<RefereeAssignmentEditorProps> = (
     borderRadius: cssVars.borderRadius.md,
     textAlign: 'center',
     cursor: 'grab',
-    transition: 'all 0.2s ease',
+    transition: 'opacity 0.2s ease',
     userSelect: 'none',
   });
 
@@ -250,7 +250,8 @@ export const RefereeAssignmentEditor: React.FC<RefereeAssignmentEditorProps> = (
       gridTemplateColumns: isStacked ? columns : '60px 1fr fit-content(50%)',
       gap: '12px',
       alignItems: 'center',
-      transition: 'all 0.2s ease',
+      // nur der Grund beim Ziehen: Rahmen mitzublenden ließe sie beim Drehen dunkel aufblitzen
+      transition: 'background-color 0.2s ease',
       // Am Handy nur Trennlinien, kein weißer Kasten
       ...(isMobile
         ? {
