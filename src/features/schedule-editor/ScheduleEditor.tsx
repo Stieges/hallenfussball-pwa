@@ -348,7 +348,7 @@ export const ScheduleEditor: React.FC<ScheduleEditorProps> = ({
   const conflictResult = useMatchConflicts({
     matches: tournament.matches,
     teams: tournament.teams,
-    matchDurationMinutes: tournament.groupPhaseGameDuration,
+    timing: tournament,
     minBreakMinutes: tournament.groupPhaseBreakDuration ?? 2,
     checkRefereeConflicts: tournament.refereeConfig?.mode !== 'none',
     checkFieldConflicts: true,

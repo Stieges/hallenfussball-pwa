@@ -294,7 +294,7 @@ export function autoReassignReferees(
   }
 
   const remainingConflicts = detectAllConflicts(current, [], {
-    matchDurationMinutes: options.timing?.groupPhaseGameDuration ?? FALLBACK_DURATION_MINUTES,
+    timing: options.timing ?? { groupPhaseGameDuration: FALLBACK_DURATION_MINUTES },
     minBreakMinutes: 5,
     checkRefereeConflicts: true,
     checkFieldConflicts: false,

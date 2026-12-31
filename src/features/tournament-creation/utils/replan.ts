@@ -10,6 +10,7 @@ import {
   generateFullSchedule,
   type GeneratedSchedule,
 } from '../../../core/generators';
+import { matchDurationMinutes } from '../../../core/services/scheduleShift';
 import { withEffectiveFinals } from '../../../core/generators/finalsChoice';
 import {
   getMatchStartState,
@@ -119,13 +120,6 @@ export function buildReplanPreview(
     // behält es Anstoßzeit und Feld; kollidiert der neue Plan damit, gilt
     // @W5-008 (Grund und Lösungsvorschlag, nicht bestätigbar).
     const keptMatches = tournament.matches.filter(matchHasEvents);
-    // G6/W3: Spieldauer je Phase – Finalrunde hat eine eigene Dauer.
-    const durationFor = (phase: string | undefined): number =>
-      phase && phase !== 'groupStage'
-        ? (tournament.finalRoundGameDuration ??
-            tournament.groupPhaseGameDuration ??
-            0)
-        : (tournament.groupPhaseGameDuration ?? 0);
     const keptByPairing = keptMatches.map((m) => ({
       match: m,
       pairing: [transitionalTeamRef(m.slotA), transitionalTeamRef(m.slotB)].sort().join(':'),
@@ -166,9 +160,7 @@ export function buildReplanPreview(
         slotA: kept.slotA, slotB: kept.slotB, originA: kept.originA, originB: kept.originB,
         field: pinned ? kept.field : g.field,
         startTime: keptStart,
-        endTime: new Date(
-          keptStart.getTime() + durationFor(kept.phase ?? (kept.isFinal ? 'final' : 'groupStage')) * 60000
-        ),
+        endTime: new Date(keptStart.getTime() + matchDurationMinutes(kept, tournament) * 60000),
         originalTeamA: transitionalTeamRef(kept.slotA),
         originalTeamB: transitionalTeamRef(kept.slotB),
       };
@@ -186,9 +178,7 @@ export function buildReplanPreview(
           field: m.field,
           slot: schedule.allMatches.length,
           startTime: keptStart,
-          endTime: new Date(
-            keptStart.getTime() + durationFor(m.phase ?? (m.isFinal ? 'final' : 'groupStage')) * 60000
-          ),
+          endTime: new Date(keptStart.getTime() + matchDurationMinutes(m, tournament) * 60000),
           originalTeamA: transitionalTeamRef(m.slotA),
           originalTeamB: transitionalTeamRef(m.slotB),
           phase: (m.phase ?? (m.isFinal ? 'final' : 'groupStage')) as (typeof schedule.allMatches)[number]['phase'],

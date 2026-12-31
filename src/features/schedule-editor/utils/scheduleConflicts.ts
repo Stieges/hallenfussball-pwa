@@ -10,6 +10,7 @@
 
 import i18next from 'i18next';
 import { matchTeamIds, matchInvolvesTeam } from '../../../core/models/matchSlot';
+import { matchDurationMinutes, type ShiftTimingRules } from '../../../core/services/scheduleShift';
 import { Match, Team } from '../../../types/tournament';
 import {
   ScheduleConflict,
@@ -36,6 +37,13 @@ function parseMatchTime(time: Date | string | undefined): Date | null {
  */
 function addMinutes(date: Date, minutes: number): Date {
   return new Date(date.getTime() + minutes * 60 * 1000);
+}
+
+/**
+ * Ende eines Spiels: Dauer seiner Phase samt Halbzeitpause (@ZP-117)
+ */
+function endOfMatch(match: Match, start: Date, timing: ShiftTimingRules): Date {
+  return addMinutes(start, matchDurationMinutes(match, timing));
 }
 
 /**
@@ -73,7 +81,7 @@ function generateConflictId(type: ConflictType, ...matchIds: string[]): string {
  */
 export function detectTeamConflicts(
   matches: Match[],
-  matchDurationMinutes: number,
+  timing: ShiftTimingRules,
   teams: Team[]
 ): ScheduleConflict[] {
   const conflicts: ScheduleConflict[] = [];
@@ -89,14 +97,14 @@ export function detectTeamConflicts(
     const time1 = parseMatchTime(match1.scheduledTime);
     if (!time1) {continue;}
 
-    const end1 = addMinutes(time1, matchDurationMinutes);
+    const end1 = endOfMatch(match1, time1, timing);
 
     for (let j = i + 1; j < activeMatches.length; j++) {
       const match2 = activeMatches[j];
       const time2 = parseMatchTime(match2.scheduledTime);
       if (!time2) {continue;}
 
-      const end2 = addMinutes(time2, matchDurationMinutes);
+      const end2 = endOfMatch(match2, time2, timing);
 
       // Check if times overlap
       if (!doTimesOverlap(time1, end1, time2, end2)) {continue;}
@@ -136,7 +144,7 @@ export function detectTeamConflicts(
  */
 export function detectRefereeConflicts(
   matches: Match[],
-  matchDurationMinutes: number
+  timing: ShiftTimingRules
 ): ScheduleConflict[] {
   const conflicts: ScheduleConflict[] = [];
 
@@ -153,7 +161,7 @@ export function detectRefereeConflicts(
     const time1 = parseMatchTime(match1.scheduledTime);
     if (!time1) {continue;}
 
-    const end1 = addMinutes(time1, matchDurationMinutes);
+    const end1 = endOfMatch(match1, time1, timing);
 
     for (let j = i + 1; j < matchesWithReferees.length; j++) {
       const match2 = matchesWithReferees[j];
@@ -163,7 +171,7 @@ export function detectRefereeConflicts(
       // Same referee?
       if (match1.referee !== match2.referee) {continue;}
 
-      const end2 = addMinutes(time2, matchDurationMinutes);
+      const end2 = endOfMatch(match2, time2, timing);
 
       // Check if times overlap
       if (!doTimesOverlap(time1, end1, time2, end2)) {
@@ -196,7 +204,7 @@ export function detectRefereeConflicts(
  */
 export function detectFieldOverlaps(
   matches: Match[],
-  matchDurationMinutes: number
+  timing: ShiftTimingRules
 ): ScheduleConflict[] {
   const conflicts: ScheduleConflict[] = [];
 
@@ -217,14 +225,14 @@ export function detectFieldOverlaps(
       const time1 = parseMatchTime(match1.scheduledTime);
       if (!time1) {continue;}
 
-      const end1 = addMinutes(time1, matchDurationMinutes);
+      const end1 = endOfMatch(match1, time1, timing);
 
       for (let j = i + 1; j < fieldMatches.length; j++) {
         const match2 = fieldMatches[j];
         const time2 = parseMatchTime(match2.scheduledTime);
         if (!time2) {continue;}
 
-        const end2 = addMinutes(time2, matchDurationMinutes);
+        const end2 = endOfMatch(match2, time2, timing);
 
         if (doTimesOverlap(time1, end1, time2, end2)) {
           conflicts.push({
@@ -256,7 +264,7 @@ export function detectFieldOverlaps(
 export function detectBreakViolations(
   matches: Match[],
   teams: Team[],
-  matchDurationMinutes: number,
+  timing: ShiftTimingRules,
   minBreakMinutes: number
 ): ScheduleConflict[] {
   const conflicts: ScheduleConflict[] = [];
@@ -293,7 +301,7 @@ export function detectBreakViolations(
       const time2 = parseMatchTime(match2.scheduledTime);
       if (!time1 || !time2) {continue;}
 
-      const end1 = addMinutes(time1, matchDurationMinutes);
+      const end1 = endOfMatch(match1, time1, timing);
       const breakMinutes = getMinutesBetween(end1, time2);
 
       if (breakMinutes < minBreakMinutes && time2 > end1) {
@@ -336,20 +344,20 @@ export function detectAllConflicts(
 
   // Team double booking (always check)
   conflicts.push(
-    ...detectTeamConflicts(matches, config.matchDurationMinutes, teams)
+    ...detectTeamConflicts(matches, config.timing, teams)
   );
 
   // Referee conflicts
   if (config.checkRefereeConflicts) {
     conflicts.push(
-      ...detectRefereeConflicts(matches, config.matchDurationMinutes)
+      ...detectRefereeConflicts(matches, config.timing)
     );
   }
 
   // Field overlaps
   if (config.checkFieldConflicts) {
     conflicts.push(
-      ...detectFieldOverlaps(matches, config.matchDurationMinutes)
+      ...detectFieldOverlaps(matches, config.timing)
     );
   }
 
@@ -358,7 +366,7 @@ export function detectAllConflicts(
     ...detectBreakViolations(
       matches,
       teams,
-      config.matchDurationMinutes,
+      config.timing,
       config.minBreakMinutes
     )
   );

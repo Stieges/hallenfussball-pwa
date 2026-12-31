@@ -10,8 +10,8 @@
 
 import { describe, it, expect } from 'vitest';
 import { renderHook } from '@testing-library/react';
-import { useMatchConflicts, useMatchConflictsFromTournament } from '../useMatchConflicts';
-import { Match, Team, Tournament } from '../../../../types/tournament';
+import { useMatchConflicts } from '../useMatchConflicts';
+import { Match, Team } from '../../../../types/tournament';
 import { vs, testUuid } from '../../../../test/matchSlotFixtures';
 
 const TEAM_A = testUuid(1);
@@ -44,23 +44,8 @@ function createTeam(overrides: Partial<Team> = {}): Team {
   };
 }
 
-function createTournament(overrides: Partial<Tournament> = {}): Tournament {
-  return {
-    id: 'test-tournament',
-    name: 'Test Tournament',
-    sportType: 'hallenfussball',
-    tournamentType: 'group_only',
-    systemType: 'round_robin',
-    teams: [],
-    matches: [],
-    numberOfFields: 2,
-    gameDuration: 10,
-    breakDuration: 2,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-    ...overrides,
-  } as Tournament;
-}
+/** Stabile Referenz (der Hook merkt sich das Ergebnis je Objekt). */
+const TIMING = { groupPhaseGameDuration: 10 };
 
 // ============================================================================
 // useMatchConflicts Tests
@@ -72,7 +57,7 @@ describe('useMatchConflicts', () => {
       useMatchConflicts({
         matches: [],
         teams: [],
-        matchDurationMinutes: 10,
+        timing: TIMING,
       })
     );
 
@@ -105,7 +90,7 @@ describe('useMatchConflicts', () => {
       useMatchConflicts({
         matches,
         teams,
-        matchDurationMinutes: 10,
+        timing: TIMING,
       })
     );
 
@@ -143,7 +128,7 @@ describe('useMatchConflicts', () => {
       useMatchConflicts({
         matches,
         teams,
-        matchDurationMinutes: 10,
+        timing: TIMING,
       })
     );
 
@@ -178,7 +163,7 @@ describe('useMatchConflicts', () => {
       useMatchConflicts({
         matches,
         teams,
-        matchDurationMinutes: 10,
+        timing: TIMING,
       })
     );
 
@@ -218,7 +203,7 @@ describe('useMatchConflicts', () => {
       useMatchConflicts({
         matches,
         teams,
-        matchDurationMinutes: 10,
+        timing: TIMING,
       })
     );
 
@@ -252,7 +237,7 @@ describe('useMatchConflicts', () => {
       useMatchConflicts({
         matches,
         teams,
-        matchDurationMinutes: 10,
+        timing: TIMING,
       })
     );
 
@@ -281,7 +266,7 @@ describe('useMatchConflicts', () => {
       useMatchConflicts({
         matches,
         teams,
-        matchDurationMinutes: 10,
+        timing: TIMING,
         checkFieldConflicts: true,
       })
     );
@@ -325,7 +310,7 @@ describe('useMatchConflicts', () => {
       useMatchConflicts({
         matches,
         teams,
-        matchDurationMinutes: 10,
+        timing: TIMING,
         enabled: false,
       })
     );
@@ -354,7 +339,7 @@ describe('useMatchConflicts', () => {
       useMatchConflicts({
         matches,
         teams: [],
-        matchDurationMinutes: 10,
+        timing: TIMING,
         checkRefereeConflicts: true,
       })
     );
@@ -368,7 +353,7 @@ describe('useMatchConflicts', () => {
       useMatchConflicts({
         matches,
         teams: [],
-        matchDurationMinutes: 10,
+        timing: TIMING,
         checkRefereeConflicts: false,
       })
     );
@@ -404,146 +389,13 @@ describe('useMatchConflicts', () => {
       useMatchConflicts({
         matches,
         teams,
-        matchDurationMinutes: 10,
+        timing: TIMING,
         minBreakMinutes: 5,
       })
     );
 
     expect(result.current.errorCount).toBeGreaterThan(0);
     expect(result.current.hasErrors).toBe(true);
-  });
-});
-
-// ============================================================================
-// useMatchConflictsFromTournament Tests
-// ============================================================================
-
-describe('useMatchConflictsFromTournament', () => {
-  it('should handle null tournament', () => {
-    const { result } = renderHook(() =>
-      useMatchConflictsFromTournament(null)
-    );
-
-    expect(result.current.conflicts).toHaveLength(0);
-    expect(result.current.hasErrors).toBe(false);
-    expect(result.current.getMatchConflicts('any')).toHaveLength(0);
-    expect(result.current.matchHasConflicts('any')).toBe(false);
-    expect(result.current.matchHasErrors('any')).toBe(false);
-  });
-
-  it('should work with tournament object', () => {
-    const teams = [
-      createTeam({ id: TEAM_A, name: 'Team A' }),
-      createTeam({ id: TEAM_B, name: 'Team B' }),
-      createTeam({ id: TEAM_C, name: 'Team C' }),
-    ];
-
-    const matches = [
-      createMatch({
-        id: 'm1',
-        ...vs(TEAM_A, TEAM_B),
-        scheduledTime: new Date('2024-01-15T10:00:00'),
-      }),
-      createMatch({
-        id: 'm2',
-        ...vs(TEAM_A, TEAM_C),
-        scheduledTime: new Date('2024-01-15T10:00:00'),
-      }),
-    ];
-
-    const tournament = createTournament({
-      teams,
-      matches,
-      gameDuration: 10,
-      breakDuration: 2,
-    });
-
-    const { result } = renderHook(() =>
-      useMatchConflictsFromTournament(tournament)
-    );
-
-    expect(result.current.conflicts.length).toBeGreaterThan(0);
-    expect(result.current.hasErrors).toBe(true);
-  });
-
-  it('should respect enabled flag', () => {
-    const teams = [
-      createTeam({ id: TEAM_A, name: 'Team A' }),
-      createTeam({ id: TEAM_B, name: 'Team B' }),
-      createTeam({ id: TEAM_C, name: 'Team C' }),
-    ];
-
-    const matches = [
-      createMatch({
-        id: 'm1',
-        ...vs(TEAM_A, TEAM_B),
-        scheduledTime: new Date('2024-01-15T10:00:00'),
-      }),
-      createMatch({
-        id: 'm2',
-        ...vs(TEAM_A, TEAM_C),
-        scheduledTime: new Date('2024-01-15T10:00:00'),
-      }),
-    ];
-
-    const tournament = createTournament({
-      teams,
-      matches,
-    });
-
-    const { result } = renderHook(() =>
-      useMatchConflictsFromTournament(tournament, false)
-    );
-
-    expect(result.current.conflicts).toHaveLength(0);
-  });
-
-  it('should use tournament game duration settings', () => {
-    const teams = [
-      createTeam({ id: TEAM_A, name: 'Team A' }),
-      createTeam({ id: TEAM_B, name: 'Team B' }),
-      createTeam({ id: TEAM_C, name: 'Team C' }),
-    ];
-
-    // With 5 min duration, these matches don't overlap
-    const matches = [
-      createMatch({
-        id: 'm1',
-        ...vs(TEAM_A, TEAM_B),
-        scheduledTime: new Date('2024-01-15T10:00:00'),
-      }),
-      createMatch({
-        id: 'm2',
-        ...vs(TEAM_A, TEAM_C),
-        scheduledTime: new Date('2024-01-15T10:05:00'),
-      }),
-    ];
-
-    const tournamentShort = createTournament({
-      teams,
-      matches,
-      gameDuration: 5,
-    });
-
-    const { result: shortResult } = renderHook(() =>
-      useMatchConflictsFromTournament(tournamentShort)
-    );
-
-    // With 5 min duration, m1 ends at 10:05, m2 starts at 10:05 - no overlap
-    expect(shortResult.current.conflicts.filter(c => c.type === 'team_double_booking')).toHaveLength(0);
-
-    const tournamentLong = createTournament({
-      teams,
-      matches,
-      gameDuration: 10,
-    });
-
-    const { result: longResult } = renderHook(() =>
-      useMatchConflictsFromTournament(tournamentLong)
-    );
-
-    // With 10 min duration, m1 ends at 10:10, m2 starts at 10:05 - overlap!
-    expect(longResult.current.conflicts.filter(c => c.type === 'team_double_booking').length).toBeGreaterThan(0);
   });
 });
 
@@ -560,7 +412,7 @@ describe('Memoization', () => {
       useMatchConflicts({
         matches,
         teams,
-        matchDurationMinutes: 10,
+        timing: TIMING,
       })
     );
 
@@ -588,7 +440,7 @@ describe('Memoization', () => {
         useMatchConflicts({
           matches,
           teams,
-          matchDurationMinutes: 10,
+          timing: TIMING,
         }),
       { initialProps: { matches } }
     );
