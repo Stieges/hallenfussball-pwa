@@ -3,8 +3,6 @@
  * Gemessen wird die gerenderte Lage: Punktezelle innerhalb der Karte, nichts seitlich zu schieben (Tabellen-Rahmen, Behälter, Seite),
  * kein Name über einer Zahl, höchstens zwei Karten nebeneinander. Saat: `helpers/gruppentabellenSaat.ts`.
  */
-import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect } from './helpers/test-fixtures';
 import { animationenFertig } from './helpers/animationenFertig';
@@ -13,9 +11,9 @@ import { gruppenTurnier, LANGER_NAME, SAAT_ID } from './helpers/gruppentabellenS
 const BEISPIELE = [[2, 1280], [3, 1280], [3, 1440], [4, 1440], [8, 1280], [8, 1920]] as const;
 const ANSICHTEN = { Tabellen: 'standings', Spielplan: 'schedule' } as const;
 
-async function oeffnen(page: Page, seed: (d: Record<string, unknown>) => Promise<void>, gruppen: number, breite: number, pfad: string): Promise<void> {
+async function oeffnen(page: Page, seed: (d: Record<string, unknown>) => Promise<void>, gruppen: number, breite: number, pfad: string, siege = false): Promise<void> {
   await page.setViewportSize({ width: breite, height: 900 });
-  await seed({ tournaments: [gruppenTurnier({ gruppen })] });
+  await seed({ tournaments: [gruppenTurnier({ gruppen, siege })] });
   await page.goto(`/#/tournament/${SAAT_ID}/${pfad}`);
   await expect(page.locator('.standings-table')).toHaveCount(gruppen, { timeout: 25000 });
   await expect(page.locator('.standings-table').first()).toBeVisible();
@@ -93,10 +91,10 @@ test.describe('@ET-094 Gegenbeispiele', () => {
     test.skip(testInfo.project.name !== 'desktop', 'setzt das Fenster selbst');
   });
 
-  // Platz für zwei Karten reicht nicht (Fenster 1200): untereinander statt abgeschnitten
-  for (const [ansicht, pfad] of Object.entries(ANSICHTEN)) {
-    test(`@ET-094 ${ansicht}: bei 1200 Pixeln stehen 3 Gruppen untereinander`, async ({ page, seedIndexedDB }) => {
-      await oeffnen(page, seedIndexedDB, 3, 1200, pfad);
+  // Platz für zwei Karten reicht nicht: untereinander statt abgeschnitten. Der Spielplan (ohne Sortierköpfe) kommt mit weniger Breite aus.
+  for (const [pfad, breite] of [['standings', 1200], ['schedule', 1150]] as const) {
+    test(`@ET-094 ${pfad}: bei ${String(breite)} Pixeln stehen 3 Gruppen untereinander`, async ({ page, seedIndexedDB }) => {
+      await oeffnen(page, seedIndexedDB, 3, breite, pfad);
       const { verstoesse, spalten } = await messe(page);
       expect(verstoesse).toEqual([]);
       expect(spalten).toHaveLength(1);
@@ -111,25 +109,36 @@ test.describe('@ET-094 Gegenbeispiele', () => {
   });
 });
 
-test('Bilder (nur mit TABELLEN_BILDER)', async ({ page, seedIndexedDB }, testInfo) => {
-  const ordner = process.env.TABELLEN_BILDER;
-  test.skip(ordner === undefined || testInfo.project.name !== 'desktop', 'nur auf Anforderung');
-  test.setTimeout(240_000);
-  mkdirSync(ordner ?? '', { recursive: true });
-  await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'light' });
-  const faelle = [
-    ['tab-4x1440', 4, 1440, 'standings'], ['tab-3x1280', 3, 1280, 'standings'], ['tab-8x1920', 8, 1920, 'standings'],
-    ['plan-4x1440', 4, 1440, 'schedule'], ['tab-4x390', 4, 390, 'standings'], ['tab-5x1440', 5, 1440, 'standings'],
-    ['tab-3x1024', 3, 1024, 'standings'], ['tab-3x768', 3, 768, 'standings'], ['tab-1x1440', 1, 1440, 'standings'],
-  ] as const;
-  for (const [name, gruppen, breite, pfad] of faelle) {
-    await oeffnen(page, seedIndexedDB, gruppen, breite, pfad);
-    await page.screenshot({ path: join(ordner ?? '', `${name}-seite.png`), fullPage: true });
-    await page.locator('.group-tables-container').screenshot({ path: join(ordner ?? '', `${name}.png`) });
-    console.info(`BILD ${name} ${JSON.stringify(await messe(page).then((m) => [m.spalten, m.verstoesse.length]))}`);
-    console.info(`MASSE ${name} ${JSON.stringify(await page.evaluate(() => ({
-      raster: document.querySelector('.group-tables-container')?.firstElementChild?.getBoundingClientRect().width,
-      tabellen: [...document.querySelectorAll('.standings-table table')].filter((t) => t.getBoundingClientRect().width > 0).map((t) => Math.round(t.getBoundingClientRect().width)).slice(0, 3),
-    })))}`);
+test.describe('@ET-094 zwei Karten nebeneinander, solange beide ganz passen', () => {
+  test.beforeEach(({ page: _page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'setzt das Fenster selbst');
+  });
+
+  // 1270 = Fenster 1280 mit 10-px-Rollleiste der App, 1263 = mit 17-px-Rollleiste (das Testfenster hat keine)
+  const ZWEI = [['standings', 2, 1270], ['standings', 2, 1280], ['standings', 2, 1440], ['standings', 3, 1280], ['schedule', 2, 1263], ['schedule', 2, 1280], ['schedule', 2, 1440], ['schedule', 3, 1263]] as const;
+  for (const [pfad, gruppen, breite] of ZWEI) {
+    test(`@ET-094 ${pfad}: ${String(gruppen)} Gruppen bei ${String(breite)} Pixeln stehen zwei Karten nebeneinander`, async ({ page, seedIndexedDB }) => {
+      await oeffnen(page, seedIndexedDB, gruppen, breite, pfad);
+      const { verstoesse, spalten } = await messe(page);
+      expect(verstoesse).toEqual([]);
+      expect(spalten).toHaveLength(2);
+    });
   }
+
+  // Die App-Schrift „Klein“ schrumpft rem, Abstände und Logos in Pixeln bleiben
+  test('@ET-094 App-Schrift „Klein“ bei 1120 Pixeln: keine Spalte angeschnitten', async ({ page, seedIndexedDB }) => {
+    await oeffnen(page, seedIndexedDB, 3, 1120, 'standings');
+    await page.evaluate(() => { document.documentElement.setAttribute('data-font-size', 'small'); });
+    await animationenFertig(page);
+    expect((await messe(page)).verstoesse).toEqual([]);
+  });
+
+  test('@ET-094 nach Gegentoren sortiert, Wertung mit „Siege“, bei 1250 Pixeln: keine Spalte angeschnitten', async ({ page, seedIndexedDB }) => {
+    await oeffnen(page, seedIndexedDB, 2, 1250, 'standings', true);
+    const tore = page.getByTestId('sort-head-gA-tore');
+    for (let i = 0; i < 3; i++) { await tore.click(); }
+    await expect(page.locator('[data-testid="sort-reset-gA"]')).toBeVisible();
+    await animationenFertig(page);
+    expect((await messe(page)).verstoesse).toEqual([]);
+  });
 });

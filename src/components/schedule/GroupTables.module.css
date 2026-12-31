@@ -10,11 +10,18 @@
 /*
  * Höchstens zwei Karten nebeneinander, auch auf großen Schirmen; reicht der Platz nicht, stehen sie untereinander (@ET-094).
  * Es zählt die Breite des Behälters, nicht die des Fensters: Jede Spur ist mindestens die halbe Zeile (also nie eine dritte Karte) und
- * mindestens 33rem. So breit muss eine Karte sein, damit neun Spalten samt langem Vereinsnamen ganz dastehen (gemessen 519 px) und
- * Namen nicht mitten im Wort brechen (@ZM-207). Für diese Kartenbreite gibt es kein Token. Schmaler als 33rem: eine Spalte (min 100 %).
+ * mindestens `--karte-min`. So breit muss eine Karte sein, damit neun Spalten samt langem Vereinsnamen ganz dastehen und Namen nicht
+ * mitten im Wort brechen (@ZM-207). Die Pixelzahl ist die Untergrenze, weil die App-Schrift „Klein“ rem schrumpft, Abstände und Logos
+ * aber nicht. Für diese Kartenbreiten gibt es kein Token. Schmaler als `--karte-min`: eine Spalte (min 100 %).
  */
 .tablesGrid.multiGroups {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(33rem, calc((100% - var(--spacing-md)) / 2))), 1fr));
+  --karte-min: max(30rem, 480px);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(var(--karte-min), calc((100% - var(--spacing-md)) / 2))), 1fr));
+}
+
+/* Mit Sortierköpfen (Reiter „Tabellen“, Zuschauer-Tabellen) brauchen Köpfe samt Pfeil und Wertungsflächen mehr Breite */
+.tablesGrid.multiGroups.sortable {
+  --karte-min: max(34rem, 544px);
 }
 
 /* Ensure tables don't overflow their grid cell */

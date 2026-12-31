@@ -1,8 +1,8 @@
 /**
  * Saat zu @ET-094: Turnier mit beliebig vielen Gruppen; je Gruppe ein Team mit dem langen Namen aus der Anforderung, zweistellige Tore
- * („12:10“) und eine Tordifferenz von −12. Alle Gruppenspiele sind beendet. Nur Testumgebung, Namen frei erfunden.
+ * („12:10“) und zweistellige Tordifferenzen (bei 5 Teams bis −18). Alle Gruppenspiele sind beendet. Nur Testumgebung, Namen frei erfunden.
  */
-import { createMockTeam, createMockTournament } from '../../../src/test/factories';
+import { createMockPlacementLogic, createMockTeam, createMockTournament } from '../../../src/test/factories';
 import { testUuid, vs } from '../../../src/test/matchSlotFixtures';
 import type { Match, Team, Tournament } from '../../../src/types/tournament';
 
@@ -18,9 +18,10 @@ function ergebnis(i: number, j: number, letzter: number): [number, number] {
   return [2 + ((i + j) % 3), 1];
 }
 
-export interface SaatOptionen { gruppen: number; teamsJeGruppe?: number; finished?: boolean }
+/** `siege`: die Wertung nennt zusätzlich „Siege“ (dann ist auch die Spalte S hervorgehoben). */
+export interface SaatOptionen { gruppen: number; teamsJeGruppe?: number; siege?: boolean }
 
-export function gruppenTurnier({ gruppen, teamsJeGruppe = 5 }: SaatOptionen): Tournament {
+export function gruppenTurnier({ gruppen, teamsJeGruppe = 5, siege = false }: SaatOptionen): Tournament {
   const teams: Team[] = [];
   const matches: Match[] = [];
   for (let g = 0; g < gruppen; g++) {
@@ -44,5 +45,6 @@ export function gruppenTurnier({ gruppen, teamsJeGruppe = 5 }: SaatOptionen): To
   return createMockTournament({
     id: SAAT_ID, title: 'Hallencup Nord', sportId: 'football-indoor', teams, matches,
     groupSystem: 'groupsAndFinals', numberOfGroups: gruppen, numberOfFields: 2,
+    placementLogic: [...createMockPlacementLogic(), ...(siege ? [{ id: 'wins' as const, label: 'Siege', enabled: true }] : [])],
   });
 }
