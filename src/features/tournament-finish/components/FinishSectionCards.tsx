@@ -32,6 +32,8 @@ export function FinishSectionCards({ suggest, facts, openReviews, lateSince, onO
       {t('finish.open')}
     </Button>
   );
+  // @FU-155: beide Karten tragen die Taste im `div` mit demselben `key` -- beim Kartenwechsel bleibt sie dasselbe Element, ein
+  // Tipp geht nicht verloren (die Zeilen davor sind in beiden Karten verschieden viele)
   return (
     <div style={{ display: 'grid', gap: cssVars.spacing.md }} data-testid="finish-section">
       {lateDay !== null && (
@@ -41,14 +43,14 @@ export function FinishSectionCards({ suggest, facts, openReviews, lateSince, onO
         <section style={cardSuggestion} data-testid="finish-suggestion" aria-labelledby="finish-suggestion-title">
           <h3 id="finish-suggestion-title" style={heading}>{t('finish.section.suggestionTitle')}</h3>
           <p style={text}>{t('finish.section.suggestionText')}</p>
-          <div>{button(true)}</div>
+          <div key="oeffnen">{button(true)}</div>
         </section>
       ) : (
         <section style={card} data-testid="finish-status" aria-labelledby="finish-status-title">
           <h3 id="finish-status-title" style={heading}>{t('finish.section.statusTitle')}</h3>
           <p style={text}>{t('finish.section.gamesDone', { done: facts.played, total: facts.total })}</p>
           {openReviews > 0 && <p style={small}>{t('finish.section.reviewsOpen', { count: openReviews })}</p>}
-          <div>{button(false)}</div>
+          <div key="oeffnen">{button(false)}</div>
         </section>
       )}
     </div>
