@@ -1,0 +1,10 @@
+.top {
+  display: grid;
+  gap: var(--spacing-md);
+  margin-bottom: var(--spacing-md);
+}
+
+/* @ZP-118: ohne Marken und Vorschlag nimmt der Kopfbereich keinen Platz (sonst Leerfläche über dem Spielplan) */
+.top:empty {
+  display: none;
+}

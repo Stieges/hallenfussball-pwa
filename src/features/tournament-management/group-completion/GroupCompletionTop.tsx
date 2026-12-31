@@ -3,13 +3,10 @@
  * Vorschlag „Gruppe abschließen“ bzw. „Besetzung prüfen“ für die Turnierleitung. Ohne Anbieter (Zuschauer, Vorschau) und ohne
  * etwas zu zeigen rendert der Baustein nichts. Einbau nur per Import in `TabellenTab` und `ScheduleTab`, nicht im Verwaltungskopf.
  */
-import type { CSSProperties } from 'react';
-import { cssVars } from '../../../design-tokens';
 import { GroupCompletionBanner } from './GroupCompletionBanner';
 import { PhaseMarks } from './GroupStateHead';
 import { useGroupCompletionUi } from './groupCompletionContext';
-
-const top: CSSProperties = { display: 'grid', gap: cssVars.spacing.md, marginBottom: cssVars.spacing.md };
+import styles from './GroupCompletionTop.module.css';
 
 export const GroupCompletionTop = () => {
   const api = useGroupCompletionUi();
@@ -17,7 +14,7 @@ export const GroupCompletionTop = () => {
     return null;
   }
   return (
-    <div style={top} data-testid="group-completion-top">
+    <div className={styles.top} data-testid="group-completion-top">
       <PhaseMarks />
       <GroupCompletionBanner />
     </div>

@@ -18,7 +18,7 @@ import type { MatchCardStatus } from './MatchCard';
 import type { ScheduleConflict } from '../../features/schedule-editor/types';
 import type { RefereeChoice } from './refereeChoices';
 import { SwapWithButton } from './SwapWithButton';
-import { Versus } from '../ui/atoms';
+import { Versus, WrapSelect } from '../ui/atoms';
 import { SlashBreaks } from '../ui/atoms/TeamName';
 
 /** Auswahl-Eintrag (Schiedsrichter aus `refereeChoices`, Feld) */
@@ -163,7 +163,7 @@ export const SortableDesktopCard: React.FC<SortableDesktopCardProps> = ({
     flex: 1,
     display: 'grid',
     gridTemplateColumns: showReferees
-      ? 'auto auto auto 1fr auto 1fr auto auto auto'
+      ? 'auto fit-content(20%) auto 1fr auto 1fr auto auto auto' // @ZP-118: lange Schiedsrichternamen brechen um, statt die Teamspalten zu verdrängen
       : 'auto auto 1fr auto 1fr auto auto auto',
     alignItems: 'center',
     gap: cssVars.spacing.md,
@@ -192,42 +192,6 @@ export const SortableDesktopCard: React.FC<SortableDesktopCardProps> = ({
     fontWeight: cssVars.fontWeights.bold,
     cursor: 'help',
     flexShrink: 0,
-  };
-
-  const srSelectStyle: CSSProperties = {
-    height: spacingSemantics.touchTarget, // 44px touch target
-    padding: `0 ${cssVars.spacing.lg} 0 ${cssVars.spacing.sm}`,
-    border: `1px solid ${hasPendingRef ? cssVars.colors.primary : cssVars.colors.borderControl}`,
-    borderRadius: cssVars.borderRadius.sm,
-    fontSize: cssVars.fontSizes.sm,
-    fontWeight: cssVars.fontWeights.semibold,
-    backgroundColor: cssVars.colors.background,
-    color: isLocked ? cssVars.colors.textDisabled : cssVars.colors.textPrimary,
-    cursor: isLocked ? 'not-allowed' : 'pointer',
-    minWidth: 60,
-    // Fix: Prevent all options from rendering at once
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-    whiteSpace: 'nowrap',
-    lineHeight: spacingSemantics.touchTarget,
-  };
-
-  const fieldSelectStyle: CSSProperties = {
-    height: spacingSemantics.touchTarget, // 44px touch target
-    padding: `0 ${cssVars.spacing.lg} 0 ${cssVars.spacing.sm}`,
-    border: `1px solid ${hasPendingField ? cssVars.colors.primary : cssVars.colors.borderControl}`,
-    borderRadius: cssVars.borderRadius.sm,
-    fontSize: cssVars.fontSizes.sm,
-    fontWeight: cssVars.fontWeights.semibold,
-    backgroundColor: cssVars.colors.background,
-    color: isLocked ? cssVars.colors.textDisabled : cssVars.colors.textPrimary,
-    cursor: isLocked ? 'not-allowed' : 'pointer',
-    minWidth: 60,
-    // Fix: Prevent all options from rendering at once
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-    whiteSpace: 'nowrap',
-    lineHeight: spacingSemantics.touchTarget,
   };
 
   const timeStyle: CSSProperties = {
@@ -287,21 +251,14 @@ export const SortableDesktopCard: React.FC<SortableDesktopCardProps> = ({
 
           {/* SR Selector */}
           {showReferees && onRefereeChange && (
-            <select
-              value={displayedRef ?? ''}
-              onChange={(e) => {
-                const value = e.target.value;
-                onRefereeChange(match.id, value ? parseInt(value) : null);
-              }}
+            <WrapSelect
+              ariaLabel={t('sortable.refereeForMatch', { number: match.matchNumber })}
               disabled={isLocked}
-              style={srSelectStyle}
-              aria-label={t('sortable.referee')}
-            >
-              <option value="">{t('sortable.refereePlaceholder')}</option>
-              {refereeOptions.map((opt) => (
-                <option key={opt.value} value={opt.value}>{opt.label}</option>
-              ))}
-            </select>
+              changed={hasPendingRef}
+              value={displayedRef ?? ''}
+              options={[{ value: '', label: t('sortable.refereePlaceholder') }, ...refereeOptions]}
+              onChange={(value) => onRefereeChange(match.id, value ? parseInt(value) : null)}
+            />
           )}
 
           {/* Time */}
@@ -318,19 +275,14 @@ export const SortableDesktopCard: React.FC<SortableDesktopCardProps> = ({
 
           {/* Field Selector */}
           {showFields && onFieldChange && (
-            <select
-              value={displayedField ?? 1}
-              onChange={(e) => onFieldChange(match.id, parseInt(e.target.value))}
+            <WrapSelect
+              ariaLabel={t('sortable.fieldForMatch', { number: match.matchNumber })}
               disabled={isLocked}
-              style={fieldSelectStyle}
-              aria-label={t('sortable.fieldLabel')}
-            >
-              {fieldOptions.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  F{opt.label}
-                </option>
-              ))}
-            </select>
+              changed={hasPendingField}
+              value={displayedField ?? 1}
+              options={fieldOptions.map((opt) => ({ value: opt.value, label: `F${opt.label}` }))}
+              onChange={(value) => onFieldChange(match.id, parseInt(value))}
+            />
           )}
 
           {/* Group */}

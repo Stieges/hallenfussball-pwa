@@ -1,0 +1,57 @@
+/**
+ * WrapSelect - Auswahl, deren gewählter Wert immer ganz lesbar ist (@ZP-118).
+ *
+ * Eine native Auswahl kann ihren Wert nicht umbrechen: In schmalen Spalten schneidet sie ihn ab. Hier zeichnet der Baustein
+ * den Wert selbst (umbrechend, Pfeil daneben, nie darüber); die native Auswahl liegt durchsichtig darüber und trägt
+ * Bedienung, Tastatur und Vorlesenamen.
+ */
+import type { CSSProperties } from 'react';
+import { cssVars, iconSizeValues } from '../../../design-tokens';
+import { Icons } from '../Icons';
+import styles from './WrapSelect.module.css';
+
+export interface WrapSelectProps {
+  value: string | number;
+  options: ReadonlyArray<{ value: string | number; label: string }>;
+  onChange: (value: string) => void;
+  /** Wofür die Auswahl ist und zu welchem Spiel sie gehört („Feld, Spiel 12“) */
+  ariaLabel: string;
+  disabled?: boolean;
+  /** Noch nicht gespeicherte Änderung: Rand in der Hauptfarbe */
+  changed?: boolean;
+}
+
+/** Eine Nummer bleibt beim Wort davor („Schiedsrichter 2“ bricht nicht zwischen beiden um) */
+const NUMBER_GAP = / (?=\d+(?: |$))/g;
+
+export const WrapSelect = ({ value, options, onChange, ariaLabel, disabled = false, changed = false }: WrapSelectProps) => {
+  const selected = options.find((option) => String(option.value) === String(value));
+  const boxStyle: CSSProperties = {
+    gap: cssVars.spacing.xs,
+    minHeight: cssVars.touchTargets.minimum,
+    padding: `${cssVars.spacing.xs} ${cssVars.spacing.sm}`,
+    border: `${cssVars.borderWidth.thin} solid ${changed ? cssVars.colors.primary : cssVars.colors.borderControl}`,
+    borderRadius: cssVars.borderRadius.sm,
+    backgroundColor: cssVars.colors.background,
+    color: disabled ? cssVars.colors.textDisabled : cssVars.colors.textPrimary,
+    fontSize: cssVars.fontSizes.sm,
+    fontWeight: cssVars.fontWeights.semibold,
+  };
+
+  return (
+    <span className={styles.box} style={boxStyle}>
+      <span className={styles.value} aria-hidden="true" data-select-value>{selected?.label.replace(NUMBER_GAP, '\u00a0')}</span>
+      <span className={styles.arrow} aria-hidden="true"><Icons.ChevronDown size={iconSizeValues.sm} /></span>
+      <select
+        className={styles.select}
+        style={{ fontSize: cssVars.fontSizes.md, color: boxStyle.color, cursor: disabled ? 'not-allowed' : 'pointer' }}
+        value={value}
+        disabled={disabled}
+        aria-label={ariaLabel}
+        onChange={(e) => onChange(e.target.value)}
+      >
+        {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+      </select>
+    </span>
+  );
+};

@@ -102,7 +102,7 @@ const FAELLE: Fall[] = [
       await page.goto(`/#/tournament/${ID}/schedule`);
       await page.getByTestId('schedule-edit-start').click();
       // in jedem Slot das zweite Spiel auf Feld 1 legen: drei neue Konflikte (zwei Spiele zugleich auf einem Feld)
-      const felder = page.getByRole('combobox', { name: 'Feld', exact: true }).filter({ visible: true });
+      const felder = page.getByRole('combobox', { name: /^Feld, Spiel \d+$/ }).filter({ visible: true });
       for (const nr of [1, 3, 5]) {
         await felder.nth(nr).selectOption('1');
         await expect(page.getByTestId('schedule-unsaved-count')).toContainText(`${(nr + 1) / 2} Änderung`);

@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import type { ScheduleDraftControls } from '../hooks/useScheduleDraft';
 import type { ScheduleEditActions } from '../hooks/useScheduleEditActions';
-import { ScheduleConflictContent } from './ScheduleConflictContent';
+import { ScheduleConflictDialog } from './ScheduleConflictDialog';
 
 interface ScheduleEditDialogsProps {
   draft: ScheduleDraftControls;
@@ -22,15 +22,12 @@ export const ScheduleEditDialogs: React.FC<ScheduleEditDialogsProps> = ({ draft,
 
   return (
     <>
-      <ConfirmDialog
+      <ScheduleConflictDialog
         isOpen={draft.conflictOpen}
-        onClose={draft.closeConflicts}
-        onConfirm={draft.saveAnyway}
-        title={t('schedule.conflicts.title')}
-        confirmText={t('schedule.conflicts.saveAnyway')}
-        cancelText={t('schedule.conflicts.backToEdit')}
-        variant={critical.length > 0 ? 'danger' : 'warning'}
-        message={<ScheduleConflictContent criticalConflicts={critical} warningConflicts={warnings} />}
+        critical={critical}
+        warnings={warnings}
+        onBack={draft.closeConflicts}
+        onSaveAnyway={draft.saveAnyway}
       />
       <ConfirmDialog
         isOpen={draft.discardOpen}

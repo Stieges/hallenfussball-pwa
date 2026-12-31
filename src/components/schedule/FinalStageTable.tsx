@@ -18,7 +18,7 @@ import { FinalSortableRow } from './FinalSortableRow';
 import { MatchForfeitAction, type MatchForfeitActions } from './MatchForfeitAction';
 import { resultFigures, type ResultFigures, type ResultStatus } from './matchResult';
 import { MatchStatusBadge } from '../ui/molecules/MatchStatusBadge';
-import { LeadDecidedNote, ShortLabel } from '../ui/atoms';
+import { LeadDecidedNote, ShortLabel, WrapSelect } from '../ui/atoms';
 import { SlashBreaks } from '../ui/atoms/TeamName';
 import { MatchMenuSlot, OriginalTimeNote } from './MatchTimeShiftSlots';
 import { SwapWithButton } from './SwapWithButton';
@@ -164,10 +164,14 @@ export const FinalStageTable: React.FC<FinalStageTableProps> = ({
                       return (
                         <td style={{ ...tdStyle, textAlign: 'center', padding: editingSchedule ? cssVars.spacing.xs : cssVars.spacing.sm, backgroundColor: isPendingChange ? cssVars.colors.editorDragActiveBg : undefined }}>
                           {editingSchedule && onRefereeChange ? (
-                            <select disabled={(status === 'running' || status === 'finished')} value={displayedRef ?? ''} onChange={(e) => onRefereeChange(match.id, e.target.value ? parseInt(e.target.value) : null)} style={{ width: '100%', padding: cssVars.spacing.xs, border: `1px solid ${isPendingChange ? cssVars.colors.primary : cssVars.colors.borderControl}`, borderRadius: cssVars.borderRadius.sm, fontSize: cssVars.fontSizes.sm, fontWeight: cssVars.fontWeights.semibold, textAlign: 'center', cursor: 'pointer', backgroundColor: cssVars.colors.background, color: cssVars.colors.textPrimary }}>
-                              <option value="">-</option>
-                              {refereeChoiceList.map(opt => (<option key={opt.value} value={opt.value}>{opt.label}</option>))}
-                            </select>
+                            <WrapSelect
+                              ariaLabel={t('sortable.refereeForMatch', { number: match.matchNumber })}
+                              disabled={status === 'running' || status === 'finished'}
+                              changed={isPendingChange}
+                              value={displayedRef ?? ''}
+                              options={[{ value: '', label: '-' }, ...refereeChoiceList]}
+                              onChange={(value) => onRefereeChange(match.id, value ? parseInt(value) : null)}
+                            />
                           ) : (<span style={{ fontWeight: cssVars.fontWeights.semibold }}>{displayedRef ?? '-'}</span>)}
                         </td>
                       );
@@ -220,9 +224,14 @@ export const FinalStageTable: React.FC<FinalStageTableProps> = ({
                       return (
                         <td style={{ ...tdStyle, textAlign: 'center', padding: editingSchedule ? cssVars.spacing.xs : cssVars.spacing.sm, backgroundColor: isPendingChange ? cssVars.colors.editorDragActiveBg : undefined }}>
                           {editingSchedule && onFieldChange ? (
-                            <select disabled={(status === 'running' || status === 'finished')} value={displayedField || 1} onChange={(e) => { const fieldNum = parseInt(e.target.value); onFieldChange(match.id, fieldNum); }} style={{ width: '100%', padding: cssVars.spacing.xs, border: `1px solid ${isPendingChange ? cssVars.colors.primary : cssVars.colors.borderControl}`, borderRadius: cssVars.borderRadius.sm, fontSize: cssVars.fontSizes.sm, fontWeight: cssVars.fontWeights.semibold, textAlign: 'center', cursor: 'pointer', backgroundColor: cssVars.colors.background, color: cssVars.colors.textPrimary }}>
-                              {fieldOptions.map(opt => (<option key={opt.value} value={opt.value}>{opt.label}</option>))}
-                            </select>
+                            <WrapSelect
+                              ariaLabel={t('sortable.fieldForMatch', { number: match.matchNumber })}
+                              disabled={status === 'running' || status === 'finished'}
+                              changed={isPendingChange}
+                              value={displayedField || 1}
+                              options={fieldOptions}
+                              onChange={(value) => onFieldChange(match.id, parseInt(value))}
+                            />
                           ) : (<span style={{ fontWeight: cssVars.fontWeights.semibold }}>{displayedField || '-'}</span>)}
                         </td>
                       );
