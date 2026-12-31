@@ -115,3 +115,15 @@ describe('@DR-056 Hineinziehen ins Feld', () => {
     expect(screen.getByTestId<HTMLInputElement>('turnierlogo-datei').type).toBe('file');
   });
 });
+
+describe('@DR-056 GraphicUploadField – Ablegen trotz gesperrter Tasten', () => {
+  it('mit dropBusy=false wird die Datei angenommen, die Tasten bleiben gesperrt', () => {
+    const { onSelect, feld } = zeige({ busy: true, dropBusy: false });
+    const wappen = datei();
+
+    fireEvent.drop(feld, mitDateien([wappen]));
+
+    expect(onSelect).toHaveBeenCalledWith(wappen);
+    expect(screen.getByTestId('turnierlogo-hochladen')).toHaveAttribute('aria-disabled', 'true');
+  });
+});

@@ -14,14 +14,15 @@ import { cssVars } from '../../../design-tokens';
 import { printAccent } from '../../../design-tokens/print';
 import { printHeader } from '../../../design-tokens/print-header';
 import { requestPersistentStorage } from '../../../core/storage/requestPersistentStorage';
-import { tournamentGraphicsStore, type StoredGraphic, type TournamentGraphics } from '../../../core/storage/tournamentGraphicsStore';
-import { useTournamentGraphics } from '../../../hooks/useTournamentGraphics';
+import type { StoredGraphic } from '../../../core/storage/tournamentGraphicsStore';
+import { useTournamentGraphics, type GraphicsChange } from '../../../hooks/useTournamentGraphics';
 import { accentNameKey } from '../../../lib/color/accentName';
 import { isLowRes, type RejectReason } from '../../../lib/images/graphicRules';
 import { prepareTournamentGraphic } from '../../../lib/images/prepareTournamentGraphic';
 
 type Slot = 'left' | 'right';
-type Problem = { slot: Slot; kind: RejectReason | 'multiple' | 'none' | 'save' | 'load' };
+type Problem = RejectReason | 'multiple' | 'none' | 'save' | 'load';
+type Problems = Partial<Record<Slot, Problem>>;
 
 const BYTES_PER_MB = 1024 * 1024;
 const accentRowStyle: CSSProperties = { display: 'flex', alignItems: 'center', gap: cssVars.spacing.md, marginTop: cssVars.spacing.md };
@@ -35,80 +36,69 @@ export interface TournamentGraphicsFieldsProps {
 
 export function TournamentGraphicsFields({ tournamentId }: TournamentGraphicsFieldsProps): ReactElement {
   const { t } = useTranslation('wizard');
-  const { graphics, loading, error: storeError, save } = useTournamentGraphics(tournamentId);
-  const [problem, setProblem] = useState<Problem | null>(null);
-  const [preparing, setPreparing] = useState(false);
-  const busy = preparing || loading;
+  const { graphics, loading, error: storeError, update } = useTournamentGraphics(tournamentId);
+  const [problems, setProblems] = useState<Problems>({});
+  const [pending, setPending] = useState(0); // laufende und wartende Änderungen
+  const busy = pending > 0 || loading;
+  const addProblem = (slot: Slot, kind: Problem): void => setProblems((before) => ({ ...before, [slot]: kind }));
 
   /**
-   * Der Stand, auf dem eine Änderung aufbaut. Nach einem Ladefehler ist `graphics` leer, obwohl auf dem Gerät etwas stehen kann:
-   * dann wird vor dem Speichern neu gelesen, damit eine vorhandene Grafik nicht still überschrieben wird. Lässt sich der Stand
-   * auch jetzt nicht lesen, wird nichts gespeichert und der Ladefehler steht am Feld (@DR-024).
+   * Eine Änderung am gespeicherten Stand (`useTournamentGraphics.update`): nacheinander, auch während das erste Lesen noch
+   * läuft, damit keine vorhandene Grafik still überschrieben wird. Lässt sich der Stand nicht lesen, wird nichts gespeichert
+   * und der Ladefehler steht am Feld (@DR-024).
    */
-  const baseGraphics = async (slot: Slot): Promise<TournamentGraphics | null> => {
-    if (storeError === null || tournamentId === undefined) { return graphics; }
+  const apply = async (slot: Slot, change: GraphicsChange): Promise<void> => {
+    setProblems({});
+    setPending((count) => count + 1);
     try {
-      return await tournamentGraphicsStore.load(tournamentId);
-    } catch {
-      setProblem({ slot, kind: 'load' });
-      return null;
-    }
-  };
-
-  const persist = async (next: TournamentGraphics, slot: Slot, base: TournamentGraphics): Promise<void> => {
-    const firstGraphic = base.left === undefined && base.right === undefined;
-    if (!(await save(next))) { setProblem({ slot, kind: 'save' }); return; }
-    if (firstGraphic && (next.left !== undefined || next.right !== undefined)) { void requestPersistentStorage(); } // R8: ohne Garantie
-  };
-
-  const handleSelect = async (slot: Slot, file: File): Promise<void> => {
-    setProblem(null);
-    setPreparing(true);
-    try {
-      const base = await baseGraphics(slot);
-      if (base === null) { return; }
-      const result = await prepareTournamentGraphic(file, { computeAccent: slot === 'left' }); // der Akzent kommt nur vom Logo links
-      if (!result.ok) { setProblem({ slot, kind: result.reason }); return; }
-      await persist(slot === 'left'
-        ? { right: base.right, left: result.graphic, ...(result.accent === undefined ? {} : { accent: result.accent }) }
-        : { ...base, right: result.graphic }, slot, base);
+      let firstGraphic = false;
+      const outcome = await update(async (stored) => {
+        const next = await change(stored);
+        firstGraphic = stored.left === undefined && stored.right === undefined && (next?.left !== undefined || next?.right !== undefined);
+        return next;
+      });
+      if (outcome === 'load' || outcome === 'save') { addProblem(slot, outcome); }
+      if (outcome === 'saved' && firstGraphic) { void requestPersistentStorage(); } // R8: ohne Garantie
     } finally {
-      setPreparing(false);
+      setPending((count) => count - 1);
     }
   };
 
-  const handleRemove = async (slot: Slot): Promise<void> => {
-    setProblem(null);
-    setPreparing(true);
-    try {
-      const base = await baseGraphics(slot);
-      if (base === null) { return; }
-      await persist(slot === 'left' ? { right: base.right } : { left: base.left, ...(base.accent === undefined ? {} : { accent: base.accent }) }, slot, base);
-    } finally {
-      setPreparing(false);
-    }
-  };
+  const handleSelect = (slot: Slot, file: File): Promise<void> => apply(slot, async (base) => {
+    const result = await prepareTournamentGraphic(file, { computeAccent: slot === 'left' }); // der Akzent kommt nur vom Logo links
+    if (!result.ok) { addProblem(slot, result.reason); return null; }
+    return slot === 'left'
+      ? { right: base.right, left: result.graphic, ...(result.accent === undefined ? {} : { accent: result.accent }) }
+      : { ...base, right: result.graphic };
+  });
+
+  const handleRemove = (slot: Slot): Promise<void> => apply(slot, (base) => Promise.resolve(
+    slot === 'left' ? { right: base.right } : { left: base.left, ...(base.accent === undefined ? {} : { accent: base.accent }) },
+  ));
 
   const ownKey = (slot: Slot): 'logo' | 'second' => (slot === 'left' ? 'logo' : 'second');
   const warning = (slot: Slot, graphic: StoredGraphic | undefined): string | undefined => (graphic !== undefined && isLowRes(graphic.originalHeightPx)
     ? t(`step3.graphics.${ownKey(slot)}.lowRes`, { height: graphic.originalHeightPx, min: printHeader.logoWarnBelowHeightPx })
     : undefined);
   const errorText = (slot: Slot, graphic: StoredGraphic | undefined): string | undefined => {
-    if (problem === null) { return slot === 'left' && storeError !== null ? t('step3.graphics.loadFailed') : undefined; }
-    if (problem.slot !== slot) { return undefined; }
-    if (problem.kind === 'load') { return t('step3.graphics.loadFailed'); }
-    if (problem.kind === 'save') { return t(`step3.graphics.${ownKey(slot)}.saveFailed`); }
+    const problem = problems[slot];
+    if (problem === undefined) {
+      const none = problems.left === undefined && problems.right === undefined;
+      return none && slot === 'left' && storeError !== null ? t('step3.graphics.loadFailed') : undefined;
+    }
+    if (problem === 'load') { return t('step3.graphics.loadFailed'); }
+    if (problem === 'save') { return t(`step3.graphics.${ownKey(slot)}.saveFailed`); }
     const keeps = graphic === undefined ? '' : ` ${t(`step3.graphics.${ownKey(slot)}.keeps`)}`;
-    return `${t(`step3.graphics.error.${problem.kind}`, { maxMb: printHeader.logoMaxBytes / BYTES_PER_MB, maxSide: printHeader.logoMaxSidePx })}${keeps}`;
+    return `${t(`step3.graphics.error.${problem}`, { maxMb: printHeader.logoMaxBytes / BYTES_PER_MB, maxSide: printHeader.logoMaxSidePx })}${keeps}`;
   };
 
   const accent = graphics.left !== undefined && graphics.accent !== undefined ? graphics.accent : printAccent.fallback;
   const accentName = graphics.left !== undefined && graphics.accent !== undefined
     ? t(`step3.graphics.accent.names.${accentNameKey(graphics.accent)}`)
     : t('step3.graphics.accent.appGreen');
-  const common = { formatHint: t('step3.graphics.format', { maxMb: printHeader.logoMaxBytes / BYTES_PER_MB }), dropHint: t('step3.graphics.drop'), busy } as const;
+  const common = { formatHint: t('step3.graphics.format', { maxMb: printHeader.logoMaxBytes / BYTES_PER_MB }), dropHint: t('step3.graphics.drop'), busy, dropBusy: false } as const; // Ablegen geht auch dann: Änderungen reihen sich ein
   // Hineinziehen (@DR-056): mehr als eine Datei oder keine Datei – die hinterlegte Grafik bleibt, der Grund steht am Feld
-  const handleDropRejected = (slot: Slot, kind: 'multiple' | 'none'): void => { setProblem({ slot, kind }); };
+  const handleDropRejected = (slot: Slot, kind: 'multiple' | 'none'): void => { setProblems({ [slot]: kind }); };
 
   return (
     <>
