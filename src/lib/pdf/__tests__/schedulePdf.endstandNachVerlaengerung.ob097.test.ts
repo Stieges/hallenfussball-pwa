@@ -4,12 +4,16 @@
  * Verlängerung“ und kein anderer Stand; das Strafstoßschießen steht getrennt darunter (@ET-013).
  */
 import { describe, expect, it } from 'vitest';
+import { TeamIdSchema } from '../../../core/models/schemas/MatchSlotSchema';
 import { printType } from '../../../design-tokens/print';
 import type { Match, Tournament } from '../../../types/tournament';
+import { FALL_B } from './fixtures/handzettelFaelle';
+import { fallMatches, fallTournament } from './fixtures/handzettelTurnier';
+import { handzettelPdf } from './handzettelPdf';
 import { finalsMatches, hallencupSchedule, hallencupTournament } from './pdfFixture';
 import { endstandHallencup, endstandPages } from './endstandSupport';
 import { hallencupMitStand, textsIn, zeileVon } from './pdfScoreSupport';
-import type { LayoutText } from './pdfjsLayout';
+import { joinedTexts, type LayoutText } from './pdfjsLayout';
 
 const REGELN: Partial<Tournament> = {
   finalsConfig: { preset: 'top-4', tiebreakerByRound: { semifinal: 'shootout', final: 'overtime-then-shootout', placement: 'goldenGoal' } },
@@ -111,5 +115,52 @@ describe.each([['Spielplan (Zeilen)', spielplanZeile], ['Endstand (Raster)', ras
     const texte = await lesen({ scoreA: 1, scoreB: 1, penaltyScoreA: 5, penaltyScoreB: 4 });
     pruefe(texte, { name: '', spiel: {}, ergebnis: ['1', '1'], verlaengerung: false });
     expect(texte.some(t => t.str.trim() === 'Strafstoßschießen')).toBe(false);
+  });
+});
+
+describe.each([1, 2])('@OB-097 Spielplan (Zeilen), beendet mit feststehenden Teams (%i Feld/er)', fields => {
+  const teams = fallTournament(FALL_B).teams;
+  const [heim, gast] = [teams[0], teams[5]];
+  const slot = (id: string) => ({ kind: 'team' as const, teamId: TeamIdSchema.parse(id) });
+
+  /** Zeile des Finales (Spiel 28) im Fall b: Teams fest, Schiedsrichter 3, bei mehreren Feldern mit Spalte „Feld“. */
+  async function zeile(spiel: Partial<Match>): Promise<LayoutText[]> {
+    const matches = fallMatches(FALL_B).map((m): Match =>
+      m.matchNumber === 28 ? { ...m, matchStatus: 'finished', slotA: slot(heim.id), slotB: slot(gast.id), field: fields, referee: 3, ...spiel } : m);
+    const { pages } = await handzettelPdf(FALL_B, {
+      tournament: { matches, numberOfFields: fields, refereeConfig: { mode: 'organizer', numberOfReferees: 3 } },
+      options: { includeScores: true },
+    });
+    const page = pages.find(p => p.texts.some(t => t.str.trim() === '28' && t.x < 24))!;
+    const nr = page.texts.find(t => t.str.trim() === '28' && t.x < 24)!;
+    return joinedTexts(page.texts.filter(t => t.str.trim() !== '' && t.y > nr.y - 8 && t.y < nr.y + 8));
+  }
+
+  /** Heim links vom Ergebnis, Gast rechts davon; Feld vor dem Heimnamen, Schiedsrichter hinter dem Gastnamen. */
+  function pruefeSeiten(texte: LayoutText[], mitte: number): void {
+    const mit = (name: string): LayoutText[] => texte.filter(t => t.str.trim() === name);
+    expect(mit(heim.name)).toHaveLength(1);
+    expect(mit(heim.name)[0].x + mit(heim.name)[0].w).toBeLessThan(mitte);
+    expect(mit(gast.name)).toHaveLength(1);
+    expect(mit(gast.name)[0].x).toBeGreaterThan(mitte);
+    const ziffer = texte.filter(t => /^(SR ?)?\d$/.test(t.str.trim()) && Math.abs(t.size - printType.result) > 0.05);
+    const feld = ziffer.filter(t => t.x > 24 && t.x < mit(heim.name)[0].x).map(t => t.str.trim());
+    const schiri = ziffer.filter(t => t.x > mit(gast.name)[0].x).map(t => t.str.trim().replace(/^SR ?/, ''));
+    expect(feld).toEqual(fields > 1 ? [String(fields)] : []);
+    expect(schiri).toEqual(['3']);
+  }
+
+  it.each(FAELLE)('@OB-097 $name', async (fall) => {
+    const texte = await zeile(fall.spiel);
+    pruefe(texte, fall);
+    const grosse = texte.filter(t => Math.abs(t.size - printType.result) < 0.05);
+    pruefeSeiten(texte, (Math.min(...grosse.map(t => t.x)) + Math.max(...grosse.map(t => t.x + t.w))) / 2);
+  });
+
+  it('@OB-097 ausgefallen: Teams, Feld und Schiedsrichter bleiben, kein Ergebnis', async () => {
+    const texte = await zeile({ matchStatus: 'skipped' });
+    const wort = texte.find(t => t.str.trim() === 'ausgefallen')!;
+    expect(ziffern(texte)).toEqual([]);
+    pruefeSeiten(texte, wort.x + wort.w / 2);
   });
 });

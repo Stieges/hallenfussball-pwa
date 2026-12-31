@@ -166,6 +166,10 @@ export interface GeneratedSchedule {
   refereeConfig?: RefereeConfig
   /** @W3-036: Hand-Zuteilungen der Vorschau, die nicht mehr gelten */
   staleHandReferees?: number
+  /** Spiel-Schlüssel der überholten Wahlen, damit der Hinweis die Spiele nennen kann */
+  staleHandGames?: string[]
+  /** Spiel-IDs mit „Kein Schiedsrichter“ von Hand – eine Wahl, kein offenes Spiel (@W3-048) */
+  noRefereeByHand?: string[]
 
   /** Eingeschobene Mindestpausen der Finalrunde (@W4-010), aus dem Plan abgeleitet, nicht gespeichert */
   restPauses?: RestPause[]

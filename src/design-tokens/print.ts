@@ -60,6 +60,10 @@ export const printFont = {
   colonMidEm: 0.28,
   /** hhea-Descender von Inter 4.1: 494/2048 em, aufgerundet. Kein Glyph reicht tiefer unter die Grundlinie (Unterlängen der Fußzeile, B5b). */
   descentEm: 0.2413,
+  /** Höhe des „t“ über der Grundlinie: 1384/2048 em; für die sichtbare Oberkante eines Worts ohne Oberlängen. */
+  tEm: 0.676,
+  /** x-Höhe von Inter 4.1: 1118/2048 em. */
+  xEm: 0.546,
 } as const;
 
 /** Umrechnung in mm. Die Render- und Maß-Dateien rechnen damit, keine eigene Zahl. */

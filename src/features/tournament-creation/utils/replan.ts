@@ -59,6 +59,8 @@ export type ReplanPreviewResult =
       keptNotices: Array<{ matchId: string; willBeRemoved: false }>;
       /** @W5-009: Behaltene Spiele ohne Gegenstück im neuen Plan (Konflikt). */
       conflictMatchIds: string[];
+      /** @W3-049: bisherige Spiele mit Wahl von Hand, die der neue Plan nicht übernimmt. */
+      lostRefereeMatches?: Match[];
     }
   | {
       status: 'impossible';
@@ -237,6 +239,9 @@ export function buildReplanPreview(
         willBeRemoved: false as const,
       })),
       conflictMatchIds,
+      lostRefereeMatches: tournament.matches.filter(
+        (m) => tournament.refereeConfig?.manualAssignments?.[m.id] !== undefined && !keptIds.has(m.id)
+      ),
     };
   } catch (err) {
     // B-42 (@W4-025): Der Grund steht als Text im Schluessel; der Rohtext wird nicht angezeigt.

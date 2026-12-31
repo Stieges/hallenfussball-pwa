@@ -217,9 +217,15 @@ export const printMatchTable = {
   refPt: 10.5,
   /** Ergebnis: Zahlen links/rechts vom Doppelpunkt. */
   scoreGap: 3,
-  /** Text „läuft“, „ausgefallen“, Kennzeichen „korrigiert“: Abstand zum Zeilenboden bzw. zur Mitte. */
-  liveInset: 1,
-  markGap: 0.8,
+  /**
+   * Lichter Abstand zwischen zwei Texten übereinander bzw. zwischen Text und Stundentrenner, mm: rund um das Kennzeichen
+   * („gewertet“, „korrigiert 12:00“) in Gruppenspielen und Finalrunde (@DR-001, hf-5vdj).
+   */
+  stackGap: 0.8,
+  /** Luft zwischen Hauptziffern und zweiter Zeile (Strafstoß, Verlängerung, Kennzeichen), an der Tinte gemessen, mm (@DR-074). */
+  secondGap: 1.2,
+  /** Mindestluft zwischen Ergebnisblock und Zeilenkante, mm: beendete Finalspiele und Gruppenzeilen mit Kennzeichen (@DR-001, @DR-074). */
+  edgeAir: 0.8,
   /** Doppelpunkt zwischen den Schreiblinien: Grundlinie so weit über der Linie. */
   colonLift: 0.6,
 } as const;
