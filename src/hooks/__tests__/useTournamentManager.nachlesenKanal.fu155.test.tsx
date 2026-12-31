@@ -228,7 +228,9 @@ describe('@FU-155 [Hook] Nachlesen, sobald die Verbindung steht', () => {
       const { result } = await anzeige();
       beide();
 
-      for (let i = 0; i < 13; i++) { await tick(1000); }
+      for (let i = 0; i < 7; i++) { await tick(1000); }
+      expect(abrufe(cloud), 'kein zweiter Abruf neben dem hängenden').toBe(1);
+      for (let i = 0; i < 3; i++) { await tick(1000); } // @FU-155: „spätestens nach 10 Sekunden“
 
       expect(result.current.tournament?.lifecycleStatus).toBe('finished');
     });
@@ -271,6 +273,104 @@ describe('@FU-155 [Hook] Nachlesen, sobald die Verbindung steht', () => {
 
       expect(cloud.fake.getWithMatchRevisions.mock.calls.filter(([id]) => id === 'T')).toHaveLength(1);
       expect(result.current.tournament?.id).toBe('U');
+    });
+  });
+
+  describe('Kopie eines anderen Kontos auf dem Gerät: ein gescheitertes Nachlesen nimmt nichts weg', () => {
+    const vonMaria = (tournament: Tournament): Tournament => ({ ...tournament, ownerId: 'maria' });
+    const signal = (): void => { act(() => { for (const ch of [...server.channels]) { ch.signal?.(); } }); };
+
+    async function offenAlsMitleitung() {
+      stores.raw.set('tournaments', [vonMaria(stand('T'))]);
+      const cloud = createFakeCloud(cloudStand(vonMaria(stand('T'))));
+      oeffnenMit(cloud);
+      const hook = await anzeige();
+      expect(hook.result.current.tournament?.id).toBe('T');
+      return { cloud, ...hook };
+    }
+
+    it('Serverfehler beim Nachlesen: der gezeigte Stand bleibt stehen, der nächste gelungene Abruf bringt den neuen', async () => {
+      const { cloud, result } = await offenAlsMitleitung();
+      const vorher = result.current.tournament;
+      cloud.setState(cloudStand(vonMaria(abgeschlossen('T'))));
+      cloud.fake.getWithMatchRevisions.mockRejectedValueOnce(new Error('503'));
+      beide();
+      await tick(500);
+
+      expect(result.current.serverAbruf).toBe('fehler');
+      expect(result.current.tournament).toBe(vorher);
+      expect(result.current.isLoading).toBe(false);
+
+      for (let i = 0; i < 3; i++) { await tick(1000); }
+      expect(result.current.tournament?.lifecycleStatus).toBe('finished');
+    });
+
+    it('Netz weg beim Nachlesen: der gezeigte Stand bleibt stehen', async () => {
+      const { cloud, result } = await offenAlsMitleitung();
+      const vorher = result.current.tournament;
+      netz.onLine = false;
+      cloud.fake.getWithMatchRevisions.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+      signal();
+      await tick(2000);
+
+      expect(abrufe(cloud)).toBe(2);
+      expect(result.current.tournament).toBe(vorher);
+    });
+
+    it('Gegenbeispiel: der Server antwortet, das Turnier ist weg oder nicht mehr erlaubt – „nicht gefunden“ wie bisher', async () => {
+      const { cloud, result } = await offenAlsMitleitung();
+      cloud.setState(cloudStand(stand('WEG')));
+      beide();
+      await tick(2000);
+
+      expect(result.current.serverAbruf).toBe('ok');
+      expect(result.current.tournament).toBeNull();
+    });
+
+    it('Gegenbeispiel: Turnierwechsel – der alte Stand bleibt nicht stehen, auch wenn der Abruf scheitert', async () => {
+      const { cloud, result, rerender } = await offenAlsMitleitung();
+      cloud.fake.getWithMatchRevisions.mockRejectedValue(new Error('503'));
+      rerender({ turnier: 'Z' });
+      await tick(0);
+      signal();
+      await tick(2000);
+
+      expect(result.current.tournament).toBeNull();
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    it.each(['anderes Konto', 'abgemeldet'] as const)('Gegenbeispiel: %s – der alte Stand bleibt nicht stehen, auch wenn der Abruf scheitert', async (fall) => {
+      const { cloud, result, rerender } = await offenAlsMitleitung();
+      beide();
+      await tick(2000);
+      cloud.fake.getWithMatchRevisions.mockRejectedValue(new Error('503'));
+      if (fall === 'anderes Konto') {
+        const fremd = new OfflineRepository(new LocalStorageRepository(), cloud.fake as never, 'tom');
+        created.push(fremd);
+        REPOS.tournamentRepository = fremd;
+      } else {
+        REPOS.tournamentRepository = new LocalStorageRepository({ viewer: 'guest' });
+        REPOS.isRealtimeEnabled = false;
+      }
+      rerender({ turnier: 'T' });
+      await tick(0);
+      signal();
+      await tick(2000);
+
+      expect(result.current.tournament).toBeNull();
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    it('Gegenbeispiel: erstes Laden ganz ohne Kopie und mit Fehler – kein ewiges Laden', async () => {
+      stores.raw.set('tournaments', []);
+      const cloud = createFakeCloud(cloudStand(stand('T')));
+      cloud.fake.getWithMatchRevisions.mockRejectedValue(new Error('503'));
+      oeffnenMit(cloud);
+      const { result } = await anzeige();
+
+      expect(result.current.tournament).toBeNull();
+      expect(result.current.isLoading).toBe(false);
+      expect(result.current.serverAbruf).toBe('fehler');
     });
   });
 

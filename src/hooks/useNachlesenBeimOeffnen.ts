@@ -13,7 +13,7 @@ import type { Tournament } from '../core/models/types';
 import { createPushCoalescer } from './coalescePushes';
 
 export const ZWEITER_KANAL_FRIST_MS = 5000;
-export const ERNEUT_LESEN_ABSTAENDE_MS: readonly number[] = [3000, 6000, 12000, 24000];
+export const ERNEUT_LESEN_ABSTAENDE_MS: readonly number[] = [1000, 6000, 12000, 24000];
 
 export type Verbindungsweg = 'turnierKanal' | 'aenderungsSignal';
 

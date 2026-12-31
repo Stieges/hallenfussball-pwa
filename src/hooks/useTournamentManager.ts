@@ -132,7 +132,9 @@ export function useTournamentManager(tournamentId: string) {
             if (!options?.fresh) { setIsLoading(true); } // A-08f3b: Laden-Anzeige nur beim ersten Laden
             if (!options?.fresh) { setServerAbruf('laeuft'); }
             // @FU-155: das erste Laden zeigt die Kopie auf dem Gerät; ändert der Abruf im Hintergrund sie, folgt die Anzeige
+            let beantwortet = false;
             const meldeAusgang = (ausgang: ServerAbruf, neuerStand?: Tournament): void => {
+                beantwortet = ausgang === 'ok';
                 if (!stillActive()) { return; }
                 setServerAbruf(ausgang);
                 if (neuerStand) { setTournament(neuerStand); }
@@ -141,7 +143,10 @@ export function useTournamentManager(tournamentId: string) {
             if (!stillActive()) { return undefined; }
             if (!(tournamentRepository instanceof OfflineRepository)) { setServerAbruf('ok'); } // ohne Cloud-Weg gibt es nichts, was ausbleiben könnte
             hold = !!options?.holdWhenEmpty && data?.matches.length === 0;
-            setTournament((prev) => (options?.still && prev && data && gleicherStand(prev, data) ? prev : data));
+            // @FU-155: liegt die Kopie eines anderen Kontos auf dem Gerät, liefert ein Nachlesen ohne Antwort des Servers (Fehler,
+            // kein Netz) nichts – dann bleibt der gezeigte Stand. „Gibt es nicht“ als Antwort und das erste Laden gelten wie gehabt.
+            const ohneStand = !!options?.fresh && !data && !beantwortet && tournamentRepository instanceof OfflineRepository;
+            setTournament((prev) => (prev && (ohneStand || (options?.still && data && gleicherStand(prev, data))) ? prev : data));
             setError(null);
             return data;
         } catch (err) {
