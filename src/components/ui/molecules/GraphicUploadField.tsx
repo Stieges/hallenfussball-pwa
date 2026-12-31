@@ -40,6 +40,8 @@ export interface GraphicUploadFieldProps {
   onDropRejected?: (reason: 'multiple' | 'none') => void;
   /** Die Aufbereitung läuft: Tasten nicht antippbar. */
   busy?: boolean;
+  /** Ob das Feld auch nichts per Ziehen annimmt; ohne Angabe wie `busy`. `false`, wenn der Aufrufer Ablagen einreiht. */
+  dropBusy?: boolean;
   children?: ReactNode;
 }
 
@@ -77,7 +79,7 @@ const noticeTextStyle: CSSProperties = { fontSize: cssVars.fontSizes.md };
 
 export function GraphicUploadField({
   testIdPrefix, label, optionalHint, src, previewAlt, uploadLabel, changeLabel, removeLabel, formatHint,
-  accept = DEFAULT_ACCEPT, onSelect, onRemove, warning, error, deviceHint, dropHint, onDropRejected, busy = false, children,
+  accept = DEFAULT_ACCEPT, onSelect, onRemove, warning, error, deviceHint, dropHint, onDropRejected, busy = false, dropBusy = busy, children,
 }: GraphicUploadFieldProps): ReactElement {
   const labelId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -102,7 +104,7 @@ export function GraphicUploadField({
   const handleDragOver = (event: DragEvent<HTMLDivElement>): void => {
     if (!droppable || !carriesFiles(event)) { return; }
     event.preventDefault(); // ohne das öffnet der Browser die Datei selbst
-    event.dataTransfer.dropEffect = busy ? 'none' : 'copy';
+    event.dataTransfer.dropEffect = dropBusy ? 'none' : 'copy';
   };
   const handleDragLeave = (): void => {
     if (!droppable) { return; }
@@ -114,7 +116,7 @@ export function GraphicUploadField({
     event.preventDefault();
     depth.current = 0;
     setOver(false);
-    if (busy) { return; }
+    if (dropBusy) { return; }
     const files = event.dataTransfer.files;
     if (files.length === 1) { onSelect(files[0]); } else { onDropRejected?.(files.length === 0 ? 'none' : 'multiple'); }
   };
