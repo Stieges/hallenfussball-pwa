@@ -9,7 +9,6 @@ vi.unmock('i18next');
 vi.unmock('react-i18next');
 
 import { initRealDeI18n } from '../../../../test/realDeI18n';
-import { isAbandonmentReason } from '../../../../core/match';
 import { ScheduleResultEntryPrompt } from '../ScheduleResultEntryPrompt';
 import { cssVars } from '../../../../design-tokens';
 
@@ -81,19 +80,25 @@ describe('ScheduleResultEntryPrompt', () => {
     return { answer, view, feld };
   };
 
-  it('@EK-042 getippter Text bleibt: „Spielabbruch, …“, zweites Antippen verdoppelt nichts', () => {
+  it('@EK-042 getippter Text bleibt: „Spielabbruch, …“; hf-k1ns zweites Antippen nimmt nur den Vorschlag zurück', () => {
     const { answer, view, feld } = sonstiges('  Verletzung in Minute 8 ');
     expect(feld()).toBe('Spielabbruch, Verletzung in Minute 8');
     fireEvent.click(view.getByTestId('result-entry-abandoned'));
-    expect(feld()).toBe('Spielabbruch, Verletzung in Minute 8');
-    expect(view.getByTestId('result-entry-abandoned').getAttribute('aria-pressed')).toBe('true');
+    expect(feld()).toBe('Verletzung in Minute 8');
+    expect(view.getByTestId('result-entry-abandoned').getAttribute('aria-pressed')).toBe('false');
     fireEvent.click(view.getByText('Speichern'));
-    expect(answer).toHaveBeenCalledWith('other: Spielabbruch, Verletzung in Minute 8');
-    expect(isAbandonmentReason(answer.mock.calls[0]?.[0] as string)).toBe(true);
+    expect(answer).toHaveBeenCalledWith('other: Verletzung in Minute 8');
   });
 
-  it('@EK-042 schon „spielabbruch …“ getippt: bleibt, wie es ist', () => {
-    expect(sonstiges('spielabbruch wegen Unfall').feld()).toBe('spielabbruch wegen Unfall');
+  it('hf-k1ns nur der Vorschlag getippt und wieder angetippt: Feld leer, ohne Freitext kein Speichern', () => {
+    const { view, feld } = sonstiges('');
+    expect(feld()).toBe('Spielabbruch');
+    fireEvent.click(view.getByTestId('result-entry-abandoned'));
+    expect(feld()).toBe('');
+  });
+
+  it('@EK-042 schon „spielabbruch …“ getippt: die Taste gilt als gewählt, ein Antippen lässt nur den Rest stehen', () => {
+    expect(sonstiges('spielabbruch wegen Unfall').feld()).toBe('wegen Unfall');
   });
 
   it('@EK-042 langer Text wird nicht abgeschnitten', () => {
