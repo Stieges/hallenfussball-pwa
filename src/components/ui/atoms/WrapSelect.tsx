@@ -30,10 +30,11 @@ export const WrapSelect = ({ value, options, onChange, ariaLabel, disabled = fal
     gap: cssVars.spacing.xs,
     minHeight: cssVars.touchTargets.minimum,
     padding: `${cssVars.spacing.xs} ${cssVars.spacing.sm}`,
-    border: `${cssVars.borderWidth.thin} solid ${changed ? cssVars.colors.primary : cssVars.colors.borderControl}`,
+    // gesperrt: blasser Rand und kein Pfeil, der Wert bleibt mit mindestens 4,5:1 lesbar (@ZP-118)
+    border: `${cssVars.borderWidth.thin} solid ${changed ? cssVars.colors.primary : disabled ? cssVars.colors.border : cssVars.colors.borderControl}`,
     borderRadius: cssVars.borderRadius.sm,
     backgroundColor: cssVars.colors.background,
-    color: disabled ? cssVars.colors.textDisabled : cssVars.colors.textPrimary,
+    color: disabled ? cssVars.colors.textSecondary : cssVars.colors.textPrimary,
     fontSize: cssVars.fontSizes.sm,
     fontWeight: cssVars.fontWeights.semibold,
   };
@@ -41,10 +42,10 @@ export const WrapSelect = ({ value, options, onChange, ariaLabel, disabled = fal
   return (
     <span className={styles.box} style={boxStyle}>
       <span className={styles.value} aria-hidden="true" data-select-value>{selected?.label.replace(NUMBER_GAP, '\u00a0')}</span>
-      <span className={styles.arrow} aria-hidden="true"><Icons.ChevronDown size={iconSizeValues.sm} /></span>
+      {!disabled && <span className={styles.arrow} aria-hidden="true"><Icons.ChevronDown size={iconSizeValues.sm} /></span>}
       <select
         className={styles.select}
-        style={{ fontSize: cssVars.fontSizes.md, color: boxStyle.color, cursor: disabled ? 'not-allowed' : 'pointer' }}
+        style={{ fontSize: cssVars.fontSizes.md, cursor: disabled ? 'not-allowed' : 'pointer' }}
         value={value}
         disabled={disabled}
         aria-label={ariaLabel}

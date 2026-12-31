@@ -25,13 +25,16 @@ describe('@ZP-093 Feld-Auswahl der Karten im Bearbeitungsmodus (C-ANGEPFIFFEN-TA
     inDnd(<SortableDesktopCard {...common} status={status} />);
     expect(screen.getByRole('combobox')).toHaveProperty('disabled', true);
     expect(screen.getByRole('combobox').style.cursor).toBe('not-allowed'); // sichtbar gesperrt (T2-UI)
-    expect(screen.getByRole('combobox').style.color).toBe('var(--color-text-disabled)');
+    // Sichtbar ist der Kasten um die Auswahl: gedämpft und ohne Pfeil, aber lesbar (@ZP-118)
+    expect(screen.getByRole('combobox').parentElement?.style.color).toBe('var(--color-text-secondary)');
+    expect(screen.getByRole('combobox').parentElement?.querySelector('svg')).toBeNull();
   });
 
   it('@ZP-093 Desktop-Karte Gegenbeispiel: bei einem geplanten Spiel bleibt die Feld-Auswahl bedienbar', () => {
     inDnd(<SortableDesktopCard {...common} status="scheduled" />);
     expect(screen.getByRole('combobox')).toHaveProperty('disabled', false);
     expect(screen.getByRole('combobox').style.cursor).toBe('pointer');
+    expect(screen.getByRole('combobox').parentElement?.querySelector('svg')).not.toBeNull();
   });
 
   it('@ZP-093 Mobil-Karte: bei einem angepfiffenen Spiel ist die Feld-Auswahl gesperrt, bei einem geplanten nicht', () => {
