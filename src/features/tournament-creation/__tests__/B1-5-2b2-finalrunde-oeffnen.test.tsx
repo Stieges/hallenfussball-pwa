@@ -2,6 +2,7 @@
  * B1.5 PR 2b-2 – Finalrunde für 4 und 8 Gruppen öffnen (Record Turniermodi). Geprüft mit dem ECHTEN Schalter.
  * Frage „Wie viele Teams spielen die Finalrunde?“ (@TM-175, @TM-176), Platzierungsspiele (@TM-004), Voreinstellung
  * (@TM-172, @TM-177, @TM-245, @TM-246), altes „Top 8“ (@TM-229), Grund vor dem Festlegen (@TM-247).
+ * „Keine Finalrunde“ bleibt (@TM-248), unmögliches Platzierungsspiel abwählbar (@TM-249).
  * `:teil` – @TM-175/@TM-176 für 3, 5, 6, 7 Gruppen und 16 Teams folgt mit den Zuteilplätzen bzw. dem Achtelfinale.
  */
 import { useState } from 'react';
@@ -21,6 +22,7 @@ vi.mock('../../../hooks/useRepository', () => ({
   }),
 }));
 
+import en from '../../../i18n/locales/en/wizard.json';
 import { initRealDeI18n } from '../../../test/realDeI18n';
 import { testUuid } from '../../../test/testIds';
 import { useTournamentWizard, type UseTournamentWizardReturn } from '../../../hooks/useTournamentWizard';
@@ -39,8 +41,8 @@ await initRealDeI18n();
 
 const service = new TournamentCreationService({ get: () => Promise.resolve(null), save: () => Promise.resolve() } as never);
 
-function Wizard({ onApi }: { onApi: (api: UseTournamentWizardReturn) => void }) {
-  const api = useTournamentWizard(undefined, () => Promise.resolve(false));
+function Wizard({ onApi, initial }: { onApi: (api: UseTournamentWizardReturn) => void; initial?: Tournament }) {
+  const api = useTournamentWizard(initial, () => Promise.resolve(false));
   onApi(api);
   return (
     <FinalsNoticeProvider value={api.finalsNotice}>
@@ -87,20 +89,20 @@ describe('@TM-175:teil Angebot und Voreinstellung je Gruppenzahl und -größe', 
   it('jede Wahl nennt Teams und K.-o.-Spiele, die Spielzahl folgt dem Häkchen', () => {
     sized(4, 4);
     expect(card('top-4')).toHaveTextContent('4 Teams');
-    expect(card('top-4')).toHaveTextContent('4 K.-o.-Spiele');
+    expect(card('top-4')).toHaveTextContent('4 K.\u2011o.\u2011Spiele');
     expect(card('top-8')).toHaveTextContent('8 Teams');
-    expect(card('top-8')).toHaveTextContent('8 K.-o.-Spiele');
+    expect(card('top-8')).toHaveTextContent('8 K.\u2011o.\u2011Spiele');
     fireEvent.click(place(3)!);
-    expect(card('top-4')).toHaveTextContent('3 K.-o.-Spiele');
+    expect(card('top-4')).toHaveTextContent('3 K.\u2011o.\u2011Spiele');
     sized(2, 4);
-    expect(screen.getAllByTestId('finals-preset-final-only')[0]).toHaveTextContent('1 K.-o.-Spiel');
+    expect(screen.getAllByTestId('finals-preset-final-only')[0]).toHaveTextContent('1 K.\u2011o.\u2011Spiel');
   });
 
-  it.each([3, 5, 6, 7])('%i Gruppen: keine Finalrunde wählbar, die App sagt, dass sie folgt', (groups) => {
+  it.each([3, 5, 6, 7])('%i Gruppen: keine Finalrunde wählbar, die App sagt, dass es noch nicht geht', (groups) => {
     sized(groups, 3);
     expect(offered()).toEqual([]);
     expect(checked()).toEqual(['finals-preset-none']);
-    expect(screen.getByTestId('finals-not-offered')).toHaveTextContent('Die Finalrunde für diese Gruppenzahl folgt.');
+    expect(screen.getByTestId('finals-not-offered')).toHaveTextContent(`Bei ${String(groups)} Gruppen noch nicht möglich.`);
   });
 });
 
@@ -394,5 +396,141 @@ describe('@W4-021 Schätzung und Empfehlung nennen keine gesperrte Finalrunde', 
   it('der Rat bei gesperrter Gruppenzahl nennt zuerst „ohne Finalrunde“ (eigener Schlüssel)', () => {
     const key = (textKey: 'followsLater' | 'roundOf16Follows') => finalsSuggestionKey(new FinalsTemplateError('GROUPS_NOT_SUPPORTED', textKey, 'x'));
     expect([key('followsLater'), key('roundOf16Follows')]).toEqual(['replan.suggestionFinals.followsLater', 'replan.suggestionFinals.roundOf16']);
+  });
+});
+
+/** Teams von Hand auf die Gruppen verteilt (wie im Schritt „Teams“). */
+const handTeams = (perGroup: number[]) => perGroup
+  .flatMap((size, group) => Array<string>(size).fill(String.fromCharCode(65 + group)))
+  .map((group, i) => ({ id: testUuid(i + 1), name: `Team ${String(i + 1)}`, group }));
+
+describe('@TM-249 ein gewähltes, nicht mehr mögliches Platzierungsspiel lässt sich abwählen', () => {
+  it('Platz 7 gewählt, von Hand 5 und 3: bleibt angehakt mit Grund, abwählbar, danach gibt es einen Plan', () => {
+    const w = sized(2, 4);
+    fireEvent.click(place(7)!);
+    w.set('teams', handTeams([5, 3]));
+    expect(place(7)?.checked).toBe(true);
+    expect(screen.getByTestId('finals-places')).toHaveTextContent('Für das Spiel um Platz 7 braucht jede Gruppe mindestens 4 Teams');
+    fireEvent.click(place(7)!);
+    expect(place(7)).toBeNull();
+    expect(w.config().placements).toEqual([3]);
+    expect(() => generateFullSchedule(stored([5, 3], w.config()))).not.toThrow();
+  });
+
+  it('Gegenbeispiel: zwei unmögliche Plätze, abgewählt wird nur der angetippte', () => {
+    const w = sized(2, 4);
+    fireEvent.click(place(5)!);
+    fireEvent.click(place(7)!);
+    w.set('teams', handTeams([6, 2]));
+    expect([place(5)?.checked, place(7)?.checked]).toEqual([true, true]);
+    fireEvent.click(place(7)!);
+    expect(w.config().placements).toEqual([3, 5]);
+    expect(place(5)?.checked).toBe(true);
+  });
+});
+
+/** Gespeicherter Entwurf, im Assistenten geöffnet. */
+function reopened(initial: Tournament) {
+  const ref: { api?: UseTournamentWizardReturn } = {};
+  render(<Wizard initial={initial} onApi={(api) => { ref.api = api; }} />);
+  const set = <K extends keyof Tournament>(field: K, value: Tournament[K]) => { act(() => { ref.api!.updateForm(field, value); }); };
+  return { set, config: () => ref.api!.formData.finalsConfig! };
+}
+const checkedPlaces = () => [3, 5, 7].filter((n) => place(n)?.checked === true);
+
+describe('@TM-229 ein altes „Alle Plätze“ zählt nie als unberührte Voreinstellung', () => {
+  const old = () => reopened(stored([4, 4], { preset: 'all-places', tiebreaker: 'shootout' }));
+
+  it.each([9, 10, 11, 12, 16])('8 → %i Teams: Wahl und Plätze bleiben, ohne Meldung', (teams) => {
+    const w = old();
+    w.set('numberOfTeams', teams);
+    expect(w.config()).toMatchObject({ preset: 'all-places' });
+    expect(w.config().placements).toBeUndefined();
+    expect(checkedPlaces()).toEqual([3, 5, 7]);
+    expect(notice()).toBeNull();
+  });
+
+  it.each<[number, number[], string[]]>([
+    [7, [3, 5], ['Platz 7']],
+    [6, [3, 5], ['Platz 7']],
+    [4, [3], ['Platz 5', 'Platz 7']],
+  ])('8 → %i Teams: die Wahl bleibt gespeichert, es bleiben %j und die Meldung nennt %j', (teams, places, gone) => {
+    const w = old();
+    w.set('numberOfTeams', teams);
+    expect(w.config()).toMatchObject({ preset: 'all-places' });
+    expect(checkedPlaces()).toEqual(places);
+    for (const text of gone) { expect(notice()).toHaveTextContent(text); }
+  });
+
+  it('wieder genug Teams: alle Plätze sind zurück', () => {
+    const w = old();
+    w.set('numberOfTeams', 6);
+    w.set('numberOfTeams', 8);
+    expect(checkedPlaces()).toEqual([3, 5, 7]);
+  });
+
+  it('geht „4 Teams“ nicht mehr auf, gilt die Voreinstellung mit Meldung', () => {
+    const w = old();
+    w.set('numberOfTeams', 3);
+    expect(w.config().preset).toBe('none');
+    expect(notice()).toHaveTextContent('Voreinstellung');
+  });
+
+  it('ein altes „Top 8“ bei 2 Gruppen bleibt bei geänderter Teamzahl gespeichert', () => {
+    const w = reopened(OLD_TOP8());
+    w.set('numberOfTeams', 12);
+    expect(w.config().preset).toBe('top-8');
+  });
+});
+
+describe('@TM-248 selbst gewähltes „Keine Finalrunde“ bleibt bei geänderter Gruppenzahl', () => {
+  it('16 Teams, 2 → 3 → 4 Gruppen: weiter „Keine“, ohne Meldung', () => {
+    const w = sized(2, 8);
+    choose('none');
+    w.set('numberOfGroups', 3);
+    w.set('numberOfGroups', 4);
+    expect(w.config().preset).toBe('none');
+    expect(checked()).toEqual(['finals-preset-none']);
+    expect(notice()).toBeNull();
+  });
+
+  it('auch die bei 3 Gruppen angetippte „Keine“ ist eine Wahl', () => {
+    const w = sized(3, 4);
+    choose('none');
+    w.set('numberOfGroups', 4);
+    expect(w.config().preset).toBe('none');
+  });
+
+  it('auch nach Speichern und erneutem Öffnen', () => {
+    const w = reopened(stored([8, 8], { preset: 'none', placements: [] }));
+    w.set('numberOfGroups', 4);
+    expect(w.config().preset).toBe('none');
+  });
+
+  it('Gegenbeispiel: nie gewählt, 3 → 4 Gruppen: Voreinstellung 4 Teams', () => {
+    const w = sized(2, 8);
+    w.set('numberOfGroups', 3);
+    expect(w.config().preset).toBe('none');
+    w.set('numberOfGroups', 4);
+    expect(w.config().preset).toBe('top-4');
+  });
+});
+
+describe('@TM-176 Texte: Gruppenzahl im Grund, Zahl und Wort bleiben zusammen', () => {
+  // bei 3 Gruppen sind es 4 Teams, bei 5 bis 7 erst 8 Teams (4 Teams: „Nicht jeder Gruppensieger …“)
+  it.each([[3, 4], [5, 8], [6, 8], [7, 8]])('%i Gruppen: „%i Teams: Bei so vielen Gruppen noch nicht möglich.“', (groups, teams) => {
+    sized(groups, 3);
+    expect(screen.getByTestId('finals-not-offered')).toHaveTextContent(`${String(teams)} Teams: Bei ${String(groups)} Gruppen noch nicht möglich.`);
+  });
+
+  it('zwischen Zahl und „K.-o.-Spiele“ wird nicht umgebrochen', () => {
+    sized(4, 4);
+    expect(card('top-4')!.textContent).toContain('4\u00a0K.\u2011o.\u2011Spiele');
+  });
+
+  it('Englisch: ein Begriff „final round“, derselbe Aufbau für den Grund', () => {
+    const texts = JSON.stringify([en.finalsQuestion, en.replan.suggestionFinals, en.finalsError]);
+    expect(texts).not.toMatch(/(?<![-\w])finals\b/i); // „Semi-finals“ bleibt
+    expect(en.finalsError.followsLater).toBe('Not yet possible with {{groups}} groups.');
   });
 });

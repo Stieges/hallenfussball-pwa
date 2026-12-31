@@ -1,4 +1,3 @@
-import { cssVars } from '../../../design-tokens'
 import { Tournament } from '../../../types/tournament';
 import { shownFinals } from '../model/finalsChoices';
 import { FinalsSizeQuestion } from './FinalsSizeQuestion';
@@ -18,7 +17,7 @@ export const FinalsConfiguration: React.FC<FinalsConfigurationProps> = ({
   // @TM-229: angezeigt wird die abgeleitete Wahl; gespeichert wird `formData`, nie die Ableitung
   const shown = shownFinals(formData)?.config ?? { preset: 'none' as const };
   return (
-    <div style={{ marginTop: cssVars.spacing.xl, paddingTop: cssVars.spacing.lg, borderTop: `1px solid ${cssVars.colors.border}` }}>
+    <div>
       <FinalsSizeQuestion formData={formData} onUpdate={onUpdate} />
       <FinalsPlacesChoice formData={formData} shown={shown} onUpdate={onUpdate} />
       <FinalsPlacementOptions formData={formData} shown={shown} onUpdate={onUpdate} />

@@ -30,7 +30,9 @@ export const FinalsSizeQuestion: React.FC<FinalsSizeQuestionProps> = ({ formData
   const selectable = offers.filter((offer) => offer.reason === undefined || offer.preset === current);
 
   const choose = (preset: FinalsPreset) => {
-    if (preset !== current) { onUpdate('finalsConfig', chooseFinalsPreset(formData, preset)); }
+    // @TM-248: auch die schon angezeigte „Keine“ anzutippen ist eine Wahl
+    const confirmsNone = preset === 'none' && formData.finalsConfig?.placements === undefined;
+    if (preset !== current || confirmsNone) { onUpdate('finalsConfig', chooseFinalsPreset(formData, preset)); }
   };
 
   const describe = (offer: FinalsOffer): string => {
@@ -47,11 +49,12 @@ export const FinalsSizeQuestion: React.FC<FinalsSizeQuestionProps> = ({ formData
   for (const offer of offers) {
     if (offer.reason === undefined || offer.preset === current) { continue; }
     if (offer.preset === 'top-16' && sizes.length < GROUPS_WITH_ROUND_OF_16) { continue; }
-    const reason = t(`finalsError.${offerError(offer.reason, offer.teams).textKey}`);
+    const error = offerError(offer.reason, offer.teams, sizes.length);
+    const reason = t(`finalsError.${error.textKey}`, { ...error.params });
     notOffered.set(reason, [...(notOffered.get(reason) ?? []), title(offer)]);
   }
   const currentOffer = offers.find((offer) => offer.preset === current);
-  const currentError = currentOffer?.reason === undefined ? undefined : offerError(currentOffer.reason, currentOffer.teams);
+  const currentError = currentOffer?.reason === undefined ? undefined : offerError(currentOffer.reason, currentOffer.teams, sizes.length);
 
   return (
     <>
@@ -79,7 +82,7 @@ export const FinalsSizeQuestion: React.FC<FinalsSizeQuestionProps> = ({ formData
 
       {currentError !== undefined && (
         <SpacedAbove space="sm">
-          <InlineNotice tone="warn" data-testid="finals-choice-reason">{t(`finalsError.${currentError.textKey}`)}</InlineNotice>
+          <InlineNotice tone="warn" data-testid="finals-choice-reason">{t(`finalsError.${currentError.textKey}`, { ...currentError.params })}</InlineNotice>
         </SpacedAbove>
       )}
       {shown?.fourTeamsSoFar === true && (

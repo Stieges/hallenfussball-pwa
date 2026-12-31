@@ -1,7 +1,8 @@
 /**
  * Was die Frage „Wie viele Teams spielen die Finalrunde?“ speichert (Record Turniermodi, @TM-004, @TM-177, @TM-229,
  * @TM-245, @TM-246). Reine Rechnung. Jede Änderung geht von der angezeigten (abgeleiteten) Wahl aus und schreibt
- * `preset` und `placements` zusammen; die Voreinstellung des Assistenten trägt kein `placements`.
+ * `preset` und `placements` zusammen; die Voreinstellung des Assistenten trägt kein `placements`. Daran ist auch eine
+ * selbst gewählte „Keine Finalrunde“ zu erkennen (`placements: []`, @TM-248).
  */
 import { possiblePlacements } from '../../../core/generators/finalsChoice';
 import { defaultPlacements } from '../../../core/generators/playoffGenerator';
@@ -25,7 +26,8 @@ export function chooseFinalsPreset(data: Partial<Tournament>, preset: FinalsPres
 
 export function chooseFinalsPlacement(data: Partial<Tournament>, place: number, on: boolean): FinalsConfig {
   const shown = shownFinals(data)?.config ?? { preset: 'none' };
-  const before = appliedPlacements(shown, plannedGroupSizes(data));
+  // @TM-249: auch gewählte, gerade unmögliche Plätze bleiben, bis jemand genau sie abwählt
+  const before = shown.placements ?? appliedPlacements(shown, plannedGroupSizes(data));
   const placements = on ? [...before, place] : before.filter((entry) => entry !== place);
   return {
     ...finalsConfigWithPreset(data.finalsConfig, shown.preset, data),
@@ -71,13 +73,17 @@ export function followFinals(prev: Partial<Tournament>, next: Partial<Tournament
     return prev.groupSystem === 'groupsAndFinals' ? {} : { finalsConfig: defaultConfig(prev, fallback) };
   }
   if (prev[trigger] === next[trigger]) { return {}; }
+  // @TM-248: die selbst gewählte „Keine Finalrunde“ passt zu jeder Gruppenzahl und bleibt
+  if (prev.finalsConfig?.preset === 'none' && prev.finalsConfig.placements !== undefined) { return {}; }
 
   const before = shownFinals(prev)?.config ?? { preset: 'none' };
   const state = { groups: next.numberOfGroups, teams: next.numberOfTeams };
   const notice = (kind: FinalsNotice['kind'], preset: FinalsPreset, places: number[] = []): FinalsNotice =>
     ({ kind, preset, places, ...state });
   const nextSizes = plannedGroupSizes(next);
-  const followsDefault = prev.finalsConfig?.placements === undefined && before.preset === finalsChoices(prev).defaultPreset;
+  // @TM-229: verglichen wird das Gespeicherte -- ein altes „Alle Plätze“ oder „Top 8“ ist nie die unberührte Voreinstellung
+  const followsDefault = prev.finalsConfig?.placements === undefined
+    && (prev.finalsConfig?.preset ?? 'none') === finalsChoices(prev).defaultPreset;
 
   if (trigger === 'numberOfGroups' || followsDefault || !isPossible(next, before)) {
     const finalsConfig = defaultConfig(prev, fallback);
@@ -90,7 +96,12 @@ export function followFinals(prev: Partial<Tournament>, next: Partial<Tournament
 
   // die eigene Wahl bleibt; nur unmögliche Platzierungsspiele entfallen
   const chosen = prev.finalsConfig?.placements;
-  if (chosen === undefined) { return {}; }
+  if (chosen === undefined) {
+    // altes „Alle Plätze“: nichts umschreiben (Plätze kommen mit genug Teams zurück), aber sagen, was wegfällt
+    const stillPossible = possiblePlacements(before.preset, nextSizes);
+    const gone = appliedPlacements(before, plannedGroupSizes(prev)).filter((place) => !stillPossible.includes(place));
+    return prev.finalsConfig && gone.length > 0 ? { notice: notice('placements', prev.finalsConfig.preset, gone) } : {};
+  }
   const possible = possiblePlacements(before.preset, nextSizes);
   const removed = chosen.filter((place) => !possible.includes(place));
   if (removed.length === 0) { return {}; }

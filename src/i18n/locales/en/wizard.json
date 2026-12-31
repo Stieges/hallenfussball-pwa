@@ -456,7 +456,7 @@
       "minuteSuffix": "minutes",
       "structure": "{{groups}}, {{finals}}",
       "groupCount": "{{count}} groups",
-      "finalsNone": "no finals round",
+      "finalsNone": "no final round",
       "finalsFinalOnly": "final only",
       "finalsTop4": "semifinals + final",
       "finalsTop8": "quarterfinals to final",
@@ -608,11 +608,11 @@
     "reasonFinals": "The final round cannot be created like this.",
     "suggestionFinals": {
       "assignGroups": "Assign the teams to groups and check the number of groups.",
-      "chooseFinals": "Choose different finals or plan without finals.",
+      "chooseFinals": "Choose a different final round or plan without one.",
       "placements": "Deselect the match for this place or change the final round.",
       "moreTeams": "Take fewer teams into the final round or make the groups larger.",
-      "followsLater": "Plan without finals or choose 2, 4 or 8 groups.",
-      "roundOf16": "Choose 8 teams or fewer for the finals."
+      "followsLater": "Plan without a final round or choose 2, 4 or 8 groups.",
+      "roundOf16": "Choose 8 teams or fewer for the final round."
     },
     "reasonGroupAssignment": "{{reason}}"
   },
@@ -701,7 +701,7 @@
     "groupCountMismatch": "The number of groups ({{groups}}) does not match the groups of the teams ({{actual}}).",
     "onlyOneOrTwoGroups": "A final round is so far only possible with 1 or 2 groups (set: {{groups}}).",
     "roundOf16Follows": "The round of 16 is coming later.",
-    "followsLater": "The final round for this number of groups is coming later.",
+    "followsLater": "Not yet possible with {{groups}} groups.",
     "winnerMissing": "Not every group winner would get a place in the final round.",
     "tooManyPerGroup": "At most the top two of each group advance.",
     "tooManyGroups": "There is no final round for this many groups yet.",
@@ -758,8 +758,8 @@
     "keep": "Keep editing"
   },
   "finalsQuestion": {
-    "title": "How many teams play the finals?",
-    "none": "No finals",
+    "title": "How many teams play in the final round?",
+    "none": "No final round",
     "noneHint": "The group stage decides the placing.",
     "finalOnly": "Final only",
     "teams_one": "{{count}} team",
@@ -770,22 +770,22 @@
       "top-8": "From the quarter-finals",
       "top-16": "From the round of 16"
     },
-    "games_one": "{{count}} knockout match",
-    "games_other": "{{count}} knockout matches",
+    "games_one": "{{count}}\u00a0knockout match",
+    "games_other": "{{count}}\u00a0knockout matches",
     "notOffered": "{{choices}}: {{reason}}",
-    "fourSoFar": "So far, 4 teams reach the finals.",
+    "fourSoFar": "So far, 4 teams reach the final round.",
     "placesTitle": "Placement matches",
     "place": "Match for place {{place}}",
     "choice": {
-      "none": "No finals",
+      "none": "No final round",
       "final-only": "Final only",
       "top-4": "4 teams",
       "top-8": "8 teams",
       "top-16": "16 teams",
       "all-places": "All places"
     },
-    "noticeGroups": "The finals were set to the default for {{groups}} groups: {{choice}}.",
-    "noticeDefault": "The finals were set to the default: {{choice}}.",
+    "noticeGroups": "The final round was set to the default for {{groups}} groups: {{choice}}.",
+    "noticeDefault": "The final round was set to the default: {{choice}}.",
     "noticePlaces": "No longer possible and deselected: {{places}}."
   }
 }

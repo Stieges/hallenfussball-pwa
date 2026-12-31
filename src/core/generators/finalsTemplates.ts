@@ -104,12 +104,12 @@ function lockedConfig(config: FinalsConfig, groupCount: number): FinalsConfig {
 }
 
 /** Warum eine Wahl nicht angeboten wird (`finalsOffers`), als Fehler für Menschen (auch für die Begründung im Assistenten). */
-export function offerError(reason: OfferReason, teams: number): FinalsTemplateError {
+export function offerError(reason: OfferReason, teams: number, groups: number): FinalsTemplateError {
   switch (reason) {
     case 'notYetAvailable':
       return teams === 16
         ? new FinalsTemplateError('GROUPS_NOT_SUPPORTED', 'roundOf16Follows', 'Das Achtelfinale folgt.')
-        : new FinalsTemplateError('GROUPS_NOT_SUPPORTED', 'followsLater', 'Die Finalrunde für diese Gruppenzahl folgt.');
+        : new FinalsTemplateError('GROUPS_NOT_SUPPORTED', 'followsLater', 'Die Finalrunde für diese Gruppenzahl folgt.', { groups });
     case 'winnerMissing':
       return new FinalsTemplateError('GROUPS_NOT_SUPPORTED', 'winnerMissing', 'Nicht jeder Gruppensieger hätte einen Platz.');
     case 'tooManyPerGroup':
@@ -137,7 +137,7 @@ function checkOffer(config: FinalsConfig, teamsPerGroup: readonly number[]): voi
   const offer = finalsOffers(teamsPerGroup).offers.find((candidate) => candidate.preset === preset);
   if (offer?.reason === undefined) { return; }
   if (offer.reason === 'noGroupEliminates' && teamsPerGroup.length === 2 && offer.teams <= 4) { return; }
-  throw offerError(offer.reason, offer.teams);
+  throw offerError(offer.reason, offer.teams, teamsPerGroup.length);
 }
 
 function checkPlacements(
@@ -204,7 +204,7 @@ export function buildFinalsTemplate(
   const definitions = generatePlayoffDefinitions(groups, effective, sizes);
   // Nie still ein Turnier ohne die gewählte Finalrunde
   if (seeded && definitions.length === 0) {
-    throw new FinalsTemplateError('GROUPS_NOT_SUPPORTED', 'followsLater', 'Die Finalrunde für diese Gruppenzahl folgt.');
+    throw new FinalsTemplateError('GROUPS_NOT_SUPPORTED', 'followsLater', 'Die Finalrunde für diese Gruppenzahl folgt.', { groups });
   }
   return definitions;
 }

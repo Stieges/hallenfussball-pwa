@@ -33,7 +33,7 @@ const errorOf = (groups: number | undefined, sizes: number[], config: FinalsConf
 const CASES: ReadonlyArray<[string, unknown, string, string]> = [
   ['Gruppenzahl fehlt', errorOf(undefined, [4, 4], { preset: 'top-4' }), 'Gruppenzahl fehlt', 'number of groups is missing'],
   ['Gruppenzahl passt nicht', errorOf(3, [4, 4], { preset: 'top-4' }), '(3)', '(3)'],
-  ['3 Gruppen', errorOf(3, [4, 4, 4], { preset: 'top-4' }), 'folgt', 'coming later'],
+  ['3 Gruppen', errorOf(3, [4, 4, 4], { preset: 'top-4' }), 'noch nicht möglich', 'Not yet possible'],
   ['unbekannter Platz', errorOf(2, [4, 4], { preset: 'top-4', placements: [9] }), 'Platz 9', 'place 9'],
   ['ohne Halbfinale', errorOf(2, [4, 4], { preset: 'final-only', placements: [3] }), 'Halbfinale', 'semi-final'],
   ['Platz 5 bei 1 Gruppe', errorOf(1, [6], { preset: 'top-4', placements: [5] }), 'nur bei 2 Gruppen', 'only with 2 groups'],

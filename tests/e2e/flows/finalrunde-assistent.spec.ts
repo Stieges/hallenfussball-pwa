@@ -206,6 +206,28 @@ test('@W2A-007 am PC stehen Rundenname und Feld nebeneinander', async ({ page })
   expect(feld.y).toBeLessThan(name.y + name.height);
 });
 
+// ── @TM-004 Kasten „Finalrunde“: Ausrichtung und Luft ──────────────────────────────────────────────────────────────
+
+for (const breite of [390, 1440] as const) {
+  test(`@TM-004 bei ${String(breite)} px: Kästchen und Text auf einer Höhe, kein leeres Band unter dem Kopf`, async ({ page }) => {
+    const wizard = await zurFinalrunde(page, 'de', breite);
+    const zeile = page.getByTestId('finals-places').locator('label').first();
+    const versatz = await zeile.evaluate((label) => {
+      const kasten = label.querySelector('input')!.getBoundingClientRect();
+      const bereich = document.createRange();
+      bereich.selectNodeContents(label.querySelector('span span')!);
+      const schrift = bereich.getClientRects()[0];
+      return Math.abs((kasten.top + kasten.bottom) / 2 - (schrift.top + schrift.bottom) / 2);
+    });
+    expect(versatz).toBeLessThanOrEqual(1.5);
+
+    const kopf = (await page.getByRole('button', { name: new RegExp(text(wizard, 'step2.finalsSection')) })
+      .and(page.locator('[aria-expanded]')).last().boundingBox())!;
+    const frage = (await page.getByRole('heading', { name: text(wizard, 'finalsQuestion.title') }).boundingBox())!;
+    expect(frage.y - (kopf.y + kopf.height)).toBeLessThanOrEqual(32);
+  });
+}
+
 // ── @TM-175 Turniertag-Kette im Browser: 4 Gruppen, 8 Teams ins Viertelfinale, bis zum Finale ──────────────────────
 
 interface GespeichertesSpiel {
