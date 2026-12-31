@@ -122,29 +122,34 @@ describe('subscribeDisplaySignal', () => {
   });
 });
 
-describe('subscribeDisplaySignal: ohneErsteMeldung (@FU-105)', () => {
-  it('die Meldung des ersten Beitritts entfällt, Signale und ein erneuter Beitritt melden', async () => {
+describe('subscribeDisplaySignal: beimErstenBeitritt (@FU-105, @FU-155)', () => {
+  it('der erste Beitritt geht getrennt ein, Signale und ein erneuter Beitritt melden', async () => {
     const { client, channels } = fakeClient();
     const onSignal = vi.fn();
-    const off = subscribeDisplaySignal('t-105a', onSignal, client, { ohneErsteMeldung: true });
+    const beitritt = vi.fn();
+    const off = subscribeDisplaySignal('t-105a', onSignal, client, { beimErstenBeitritt: beitritt });
     await flush();
     channels[0].status?.('SUBSCRIBED');
     expect(onSignal).not.toHaveBeenCalled();
+    expect(beitritt).toHaveBeenCalledTimes(1);
     channels[0].broadcast?.();
     expect(onSignal).toHaveBeenCalledTimes(1);
     channels[0].status?.('SUBSCRIBED'); // erneuter Beitritt nach einer Trennung holt Verpasstes nach
     expect(onSignal).toHaveBeenCalledTimes(2);
+    expect(beitritt).toHaveBeenCalledTimes(1);
     off();
   });
 
-  it('tritt der Zuhörer einem schon beigetretenen Kanal bei, entfällt keine spätere Meldung', async () => {
+  it('tritt der Zuhörer einem schon beigetretenen Kanal bei, erfährt er es sofort und jede spätere Meldung geht an ihn', async () => {
     const { client, channels } = fakeClient();
     const erster = vi.fn();
     const offErster = subscribeDisplaySignal('t-105b', erster, client);
     await flush();
     channels[0].status?.('SUBSCRIBED');
     const spaeter = vi.fn();
-    const offSpaeter = subscribeDisplaySignal('t-105b', spaeter, client, { ohneErsteMeldung: true });
+    const beitritt = vi.fn();
+    const offSpaeter = subscribeDisplaySignal('t-105b', spaeter, client, { beimErstenBeitritt: beitritt });
+    expect(beitritt).toHaveBeenCalledTimes(1);
     channels[0].status?.('SUBSCRIBED'); // Wiederbeitritt
     expect(spaeter).toHaveBeenCalledTimes(1);
     offErster();

@@ -127,10 +127,13 @@ describe('Spielplan Ende-zu-Ende -- Abfrage-Ausweichen des Turnier-Kanals (A-08f
     const initialLoads = mockLoadTournament.mock.calls.length;
 
     act(() => reportChannelStatus('connected'));
+    // @FU-155: beim ersten Verbinden wird einmal nachgelesen (spätestens nach der Frist für den zweiten Kanal)
+    await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
+    expect(mockLoadTournament).toHaveBeenCalledTimes(initialLoads + 1);
     mockLoadTournament.mockResolvedValue(after);
 
     await act(async () => { await vi.advanceTimersByTimeAsync(30000); });
-    expect(mockLoadTournament).toHaveBeenCalledTimes(initialLoads);
+    expect(mockLoadTournament).toHaveBeenCalledTimes(initialLoads + 1);
     expect(firstCardText(view.container)).not.toContain('1:0');
   });
 
