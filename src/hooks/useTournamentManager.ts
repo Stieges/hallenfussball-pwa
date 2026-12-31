@@ -15,7 +15,7 @@ import { useKitChoiceOverlay } from './useKitChoices';
 import { useKoResolutionAfterAck } from './useKoResolutionAfterAck';
 import { applySlotUpdates } from './koSlotResolution';
 import { useEngineCatchUpOnCloudChange } from './useEngineCatchUpOnCloudChange';
-import { createPushCoalescer } from './coalescePushes';
+import { gleicherStand, useErneutLesen, useNachleseBuendler, useNachlesenBeiVerbindung } from './useNachlesenBeimOeffnen';
 import { subscribeDisplaySignal } from '../core/realtime/displaySignal';
 import { useLifecycleLock } from './useLifecycleLock';
 import { isPublicViewOnlyChange } from '../core/services/lifecycle';
@@ -23,6 +23,8 @@ import { useOptionalToast } from '../components/ui/Toast';
 import { useTranslation } from 'react-i18next';
 
 const FRESH = { fresh: true } as const;
+// @FU-155: Nachlesen ohne Anlass vom Server (Verbindung steht, neuer Versuch): gleicher Stand ergibt keine neue Anzeige
+const FRESH_STILL = { fresh: true, still: true } as const;
 
 /**
  * I3 (C3a-2a Fixrunde 1, Review-Befund 4): `handleTournamentUpdate` bekommt von seinem Aufrufer
@@ -121,7 +123,7 @@ export function useTournamentManager(tournamentId: string) {
     // `holdWhenEmpty` (@W5-042): ergibt das Laden ein Turnier OHNE Spiele, bleibt `isLoading` stehen; der Aufrufer löst es mit dem
     // anschließenden frischen Lesen auf (dessen `finally` setzt es zurück). `cancelled`: eine abgebrochene Kette (Unmount, Turnier-/Dienstwechsel)
     // setzt `isLoading` nie zurück, ein neues erstes Laden hält es evtl. gerade fest. So blitzt der Hinweis „Spielplan noch nicht erstellt“ nie auf.
-    const loadTournament = useCallback(async (options?: { fresh?: boolean; holdWhenEmpty?: boolean; cancelled?: () => boolean }): Promise<Tournament | null | undefined> => {
+    const loadTournament = useCallback(async (options?: { fresh?: boolean; still?: boolean; holdWhenEmpty?: boolean; cancelled?: () => boolean }): Promise<Tournament | null | undefined> => {
         if (!tournamentId) {return undefined;}
         const stillActive = () => activeIdRef.current === tournamentId && activeRepositoryRef.current === tournamentRepository;
         let hold = false;
@@ -130,7 +132,9 @@ export function useTournamentManager(tournamentId: string) {
             if (!options?.fresh) { setIsLoading(true); } // A-08f3b: Laden-Anzeige nur beim ersten Laden
             if (!options?.fresh) { setServerAbruf('laeuft'); }
             // @FU-155: das erste Laden zeigt die Kopie auf dem Gerät; ändert der Abruf im Hintergrund sie, folgt die Anzeige
+            let beantwortet = false;
             const meldeAusgang = (ausgang: ServerAbruf, neuerStand?: Tournament): void => {
+                beantwortet = ausgang === 'ok';
                 if (!stillActive()) { return; }
                 setServerAbruf(ausgang);
                 if (neuerStand) { setTournament(neuerStand); }
@@ -139,7 +143,10 @@ export function useTournamentManager(tournamentId: string) {
             if (!stillActive()) { return undefined; }
             if (!(tournamentRepository instanceof OfflineRepository)) { setServerAbruf('ok'); } // ohne Cloud-Weg gibt es nichts, was ausbleiben könnte
             hold = !!options?.holdWhenEmpty && data?.matches.length === 0;
-            setTournament(data);
+            // @FU-155: liegt die Kopie eines anderen Kontos auf dem Gerät, liefert ein Nachlesen ohne Antwort des Servers (Fehler,
+            // kein Netz) nichts – dann bleibt der gezeigte Stand. „Gibt es nicht“ als Antwort und das erste Laden gelten wie gehabt.
+            const ohneStand = !!options?.fresh && !data && !beantwortet && tournamentRepository instanceof OfflineRepository;
+            setTournament((prev) => (prev && (ohneStand || (options?.still && data && gleicherStand(prev, data))) ? prev : data));
             setError(null);
             return data;
         } catch (err) {
@@ -158,7 +165,8 @@ export function useTournamentManager(tournamentId: string) {
     const reload = useCallback(async (options?: { fresh?: boolean }): Promise<void> => { await loadTournament(options); }, [loadTournament]);
 
     // Initial Load. @W5-042: das erste Laden ist local-first (die lokale Kopie steht sofort); der Cloud-Abruf läuft im Hintergrund.
-    // Ändert er die Kopie, reicht `loadTournament` den neuen Stand an die Anzeige nach (@FU-155, ohne zweiten Abruf). Liegt lokal nur eine ältere Kopie OHNE Spiele (z. B. der Entwurf, den ein anderes Gerät
+    // Ändert er die Kopie, reicht `loadTournament` den neuen Stand an die Anzeige nach (@FU-155); was er verpasst hat, holt das
+    // Nachlesen bei stehender Verbindung bzw. ein neuer Versuch (`useNachlesenBeimOeffnen`). Liegt lokal nur eine ältere Kopie OHNE Spiele (z. B. der Entwurf, den ein anderes Gerät
     // inzwischen festgelegt hat), folgt genau ein frisches Lesen: es hängt sich an den laufenden Abruf, führt den Stand des Servers mit
     // der lokalen Kopie zusammen und zeigt ihn an (ohne Netz bleibt die lokale Kopie). Das Lesen schreibt nie.
     // Bis das Nachlesen fertig ist (auch wenn es scheitert), bleibt die Laden-Anzeige stehen; `cancelled` verhindert das Nachlesen nach
@@ -176,43 +184,42 @@ export function useTournamentManager(tournamentId: string) {
     // A-08f3b (@FU-087, @FU-001): Push und Abfrage-Ausweichen lesen frisch aus der Cloud
     const loadFresh = useCallback(async (): Promise<void> => { await loadTournament(FRESH); }, [loadTournament]);
     useEngineCatchUpOnCloudChange(tournamentId); // H-1: geladene Engine-Kopien nachladen
-    // A-08f3b2-F (I-1): Pushes eines Turniers bündeln (Debounce + Max-Wait), dann EIN frisches Lesen
-    const loadFreshRef = useRef(loadFresh);
-    loadFreshRef.current = loadFresh;
-    const pushCoalescer = useMemo(() => createPushCoalescer(() => { void loadFreshRef.current(); }), []); // ein Bündler je Hook, liest immer das aktuelle loadFresh
-    useEffect(() => () => { pushCoalescer.cancel(); }, [pushCoalescer]);
+    const loadStill = useCallback(async (): Promise<void> => { await loadTournament(FRESH_STILL); }, [loadTournament]);
+    const { anstossen, nachlesen } = useNachleseBuendler(() => { void loadFresh(); }, () => { void loadStill(); });
     // @FU-106: nach „Verwerfen“ einer abgelehnten Änderung trägt die lokale Kopie den Cloud-Stand -> Anzeige nachladen
     useEffect(() => tournamentRepository instanceof OfflineRepository
-        ? tournamentRepository.subscribeCloudCopyAdopted(tournamentId, () => { void loadFreshRef.current(); })
-        : undefined, [tournamentRepository, tournamentId]);
+        ? tournamentRepository.subscribeCloudCopyAdopted(tournamentId, () => { void loadFresh(); })
+        : undefined, [tournamentRepository, tournamentId, loadFresh]);
     // @TM-168: nach bestätigtem Voll-Speichern einmal frisch lesen (die Meldung des Servers kam ggf. zu früh); liest nur, speichert nie
     useEffect(() => tournamentRepository instanceof OfflineRepository
-        ? tournamentRepository.subscribeSaveConfirmed(tournamentId, () => { pushCoalescer.trigger(); })
-        : undefined, [tournamentRepository, tournamentId, pushCoalescer]);
+        ? tournamentRepository.subscribeSaveConfirmed(tournamentId, anstossen)
+        : undefined, [tournamentRepository, tournamentId, anstossen]);
 
     // @FU-102: Ein Wiederverbinden des Turnier-Kanals (Netzwechsel, Rückkehr in den Vordergrund) liest genau einmal nach, denn ein
-    // Ergebnis aus der Lücke kommt über den neuen Kanal nicht mehr als Push. Das ERSTE Verbinden nach dem Öffnen liest nicht nach.
+    // Ergebnis aus der Lücke kommt über den neuen Kanal nicht mehr als Push. Das ERSTE Verbinden nach dem Öffnen liest zusammen
+    // mit dem Änderungssignal nach (@FU-155).
     // Je erneutem „connected“ (auch nach „disconnected“/„paused“) läuft ein Anstoß über den Bündler (höchstens ein Lesen je
     // PUSH_COALESCE_MAX_WAIT_MS, kein Nachlese-Sturm bei flatterndem Netz). Grenze: Der Abbau des alten Kanals kann bis zu 10 s
     // dauern (`RealtimeService.startSubscription`, wartet auf `pendingRemovals`); erst danach gibt es das neue „connected“ und das
     // Nachlesen. In dieser Lücke trägt nur das Abfrage-Ausweichen (alle 5 s), sobald der Kanal als unterbrochen gemeldet wird
     // (Folgearbeit: „connecting“ melden).
-    const connectedForRef = useRef<string | null>(null);
+    const beigetreten = useNachlesenBeiVerbindung(tournamentId, isRealtimeEnabled, nachlesen);
     const onRealtimeStatusChange = useCallback((status: string) => {
         if (status !== 'connected') { return; }
-        if (connectedForRef.current === tournamentId) { pushCoalescer.trigger(); }
-        connectedForRef.current = tournamentId;
-    }, [tournamentId, pushCoalescer]);
+        if (!beigetreten('turnierKanal')) { anstossen(); }
+    }, [beigetreten, anstossen]);
 
     // @AB-062 / @AB-048: Start ohne Netz meldet keinen Serverfehler (der Abruf blieb ohne Antwort); kommt das Netz zurück, liest niemand nach
     // (ohne Turnier ist der Kanal aus). Darum beim Übergang offline → online ein frisches Lesen über denselben Bündler, solange der Server noch nicht geantwortet hat.
     const serverAbrufRef = useRef(serverAbruf);
     serverAbrufRef.current = serverAbruf;
     useEffect(() => {
-        const beiNetzRueckkehr = (): void => { if (serverAbrufRef.current !== 'ok') { pushCoalescer.trigger(); } };
+        const beiNetzRueckkehr = (): void => { if (serverAbrufRef.current !== 'ok') { anstossen(); } };
         window.addEventListener('online', beiNetzRueckkehr);
         return () => { window.removeEventListener('online', beiNetzRueckkehr); };
-    }, [pushCoalescer]);
+    }, [anstossen]);
+    // @FU-155: mit Netz, aber ohne Antwort des Servers (volles Hallen-WLAN) folgt ein neuer Versuch
+    useErneutLesen(tournamentId, serverAbruf, loadStill);
 
     // Realtime Subscription (only when authenticated with Supabase)
     const { isConnected: isRealtimeConnected, status: realtimeStatus } = useRealtimeTournament(
@@ -227,7 +234,7 @@ export function useTournamentManager(tournamentId: string) {
                     // eslint-disable-next-line no-console
                     console.log('[useTournamentManager] Realtime update received, refetching...');
                 }
-                pushCoalescer.trigger();
+                anstossen();
             },
             onError: (error) => {
                 if (import.meta.env.DEV) {
@@ -241,11 +248,10 @@ export function useTournamentManager(tournamentId: string) {
     // `supabase_realtime` (RealtimeService, A-08f3b2), und `save_tournament` ändert nur Zeilen, die sich unterscheiden (kein Team-Push mehr wie beim
     // alten Voll-Speichern). Den Anstoß liefert der Datenbank-Auslöser `tournaments_signal_display_update` (Migration 20261118_006, live): ein
     // Signal auf `display:<id>`, das auch angemeldete Geräte empfangen. Dasselbe Lesen über denselben Bündler wie beim Push (kein doppeltes Lesen).
-    // Die Meldung des ersten Beitritts entfällt: der Abruf beim Server läuft schon mit dem ersten Laden und reicht sein Ergebnis
-    // nach (@FU-155); ein erneuter Beitritt nach einer Trennung meldet.
+    // Der erste Beitritt zählt für das Nachlesen beim Öffnen (@FU-155); jedes Signal und jeder erneute Beitritt stößt an.
     useEffect(() => (isRealtimeEnabled && tournamentId
-        ? subscribeDisplaySignal(tournamentId, () => { pushCoalescer.trigger(); }, undefined, { ohneErsteMeldung: true })
-        : undefined), [isRealtimeEnabled, tournamentId, pushCoalescer]);
+        ? subscribeDisplaySignal(tournamentId, anstossen, undefined, { beimErstenBeitritt: () => { beigetreten('aenderungsSignal'); } })
+        : undefined), [isRealtimeEnabled, tournamentId, anstossen, beigetreten]);
 
     // A-08f-F (@FU-087): Turnier-Kanal unterbrochen -> Spielstand-Quelle alle 5 s nachladen, ohne Hinweis
     useRealtimePollFallback(tournamentChannelStatusKey(tournamentId), isRealtimeEnabled, loadFresh);
@@ -337,8 +343,8 @@ export function useTournamentManager(tournamentId: string) {
     const fillKoOnServer = useCallback(async () => {
         if (lifecycleLock.closed) { return; }
         await tournamentRepository.fillMissingKoSides?.(tournamentId);
-        pushCoalescer.trigger();
-    }, [tournamentRepository, tournamentId, lifecycleLock.closed, pushCoalescer]);
+        anstossen();
+    }, [tournamentRepository, tournamentId, lifecycleLock.closed, anstossen]);
     useKoResolutionAfterAck(overlaidTournament, applyKoSlots, tournamentRepository.fillMissingKoSides ? fillKoOnServer : undefined);
 
     // =========================================================================

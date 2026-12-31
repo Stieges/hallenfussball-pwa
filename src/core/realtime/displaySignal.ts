@@ -29,8 +29,8 @@ export interface DisplaySignalClient {
 
 interface Listener {
   fn: () => void;
-  /** Noch nicht gemeldet: die erste Meldung nach dem ersten Beitritt entfällt (`ohneErsteMeldung`). */
-  skipNextJoin: boolean;
+  /** Noch offen: die Meldung des ersten Beitritts geht hierhin statt an `fn` (`beimErstenBeitritt`). */
+  firstJoin: (() => void) | null;
 }
 
 interface Entry {
@@ -45,8 +45,10 @@ const removals = new Map<string, Promise<unknown>>();
 
 function notify(entry: Entry, afterJoin = false): void {
   for (const listener of [...entry.listeners]) {
-    if (afterJoin && listener.skipNextJoin) {
-      listener.skipNextJoin = false;
+    if (afterJoin && listener.firstJoin !== null) {
+      const firstJoin = listener.firstJoin;
+      listener.firstJoin = null;
+      firstJoin();
       continue;
     }
     listener.fn();
@@ -76,10 +78,11 @@ function join(client: DisplaySignalClient, topic: string, entry: Entry): void {
 
 export interface DisplaySignalOptions {
   /**
-   * Die Meldung des ersten Beitritts unterdrücken (für Zuhörer, deren eigenes Laden den Stand des Servers schon holt, etwa die
-   * Turnierverwaltung, @FU-105/@FU-155); jedes Signal und jeder erneute Beitritt nach einer Trennung meldet weiter.
+   * Den ersten Beitritt getrennt melden (statt an `onSignal`): für Zuhörer, die selbst laden und erst bei stehender Verbindung
+   * nachlesen wollen (Turnierverwaltung, @FU-155). Ist der Kanal schon beigetreten, sofort. Jedes Signal und jeder erneute
+   * Beitritt nach einer Trennung geht an `onSignal`.
    */
-  ohneErsteMeldung?: boolean;
+  beimErstenBeitritt?: () => void;
 }
 
 /**
@@ -109,8 +112,10 @@ export function subscribeDisplaySignal(
     }
   }
   const own = entry;
-  const listener: Listener = { fn: () => { onSignal(); }, skipNextJoin: options.ohneErsteMeldung === true && !own.joined };
+  const firstJoin = options.beimErstenBeitritt ?? null;
+  const listener: Listener = { fn: () => { onSignal(); }, firstJoin: own.joined ? null : firstJoin };
   own.listeners.add(listener);
+  if (own.joined) { firstJoin?.(); }
   return () => {
     own.listeners.delete(listener);
     if (own.listeners.size > 0 || entries.get(topic) !== own) {

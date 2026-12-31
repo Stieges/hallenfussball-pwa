@@ -229,13 +229,13 @@ describe('A-08f3b2 Push-Kette Kanal offen → Spielplan frisch (@FU-087)', () =>
   });
 
   // @FU-102: Ergebnis aus der Unterbrechung kommt nach dem Wiederverbinden ohne Neuladen an
-  it('@FU-102 erstes Verbinden nach dem Öffnen liest nicht nach', async () => {
+  it('@FU-155 erstes Verbinden nach dem Öffnen liest genau einmal nach', async () => {
     const cloud = createFakeCloud({ tournament: withScore(1), revisions: revisions(2) });
     await mount(cloud);
     const readsBefore = cloud.fake.getWithMatchRevisions.mock.calls.length;
     act(() => server.join());
     await tick(PUSH_COALESCE_MAX_WAIT_MS + 100);
-    expect(cloud.fake.getWithMatchRevisions.mock.calls.length).toBe(readsBefore);
+    expect(cloud.fake.getWithMatchRevisions.mock.calls.length).toBe(readsBefore + 1);
   });
 
   it('@FU-102 Wiederverbinden: genau ein frisches Lesen, das Ergebnis aus der Lücke („2:0“) kommt ohne Push und ohne Neuladen an', async () => {

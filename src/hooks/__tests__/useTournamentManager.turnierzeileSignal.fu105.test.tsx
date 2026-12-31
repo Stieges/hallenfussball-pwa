@@ -84,9 +84,9 @@ describe('@FU-105 [Hook] useTournamentManager: Änderungssignal der Turnierzeile
     await waitFor(() => expect(rendered.result.current.tournament?.location.name).toBe('Halle Z4-1'));
   });
 
-  it('@FU-105 [Hook] die Meldung des ersten Beitritts entfällt (gerade frisch geladen)', async () => {
+  it('@FU-105 @FU-155 [Hook] der erste Beitritt wird getrennt angemeldet (Nachlesen beim Öffnen)', async () => {
     await offen();
-    expect(signal.optionen).toEqual([{ ohneErsteMeldung: true }]);
+    expect(signal.optionen).toEqual([{ beimErstenBeitritt: expect.any(Function) }]);
   });
 
   it('@FU-105 [Hook] Abmelden beim Schließen der Verwaltung und beim Wechsel des Turniers', async () => {

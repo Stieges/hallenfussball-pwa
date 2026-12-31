@@ -152,17 +152,17 @@ describe('A-08f3b Spielplan zeigt fremde Tore beim Turnierleiter (@FU-087, @FU-0
     const view = await mount('olli', cloud);
     act(() => channel.status('connected'));
     await tick(30000);
-    expect(cloud.fake.getWithMatchRevisions).toHaveBeenCalledTimes(1);
+    expect(cloud.fake.getWithMatchRevisions).toHaveBeenCalledTimes(2); // @FU-155: erstes Laden + einmal Nachlesen beim Verbinden
 
     cloud.setState({ tournament: withFirst(7, { scoreA: 1, scoreB: 0, matchStatus: 'running' }), revisions: revisions(3) });
     act(() => channel.push({} as RealtimePayload));
     await tick(PUSH_COALESCE_DEBOUNCE_MS); // A-08f3b2-F: Pushes werden gebündelt
 
     expect(firstCard(view.container)).toContain('1:0');
-    expect(cloud.fake.getWithMatchRevisions).toHaveBeenCalledTimes(2);
+    expect(cloud.fake.getWithMatchRevisions).toHaveBeenCalledTimes(3);
   });
 
-  it('Helfer-Verlauf: tom, Turnier-Version fest 3, je Tick +1 Tor und +1 Revision → Tick k zeigt „k:0“, Aufrufe 1 + 12', async () => {
+  it('Helfer-Verlauf: tom, Turnier-Version fest 3, je Tick +1 Tor und +1 Revision → Tick k zeigt „k:0“, Aufrufe 1 + 1 + 12', async () => {
     const cloud = createFakeCloud({ tournament: withFirst(3, { matchStatus: 'running', scoreA: 0, scoreB: 0 }), revisions: revisions(2) });
     const view = await mount('tom', cloud);
     act(() => channel.status('connected'));
@@ -173,6 +173,6 @@ describe('A-08f3b Spielplan zeigt fremde Tore beim Turnierleiter (@FU-087, @FU-0
       await tick(5000);
       expect(firstCard(view.container)).toContain(`${k}:0`);
     }
-    expect(cloud.fake.getWithMatchRevisions).toHaveBeenCalledTimes(13);
+    expect(cloud.fake.getWithMatchRevisions).toHaveBeenCalledTimes(14); // @FU-155: dazu einmal Nachlesen beim Verbinden
   });
 });
