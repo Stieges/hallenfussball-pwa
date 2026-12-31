@@ -170,9 +170,10 @@
   color: var(--color-text-secondary);
 }
 
+/* Warnfarbe wäre auf der Ergebniskarte zu schwach (< 4,5:1); die Warnung darunter trägt die Farbe. */
 .resultDurationShort {
-  color: var(--color-warning);
-  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-bold);
 }
 
 .resultFooter {
