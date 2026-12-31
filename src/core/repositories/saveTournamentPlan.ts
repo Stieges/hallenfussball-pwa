@@ -1,7 +1,7 @@
 /**
  * Plan fürs Speichern des ganzen Turniers (Weg 3, PR 4, @FU-140): aus dem gewünschten Endstand (Zeilen aus
  * `mapTournamentToSupabase`) und dem, was am Server liegt, wird bestimmt, was angelegt, geändert, gelöscht und geschützt wird.
- * Nur Lesen (3 Abfragen), geschrieben wird hier nichts. Beide Schreibwege nutzen denselben Plan:
+ * Nur Lesen (3 Abfragen, bei geänderter Teamreihenfolge eine vierte), geschrieben wird hier nichts. Beide Schreibwege nutzen denselben Plan:
  * der eine Aufruf `save_tournament` (`saveTournamentRpc.ts`) und der alte Weg (`SupabaseRepository.saveTournamentLegacy`).
  *
  * Aus `SupabaseRepository.save` herausgelöst, ohne Verhaltensänderung (die Erläuterungen zu A6/I1/I2 und @FU-086 stehen
@@ -12,6 +12,7 @@ import type { Database } from '../../types/supabase';
 import { RepositoryError, TeamStillReferencedError } from '../errors';
 import type { Match } from '../../types/tournament';
 import { openAutoResolvedSides } from './supabaseMappers';
+import { keepClosedTeamOrder } from './closedTeamOrder';
 
 type MatchInsert = Database['public']['Tables']['matches']['Insert'];
 type TeamInsert = Database['public']['Tables']['teams']['Insert'];
@@ -30,6 +31,8 @@ export interface SaveTournamentPlan {
   existingMatches: ExistingMatch[];
   /** Teams, die am Server liegen. */
   existingTeams: Array<{ id: string; name: string }>;
+  /** Teamzeilen zum Schreiben; bei abgeschlossenem Turnier mit der Reihenfolge des Servers (@FU-156). */
+  teamRows: TeamInsert[];
   /** Spiele, die lokal fehlen und gelöscht werden dürfen (ohne die geschützten). */
   matchesToDelete: string[];
   /** Spiele, die lokal fehlen, aber Einträge oder einen Spielstatus haben: nie löschen (A6). */
@@ -108,7 +111,7 @@ export async function buildSaveTournamentPlan(
 
   const { data: existingTeamData, error: existingTeamsError } = await client
     .from('teams')
-    .select('id, name')
+    .select('id, name, sort_order')
     .eq('tournament_id', tournamentId);
 
   if (existingTeamsError) {
@@ -154,8 +157,10 @@ export async function buildSaveTournamentPlan(
     existingMatches.map((m) => [m.id, { team_a_id: m.team_a_id, team_b_id: m.team_b_id }] as const)
   );
 
+  const writeTeamRows = await keepClosedTeamOrder(client, tournamentId, teamRows, existingTeams);
+
   return {
-    existingMatches, existingTeams, matchesToDelete, blockedMatchIds, matchNumberById, teamsToDelete,
+    teamRows: writeTeamRows, existingMatches, existingTeams, matchesToDelete, blockedMatchIds, matchNumberById, teamsToDelete,
     collidingTeams, newMatchRows, existingMatchRows, matchTeamsById,
   };
 }

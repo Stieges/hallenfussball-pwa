@@ -10,7 +10,9 @@ function chain(result: { data: unknown; error: unknown }) {
   const self = () => obj;
   obj.select = vi.fn(self);
   obj.eq = vi.fn(self);
-  obj.order = vi.fn(async () => result);
+  // `order` ist verkettbar (@FU-156: drei Sortierschlüssel) und am Ende abwartbar
+  const sorted = (): Promise<typeof result> => Object.assign(Promise.resolve(result), { order: sorted });
+  obj.order = vi.fn(sorted);
   obj.single = vi.fn(async () => result);
   return obj;
 }

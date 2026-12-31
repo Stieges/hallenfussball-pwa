@@ -42,7 +42,6 @@ import { callDisplayTournament, callPublicTournament } from './publicPayloadRpc'
 import type { PublicReply } from './publicPayload';
 
 type TournamentInsert = Database['public']['Tables']['tournaments']['Insert'];
-type TeamInsert = Database['public']['Tables']['teams']['Insert'];
 
 /** Y2: lehnt die Zeilen-Sicherheit (RLS) ein Update ab, kommt kein Fehler, nur 0 Zeilen -- das darf nie still bleiben. */
 function assertRowAffected(rows: ReadonlyArray<{ id: string }> | null, operation: string, id: string): void {
@@ -143,7 +142,10 @@ export class SupabaseRepository implements ITournamentRepository {
       .from('teams')
       .select('*')
       .eq('tournament_id', id)
-      .order('sort_order', { ascending: true });
+      // @FU-156: wie die öffentliche Schnittstelle (Name und id nur bei gleichem Wert, z. B. Bestand mit lauter 0)
+      .order('sort_order', { ascending: true })
+      .order('name', { ascending: true })
+      .order('id', { ascending: true });
 
     if (teamsError) {
       if (isAbortError(teamsError)) {
@@ -300,7 +302,7 @@ export class SupabaseRepository implements ITournamentRepository {
     // (kein Versionsstand, kein `crypto.subtle`, Funktion fehlt am Server – Plan 3.4).
     const reachedVersion = (await saveTournamentInOneStep(getSupabase(), {
       tournament, mustExist: options.mustExist === true, tournamentRow, teamRows, matchRows, plan,
-    })) ?? await this.saveTournamentLegacy(tournament, options, { tournamentRow, teamRows }, plan);
+    })) ?? await this.saveTournamentLegacy(tournament, options, tournamentRow, plan);
 
     // A6 (I2, Ruling AN): the save succeeded in full -- if any match was kept instead of deleted,
     // tell whoever is listening (see core/services/matchProtectionNotices.ts for why this can't
@@ -321,11 +323,10 @@ export class SupabaseRepository implements ITournamentRepository {
   private async saveTournamentLegacy(
     tournament: Tournament,
     options: { mustExist?: boolean },
-    rows: { tournamentRow: TournamentInsert; teamRows: TeamInsert[] },
+    tournamentRow: TournamentInsert,
     plan: SaveTournamentPlan,
   ): Promise<number> {
-    const { tournamentRow, teamRows } = rows;
-    const { teamsToDelete, matchesToDelete, collidingTeams, newMatchRows, existingMatchRows } = plan;
+    const { teamRows, teamsToDelete, matchesToDelete, collidingTeams, newMatchRows, existingMatchRows } = plan;
 
     // 1. Persist Tournament (with Optimistic Locking)
     let saveError = null;

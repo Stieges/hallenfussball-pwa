@@ -4,6 +4,7 @@
  * gibt es keine eigene Statusregel und keinen eigenen Schalter mehr. Die Ausblendung der Stände gilt für
  * Spielplan UND die Spielliste, die ScheduleDisplay wieder einmischt (F-B13-11, Ruling R1 überholt).
  */
+import { compareNames } from '../../core/standings/nameOrder';
 import type { GeneratedSchedule } from '../../core/generators';
 import type { TournamentView, ViewRules } from '../../core/view';
 import { matchInvolvesTeam } from '../../core/models/matchSlot';
@@ -123,7 +124,8 @@ export function effectiveNavTab<T extends 'schedule' | 'standings' | 'settings'>
 }
 
 export function uniqueGroups(tournament: Tournament): string[] {
-  return Array.from(new Set(tournament.teams.map((t) => t.group).filter(Boolean))) as string[];
+  // @FU-156: nach Gruppen geordnet, nicht nach dem ersten Team der Liste
+  return Array.from(new Set(tournament.teams.map((t) => t.group).filter(Boolean) as string[])).sort(compareNames);
 }
 
 export function myTeamName(tournament: Tournament, teamId: string | null): string | null {

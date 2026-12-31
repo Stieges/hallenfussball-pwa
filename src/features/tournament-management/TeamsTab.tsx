@@ -111,6 +111,7 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
         ...tournament,
         teams: result.updatedTeams,
         matches: result.updatedMatches,
+        refereeConfig: result.updatedRefereeConfig,
         updatedAt: new Date().toISOString(),
       };
 

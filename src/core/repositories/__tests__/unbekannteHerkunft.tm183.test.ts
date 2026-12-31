@@ -94,7 +94,7 @@ describe('@TM-183 Schreiben: die Herkunft geht unverändert hinaus', () => {
       {
         tournament, mustExist: true, tournamentRow, teamRows, matchRows,
         plan: {
-          existingTeams: [], collidingTeams: [], teamsToDelete: [], matchesToDelete: [],
+          teamRows, existingTeams: [], collidingTeams: [], teamsToDelete: [], matchesToDelete: [],
           newMatchRows: [matchRows[1]], existingMatchRows: [matchRows[1]], matchTeamsById: new Map(),
         } as unknown as Parameters<typeof buildSaveTournamentArgs>[0]['plan'],
       },

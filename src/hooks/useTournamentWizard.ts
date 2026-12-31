@@ -280,13 +280,16 @@ export function useTournamentWizard(
     const teams = formData.teams ?? [];
     const matches = formData.matches ?? [];
     if (!teams.some((t) => t.id === id)) { return; }
-    const result = deleteTeamSafely({ teams, matches }, id);
+    const result = deleteTeamSafely({ teams, matches, refereeConfig: formData.refereeConfig }, id);
     if (!result.success) { return; } // @ET-073: die Begründung zeigt der Schritt „Teams“
     updateForm('teams', result.updatedTeams);
+    if (result.updatedRefereeConfig !== formData.refereeConfig) {
+      updateForm('refereeConfig', result.updatedRefereeConfig); // @W3-057
+    }
     if (matches.length > 0) {
       updateForm('matches', result.updatedMatches);
     }
-  }, [formData.teams, formData.matches, updateForm]);
+  }, [formData.teams, formData.matches, formData.refereeConfig, updateForm]);
 
   const updateTeam = useCallback((id: string, updates: Partial<Tournament['teams'][0]>) => {
     updateForm(

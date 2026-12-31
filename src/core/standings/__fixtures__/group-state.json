@@ -97,7 +97,8 @@
           "color_primary": null,
           "color_secondary": null,
           "owner_id": "00000000-0000-4000-8000-000000000900",
-          "is_public": true
+          "is_public": true,
+          "sort_order": 0
         },
         {
           "id": "00000000-0000-4000-8000-000000000911",
@@ -111,7 +112,8 @@
           "color_primary": null,
           "color_secondary": null,
           "owner_id": "00000000-0000-4000-8000-000000000900",
-          "is_public": true
+          "is_public": true,
+          "sort_order": 1
         },
         {
           "id": "00000000-0000-4000-8000-000000000912",
@@ -125,7 +127,8 @@
           "color_primary": null,
           "color_secondary": null,
           "owner_id": "00000000-0000-4000-8000-000000000900",
-          "is_public": true
+          "is_public": true,
+          "sort_order": 2
         },
         {
           "id": "00000000-0000-4000-8000-000000000913",
@@ -139,7 +142,8 @@
           "color_primary": null,
           "color_secondary": null,
           "owner_id": "00000000-0000-4000-8000-000000000900",
-          "is_public": true
+          "is_public": true,
+          "sort_order": 3
         },
         {
           "id": "00000000-0000-4000-8000-000000000914",
@@ -153,7 +157,8 @@
           "color_primary": null,
           "color_secondary": null,
           "owner_id": "00000000-0000-4000-8000-000000000900",
-          "is_public": true
+          "is_public": true,
+          "sort_order": 4
         },
         {
           "id": "00000000-0000-4000-8000-000000000915",
@@ -167,7 +172,8 @@
           "color_primary": null,
           "color_secondary": null,
           "owner_id": "00000000-0000-4000-8000-000000000900",
-          "is_public": true
+          "is_public": true,
+          "sort_order": 5
         }
       ],
       "matches": [
@@ -687,7 +693,8 @@
           "color_primary": null,
           "color_secondary": null,
           "owner_id": "00000000-0000-4000-8000-000000000900",
-          "is_public": true
+          "is_public": true,
+          "sort_order": 0
         },
         {
           "id": "00000000-0000-4000-8000-000000000921",
@@ -701,7 +708,8 @@
           "color_primary": null,
           "color_secondary": null,
           "owner_id": "00000000-0000-4000-8000-000000000900",
-          "is_public": true
+          "is_public": true,
+          "sort_order": 1
         },
         {
           "id": "00000000-0000-4000-8000-000000000922",
@@ -715,7 +723,8 @@
           "color_primary": null,
           "color_secondary": null,
           "owner_id": "00000000-0000-4000-8000-000000000900",
-          "is_public": true
+          "is_public": true,
+          "sort_order": 2
         },
         {
           "id": "00000000-0000-4000-8000-000000000923",
@@ -729,7 +738,8 @@
           "color_primary": null,
           "color_secondary": null,
           "owner_id": "00000000-0000-4000-8000-000000000900",
-          "is_public": true
+          "is_public": true,
+          "sort_order": 3
         },
         {
           "id": "00000000-0000-4000-8000-000000000924",
@@ -743,7 +753,8 @@
           "color_primary": null,
           "color_secondary": null,
           "owner_id": "00000000-0000-4000-8000-000000000900",
-          "is_public": true
+          "is_public": true,
+          "sort_order": 4
         },
         {
           "id": "00000000-0000-4000-8000-000000000925",
@@ -757,7 +768,8 @@
           "color_primary": null,
           "color_secondary": null,
           "owner_id": "00000000-0000-4000-8000-000000000900",
-          "is_public": true
+          "is_public": true,
+          "sort_order": 5
         },
         {
           "id": "00000000-0000-4000-8000-000000000926",
@@ -771,7 +783,8 @@
           "color_primary": null,
           "color_secondary": null,
           "owner_id": "00000000-0000-4000-8000-000000000900",
-          "is_public": true
+          "is_public": true,
+          "sort_order": 6
         },
         {
           "id": "00000000-0000-4000-8000-000000000927",
@@ -785,7 +798,8 @@
           "color_primary": null,
           "color_secondary": null,
           "owner_id": "00000000-0000-4000-8000-000000000900",
-          "is_public": true
+          "is_public": true,
+          "sort_order": 7
         }
       ],
       "matches": [
