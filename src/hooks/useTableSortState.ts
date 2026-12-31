@@ -14,6 +14,12 @@ export interface TableSortHandle {
   reset(): void;
 }
 
+/** Gibt es hier Sortierköpfe? (Provider vorhanden und nicht abgeschaltet) */
+export function useTableSortActive(): boolean {
+  const ctx = useContext(TableSortContext);
+  return ctx !== null && !ctx.disabled;
+}
+
 export function useTableSortState(kind: TableKind, groupId?: string): TableSortHandle | null {
   const ctx = useContext(TableSortContext);
   const key = tableKey(kind, groupId);

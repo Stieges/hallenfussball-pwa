@@ -3,19 +3,25 @@
 /* Tables Grid - stack on mobile, side-by-side on desktop */
 .tablesGrid {
   display: grid;
-  gap: 16px;
+  gap: var(--spacing-md);
   grid-template-columns: 1fr;
 }
 
-/* Zwei Tabellen nebeneinander erst ab 1200 Pixeln: darunter (Tablet quer, 1024) bliebe jeder Tabelle mit neun Spalten nur etwa 400 Pixel, und Namen brächen mitten im Wort (@ZM-207) */
-@media (min-width: 1200px) {
-  .tablesGrid.twoGroups {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+/*
+ * Höchstens zwei Karten nebeneinander, auch auf großen Schirmen; reicht der Platz nicht, stehen sie untereinander (@ET-094).
+ * Es zählt die Breite des Behälters, nicht die des Fensters: Jede Spur ist mindestens die halbe Zeile (also nie eine dritte Karte) und
+ * mindestens `--karte-min`. So breit muss eine Karte sein, damit neun Spalten samt langem Vereinsnamen ganz dastehen und Namen nicht
+ * mitten im Wort brechen (@ZM-207). Die Pixelzahl ist die Untergrenze, weil die App-Schrift „Klein“ rem schrumpft, Abstände und Logos
+ * aber nicht. Für diese Kartenbreiten gibt es kein Token. Schmaler als `--karte-min`: eine Spalte (min 100 %).
+ */
+.tablesGrid.multiGroups {
+  --karte-min: max(30rem, 480px);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(var(--karte-min), calc((100% - var(--spacing-md)) / 2))), 1fr));
+}
 
-  .tablesGrid.manyGroups {
-    grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
-  }
+/* Mit Sortierköpfen (Reiter „Tabellen“, Zuschauer-Tabellen) brauchen Köpfe samt Pfeil und Wertungsflächen mehr Breite */
+.tablesGrid.multiGroups.sortable {
+  --karte-min: max(34rem, 544px);
 }
 
 /* Ensure tables don't overflow their grid cell */

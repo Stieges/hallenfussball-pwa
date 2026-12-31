@@ -11,6 +11,7 @@ import { Standing, TeamLogo, TeamColors } from '../../types/tournament';
 import type { ScheduleSource } from './scheduleSource';
 import { getGroupDisplayName } from '../../utils/displayNames';
 import { standingsGroups, OVERALL_GROUP } from '../../core/models/standingsGroups';
+import { useTableSortActive } from '../../hooks/useTableSortState';
 import { GroupStandingsCard } from './GroupStandingsCard';
 import styles from './GroupTables.module.css';
 
@@ -52,6 +53,7 @@ export const GroupTables: React.FC<GroupTablesProps> = ({
   renderGroupFooter,
 }) => {
   const { t } = useTranslation('tournament');
+  const sortable = useTableSortActive();
   const groupStandings = useMemo(() => getGroupStandings(standings, teams), [standings, teams]);
   const tieApp = tieDisplay === 'app';
   const tieMarkerFor = (group: string): ((teamId: string) => ReactNode) | undefined =>
@@ -74,12 +76,8 @@ export const GroupTables: React.FC<GroupTablesProps> = ({
     );
   }
 
-  // Determine grid class based on number of groups
-  const gridClass = groupStandings.length === 2
-    ? styles.twoGroups
-    : groupStandings.length > 2
-      ? styles.manyGroups
-      : '';
+  // Ab zwei Gruppen nebeneinander, soweit der Platz reicht (CSS-Modul)
+  const gridClass = groupStandings.length > 1 ? `${styles.multiGroups} ${sortable ? styles.sortable : ''}` : '';
 
   return (
     <div style={{ padding: cssVars.spacing.lg, minWidth: 0, maxWidth: '100%' }} className="group-tables-container">
