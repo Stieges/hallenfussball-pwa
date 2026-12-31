@@ -33,12 +33,12 @@ import {
   parseStartTime,
   addMinutes,
   formatTime,
-  scheduleMatches,
   createInitialStandings,
   calculateTotalMatchDuration,
 } from './scheduleHelpers'
+import { scheduleFinalMatches, timeGeneratedMatches } from './planTiming'
 import { knockoutRestGaps, type RestPause } from './knockoutRestGaps'
-import { derivePhasePause, phasePauseMs } from './finalsPhasePause'
+import { derivePhasePause } from './finalsPhasePause'
 import { withEffectiveFinals } from './finalsChoice'
 
 // ============================================================================
@@ -62,8 +62,6 @@ export function generateFullSchedule(
   const startTime = parseStartTime(tournament.date, tournament.timeSlot)
 
   let allMatches: ScheduledMatch[]
-  let groupStageMatches: Match[]
-  let finalMatches: Match[]
   let scheduleNotices: ScheduleNotice[] = []
   let roundsPlan = false
 
@@ -169,9 +167,9 @@ export function generateFullSchedule(
     })
 
     // Categorize into group/final for stats
-    groupStageMatches = mappedMatches.filter(m => !m.isFinal && m.phase === 'groupStage').map(m => m as unknown as Match)
-     
-    finalMatches = mappedMatches.filter(m => m.isFinal || m.phase !== 'groupStage').map(m => m as unknown as Match)
+    const groupStageMatches = mappedMatches.filter(m => !m.isFinal && m.phase === 'groupStage').map(m => m as unknown as Match)
+
+    const finalMatches = mappedMatches.filter(m => m.isFinal || m.phase !== 'groupStage').map(m => m as unknown as Match)
 
     // HYBRID MODE: If we have group matches but NO final matches (or they look incomplete), check if we SHOULD have finals
     // This happens if matches were persisted before finals were configured or generated
@@ -224,39 +222,10 @@ export function generateFullSchedule(
   } else {
     // GENERATE MATCHES (Standard Behavior)
     const generated = generateMatches(tournament, startTime)
-    groupStageMatches = generated.groupStageMatches
-    finalMatches = generated.finalMatches
     scheduleNotices = generated.notices
     roundsPlan = generated.roundsPlan
 
-    // Scheduliere Gruppenphase
-    const scheduledGroupStage = scheduleMatches({
-      matches: groupStageMatches,
-      startTime,
-      numberOfFields: tournament.numberOfFields,
-      gameDuration: tournament.groupPhaseGameDuration,
-      breakDuration: tournament.groupPhaseBreakDuration ?? 0,
-      gamePeriods: tournament.gamePeriods ?? 1,
-      halftimeBreak: tournament.halftimeBreak ?? 0,
-      phase: 'groupStage',
-      teams: tournament.teams,
-      locale,
-      startMatchNumber: 1,
-      groups: tournament.groups,
-      keepEmptySlots: true, // @W4-051: leere Zeitfenster der Gruppenphase sind eingeplante Pausen
-    })
-
-    // Scheduliere Finalrunde
-    const scheduledFinals = scheduleFinalMatches(
-      finalMatches,
-      scheduledGroupStage,
-      startTime,
-      tournament,
-      locale,
-      true // @W4-026: nur beim Erzeugen verlängert die Mindestpause die Pause vor der Finalrunde
-    )
-
-    allMatches = [...scheduledGroupStage, ...scheduledFinals]
+    allMatches = timeGeneratedMatches(tournament, generated, startTime, locale)
 
     const generatedConfig = refereeConfigForPlan(tournament, allMatches)
     if (generatedConfig && generatedConfig.mode !== 'none') {
@@ -497,50 +466,34 @@ function finalMatchesOrNone(tournament: Tournament, groupStageMatches: Match[], 
 }
 
 // ============================================================================
-// FINALS SCHEDULING
+// PLAN TIMER
 // ============================================================================
 
-function scheduleFinalMatches(
-  finalMatches: Match[],
-  scheduledGroupStage: ScheduledMatch[],
-  startTime: Date,
-  tournament: Tournament,
-  locale: 'de' | 'en',
-  extendForMinRest = false
-): ScheduledMatch[] {
-  if (finalMatches.length === 0) {
-    return []
+/** Die Zeiten, die sich ändern dürfen, ohne dass sich die Belegung (wer, welches Feld, welches Fenster) ändert. */
+export type PlanTiming = Pick<Tournament, 'groupPhaseGameDuration' | 'groupPhaseBreakDuration'>
+
+export interface TimedPlan {
+  /** Wie `totalDuration` des erzeugten Spielplans: Minuten vom Beginn bis zum Ende des letzten Spiels. */
+  minutes: number
+  matches: number
+}
+
+/**
+ * @W4-054: „Spiele planen“ (teuer) einmal, „Uhrzeiten vergeben“ (billig) je Zeit-Kombination – derselbe Weg wie
+ * `generateFullSchedule`, nur für neu geplante Turniere (ohne gespeicherte Spiele). Wirft wie dieser.
+ */
+export function createPlanTimer(input: Tournament): (timing: PlanTiming) => TimedPlan {
+  const tournament = withEffectiveFinals(input)
+  if (tournament.teams.length === 0) {
+    throw new Error('Tournament must have at least one team')
   }
-
-  const groupStageEnd = scheduledGroupStage[scheduledGroupStage.length - 1]?.endTime ?? startTime
-  const breakBetweenPhases = tournament.breakBetweenPhases ?? 0
-  const finalStartTime = addMinutes(groupStageEnd, breakBetweenPhases)
-
-  // höchste Nummer der Gruppenphase, nicht die des letzten Listeneintrags (gespeicherte Spiele in beliebiger Reihenfolge)
-  const startMatchNumber = Math.max(0, ...scheduledGroupStage.map((m) => m.matchNumber)) + 1
-
-  const scheduleFrom = (kickoff: Date): ScheduledMatch[] => scheduleMatches({
-    matches: finalMatches,
-    startTime: kickoff,
-    numberOfFields: tournament.numberOfFields,
-    gameDuration: tournament.finalRoundGameDuration ?? tournament.groupPhaseGameDuration,
-    breakDuration: tournament.finalRoundBreakDuration ?? tournament.groupPhaseBreakDuration ?? 0,
-    gamePeriods: tournament.gamePeriods ?? 1,
-    halftimeBreak: tournament.halftimeBreak ?? 0,
-    phase: 'final',
-    teams: tournament.teams,
-    locale,
-    startMatchNumber,
-    groups: tournament.groups,
-    keepEmptySlots: true, // @W4-010: leere Zeitfenster der Finalrunde sind die eingeschobene Pause
-  })
-
-  const planned = scheduleFrom(finalStartTime)
-  if (!extendForMinRest) {
-    return planned
+  const startTime = parseStartTime(tournament.date, tournament.timeSlot)
+  const generated = generateMatches(tournament, startTime)
+  return (timing) => {
+    const matches = timeGeneratedMatches({ ...tournament, ...timing }, generated, startTime, 'de')
+    const end = matches.length > 0 ? Math.max(...matches.map((match) => match.endTime.getTime())) : startTime.getTime()
+    return { minutes: Math.round((end - startTime.getTime()) / 60000), matches: matches.length }
   }
-  const pause = phasePauseMs(tournament, scheduledGroupStage, planned)
-  return pause > breakBetweenPhases * 60000 ? scheduleFrom(new Date(groupStageEnd.getTime() + pause)) : planned
 }
 
 // ============================================================================

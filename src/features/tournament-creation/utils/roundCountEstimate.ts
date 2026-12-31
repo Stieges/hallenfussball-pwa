@@ -15,7 +15,7 @@ export interface RoundCountEstimate {
   matches: number;
   /** Ende als „hh:mm“, null ohne gültigen Beginn. */
   endTime: string | null;
-  /** Minuten vom Beginn bis zum Ende des letzten Spiels, null ohne gültigen Beginn. */
+  /** Minuten vom Beginn bis zum Ende des letzten Spiels, null ohne Spiele. */
   durationMinutes: number | null;
 }
 
@@ -45,21 +45,29 @@ export function teamsFor(formData: Partial<Tournament>, count: number): Team[] {
   return Array.from({ length: count }, (_, index) => ({ id: placeholderId(index), name: `Team ${String(index + 1)}` }));
 }
 
+/** Ohne gültigen Beginn wird mit dieser Zeit geplant: die Dauer hängt nicht an der Uhrzeit. */
+export const FALLBACK_CLOCK = '09:00';
+
+/** Das Turnier, das der Planer bei „Jeder gegen jeden“ rechnet (Schätzung und Empfehlung). */
+export function roundRobinPlanInput(formData: Partial<Tournament>, teamCount: number, rounds: number, clock: string): Tournament {
+  return {
+    ...(formData as Tournament),
+    teams: teamsFor(formData, teamCount),
+    matches: [],
+    groupSystem: 'roundRobin',
+    numberOfRounds: rounds,
+    refereeConfig: undefined,
+    date: '2030-01-07',
+    timeSlot: clock,
+    finals: { final: false, thirdPlace: false, fifthSixth: false, seventhEighth: false },
+    finalsConfig: { preset: 'none' },
+  };
+}
+
 /** Minuten bis zum Ende des letzten Gruppenspiels im erzeugten Plan; null, wenn nicht erzeugbar. */
 function plannedDuration(formData: Partial<Tournament>, teamCount: number, rounds: number, clock: string): number | null {
   try {
-    const schedule = generateFullSchedule({
-      ...(formData as Tournament),
-      teams: teamsFor(formData, teamCount),
-      matches: [],
-      groupSystem: 'roundRobin',
-      numberOfRounds: rounds,
-      refereeConfig: undefined,
-      date: '2030-01-07',
-      timeSlot: clock,
-      finals: { final: false, thirdPlace: false, fifthSixth: false, seventhEighth: false },
-      finalsConfig: { preset: 'none' },
-    });
+    const schedule = generateFullSchedule(roundRobinPlanInput(formData, teamCount, rounds, clock));
     const ends = schedule.allMatches.map((match) => match.endTime.getTime());
     if (ends.length === 0) { return null; }
     return Math.round((Math.max(...ends) - schedule.startTime.getTime()) / 60_000);
@@ -87,10 +95,11 @@ export function estimateRoundRobinRounds(formData: Partial<Tournament>): RoundCo
   const perRound = teams > 1 ? (teams * (teams - 1)) / 2 : 0;
   const matches = perRound * rounds;
 
+  if (matches === 0) { return { matches, endTime: null, durationMinutes: null }; }
+
   const clock = formData.startTime ?? formData.timeSlot;
   const start = parseClock(clock);
-  if (start === null || clock === undefined || matches === 0) { return { matches, endTime: null, durationMinutes: null }; }
-
-  const duration = plannedDuration(formData, teams, rounds, clock) ?? formulaDuration(formData, perRound, rounds);
-  return { matches, endTime: clockOf(start + duration), durationMinutes: duration };
+  const planClock = start === null || clock === undefined ? FALLBACK_CLOCK : clock;
+  const duration = plannedDuration(formData, teams, rounds, planClock) ?? formulaDuration(formData, perRound, rounds);
+  return { matches, endTime: start === null ? null : clockOf(start + duration), durationMinutes: duration };
 }

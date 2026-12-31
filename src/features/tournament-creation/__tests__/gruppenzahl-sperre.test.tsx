@@ -552,6 +552,14 @@ describe('@GB-026 Finalrunde ändern und zurückstellen hält kein veröffentlic
     expect(hasStructuralChanges(stand({ preset: 'top-4' }), { ...stand({ preset: 'top-4' }), finalsConfig: neu })).toBe(true);
   });
 
+  // hf-e2mq: Platz 7 ist bei 3er-Gruppen unmöglich (@TM-249), die Wahl bleibt trotzdem eine Änderung
+  it('@TM-249 Gegenprobe, 2×3: zusätzlich der gerade unmögliche Platz 7: bleibt eine Änderung', () => {
+    const sechs: Partial<Tournament> = { numberOfTeams: 6, teams: teams('AAABBB') };
+    const vorher = published({ ...sechs, finalsConfig: { preset: 'top-4', placements: [3] } });
+    const nachher: Tournament = { ...vorher, finalsConfig: { preset: 'top-4', placements: [3, 7] } };
+    expect(hasStructuralChanges(vorher, nachher)).toBe(true);
+  });
+
   it('dieselbe Voreinstellung ausdrücklich gespeichert ist keine Änderung', () => {
     const vorher = stand({ preset: 'top-4' });
     const ausdruecklich: Tournament = { ...vorher, finalsConfig: {

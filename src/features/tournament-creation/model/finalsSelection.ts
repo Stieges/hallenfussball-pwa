@@ -113,3 +113,14 @@ export function followFinals(prev: Partial<Tournament>, next: Partial<Tournament
     notice: notice('placements', before.preset, removed),
   };
 }
+
+/**
+ * Das Formular nach der Änderung samt der Finalrunde, die ihr folgt – dieselbe Rechnung für den Assistenten und für die
+ * Zeit-Empfehlung („wie nach Übernehmen“, @W4-054).
+ */
+export function applyFollowedFinals(
+  prev: Partial<Tournament>, next: Partial<Tournament>, trigger: FinalsTrigger,
+): { form: Partial<Tournament>; notice?: FinalsNotice } {
+  const { finalsConfig, notice } = followFinals(prev, next, trigger);
+  return { form: finalsConfig ? { ...next, finalsConfig } : next, notice };
+}

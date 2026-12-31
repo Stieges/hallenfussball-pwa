@@ -4,6 +4,7 @@
  */
 
 import type { FinalsPreset } from '../../../types/tournament';
+import type { createPlanTimer } from '../../../core/generators/scheduleGenerator';
 import { finalsOffers } from '../../../core/generators/finalsOffer';
 import { appliedPlacements } from '../model/finalsSelection';
 import i18next from 'i18next';
@@ -46,7 +47,8 @@ export interface Recommendation {
   gameDuration: number;
   breakDuration: number;
   totalMatches: number;
-  estimatedHours: number;
+  /** Dauer des Spielplans, der mit diesen Werten entsteht (@W4-054). */
+  durationMinutes: number;
   /** Gruppenzahl, mit der gerechnet wurde (nur bei mindestens 2 Gruppen, @W4-021) */
   groupCount?: number;
   /** Finalrunde, mit der gerechnet wurde (zusammen mit groupCount) */
@@ -60,24 +62,26 @@ export interface CalculationResult {
   minRequiredHours?: number;
   /** Festgehaltene Teamzahl passt mit keiner Konfiguration in die Zeit (@W4-022) */
   teamsKeptTimeShort?: boolean;
+  /** Teamzahl frei, auch der Vorschlag mit weniger Teams passt nicht in die Zeit (@W4-055) */
+  reducedTeamsTimeShort?: boolean;
+  /** Für diese Eingaben lässt sich kein Spielplan erzeugen. */
+  noPlan?: boolean;
 }
 
-/**
- * Spielstruktur des Turniers (@W4-020).
- * groupCount fehlt oder < 2 → jeder gegen jeden über alle Teams.
- * finalsPlan wird nur zusammen mit Gruppen gezählt.
- */
-export interface MatchStructure {
+/** Die einmal geplanten Spiele zu einer Teamzahl und Felderzahl. */
+export interface PlannedSetup {
+  /** Dauer und Spielzahl dieser Belegung mit anderen Zeiten. */
+  time: ReturnType<typeof createPlanTimer>;
+  /** Gruppenzahl, mit der gerechnet wird (nur bei mindestens 2 Gruppen, @W4-021) */
   groupCount?: number;
   finalsPlan?: FinalsPreset;
-  /** Gewählte Platzierungsspiele (@TM-004); fehlen sie, die der Vorlage. */
-  finalsPlacements?: number[];
-  /** @TM-152: Rundenzahl bei „Jeder gegen jeden“ (ohne Gruppen), Vorgabe 1. */
-  rounds?: number;
 }
 
+/** Plant das Formular, wie es mit dieser Team- und Felderzahl nach „Übernehmen“ aussieht; null, wenn nicht erzeugbar. */
+export type RecommendationPlanner = (teams: number, fields: number) => PlannedSetup | null;
+
 /** Teams je Gruppe bei gleichmäßiger Verteilung, größere Gruppen zuerst. */
-function evenSizes(teams: number, groupCount: number): number[] {
+export function evenSizes(teams: number, groupCount: number): number[] {
   return Array.from({ length: groupCount }, (_, index) => Math.floor(teams / groupCount) + (index < teams % groupCount ? 1 : 0));
 }
 
@@ -118,36 +122,6 @@ export function finalsMatchCount(
   return FIELD_SIZE[played] - 1 + extra;
 }
 
-/** Spielstruktur, die in die Empfehlung übernommen wird (nur bei mindestens 2 Gruppen). */
-function structureOf(teams: number, structure: MatchStructure): Pick<Recommendation, 'groupCount' | 'finalsPlan'> {
-  if (structure.groupCount === undefined || structure.groupCount < 2) {
-    return {};
-  }
-  return {
-    groupCount: structure.groupCount,
-    finalsPlan: effectiveFinalsPreset(evenSizes(teams, structure.groupCount), structure.finalsPlan ?? 'none'),
-  };
-}
-
-/**
- * Anzahl der Spiele eines Turniers: Gruppenspiele je Gruppe (n·(n−1)/2, bei
- * ungleichen Gruppen größere Gruppen zuerst) plus Spiele der Finalrunde.
- */
-export function countTournamentMatches(teams: number, structure: MatchStructure = {}): number {
-  const { groupCount, finalsPlan = 'none', rounds = 1 } = structure;
-  if (groupCount === undefined || groupCount < 2) {
-    return ((teams * (teams - 1)) / 2) * rounds;
-  }
-  const baseSize = Math.floor(teams / groupCount);
-  const largerGroups = teams % groupCount;
-  let groupGames = 0;
-  for (let index = 0; index < groupCount; index++) {
-    const size = index < largerGroups ? baseSize + 1 : baseSize;
-    groupGames += (size * (size - 1)) / 2;
-  }
-  return groupGames + finalsMatchCount(teams, groupCount, finalsPlan, structure.finalsPlacements);
-}
-
 // Storage functions
 export function loadStoredConfig(): StoredConfig {
   try {
@@ -170,130 +144,83 @@ export function saveStoredConfig(config: StoredConfig): void {
   }
 }
 
+const GAME_DURATIONS = [5, 6, 7, 8, 10, 12, 15];
+const BREAK_DURATIONS = [0, 1, 2, 3, 5];
+const FIELD_OPTIONS = [1, 2, 3, 4];
+const MIN_REDUCED_TEAMS = 4;
+
+interface Search {
+  /** Beste passende Konfiguration: wenig Felder, dann lange Spielzeit. */
+  fitting: Recommendation | null;
+  /** Kürzeste Konfiguration; null, wenn sich nichts planen lässt. */
+  fastest: Recommendation | null;
+}
+
+/** Alle erlaubten Kombinationen für eine Teamzahl; je Felderzahl wird nur einmal geplant, dann nur neu getaktet. */
+function search(teams: number, availableMinutes: number, constraints: LockedConstraints, planner: RecommendationPlanner): Search {
+  const gameDurations = constraints.gameDuration !== undefined ? [constraints.gameDuration] : GAME_DURATIONS;
+  const breakDurations = constraints.breakDuration !== undefined ? [constraints.breakDuration] : BREAK_DURATIONS;
+  const fieldOptions = constraints.fields !== undefined ? [constraints.fields] : FIELD_OPTIONS;
+  const planned = new Map(fieldOptions.map((fields) => [fields, planner(teams, fields)]));
+
+  const fitting: Recommendation[] = [];
+  let fastest: Recommendation | null = null;
+  for (const gameDuration of gameDurations) {
+    for (const breakDuration of breakDurations) {
+      for (const fields of fieldOptions) {
+        const setup = planned.get(fields);
+        if (!setup) { continue; }
+        const { minutes, matches } = setup.time({ groupPhaseGameDuration: gameDuration, groupPhaseBreakDuration: breakDuration });
+        const candidate: Recommendation = {
+          teams, fields, gameDuration, breakDuration, totalMatches: matches, durationMinutes: minutes,
+          ...(setup.groupCount === undefined ? {} : { groupCount: setup.groupCount, finalsPlan: setup.finalsPlan }),
+        };
+        if (fastest === null || minutes < fastest.durationMinutes) { fastest = candidate; }
+        if (minutes <= availableMinutes) { fitting.push(candidate); }
+      }
+    }
+  }
+  fitting.sort((a, b) => a.fields - b.fields || b.gameDuration - a.gameDuration);
+  return { fitting: fitting.at(0) ?? null, fastest };
+}
+
 /**
  * Calculate optimal tournament configuration based on available time and constraints
  */
 export function calculateRecommendation(
   availableHours: number,
   currentTeams: number,
-  constraints: LockedConstraints = {},
-  structure: MatchStructure = {}
+  constraints: LockedConstraints,
+  planner: RecommendationPlanner,
 ): CalculationResult {
-  // Start with current team count and find optimal fields
-  const teams = currentTeams;
-  const totalMatches = countTournamentMatches(teams, structure);
-
-  // Try different configurations
-  const configurations: Recommendation[] = [];
-
-  // Values to try - use constraint if locked, otherwise try all options
-  const gameDurations = constraints.gameDuration
-    ? [constraints.gameDuration]
-    : [5, 6, 7, 8, 10, 12, 15];
-  const breakDurations = constraints.breakDuration
-    ? [constraints.breakDuration]
-    : [0, 1, 2, 3, 5];
-  const fieldOptions = constraints.fields
-    ? [constraints.fields]
-    : [1, 2, 3, 4];
-
-  // Track minimum hours needed with constraints
-  let minHoursWithConstraints = Infinity;
-  // Schnellste Konfiguration (für eine festgehaltene Teamzahl, @W4-022)
-  let fastest: Recommendation | null = null;
-
-  for (const gameDuration of gameDurations) {
-    for (const breakDuration of breakDurations) {
-      for (const fields of fieldOptions) {
-        const slotDuration = gameDuration + breakDuration;
-        const slotsNeeded = Math.ceil(totalMatches / fields);
-        const totalMinutes = slotsNeeded * slotDuration;
-        const estimatedHours = totalMinutes / 60;
-
-        // Track minimum hours needed
-        if (estimatedHours < minHoursWithConstraints) {
-          minHoursWithConstraints = estimatedHours;
-        }
-        if (fastest === null || estimatedHours < fastest.estimatedHours) {
-          fastest = {
-            teams,
-            fields,
-            gameDuration,
-            breakDuration,
-            totalMatches,
-            estimatedHours,
-            ...structureOf(teams, structure),
-          };
-        }
-
-        if (estimatedHours <= availableHours) {
-          configurations.push({
-            teams,
-            fields,
-            gameDuration,
-            breakDuration,
-            totalMatches,
-            estimatedHours,
-            ...structureOf(teams, structure),
-          });
-        }
-      }
-    }
+  const availableMinutes = Math.round(availableHours * 60);
+  const full = search(currentTeams, availableMinutes, constraints, planner);
+  if (full.fastest === null) {
+    return { recommendation: null, constraintsImpossible: false, noPlan: true };
   }
-
-  // Sort by: fewer fields (simpler), then longer game duration (better quality)
-  configurations.sort((a, b) => {
-    if (a.fields !== b.fields) {return a.fields - b.fields;}
-    return b.gameDuration - a.gameDuration;
-  });
-
-  // Return best match if found
-  if (configurations.length > 0) {
-    return {
-      recommendation: configurations[0],
-      constraintsImpossible: false,
-    };
+  if (full.fitting !== null) {
+    return { recommendation: full.fitting, constraintsImpossible: false };
   }
 
   // Festgehaltene Teamzahl: nie verändern, auch wenn die Zeit nicht reicht (@W4-022).
   // Festgehaltene Werte bleiben wie eingestellt, freie Werte nehmen die schnellste Konfiguration.
   // Der Hinweis sagt, dass die Zeit nicht reicht; „Übernehmen“ bleibt möglich.
-  if (constraints.teams !== undefined && fastest !== null) {
-    return {
-      recommendation: fastest,
-      constraintsImpossible: false,
-      teamsKeptTimeShort: true,
-    };
+  if (constraints.teams !== undefined) {
+    return { recommendation: full.fastest, constraintsImpossible: false, teamsKeptTimeShort: true };
   }
 
-  // Check if constraints make it impossible
-  // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- Boolean OR: true if any constraint is set
-  const hasConstraints = constraints.fields || constraints.gameDuration || constraints.breakDuration;
-  if (hasConstraints) {
-    return {
-      recommendation: null,
-      constraintsImpossible: true,
-      minRequiredHours: Math.ceil(minHoursWithConstraints * 10) / 10,
-    };
+  if (constraints.fields !== undefined || constraints.gameDuration !== undefined || constraints.breakDuration !== undefined) {
+    return { recommendation: null, constraintsImpossible: true, minRequiredHours: full.fastest.durationMinutes / 60 };
   }
 
-  // Fallback without constraints: reduce teams
-  const reducedTeams = Math.max(4, Math.floor(teams * 0.7));
-  const reducedMatches = countTournamentMatches(reducedTeams, structure);
-  const fields = Math.ceil(reducedMatches / (availableHours * 60 / 12));
-
-  return {
-    recommendation: {
-      teams: reducedTeams,
-      fields: Math.max(1, Math.min(4, fields)),
-      gameDuration: 10,
-      breakDuration: 2,
-      totalMatches: reducedMatches,
-      estimatedHours: (reducedMatches / Math.max(1, fields)) * 12 / 60,
-      ...structureOf(reducedTeams, structure),
-    },
-    constraintsImpossible: false,
-  };
+  // Fallback without constraints: reduce teams (ein Schritt, nie mehr Teams als eingestellt)
+  const reducedTeams = Math.min(currentTeams, Math.max(MIN_REDUCED_TEAMS, Math.floor(currentTeams * 0.7)));
+  const reduced = reducedTeams < currentTeams ? search(reducedTeams, availableMinutes, constraints, planner) : full;
+  if (reduced.fitting !== null) {
+    return { recommendation: reduced.fitting, constraintsImpossible: false };
+  }
+  // @W4-055: auch weniger Teams passen nicht (oder lassen sich nicht planen) – die wahre Dauer zeigen und sagen
+  return { recommendation: reduced.fastest ?? full.fastest, constraintsImpossible: false, reducedTeamsTimeShort: true };
 }
 
 /**

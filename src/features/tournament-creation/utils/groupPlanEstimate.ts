@@ -55,22 +55,26 @@ export function estimateGroupPlan(formData: Partial<Tournament>): GroupPlanEstim
   return estimate;
 }
 
-function planGroups(formData: Partial<Tournament>): GroupPlanEstimate | null {
-  const teamCount = formData.numberOfTeams ?? 0;
-  const groupCount = formData.numberOfGroups ?? 0;
+/** Das Turnier, das der Planer für diese Eingaben rechnet (Schätzung und Empfehlung); null, wenn die Gruppen nicht gehen. */
+export function groupPlanInput(formData: Partial<Tournament>): Tournament | null {
   if (!needsGroupPlan(formData)) { return null; }
-
-  const teams = groupedTeams(formData, teamCount, groupCount);
+  const teams = groupedTeams(formData, formData.numberOfTeams ?? 0, formData.numberOfGroups ?? 0);
   if (!teams) { return null; }
+  const input = {
+    ...TournamentCreationService.draftFrom(formData),
+    teams,
+    matches: [],
+    refereeConfig: undefined, // ändert keine Zeiten
+    date: '2030-01-07', // fester Tag ohne Zeitumstellung
+  };
+  return withEffectiveFinals(input, formData.matches);
+}
+
+function planGroups(formData: Partial<Tournament>): GroupPlanEstimate | null {
   try {
-    const input = {
-      ...TournamentCreationService.draftFrom(formData),
-      teams,
-      matches: [],
-      refereeConfig: undefined, // ändert keine Zeiten
-      date: '2030-01-07', // fester Tag ohne Zeitumstellung
-    };
-    const schedule = generateFullSchedule(withEffectiveFinals(input, formData.matches));
+    const input = groupPlanInput(formData);
+    if (!input) { return null; }
+    const schedule = generateFullSchedule(input);
     if (schedule.allMatches.length === 0) { return null; }
     return { durationMinutes: schedule.totalDuration, group: phaseOf(schedule, 'groupStage'), finals: phaseOf(schedule, 'final') };
   } catch {

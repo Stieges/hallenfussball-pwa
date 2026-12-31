@@ -170,6 +170,11 @@
   color: var(--color-text-secondary);
 }
 
+.resultDurationShort {
+  color: var(--color-warning);
+  font-weight: var(--font-weight-semibold);
+}
+
 .resultFooter {
   margin-top: var(--spacing-md);
   padding-top: var(--spacing-md);
@@ -210,6 +215,12 @@
   font-size: var(--font-size-sm);
   color: var(--color-warning);
   line-height: 1.4;
+}
+
+.statusText {
+  margin-top: var(--spacing-md);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
 }
 
 .appliedText {

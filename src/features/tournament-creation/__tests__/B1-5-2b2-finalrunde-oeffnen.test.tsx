@@ -31,7 +31,7 @@ import { generateScheduleForReading } from '../../../core/generators/scheduleWit
 import { FinalsTemplateError } from '../../../core/generators/finalsTemplates';
 import { withEffectiveFinals } from '../../../core/generators/finalsChoice';
 import { TournamentCreationService } from '../../../core/services/TournamentCreationService';
-import { countTournamentMatches } from '../utils/smartConfigCalculator';
+import { planMatches } from './planMatches.testkit';
 import { durationFigures } from '../utils/durationEstimate';
 import { finalsSuggestionKey } from '../utils/finalsErrorText';
 import { FinalsConfiguration } from '../components/FinalsConfiguration';
@@ -383,7 +383,7 @@ describe('@TM-004 altes „Alle Plätze“ ab 3 Gruppen ohne gespeicherte Spiele
 
 describe('@W4-021 Schätzung und Empfehlung nennen keine gesperrte Finalrunde', () => {
   it('abgewähltes Spiel um Platz 3 zählt nicht mit', () => {
-    expect(countTournamentMatches(16, { groupCount: 4, finalsPlan: 'top-4', finalsPlacements: [] })).toBe(27);
+    expect(planMatches(16, { groupCount: 4, finalsPlan: 'top-4', finalsPlacements: [] })).toBe(27);
   });
 
   it('die Formel der Dauer zählt wie die Empfehlung', () => {

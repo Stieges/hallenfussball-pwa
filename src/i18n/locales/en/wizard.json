@@ -463,13 +463,18 @@
       "finalsTop16": "round of 16 to final",
       "finalsAllPlaces": "all places",
       "matches": "{{count}} matches",
-      "duration": "~{{hours}}h tournament duration"
+      "duration": "Tournament duration: {{duration}}"
     },
     "apply": "Apply Configuration",
     "applyAriaLabel": "Apply recommended configuration",
     "applied": "Applied",
     "teamsKeptTimeShort": "The time is not enough for {{teams}} teams. The number of teams stays fixed: plan more time or fields.",
-    "teamsWarning": "{{current}} teams don't fit in {{hours}}h. Alternative: {{suggested}} teams or plan more time/fields."
+    "teamsWarning": "{{current}} teams don't fit in {{time}}. Alternative: {{suggested}} teams or plan more time/fields.",
+    "calculating": "Calculating …",
+    "noPlan": "No schedule can be generated for these settings.",
+    "timeShort": "The time is not enough for {{teams}} teams: plan more time or fields.",
+    "reducedTeamsShort": "The time is not enough even for {{teams}} teams: plan more time or fields.",
+    "constraintsImpossible": "With these constraints ({{constraints}}) at least {{needed}} are required. Available: {{available}}."
   },
   "bambini": {
     "title": "Extended Bambini Settings",
@@ -519,7 +524,7 @@
     "finalsBreakdown": "Final round: {{matches}} matches ({{duration}})",
     "phaseBreak": "Break: {{duration}}",
     "criticalWarning": "This tournament duration is unrealistic for one day. Recommendation: {{fields}} fields or reduce game time to $t(sport:zeit.minuteCount, {\"count\": {{duration}} }).",
-    "durationWarning": "Tip: With {{fields}} fields approx. {{hours}}h or with $t(sport:zeit.minuteCount, {\"count\": {{duration}} }) game time, duration decreases."
+    "durationWarning": "Tip: With more fields or $t(sport:zeit.minuteCount, {\"count\": {{duration}} }) game time, duration decreases."
   },
   "placementLogic": {
     "title": "Placement Logic",

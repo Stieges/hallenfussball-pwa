@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { cssVars } from '../../../design-tokens'
 import { Tournament } from '../../../types/tournament';
 import { useDurationEstimate } from '../hooks/useDurationEstimate';
+import { durationText } from '../utils/durationText';
 
 // Duration thresholds in minutes
 const DURATION_WARNING_THRESHOLD = 480; // 8 hours
@@ -23,11 +24,6 @@ export const DurationEstimate: React.FC<DurationEstimateProps> = ({ formData, pl
   }
   const { fields, groupGameDuration, groupMatches, groupMinutes, finalsMatches, finalsMinutes, totalMinutes } = figures;
 
-  const durationText = (value: number): string => {
-    const hours = Math.floor(value / 60);
-    const minutes = value % 60;
-    return hours > 0 ? t('durationEstimate.hoursAndMinutes', { hours, minutes }) : t('durationEstimate.minutesOnly', { minutes });
-  };
   const phaseBreak = totalMinutes === null ? 0 : totalMinutes - groupMinutes - finalsMinutes;
 
   const isWarning = totalMinutes !== null && totalMinutes > DURATION_WARNING_THRESHOLD;
@@ -69,7 +65,7 @@ export const DurationEstimate: React.FC<DurationEstimateProps> = ({ formData, pl
             fontSize: cssVars.fontSizes.md,
             fontWeight: cssVars.fontWeights.semibold,
           }}>
-            {t('durationEstimate.estimatedDuration')}{totalMinutes === null ? '…' : durationText(totalMinutes)}
+            {t('durationEstimate.estimatedDuration')}{totalMinutes === null ? '…' : durationText(t, totalMinutes)}
           </span>
           {totalMinutes !== null && (
             <span style={{ color: cssVars.colors.textSecondary, fontSize: cssVars.fontSizes.md, marginLeft: '8px' }}>
@@ -89,9 +85,9 @@ export const DurationEstimate: React.FC<DurationEstimateProps> = ({ formData, pl
           fontSize: cssVars.fontSizes.sm,
           color: cssVars.colors.textSecondary
         }}>
-          <span>{t('durationEstimate.groupPhaseBreakdown', { matches: groupMatches, duration: durationText(groupMinutes) })}</span>
-          {phaseBreak > 0 && <span>{t('durationEstimate.phaseBreak', { duration: durationText(phaseBreak) })}</span>}
-          <span>{t('durationEstimate.finalsBreakdown', { matches: finalsMatches, duration: durationText(finalsMinutes) })}</span>
+          <span>{t('durationEstimate.groupPhaseBreakdown', { matches: groupMatches, duration: durationText(t, groupMinutes) })}</span>
+          {phaseBreak > 0 && <span>{t('durationEstimate.phaseBreak', { duration: durationText(t, phaseBreak) })}</span>}
+          <span>{t('durationEstimate.finalsBreakdown', { matches: finalsMatches, duration: durationText(t, finalsMinutes) })}</span>
         </div>
       )}
 
@@ -102,7 +98,7 @@ export const DurationEstimate: React.FC<DurationEstimateProps> = ({ formData, pl
       )}
       {isWarning && !isCritical && (
         <p style={{ fontSize: cssVars.fontSizes.sm, color: cssVars.colors.warning, margin: '8px 0 0 0', lineHeight: '1.4' }}>
-          {t('durationEstimate.durationWarning', { fields: fields + 1, hours: Math.round(((totalMinutes ?? 0) / (fields + 1)) / 60 * 10) / 10, duration: Math.max(5, groupGameDuration - 2) })}
+          {t('durationEstimate.durationWarning', { duration: Math.max(5, groupGameDuration - 2) })}
         </p>
       )}
     </div>

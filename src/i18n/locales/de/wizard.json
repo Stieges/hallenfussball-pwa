@@ -463,13 +463,18 @@
       "finalsTop16": "Achtelfinale bis Finale",
       "finalsAllPlaces": "Alle Plätze",
       "matches": "{{count}} Spiele",
-      "duration": "~{{hours}}h Turnierdauer"
+      "duration": "Turnierdauer: {{duration}}"
     },
     "apply": "Konfiguration übernehmen",
     "applyAriaLabel": "Empfohlene Konfiguration übernehmen",
     "applied": "Übernommen",
     "teamsKeptTimeShort": "Die Zeit reicht mit {{teams}} Teams nicht. Die Teamzahl bleibt fix: mehr Zeit oder Felder einplanen.",
-    "teamsWarning": "{{current}} Teams passen nicht in {{hours}}h. Alternative: {{suggested}} Teams oder mehr Zeit/Felder einplanen."
+    "teamsWarning": "{{current}} Teams passen nicht in {{time}}. Alternative: {{suggested}} Teams oder mehr Zeit/Felder einplanen.",
+    "calculating": "Wird berechnet …",
+    "noPlan": "Für diese Eingaben lässt sich kein Spielplan erzeugen.",
+    "timeShort": "Die Zeit reicht mit {{teams}} Teams nicht: mehr Zeit oder Felder einplanen.",
+    "reducedTeamsShort": "Die Zeit reicht auch mit {{teams}} Teams nicht: mehr Zeit oder Felder einplanen.",
+    "constraintsImpossible": "Mit diesen Einschränkungen ({{constraints}}) werden mindestens {{needed}} benötigt. Verfügbar: {{available}}."
   },
   "bambini": {
     "title": "Erweiterte Bambini-Einstellungen",
@@ -519,7 +524,7 @@
     "finalsBreakdown": "Finalrunde: {{matches}} Spiele ({{duration}})",
     "phaseBreak": "Pause: {{duration}}",
     "criticalWarning": "Diese Turnierdauer ist unrealistisch für einen Tag. Empfehlung: {{fields}} Felder oder Spieldauer auf $t(sport:zeit.minuteCount, {\"count\": {{duration}} }) reduzieren.",
-    "durationWarning": "Tipp: Mit {{fields}} Feldern ca. {{hours}}h oder mit $t(sport:zeit.minuteCount, {\"count\": {{duration}} }) Spieldauer verkürzt sich die Dauer."
+    "durationWarning": "Tipp: Mit mehr Feldern oder $t(sport:zeit.minuteCount, {\"count\": {{duration}} }) Spieldauer verkürzt sich die Dauer."
   },
   "placementLogic": {
     "title": "Platzierungslogik",
