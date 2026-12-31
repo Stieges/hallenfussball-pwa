@@ -105,6 +105,9 @@ export function useTournamentManager(tournamentId: string) {
     // Turniers landet nie unter der neuen Adresse.
     const activeIdRef = useRef(tournamentId);
     activeIdRef.current = tournamentId;
+    // @FU-155: auch ein Kontowechsel bei gleicher Adresse (neues Repository) macht laufende Ladevorgänge ungültig
+    const activeRepositoryRef = useRef(tournamentRepository);
+    activeRepositoryRef.current = tournamentRepository;
     const [stateId, setStateId] = useState(tournamentId);
     if (stateId !== tournamentId) {
         setStateId(tournamentId);
@@ -120,26 +123,25 @@ export function useTournamentManager(tournamentId: string) {
     // setzt `isLoading` nie zurück, ein neues erstes Laden hält es evtl. gerade fest. So blitzt der Hinweis „Spielplan noch nicht erstellt“ nie auf.
     const loadTournament = useCallback(async (options?: { fresh?: boolean; holdWhenEmpty?: boolean; cancelled?: () => boolean }): Promise<Tournament | null | undefined> => {
         if (!tournamentId) {return undefined;}
-        const stillActive = () => activeIdRef.current === tournamentId;
+        const stillActive = () => activeIdRef.current === tournamentId && activeRepositoryRef.current === tournamentRepository;
         let hold = false;
 
         try {
             if (!options?.fresh) { setIsLoading(true); } // A-08f3b: Laden-Anzeige nur beim ersten Laden
             if (!options?.fresh) { setServerAbruf('laeuft'); }
             // @FU-155: das erste Laden zeigt die Kopie auf dem Gerät; ändert der Abruf im Hintergrund sie, folgt die Anzeige
-            let nachgereicht: Tournament | undefined;
             const meldeAusgang = (ausgang: ServerAbruf, neuerStand?: Tournament): void => {
                 if (!stillActive()) { return; }
                 setServerAbruf(ausgang);
-                if (neuerStand) { nachgereicht = neuerStand; setTournament(neuerStand); }
+                if (neuerStand) { setTournament(neuerStand); }
             };
             const data = await service.loadTournament(tournamentId, options?.fresh ? { fresh: true, onServerOutcome: meldeAusgang } : { onServerOutcome: meldeAusgang });
             if (!stillActive()) { return undefined; }
             if (!(tournamentRepository instanceof OfflineRepository)) { setServerAbruf('ok'); } // ohne Cloud-Weg gibt es nichts, was ausbleiben könnte
             hold = !!options?.holdWhenEmpty && data?.matches.length === 0;
-            setTournament(nachgereicht ?? data); // kam der neue Stand zuerst an, überdeckt ihn die alte Kopie nicht
+            setTournament(data);
             setError(null);
-            return nachgereicht ?? data;
+            return data;
         } catch (err) {
             if (!stillActive()) { return undefined; }
             console.error('Failed to load tournament:', err);

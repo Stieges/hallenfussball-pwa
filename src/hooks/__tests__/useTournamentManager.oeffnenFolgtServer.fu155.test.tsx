@@ -211,4 +211,34 @@ describe('@FU-155 [Hook] Beim Öffnen folgt die Anzeige dem Server', () => {
     await ausschwingen();
     expect(cloud.fake.getWithMatchRevisions).toHaveBeenCalledTimes(2);
   });
+
+  it('Gegenbeispiel: Kontowechsel bei gleicher Adresse während des Abrufs – der Stand des vorigen Kontos erscheint nicht wieder', async () => {
+    const cloud = createFakeCloud(server(abgeschlossen('T')));
+    const antwort = cloud.holdNextRead();
+    oeffnenMit(cloud);
+    const { result, rerender } = anzeige();
+    await waitFor(() => expect(result.current.tournament?.id).toBe('T'));
+
+    repo.current = new LocalStorageRepository({ viewer: 'guest' }); // Olli ist abgemeldet, der Gast sieht Ollis Turnier nicht
+    rerender({ turnier: 'T' });
+    await waitFor(() => expect(result.current.tournament).toBeNull());
+    antwort.release();
+    await ausschwingen();
+
+    expect(result.current.tournament).toBeNull();
+  });
+
+  it('Gegenbeispiel: liegt inzwischen die Kopie eines anderen Kontos auf dem Gerät, wird sie nicht nachgereicht', async () => {
+    const cloud = createFakeCloud(server(stand('T')));
+    const antwort = cloud.holdNextRead();
+    const offline = oeffnenMit(cloud);
+    const melde = vi.fn();
+    await offline.get('T', { onServerOutcome: melde });
+
+    stores.raw.set('tournaments', [stand('T', { ownerId: 'maria', title: 'Marias Stand' })]);
+    antwort.release();
+
+    await waitFor(() => expect(melde).toHaveBeenCalled());
+    expect(melde.mock.calls).toEqual([['ok']]);
+  });
 });
