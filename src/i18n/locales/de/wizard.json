@@ -335,7 +335,7 @@
       "semifinals": "Halbfinale gleichzeitig austragen",
       "quarterfinals": "Viertelfinale gleichzeitig austragen",
       "roundOf16": "Achtelfinale gleichzeitig austragen",
-      "hint": "Bei mehreren Feldern können Spiele gleichzeitig stattfinden"
+      "hint": "Bei mehreren Feldern können Spiele gleichzeitig stattfinden."
     },
     "tiebreaker": {
       "title": "Bei Unentschieden",

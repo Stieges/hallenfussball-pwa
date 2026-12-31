@@ -5,7 +5,7 @@ export function ChoiceGroup({ title, children }: { title: string; children: Reac
   const titleId = useId();
   return (
     <>
-      <h3 id={titleId} className="m-0 mb-sm text-body-md font-semibold text-text-primary">{title}</h3>
+      <h3 id={titleId} className="m-0 mb-md text-body-md font-semibold text-text-primary">{title}</h3>
       <div role="radiogroup" aria-labelledby={titleId} className="flex flex-col gap-sm">{children}</div>
     </>
   );
@@ -22,7 +22,7 @@ export function CheckboxGroup({ title, children, 'data-testid': testId }: { titl
 
 export function SecondaryLines({ lines, 'data-testid': testId }: { lines: readonly string[]; 'data-testid'?: string }) {
   return (
-    <ul className="m-0 p-0 mt-sm list-none text-body-sm text-text-secondary" data-testid={testId}>
+    <ul className="m-0 p-0 mt-sm flex list-none flex-col gap-sm text-body-sm text-text-secondary" data-testid={testId}>
       {lines.map((line) => <li key={line}>{line}</li>)}
     </ul>
   );

@@ -478,3 +478,86 @@ describe('@TM-248 Antippen der schon gewählten Finalrunde ist keine Strukturän
     expect(screen.queryByTestId('finals-default-notice')).not.toBeInTheDocument();
   });
 });
+
+const kasten = async (testId: string): Promise<void> => klick(screen.getByTestId(testId));
+const haken = async (name: string): Promise<void> => klick(screen.getByRole('checkbox', { name }));
+const stelle = async (testId: string, value: string): Promise<void> => { fireEvent.change(screen.getByTestId(testId), { target: { value } }); await warte(0); };
+const HALB = 'Halbfinale gleichzeitig austragen';
+const VIERTEL = 'Viertelfinale gleichzeitig austragen';
+const vierTeams: Partial<Tournament> = { numberOfTeams: 8, teams: vier, finalsConfig: { preset: 'top-4' } };
+const achtTeams: Partial<Tournament> = { numberOfTeams: 10, teams: fuenf, finalsConfig: { preset: 'top-8' } };
+
+/** Je Fall: Ausgangsstand, hin (echte Änderung) und zurück auf denselben Plan. */
+const HIN_UND_ZURUECK: Array<[string, Partial<Tournament>, () => Promise<void>, () => Promise<void>]> = [
+  ['„4 Teams“ → „Keine“ → „4 Teams“', vierTeams, () => kasten('finals-preset-none'), () => kasten('finals-preset-top-4')],
+  ['„8 Teams“ → „Keine“ → „8 Teams“', achtTeams, () => kasten('finals-preset-none'), () => kasten('finals-preset-top-8')],
+  ['Platz 3 ab und an („4 Teams“)', vierTeams, () => kasten('finals-place-3'), () => kasten('finals-place-3')],
+  ['Platz 3 ab und an („8 Teams“)', achtTeams, () => kasten('finals-place-3'), () => kasten('finals-place-3')],
+  ['Platz 3 ab und an (altes „Alle Plätze“)', { ...vierTeams, finalsConfig: { preset: 'all-places' } }, () => kasten('finals-place-3'), () => kasten('finals-place-3')],
+  ['Halbfinale gleichzeitig ab und an', vierTeams, () => haken(HALB), () => haken(HALB)],
+  ['Viertelfinale gleichzeitig ab und an', achtTeams, () => haken(VIERTEL), () => haken(VIERTEL)],
+  ['Regel für alle und zurück', vierTeams, () => stelle('tiebreaker-all', 'shootout'), () => stelle('tiebreaker-all', 'overtime-then-shootout')],
+  ['Regel je Runde und zurück', vierTeams,
+    async () => { await kasten('tiebreaker-by-round-knopf'); await stelle('tiebreaker-round-final', 'shootout'); },
+    () => stelle('tiebreaker-round-final', 'overtime-then-shootout')],
+  ['Dauer der Verlängerung und zurück', vierTeams, () => stelle('tiebreaker-duration', '7'), () => stelle('tiebreaker-duration', '5')],
+];
+
+describe('@GB-026 Finalrunde ändern und zurückstellen hält kein veröffentlichtes Turnier fest (B5)', () => {
+  describe.each(['not-started', 'started'])('Anpfiff: %s', (start) => {
+    it.each(HIN_UND_ZURUECK)('%s: danach speichert der Ort', async (_name, extra, hin, zurueck) => {
+      spies.start = start;
+      assistent(published(extra));
+      await oeffne(/Finalrunde/);
+      await hin();
+      expect(hinweis()).toBeInTheDocument();
+      await zurueck();
+      expect(hinweis()).not.toBeInTheDocument();
+      await schritt('Stammdaten');
+      aendere('Halle Nord', 'Halle Süd');
+      await warte(15_000);
+      expect(saved().at(-1)?.location.name).toBe('Halle Süd');
+    });
+  });
+
+  it.each<[string, string, () => Promise<void>]>([
+    ['Platz 3 ab und an', 'not-started', () => kasten('finals-place-3')],
+    ['Halbfinale gleichzeitig ab und an', 'started', () => haken(HALB)],
+  ])('altes „Top 8“, als „4 Teams“ gespielt, %s (Anpfiff: %s): danach speichert der Ort', async (_name, start, umschalten) => {
+    spies.start = start;
+    assistent({ ...published(vierTeams), finalsConfig: { preset: 'top-8' } });
+    await oeffne(/Finalrunde/);
+    await umschalten();
+    expect(hinweis()).toBeInTheDocument();
+    await umschalten();
+    expect(hinweis()).not.toBeInTheDocument();
+    await schritt('Stammdaten');
+    aendere('Halle Nord', 'Halle Süd');
+    await warte(15_000);
+    expect(saved().at(-1)?.location.name).toBe('Halle Süd');
+  });
+
+  const stand = (finalsConfig: Tournament['finalsConfig']): Tournament => published({ ...vierTeams, finalsConfig });
+
+  it.each<[string, NonNullable<Tournament['finalsConfig']>]>([
+    ['ausdrücklich leere Platzliste', { preset: 'top-4', placements: [] }],
+    ['zusätzlich Platz 5', { preset: 'top-4', placements: [3, 5] }],
+    ['Halbfinale nacheinander', { preset: 'top-4', parallelSemifinals: false }],
+    ['andere Regel für alle', { preset: 'top-4', tiebreaker: 'shootout' }],
+    ['andere Regel nur im Finale', { preset: 'top-4', tiebreakerByRound: { final: 'shootout' } }],
+    ['andere Regel nur bei Platzierungsspielen', { preset: 'top-4', tiebreakerByRound: { placement: 'shootout' } }],
+    ['andere Dauer', { preset: 'top-4', tiebreakerDuration: 7 }],
+    ['andere Größe (so speichert sie der Assistent)', { preset: 'top-8', placements: [3] }],
+  ])('Gegenprobe, %s: bleibt eine Änderung', (_name, neu) => {
+    expect(hasStructuralChanges(stand({ preset: 'top-4' }), { ...stand({ preset: 'top-4' }), finalsConfig: neu })).toBe(true);
+  });
+
+  it('dieselbe Voreinstellung ausdrücklich gespeichert ist keine Änderung', () => {
+    const vorher = stand({ preset: 'top-4' });
+    const ausdruecklich: Tournament = { ...vorher, finalsConfig: {
+      preset: 'top-4', placements: [3], parallelSemifinals: true, parallelQuarterfinals: true, parallelRoundOf16: true,
+      tiebreaker: 'overtime-then-shootout', tiebreakerDuration: 5, tiebreakerByRound: { final: 'overtime-then-shootout' },
+    } };
+    expect(hasStructuralChanges(vorher, ausdruecklich)).toBe(false);
+  });
+});

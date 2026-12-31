@@ -1,17 +1,31 @@
 import type { Tournament } from '../../../types/tournament';
 import { effectiveRoundCount } from '../../../core/generators/repeatRounds';
 import { effectiveHostTeamIds } from '../../../core/models/hostTeams';
+import { effectiveFinalsChoice } from '../../../core/generators/finalsChoice';
+import { TIEBREAK_FALLBACK_MINUTES } from '../../../core/models/finalsDefaults';
+import { tiebreakSource } from '../../../core/match/tiebreakDecision';
+import { plannedGroupSizes } from '../model/finalsChoices';
+import { appliedPlacements } from '../model/finalsSelection';
 
-/** Finalrunden-Einstellung in fester Reihenfolge: Schlüssel und Plätze sortiert, sonst zählt „wieder gesetzt“ als Änderung. */
-function finalsSignature(config: Tournament['finalsConfig']): string {
-  // Ohne Finalrunde liest der Generator nichts davon: „selbst gewählt“ (`placements: []`, @TM-248) ändert den Plan nicht
-  if ((config?.preset ?? 'none') === 'none') { return 'none'; }
-  const ordered = (value: unknown): unknown => {
-    if (Array.isArray(value)) { return value.map(ordered).sort(); }
-    if (value === null || typeof value !== 'object') { return value; }
-    return Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)).map(([key, entry]) => [key, ordered(entry)]));
-  };
-  return JSON.stringify(ordered(config)) ?? '';
+const ROUNDS = ['roundOf16', 'quarterfinal', 'semifinal', 'final'] as const;
+
+/**
+ * Finalrunde so, wie sie gespielt wird: „nicht gespeichert“ und „Voreinstellung ausdrücklich gespeichert“ ergeben
+ * dasselbe (B5). Ohne Finalrunde liest der Generator nichts davon (`placements: []` heißt nur „selbst gewählt“, @TM-248).
+ */
+function finalsSignature(tournament: Tournament, storedMatches: Tournament['matches']): string {
+  const stored = tournament.finalsConfig;
+  if (!stored || stored.preset === 'none') { return 'none'; }
+  const sizes = plannedGroupSizes(tournament);
+  const config = effectiveFinalsChoice(stored, sizes, storedMatches).config; // @TM-229: alte Einstellungen wie gespielt
+  return JSON.stringify([
+    config.preset,
+    [...(config.placements ?? appliedPlacements(config, sizes))].sort(),
+    [config.parallelSemifinals, config.parallelQuarterfinals, config.parallelRoundOf16].map((parallel) => parallel !== false),
+    ROUNDS.map((round) => tiebreakSource(config, round)?.mode),
+    tiebreakSource(config, null, 'thirdPlace')?.mode, // alle Platzierungsspiele
+    config.tiebreakerDuration ?? TIEBREAK_FALLBACK_MINUTES,
+  ]);
 }
 
 /** E2 + Controller-Ruling Fixrunde 2: Struktur = alles, was die Generatoren
@@ -31,6 +45,8 @@ export function hasStructuralChanges(current: Tournament, next: Tournament): boo
     const { refereeNames: _names, ...structure } = t.refereeConfig ?? {};
     return JSON.stringify(structure);
   };
+  // ein alter Stand wird für beide Seiten an denselben gespeicherten Spielen gelesen
+  const playedMatches = current.matches.length > 0 ? current.matches : next.matches;
   return (
     teamSignature(current) !== teamSignature(next) ||
     current.numberOfFields !== next.numberOfFields ||
@@ -56,7 +72,7 @@ export function hasStructuralChanges(current: Tournament, next: Tournament): boo
     current.useDFBKeys !== next.useDFBKeys ||
     current.dfbKeyPattern !== next.dfbKeyPattern ||
     groupSignature(current) !== groupSignature(next) ||
-    finalsSignature(current.finalsConfig) !== finalsSignature(next.finalsConfig) ||
+    finalsSignature(current, playedMatches) !== finalsSignature(next, playedMatches) ||
     JSON.stringify(current.finals) !== JSON.stringify(next.finals) ||
     refereeSignature(current) !== refereeSignature(next)
   );

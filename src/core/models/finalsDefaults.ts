@@ -11,7 +11,7 @@ import { TIEBREAK_FALLBACK_MODE } from '../match/tiebreakDecision';
 import type { FinalsConfig, FinalsPreset, Tournament } from '../../types/tournament';
 
 /** Dauer, mit der ohne gespeicherten Wert gespielt wird (`serverRules`). */
-const TIEBREAK_FALLBACK_MINUTES = 5;
+export const TIEBREAK_FALLBACK_MINUTES = 5;
 
 export function finalsConfigWithPreset(
   bisher: FinalsConfig | undefined,

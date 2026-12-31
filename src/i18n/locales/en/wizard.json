@@ -335,7 +335,7 @@
       "semifinals": "Play semifinals simultaneously",
       "quarterfinals": "Play quarterfinals simultaneously",
       "roundOf16": "Play round of 16 simultaneously",
-      "hint": "With multiple fields, matches can take place simultaneously"
+      "hint": "With multiple fields, matches can take place simultaneously."
     },
     "tiebreaker": {
       "title": "In Case of Draw",
