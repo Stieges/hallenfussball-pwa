@@ -861,9 +861,11 @@ export function mapTournamentToSupabase(
   // Ein literales `false` hier sperrt anonyme Leser aus einem öffentlichen Turnier aus.
   const isPublic = tournament.isPublic ?? false;
 
-  const teamRows = tournament.teams.map((team) =>
-    mapTeamToSupabase(team, tournament.id, ownerId, isPublic)
-  );
+  // @FU-156/@W3-058: sort_order = Listenplatz. Auf ihn zeigt die Schiedsrichter-Nummer bei „Teams pfeifen“.
+  const teamRows = tournament.teams.map((team, index) => ({
+    ...mapTeamToSupabase(team, tournament.id, ownerId, isPublic),
+    sort_order: index,
+  }));
   // C-SPIELNUMMER-FEHLT: nie `match_number = NULL` schreiben – fehlt die Nummer lokal, gilt die Rückfallregel.
   const matchRows = ensureMatchNumbers(tournament.matches).map((match) =>
     mapMatchToSupabase(match, tournament.id, ownerId, isPublic)

@@ -7,7 +7,8 @@
  * - Team renaming with cascading updates
  */
 
-import { Match, Team, Tournament } from '../types/tournament';
+import { Match, Team, Tournament, RefereeConfig } from '../types/tournament';
+import { releaseTeamReferee, renumberTeamReferees } from './teamRefereeRenumber';
 import { matchInvolvesTeam } from '../core/models/matchSlot';
 
 /**
@@ -118,6 +119,8 @@ export interface TeamDeletionResult {
   // Updated data
   updatedTeams: Team[];
   updatedMatches: Match[];
+  /** @W3-057: Wahlen von Hand, nach dem Entfernen oder Löschen nachgezogen. */
+  updatedRefereeConfig?: RefereeConfig;
 
   // For undo capability
   removedMatchIds: string[];
@@ -132,7 +135,7 @@ export interface TeamDeletionResult {
  * - @ET-073: a team in the final round is not removed at all
  */
 export function deleteTeamSafely(
-  tournament: Pick<Tournament, 'teams' | 'matches'>,
+  tournament: Pick<Tournament, 'teams' | 'matches' | 'refereeConfig'>,
   teamId: string
 ): TeamDeletionResult {
   const team = tournament.teams.find(t => t.id === teamId);
@@ -151,6 +154,7 @@ export function deleteTeamSafely(
       matchesPreserved: 0,
       updatedTeams: tournament.teams,
       updatedMatches: tournament.matches,
+      updatedRefereeConfig: tournament.refereeConfig,
       removedMatchIds: [],
     };
   }
@@ -169,9 +173,11 @@ export function deleteTeamSafely(
         : t
     );
 
-    // Remove only unprotected matches
-    const updatedMatches = tournament.matches.filter(
-      m => !unprotectedIds.includes(m.id)
+    // Remove only unprotected matches; @W3-057: das entfernte Team pfeift kein offenes Spiel mehr
+    const referees = releaseTeamReferee(
+      tournament.matches.filter(m => !unprotectedIds.includes(m.id)),
+      tournament.refereeConfig,
+      tournament.teams.findIndex(t => t.id === teamId),
     );
 
     return {
@@ -181,15 +187,18 @@ export function deleteTeamSafely(
       matchesRemoved: unprotectedIds.length,
       matchesPreserved: protectedIds.length,
       updatedTeams,
-      updatedMatches,
+      updatedMatches: referees.matches,
+      updatedRefereeConfig: referees.refereeConfig,
       removedMatchIds: unprotectedIds,
     };
   }
 
   // Team has NO protected matches - fully delete
   const updatedTeams = tournament.teams.filter(t => t.id !== teamId);
-  const updatedMatches = tournament.matches.filter(
-    m => !matchInvolvesTeam(m, teamId)
+  const referees = renumberTeamReferees(
+    tournament.matches.filter(m => !matchInvolvesTeam(m, teamId)),
+    tournament.refereeConfig,
+    tournament.teams.findIndex(t => t.id === teamId),
   );
 
   return {
@@ -199,7 +208,8 @@ export function deleteTeamSafely(
     matchesRemoved: unprotectedIds.length,
     matchesPreserved: 0,
     updatedTeams,
-    updatedMatches,
+    updatedMatches: referees.matches,
+    updatedRefereeConfig: referees.refereeConfig,
     removedMatchIds: unprotectedIds,
   };
 }

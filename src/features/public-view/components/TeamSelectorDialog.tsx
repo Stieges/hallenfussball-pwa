@@ -4,6 +4,7 @@
  * Werte und Handler kommen als Props aus usePublicViewFilters; kein Hook hier.
  * Texte wörtlich übernommen.
  */
+import { compareNames } from '../../../core/standings/nameOrder';
 import { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cssVars, dialogWidths } from '../../../design-tokens';
@@ -64,7 +65,8 @@ export const TeamSelectorDialog: React.FC<TeamSelectorDialogProps> = ({
           {t('teamSelector.none')}
         </Button>
         {/* Teams */}
-        {teams.map((team) => (
+        {/* @FU-156: immer alphabetisch, die Liste selbst folgt der Eingabe der Turnierleitung */}
+        {[...teams].sort((a, b) => compareNames(a.name, b.name)).map((team) => (
           <Button
             key={team.id}
             variant={myTeamId === team.id ? 'primary' : 'secondary'}

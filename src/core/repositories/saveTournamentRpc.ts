@@ -56,7 +56,8 @@ export interface SaveTournamentCall {
 
 /** Argumente der Server-Funktion; `version` bleibt aus der Turnierzeile heraus (die zählt der Server). */
 export function buildSaveTournamentArgs(call: SaveTournamentCall, base: number, fingerprint: string): SaveTournamentArgs {
-  const { tournamentRow, teamRows, plan } = call;
+  const { tournamentRow, plan } = call;
+  const { teamRows } = plan; // @FU-156: Schreibzeilen aus dem Plan; die Kennung entsteht weiter aus dem Endstand (`call.teamRows`)
   const existingTeamIds = new Set(plan.existingTeams.map((t) => t.id));
   const { version: _version, ...tournamentWithoutVersion } = tournamentRow;
   return {

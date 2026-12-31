@@ -282,6 +282,12 @@ export function applyReplan(
   preview: Extract<ReplanPreviewResult, { status: 'preview' }>
 ): Tournament {
   const keptById = new Map(preview.keptMatches.map((m) => [m.id, m]));
+  // @W3-057: bei „Teams pfeifen“ zählt der Generator nur die aktiven Teams, gespeichert wird die ganze Liste.
+  const activeTeams = tournament.teams.filter((team) => !team.isRemoved);
+  const listNumber = (referee: number | undefined): number | undefined =>
+    referee === undefined || tournament.refereeConfig?.mode !== 'teams'
+      ? referee
+      : tournament.teams.indexOf(activeTeams[referee - 1]) + 1;
   const matches: Match[] = preview.schedule.allMatches.map((m, index) => {
     // @W5-009: Das behaltene Spiel liegt mit seinen Ergebnissen im Plan.
     const kept = keptById.get(m.id);
@@ -308,7 +314,7 @@ export function applyReplan(
     finalType: m.finalType,
     label: m.label,
       scheduledTime: m.startTime,
-      referee: m.referee,
+      referee: listNumber(m.referee),
     });
   });
   // C-SPIELNUMMER-FEHLT (@SL-049): der neue Plan wird in Spielplan-Reihenfolge gezählt (neue Spiele tragen noch keine

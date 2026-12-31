@@ -181,7 +181,8 @@ function assignTeamReferees<T extends MatchLike>(matches: T[], teams: Team[]): T
   // Team-ID (nicht Name) -> Team-Nummer (Position in der Teamliste, 1, 2, 3...)
   const teamToNumber = new Map<string, number>();
   teams.forEach((team, index) => {
-    teamToNumber.set(team.id, index + 1);
+    // @W3-057: ein entferntes Team behält seinen Platz in der Liste, wird aber nicht mehr eingeteilt
+    if (!team.isRemoved) { teamToNumber.set(team.id, index + 1); }
   });
 
   // Group matches by field
