@@ -33,7 +33,7 @@ const errorOf = (groups: number | undefined, sizes: number[], config: FinalsConf
 const CASES: ReadonlyArray<[string, unknown, string, string]> = [
   ['Gruppenzahl fehlt', errorOf(undefined, [4, 4], { preset: 'top-4' }), 'Gruppenzahl fehlt', 'number of groups is missing'],
   ['Gruppenzahl passt nicht', errorOf(3, [4, 4], { preset: 'top-4' }), '(3)', '(3)'],
-  ['ab 3 Gruppen', errorOf(3, [4, 4, 4], { preset: 'top-4' }), '1 oder 2 Gruppen', '1 or 2 groups'],
+  ['3 Gruppen', errorOf(3, [4, 4, 4], { preset: 'top-4' }), 'noch nicht möglich', 'Not yet possible'],
   ['unbekannter Platz', errorOf(2, [4, 4], { preset: 'top-4', placements: [9] }), 'Platz 9', 'place 9'],
   ['ohne Halbfinale', errorOf(2, [4, 4], { preset: 'final-only', placements: [3] }), 'Halbfinale', 'semi-final'],
   ['Platz 5 bei 1 Gruppe', errorOf(1, [6], { preset: 'top-4', placements: [5] }), 'nur bei 2 Gruppen', 'only with 2 groups'],
@@ -65,7 +65,7 @@ describe('Neu-Planen: Rat je Fehlerart statt „Mindestpause senken oder ein Fel
   };
 
   it.each<[string, number, FinalsConfig, string]>([
-    ['3 Gruppen', 3, { preset: 'top-4' }, 'replan.suggestionFinals.chooseFinals'],
+    ['3 Gruppen', 3, { preset: 'top-4' }, 'replan.suggestionFinals.followsLater'],
     ['Platz 3 ohne Halbfinale', 2, { preset: 'final-only', placements: [3] }, 'replan.suggestionFinals.placements'],
   ])('%s', async (_name, groups, config, suggestion) => {
     const preview = buildReplanPreview(tournament(groups, config));

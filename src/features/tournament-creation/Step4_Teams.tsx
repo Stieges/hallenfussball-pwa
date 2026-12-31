@@ -18,6 +18,7 @@ import { toggleHostTeam } from './utils/hostOpeningSummary';
 import { useTeamRemovalGuard } from '../../components/dialogs/useTeamRemovalGuard';
 import { distributeEvenly, groupAssignmentProblem } from '../../core/models/groupAssignment';
 import { GroupAssignmentNotice } from './components/GroupAssignmentNotice';
+import { FinalsDefaultNotice } from './components/FinalsDefaultNotice';
 import styles from './Step4_Teams.module.css';
 
 interface Step4Props {
@@ -379,6 +380,7 @@ export const Step4_Teams: React.FC<Step4Props> = ({
       )}
 
       <GroupAssignmentNotice formData={formData} onDistribute={handleAutoAssignGroups} />
+      <FinalsDefaultNotice formData={formData} />
 
       {/* Solange der Kasten zur Einteilung steht, kein zweiter Hinweis darunter */}
       {teams.length > 0 && !assignmentProblem && (

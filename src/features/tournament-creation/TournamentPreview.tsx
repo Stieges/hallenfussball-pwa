@@ -252,7 +252,7 @@ export const TournamentPreview: React.FC<TournamentPreviewProps> = ({
          currentTournament.finalsConfig.preset !== 'none' && (
           <PreviewFinalsBox
             config={currentTournament.finalsConfig}
-            numberOfGroups={currentTournament.numberOfGroups ?? 2}
+            shownPreset={withEffectiveFinals(currentTournament).finalsConfig?.preset ?? 'none'}
             numberOfFields={currentTournament.numberOfFields}
             hasQuarterfinals={schedule.allMatches.some((match) => match.phase === 'quarterfinal')}
             onChange={handleFinalsConfigChange}

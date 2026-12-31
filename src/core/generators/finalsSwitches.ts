@@ -9,5 +9,5 @@ export const FINALS_ALLOCATION_ENABLED: boolean = false;
 /** 16 Teams (Achtelfinale); wird mit B3.2 eingeschaltet. */
 export const FINALS_ROUND_OF_16_ENABLED: boolean = false;
 
-/** Finalrunde ab 3 Gruppen und 8 Teams bei 2 Gruppen; wird mit B1.5 (Assistent) eingeschaltet. */
-export const FINALS_NEW_TEMPLATES_ENABLED: boolean = false;
+/** Finalrunde ab 3 Gruppen und 8 Teams bei 2 Gruppen; seit B1.5 PR 2b-2 an. */
+export const FINALS_NEW_TEMPLATES_ENABLED: boolean = true;

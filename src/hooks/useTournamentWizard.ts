@@ -11,9 +11,8 @@ import { useTranslation } from 'react-i18next';
 import type { ConfirmFn } from '../components/ui/ConfirmDialog';
 import { Tournament, TournamentType, PlacementCriterion } from '../types/tournament';
 import { countMatchesWithResults, deleteTeamSafely } from '../utils/teamHelpers';
-import { getSportConfig, DEFAULT_SPORT_ID } from '../config/sports';
 import { TournamentCreationService } from '../core/services/TournamentCreationService';
-import { finalsConfigWithPreset } from '../core/models/finalsDefaults';
+import { followFinals, type FinalsNotice } from '../features/tournament-creation/model/finalsSelection';
 import { withGroupCount } from '../core/models/groupAssignment';
 import { followRefereeDefault } from '../core/models/refereeDefault';
 import { useRepository } from './useRepository';
@@ -68,6 +67,9 @@ export interface UseTournamentWizardReturn {
   scheduleError: string | null;
   hasResults: boolean;
   lastSavedDataRef: React.RefObject<string>;
+
+  /** @TM-177: Meldung, wenn der Assistent die Finalrunde selbst umgestellt hat. Nicht Teil des Turniers. */
+  finalsNotice: FinalsNotice | null;
 
   // Actions
   setStep: (step: number) => void;
@@ -154,6 +156,7 @@ export function useTournamentWizard(
   const [visitedSteps, setVisitedSteps] = useState<Set<number>>(initialVisitedSteps);
   const [stepErrors, setStepErrors] = useState<Record<number, string[]>>({});
   const [scheduleError, setScheduleError] = useState<string | null>(null);
+  const [finalsNotice, setFinalsNotice] = useState<FinalsNotice | null>(null);
   // @W5-039: ein geöffnetes Turnier gilt als gespeichert, bis etwas geändert wird -- Öffnen, „Weiter“ ohne Änderung und
   // Schließen des Tabs erzeugen keinen Schreibauftrag. Ein neues Turnier (nichts geöffnet) beginnt leer und speichert beim ersten Inhalt.
   const [openedSnapshot] = useState(() => (existingTournament ? JSON.stringify(existingTournament) : ''));
@@ -167,6 +170,7 @@ export function useTournamentWizard(
 
   // Update form data
   const updateForm = useCallback(<K extends keyof Tournament>(field: K, value: Tournament[K]) => {
+    if (field === 'finalsConfig') { setFinalsNotice(null); } // eigene Wahl: die Meldung ist erledigt
     setFormData((prev) => {
       // @GB-016: eine neue Gruppenzahl löst die Einteilung auf
       const updated = field === 'numberOfGroups' ? withGroupCount(prev, value as number) : { ...prev, [field]: value };
@@ -187,10 +191,11 @@ export function useTournamentWizard(
         }
       }
 
-      // When switching to groupsAndFinals, apply sport-specific default finals preset
-      if (field === 'groupSystem' && value === 'groupsAndFinals') {
-        const sportConfig = getSportConfig(prev.sportId ?? DEFAULT_SPORT_ID);
-        updated.finalsConfig = finalsConfigWithPreset(prev.finalsConfig, sportConfig.defaults.defaultFinalsPreset, prev);
+      // @TM-177/@TM-245/@TM-246: die Finalrunde folgt Turnierform, Gruppen- und Teamzahl
+      if (field === 'groupSystem' || field === 'numberOfGroups' || field === 'numberOfTeams') {
+        const followed = followFinals(prev, updated, field);
+        if (followed.finalsConfig) { updated.finalsConfig = followed.finalsConfig; }
+        if (followed.notice) { setFinalsNotice(followed.notice); }
       }
 
       return updated;
@@ -428,6 +433,7 @@ export function useTournamentWizard(
     visitedSteps,
     stepErrors,
     scheduleError,
+    finalsNotice,
     hasResults,
     lastSavedDataRef,
 

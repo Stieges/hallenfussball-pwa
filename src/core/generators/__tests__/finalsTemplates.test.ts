@@ -114,7 +114,7 @@ describe('@TM-142 Die Vorlage „Top 4“ paart die Halbfinals nach dem Verbands
     expect(keyOf(plan).slice(2)).toEqual(['Spiel um Platz 3', 'Finale']);
   });
 
-  it.each(['top-4', 'top-8', 'top-16', 'all-places'] as const)(
+  it.each(['top-4', 'all-places'] as const)(
     '@TM-142 Gegenbeispiel (%s, 2 Gruppen): im Halbfinale treffen nie zwei Teams derselben Gruppe aufeinander',
     (preset) => {
       const semis = cup({ preset }).filter((d) => d.phase === 'semifinal');
@@ -125,6 +125,19 @@ describe('@TM-142 Die Vorlage „Top 4“ paart die Halbfinals nach dem Verbands
       }
     },
   );
+
+  it('@TM-142 Gegenbeispiel (top-8, 2 Gruppen zu 5): im Viertelfinale treffen nie zwei Teams derselben Gruppe aufeinander', () => {
+    const quarter = buildFinalsTemplate(2, [5, 5], { preset: 'top-8' }).filter((d) => d.phase === 'quarterfinal');
+    expect(quarter).toHaveLength(4);
+    for (const game of quarter) {
+      const groupOf = (ref: string) => /^group-([a-z])-/.exec(ref)?.[1];
+      expect(groupOf(game.teamASource)).not.toBe(groupOf(game.teamBSource));
+    }
+  });
+
+  it('@TM-142 Gegenbeispiel: 16 Teams bei 2 Gruppen werden nicht angeboten', () => {
+    expect(() => cup({ preset: 'top-16' })).toThrow(/höchstens die ersten zwei/);
+  });
 });
 
 describe('A-12a Phase je Spiel aus dem Generator (C-FINALPHASE-AUS-ID)', () => {
@@ -148,10 +161,16 @@ describe('@TM-002 Die eigene Vorlage bezieht jede Gruppe ein (Zeile 2 Gruppen ×
     expect([...groups].sort()).toEqual(['a', 'b']);
   });
 
-  it.each([3, 4, 8])('@TM-002 Gegenbeispiel: %i Gruppen ergeben einen sichtbaren Fehler (nur 1 oder 2 Gruppen), keinen Plan ohne Gruppe C', (groups) => {
-    const sizes = Array.from({ length: groups }, () => 4);
-    expect(() => buildFinalsTemplate(groups, sizes, { preset: 'top-4' })).toThrow(FinalsTemplateError);
-    expect(() => buildFinalsTemplate(groups, sizes, { preset: 'top-4' })).toThrow(/nur für 1 oder 2 Gruppen/);
+  it('@TM-002 Gegenbeispiel: 3 Gruppen ergeben einen sichtbaren Fehler, keinen Plan ohne Gruppe C', () => {
+    expect(() => buildFinalsTemplate(3, [4, 4, 4], { preset: 'top-4' })).toThrow(FinalsTemplateError);
+    expect(() => buildFinalsTemplate(3, [4, 4, 4], { preset: 'top-4' })).toThrow(/folgt/);
+  });
+
+  it.each([[4, 'top-4', 'abcd'], [8, 'top-8', 'abcdefgh']] as const)('@TM-002 %i Gruppen: die Finalrunde bezieht jede Gruppe ein', (groups, preset, letters) => {
+    const plan = buildFinalsTemplate(groups, Array.from({ length: groups }, () => 4), { preset });
+    const used = new Set(plan.flatMap(sides).flatMap((ref) => /^group-([a-z])-/.exec(ref)?.[1] ?? []));
+
+    expect([...used].sort().join('')).toBe(letters);
   });
 });
 

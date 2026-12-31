@@ -39,15 +39,20 @@ import {
 } from './scheduleHelpers'
 import { knockoutRestGaps, type RestPause } from './knockoutRestGaps'
 import { derivePhasePause, phasePauseMs } from './finalsPhasePause'
+import { withEffectiveFinals } from './finalsChoice'
 
 // ============================================================================
 // MAIN FUNCTION
 // ============================================================================
 
 export function generateFullSchedule(
-  tournament: Tournament,
+  input: Tournament,
   locale: 'de' | 'en' = 'de'
 ): GeneratedSchedule {
+  // @TM-229/@TM-004: wird neu geplant (keine gespeicherten Spiele), gilt die abgeleitete Finalrunde – auch auf den
+  // Lesepfaden. Mit gespeicherten Spielen bleibt die Einstellung unberührt (eingefrorener Lesepfad, @TM-180/@TM-181).
+  const tournament = input.matches.length > 0 ? input : withEffectiveFinals(input)
+
   // Validierung
   if (tournament.teams.length === 0) {
     throw new Error('Tournament must have at least one team')

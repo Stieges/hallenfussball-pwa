@@ -2,13 +2,7 @@
  * @W4-010 / @TM-174: Der gedruckte Spielplan zeigt die eingeschobene Pause nur mit ihren Zeiten (den Grund sieht nur die
  * Turnierleitung am Gerät); sie bleibt beim Spiel, vor dem sie steht, und zählt zur Höhe.
  */
-import { describe, expect, it, vi } from 'vitest';
-
-vi.mock('../../../core/generators/finalsSwitches', () => ({
-  FINALS_NEW_TEMPLATES_ENABLED: true,
-  FINALS_ALLOCATION_ENABLED: true,
-  FINALS_ROUND_OF_16_ENABLED: true,
-}));
+import { describe, expect, it } from 'vitest';
 
 import { generateFullSchedule } from '../../../core/generators';
 import { printFinals, printMatchTable } from '../../../design-tokens/print-sheet';

@@ -11,12 +11,15 @@ import { AufklappBlock } from '../../../components/ui/molecules/AufklappBlock';
 import { KastenHinweis, OptionenKasten } from '../../../components/ui/molecules/OptionenKasten';
 import { ZeilenStapel } from '../../../components/ui/molecules/BeschriftungsZeile';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
+import { planFinalsRounds } from '../model/finalsChoices';
 import { TiebreakerRow } from './TiebreakerRow';
 import { TiebreakerDuration } from './TiebreakerDuration';
 import { hatAbweichung, ohneRunden, sichtbareRunden, wirksameRegel } from './tiebreakerAbweichung';
 
 interface FinalsTiebreakerProps {
   formData: Partial<Tournament>;
+  /** Die angezeigte (abgeleitete) Wahl; fehlt sie, gilt die gespeicherte. */
+  shown?: FinalsConfig;
   onUpdate: <K extends keyof Tournament>(field: K, value: Tournament[K]) => void;
 }
 
@@ -37,12 +40,12 @@ const dauerKey = (modi: ReadonlySet<TiebreakerMode>) => {
     : 'finalsConfig.tiebreaker.overtimeDuration' as const;
 };
 
-export const FinalsTiebreaker: React.FC<FinalsTiebreakerProps> = ({ formData, onUpdate }) => {
+export const FinalsTiebreaker: React.FC<FinalsTiebreakerProps> = ({ formData, shown, onUpdate }) => {
   const { t } = useTranslation('wizard');
   const rundenId = useId();
   const [geoeffnet, setGeoeffnet] = useState(false);
   const [fragtNach, setFragtNach] = useState(false);
-  const preset = formData.finalsConfig?.preset ?? 'none';
+  const preset = (shown ?? formData.finalsConfig)?.preset ?? 'none';
 
   if (preset === 'none') {
     return null;
@@ -53,13 +56,14 @@ export const FinalsTiebreaker: React.FC<FinalsTiebreakerProps> = ({ formData, on
   const alle = formData.finalsConfig?.tiebreaker ?? TIEBREAK_FALLBACK_MODE;
   const dauer = formData.finalsConfig?.tiebreakerDuration ?? 5;
   const runden = formData.finalsConfig?.tiebreakerByRound;
-  const abweichung = hatAbweichung(preset, alle, runden);
+  // nur Runden, die der Plan hat; ohne erzeugbaren Plan die des Typs
+  const rundenZeilen = planFinalsRounds(formData) ?? sichtbareRunden(preset);
+  const abweichung = hatAbweichung(rundenZeilen, alle, runden);
   const offen = abweichung || geoeffnet;
-  const rundenZeilen = sichtbareRunden(preset);
   const mitZeit = new Set(rundenZeilen.map((runde) => wirksameRegel(runde, alle, runden)).filter((mode) => mode !== 'shootout'));
 
   const speichere = (aenderung: Partial<FinalsConfig>) =>
-    onUpdate('finalsConfig', { ...formData.finalsConfig, preset, ...aenderung });
+    onUpdate('finalsConfig', { preset, ...formData.finalsConfig, ...aenderung });
 
   const waehleAlle = (tiebreaker: TiebreakerMode) => {
     setGeoeffnet(offen);

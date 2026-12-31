@@ -31,10 +31,15 @@ const rowStyle: CSSProperties = {
 const boxStyle: CSSProperties = {
   width: cssVars.iconSizes.sm,
   height: cssVars.iconSizes.sm,
-  marginTop: cssVars.spacing.xs,
+  margin: 0,
   flexShrink: 0,
   cursor: 'pointer',
   accentColor: cssVars.colors.primary,
+};
+
+// Kästchen und erste Textzeile gleich hoch, damit beide auf einer Höhe stehen
+const textStyle: CSSProperties = {
+  lineHeight: cssVars.iconSizes.sm,
 };
 
 const labelStyle: CSSProperties = {
@@ -45,6 +50,7 @@ const labelStyle: CSSProperties = {
 const hintStyle: CSSProperties = {
   display: 'block',
   marginTop: cssVars.spacing.xs,
+  lineHeight: 'normal', // die enge Zeile oben gilt nur der Beschriftung, mehrzeilige Hinweise nicht
   color: cssVars.colors.textSecondary,
   fontSize: cssVars.fontSizes.xs,
 };
@@ -61,7 +67,7 @@ export function CheckboxField({ checked, onChange, label, hint, disabled = false
         style={disabled ? { ...boxStyle, cursor: 'default' } : boxStyle}
         data-testid={testId}
       />
-      <span>
+      <span style={textStyle}>
         <span style={labelStyle}>{label}</span>
         {hint !== undefined && <span style={hintStyle}>{hint}</span>}
       </span>

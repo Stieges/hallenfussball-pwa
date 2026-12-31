@@ -1,10 +1,10 @@
 /**
  * Angebot der Finalrunde aus den Angaben des Assistenten (Record Turniermodi, @TM-175, @TM-176). Reine Rechnung.
  */
-import { withEffectiveFinals } from '../../../core/generators/finalsChoice';
+import { effectiveFinalsChoice, type EffectiveFinalsChoice } from '../../../core/generators/finalsChoice';
 import { finalsOffers, type FinalsOffer } from '../../../core/generators/finalsOffer';
 import { buildFinalsTemplate } from '../../../core/generators/finalsTemplates';
-import type { FinalsPreset, Tournament } from '../../../types/tournament';
+import type { FinalsPreset, TiebreakerRoundKey, Tournament } from '../../../types/tournament';
 import { getUniqueGroups } from '../../../utils/groupHelpers';
 
 /** Teams je Gruppe: sind alle zugeteilt, die echten Größen; sonst die Teamzahl gleichmäßig verteilt. */
@@ -40,17 +40,29 @@ export function finalsChoices(data: Partial<Tournament>): { offers: FinalsOffer[
   };
 }
 
-/**
- * Ob der Plan zu diesen Angaben ein Viertelfinale hat (@W4-046: nur dann gibt es dafür den Haken). Gefragt wird die
- * Vorlage des Erzeugers mit der abgeleiteten Wahl; Platzierungsspiele ändern daran nichts. Nicht erzeugbar: nein.
- */
-export function planHasQuarterfinals(data: Partial<Tournament>): boolean {
-  const config = withEffectiveFinals(data).finalsConfig;
-  if (!config) { return false; }
+/** Die angezeigte Finalrunde: alte Einstellungen so gelesen, wie sie gespielt werden (@TM-229, @TM-004). Nie speichern. */
+export function shownFinals(data: Partial<Tournament>): EffectiveFinalsChoice | undefined {
+  // mit den geplanten Größen, auch wenn die Einteilung gerade aufgelöst ist
+  return data.finalsConfig && effectiveFinalsChoice(data.finalsConfig, plannedGroupSizes(data), data.matches ?? []);
+}
+
+/** Runden des Plans zu diesen Angaben (angezeigte Wahl, Vorlage des Erzeugers); `undefined`, wenn nicht erzeugbar. */
+export function planFinalsRounds(data: Partial<Tournament>): TiebreakerRoundKey[] | undefined {
+  const config = shownFinals(data)?.config;
+  if (!config) { return undefined; }
   try {
-    return buildFinalsTemplate(data.numberOfGroups, plannedGroupSizes(data), { preset: config.preset })
-      .some((match) => match.phase === 'quarterfinal');
+    const plan = buildFinalsTemplate(data.numberOfGroups, plannedGroupSizes(data), config);
+    if (plan.length === 0) { return undefined; }
+    const isPlacement = (finalType: (typeof plan)[number]['finalType']) => finalType !== undefined && finalType !== 'final';
+    const rounds: TiebreakerRoundKey[] = (['roundOf16', 'quarterfinal', 'semifinal', 'final'] as const)
+      .filter((round) => plan.some((match) => match.phase === round && !isPlacement(match.finalType)));
+    return plan.some((match) => isPlacement(match.finalType)) ? [...rounds, 'placement'] : rounds;
   } catch {
-    return false;
+    return undefined;
   }
+}
+
+/** Ob der Plan zu diesen Angaben ein Viertelfinale hat (@W4-046: nur dann gibt es dafür den Haken). */
+export function planHasQuarterfinals(data: Partial<Tournament>): boolean {
+  return planFinalsRounds(data)?.includes('quarterfinal') ?? false;
 }

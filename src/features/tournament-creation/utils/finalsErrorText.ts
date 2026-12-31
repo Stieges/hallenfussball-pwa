@@ -5,14 +5,15 @@
 import type { TFunction } from 'i18next';
 import { FinalsPlanInvalidError, FinalsTemplateError, type FinalsTemplateTextKey } from '../../../core/generators/finalsTemplates';
 
-export type FinalsSuggestionKey = `replan.suggestionFinals.${'assignGroups' | 'chooseFinals' | 'placements' | 'moreTeams'}`;
+export type FinalsSuggestionKey =
+  `replan.suggestionFinals.${'assignGroups' | 'chooseFinals' | 'followsLater' | 'roundOf16' | 'placements' | 'moreTeams'}`;
 
 const SUGGESTION: Readonly<Record<FinalsTemplateTextKey, FinalsSuggestionKey>> = {
   groupCountMissing: 'replan.suggestionFinals.assignGroups',
   groupCountMismatch: 'replan.suggestionFinals.assignGroups',
   onlyOneOrTwoGroups: 'replan.suggestionFinals.chooseFinals',
-  roundOf16Follows: 'replan.suggestionFinals.chooseFinals',
-  followsLater: 'replan.suggestionFinals.chooseFinals',
+  roundOf16Follows: 'replan.suggestionFinals.roundOf16',
+  followsLater: 'replan.suggestionFinals.followsLater',
   winnerMissing: 'replan.suggestionFinals.chooseFinals',
   tooManyPerGroup: 'replan.suggestionFinals.chooseFinals',
   tooManyGroups: 'replan.suggestionFinals.chooseFinals',

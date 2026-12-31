@@ -4,15 +4,8 @@
  * dem Spiel um Platz 3). Geprüft über den echten Weg `generateFullSchedule`; „Reihenfolge“ = Spielplan-Reihenfolge
  * (Spielnummer, die seit #300 Anstoß, dann Feld folgt).
  */
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-// B1.4: Die Zeile mit Viertelfinale braucht die neuen Vorlagen (Sperre bis B1.5); `switches.on` ist nur der Testeingang.
-const switches = vi.hoisted(() => ({ on: false }));
-vi.mock('../finalsSwitches', () => ({
-  get FINALS_NEW_TEMPLATES_ENABLED() { return switches.on; },
-  FINALS_ALLOCATION_ENABLED: false,
-  FINALS_ROUND_OF_16_ENABLED: false,
-}));
 import { generateFullSchedule, generatePlayoffDefinitions, generatePlayoffSchedule } from '..';
 import type { FinalsConfig, Team, Tournament } from '../../../types/tournament';
 import type { ScheduledMatch } from '../scheduleTypes';
@@ -112,8 +105,8 @@ describe('@TM-144 Platzierungsspiele liegen vor dem Finale, das Finale ist das l
 
   // Die Regel gilt für jede Vorlage (Änderungsprotokoll Turniermodi 2026-10-15: „7, 5, 3, Finale“, Finale zuletzt auf Feld 1)
   describe.each(FIELDS)('weitere Vorlagen mit %i Feld(ern)', (fields) => {
-    // Ab 3 Gruppen legt der Generator seit A-12a keine Finalrunde mehr an (Plan GA4 v2, Daniel E6); die Reihenfolge
-    // der Vorlagen Top 8/Top 16 prüft hier der Planer der Finalrunde selbst (ohne die Sperre von `buildFinalsTemplate`).
+    // Das Achtelfinale (Top 16) folgt noch; die Reihenfolge der Vorlagen Top 8/Top 16 prüft hier der Planer der
+    // Finalrunde selbst (ohne das Angebot von `buildFinalsTemplate`).
     it('Top 8 (4 Gruppen): Viertelfinale ohne Spiele um Platz 5 und 7, Finale zuletzt auf Feld 1 (Planer der Finalrunde)', () => {
       const labels = plannedLabels(4, 'top-8', fields);
 
@@ -128,8 +121,8 @@ describe('@TM-144 Platzierungsspiele liegen vor dem Finale, das Finale ist das l
       expectPlannedFinalLastOnFieldOne(8, 'top-16', fields);
     });
 
-    it('A-12a Gegenbeispiel: 4 Gruppen mit Top 8 legt der Generator nicht an (sichtbarer Fehler statt Plan)', () => {
-      expect(() => generateFullSchedule(cupOf({ preset: 'top-8' }, fields, 4, 4))).toThrow(/nur für 1 oder 2 Gruppen/);
+    it('A-12a Gegenbeispiel: 3 Gruppen mit Top 8 legt der Generator nicht an (sichtbarer Fehler statt Plan)', () => {
+      expect(() => generateFullSchedule(cupOf({ preset: 'top-8' }, fields, 3, 4))).toThrow(/folgt/);
     });
 
     it('Top 4 mit einer Gruppe (@TM-142): Spiel um Platz 3 vor dem Finale, Finale zuletzt auf Feld 1', () => {
@@ -141,10 +134,7 @@ describe('@TM-144 Platzierungsspiele liegen vor dem Finale, das Finale ist das l
   });
 
   describe.each(FIELDS)('@TM-144:teil mit Viertelfinale, %i Feld(er) (neue Vorlagen)', (fields) => {
-    afterEach(() => { switches.on = false; });
-
     it('@TM-144:teil Viertelfinale, Halbfinale, Spiel um Platz 3, Finale – Finale zuletzt auf Feld 1', () => {
-      switches.on = true;
       const schedule = generateFullSchedule(cupOf({ preset: 'top-8' }, fields, 4, 4));
 
       expect(finalRoundLabels(schedule.allMatches)).toEqual([

@@ -5,7 +5,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 
-// B1.4: Die Vorlagen ab 3 Gruppen sind bis B1.5 gesperrt; die Schalter sind nur der Testeingang.
+// Achtelfinale und Auffüller folgen noch; die Schalter sind hier der Testeingang.
 vi.mock('../finalsSwitches', () => ({
   FINALS_NEW_TEMPLATES_ENABLED: true,
   FINALS_ALLOCATION_ENABLED: true,

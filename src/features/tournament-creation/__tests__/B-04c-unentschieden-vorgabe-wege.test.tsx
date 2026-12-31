@@ -27,7 +27,7 @@ const VORGABE = { tiebreaker: 'shootout', tiebreakerDuration: 5 };
 const CSV = `Team,Gruppe\n${['A', 'A', 'A', 'A', 'B', 'B', 'B', 'B'].map((g, i) => `Team ${String(i + 1)},${g}`).join('\n')}`;
 
 const turnier = (finalsConfig?: FinalsConfig, extra: Partial<Tournament> = {}): Tournament => ({
-  ...TournamentCreationService.draftFrom(),
+  ...TournamentCreationService.draftFrom({ numberOfTeams: 8, numberOfGroups: 2 }),
   title: 'Hallencup Nord',
   groupSystem: 'groupsAndFinals',
   finalsConfig,
@@ -51,9 +51,6 @@ function assistentMitFrage(start: Tournament) {
   }
   render(<Harness />);
   const waehle = (preset: string) => {
-    if (!screen.queryByTestId(`finals-preset-${preset}`)) {
-      fireEvent.click(screen.getByTestId('finals-advanced-options-toggle'));
-    }
     fireEvent.click(screen.getByTestId(`finals-preset-${preset}`));
   };
   return { api, waehle, config: () => api.current.formData.finalsConfig };
@@ -91,9 +88,9 @@ describe('erste Finalrunde: die Regel der Sportart steht drin', () => {
 describe('bestehende Finalrunde: nichts ändert sich still', () => {
   it('Top 4 ohne Regel → andere Größe bleibt ohne Regel', () => {
     const { waehle, config } = assistentMitFrage(turnier({ preset: 'top-4' }));
-    waehle('all-places');
+    waehle('final-only');
 
-    expect(config()?.preset).toBe('all-places');
+    expect(config()?.preset).toBe('final-only');
     expect(config()?.tiebreaker).toBeUndefined();
     expect(config()?.tiebreakerDuration).toBeUndefined();
   });
@@ -147,7 +144,7 @@ describe('bestehende Finalrunde: nichts ändert sich still', () => {
     render(<FinalsPlacementOptions formData={{ finalsConfig: config, numberOfFields: 2, numberOfGroups: 2 }} onUpdate={onUpdate} />);
     fireEvent.click(screen.getAllByRole('checkbox')[0]);
     cleanup();
-    render(<PreviewFinalsBox config={config} numberOfGroups={2} numberOfFields={2} hasQuarterfinals={false} onChange={onChange} />);
+    render(<PreviewFinalsBox config={config} numberOfFields={2} hasQuarterfinals={false} onChange={onChange} />);
     fireEvent.click(screen.getAllByRole('checkbox')[0]);
 
     for (const neu of [onUpdate.mock.calls[0][1] as FinalsConfig, onChange.mock.calls[0][0] as FinalsConfig]) {

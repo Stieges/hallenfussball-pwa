@@ -2,7 +2,8 @@
  * Voraussichtliche Dauer im Schritt „Modus“ – eine Rechnung für die Schätzung und die Dauerwarnung (@W4-051). Rein.
  * Bei Gruppen aus dem erzeugten Plan (`groupPlan`), bei „Jeder gegen jeden“ aus `plannedMinutes`, sonst die Formel.
  */
-import type { Tournament, FinalsPreset } from '../../../types/tournament';
+import type { Tournament } from '../../../types/tournament';
+import { finalsMatchCount } from './smartConfigCalculator';
 import { DEFAULT_VALUES } from '../../../constants/tournamentOptions';
 import { effectiveRoundCount } from '../../../core/generators/repeatRounds';
 import type { GroupPlanEstimate } from './groupPlanEstimate';
@@ -17,38 +18,6 @@ export interface DurationFigures {
   /** null, solange der Plan noch gerechnet wird. */
   totalMinutes: number | null;
 }
-
-/**
- * Calculate estimated number of finals matches based on preset and groups
- */
-const calculateFinalsMatches = (preset: FinalsPreset, numberOfGroups: number): number => {
-  switch (preset) {
-    case 'none':
-      return 0;
-    case 'final-only':
-      return 1; // Just the final
-    case 'top-4':
-      return 4; // 2 semifinals + final + 3rd place
-    case 'top-8':
-      if (numberOfGroups >= 4) {
-        return 8; // 4 quarterfinals + 2 semifinals + final + 3rd place
-      }
-      return 4; // Falls back to top-4
-    case 'top-16':
-      if (numberOfGroups >= 8) {
-        return 15; // 8 round-of-16 + 4 QF + 2 SF + final
-      }
-      return 8;
-    case 'all-places':
-      // Approximate: depends on group count
-      if (numberOfGroups >= 4) {
-        return 12; // All placement matches for 4+ groups
-      }
-      return 6; // All placement matches for 2 groups
-    default:
-      return 0;
-  }
-};
 
 /** null bei unbrauchbaren Eingaben. `groupPlan`: undefined = wird noch gerechnet, null = kein Plan. */
 export function durationFigures(
@@ -94,10 +63,9 @@ export function durationFigures(
     groupPhaseMatches = matchesPerGroup * numberOfGroups;
   }
 
-  // Calculate finals matches
-  const finalsPreset = formData.finalsConfig?.preset ?? 'none';
+  // Calculate finals matches (dieselbe Zählung wie die Empfehlung, falls es keinen Plan gibt)
   const formulaFinalsMatches = groupSystem === 'groupsAndFinals'
-    ? calculateFinalsMatches(finalsPreset, numberOfGroups)
+    ? finalsMatchCount(teams, numberOfGroups, formData.finalsConfig?.preset ?? 'none', formData.finalsConfig?.placements)
     : 0;
   const finalsMatches = groupPlan?.finals.matches ?? formulaFinalsMatches;
 

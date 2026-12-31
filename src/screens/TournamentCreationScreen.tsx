@@ -12,6 +12,7 @@ import { groupAssignmentErrorText } from '../features/tournament-creation/utils/
 import { ScheduleErrorNotice } from '../features/tournament-creation/components/ScheduleErrorNotice';
 import { usePublishedSaveLock } from '../features/tournament-creation/hooks/usePublishedSaveLock';
 import { PendingReplanNotice } from '../features/tournament-creation/components/PendingReplanNotice';
+import { FinalsNoticeProvider } from '../features/tournament-creation/components/FinalsDefaultNotice';
 import { WizardSaveNotice } from '../features/tournament-creation/components/WizardSaveNotice';
 import { assertGroupAssignment, GroupAssignmentError } from '../core/models/groupAssignment';
 import { PublishErrorNotice } from '../features/tournament-creation/components/PublishErrorNotice';
@@ -101,7 +102,7 @@ export const TournamentCreationScreen: React.FC<TournamentCreationScreenProps> =
     // Actions
     setFormData,
     setScheduleError,
-    updateForm,
+    updateForm, finalsNotice,
     handleStepChange: wizardHandleStepChange,
     handleNavigateToStep: wizardHandleNavigateToStep,
     canGoNext,
@@ -599,7 +600,7 @@ export const TournamentCreationScreen: React.FC<TournamentCreationScreenProps> =
       {pendingReplan && <PendingReplanNotice />}
 
       {/* Schritte direkt eingebunden (@W1-046): ein Lade-Platzhalter ließe „Weiter“ wegspringen und den Klick verpuffen */}
-      <ErrorBoundary>
+      <FinalsNoticeProvider value={finalsNotice}><ErrorBoundary>
         <div
           className="step-content"
           data-slide={slideDirection}
@@ -690,7 +691,7 @@ export const TournamentCreationScreen: React.FC<TournamentCreationScreenProps> =
             </>
           )}
         </div>
-      </ErrorBoundary>
+      </ErrorBoundary></FinalsNoticeProvider>
 
       {/* Navigation - ausblenden wenn Step 6 (Preview hat eigene Navigation) */}
       {step !== 6 && (

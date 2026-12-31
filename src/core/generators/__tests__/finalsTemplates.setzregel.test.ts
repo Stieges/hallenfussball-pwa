@@ -1,13 +1,9 @@
 /**
- * B1.4 – Vorlagen nach der Setzregel über den echten Weg (`publish` → Cloud-Zeilen), mit eingeschaltetem Schalter.
- * Record Turniermodi: @TM-170, @TM-171, @TM-172, @TM-173. `:teil`, weil die Finalrunde ab 3 Gruppen bis B1.5 gesperrt
- * bleibt und das Achtelfinale (B3.2) fehlt.
+ * B1.4 – Vorlagen nach der Setzregel über den echten Weg (`publish` → Cloud-Zeilen), über die angebotenen Wahlen.
+ * Record Turniermodi: @TM-170, @TM-171, @TM-172, @TM-173. `:teil`, weil 3, 5, 6 und 7 Gruppen noch folgen
+ * und das Achtelfinale (B3.2) fehlt.
  */
-import { describe, expect, it, vi } from 'vitest';
-
-vi.mock('../finalsSwitches', () => ({
-  FINALS_NEW_TEMPLATES_ENABLED: true, FINALS_ALLOCATION_ENABLED: false, FINALS_ROUND_OF_16_ENABLED: false,
-}));
+import { describe, expect, it } from 'vitest';
 
 import type { FinalsConfig } from '../../../types/tournament';
 import { cupInput, firstRound, GROUPS, lines, originShort, publishedFinals, type Origin, type Row } from './finalsSetzregelKit';

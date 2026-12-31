@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { Tournament } from '../../../types/tournament';
 import { useToast } from '../../../components/ui/Toast/ToastContext';
 import { effectiveRoundCount } from '../../../core/generators/repeatRounds';
+import { shownFinals } from '../model/finalsChoices';
 import {
   LockedConstraints,
   MatchStructure,
@@ -210,7 +211,9 @@ export function useSmartConfig({
     const structure: MatchStructure = usesGroups
       ? {
           groupCount: formData.numberOfGroups ?? 2,
-          finalsPlan: formData.finalsConfig?.preset ?? 'none',
+          // @TM-229: gerechnet wird, was gespielt würde (abgeleitete Wahl), nicht das alte Gespeicherte
+          finalsPlan: shownFinals(formData)?.config.preset ?? 'none',
+          finalsPlacements: shownFinals(formData)?.config.placements,
         }
       : { rounds: effectiveRoundCount({ groupSystem: formData.groupSystem, numberOfRounds: formData.numberOfRounds }) }; // @TM-152
     const result = calculateRecommendation(availableHours, teamsToUse, constraints, structure);
@@ -230,11 +233,7 @@ export function useSmartConfig({
     getConstraints,
     lockTeams,
     constraintTeams,
-    formData.numberOfTeams,
-    formData.numberOfGroups,
-    formData.finalsConfig?.preset,
-    formData.groupSystem,
-    formData.numberOfRounds,
+    formData,
     availableHours,
     usesGroups,
     showWarning,

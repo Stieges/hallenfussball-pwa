@@ -41,10 +41,13 @@ describe('@TM-181 2 Gruppen mit „Alle Plätze“: dieselben Spiele wie vorher'
 });
 
 describe('@TM-004:teil Entwurf mit altem „Alle Plätze“ und 4 Gruppen', () => {
-  it('nur noch der Fehler der Sperre, nicht „nur bei 2 Gruppen“', async () => {
+  it('wird wie „4 Teams“ erzeugt: Halbfinale, Spiel um Platz 3 und Finale; gespeichert bleibt „Alle Plätze“', async () => {
     vi.stubGlobal('window', { crypto: globalThis.crypto });
     const service = new TournamentCreationService({ save: vi.fn(), get: vi.fn() } as unknown as ITournamentRepository);
 
-    await expect(service.publish(cupInput({ preset: 'all-places' }, GROUPS.slice(0, 4), 4))).rejects.toThrow(/nur für 1 oder 2 Gruppen/);
+    const published = await service.publish(cupInput({ preset: 'all-places' }, GROUPS.slice(0, 4), 4));
+
+    expect(published.finalsConfig?.preset).toBe('all-places');
+    expect(published.matches.filter((match) => match.isFinal === true)).toHaveLength(4);
   });
 });

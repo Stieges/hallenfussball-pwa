@@ -24,6 +24,7 @@ import { useTournamentWizard } from '../../../hooks/useTournamentWizard';
 import { FinalsConfiguration } from '../components/FinalsConfiguration';
 import { resolveTiebreakMode } from '../../../core/match/tiebreakDecision';
 import type { Tournament } from '../../../types/tournament';
+import { TournamentCreationService } from '../../../core/services/TournamentCreationService';
 
 vi.mock('../../../hooks/useRepository', () => ({
   useRepository: () => ({
@@ -34,11 +35,14 @@ vi.mock('../../../hooks/useRepository', () => ({
   }),
 }));
 
+// Acht Teams in zwei Gruppen: erst damit gibt es „4 Teams“ zu wählen (@TM-175, @TM-176)
+const ACHT_TEAMS = TournamentCreationService.draftFrom({ numberOfTeams: 8, numberOfGroups: 2 });
+
 type WizardApi = ReturnType<typeof useTournamentWizard>;
 const draftSpy = vi.fn<(t: Tournament) => void>();
 
 function Harness() {
-  const api: WizardApi = useTournamentWizard(undefined, () => Promise.resolve(false));
+  const api: WizardApi = useTournamentWizard(ACHT_TEAMS, () => Promise.resolve(false));
   return (
     <>
       <FinalsConfiguration formData={api.formData} onUpdate={api.updateForm} />

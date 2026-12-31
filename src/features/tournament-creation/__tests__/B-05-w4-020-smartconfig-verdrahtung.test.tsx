@@ -63,4 +63,16 @@ describe('@W4-020 Verdrahtung Smart Config', () => {
     });
     expect(result.current.recommendation?.totalMatches).toBe(28);
   });
+
+  it('@TM-229 altes „Top 8“ bei 2×5 (bisher als Halbfinale gespielt) → Empfehlung rechnet mit 4 K.-o.-Spielen', () => {
+    const teams = Array.from({ length: 10 }, (_, i) => ({ id: `t${String(i)}`, name: `Team ${String(i)}`, group: i < 5 ? 'A' : 'B' }));
+    const matches = [{ id: 'm1', round: 1, field: 1, phase: 'groupStage' as const }] as unknown as Tournament['matches'];
+    const { result } = renderHook(() => useSmartConfig({
+      formData: { ...gruppenFormData(), numberOfTeams: 10, finalsConfig: { preset: 'top-8' }, teams, matches }, onApply: vi.fn(),
+    }));
+    act(() => {
+      result.current.handleCalculate();
+    });
+    expect(result.current.recommendation?.totalMatches).toBe(24);
+  });
 });

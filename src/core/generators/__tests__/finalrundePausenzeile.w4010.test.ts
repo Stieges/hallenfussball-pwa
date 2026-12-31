@@ -2,13 +2,7 @@
  * @W4-010 (Record Wizard-Zeitrahmen) und @TM-174 (Turniermodi): die eingeschobene Pause steht mit Grund im Spielplan.
  * Hier die Rechnung: wo eine Pause steht, von wann bis wann – und wo keine (von Hand entstandene Lücken).
  */
-import { describe, expect, it, vi } from 'vitest';
-
-vi.mock('../finalsSwitches', () => ({
-  FINALS_NEW_TEMPLATES_ENABLED: true,
-  FINALS_ALLOCATION_ENABLED: true,
-  FINALS_ROUND_OF_16_ENABLED: true,
-}));
+import { describe, expect, it } from 'vitest';
 
 import { generateFullSchedule } from '../scheduleGenerator';
 import { formatTime } from '../scheduleHelpers';

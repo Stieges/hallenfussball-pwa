@@ -83,8 +83,10 @@ describe('@GB-016 – geänderte Gruppenzahl lässt die Einteilung verfallen', (
       .toEqual(s.groupsOfTeams().map(() => undefined));
     s.distributeOnTeamsStep();
     expect(s.sizesNow()).toEqual(after);
-    expect(s.plan()).toHaveLength(matches);
-    expect([...new Set(s.plan().map((m) => m.group))].sort()).toEqual(groups);
+    // @TM-177: der Gruppenwechsel setzt zugleich die Voreinstellung der Finalrunde – hier zählen die Gruppenspiele
+    const gruppenspiele = s.plan().filter((m) => m.phase === 'groupStage');
+    expect(gruppenspiele).toHaveLength(matches);
+    expect([...new Set(gruppenspiele.map((m) => m.group))].sort()).toEqual(groups);
   });
 
   it('T6 dieselbe Zahl noch einmal lässt die Einteilung stehen', () => {

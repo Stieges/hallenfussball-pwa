@@ -4,6 +4,8 @@
  */
 
 import type { FinalsPreset } from '../../../types/tournament';
+import { finalsOffers } from '../../../core/generators/finalsOffer';
+import { appliedPlacements } from '../model/finalsSelection';
 import i18next from 'i18next';
 
 const STORAGE_KEY = 'smartConfig';
@@ -68,52 +70,62 @@ export interface CalculationResult {
 export interface MatchStructure {
   groupCount?: number;
   finalsPlan?: FinalsPreset;
+  /** Gewählte Platzierungsspiele (@TM-004); fehlen sie, die der Vorlage. */
+  finalsPlacements?: number[];
   /** @TM-152: Rundenzahl bei „Jeder gegen jeden“ (ohne Gruppen), Vorgabe 1. */
   rounds?: number;
 }
 
-/**
- * Finalrunde, die der Generator bei dieser Gruppenzahl tatsächlich spielt (@W4-021).
- * Spiegelt die Rückfälle, mit denen die Finalrunde heute entsteht (Sperre der neuen Vorlagen).
- */
-export function effectiveFinalsPreset(groupCount: number, preset: FinalsPreset): FinalsPreset {
-  switch (preset) {
-    case 'top-16':
-      if (groupCount >= 8) {return 'top-16';}
-      return groupCount >= 4 ? 'top-8' : 'top-4';
-    case 'top-8':
-      return groupCount >= 4 ? 'top-8' : 'top-4';
-    case 'all-places':
-      if (groupCount === 2) {return 'all-places';}
-      return groupCount >= 4 ? 'top-8' : 'top-4';
-    default:
-      return preset;
-  }
+/** Teams je Gruppe bei gleichmäßiger Verteilung, größere Gruppen zuerst. */
+function evenSizes(teams: number, groupCount: number): number[] {
+  return Array.from({ length: groupCount }, (_, index) => Math.floor(teams / groupCount) + (index < teams % groupCount ? 1 : 0));
+}
+
+const FIELD_ORDER: readonly FinalsPreset[] = ['top-16', 'top-8', 'top-4'];
+
+/** Erzeugt der Generator diese Feldgröße? (Bei 2 Gruppen lässt er „Nur Finale“ und „Top 4“ auch ohne Ausgeschiedene zu.) */
+function isPlayable(sizes: readonly number[], preset: FinalsPreset): boolean {
+  const offer = finalsOffers(sizes).offers.find((candidate) => candidate.preset === preset);
+  return offer !== undefined && (offer.reason === undefined
+    || (offer.reason === 'noGroupEliminates' && sizes.length === 2 && offer.teams <= 4 && Math.min(...sizes) >= offer.teams / 2));
 }
 
 /**
- * Zahl der Finalspiele je wirksamer Wahl. Zählt wie vor B1.4; B1.5 stellt mit dem Öffnen auf den Plan um.
- * „Alle Plätze“ (nur 2 Gruppen): Platz 5 ab 3, Platz 7 ab 4 Teams in der kleinsten Gruppe.
+ * Finalrunde, die der Generator bei diesen Gruppen tatsächlich spielt (@W4-021): geht 16 nicht, 8, sonst 4; geht gar
+ * nichts (heute 3, 5, 6, 7 Gruppen), keine. „Alle Plätze“ bleibt bei 2 Gruppen so benannt.
  */
-function finalsMatchCount(preset: FinalsPreset, smallestGroup: number): number {
-  switch (preset) {
-    case 'final-only': return 1;
-    case 'top-4': return 4;
-    case 'top-8': return 10;
-    case 'top-16': return 16;
-    case 'all-places': return 4 + Number(smallestGroup >= 3) + Number(smallestGroup >= 4);
-    default: return 0;
-  }
+export function effectiveFinalsPreset(sizes: readonly number[], preset: FinalsPreset): FinalsPreset {
+  if (preset === 'none' || sizes.length < 2) { return 'none'; }
+  if (preset === 'final-only') { return isPlayable(sizes, preset) ? preset : 'none'; }
+  const wanted = preset === 'all-places' ? 'top-4' : preset;
+  const found = FIELD_ORDER.slice(FIELD_ORDER.indexOf(wanted)).find((candidate) => isPlayable(sizes, candidate));
+  if (found === undefined) { return 'none'; }
+  return preset === 'all-places' && sizes.length === 2 ? preset : found;
+}
+
+const FIELD_SIZE: Readonly<Record<FinalsPreset, number>> = {
+  none: 0, 'final-only': 2, 'top-4': 4, 'top-8': 8, 'top-16': 16, 'all-places': 4,
+};
+
+/** Zahl der Spiele der Finalrunde: Teams − 1 plus die Platzierungsspiele (@TM-004). */
+export function finalsMatchCount(
+  teams: number, groupCount: number, preset: FinalsPreset, placements?: number[],
+): number {
+  const sizes = evenSizes(teams, groupCount);
+  const played = effectiveFinalsPreset(sizes, preset);
+  if (played === 'none') { return 0; }
+  const extra = played === 'final-only' ? 0 : appliedPlacements({ preset: played, placements }, sizes).length;
+  return FIELD_SIZE[played] - 1 + extra;
 }
 
 /** Spielstruktur, die in die Empfehlung übernommen wird (nur bei mindestens 2 Gruppen). */
-function structureOf(structure: MatchStructure): Pick<Recommendation, 'groupCount' | 'finalsPlan'> {
+function structureOf(teams: number, structure: MatchStructure): Pick<Recommendation, 'groupCount' | 'finalsPlan'> {
   if (structure.groupCount === undefined || structure.groupCount < 2) {
     return {};
   }
   return {
     groupCount: structure.groupCount,
-    finalsPlan: effectiveFinalsPreset(structure.groupCount, structure.finalsPlan ?? 'none'),
+    finalsPlan: effectiveFinalsPreset(evenSizes(teams, structure.groupCount), structure.finalsPlan ?? 'none'),
   };
 }
 
@@ -133,7 +145,7 @@ export function countTournamentMatches(teams: number, structure: MatchStructure 
     const size = index < largerGroups ? baseSize + 1 : baseSize;
     groupGames += (size * (size - 1)) / 2;
   }
-  return groupGames + finalsMatchCount(effectiveFinalsPreset(groupCount, finalsPlan), baseSize);
+  return groupGames + finalsMatchCount(teams, groupCount, finalsPlan, structure.finalsPlacements);
 }
 
 // Storage functions
@@ -210,7 +222,7 @@ export function calculateRecommendation(
             breakDuration,
             totalMatches,
             estimatedHours,
-            ...structureOf(structure),
+            ...structureOf(teams, structure),
           };
         }
 
@@ -222,7 +234,7 @@ export function calculateRecommendation(
             breakDuration,
             totalMatches,
             estimatedHours,
-            ...structureOf(structure),
+            ...structureOf(teams, structure),
           });
         }
       }
@@ -278,7 +290,7 @@ export function calculateRecommendation(
       breakDuration: 2,
       totalMatches: reducedMatches,
       estimatedHours: (reducedMatches / Math.max(1, fields)) * 12 / 60,
-      ...structureOf(structure),
+      ...structureOf(reducedTeams, structure),
     },
     constraintsImpossible: false,
   };

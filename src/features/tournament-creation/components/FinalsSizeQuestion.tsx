@@ -1,191 +1,100 @@
-/** Schritt 2: die Wahl der Finalrunde (Vorschläge, weitere Möglichkeiten, Hinweise). */
-import { CSSProperties, useState } from 'react';
+/**
+ * Die Frage „Wie viele Teams spielen die Finalrunde?“ (Record Turniermodi, @TM-175, @TM-176): angeboten wird, was aufgeht,
+ * sonst steht der Grund darunter. Angezeigt wird immer die abgeleitete Wahl (@TM-229); geschrieben nur beim Wählen.
+ */
 import { useTranslation } from 'react-i18next';
-import { cssVars } from '../../../design-tokens';
-import { Tournament, FinalsPreset, FinalsConfig } from '../../../types/tournament';
-import { getFinalsOptions, FinalsOption } from '../../../constants/finalsOptions';
-import { finalsConfigWithPreset } from '../../../core/models/finalsDefaults';
+import { InlineNotice } from '../../../components/ui';
+import { ChoiceCard } from '../../../components/ui/molecules/ChoiceCard';
+import { ChoiceGroup, SecondaryLines, SpacedAbove } from '../../../components/ui/molecules/ChoiceGroup';
+import { offerError } from '../../../core/generators/finalsTemplates';
+import type { FinalsOffer } from '../../../core/generators/finalsOffer';
+import type { FinalsPreset, Tournament } from '../../../types/tournament';
+import { finalsChoices, plannedGroupSizes, shownFinals } from '../model/finalsChoices';
+import { appliedPlacements, chooseFinalsPreset } from '../model/finalsSelection';
 
 interface FinalsSizeQuestionProps {
   formData: Partial<Tournament>;
   onUpdate: <K extends keyof Tournament>(field: K, value: Tournament[K]) => void;
 }
 
+/** Ab so vielen Gruppen gehören 16 Teams zum Angebot (Record Turniermodi, Angebotstabelle). */
+const GROUPS_WITH_ROUND_OF_16 = 6;
+
 export const FinalsSizeQuestion: React.FC<FinalsSizeQuestionProps> = ({ formData, onUpdate }) => {
   const { t } = useTranslation('wizard');
-  const [showAdvancedOptions, setShowAdvancedOptions] = useState(false);
+  const sizes = plannedGroupSizes(formData);
+  const shown = shownFinals(formData);
+  const config = shown?.config ?? { preset: 'none' as const };
+  const current: FinalsPreset = config.preset === 'all-places' ? 'top-4' : config.preset;
+  const { offers } = finalsChoices({ ...formData, finalsConfig: config });
+  const selectable = offers.filter((offer) => offer.reason === undefined || offer.preset === current);
 
-  const numberOfGroups = formData.numberOfGroups ?? 2;
-  const finalsOptions = getFinalsOptions(numberOfGroups);
-  const recommendedOptions = finalsOptions.filter(opt => opt.category === 'recommended');
-  const possibleOptions = finalsOptions.filter(opt => opt.category === 'possible');
-
-  const currentPreset = formData.finalsConfig?.preset ?? 'none';
-
-  const handlePresetChange = (preset: FinalsPreset) => {
-    // @W2A-008: Ein Moduswechsel setzt die Entscheidungsregel(n) bewusst NICHT zurück —
-    // sie bleiben auch über „Modus ohne K.-o.“ hinweg gespeichert und werden beim
-    // Zurückwechseln wieder angezeigt. Die erste Finalrunde bekommt die Vorgabe der Sportart.
-    const newConfig: FinalsConfig = {
-      ...finalsConfigWithPreset(formData.finalsConfig, preset, formData),
-      parallelSemifinals: formData.finalsConfig?.parallelSemifinals,
-      parallelQuarterfinals: formData.finalsConfig?.parallelQuarterfinals,
-      parallelRoundOf16: formData.finalsConfig?.parallelRoundOf16,
-    };
-    onUpdate('finalsConfig', newConfig);
+  const choose = (preset: FinalsPreset) => {
+    // @TM-248: auch die schon angezeigte „Keine“ anzutippen ist eine Wahl
+    const confirmsNone = preset === 'none' && formData.finalsConfig?.placements === undefined;
+    if (preset !== current || confirmsNone) { onUpdate('finalsConfig', chooseFinalsPreset(formData, preset)); }
   };
 
-  const renderOption = (option: FinalsOption, isRecommended: boolean) => {
-    const isSelected = currentPreset === option.preset;
-
-    const labelStyle: CSSProperties = {
-      display: 'flex',
-      alignItems: 'center',
-      gap: '12px',
-      padding: '14px 16px',
-      background: isSelected
-        ? isRecommended ? cssVars.colors.accentLight : cssVars.colors.warningLight
-        : isRecommended ? cssVars.colors.surfaceDarkMedium : cssVars.colors.surfaceDarkLight,
-      border: isSelected
-        ? `2px solid ${isRecommended ? cssVars.colors.accent : cssVars.colors.warning}`
-        : isRecommended ? `2px solid ${cssVars.colors.accentBorder}` : `2px solid ${cssVars.colors.border}`,
-      borderRadius: cssVars.borderRadius.md,
-      cursor: 'pointer',
-      transition: 'all 0.2s',
-    };
-
-    return (
-      <label key={option.preset} style={labelStyle}>
-        <input
-          type="radio"
-          name="finalsPreset"
-          value={option.preset}
-          data-testid={`finals-preset-${option.preset}`}
-          checked={isSelected}
-          onChange={() => handlePresetChange(option.preset)}
-          style={{
-            width: '18px',
-            height: '18px',
-            cursor: 'pointer',
-            accentColor: isRecommended ? cssVars.colors.accent : cssVars.colors.warning
-          }}
-        />
-        <div style={{ flex: 1 }}>
-          <div style={{
-            color: cssVars.colors.textPrimary,
-            fontSize: cssVars.fontSizes.md,
-            fontWeight: cssVars.fontWeights.medium,
-            display: 'flex',
-            alignItems: 'center',
-            gap: cssVars.spacing.sm
-          }}>
-            {isRecommended && <span>⭐</span>}
-            {option.label}
-          </div>
-          <div style={{ color: cssVars.colors.textSecondary, fontSize: cssVars.fontSizes.sm, marginTop: '2px' }}>
-            {option.description}
-          </div>
-          {option.explanation && (
-            <div style={{
-              color: isRecommended ? cssVars.colors.textSecondary : cssVars.colors.warning,
-              fontSize: cssVars.fontSizes.xs,
-              marginTop: cssVars.spacing.xs,
-              fontStyle: 'italic'
-            }}>
-              {!isRecommended && '⚠️ '}{option.explanation}
-            </div>
-          )}
-        </div>
-      </label>
-    );
+  const describe = (offer: FinalsOffer): string => {
+    const places = appliedPlacements(offer.preset === current ? config : { preset: offer.preset }, sizes);
+    const games = offer.teams - 1 + (offer.teams >= 4 ? places.length : 0);
+    return `${t(`finalsQuestion.rounds.${offer.preset}`)} · ${t('finalsQuestion.games', { count: games })}`;
   };
+  const title = (offer: FinalsOffer): string => (offer.preset === 'final-only'
+    ? t('finalsQuestion.finalOnly')
+    : t('finalsQuestion.teams', { count: offer.teams }));
+
+  // Nicht angebotene Wahlen, je Grund in einer Zeile (@TM-176)
+  const notOffered = new Map<string, string[]>();
+  for (const offer of offers) {
+    if (offer.reason === undefined || offer.preset === current) { continue; }
+    if (offer.preset === 'top-16' && sizes.length < GROUPS_WITH_ROUND_OF_16) { continue; }
+    const error = offerError(offer.reason, offer.teams, sizes.length);
+    const reason = t(`finalsError.${error.textKey}`, { ...error.params });
+    notOffered.set(reason, [...(notOffered.get(reason) ?? []), title(offer)]);
+  }
+  const currentOffer = offers.find((offer) => offer.preset === current);
+  const currentError = currentOffer?.reason === undefined ? undefined : offerError(currentOffer.reason, currentOffer.teams, sizes.length);
 
   return (
     <>
-      <h3 style={{ color: cssVars.colors.accent, fontSize: cssVars.fontSizes.md, margin: `0 0 ${cssVars.spacing.sm} 0` }}>
-        {t('finalsConfig.title')}
-      </h3>
-      <p style={{ fontSize: cssVars.fontSizes.sm, color: cssVars.colors.textSecondary, margin: `0 0 ${cssVars.spacing.md} 0` }}>
-        {t('finalsConfig.recommendedHint', { count: numberOfGroups })}
-      </p>
-
-      {/* Recommended Options */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-        {recommendedOptions.map(opt => renderOption(opt, true))}
-      </div>
-
-      {/* Advanced Options Toggle */}
-      {possibleOptions.length > 0 && (
-        <div style={{ marginTop: cssVars.spacing.md }}>
-          <button
-            onClick={() => setShowAdvancedOptions(!showAdvancedOptions)}
-            data-testid="finals-advanced-options-toggle"
-            style={{
-              width: '100%',
-              minHeight: cssVars.touchTargets.minimum,
-              padding: '10px 12px',
-              background: cssVars.colors.surfaceDarkMedium,
-              border: `1px solid ${cssVars.colors.borderControl}`,
-              borderRadius: cssVars.borderRadius.sm,
-              color: cssVars.colors.textSecondary,
-              fontSize: cssVars.fontSizes.sm,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-            }}
-          >
-            <span>{t('finalsConfig.advancedOptions')}</span>
-            <span>{showAdvancedOptions ? '▼' : '▶'}</span>
-          </button>
-
-          {showAdvancedOptions && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '12px' }}>
-              {possibleOptions.map(opt => renderOption(opt, false))}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Warnings */}
-      {currentPreset === 'top-8' && numberOfGroups < 4 && (
-        <div style={{
-          marginTop: cssVars.spacing.md,
-          padding: '12px 16px',
-          background: cssVars.colors.warningLight,
-          borderRadius: cssVars.borderRadius.md,
-          border: `1px solid ${cssVars.colors.warningBorder}`
-        }}>
-          <p
-            style={{ fontSize: cssVars.fontSizes.sm, color: cssVars.colors.textPrimary, margin: 0, lineHeight: '1.5' }}
-            dangerouslySetInnerHTML={{ __html: t('finalsConfig.warnings.top8TooFewGroups', { count: numberOfGroups }) }}
+      <ChoiceGroup title={t('finalsQuestion.title')}>
+        <ChoiceCard
+          data-testid="finals-preset-none"
+          title={t('finalsQuestion.none')}
+          description={t('finalsQuestion.noneHint')}
+          icon="–"
+          selected={current === 'none'}
+          onSelect={() => choose('none')}
+        />
+        {selectable.map((offer) => (
+          <ChoiceCard
+            key={offer.preset}
+            data-testid={`finals-preset-${offer.preset}`}
+            title={title(offer)}
+            description={describe(offer)}
+            icon={offer.teams}
+            selected={offer.preset === current}
+            onSelect={() => choose(offer.preset)}
           />
-        </div>
-      )}
+        ))}
+      </ChoiceGroup>
 
-      {currentPreset === 'all-places' && (
-        <div style={{
-          marginTop: cssVars.spacing.md,
-          padding: '12px 16px',
-          background: cssVars.colors.secondaryLight,
-          borderRadius: cssVars.borderRadius.md,
-          border: `1px solid ${cssVars.colors.secondaryBorderActive}`
-        }}>
-          <p
-            style={{ fontSize: cssVars.fontSizes.sm, color: cssVars.colors.textPrimary, margin: 0, lineHeight: '1.5' }}
-            dangerouslySetInnerHTML={{ __html: t('finalsConfig.warnings.allPlacesInfo') }}
-          />
-          {numberOfGroups === 2 && (
-            <p style={{ fontSize: cssVars.fontSizes.sm, color: cssVars.colors.textPrimary, margin: `${cssVars.spacing.xs} 0 0 0`, lineHeight: '1.5' }}>
-              {t('finalsConfig.warnings.allPlaces2Groups')}
-            </p>
-          )}
-          {numberOfGroups >= 4 && (
-            <p style={{ fontSize: cssVars.fontSizes.sm, color: cssVars.colors.textPrimary, margin: `${cssVars.spacing.xs} 0 0 0`, lineHeight: '1.5' }}>
-              {t('finalsConfig.warnings.allPlaces4Groups')}
-            </p>
-          )}
-        </div>
+      {currentError !== undefined && (
+        <SpacedAbove space="sm">
+          <InlineNotice tone="warn" data-testid="finals-choice-reason">{t(`finalsError.${currentError.textKey}`, { ...currentError.params })}</InlineNotice>
+        </SpacedAbove>
+      )}
+      {shown?.fourTeamsSoFar === true && (
+        <SpacedAbove space="sm">
+          <InlineNotice tone="info" data-testid="finals-four-so-far">{t('finalsQuestion.fourSoFar')}</InlineNotice>
+        </SpacedAbove>
+      )}
+      {notOffered.size > 0 && (
+        <SecondaryLines
+          data-testid="finals-not-offered"
+          lines={[...notOffered].map(([reason, titles]) => t('finalsQuestion.notOffered', { choices: titles.join(', '), reason }))}
+        />
       )}
     </>
   );

@@ -5,9 +5,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 
-vi.mock('../../../core/generators/finalsSwitches', () => ({
-  FINALS_NEW_TEMPLATES_ENABLED: true, FINALS_ALLOCATION_ENABLED: false, FINALS_ROUND_OF_16_ENABLED: false,
-}));
 vi.mock('../../auth/hooks/useCan', () => ({ useCan: () => false }));
 vi.unmock('i18next');
 vi.unmock('react-i18next');

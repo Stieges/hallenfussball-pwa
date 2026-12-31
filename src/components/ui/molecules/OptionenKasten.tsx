@@ -9,7 +9,7 @@ export interface OptionenKastenProps {
 
 export function OptionenKasten({ titel, testId, children }: OptionenKastenProps): ReactElement {
   return (
-    <section data-testid={testId} className="mt-lg flex flex-col gap-md rounded-md border border-border p-md">
+    <section data-testid={testId} className="mt-sm flex flex-col gap-sm rounded-md border border-border p-md">
       <h4 className="m-0 text-body-md font-semibold text-text-primary">{titel}</h4>
       {children}
     </section>
