@@ -32,3 +32,20 @@ describe('öffentliche Antwort → Ereignis mit genauer Zeit und Abschnitt (@AE-
     expect(event.section).toBeUndefined();
   });
 });
+
+describe('öffentliche Antwort ohne durch Korrektur entfallenes Tor: „Stand danach“ der übrigen Tore (@EK-011)', () => {
+  const beide = { sideA: NORD, sideB: SUED };
+  const n9 = { id: 'n9', type: 'GOAL' as const, team_id: NORD, section: 1, clock_ms: 180_000, number: 9 };
+  const s5 = { id: 's5', type: 'GOAL' as const, team_id: SUED, section: 1, clock_ms: 300_000, number: 5 };
+  const n7 = { id: 'n7', type: 'GOAL' as const, team_id: NORD, section: 1, clock_ms: 480_000, number: 7 };
+
+  it('Endstand 1:1, die Antwort enthält #7 nicht: 1:0 nach #9, 1:1 nach dem Tor von Süd', () => {
+    const events = toPublicRuntimeEvents(S7, [n9, s5], { ...beide, goalsA: 1, goalsB: 1 });
+    expect(events.map((event) => event.scoreAfter)).toEqual([{ home: 1, away: 0 }, { home: 1, away: 1 }]);
+  });
+
+  it('Gegenbeispiel: ohne Korrektur (2:1) stehen alle drei Tore mit ihrem Stand da', () => {
+    const events = toPublicRuntimeEvents(S7, [n9, s5, n7], { ...beide, goalsA: 2, goalsB: 1 });
+    expect(events.map((event) => event.scoreAfter)).toEqual([{ home: 1, away: 0 }, { home: 1, away: 1 }, { home: 2, away: 1 }]);
+  });
+});

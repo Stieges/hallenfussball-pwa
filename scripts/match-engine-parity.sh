@@ -182,6 +182,7 @@ source "$REPO_ROOT/scripts/lib/migrations-since-baseline.sh"
 bash "$REPO_ROOT/scripts/lib/docker-abbild.sh" "$POSTGRES_IMAGE" || exit 1
 NEWER_MIGRATIONS_RAW="$(migrations_newer_than_baseline "$MIGRATIONS_DIR" "$BASELINE_FILE")" || exit 1
 WK_FILE=""
+ENTFALLEN_FILE=""
 NEWER_MIGRATIONS=()
 ENGINE_FILE=""
 APPEND_FILE=""
@@ -197,6 +198,9 @@ while IFS= read -r line; do
   # 20261229_001 (Weiterkommen festlegen, hf-pt8f): ersetzt public_payload; jedes erneute 20261119_001 braeche an dieser
   # Fassung ab (Vorpruefung) -- deshalb erst nach der Idempotenz-Kette einspielen (ausser in der Gegenprobe).
   if [[ "$(basename "$line")" == "20261229_001_weiterkommen_festlegen.sql" ]]; then WK_FILE="$line"; continue; fi
+  # 20261231_001 (entfallenes Tor, public_view.match_events): sein Fail-fast verlangt die Fassung 20261212_001; jedes erneute
+  # 20261212_001 braeche an der neuen Fassung ab -- deshalb wie 20261229_001 erst nach der Idempotenz-Kette.
+  if [[ "$(basename "$line")" == "20261231_001_korrektur_entfallenes_tor.sql" ]]; then ENTFALLEN_FILE="$line"; continue; fi
   NEWER_MIGRATIONS+=("$line")
   case "$(basename "$line")" in
     "$ENGINE_MIGRATION") ENGINE_FILE="$line" ;;
@@ -394,6 +398,7 @@ if [[ -n "$GA_FILE" ]]; then psql_stdin < "$GA_FILE"; fi  # A1: Abschluss-Sperre
 if [[ -n "$SV_FILE" ]]; then psql_stdin < "$SV_FILE"; fi  # Weg 3: save_fingerprint in der Abschluss-Sperre nach dem erneuten 20261119_001 zurueck
 if [[ -n "$K2A_FILE" ]]; then psql_stdin < "$K2A_FILE"; fi  # Leibchen 2a: Waechter/Projektion mit kit_decision nach dem erneuten 20261028_004 zurueck
 if [[ -n "$WK_FILE" && "$MODE" != "gegenprobe" ]]; then psql_stdin < "$WK_FILE"; fi
+if [[ -n "$ENTFALLEN_FILE" && "$MODE" != "gegenprobe" ]]; then psql_stdin < "$ENTFALLEN_FILE"; fi
 
 # C0b-Gegenprobe Phase A: je Kategorie genau eine gezielte Mutation in 20261001 (grep belegt je
 # Muster genau einen Treffer). (4) wirkt auf state.details (und damit auch auf die Nachtrag-Regel,

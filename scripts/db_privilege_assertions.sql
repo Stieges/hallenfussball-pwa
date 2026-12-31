@@ -1267,12 +1267,14 @@ SELECT 'public-read-reshare-keeps-code',
 -- vorher, Fassung 20261212_001: bd1e07d1a86730dd41125d1378d6ad04). Vor dem Einspielen live: "f" (Zuordnung im Drift-Check).
 -- Mitgezogen fuer 20261230_001_monitor_zaehlrichtung.sql (config_for gibt zusaetzlich timerDirection heraus, nur countdown/elapsed;
 -- vorher, Fassung 20261229_001: b766fb2eb02e02ce0a5ea3b78ea51313). Vor dem Einspielen live: "f" (Zuordnung im Drift-Check).
+-- Mitgezogen fuer 20261231_001_korrektur_entfallenes_tor.sql (public_view.match_events laesst durch Korrektur entfallene Tore weg;
+-- vorher, Fassung 20261230_001: 5f80104f2cb708f84fadb1f9f65ac601). Vor dem Einspielen live: "f" (Zuordnung im Drift-Check).
 UNION ALL
 SELECT 'public-read-core-unchanged',
        coalesce((SELECT count(*) = 12
                         AND md5(string_agg(pg_get_functiondef(p.oid), E'\n'
                                            ORDER BY n.nspname, p.proname, pg_get_function_identity_arguments(p.oid)))
-                            = '5f80104f2cb708f84fadb1f9f65ac601'
+                            = '47a54685953cd82d262866425d8fc807'
                    FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
                   WHERE n.nspname = 'public_view'
                      OR p.oid IN (to_regprocedure('public.public_tournament(text,bigint)'),

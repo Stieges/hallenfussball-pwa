@@ -351,6 +351,11 @@ pending_assertions_for() {
     20261230_001_monitor_zaehlrichtung.sql)
       echo "public-read-core-unchanged"
       ;;
+    # hf-9ld9 (@EK-011, @EK-039): nur CREATE OR REPLACE public_view.match_events (durch Korrektur entfallenes Tor nicht oeffentlich);
+    # public-read-core-unchanged ist auf die neue Fassung gezogen. Den Rumpf beweist scripts/public-payload-check.sh (Abschnitt K)
+    20261231_001_korrektur_entfallenes_tor.sql)
+      echo "public-read-core-unchanged"
+      ;;
     *)
       return 1
       ;;

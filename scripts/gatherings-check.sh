@@ -81,7 +81,8 @@ done <<< "$(migrations_newer_than_baseline "$MIGRATIONS_DIR" "$BASELINE_FILE")"
 #   20261219_001_konto_loeschen.sql (Regeln an Fremdschluesseln auf auth.users, Vorpruefung) -> scripts/konto-loeschen-check.sh
 #   20261207_001_speichern_in_einem_schritt.sql -> scripts/speichern-eins-check.sh (fasst tournaments_guard_lifecycle erneut, c_free + save_fingerprint;
 #     der md5-Waechter von 20261119_001 kennt diese Fassung nicht, das Rueckwaerts- und Wiedereinspielen von A1 liefe hier in den Abbruch)
-OWN_HARNESS_LATER=" 20261122_001_gathering_screens.sql 20261207_001_speichern_in_einem_schritt.sql 20261219_001_konto_loeschen.sql 20261229_001_weiterkommen_festlegen.sql 20261230_001_monitor_zaehlrichtung.sql "
+#   20261231_001_korrektur_entfallenes_tor.sql (match_events, sein Fail-fast verlangt die Fassung 20261212_001) -> scripts/public-payload-check.sh
+OWN_HARNESS_LATER=" 20261122_001_gathering_screens.sql 20261207_001_speichern_in_einem_schritt.sql 20261219_001_konto_loeschen.sql 20261229_001_weiterkommen_festlegen.sql 20261230_001_monitor_zaehlrichtung.sql 20261231_001_korrektur_entfallenes_tor.sql "
 KEPT=()
 for f in ${AFTER[@]+"${AFTER[@]}"}; do [[ "$OWN_HARNESS_LATER" == *" $(basename "$f") "* ]] || KEPT+=("$f"); done
 AFTER=(${KEPT[@]+"${KEPT[@]}"})

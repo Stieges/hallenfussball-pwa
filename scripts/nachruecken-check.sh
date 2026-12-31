@@ -483,8 +483,12 @@ if psql_stdin < "$MIGRATIONS_DIR/20261229_001_weiterkommen_festlegen.sql" >/dev/
 # 20261230_001 (Zaehlrichtung) aendert config_for und damit dieselbe md5.
 ZR_DA=0
 if psql_stdin < "$MIGRATIONS_DIR/20261230_001_monitor_zaehlrichtung.sql" >/dev/null 2>&1; then ZR_DA=1; fi
+# 20261231_001 (entfallenes Tor) aendert match_events und damit dieselbe md5.
+ET_DA=0
+if psql_stdin < "$MIGRATIONS_DIR/20261231_001_korrektur_entfallenes_tor.sql" >/dev/null 2>&1; then ET_DA=1; fi
 check S "alle Rechte-Zusicherungen |t (auch die Zaehlungen der match_engine-Funktionen mit der neuen Hilfe)" "" \
   "$({ echo "SET ROLE ci_schema_reader;"; cat "$REPO_ROOT/scripts/db_privilege_assertions.sql"; } | psql_value 2>&1 | grep -v '|t$' | grep -vE '^(klaerung-ruecknahme-ende|sieger-nach-schiessen-engine)\|' | head -8 || true)"
+if [[ "$ET_DA" -eq 1 ]]; then psql_stdin < "$REPO_ROOT/supabase/rollbacks/20261231_001_korrektur_entfallenes_tor_rollback.sql" >/dev/null; fi
 if [[ "$ZR_DA" -eq 1 ]]; then psql_stdin < "$REPO_ROOT/supabase/rollbacks/20261230_001_monitor_zaehlrichtung_rollback.sql" >/dev/null; fi
 if [[ "$WK_DA" -eq 1 ]]; then psql_stdin < "$REPO_ROOT/supabase/rollbacks/20261229_001_weiterkommen_festlegen_rollback.sql" >/dev/null; fi
 
