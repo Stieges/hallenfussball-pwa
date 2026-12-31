@@ -61,6 +61,6 @@ describe('A-04b ScheduleDisplay im Bearbeitungsmodus (W1)', () => {
       { id: 'm2', round: 1, field: 2, scheduledTime: at, ...vs(a, testUuid(3)) },
     ];
 
-    expect(detectTeamConflicts(double, 7, teams)).toHaveLength(1);
+    expect(detectTeamConflicts(double, { groupPhaseGameDuration: 7 }, teams)).toHaveLength(1);
   });
 });

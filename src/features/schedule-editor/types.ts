@@ -185,8 +185,8 @@ export type EditorAction =
 export interface ConflictDetectionConfig {
   /** Minimum break between matches for a team (in minutes) */
   minBreakMinutes: number;
-  /** Match duration (in minutes) */
-  matchDurationMinutes: number;
+  /** Spielzeiten und Halbzeitpause des Turniers; die Dauer gilt je Spiel nach seiner Phase (@ZP-117) */
+  timing: ShiftTimingRules;
   /** Whether to check referee conflicts */
   checkRefereeConflicts: boolean;
   /** Whether to check field conflicts */

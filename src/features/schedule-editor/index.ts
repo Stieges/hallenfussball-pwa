@@ -20,7 +20,7 @@ export * from './types';
 export { useScheduleEditor } from './hooks/useScheduleEditor';
 export type { UseScheduleEditorOptions, UseScheduleEditorReturn } from './hooks/useScheduleEditor';
 
-export { useMatchConflicts, useMatchConflictsFromTournament } from './hooks/useMatchConflicts';
+export { useMatchConflicts } from './hooks/useMatchConflicts';
 export type { UseMatchConflictsOptions, UseMatchConflictsReturn } from './hooks/useMatchConflicts';
 
 export { useDragDrop, createSlotId, parseSlotId } from './hooks/useDragDrop';

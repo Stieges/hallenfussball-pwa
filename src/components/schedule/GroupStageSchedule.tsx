@@ -26,7 +26,6 @@ import {
 import { LiveInfoExpand, StartMatchExpand, SummaryExpand } from './MatchExpand';
 import { ResultEntrySheet } from './ResultEntrySheet';
 import type { ScoreCommitResult } from '../ui/molecules';
-import { useMatchConflictsFromTournament, type ConflictSource } from '../../features/schedule-editor/hooks/useMatchConflicts';
 import type { LiveMatch } from '../live-cockpit/types';
 import { NO_LIVE_MATCHES } from './noLiveMatches';
 import { SortableMobileCard } from './SortableMobileCard';
@@ -73,11 +72,6 @@ interface GroupStageScheduleProps {
   tournament?: ScheduleSource;
   /** Live-Daten mit Ereignissen (ein Abonnement in `ScheduleDisplay`, geteilt mit dem Protokoll der Aktionsauswahl) */
   liveMatches?: ReadonlyMap<string, LiveMatch>;
-  /**
-   * Turnierdaten für die Konflikterkennung im Bearbeitungsmodus. Ohne Angabe gibt es keine Konflikt-Markierung
-   * (ScheduleDisplay kennt weder Spieldauer noch Pause und gibt sie nicht an).
-   */
-  conflictSource?: ConflictSource;
   /** US-SCHEDULE-EDITOR: Callback when matches are swapped via DnD */
   onMatchSwap?: (matchId1: string, matchId2: string) => boolean;
   /** Callback to navigate to cockpit with selected match */
@@ -111,7 +105,6 @@ export const GroupStageSchedule: React.FC<GroupStageScheduleProps> = ({
   clockOf,
   tournament,
   liveMatches = NO_LIVE_MATCHES,
-  conflictSource,
   onMatchSwap,
   onNavigateToCockpit,
   reopenAllowed,
@@ -172,12 +165,6 @@ export const GroupStageSchedule: React.FC<GroupStageScheduleProps> = ({
       document.removeEventListener('touchend', handleClickOutside);
     };
   }, [expandedMatchId]);
-
-  // Conflict detection for edit mode
-  const { getMatchConflicts } = useMatchConflictsFromTournament(
-    conflictSource ?? null,
-    editingSchedule // Only detect when in edit mode
-  );
 
   // ============================================================================
   // Spielplan 2.0: Helper functions for MatchCard integration
@@ -536,7 +523,6 @@ export const GroupStageSchedule: React.FC<GroupStageScheduleProps> = ({
             hasUnsavedChanges={hasUnsavedChanges}
             hasPendingRef={hasPendingRef}
             hasPendingField={hasPendingField}
-            conflicts={getMatchConflicts(match.id)}
             editingSchedule={editingSchedule}
             canSwap={!!onMatchSwap}
             tournament={tournament}
@@ -671,7 +657,6 @@ export const GroupStageSchedule: React.FC<GroupStageScheduleProps> = ({
                     displayedField={displayedField}
                     hasUnsavedChanges={hasUnsavedChanges}
                     hasPendingField={hasPendingField}
-                    conflicts={getMatchConflicts(match.id)}
                     editingSchedule={editingSchedule}
                     canSwap={!!onMatchSwap}
                     tournament={tournament}

@@ -44,7 +44,7 @@ export interface SortableMobileCardProps {
   /** Whether field has pending changes */
   hasPendingField: boolean;
   /** Conflicts for this match */
-  conflicts: ScheduleConflict[];
+  conflicts?: ScheduleConflict[];
   /** Whether in edit mode */
   editingSchedule: boolean;
   /** Whether match swapping is enabled */
@@ -89,7 +89,7 @@ export const SortableMobileCard: React.FC<SortableMobileCardProps> = ({
   displayedField,
   hasUnsavedChanges,
   hasPendingField,
-  conflicts,
+  conflicts = [],
   editingSchedule,
   canSwap,
   tournament,
