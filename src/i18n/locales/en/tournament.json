@@ -1169,6 +1169,8 @@
     "matchesSwapped": "Matches {{match1}} and {{match2}} swapped",
     "matchAlreadyFinished": "This match is already finished. Use \"Correct result\".",
     "changesSaved": "Schedule changes saved",
+    "refereesNoMore_one": "No further assignment found: {{count}} match still has no referee",
+    "refereesNoMore_other": "No further assignment found: {{count}} matches still have no referee",
     "refereesRedistributed_one": "Referee of {{count}} match redistributed",
     "refereesRedistributed_other": "Referees of {{count}} matches redistributed",
     "fieldsRedistributed_one": "Field of {{count}} match redistributed",

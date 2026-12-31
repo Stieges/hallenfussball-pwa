@@ -46,8 +46,15 @@ function samePhase(t: Tournament, ids: readonly string[]): boolean {
   return new Set(t.matches.filter((m) => ids.includes(m.id)).map(swapPhaseOf)).size <= 1;
 }
 
+/** Noch nicht angepfiffene Spiele ohne Schiedsrichter; bei „Teams pfeifen“ bauartbedingt ohne Aussage. */
+function openRefereeCount(t: Tournament): number {
+  if (t.refereeConfig?.mode !== 'organizer') { return 0; }
+  return t.matches.filter((m) => !m.referee && !isStartedMatch(m) && m.matchStatus !== 'skipped').length;
+}
+
 export function useScheduleEditActions({ tournament, draft, onTournamentUpdate, showSuccess, showWarning }: UseScheduleEditActionsOptions): ScheduleEditActions {
   const { t } = useTranslation('tournament');
+  const { t: tWizard } = useTranslation('wizard'); // Wortlaut der Vorschau
   const { isEditing, draftTournament, addStep } = draft;
   const working = isEditing ? draftTournament : tournament;
   const overwrite = useConfirmDialog({ title: t('draft.overwriteTitle'), message: '', variant: 'warning', confirmText: t('draft.overwriteConfirm'), cancelText: t('draft.overwriteCancel') });
@@ -78,12 +85,22 @@ export function useScheduleEditActions({ tournament, draft, onTournamentUpdate, 
   const handleRedistributeSR = useCallback(() => {
     if (!isEditing) { return; }
     const { step, overwrittenManualIds } = redistributeOpenReferees(working);
-    if (!step) { showSuccess(t('actions.refereesAlreadyOptimal')); return; }
-    const add = () => { addStep(step); showSuccess(t('actions.refereesRedistributed', { count: step.patches.length })); };
+    // Bleiben Spiele offen, ist es ein Hinweis statt eines Erfolgs und nennt die Zahl (@W3-046)
+    if (!step) {
+      const open = openRefereeCount(working);
+      if (open === 0) { showSuccess(t('actions.refereesAlreadyOptimal')); } else { showWarning(t('actions.refereesNoMore', { count: open })); }
+      return;
+    }
+    const add = () => {
+      addStep(step);
+      const done = t('actions.refereesRedistributed', { count: step.patches.length });
+      const open = openRefereeCount(applyDraftSteps(working, [step]).tournament);
+      if (open === 0) { showSuccess(done); } else { showWarning(`${done}. ${tWizard('refereeOpen', { count: open })}`); }
+    };
     if (overwrittenManualIds.length === 0) { add(); return; }
     // @W3-035: Handarbeit geht nicht still verloren
     void askOverwrite({ message: t('draft.overwriteManual', { count: overwrittenManualIds.length }) }).then((ok) => { if (ok) { add(); } });
-  }, [isEditing, working, addStep, askOverwrite, showSuccess, t]);
+  }, [isEditing, working, addStep, askOverwrite, showSuccess, showWarning, t, tWizard]);
 
   const handleRedistributeFields = useCallback(() => {
     if (!isEditing) { return; }

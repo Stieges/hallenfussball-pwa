@@ -227,7 +227,7 @@ export interface HandReferee {
   game: string; // welches Spiel (Phase, Gruppe, Art, Paarung)
   place: string; // Feld und Minuten ab dem ersten Anstoß
   setup: string; // Modus, Teams, Spielzeit, Felder zum Zeitpunkt der Wahl
-  referee: number;
+  referee: number | null; // null = bewusst „Kein Schiedsrichter“ (@W3-048)
 }
 
 /**

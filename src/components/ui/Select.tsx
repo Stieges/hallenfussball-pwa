@@ -16,6 +16,8 @@ interface SelectProps {
   disabled?: boolean;
   required?: boolean;
   style?: CSSProperties;
+  /** Schmaler Innenabstand links, wo die Breite knapp ist */
+  compact?: boolean;
   /** Zeigt einen Fehlerzustand an (roter Rahmen) */
   error?: boolean;
   /** Test ID for E2E testing */
@@ -32,6 +34,7 @@ export const Select: React.FC<SelectProps> = ({
   required = false,
   style = {},
   error = false,
+  compact = false,
   'data-testid': testId,
 }) => {
   const eigeneId = React.useId();
@@ -52,7 +55,7 @@ export const Select: React.FC<SelectProps> = ({
 
   const selectStyles: CSSProperties = {
     height: cssVars.touchTargets.minimum,
-    padding: `0 ${cssVars.spacing.xl} 0 ${cssVars.spacing.md}`,
+    padding: `0 ${cssVars.spacing.xl} 0 ${compact ? cssVars.spacing.sm : cssVars.spacing.md}`,
     background: cssVars.colors.inputBg,
     border: `1px solid ${error ? cssVars.colors.error : cssVars.colors.borderControl}`,
     borderRadius: cssVars.borderRadius.md,

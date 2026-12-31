@@ -9,6 +9,10 @@
 import type { HandReferee, RefereeConfig, Tournament } from '../../types/tournament';
 import { slotTeamId } from '../models/matchSlot';
 import type { MatchSlot } from '../models/schemas/MatchSlotSchema';
+import type { RefereeChoiceEntry } from './handOverlay';
+
+/** Wahl „Kein Schiedsrichter“ (@W3-048); `null` bei `withHandReferee` nimmt dagegen die Wahl zurück. */
+export const NO_REFEREE = 'keiner';
 
 interface PlanMatch {
   id: string;
@@ -47,23 +51,26 @@ function setupKey(t: Tournament): string {
 export interface ResolvedHandReferees {
   /** Spiel-ID des Plans → Schiedsrichter-Nummer, nur für Wahlen, die noch gelten */
   assignments: Record<string, number>;
+  /** geltende Wahlen in der Reihenfolge, in der sie getroffen wurden (`null` = kein Schiedsrichter) */
+  choices: RefereeChoiceEntry[];
   /** Wahlen, die nicht mehr gelten */
   stale: HandReferee[];
 }
 
 export function resolveHandReferees(tournament: Tournament, plan: readonly PlanMatch[]): ResolvedHandReferees {
   const config = tournament.refereeConfig;
-  const result: ResolvedHandReferees = { assignments: {}, stale: [] };
+  const result: ResolvedHandReferees = { assignments: {}, choices: [], stale: [] };
   if (!config?.handAssignments || config.mode === 'none') { return result; }
 
   const setup = setupKey(tournament);
   const highest = config.mode === 'teams' ? tournament.teams.length : config.numberOfReferees ?? 2;
   for (const hand of config.handAssignments) {
-    const match = hand.setup === setup && hand.referee <= highest
+    const match = hand.setup === setup && (hand.referee === null || hand.referee <= highest)
       ? plan.find((m) => gameKey(m) === hand.game && placeKey(m, plan) === hand.place)
       : undefined;
     if (match) {
-      result.assignments[match.id] = hand.referee;
+      if (hand.referee !== null) { result.assignments[match.id] = hand.referee; }
+      result.choices.push([match.id, hand.referee]);
     } else {
       result.stale.push(hand);
     }
@@ -72,24 +79,30 @@ export function resolveHandReferees(tournament: Tournament, plan: readonly PlanM
 }
 
 /**
- * Wahl für ein Spiel des gezeigten Plans merken (`null` = zurücknehmen). Ersetzt die frühere Wahl für dieses Spiel und
- * überholte Wahlen derselben Paarung; bei drei Runden haben zwei Spiele dieselbe Paarung, die andere Wahl bleibt.
+ * Wahl für ein Spiel des gezeigten Plans merken (`null` = zurücknehmen). Eine frühere Wahl für dieses Spiel wird an
+ * ihrer Stelle ersetzt, sonst höchstens eine überholte derselben Paarung: Bei drei Runden haben mehrere Spiele dieselbe
+ * Paarung, die übrigen Wahlen und ihr Hinweis bleiben.
  */
 export function withHandReferee(
   tournament: Tournament,
   plan: readonly PlanMatch[],
   matchId: string,
-  referee: number | null,
+  referee: number | typeof NO_REFEREE | null,
 ): RefereeConfig | undefined {
   const config = tournament.refereeConfig;
   const match = plan.find((m) => m.id === matchId);
   if (!config || !match) { return config; }
   const game = gameKey(match);
   const place = placeKey(match, plan);
-  const stale = new Set(resolveHandReferees(tournament, plan).stale);
-  const others = (config.handAssignments ?? []).filter((hand) => hand.game !== game || (hand.place !== place && !stale.has(hand)));
-  const added = referee === null ? [] : [{ game, place, setup: setupKey(tournament), referee }];
-  return { ...config, manualAssignments: undefined, handAssignments: [...others, ...added] };
+  const hands = [...(config.handAssignments ?? [])];
+  let index = hands.findIndex((hand) => hand.game === game && hand.place === place);
+  if (index < 0) {
+    const stale = new Set(resolveHandReferees(tournament, plan).stale);
+    index = hands.findIndex((hand) => hand.game === game && stale.has(hand));
+  }
+  const added = referee === null ? [] : [{ game, place, setup: setupKey(tournament), referee: referee === NO_REFEREE ? null : referee }];
+  hands.splice(index < 0 ? hands.length : index, index < 0 ? 0 : 1, ...added);
+  return { ...config, manualAssignments: undefined, handAssignments: hands };
 }
 
 /**
@@ -100,9 +113,8 @@ export function refereeConfigForPlan(tournament: Tournament, plan: readonly Plan
   const config = tournament.refereeConfig;
   if (!config || (!config.manualAssignments && !config.handAssignments)) { return config; }
   const ids = new Set(plan.map((m) => m.id));
-  const existing = Object.entries(config.manualAssignments ?? {}).filter(([id]) => ids.has(id));
-  return {
-    ...config,
-    manualAssignments: { ...Object.fromEntries(existing), ...resolveHandReferees(tournament, plan).assignments },
-  };
+  const { assignments, choices } = resolveHandReferees(tournament, plan);
+  const chosen = new Set(choices.map(([id]) => id));
+  const existing = Object.entries(config.manualAssignments ?? {}).filter(([id]) => ids.has(id) && !chosen.has(id));
+  return { ...config, manualAssignments: { ...Object.fromEntries(existing), ...assignments } };
 }

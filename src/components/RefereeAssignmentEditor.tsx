@@ -12,9 +12,11 @@
 import { CSSProperties, useState } from 'react';
 import { ScheduledMatch } from '../core/generators';
 import { RefereeConfig, Team } from '../types/tournament';
-import { cssVars } from '../design-tokens'
+import { cssVars, iconSizeValues } from '../design-tokens'
 import { useTranslation } from 'react-i18next';
 import { Select, Button } from './ui';
+import { Icons } from './ui/Icons';
+import { useBreakpoint } from '../hooks/useBreakpoint';
 import { ConfirmDialog, useConfirmDialog } from './ui/ConfirmDialog';
 import { useRefereeChoices } from './schedule/refereeChoices';
 
@@ -50,6 +52,9 @@ function findOverlappingConflict(
   return null;
 }
 
+/** Zeichen vor dem Titel; um dieselbe Breite rückt der Hinweis darunter ein. */
+const TOGGLE_ICON = iconSizeValues.sm;
+
 interface RefereeAssignmentEditorProps {
   matches: ScheduledMatch[];
   refereeConfig: RefereeConfig;
@@ -71,6 +76,8 @@ export const RefereeAssignmentEditor: React.FC<RefereeAssignmentEditorProps> = (
   lockedMatchIds,
 }) => {
   const { t } = useTranslation('wizard');
+  // Handy: ohne eigenen Kasten, damit die Breite reicht. Bis Tablet: Auswahl unter der Spielangabe, sonst wird eines gequetscht
+  const { isMobile, isMobileOrTablet: isStacked } = useBreakpoint();
   const choices = useRefereeChoices(refereeConfig, teams);
   const resetDialog = useConfirmDialog({ title: t('refereeEditor.resetTitle'), message: t('refereeEditor.resetMessage'), variant: 'warning', confirmText: t('refereeEditor.resetConfirm') });
   // @OB-017: Zeitkonflikt-Rückfrage im Dialog der App, nie als Fenster des Browsers
@@ -145,21 +152,26 @@ export const RefereeAssignmentEditor: React.FC<RefereeAssignmentEditorProps> = (
     setDragOverMatch(null);
   };
 
-  const hasManualAssignments = refereeConfig.manualAssignments &&
-    Object.keys(refereeConfig.manualAssignments).length > 0;
+  // auch „Kein Schiedsrichter“ ist eine Wahl, die sich zurücksetzen lässt (@W3-048)
+  const hasManualAssignments = Object.keys(refereeConfig.manualAssignments ?? {}).length + (refereeConfig.handAssignments?.length ?? 0) > 0;
 
   // Styles
   const containerStyle: CSSProperties = {
     marginTop: '24px',
-    padding: '20px',
-    background: cssVars.colors.accentSubtle,
-    borderRadius: cssVars.borderRadius.md,
-    border: `1px solid ${cssVars.colors.accentLight}`,
+    // Am Handy nur eine Linie nach oben: ein Kasten nähme der Auswahl Breite weg
+    ...(isMobile
+      ? { paddingTop: cssVars.spacing.sm, borderTop: `1px solid ${cssVars.colors.accentLight}` }
+      : {
+          padding: '20px',
+          background: cssVars.colors.accentSubtle,
+          borderRadius: cssVars.borderRadius.md,
+          border: `1px solid ${cssVars.colors.accentLight}`,
+        }),
   };
 
   const headerStyle: CSSProperties = {
     display: 'flex',
-    justifyContent: 'space-between',
+    justifyContent: 'space-between', flexWrap: 'wrap', gap: cssVars.spacing.sm, // Taste bricht am Handy um
     alignItems: 'center',
     marginBottom: isCollapsed ? '0' : '20px',
     cursor: 'pointer',
@@ -176,7 +188,23 @@ export const RefereeAssignmentEditor: React.FC<RefereeAssignmentEditorProps> = (
     gap: '8px',
   };
 
+  const toggleStyle: CSSProperties = {
+    display: 'flex',
+    alignItems: 'center',
+    gap: cssVars.spacing.sm,
+    minHeight: cssVars.touchTargets.minimum,
+    padding: 0,
+    background: 'none',
+    border: 'none',
+    color: 'inherit',
+    font: 'inherit',
+    textAlign: 'left',
+    cursor: 'pointer',
+  };
+
   const toggleIconStyle: CSSProperties = {
+    display: 'flex',
+    flexShrink: 0,
     transition: 'transform 0.2s ease',
     transform: isCollapsed ? 'rotate(-90deg)' : 'rotate(0deg)',
   };
@@ -195,7 +223,7 @@ export const RefereeAssignmentEditor: React.FC<RefereeAssignmentEditorProps> = (
     borderRadius: cssVars.borderRadius.md,
     textAlign: 'center',
     cursor: 'grab',
-    transition: 'all 0.2s ease',
+    transition: 'opacity 0.2s ease',
     userSelect: 'none',
   });
 
@@ -207,27 +235,38 @@ export const RefereeAssignmentEditor: React.FC<RefereeAssignmentEditorProps> = (
   const matchesListStyle: CSSProperties = {
     display: 'flex',
     flexDirection: 'column',
-    gap: '8px',
+    gap: isMobile ? 0 : '8px',
     maxHeight: '500px',
     overflowY: 'auto',
-    padding: '4px',
+    padding: isMobile ? 0 : '4px',
   };
 
-  const matchRowStyle = (matchId: string): CSSProperties => ({
-    display: 'grid',
-    gridTemplateColumns: '60px 1fr 200px',
-    gap: '12px',
-    alignItems: 'center',
-    padding: '12px',
-    background: dragOverMatch === matchId
-      ? cssVars.colors.accentLight
-      : cssVars.colors.background,
-    border: `1px solid ${dragOverMatch === matchId
-      ? cssVars.colors.accent
-      : cssVars.colors.border}`,
-    borderRadius: cssVars.borderRadius.sm,
-    transition: 'all 0.2s ease',
-  });
+  const matchRowStyle = (matchId: string): CSSProperties => {
+    // feste Nummernspalte, damit die Teamnamen untereinander stehen
+    const columns = `${cssVars.spacing.xxl} 1fr`;
+    const dragged = dragOverMatch === matchId;
+    return {
+      display: 'grid',
+      gridTemplateColumns: isStacked ? columns : '60px 1fr fit-content(50%)',
+      gap: '12px',
+      alignItems: 'center',
+      // nur der Grund beim Ziehen: Rahmen mitzublenden ließe sie beim Drehen dunkel aufblitzen
+      transition: 'background-color 0.2s ease',
+      // Am Handy nur Trennlinien, kein weißer Kasten
+      ...(isMobile
+        ? {
+            padding: `${cssVars.spacing.md} 0`,
+            background: dragged ? cssVars.colors.accentLight : 'transparent',
+            borderBottom: `1px solid ${cssVars.colors.border}`,
+          }
+        : {
+            padding: '12px',
+            background: dragged ? cssVars.colors.accentLight : cssVars.colors.background,
+            border: `1px solid ${dragged ? cssVars.colors.accent : cssVars.colors.border}`,
+            borderRadius: cssVars.borderRadius.sm,
+          }),
+    };
+  };
 
   const matchNumberStyle: CSSProperties = {
     fontSize: cssVars.fontSizes.md,
@@ -245,11 +284,14 @@ export const RefereeAssignmentEditor: React.FC<RefereeAssignmentEditorProps> = (
       <div style={headerStyle} onClick={() => setIsCollapsed(!isCollapsed)}>
         <div>
           <h3 style={titleStyle}>
-            <span style={toggleIconStyle}>▼</span>
-            🟨 {t('refereeEditor.title')}
+            {/* Klick und Tastatur laufen zum Kopf hoch, der auf- und zuklappt */}
+            <button type="button" aria-expanded={!isCollapsed} style={toggleStyle}>
+              <span style={toggleIconStyle}><Icons.ChevronDown size={TOGGLE_ICON} /></span>
+              {t('refereeEditor.title')}
+            </button>
           </h3>
           {isCollapsed && (
-            <p style={{ fontSize: cssVars.fontSizes.sm, color: cssVars.colors.textSecondary, margin: '4px 0 0 24px' }}>
+            <p style={{ fontSize: cssVars.fontSizes.sm, color: cssVars.colors.textSecondary, margin: '4px 0 0', paddingLeft: `calc(${String(TOGGLE_ICON)}px + ${cssVars.spacing.sm})` }}>
               {t('refereeEditor.expandHint')}
             </p>
           )}
@@ -325,8 +367,10 @@ export const RefereeAssignmentEditor: React.FC<RefereeAssignmentEditorProps> = (
                 {t('refereeEditor.matchMeta', { time: match.time, field: match.field })}
               </div>
             </div>
+            <div style={isStacked ? { gridColumn: '1 / -1' } : undefined}>
             <Select
               label=""
+              compact={isMobile}
               disabled={lockedMatchIds?.has(match.id)}
               data-testid={`referee-select-${match.id}`}
               value={match.referee?.toString() ?? ''}
@@ -339,6 +383,7 @@ export const RefereeAssignmentEditor: React.FC<RefereeAssignmentEditorProps> = (
               }}
               options={refereeOptions}
             />
+            </div>
           </div>
         ))}
       </div>
