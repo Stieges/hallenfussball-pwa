@@ -62,3 +62,14 @@ export function flowWords(words: Word[], x: number, y: number, width: number, pt
   }
   return runs;
 }
+
+/** Sichtbare Oberkante eines Texts über der Grundlinie, mm: Ziffern, Versalien und Oberlängen, sonst „t“ bzw. x-Höhe. */
+export function inkTop(text: string, pt: number): number {
+  const em = /[0-9A-ZÄÖÜbdfhikläöüß]/.test(text) ? printFont.capEm : text.includes('t') ? printFont.tEm : printFont.xEm;
+  return pt * printUnit.mmPerPt * em;
+}
+
+/** Sichtbare Unterkante unter der Grundlinie, mm: nur, wenn der Text eine Unterlänge hat. */
+export function inkBottom(text: string, pt: number): number {
+  return /[gjpqy(),;/]/.test(text) ? descent(pt) : 0;
+}

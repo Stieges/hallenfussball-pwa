@@ -1,11 +1,13 @@
 /**
  * Seitenplanung der Gruppenspiele (@DR-002, @DR-033). Rein. Reserve-Regel bei Platzmangel auf Seite 1, in dieser
  * Reihenfolge und nie mit kleinerer Schrift: 1. Kurzname (Paket Kurznamen nach dem Turnier, @DR-033:teil), 2. Polster
- * über und unter dem Namen verringern (`printRowPad.tight`), 3. Folgeseite mit wiederholtem Spaltenkopf und mindestens
+ * über und unter dem Namen verringern (`printRowPad.tight`), bei Kennzeichen geben beendete Zeilen ohne eines Höhe ab
+ * (`pageShrink.ts`), 3. Folgeseite mit wiederholtem Spaltenkopf und mindestens
  * `printMatchRow.minRowsOnNextPage` Spielen. Passt alles, dürfen einzeilige Zeilen bis `maxHeight` wachsen.
  */
 import { printMatchRow, printMatchTable, printRowPad, printZebra } from '../../../design-tokens/print-sheet';
 import type { TextMeasure } from './measure';
+import { shrinkForMarks } from './pageShrink';
 import { buildHead, buildRow, layoutColumns, minRowHeight, naturalHeight, type ColumnFlags, type RowSource, type RowTexts } from './matchRows';
 import type { ColumnKey, FitStep, MatchRowsBlock, MatchRowModel } from './types';
 
@@ -89,6 +91,10 @@ export function planRows(input: RowsPlanInput): RowsPlan {
   if (sum(rowHeights) > firstCap) {
     fit = 'tight';
     rowHeights = heights(printRowPad.tight);
+  }
+  // Fehlt der Platz nur wegen der Kennzeichen, geben erst die beendeten Zeilen ohne Kennzeichen Höhe ab
+  if (sum(rowHeights) > firstCap) {
+    rowHeights = shrinkForMarks(sources, rowHeights, firstCap, cols, printRowPad.tight, measure, hourStart) ?? rowHeights;
   }
   let pages: number[][];
   if (sum(rowHeights) > firstCap) {

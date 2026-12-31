@@ -141,13 +141,30 @@ describe.each(LOCALES)('@DR-060 @DR-039 @BM-059 Sprache und Titel je Ausdruck (%
   });
 
   it.each(faelle)('%s: Dateieigenschaften ohne Personendaten (kein Autor, kein Ansprechpartner, kein Veranstalter)', async (_name, bauen) => {
-    const { info, xmp } = await eigenschaften(await bauen());
-    const alles = JSON.stringify(info) + xmp;
+    ohnePersonendaten(await eigenschaften(await bauen()));
+  });
+
+  it.each(faelle)('%s: auch am 30.12. um 17:11 – das Erstellungsdatum enthält „0171“ und zählt nicht als Telefonnummer', async (_name, bauen) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(Date.UTC(2026, 11, 30, 17, 11)));
+    try {
+      const gelesen = await eigenschaften(await bauen());
+      expect(String(gelesen.info['CreationDate'])).toContain('0171');
+      ohnePersonendaten(gelesen);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  function ohnePersonendaten({ info, xmp }: { info: Record<string, unknown>; xmp: string }): void {
+    // Die Datumsfelder sind Zahlenfolgen und können jede Ziffernfolge enthalten; alles andere wird durchsucht
+    const { CreationDate: _erstellt, ModDate: _geaendert, ...angaben } = info;
+    const alles = JSON.stringify(angaben) + xmp.replace(/<xmp:(CreateDate|ModifyDate|MetadataDate)>[^<]*<\/xmp:\1>/g, '');
     expect(info['Author']).toBeUndefined();
     expect(info['Subject']).toBeUndefined();
     expect(info['Keywords']).toBeUndefined();
     for (const personenbezug of ['Max Mustermann', '0171', 'fussballjugend', FALL_B_KONTAKT.veranstalter]) {
       expect(alles).not.toContain(personenbezug);
     }
-  });
+  }
 });

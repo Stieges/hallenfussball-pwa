@@ -8,9 +8,12 @@
  * Stufe tiefer, damit über jeder Linie 5 mm frei bleiben und die Beschriftungen sich nicht berühren. Fehlt die Spalte `shootout`
  * (@DR-037: die Namenslinie bliebe sonst unter 50 mm), stehen die kleinen Paare unter den Linien fürs Ergebnis, mittig auf ihnen
  * und mit 5 mm Schreibraum über jeder Linie; die Zeile ist dann um diese Stufe höher.
+ *
+ * Beendete und ausgefallene Spiele mit feststehenden Teams stehen mittig in der Zeile (`finalsDoneRow.ts`, @DR-074).
  */
 import { printType } from '../../../design-tokens/print';
 import { printFinals, printMatchRow, printMatchTable, printWriteLine } from '../../../design-tokens/print-sheet';
+import { buildDoneRow, doneRowHeight, isDoneRow } from './finalsDoneRow';
 import {
   cellOf, column, nameLinesIn, refereeLinesIn,
   type RowSource, type RowTexts,
@@ -31,13 +34,31 @@ const stackedBelow = (src: RowSource, cols: ColumnModel[]): boolean => src.small
 const extraHeight = (src: RowSource, cols: ColumnModel[]): number =>
   (stackedBelow(src, cols) ? printWriteLine.minWriteSpace : 0) + Math.max(0, src.small.length - 1) * pairStep();
 
+/**
+ * Grundlinie des Kennzeichens unter der Schreiblinie, mm; `undefined` ohne Kennzeichen. Von oben nach unten: Ergebnis,
+ * „nach Verlängerung“ bzw. Strafstoß-Ergebnis mit Beschriftung (wie `smallOf`, neben oder unter dem Ergebnis), Kennzeichen.
+ */
+function markDrop(src: RowSource, cols: ColumnModel[]): number | undefined {
+  if (src.state.kind !== 'final' || src.markText === undefined) { return undefined; }
+  const { penalty, afterOvertime } = src.state;
+  const first = stackedBelow(src, cols) ? printWriteLine.minWriteSpace : 0;
+  // Tiefste Unterkante über dem Kennzeichen, von der Schreiblinie aus: zuerst die Ziffern (auf der Grundlinie, ohne Unterlänge)
+  const bottoms = [-printFinals.baselineRise];
+  src.small.forEach((kind, i) => {
+    const y = first + i * pairStep();
+    if (kind === 'shootout' && penalty) { bottoms.push(y + textBelow()); }
+    if (kind === 'overtime' && afterOvertime === true) { bottoms.push(y - printFinals.baselineRise + descent(printFinals.smallPt)); }
+  });
+  return Math.max(...bottoms) + printMatchTable.stackGap + ascent(printType.mark);
+}
+
 /** Zeilenzahl eines Teamnamens in seiner Spalte; 0 bei offenem Platz (Herkunft statt Name). */
 function nameCount(name: string, origin: string | undefined, col: ColumnModel | undefined, measure: TextMeasure): number {
   return origin !== undefined || col === undefined ? 0 : nameLinesIn(name, col, measure).length;
 }
 
-/** Abstand Oberkante → Schreiblinie und Höhe der Zeile. */
-export function finalsRowMetrics(src: RowSource, cols: ColumnModel[], measure: TextMeasure): { above: number; height: number } {
+/** Abstand Oberkante → Schreiblinie, Höhe der Zeile und, mit Kennzeichen, dessen Grundlinie unter der Schreiblinie. */
+export function finalsRowMetrics(src: RowSource, cols: ColumnModel[], measure: TextMeasure): { above: number; height: number; mark?: number } {
   const referee = column(cols, 'referee');
   const lines = Math.max(
     nameCount(src.home, src.homeOrigin, column(cols, 'home'), measure),
@@ -47,7 +68,11 @@ export function finalsRowMetrics(src: RowSource, cols: ColumnModel[], measure: T
   );
   const adv = advanceMm(printType.body, printMatchRow.lineHeight);
   const above = Math.max(printWriteLine.minWriteSpace, printFinals.baselineRise + (lines - 1) * adv + ascent(printType.body) + printFinals.bottomPad);
-  return { above, height: above + below() + extraHeight(src, cols) };
+  const height = above + below() + extraHeight(src, cols);
+  if (isDoneRow(src)) { return { above, height: doneRowHeight(src, cols, measure, height) }; }
+  const mark = markDrop(src, cols);
+  if (mark === undefined) { return { above, height }; }
+  return { above, height: Math.max(height, above + mark + descent(printType.mark) + printMatchTable.stackGap), mark };
 }
 
 function sideOf(name: string, origin: string | undefined, col: ColumnModel, key: 'home' | 'away', lineY: number, measure: TextMeasure): { side: SideModel; line?: WriteLine } {
@@ -106,7 +131,8 @@ function smallOf(src: RowSource, cols: ColumnModel[], lineY: number, texts: RowT
 export function buildFinalsRow(
   src: RowSource, cols: ColumnModel[], top: number, zebra: boolean, texts: RowTexts, measure: TextMeasure, bounds: { left: number; width: number }
 ): MatchRowModel {
-  const { above, height } = finalsRowMetrics(src, cols, measure);
+  const { above, height, mark } = finalsRowMetrics(src, cols, measure);
+  if (isDoneRow(src)) { return buildDoneRow(src, cols, top, height, zebra, texts, measure, bounds); }
   const lineY = top + above;
   const base = lineY - printFinals.baselineRise;
   const get = (key: ColumnModel['key']): ColumnModel => column(cols, key) ?? { key, x: 0, w: 0 };
@@ -114,7 +140,11 @@ export function buildFinalsRow(
   const time = get('time');
   const home = sideOf(src.home, src.homeOrigin, get('home'), 'home', lineY, measure);
   const away = sideOf(src.away, src.awayOrigin, get('away'), 'away', lineY, measure);
-  const { cell, lines } = cellOf(src, cols, top, height, texts, { lineY, centerY: base - capHalf() });
+  const { cell, lines } = cellOf(src, cols, texts, {
+    lineY,
+    centerY: base - capHalf(),
+    markY: lineY + (mark ?? 0),
+  });
   const small = smallOf(src, cols, lineY, texts);
   const refCol = column(cols, 'referee');
   const refLines = refCol ? refereeLinesIn(src.referee, refCol, measure, printFinals.refInset) : [];
