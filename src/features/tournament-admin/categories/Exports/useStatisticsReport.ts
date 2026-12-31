@@ -1,7 +1,7 @@
 /**
  * Zustand der Kapitelwahl (@DR-065, @DR-067, @DR-070, @DR-073): Auswahl, gespeicherter Endstand und Erzeugen.
- * Die Endplatzierung kommt nur aus dem beim Abschluss gespeicherten Endstand, nie neu gerechnet (@ET-045); ist er nicht
- * lesbar, entsteht keine Datei statt still ohne das Kapitel.
+ * Endplatzierung und Torschützen eines abgeschlossenen Turniers kommen nur aus dem beim Abschluss gespeicherten Endstand, nie
+ * neu gerechnet (@ET-045); ist er nicht lesbar, entsteht keine Datei statt still ohne das Kapitel.
  */
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -28,8 +28,10 @@ export function useStatisticsReport(tournament: Tournament) {
   const finished = tournament.lifecycleStatus === 'finished';
   const { state: stored, reload } = useStoredFinalStandingsReload(tournament.id, finished, tournament.finishedAt);
   const wantsPlacement = selection.includes('placement') && finished;
+  /** Platzierung und Torschützen eines abgeschlossenen Turniers kommen aus dem gespeicherten Endstand (@ET-045). */
+  const wantsStored = wantsPlacement || (selection.includes('scorers') && finished);
   /** Die Taste wartet, solange der gewählte Endstand noch lädt. */
-  const waiting = wantsPlacement && stored.status === 'loading';
+  const waiting = wantsStored && stored.status === 'loading';
 
   const toggle = useCallback((chapter: StatisticsChapter, checked: boolean) => {
     setMessage(null);
@@ -39,7 +41,7 @@ export function useStatisticsReport(tournament: Tournament) {
   const create = useCallback(async () => {
     setMessage(null);
     writeChapterSelection(tournament.id, selection);
-    if (wantsPlacement && stored.status !== 'ok') {
+    if (wantsStored && stored.status !== 'ok') {
       // 'none': kein Endstand gespeichert – erneutes Lesen hilft nicht (und neu gerechnet wird nie, @ET-045).
       if (stored.status === 'none') {
         setMessage({ tone: 'warn', text: t('exports.statistics.placementNotStored') });
@@ -53,7 +55,8 @@ export function useStatisticsReport(tournament: Tournament) {
     try {
       const events = await loadEngineEvents();
       const placement = wantsPlacement && stored.status === 'ok' ? stored.snapshot.ranking : [];
-      const result = await exportStatistics(tournament, events, { chapters: selection, placement });
+      const scorers = wantsStored && stored.status === 'ok' ? stored.snapshot.scorers : undefined;
+      const result = await exportStatistics(tournament, events, { chapters: selection, placement, ...(scorers === undefined ? {} : { scorers }) });
       setMessage(result === 'empty'
         ? { tone: 'warn', text: t('exports.statistics.nothingToShow') }
         : { tone: 'ok', text: t('exports.statistics.success') });
@@ -63,7 +66,7 @@ export function useStatisticsReport(tournament: Tournament) {
     } finally {
       setBusy(false);
     }
-  }, [tournament, selection, wantsPlacement, stored, reload, loadEngineEvents, t]);
+  }, [tournament, selection, wantsPlacement, wantsStored, stored, reload, loadEngineEvents, t]);
 
   return { chapters: STATISTICS_CHAPTERS, selection, toggle, create, busy, waiting, finished, message };
 }

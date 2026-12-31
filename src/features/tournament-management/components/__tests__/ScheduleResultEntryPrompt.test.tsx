@@ -56,6 +56,20 @@ describe('ScheduleResultEntryPrompt', () => {
     expect(answer).toHaveBeenCalledWith('referee_decision');
   });
 
+  it('@EK-042 @EK-072 „Sonstiges“: die Taste „Spielabbruch“ trägt den Freitext ein → gespeichert „other: Spielabbruch“', () => {
+    const answer = vi.fn();
+    const view = render(<ScheduleResultEntryPrompt prompt={reasonPrompt} answerPrompt={answer} />);
+    expect(view.queryByTestId('result-entry-abandoned')).toBeNull(); // nur beim Grund „Sonstiges“
+    fireEvent.change(view.getByTestId('result-entry-reason'), { target: { value: 'other' } });
+    const taste = view.getByTestId('result-entry-abandoned');
+    expect(taste.textContent).toBe('Spielabbruch');
+    expect(taste.style.minHeight).toBe('44px');
+    fireEvent.click(taste);
+    expect(answer).not.toHaveBeenCalled(); // die Taste füllt nur das Feld
+    fireEvent.click(view.getByText('Speichern'));
+    expect(answer).toHaveBeenCalledWith('other: Spielabbruch');
+  });
+
   it('@EK-037 „Sonstiges“ ohne Freitext: App verlangt einen Freitext; mit Freitext gespeichert', () => {
     const answer = vi.fn();
     const view = render(<ScheduleResultEntryPrompt prompt={reasonPrompt} answerPrompt={answer} />);

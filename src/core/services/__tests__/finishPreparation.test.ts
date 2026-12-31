@@ -149,3 +149,16 @@ describe('Zustand: nur „Läuft“ lässt sich abschließen', () => {
       .toEqual({ ok: false, blocker: { code: 'NOT_RUNNING', lifecycle: 'fixed' } });
   });
 });
+
+describe('@ET-065 Abschluss: die gespeicherte Torschützenliste enthält die Tore „ohne Nummer“', () => {
+  it('@ET-065 alle Ergebnisse direkt eingetragen (keine Tore gebucht) → je Team eine Zeile ohne Nummer, zusammen alle Tore', async () => {
+    const i = await input();
+    const result = prepareFinish(i);
+    if (!result.ok) { throw new Error('erwartet: Abschluss möglich'); }
+    const { scorers } = result.ready.snapshot;
+    const geschossen = i.tournament.matches.reduce((sum, m) => sum + (m.scoreA ?? 0) + (m.scoreB ?? 0), 0);
+    expect(scorers.length).toBeGreaterThan(0);
+    expect(scorers.map((row) => row.kind)).toEqual(scorers.map(() => 'noNumber'));
+    expect(scorers.reduce((sum, row) => sum + row.goals, 0)).toBe(geschossen);
+  });
+});

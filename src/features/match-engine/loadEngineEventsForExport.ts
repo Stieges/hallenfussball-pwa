@@ -22,6 +22,8 @@ import type { MatchEngineContextValue } from './matchEngineContextInstance';
 import { buildValidMatches, computeLiveMatches, type ValidMatchEntry } from '../../hooks/engineMatchModel';
 import { fetchEngineMatchIds, type EngineMatchIdsQueryClient } from './fetchEngineMatchIds';
 import { isSupabaseConfigured, supabase } from '../../lib/supabase';
+import { goalFactsFor, type MatchGoalFacts } from '../../core/match';
+import type { EngineEventsById } from '../../utils/calculations';
 
 /** Gleiche Prüfung wie `useEngineMatches.ts` -- Nicht-UUID-Spiel-IDs können serverseitig keine
  * Engine-Ereignisse haben (die FK-Spalte ist `uuid`), eine ungueltige Eingabe wuerde die ganze
@@ -68,7 +70,7 @@ export async function catchUpExportMatches(
 export async function loadEngineEventsForExport(
   tournament: Tournament,
   context: MatchEngineContextValue,
-): Promise<ReadonlyMap<string, RuntimeMatchEvent[]>> {
+): Promise<EngineEventsById> {
   const { engine } = context;
   const validMatches = buildValidMatches(tournament);
 
@@ -90,11 +92,17 @@ export async function loadEngineEventsForExport(
   const noLocalLiveMatches = new Map<string, LiveMatch>();
   const liveMatches = computeLiveMatches(context, validMatches, engineMatchIds, tournament, noLocalLiveMatches);
 
-  const map = new Map<string, RuntimeMatchEvent[]>();
-  for (const [matchId, match] of liveMatches) {
-    if (match.events.length > 0) {
-      map.set(matchId, match.events);
+  // Auch Spiele ohne Ereignisse (Direkteintrag): ihre fehlenden Tore zählen „ohne Nummer“ (@ET-065).
+  const events = new Map<string, RuntimeMatchEvent[]>();
+  const goalFacts = new Map<string, MatchGoalFacts>();
+  for (const entry of validMatches) {
+    const match = liveMatches.get(entry.externalId);
+    const view = engine.view(entry.matchId);
+    if (match === undefined || view === null) {
+      continue;
     }
+    events.set(entry.externalId, match.events);
+    goalFacts.set(entry.externalId, goalFactsFor(view.result.state, entry.ctx));
   }
-  return map;
+  return Object.assign(events, { goalFacts });
 }

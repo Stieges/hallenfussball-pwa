@@ -76,7 +76,7 @@ describe('ScheduleEndPrompt (über ScheduleResultEntryPrompt)', () => {
   it('@FU-139 weicht der Eintrag von den gebuchten Toren ab: Warnung wörtlich mit beiden Ständen, Warn-Symbol, Teil der Rückfrage', () => {
     const view = render(<ScheduleResultEntryPrompt prompt={{ ...ende, bookedScore: '1:0' }} answerPrompt={vi.fn()} />);
     const warnung = view.getByTestId('result-entry-end-goals-warning');
-    expect(warnung.textContent).toBe('Im Cockpit sind Tore gebucht, die nicht zu 3:1 passen (dort 1:0). Die Torschützenliste zählt nur die gebuchten Tore.');
+    expect(warnung.textContent).toBe('Im Cockpit sind Tore gebucht, die nicht zu 3:1 passen (dort 1:0). Fehlende Tore stehen in der Torschützenliste als ‚ohne Nummer‘.');
     expect(warnung.getAttribute('data-tone')).toBe('warn');
     expect(warnung.querySelector('svg')).not.toBeNull(); // Symbol, nicht Farbe allein
     expect(view.getByRole('dialog').contains(warnung)).toBe(true);
@@ -107,5 +107,15 @@ describe('ScheduleEndPrompt (über ScheduleResultEntryPrompt)', () => {
     expect(view.getByTestId('result-entry-end-controlled').textContent).toBe('Feld 2 wird gerade von Tom gesteuert');
     expect(view.getByTestId('confirm-dialog-confirm').textContent).toBe('Ja');
     expect(view.getByTestId('confirm-dialog-cancel').textContent).toBe('Nein');
+  });
+
+  it.each([
+    ['mehr Tore gebucht als eingetragen', '1:0', '3:0', 'Die gebuchten Tore bleiben in der Torschützenliste.'],
+    ['beides', '2:0', '0:1', 'Fehlende Tore stehen in der Torschützenliste als ‚ohne Nummer‘. Die gebuchten Tore bleiben in der Torschützenliste.'],
+  ])('@FU-139 %s: passender zweiter Satz', (_name, score, bookedScore, satz) => {
+    const view = render(<ScheduleResultEntryPrompt prompt={{ ...ende, score, bookedScore }} answerPrompt={vi.fn()} />);
+    expect(view.getByTestId('result-entry-end-goals-warning').textContent).toBe(
+      `Im Cockpit sind Tore gebucht, die nicht zu ${score} passen (dort ${bookedScore}). ${satz}`,
+    );
   });
 });

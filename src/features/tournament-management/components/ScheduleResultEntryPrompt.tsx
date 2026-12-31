@@ -3,7 +3,8 @@
  * - abgesetzt (@FU-093): „Spiel war abgesetzt – trotzdem Ergebnis eintragen?“ Ja/Nein.
  * - noch nicht angepfiffen (@SL-195): „Spiel 7 ist erst um 10:36 geplant. Ergebnis trotzdem eintragen?“ Ja/Nein.
  * - beendet (Grundpflicht @EK-004, @EK-037): Grund aus der Grundliste (`CorrectionReason`), ohne Vorauswahl;
- *   „Sonstiges“ nur mit Freitext. Abbruch speichert nichts. Fixrunde 1 (I-3): Bausteine `Select`/`Input`
+ *   „Sonstiges“ nur mit Freitext; darunter die Taste „Spielabbruch“,
+ *   die den festen, nie übersetzten Text einträgt (@EK-042, @EK-072). Abbruch speichert nichts. Fixrunde 1 (I-3): Bausteine `Select`/`Input`
  *   (Schrift ≥ 16 px, sichtbare Beschriftung), Fläche `DialogSurface`.
  *   Hängen angepfiffene oder gespielte Folgespiele am Sieger, steht darüber der Warnblock (@EK-015, `KorrekturFolgenWarnung`).
  * - K.-o.-Unentschieden (A-25a, @FU-094): Ergebnis des Strafstoßschießens (`ScheduleShootoutPrompt`).
@@ -17,6 +18,7 @@ import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { Input } from '../../../components/ui/Input';
 import { Select } from '../../../components/ui/Select';
 import { DialogSurface } from '../../../components/ui/molecules/DialogSurface';
+import { ABANDONMENT_NOTE } from '../../../core/match';
 import { cssVars, dialogWidths } from '../../../design-tokens';
 import { CORRECTION_REASONS, type CorrectionReason } from '../../../types/userProfile';
 import type { ResultEntryPrompt } from '../hooks/useScheduleResultEntry';
@@ -35,6 +37,8 @@ const bodyStyle: CSSProperties = { padding: cssVars.spacing.lg, display: 'flex',
 const titleStyle: CSSProperties = { margin: 0, fontSize: cssVars.fontSizes.lg, fontWeight: cssVars.fontWeights.bold, color: cssVars.colors.textPrimary };
 const textStyle: CSSProperties = { margin: 0, fontSize: cssVars.fontSizes.lg, color: cssVars.colors.textPrimary };
 const errorStyle: CSSProperties = { margin: 0, color: cssVars.colors.error, fontSize: cssVars.fontSizes.md };
+// Vorschlag zum Freitext, keine Aktion des Dialogs: linksbündig unter dem Feld, so breit wie die Beschriftung.
+const quickNoteStyle: CSSProperties = { alignSelf: 'flex-start' };
 const footerStyle: CSSProperties = { display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: cssVars.spacing.md };
 
 function ReasonPrompt({ prompt, answerPrompt }: { prompt: Extract<ResultEntryPrompt, { kind: 'reason' }>; answerPrompt: (answer: string | null) => void }) {
@@ -82,6 +86,11 @@ function ReasonPrompt({ prompt, answerPrompt }: { prompt: Extract<ResultEntryPro
             error={error !== null}
             data-testid="result-entry-note"
           />
+        )}
+        {reason === 'other' && (
+          <Button variant="secondary" onClick={() => { setNote(ABANDONMENT_NOTE); setError(null); }} style={quickNoteStyle} data-testid="result-entry-abandoned">
+            {t('schedule.resultEntry.abandonedButton')}
+          </Button>
         )}
         {error && <p role="alert" data-testid="result-entry-reason-error" style={errorStyle}>{error}</p>}
         <div style={footerStyle}>

@@ -240,10 +240,40 @@ describe('@DR-066 Endplatzierung aus dem gespeicherten Endstand (@ET-045)', () =
     // Nur ein gescheitertes Lesen wird wiederholt; ohne gespeicherten Endstand hilft das nicht.
     await ready();
     expect(readStandings.mock.calls.length).toBe(status === 'failed' ? reads + 1 : reads);
+    // @ET-045: auch die Torschützen kommen nur aus dem gespeicherten Endstand
+    await user.click(box('placement'));
+    await ready();
+    await user.click(create());
+    expect(await screen.findByText(`admin:exports.statistics.${key}`)).toBeInTheDocument();
+    expect(pdf).not.toHaveBeenCalled();
+    await user.click(box('scorers'));
+    await ready();
+    await user.click(create());
+    await waitFor(() => expect(pdf).toHaveBeenCalled());
+    expect(sentChapters().chapters).toEqual(['numbers', 'fairPlay']);
+  });
+
+  it('@ET-045 abgeschlossen: die gespeicherte Torschützenliste geht ins PDF, auch ohne Endplatzierung', async () => {
+    const scorers = [{ kind: 'player', rank: 1, teamId: 'x', teamName: 'FC Nord', number: 7, goals: 1 }];
+    readStandings.mockResolvedValue({ status: 'ok', snapshot: { ranking: RANKING, scorers }, finishedAt: '2026-12-06T17:00:00.000Z' });
+    const user = userEvent.setup();
+    view(finishedCup());
     await user.click(box('placement'));
     await ready();
     await user.click(create());
     await waitFor(() => expect(pdf).toHaveBeenCalled());
-    expect(sentChapters().chapters).toEqual(['numbers', 'scorers', 'fairPlay']);
+    expect((pdf.mock.calls[0]?.[3] as { scorers: unknown }).scorers).toEqual(scorers);
+  });
+
+  it('@ET-045 ohne gespeicherten Endstand meldet nur ein Bericht mit Torschützen oder Platzierung etwas', async () => {
+    readStandings.mockResolvedValue({ status: 'none' });
+    const user = userEvent.setup();
+    view(finishedCup());
+    await user.click(box('placement'));
+    await user.click(box('scorers'));
+    await ready();
+    await user.click(create());
+    await waitFor(() => expect(pdf).toHaveBeenCalled());
+    expect(screen.queryByText('admin:exports.statistics.placementNotStored')).toBeNull();
   });
 });

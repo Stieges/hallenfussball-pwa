@@ -1,6 +1,7 @@
 import { Match, Tournament, Standing, Team, RuntimeMatchEvent } from '../types/tournament';
 import { DEFAULT_FAIR_PLAY_PROFILE, type FairPlayProfile } from '../core/stats/fairPlayProfiles';
 import { cardKindOf } from './cardKind';
+import type { MatchGoalFacts } from '../core/match/missingGoals';
 import { matchSideTeamId } from '../core/models/matchSlot';
 import { rankGroup } from '../core/standings/groupTable';
 import { tableInput, type TableTournament } from '../core/standings/tournamentTable';
@@ -264,8 +265,13 @@ export interface Scorer {
   assists: number;
 }
 
-/** Engine-Ereignisse je Spiel (aus `toRuntimeEvents`, ohne Zurückgenommenes) -- §8 Nr. 12. */
-export type EngineEventsById = ReadonlyMap<string, RuntimeMatchEvent[]>;
+/**
+ * Engine-Ereignisse je Spiel (aus `toRuntimeEvents`, ohne Zurückgenommenes) -- §8 Nr. 12. `goalFacts` stammt aus demselben
+ * Spielzustand wie die Ereignisse (hf-9ld9: Tore, Stand und „ohne Nummer“ haben eine Quelle).
+ */
+export type EngineEventsById = ReadonlyMap<string, RuntimeMatchEvent[]> & {
+  readonly goalFacts?: ReadonlyMap<string, MatchGoalFacts>;
+};
 
 /**
  * C3b-2b (§8 Nr. 12): Ereignisse eines Spiels für die Leser (Torschützenliste, Fair-Play,

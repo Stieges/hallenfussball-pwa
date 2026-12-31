@@ -4,17 +4,22 @@
  * Dieselbe Liste steht im Statistik-PDF (`lib/pdf/statisticsScorers.ts`); `calculateScorers` (utils/calculations) ist dort nicht mehr im Gebrauch.
  *
  * Regeln: Es zählen nur Tore (`GOAL`: reguläre Spielzeit und Verlängerung) – nie ein Strafstoß aus dem Schießen, nie
- * Spiele, die nicht ausgetragen/annulliert sind (`skipped`), nie Wertungen (sie haben keine Tor-Ereignisse, @ET-035).
+ * Spiele, die nicht ausgetragen/annulliert sind (`skipped`), nie reine Wertungen (@ET-035). Fehlen beim beendeten Spiel Tore
+ * gegenüber dem geltenden Stand, stehen sie in „ohne Nummer“ (@EK-010, @ET-065; Regel in `core/match/missingGoals.ts`,
+ * ohne Spielsteuerung aus dem Spiel selbst).
  * Ein Eigentor steht bei keinem Schützen, sondern in der Zeile „Eigentore“ des begünstigten Teams. Tore ohne gültige
  * Rückennummer (1–99, @SL-172; Altdaten außerhalb inklusive) stehen gesammelt je Team in „ohne Nummer“. Beide Sammelzeilen
  * haben keinen Rang und stehen am Ende. Rang: absteigend nach Toren, Gleichstand = gleicher Rang; darin Namensregel DIN 5007-2
  * (Ö wie Oe, @TS-008) nach Teamname, dann Nummer. Laufende und nicht beendete Spiele zählen mit (nur `skipped` und Wertungen nicht);
  * für das abgeschlossene Turnier ist das gleichwertig, eine Live-Liste müsste das wissen. Rein, ohne React.
  */
-import type { Tournament } from '../../types/tournament';
+import type { Match, RuntimeMatchEvent, Tournament } from '../../types/tournament';
 import { eventsForMatch, type EngineEventsById } from '../../utils/calculations';
 import { isJerseyNumber } from '../match/jerseyNumber';
 import { isForfeitMatch } from '../models/forfeit';
+import { matchSideTeamId } from '../models/matchSlot';
+import { matchFinalScore } from '../view/finalScore';
+import { countsForStandings } from './countsForStandings';
 import type { TeamId } from '../models/schemas/MatchSlotSchema';
 import type { ScorerRow } from './finalStandings/types';
 import { compareNames } from './nameOrder';
@@ -34,29 +39,59 @@ function getOrAdd<R>(map: Map<string, R>, key: string, make: () => R): R {
   return created;
 }
 
+/** Tore „ohne Nummer“ eines Spiels ohne Spielsteuerung: beendeter Stand minus gebuchte Tore, aus dem Spiel selbst. */
+function missingFromMatch(match: Match, events: readonly RuntimeMatchEvent[]): Record<string, number> {
+  const score = countsForStandings(match) ? matchFinalScore(match) : null;
+  const missing: Record<string, number> = {};
+  if (score === null) {
+    return missing;
+  }
+  for (const side of ['A', 'B'] as const) {
+    const teamId = matchSideTeamId(match, side);
+    if (teamId === undefined) { continue; }
+    const booked = events.filter((event) => event.type === 'GOAL' && event.payload.teamId === teamId).length;
+    missing[teamId] = Math.max(0, (side === 'A' ? score.a : score.b) - booked);
+  }
+  return missing;
+}
+
+/** `fill: false` = der Stand ist nicht frisch geladen (lädt, veraltet, Ladefehler): nichts auffüllen (hf-9ld9). */
 export function computeScorers(
   t: Pick<Tournament, 'teams' | 'matches'>,
   engineEventsById?: EngineEventsById,
+  { fill = true }: { fill?: boolean } = {},
 ): ScorerRow[] {
   const nameOf = new Map(t.teams.map((team) => [team.id, team.name]));
   const players = new Map<string, PlayerRow>();
   const noNumber = new Map<string, CollectiveRow>();
   const ownGoals = new Map<string, CollectiveRow>();
+  const addTo = (rows: Map<string, CollectiveRow>, kind: CollectiveRow['kind'], teamId: string, teamName: string, goals: number): void => {
+    getOrAdd(rows, teamId, (): CollectiveRow => ({ kind, rank: null, teamId: teamId as TeamId, teamName, goals: 0 })).goals += goals;
+  };
 
   for (const match of t.matches) {
-    if (match.matchStatus === 'skipped' || isForfeitMatch(match)) { continue; }
-    for (const event of eventsForMatch(match, engineEventsById)) {
+    const facts = engineEventsById?.goalFacts?.get(match.id);
+    const forfeit = facts === undefined ? isForfeitMatch(match) : facts.forfeit;
+    if (match.matchStatus === 'skipped' || facts?.skipped === true || forfeit) { continue; }
+    const events = eventsForMatch(match, engineEventsById);
+    for (const event of events) {
       const teamId = event.payload.teamId;
       const teamName = teamId === undefined ? undefined : nameOf.get(teamId);
       if (event.type !== 'GOAL' || teamId === undefined || teamName === undefined || teamName === '') { continue; }
-      const id = teamId as TeamId;
       const number = event.payload.playerNumber;
       if (event.payload.ownGoal === true) {
-        getOrAdd(ownGoals, teamId, (): CollectiveRow => ({ kind: 'ownGoals', rank: null, teamId: id, teamName, goals: 0 })).goals += 1;
+        addTo(ownGoals, 'ownGoals', teamId, teamName, 1);
       } else if (isJerseyNumber(number)) {
-        getOrAdd(players, `${teamId}|${number}`, (): PlayerRow => ({ kind: 'player', rank: 0, teamId: id, teamName, number, goals: 0 })).goals += 1;
+        getOrAdd(players, `${teamId}|${number}`, (): PlayerRow => ({ kind: 'player', rank: 0, teamId: teamId as TeamId, teamName, number, goals: 0 })).goals += 1;
       } else {
-        getOrAdd(noNumber, teamId, (): CollectiveRow => ({ kind: 'noNumber', rank: null, teamId: id, teamName, goals: 0 })).goals += 1;
+        addTo(noNumber, 'noNumber', teamId, teamName, 1);
+      }
+    }
+    if (!fill) { continue; }
+    for (const [teamId, goals] of Object.entries(facts === undefined ? missingFromMatch(match, events) : facts.missing)) {
+      const teamName = nameOf.get(teamId);
+      if (goals > 0 && teamName !== undefined && teamName !== '') {
+        addTo(noNumber, 'noNumber', teamId, teamName, goals);
       }
     }
   }

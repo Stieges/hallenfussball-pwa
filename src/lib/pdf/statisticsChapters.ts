@@ -5,14 +5,14 @@
 import type { StatisticsChapter } from '../../core/statistics/chapters';
 import { records, shootouts, tournamentNumbers, type RecordMatch } from '../../core/statistics/figures';
 import { cleanSheets, fairPlayHasContent, fairPlayRanking, placementRows, type PlacementRow } from '../../core/statistics/rankings';
-import { computeScorers } from '../../core/standings/scorers';
+import type { ScorerRow } from '../../core/standings/finalStandings/types';
 import type { FairPlayProfile } from '../../core/stats/fairPlayProfiles';
 import { printStatistics } from '../../design-tokens/print-statistics';
 import type { Tournament } from '../../types/tournament';
 import type { EngineEventsById } from '../../utils/calculations';
 import type { StatTable } from './render/statisticsTables';
 import type { StatTile } from './render/statisticsTiles';
-import { scorerCells } from './statisticsScorers';
+import { scorerCells, scorerRows } from './statisticsScorers';
 import type { StatisticsTexts } from './statisticsTexts';
 import type { PdfLocale, PdfTranslator } from './translations';
 
@@ -28,6 +28,8 @@ export interface ChapterContext {
   tournament: Tournament;
   events: EngineEventsById | undefined;
   placement: ReadonlyArray<PlacementRow>;
+  /** Gespeicherte Torschützenliste eines abgeschlossenen Turniers (@ET-045). */
+  scorers?: ReadonlyArray<ScorerRow>;
   texts: StatisticsTexts;
   translate: PdfTranslator;
   locale: PdfLocale;
@@ -36,11 +38,12 @@ export interface ChapterContext {
 
 export function chapterHasContent(
   chapter: StatisticsChapter, tournament: Tournament, events?: EngineEventsById, placement: ReadonlyArray<PlacementRow> = [],
+  scorers?: ReadonlyArray<ScorerRow>,
 ): boolean {
   switch (chapter) {
     case 'numbers': return tournamentNumbers(tournament, events).matches > 0;
     case 'placement': return placement.length > 0;
-    case 'scorers': return computeScorers(tournament, events).length > 0;
+    case 'scorers': return scorerRows(tournament, events, scorers).length > 0;
     case 'fairPlay': return fairPlayHasContent(tournament, events);
     case 'records': { const r = records(tournament); return r.biggestWin.length + r.mostGoals.length > 0; }
     case 'cleanSheets': return cleanSheets(tournament).length > 0;
@@ -76,13 +79,13 @@ function placementTable({ placement, texts }: ChapterContext): StatTable {
 
 const rankColumn = (texts: StatisticsTexts) => ({ label: texts.rankShort, kind: 'rank' as const, spoken: texts.s('a11y.rank'), width: rankWidth });
 
-function scorerTable({ tournament, events, texts, translate }: ChapterContext): StatTable {
+function scorerTable({ tournament, events, scorers, texts, translate }: ChapterContext): StatTable {
   return {
     columns: [
       { ...rankColumn(texts), width: scorerRankWidth }, { label: texts.s('columns.player'), kind: 'rank', width: playerWidth },
       { label: texts.s('columns.team'), kind: 'name' }, { label: texts.s('columns.goals'), kind: 'result', width: goalsWidth },
     ],
-    rows: scorerCells(tournament, events, translate),
+    rows: scorerCells(scorerRows(tournament, events, scorers), translate),
     twoColumn: true,
     mayStartMidPage: true,
   };
@@ -157,7 +160,7 @@ const TABLES: Record<Exclude<StatisticsChapter, 'numbers' | 'shootouts'>, (ctx: 
 
 /** Überschrift und Inhalt des Kapitels, `null`, wenn es nichts zu zeigen gibt. */
 export function buildChapter(chapter: StatisticsChapter, ctx: ChapterContext): ChapterBlock | null {
-  if (!chapterHasContent(chapter, ctx.tournament, ctx.events, ctx.placement)) {
+  if (!chapterHasContent(chapter, ctx.tournament, ctx.events, ctx.placement, ctx.scorers)) {
     return null;
   }
   const heading = ctx.texts.heading(chapter);

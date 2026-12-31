@@ -156,8 +156,8 @@
       "create": "PDF erstellen",
       "chooseOne": "Wähle mindestens ein Kapitel.",
       "nothingToShow": "Für die gewählten Kapitel gibt es noch nichts zu zeigen.",
-      "placementUnavailable": "Endplatzierung gerade nicht abrufbar. Mit Netz erneut versuchen oder ohne dieses Kapitel erstellen.",
-      "placementNotStored": "Für dieses Turnier ist kein Endstand gespeichert. Ohne das Kapitel Endplatzierung erstellen.",
+      "placementUnavailable": "Endplatzierung und Torschützen gerade nicht abrufbar. Mit Netz erneut versuchen oder ohne diese Kapitel erstellen.",
+      "placementNotStored": "Für dieses Turnier ist kein Endstand gespeichert. Ohne die Kapitel Endplatzierung und Torschützenliste erstellen.",
       "leadOnly": "Den Statistik-Bericht erstellt nur die Turnierleitung.",
       "success": "Statistik-Bericht erstellt.",
       "error": "Der Statistik-Bericht konnte nicht erstellt werden."
