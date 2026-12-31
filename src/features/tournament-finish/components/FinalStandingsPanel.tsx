@@ -45,5 +45,5 @@ export function FinalStandingsPanel({ tournament, schedule, standings = [] }: Fi
   if (!tournament.matches.some((match) => match.matchStatus === 'finished')) {
     return <FinalStandingsStatus kind="empty" />;
   }
-  return <FinalStandingsView tournament={tournament} ranking={computeFinalStandings(tournament).ranking} scorers={provisionalScorers.scorers} scorersIncomplete={provisionalScorers.incomplete} provisional />;
+  return <FinalStandingsView tournament={tournament} ranking={computeFinalStandings(tournament).ranking} scorers={provisionalScorers.scorers} scorersIncomplete={provisionalScorers.incomplete} scorersLoading={provisionalScorers.loading} provisional />;
 }

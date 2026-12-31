@@ -38,3 +38,34 @@ describe('@ET-042 vorläufiger Endstand: Hinweis zu den Torschützen', () => {
     expect(screen.queryByTestId('final-scorers-incomplete')).toBeNull();
   });
 });
+
+describe('@EK-010 „Noch keine Tore.“ nur, wenn es belegt ist', () => {
+  const panel = async () => {
+    const fertig = await nikolausFertig();
+    render(<MatchEngineContext.Provider value={context}><FinalStandingsPanel tournament={fertig} /></MatchEngineContext.Provider>);
+  };
+
+  it('erstes Laden: „Torschützen werden geladen …“ statt „Noch keine Tore.“', async () => {
+    load.mockReturnValue(new Promise(() => undefined));
+    await panel();
+    expect(screen.getByTestId('final-scorers-loading')).toHaveTextContent('Torschützen werden geladen …');
+    expect(screen.queryByTestId('final-scorers-empty')).toBeNull();
+  });
+
+  it('geladen ohne ein Tor: „Noch keine Tore.“', async () => {
+    load.mockResolvedValue(Object.assign(new Map(), { goalFacts: new Map() }));
+    const fertig = await nikolausFertig();
+    const ohneTore = { ...fertig, matches: fertig.matches.map((m) => ({ ...m, scoreA: 0, scoreB: 0, overtimeScoreA: undefined, overtimeScoreB: undefined, events: [] })) };
+    render(<MatchEngineContext.Provider value={context}><FinalStandingsPanel tournament={ohneTore} /></MatchEngineContext.Provider>);
+    expect(await screen.findByTestId('final-scorers-empty')).toHaveTextContent('Noch keine Tore.');
+    expect(screen.queryByTestId('final-scorers-loading')).toBeNull();
+  });
+
+  it('Ladefehler ohne Zeile: weder „wird geladen“ noch „Noch keine Tore.“, nur der Hinweis', async () => {
+    load.mockRejectedValue(new Error('offline'));
+    await panel();
+    await screen.findByTestId('final-scorers-incomplete');
+    expect(screen.queryByTestId('final-scorers-loading')).toBeNull();
+    expect(screen.queryByTestId('final-scorers-empty')).toBeNull();
+  });
+});

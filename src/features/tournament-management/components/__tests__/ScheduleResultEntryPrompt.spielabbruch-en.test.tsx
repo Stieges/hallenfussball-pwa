@@ -24,4 +24,14 @@ describe('Taste „Spielabbruch“ englisch', () => {
     fireEvent.click(view.getByTestId('result-entry-save'));
     expect(answer).toHaveBeenCalledWith('other: Spielabbruch');
   });
+
+  it('getippter Text bleibt hinter dem festen, deutschen Text', () => {
+    const answer = vi.fn();
+    const view = render(<ScheduleResultEntryPrompt prompt={{ kind: 'reason', matchNumber: 8, before: '1:0', after: '2:0' }} answerPrompt={answer} />);
+    fireEvent.change(view.getByTestId('result-entry-reason'), { target: { value: 'other' } });
+    fireEvent.change(view.getByTestId('result-entry-note'), { target: { value: 'injury in minute 8' } });
+    fireEvent.click(view.getByTestId('result-entry-abandoned'));
+    fireEvent.click(view.getByTestId('result-entry-save'));
+    expect(answer).toHaveBeenCalledWith('other: Spielabbruch, injury in minute 8');
+  });
 });

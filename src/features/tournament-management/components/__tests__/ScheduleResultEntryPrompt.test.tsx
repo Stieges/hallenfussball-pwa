@@ -9,6 +9,7 @@ vi.unmock('i18next');
 vi.unmock('react-i18next');
 
 import { initRealDeI18n } from '../../../../test/realDeI18n';
+import { isAbandonmentReason } from '../../../../core/match';
 import { ScheduleResultEntryPrompt } from '../ScheduleResultEntryPrompt';
 import { cssVars } from '../../../../design-tokens';
 
@@ -56,18 +57,52 @@ describe('ScheduleResultEntryPrompt', () => {
     expect(answer).toHaveBeenCalledWith('referee_decision');
   });
 
-  it('@EK-042 @EK-072 „Sonstiges“: die Taste „Spielabbruch“ trägt den Freitext ein → gespeichert „other: Spielabbruch“', () => {
+  it('@EK-042 @EK-072 „Sonstiges“: der Vorschlag „Spielabbruch“ trägt den Freitext ein → gespeichert „other: Spielabbruch“', () => {
     const answer = vi.fn();
     const view = render(<ScheduleResultEntryPrompt prompt={reasonPrompt} answerPrompt={answer} />);
     expect(view.queryByTestId('result-entry-abandoned')).toBeNull(); // nur beim Grund „Sonstiges“
     fireEvent.change(view.getByTestId('result-entry-reason'), { target: { value: 'other' } });
     const taste = view.getByTestId('result-entry-abandoned');
     expect(taste.textContent).toBe('Spielabbruch');
-    expect(taste.style.minHeight).toBe('44px');
+    expect(taste.style.minHeight).toBe(cssVars.touchTargets.minimum);
     fireEvent.click(taste);
     expect(answer).not.toHaveBeenCalled(); // die Taste füllt nur das Feld
     fireEvent.click(view.getByText('Speichern'));
     expect(answer).toHaveBeenCalledWith('other: Spielabbruch');
+  });
+
+  const sonstiges = (text: string) => {
+    const answer = vi.fn();
+    const view = render(<ScheduleResultEntryPrompt prompt={reasonPrompt} answerPrompt={answer} />);
+    fireEvent.change(view.getByTestId('result-entry-reason'), { target: { value: 'other' } });
+    fireEvent.change(view.getByTestId('result-entry-note'), { target: { value: text } });
+    fireEvent.click(view.getByTestId('result-entry-abandoned'));
+    const feld = () => (view.getByTestId('result-entry-note') as HTMLInputElement).value;
+    return { answer, view, feld };
+  };
+
+  it('@EK-042 getippter Text bleibt: „Spielabbruch, …“, zweites Antippen verdoppelt nichts', () => {
+    const { answer, view, feld } = sonstiges('  Verletzung in Minute 8 ');
+    expect(feld()).toBe('Spielabbruch, Verletzung in Minute 8');
+    fireEvent.click(view.getByTestId('result-entry-abandoned'));
+    expect(feld()).toBe('Spielabbruch, Verletzung in Minute 8');
+    expect(view.getByTestId('result-entry-abandoned').getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(view.getByText('Speichern'));
+    expect(answer).toHaveBeenCalledWith('other: Spielabbruch, Verletzung in Minute 8');
+    expect(isAbandonmentReason(answer.mock.calls[0]?.[0] as string)).toBe(true);
+  });
+
+  it('@EK-042 schon „spielabbruch …“ getippt: bleibt, wie es ist', () => {
+    expect(sonstiges('spielabbruch wegen Unfall').feld()).toBe('spielabbruch wegen Unfall');
+  });
+
+  it('@EK-042 langer Text wird nicht abgeschnitten', () => {
+    const lang = 'x'.repeat(600);
+    const { answer, view, feld } = sonstiges(lang);
+    expect(feld()).toBe(`Spielabbruch, ${lang}`);
+    expect(view.getByTestId('result-entry-note').getAttribute('maxlength')).toBeNull();
+    fireEvent.click(view.getByText('Speichern'));
+    expect(answer).toHaveBeenCalledWith(`other: Spielabbruch, ${lang}`);
   });
 
   it('@EK-037 „Sonstiges“ ohne Freitext: App verlangt einen Freitext; mit Freitext gespeichert', () => {

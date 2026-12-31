@@ -24,7 +24,7 @@ const VISIBLE_RANK = 3;
 
 const isPlayer = (row: ScorerRow): row is PlayerRow => row.kind === 'player';
 
-export function ScorerList({ scorers, provisional, incomplete = false }: { scorers: readonly ScorerRow[]; provisional: boolean; incomplete?: boolean }) {
+export function ScorerList({ scorers, provisional, incomplete = false, loading = false }: { scorers: readonly ScorerRow[]; provisional: boolean; incomplete?: boolean; loading?: boolean }) {
   const { t } = useTranslation('tournament');
   const [all, setAll] = useState(false);
   const mobile = useIsMobile();
@@ -61,7 +61,9 @@ export function ScorerList({ scorers, provisional, incomplete = false }: { score
     <section style={tightStack} aria-labelledby="final-scorers-title" data-testid="final-scorers">
       <h3 id="final-scorers-title" style={heading}>{t('finalStandings.scorers')}</h3>
       {incomplete && <p style={small} role="status" data-testid="final-scorers-incomplete">{t('finalStandings.scorersIncomplete')}</p>}
-      {scorers.length === 0 ? <p style={small} data-testid="final-scorers-empty">{t(provisional ? 'finalStandings.scorersEmptyProvisional' : 'finalStandings.scorersEmptyStored')}</p> : (
+      {loading && <p style={small} role="status" data-testid="final-scorers-loading">{t('finalStandings.scorersLoading')}</p>}
+      {/* „Noch keine Tore.“ nur, wenn es belegt ist: nicht beim Laden und nicht nach einem Ladefehler. */}
+      {scorers.length === 0 ? (!loading && !incomplete && <p style={small} data-testid="final-scorers-empty">{t(provisional ? 'finalStandings.scorersEmptyProvisional' : 'finalStandings.scorersEmptyStored')}</p>) : (
         <>
           {sort !== null && hasPlayers && <SortBar sort={sort} columns={pickerColumns} mobile={mobile} scope="final-scorers-sort" />}
           <div style={placeList} role="table" aria-labelledby="final-scorers-title">

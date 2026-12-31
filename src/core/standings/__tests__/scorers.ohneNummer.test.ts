@@ -137,6 +137,9 @@ describe('@EK-042 @EK-072 Spielabbruch', () => {
   it('F7 #7 gebucht, Abbruch 2:0: kein Tor „ohne Nummer“ dazu', () => {
     expect(kurz(liste(nurN7().abbruch(2, 0)))).toEqual(['N7:1']);
   });
+  it('zwei Abbrüche, der erste zählt: direkt 3:1, Abbruch 2:0, Abbruch 0:2 → N +3, S +1', () => {
+    expect(kurz(liste(neu().direkt(3, 1).abbruch(2, 0).abbruch(0, 2)))).toEqual(['N+3', 'S+1']);
+  });
   it('@EK-072 F19 1:2, Abbruch 2:0: alle drei Tore bleiben, nichts „ohne Nummer“', () => {
     const spiel = neu().tor('N', 7).tor('S', 5).tor('S', 6).ende().abbruch(2, 0);
     expect(sortiert(spiel)).toEqual(['N7:1', 'S5:1', 'S6:1']);

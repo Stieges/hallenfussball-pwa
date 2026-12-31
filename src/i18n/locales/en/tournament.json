@@ -2136,6 +2136,7 @@
     "savedAt": "The tournament is closed. The final standings are fixed. Saved on {{date}} at {{time}}.",
     "savedNoDate": "The tournament is closed. The final standings are fixed.",
     "scorers": "Top scorers",
+    "scorersLoading": "Loading top scorers …",
     "scorersEmptyProvisional": "No goals yet.",
     "scorersEmptyStored": "No goal was scored in the tournament.",
     "scorersIncomplete": "Top scorers may be incomplete (offline)",

@@ -2136,6 +2136,7 @@
     "savedAt": "Das Turnier ist abgeschlossen. Der Endstand steht fest. Gespeichert am {{date}} um {{time}} Uhr.",
     "savedNoDate": "Das Turnier ist abgeschlossen. Der Endstand steht fest.",
     "scorers": "Torschützen",
+    "scorersLoading": "Torschützen werden geladen …",
     "scorersEmptyProvisional": "Noch keine Tore.",
     "scorersEmptyStored": "Im Turnier ist kein Tor gefallen.",
     "scorersIncomplete": "Torschützen evtl. unvollständig (ohne Netz)",

@@ -1,6 +1,7 @@
 /**
- * @EK-010, @ET-065: Die vorläufige Liste füllt „ohne Nummer“ nur aus dem frisch geladenen Spielzustand auf – nie beim Laden,
- * bei veralteter Signatur oder nach einem Ladefehler; ohne Spielsteuerung aus dem Spiel selbst (hf-9ld9).
+ * @EK-010, @ET-065: Die vorläufige Liste rechnet immer aus Stand und Ereignissen desselben Ladens: beim ersten Laden „wird
+ * geladen“, bei geändertem Stand bleibt die letzte vollständige Liste, nach einem Ladefehler wird nichts aufgefüllt, ein
+ * anderes Turnier sieht die alte Liste nie; ohne Spielsteuerung aus dem Spiel selbst (hf-9ld9).
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
@@ -32,10 +33,11 @@ const fehlend = (rows: { kind: string; teamName: string; goals: number }[]) => r
 beforeEach(() => { load.mockReset(); });
 
 describe('vorläufige Torschützen: „ohne Nummer“ nur aus frischem Stand', () => {
-  it('lädt noch: nichts aufgefüllt', () => {
+  it('erstes Laden: „wird geladen“, noch keine Liste', () => {
     load.mockReturnValue(new Promise(() => undefined));
     const { result } = renderHook(() => useProvisionalScorers(turnier(), true), { wrapper });
     expect(result.current.scorers).toEqual([]);
+    expect(result.current.loading).toBe(true);
   });
 
   it('geladen: „ohne Nummer“ aus dem Lade-Ergebnis', async () => {
@@ -44,7 +46,7 @@ describe('vorläufige Torschützen: „ohne Nummer“ nur aus frischem Stand', (
     await waitFor(() => expect(fehlend(result.current.scorers)).toEqual(['FC Nord 3', 'SV Süd 1']));
   });
 
-  it('Stand neu, Ereignisse alt: nichts aufgefüllt, bis der neue Stand geladen ist', async () => {
+  it('Stand neu, Ereignisse alt: die letzte vollständige Liste bleibt stehen, bis die neue geladen ist', async () => {
     load.mockResolvedValueOnce(geladen(3, 1));
     let liefere: (value: EngineEventsById) => void = () => undefined;
     load.mockReturnValueOnce(new Promise<EngineEventsById>((resolve) => { liefere = resolve; }));
@@ -52,7 +54,8 @@ describe('vorläufige Torschützen: „ohne Nummer“ nur aus frischem Stand', (
     await waitFor(() => expect(fehlend(result.current.scorers)).toHaveLength(2));
 
     rerender({ t: turnier(4, 1) });
-    expect(fehlend(result.current.scorers)).toEqual([]);
+    expect(fehlend(result.current.scorers)).toEqual(['FC Nord 3', 'SV Süd 1']);
+    expect(result.current.loading).toBe(false);
 
     await act(async () => { liefere(geladen(4, 1)); await Promise.resolve(); });
     await waitFor(() => expect(fehlend(result.current.scorers)).toEqual(['FC Nord 4', 'SV Süd 1']));
@@ -63,6 +66,41 @@ describe('vorläufige Torschützen: „ohne Nummer“ nur aus frischem Stand', (
     const { result } = renderHook(() => useProvisionalScorers(turnier(), true), { wrapper });
     await waitFor(() => expect(result.current.incomplete).toBe(true));
     expect(result.current.scorers).toEqual([]);
+  });
+
+  it('nie alte Tore mit neuem Stand: ein gebuchtes Tor der alten Liste wird nicht gegen den neuen Stand gerechnet', async () => {
+    const tor = { id: 'g', type: 'GOAL' as const, timestampSeconds: 1, matchId: 'm1', scoreAfter: { home: 1, away: 0 }, payload: { teamId: NORD, playerNumber: 7 } };
+    load.mockResolvedValueOnce(Object.assign(new Map([['m1', [tor]]]), { goalFacts: geladen(2, 1).goalFacts }));
+    load.mockReturnValueOnce(new Promise(() => undefined));
+    const { result, rerender } = renderHook(({ t }) => useProvisionalScorers(t, true), { wrapper, initialProps: { t: turnier(3, 1) } });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    const vorher = result.current.scorers;
+    expect(vorher.map((r) => r.goals)).toEqual([1, 2, 1]);
+
+    rerender({ t: turnier(0, 0) });
+    expect(result.current.scorers).toEqual(vorher);
+  });
+
+  it('Ladefehler nach geladener Liste: die alte Liste gilt nicht weiter, kein „wird geladen“', async () => {
+    load.mockResolvedValueOnce(geladen(3, 1));
+    load.mockRejectedValueOnce(new Error('offline'));
+    const { result, rerender } = renderHook(({ t }) => useProvisionalScorers(t, true), { wrapper, initialProps: { t: turnier(3, 1) } });
+    await waitFor(() => expect(fehlend(result.current.scorers)).toHaveLength(2));
+    rerender({ t: turnier(4, 1) });
+    await waitFor(() => expect(result.current.incomplete).toBe(true));
+    expect(result.current.scorers).toEqual([]);
+    expect(result.current.loading).toBe(false);
+  });
+
+  it('anderes Turnier: die alte Liste wird verworfen, es lädt', async () => {
+    load.mockResolvedValueOnce(geladen(3, 1));
+    load.mockReturnValueOnce(new Promise(() => undefined));
+    const { result, rerender } = renderHook(({ t }) => useProvisionalScorers(t, true), { wrapper, initialProps: { t: turnier(3, 1) } });
+    await waitFor(() => expect(fehlend(result.current.scorers)).toHaveLength(2));
+    rerender({ t: { ...turnier(3, 1), id: 'anderes' } });
+    expect(result.current.scorers).toEqual([]);
+    expect(result.current.loading).toBe(true);
+    expect(result.current.incomplete).toBe(false);
   });
 
   it('ohne Spielsteuerung rechnet die Liste aus dem Spiel selbst', () => {
