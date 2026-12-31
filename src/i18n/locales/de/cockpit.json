@@ -311,6 +311,8 @@
     "edit": "Bearbeiten",
     "penaltyEndedByGoal": "beendet durch Tor {{time}}",
     "retractedMark": "zurückgenommen",
+    "removedMark": "entfallen durch Korrektur",
+    "removedAria": "{{description}} – entfallen durch Korrektur",
     "discardedMark": "verworfen von {{by}}, {{time}}",
     "discardedByLead": "der Turnierleitung",
     "retractedAria": "{{description}} – zurückgenommen",

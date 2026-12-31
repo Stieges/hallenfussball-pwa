@@ -54,6 +54,8 @@ export function ProtocolRow({
 }: ProtocolRowProps) {
   const { t, i18n } = useTranslation('cockpit');
   const { event, retracted } = entry;
+  // @EK-011: durch eine Korrektur entfallen – wie zurückgenommen dargestellt, aber eigens benannt.
+  const removed = retracted && event.removedByCorrection === true;
   const icon = getEventIcon(event);
   const time = protokollZeit(event, minutenRegeln);
   const isIncomplete = !retracted && event.incomplete === true;
@@ -197,6 +199,10 @@ export function ProtocolRow({
     : null;
   const mark = discardedText !== null ? (
     <span style={retractedMarkStyle} data-testid="event-discarded-mark">{discardedText}</span>
+  ) : removed ? (
+    <span style={retractedMarkStyle} data-testid="event-removed-mark">
+      {t('sidebar.removedMark')}
+    </span>
   ) : retracted ? (
     <span style={retractedMarkStyle} data-testid="event-retracted-mark">
       {t('sidebar.retractedMark')}
@@ -212,8 +218,8 @@ export function ProtocolRow({
     <div
       style={rowStyle}
       data-event-type={event.type}
-      data-testid={discardedText !== null ? 'event-row-discarded' : retracted ? 'event-row-retracted' : undefined}
-      aria-label={discardedText !== null ? `${description} – ${discardedText}` : retracted ? t('sidebar.retractedAria', { description }) : undefined}
+      data-testid={discardedText !== null ? 'event-row-discarded' : removed ? 'event-row-removed' : retracted ? 'event-row-retracted' : undefined}
+      aria-label={discardedText !== null ? `${description} – ${discardedText}` : removed ? t('sidebar.removedAria', { description }) : retracted ? t('sidebar.retractedAria', { description }) : undefined}
     >
       {variant === 'sidebar' ? (
         <>
