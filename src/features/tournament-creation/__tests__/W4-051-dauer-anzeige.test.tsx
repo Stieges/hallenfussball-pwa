@@ -95,7 +95,7 @@ describe('@W4-051 erster Aufruf verzögert', () => {
   it('der Schritt erscheint ohne Zahl, der Plan rechnet erst nach kurzer Ruhe', async () => {
     await zeige(<DurationEstimate formData={eingabe()} />);
     const vorher = screen.getByTestId('duration-estimate').textContent;
-    expect(vorher).toBe('📊Geschätzte Turnierdauer: …');
+    expect(vorher).toBe('Geschätzte Turnierdauer: …');
     ruhe();
     expect(screen.getByTestId('duration-estimate').textContent).toContain('1 Std. 58 Minuten');
   });

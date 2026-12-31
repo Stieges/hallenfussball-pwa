@@ -5,6 +5,8 @@ import { useSmartConfig } from '../hooks/useSmartConfig';
 import { SmartConfigResult as ResultCard } from './SmartConfigResult';
 import { ConstraintRow } from './SmartConfigConstraintRow';
 import { durationText } from '../utils/durationText';
+import { Icons } from '../../../components/ui/Icons';
+import { iconSizeValues } from '../../../design-tokens';
 import styles from './SmartConfig.module.css';
 
 interface SmartConfigProps {
@@ -62,7 +64,6 @@ export const SmartConfig: React.FC<SmartConfigProps> = ({ formData, onApply }) =
         aria-expanded={isOpen}
         aria-controls="smart-config-panel"
       >
-        <span aria-hidden="true">🧙</span>
         <span>{t('smartConfig.title')}</span>
         <span className={styles.toggleIcon} aria-hidden="true">
           {isOpen ? '▼' : '▶'}
@@ -154,7 +155,7 @@ export const SmartConfig: React.FC<SmartConfigProps> = ({ formData, onApply }) =
           {/* Fixed Constraints */}
           <div className={styles.constraintsSection}>
             <div className={styles.constraintsHeader}>
-              <span aria-hidden="true">🔒</span>
+              <Icons.Lock size={iconSizeValues.sm} />
               <span>{t('smartConfig.constraints.title')}</span>
             </div>
             <p className={styles.constraintsHint}>

@@ -55,24 +55,19 @@ export const DurationEstimate: React.FC<DurationEstimateProps> = ({ formData, pl
 
   return (
     <div style={containerStyle} data-testid="duration-estimate">
-      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-        <span style={{ fontSize: cssVars.fontSizes.md }}>
-          {isCritical ? '⚠️' : isWarning ? '⏰' : '📊'}
+      <div>
+        <span style={{
+          color: titleColor,
+          fontSize: cssVars.fontSizes.md,
+          fontWeight: cssVars.fontWeights.semibold,
+        }}>
+          {t('durationEstimate.estimatedDuration')}{totalMinutes === null ? '…' : durationText(t, totalMinutes)}
         </span>
-        <div>
-          <span style={{
-            color: titleColor,
-            fontSize: cssVars.fontSizes.md,
-            fontWeight: cssVars.fontWeights.semibold,
-          }}>
-            {t('durationEstimate.estimatedDuration')}{totalMinutes === null ? '…' : durationText(t, totalMinutes)}
+        {totalMinutes !== null && (
+          <span style={{ color: cssVars.colors.textSecondary, fontSize: cssVars.fontSizes.md, marginLeft: '8px' }}>
+            {t('durationEstimate.matchInfo', { matches: groupMatches + finalsMatches, fields, fieldLabel: fields === 1 ? t('durationEstimate.fieldSingular') : t('durationEstimate.fieldPlural') })}
           </span>
-          {totalMinutes !== null && (
-            <span style={{ color: cssVars.colors.textSecondary, fontSize: cssVars.fontSizes.md, marginLeft: '8px' }}>
-              {t('durationEstimate.matchInfo', { matches: groupMatches + finalsMatches, fields, fieldLabel: fields === 1 ? t('durationEstimate.fieldSingular') : t('durationEstimate.fieldPlural') })}
-            </span>
-          )}
-        </div>
+        )}
       </div>
 
       {/* Breakdown */}

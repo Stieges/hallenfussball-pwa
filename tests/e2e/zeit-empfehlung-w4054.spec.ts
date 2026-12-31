@@ -43,3 +43,37 @@ test('@W4-054 2 Stunden reichen nicht: Karte und Schätzung nennen 2 Std. 10 Min
   await expect(page.getByTestId('smart-config-applied')).toBeVisible();
   await expect(page.getByTestId('duration-estimate')).toContainText('2 Std. 10 Minuten');
 });
+
+for (const thema of ['light', 'dark'] as const) {
+  test(`@W4-054 Fixe Einschränkungen am Handy (${thema}): ein Pfeil je Auswahlfeld, nichts ragt aus dem Kasten`, async ({ page, seedIndexedDB }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ colorScheme: thema });
+    await seedIndexedDB({ tournaments: [entwurf()] });
+    await page.goto(`/#/tournament/${ID}/edit?step=3`);
+    await page.getByRole('button', { name: /Smart-Konfiguration/ }).click();
+    await expect(page.getByTestId('smart-config-duration')).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', thema);
+
+    const felder = await page.locator('#smart-config-panel select').evaluateAll((selects) => selects.map((select) => {
+      const stil = getComputedStyle(select);
+      // der gelbe Kasten ist der Vorfahr, der die ganze Liste der Vorgaben umschließt
+      const kasten = select.closest('label')?.parentElement?.parentElement;
+      if (!kasten) { throw new Error('Kasten der Vorgaben nicht gefunden'); }
+      const innen = kasten.getBoundingClientRect().right - parseFloat(getComputedStyle(kasten).paddingRight);
+      return {
+        pfeil: stil.backgroundImage !== 'none',
+        wiederholung: stil.backgroundRepeat,
+        freiRechts: parseFloat(stil.paddingRight),
+        ueberstand: Math.max(0, Math.round(select.getBoundingClientRect().right - innen)),
+      };
+    }));
+
+    expect(felder).toHaveLength(4);
+    for (const feld of felder) {
+      expect.soft(feld.pfeil).toBe(true);
+      expect.soft(feld.wiederholung).toBe('no-repeat');
+      expect.soft(feld.freiRechts).toBeGreaterThanOrEqual(40); // 16 px Abstand + 16 px Pfeil + Luft zum Wert
+      expect.soft(feld.ueberstand).toBe(0);
+    }
+  });
+}
