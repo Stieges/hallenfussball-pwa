@@ -3,19 +3,18 @@
 /* Tables Grid - stack on mobile, side-by-side on desktop */
 .tablesGrid {
   display: grid;
-  gap: 16px;
+  gap: var(--spacing-md);
   grid-template-columns: 1fr;
 }
 
-/* Zwei Tabellen nebeneinander erst ab 1200 Pixeln: darunter (Tablet quer, 1024) bliebe jeder Tabelle mit neun Spalten nur etwa 400 Pixel, und Namen brächen mitten im Wort (@ZM-207) */
-@media (min-width: 1200px) {
-  .tablesGrid.twoGroups {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .tablesGrid.manyGroups {
-    grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
-  }
+/*
+ * Höchstens zwei Karten nebeneinander, auch auf großen Schirmen; reicht der Platz nicht, stehen sie untereinander (@ET-094).
+ * Es zählt die Breite des Behälters, nicht die des Fensters: Jede Spur ist mindestens die halbe Zeile (also nie eine dritte Karte) und
+ * mindestens 33rem. So breit muss eine Karte sein, damit neun Spalten samt langem Vereinsnamen ganz dastehen (gemessen 519 px) und
+ * Namen nicht mitten im Wort brechen (@ZM-207). Für diese Kartenbreite gibt es kein Token. Schmaler als 33rem: eine Spalte (min 100 %).
+ */
+.tablesGrid.multiGroups {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(33rem, calc((100% - var(--spacing-md)) / 2))), 1fr));
 }
 
 /* Ensure tables don't overflow their grid cell */

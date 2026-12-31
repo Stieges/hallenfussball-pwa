@@ -74,12 +74,8 @@ export const GroupTables: React.FC<GroupTablesProps> = ({
     );
   }
 
-  // Determine grid class based on number of groups
-  const gridClass = groupStandings.length === 2
-    ? styles.twoGroups
-    : groupStandings.length > 2
-      ? styles.manyGroups
-      : '';
+  // Ab zwei Gruppen nebeneinander, soweit der Platz reicht (CSS-Modul)
+  const gridClass = groupStandings.length > 1 ? styles.multiGroups : '';
 
   return (
     <div style={{ padding: cssVars.spacing.lg, minWidth: 0, maxWidth: '100%' }} className="group-tables-container">
