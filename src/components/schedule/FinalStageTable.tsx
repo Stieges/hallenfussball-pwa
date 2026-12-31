@@ -56,6 +56,8 @@ export const FinalStageTable: React.FC<FinalStageTableProps> = ({
   refereeChoiceList, fieldOptions, openMenu, inlineForfeit, onScoreChange, onRefereeChange, onFieldChange, changeAuthorOf, restPauses, showRestReason, phasePause,
 }) => {
   const { t } = useTranslation('tournament');
+  // @ZP-118: im Bearbeiten-Modus schmalerer Seitenabstand, damit Auswahlfelder und Namen Platz haben (1024 px, lange Namen)
+  const cellX = editingSchedule ? cssVars.spacing.xs : cssVars.spacing.sm;
   const tableStyle: CSSProperties = {
     width: '100%',
     borderCollapse: 'collapse',
@@ -65,13 +67,13 @@ export const FinalStageTable: React.FC<FinalStageTableProps> = ({
   const thStyle: CSSProperties = {
     background: cssVars.colors.accent,
     color: cssVars.colors.background,
-    padding: `10px ${cssVars.spacing.sm}`,
+    padding: `10px ${cellX}`,
     textAlign: 'left',
     fontWeight: cssVars.fontWeights.semibold,
     borderBottom: `2px solid ${cssVars.colors.border}`,
   };
   const tdStyle: CSSProperties = {
-    padding: cssVars.spacing.sm,
+    padding: `${cssVars.spacing.sm} ${cellX}`,
     borderBottom: `1px solid ${cssVars.colors.border}`,
     color: cssVars.colors.textPrimary,
   };

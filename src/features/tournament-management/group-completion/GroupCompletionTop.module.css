@@ -4,7 +4,8 @@
   margin-bottom: var(--spacing-md);
 }
 
-/* @ZP-118: ohne Marken und Vorschlag nimmt der Kopfbereich keinen Platz (sonst Leerfläche über dem Spielplan) */
-.top:empty {
+/* @ZP-118: ohne Marken und Vorschlag nimmt der Kopfbereich im Bearbeiten-Modus keinen Platz (sonst Leerfläche über der
+   Bearbeiten-Leiste). Bearbeiten-Modus = Spielplan-Reiter ohne data-actions-in-flow (ScheduleTab); sonst unverändert. */
+:global(.schedule-tab-container:not([data-actions-in-flow])) .top:empty {
   display: none;
 }
