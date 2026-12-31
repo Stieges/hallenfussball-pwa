@@ -487,10 +487,14 @@ test.describe('Hallenton Störungen (zwei Geräte, lokaler Stack)', () => {
       await expect(a.page.getByTestId('lautsprecher-feld-1-zustand')).toHaveText('bereit', { timeout: 30_000 });
       // Weg wie beim Befund (CI-Lauf 43874890182): Hallenton, Dashboard, wieder Hallenton (online, „bereit“), dann Dashboard, dann Netz weg, dann Hallenton
       await a.page.getByRole('button', { name: /Dashboard/ }).first().click();
+      // Erst den Inhalt abwarten: Das Dashboard wird beim ersten Öffnen nachgeladen, die Statuszeile im Kopf steht schon vorher. Ginge das Netz
+      // während des Nachladens weg, bliebe dessen Fehlerkarte auch auf „Hallenton“ stehen (hf-zlfl).
+      await expect(a.page.getByTestId('admin-status-banner')).toBeVisible();
       await expect(a.page.getByTestId('hallenton-status-zeile')).toContainText('Lautsprecher Feld 1 bereit', { timeout: 20_000 });
       await a.page.getByRole('button', { name: /Hallenton/ }).first().click();
       await expect(a.page.getByTestId('lautsprecher-feld-1-zustand')).toHaveText('bereit', { timeout: 30_000 });
       await a.page.getByRole('button', { name: /Dashboard/ }).first().click();
+      await expect(a.page.getByTestId('admin-status-banner')).toBeVisible(); // Inhalt da, bevor das Netz weggeht (s. oben)
       await expect(a.page.getByTestId('hallenton-status-zeile')).toContainText('Lautsprecher Feld 1 bereit', { timeout: 20_000 });
       await a.context.setOffline(true);
       const t0 = Date.now();
