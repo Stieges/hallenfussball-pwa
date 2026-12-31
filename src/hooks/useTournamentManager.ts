@@ -105,6 +105,9 @@ export function useTournamentManager(tournamentId: string) {
     // Turniers landet nie unter der neuen Adresse.
     const activeIdRef = useRef(tournamentId);
     activeIdRef.current = tournamentId;
+    // @FU-155: auch ein Kontowechsel bei gleicher Adresse (neues Repository) macht laufende Ladevorgänge ungültig
+    const activeRepositoryRef = useRef(tournamentRepository);
+    activeRepositoryRef.current = tournamentRepository;
     const [stateId, setStateId] = useState(tournamentId);
     if (stateId !== tournamentId) {
         setStateId(tournamentId);
@@ -120,13 +123,18 @@ export function useTournamentManager(tournamentId: string) {
     // setzt `isLoading` nie zurück, ein neues erstes Laden hält es evtl. gerade fest. So blitzt der Hinweis „Spielplan noch nicht erstellt“ nie auf.
     const loadTournament = useCallback(async (options?: { fresh?: boolean; holdWhenEmpty?: boolean; cancelled?: () => boolean }): Promise<Tournament | null | undefined> => {
         if (!tournamentId) {return undefined;}
-        const stillActive = () => activeIdRef.current === tournamentId;
+        const stillActive = () => activeIdRef.current === tournamentId && activeRepositoryRef.current === tournamentRepository;
         let hold = false;
 
         try {
             if (!options?.fresh) { setIsLoading(true); } // A-08f3b: Laden-Anzeige nur beim ersten Laden
             if (!options?.fresh) { setServerAbruf('laeuft'); }
-            const meldeAusgang = (ausgang: ServerAbruf): void => { if (stillActive()) { setServerAbruf(ausgang); } };
+            // @FU-155: das erste Laden zeigt die Kopie auf dem Gerät; ändert der Abruf im Hintergrund sie, folgt die Anzeige
+            const meldeAusgang = (ausgang: ServerAbruf, neuerStand?: Tournament): void => {
+                if (!stillActive()) { return; }
+                setServerAbruf(ausgang);
+                if (neuerStand) { setTournament(neuerStand); }
+            };
             const data = await service.loadTournament(tournamentId, options?.fresh ? { fresh: true, onServerOutcome: meldeAusgang } : { onServerOutcome: meldeAusgang });
             if (!stillActive()) { return undefined; }
             if (!(tournamentRepository instanceof OfflineRepository)) { setServerAbruf('ok'); } // ohne Cloud-Weg gibt es nichts, was ausbleiben könnte
@@ -149,8 +157,8 @@ export function useTournamentManager(tournamentId: string) {
     const nochmalVersuchen = useCallback(async (): Promise<void> => { await loadTournament(FRESH); }, [loadTournament]);
     const reload = useCallback(async (options?: { fresh?: boolean }): Promise<void> => { await loadTournament(options); }, [loadTournament]);
 
-    // Initial Load. @W5-042: das erste Laden ist local-first (die lokale Kopie steht sofort); der Cloud-Abruf läuft im Hintergrund und
-    // meldet sein Ergebnis nicht an die Anzeige. Liegt lokal nur eine ältere Kopie OHNE Spiele (z. B. der Entwurf, den ein anderes Gerät
+    // Initial Load. @W5-042: das erste Laden ist local-first (die lokale Kopie steht sofort); der Cloud-Abruf läuft im Hintergrund.
+    // Ändert er die Kopie, reicht `loadTournament` den neuen Stand an die Anzeige nach (@FU-155, ohne zweiten Abruf). Liegt lokal nur eine ältere Kopie OHNE Spiele (z. B. der Entwurf, den ein anderes Gerät
     // inzwischen festgelegt hat), folgt genau ein frisches Lesen: es hängt sich an den laufenden Abruf, führt den Stand des Servers mit
     // der lokalen Kopie zusammen und zeigt ihn an (ohne Netz bleibt die lokale Kopie). Das Lesen schreibt nie.
     // Bis das Nachlesen fertig ist (auch wenn es scheitert), bleibt die Laden-Anzeige stehen; `cancelled` verhindert das Nachlesen nach
@@ -233,7 +241,8 @@ export function useTournamentManager(tournamentId: string) {
     // `supabase_realtime` (RealtimeService, A-08f3b2), und `save_tournament` ändert nur Zeilen, die sich unterscheiden (kein Team-Push mehr wie beim
     // alten Voll-Speichern). Den Anstoß liefert der Datenbank-Auslöser `tournaments_signal_display_update` (Migration 20261118_006, live): ein
     // Signal auf `display:<id>`, das auch angemeldete Geräte empfangen. Dasselbe Lesen über denselben Bündler wie beim Push (kein doppeltes Lesen).
-    // Die Meldung des ersten Beitritts entfällt, denn gerade wurde frisch geladen; ein erneuter Beitritt nach einer Trennung meldet.
+    // Die Meldung des ersten Beitritts entfällt: der Abruf beim Server läuft schon mit dem ersten Laden und reicht sein Ergebnis
+    // nach (@FU-155); ein erneuter Beitritt nach einer Trennung meldet.
     useEffect(() => (isRealtimeEnabled && tournamentId
         ? subscribeDisplaySignal(tournamentId, () => { pushCoalescer.trigger(); }, undefined, { ohneErsteMeldung: true })
         : undefined), [isRealtimeEnabled, tournamentId, pushCoalescer]);
