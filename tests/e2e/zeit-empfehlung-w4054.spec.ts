@@ -77,3 +77,31 @@ for (const thema of ['light', 'dark'] as const) {
     }
   });
 }
+
+for (const breite of [390, 1440] as const) {
+  test(`@W4-056 überholte Empfehlung nicht übernehmbar, neu berechnen und übernehmen (${String(breite)} px)`, async ({ page, seedIndexedDB }) => {
+    await page.setViewportSize({ width: breite, height: breite === 390 ? 844 : 900 });
+    await seedIndexedDB({ tournaments: [entwurf()] });
+    await page.goto(`/#/tournament/${ID}/edit?step=3`);
+    await page.getByRole('button', { name: /Smart-Konfiguration/ }).click();
+    const uebernehmen = page.getByRole('button', { name: 'Empfohlene Konfiguration übernehmen' });
+    await expect(uebernehmen).toBeVisible();
+
+    // der Regler „Anzahl Teams“ im Schritt (die Vorgabe der Empfehlung heißt „Anzahl Teams:“)
+    const teamzahl = page.locator('label', { hasText: /^Anzahl Teams$/ }).locator('..');
+    await teamzahl.getByRole('button', { name: '+' }).click();
+    await teamzahl.getByRole('button', { name: '+' }).click();
+
+    await expect(uebernehmen).toHaveCount(0);
+    await expect(page.getByTestId('smart-config-stale')).toHaveText('Eingaben geändert. Bitte neu berechnen.');
+    await expect(teamzahl).toContainText('10');
+    // @W4-057: das festgehaltene Feld folgt dem eingestellten Wert
+    await expect(page.locator('#smart-config-panel select').first()).toHaveValue('10');
+
+    await page.getByRole('button', { name: 'Optimale Konfiguration berechnen' }).click();
+    await expect(page.getByTestId('smart-config-stale')).toHaveCount(0);
+    await uebernehmen.click();
+    await expect(page.getByTestId('smart-config-applied')).toBeVisible();
+    await expect(teamzahl).toContainText('10');
+  });
+}
