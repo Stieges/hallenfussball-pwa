@@ -188,7 +188,7 @@ describe('@W4-020 Rechenkern: Grenzfälle und Fallback mit Spielstruktur', () =>
     const result = empfehle(0.05, 20);
     expect(result.recommendation?.teams).toBe(14);
     expect(result.recommendation?.totalMatches).toBe(91);
-  });
+  }, 30_000); // volle Suche über 20 und 14 Teams mit dem echten Planer
 });
 
 describe('@W4-020 Hilfsfunktionen des Smart-Config-Moduls', () => {

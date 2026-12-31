@@ -16,6 +16,8 @@ import { useTournamentWizard } from '../../../hooks/useTournamentWizard';
 import { TournamentCreationService } from '../../../core/services/TournamentCreationService';
 
 await initRealDeI18n();
+// Rechnet mit dem echten Planer; unter Abdeckungsmessung dauert das länger als die Vorgabe von 5 s.
+vi.setConfig({ testTimeout: 30_000 });
 
 vi.mock('../../../components/ui/Toast/ToastContext', () => ({
   useToast: () => ({ showWarning: vi.fn(), showSuccess: vi.fn(), showError: vi.fn() }),

@@ -82,6 +82,9 @@ const geschaetzt = (form: Partial<Tournament>): number | null | undefined => {
 
 beforeEach(() => { localStorage.clear(); });
 
+// Rechnet mit dem echten Planer; unter Abdeckungsmessung dauert das länger als die Vorgabe von 5 s.
+vi.setConfig({ testTimeout: 30_000 });
+
 describe('@W4-020 die Empfehlung nennt Spiele und Dauer des Planers', () => {
   it.each([[1, 214], [2, 130], [3, 130]])('8 Teams, 2 Gruppen, HF + Platz 3 + Finale, %i Feld(er) → 16 Spiele, %i Minuten', (felder, minuten) => {
     const form = gruppen({ numberOfFields: felder });
