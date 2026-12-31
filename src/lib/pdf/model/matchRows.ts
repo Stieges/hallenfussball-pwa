@@ -7,15 +7,16 @@
  *   + Ober- und Unterlänge + 2 × Polster, mit Stundentrenner + dessen Platz), die Spalte „SR“ zählt mit ihren Zeilen (Schrift `refPt`).
  * - Der Inhalt sitzt `contentDrop` unter der Zeilenmitte, höchstens so weit, dass die Unterlänge im Zeilenboden bleibt (`contentMid`).
  * - Schreiblinie = Zeilenboden − `printWriteLine.aboveRowBottom`, in jeder Zeile gleich, auch bei mehrzeiligem Namen.
- * - Eine Zeile mit Kennzeichen ist höher (`markedRow`): Ergebnis und Kennzeichen stehen als Block mittig, Name und Zeit auf den Ziffern.
+ * - Beendete und ausgefallene Spiele stehen mittig statt an der Schreiblinie, eine Zeile mit Kennzeichen ist höher (`groupDoneRow.ts`).
  * - Ergebnislinien liegen mittig in der Spalte „Ergebnis“: Linie, Doppelpunkt, Linie.
  */
 import { printType } from '../../../design-tokens/print';
 import { printFinals, printGroupMark, printHourRule, printMatchRow, printMatchTable, printWriteLine } from '../../../design-tokens/print-sheet';
 import type { ResultState } from '../matchResult';
 import type { TextMeasure } from './measure';
+import { doneContent, markedHeight, ruleRoom } from './groupDoneRow';
 import { wrapName } from './nameLines';
-import { advanceMm, ascent, centeredBaseline, descent, run } from './text';
+import { advanceMm, ascent, centeredBaseline, descent, inkBottom, run } from './text';
 import type { ColumnKey, ColumnModel, GroupMark, MatchHeadModel, MatchRowModel, ResultCell, SideModel, SmallLineKind, TextRun, WriteLine } from './types';
 
 /** Welche Spalten es gibt. `shootout` gibt es nur in der Finalrunde (T7b). */
@@ -150,32 +151,14 @@ export function contentMid(top: number, height: number, reach: ContentReach): nu
 }
 
 /**
- * Maße einer Zeile mit Kennzeichen (@DR-001), `undefined` ohne. Der Block aus Ziffern (mit Name und Zeit auf ihrer Mitte) und
- * Kennzeichen steht mittig in der Zeile, mit Stundentrenner darunter; oben und unten mindestens `edgeAir`. `up`/`down`: Reichweite
- * um die Ziffernmitte, `drop`: Grundlinie des Kennzeichens darunter. Unabhängig vom Polster der Stufe „eng“.
- */
-function markedRow(src: RowSource, cols: ColumnModel[], measure: TextMeasure, hourRule: boolean): { height: number; rule: number; up: number; down: number; drop: number } | undefined {
-  if (src.state.kind !== 'final' || src.markText === undefined) { return undefined; }
-  const reach = contentReach(src, cols, measure);
-  const digitsHalf = centeredBaseline(0, printType.result);
-  const rule = hourRule ? printHourRule.inset + printHourRule.stroke : 0;
-  const drop = digitsHalf + printMatchTable.stackGap + ascent(printType.mark);
-  const up = Math.max(digitsHalf, reach.up);
-  const down = Math.max(drop + descent(printType.mark), reach.down);
-  const height = Math.max(minRowHeight(hourRule), rule + up + down + 2 * printMatchTable.edgeAir);
-  return { height, rule, up, down, drop };
-}
-
-/**
  * Höhe einer Zeile ohne Dehnung bei Polster `pad`; `hourRule`: über der Zeile liegt ein Stundentrenner. Der Inhalt zählt mit Ober- und
  * Unterlänge, der Trenner mit seinem Platz über dem Inhalt: so ragt in keiner Stufe ein Text über die Zeile oder in den Trenner.
  */
 export function naturalHeight(src: RowSource, cols: ColumnModel[], pad: number, measure: TextMeasure, hourRule = false): number {
-  const marked = markedRow(src, cols, measure, hourRule);
-  if (marked) { return marked.height; }
   const reach = contentReach(src, cols, measure);
-  const ruleRoom = hourRule ? printHourRule.inset + printHourRule.stroke : 0;
-  return Math.max(minRowHeight(hourRule), reach.up + reach.down + 2 * pad + ruleRoom);
+  const marked = markedHeight(src, reach, hourRule);
+  if (marked !== undefined) { return Math.max(minRowHeight(hourRule), marked); }
+  return Math.max(minRowHeight(hourRule), reach.up + reach.down + 2 * pad + ruleRoom(hourRule));
 }
 
 /** Spaltenkopf: Beschriftungen fett, Linie darunter. `top` ist die Oberkante. */
@@ -250,14 +233,16 @@ export function buildRow(
   src: RowSource, cols: ColumnModel[], top: number, height: number, flags: { zebra: boolean; hourRule: boolean },
   texts: RowTexts, measure: TextMeasure, bounds: { left: number; width: number }
 ): MatchRowModel {
-  const marked = markedRow(src, cols, measure, flags.hourRule);
-  const mid = marked ? top + marked.rule + (height - marked.rule - marked.up - marked.down) / 2 + marked.up : contentMid(top, height, contentReach(src, cols, measure));
+  const reach = contentReach(src, cols, measure);
+  const skippedPt = src.state.kind === 'skipped' ? texts.skippedPt((column(cols, 'result')?.w ?? 0) - 2 * printMatchTable.nameInner) : undefined;
+  const done = doneContent(src, reach, top, height, flags.hourRule, skippedPt === undefined ? 0 : inkBottom(texts.skipped, skippedPt));
+  const mid = done?.mid ?? contentMid(top, height, reach);
   const get = (key: ColumnKey): ColumnModel => column(cols, key) ?? { key, x: 0, w: 0 };
   const homeCol = get('home');
   const awayCol = get('away');
   const nr = get('nr');
   const time = get('time');
-  const { cell, lines } = cellOf(src, cols, texts, { lineY: top + height - printWriteLine.aboveRowBottom, centerY: mid, markY: mid + (marked?.drop ?? 0) });
+  const { cell, lines } = cellOf(src, cols, texts, { lineY: top + height - printWriteLine.aboveRowBottom, centerY: mid, markY: done?.markY ?? mid });
   const groupCol = column(cols, 'group');
   const group: GroupMark | undefined = groupCol && src.group
     ? {

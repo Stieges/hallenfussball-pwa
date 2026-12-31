@@ -222,6 +222,8 @@ export const printMatchTable = {
    * („gewertet“, „korrigiert 12:00“) in Gruppenspielen und Finalrunde (@DR-001, hf-5vdj).
    */
   stackGap: 0.8,
+  /** Luft zwischen Hauptziffern und zweiter Zeile (Strafstoß, Verlängerung, Kennzeichen), an der Tinte gemessen, mm (@DR-074). */
+  secondGap: 1.2,
   /** Mindestluft zwischen Ergebnisblock und Zeilenkante, mm: beendete Finalspiele und Gruppenzeilen mit Kennzeichen (@DR-001, @DR-074). */
   edgeAir: 0.8,
   /** Doppelpunkt zwischen den Schreiblinien: Grundlinie so weit über der Linie. */

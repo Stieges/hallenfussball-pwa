@@ -11,7 +11,7 @@ import { printType } from '../../../design-tokens/print';
 import { printFinals, printMatchRow, printMatchTable, printWriteLine } from '../../../design-tokens/print-sheet';
 import { column, nameLinesIn, refereeLinesIn, type RowSource, type RowTexts } from './matchRows';
 import type { TextMeasure } from './measure';
-import { advanceMm, ascent, centeredBaseline, descent, run } from './text';
+import { advanceMm, ascent, centeredBaseline, inkBottom, inkTop, run } from './text';
 import type { ColumnModel, MatchRowModel, TextRun } from './types';
 
 /** Beendet oder ausgefallen und beide Teams fest: Dann gibt es weder Schreiblinien noch Herkunft. */
@@ -19,8 +19,6 @@ export function isDoneRow(src: RowSource): boolean {
   return (src.state.kind === 'final' || src.state.kind === 'skipped') && src.homeOrigin === undefined && src.awayOrigin === undefined;
 }
 
-/** Unterlänge eines Textstücks: nur, wenn es eine hat; sonst endet die Tinte auf der Grundlinie. */
-const inkDescent = (text: string, pt: number): number => (/[gjpqy(),;/]/.test(text) ? descent(pt) : 0);
 /** Halbe Versalhöhe: so weit liegt die Grundlinie unter der Mitte. */
 const half = (pt: number): number => centeredBaseline(0, pt);
 
@@ -32,7 +30,7 @@ function resultBlock(src: RowSource, cols: ColumnModel[], texts: RowTexts): Bloc
   const cx = (result?.x ?? 0) + (result?.w ?? 0) / 2;
   if (src.state.kind !== 'final') {
     const pt = texts.skippedPt((result?.w ?? 0) - 2 * printMatchTable.nameInner);
-    return { runs: [run(texts.skipped, cx, half(pt), pt, 'bold', 'center')], up: half(pt), down: half(pt) + inkDescent(texts.skipped, pt) };
+    return { runs: [run(texts.skipped, cx, half(pt), pt, 'bold', 'center')], up: half(pt), down: half(pt) + inkBottom(texts.skipped, pt) };
   }
   const { scoreA, scoreB, penalty, afterOvertime } = src.state;
   const digits = half(printType.result);
@@ -50,23 +48,24 @@ function resultBlock(src: RowSource, cols: ColumnModel[], texts: RowTexts): Bloc
     // Neben dem Ergebnis: Stand und Beschriftung als eigener Block mittig zu den Ziffern; darunter: unter den Ziffern
     const valueCap = 2 * half(printType.body);
     const toLabel = printFinals.textGap + ascent(small);
-    const height = valueCap + toLabel + inkDescent(texts.shootout, small);
-    const value = beside ? valueCap - height / 2 : down + gap + valueCap;
+    const height = valueCap + toLabel + inkBottom(texts.shootout, small);
+    const value = beside ? valueCap - height / 2 : digits + printMatchTable.secondGap + valueCap;
     const label = value + toLabel;
     const x = beside ? beside.x + printWriteLine.nameInset + (2 * printWriteLine.small + printWriteLine.smallColon) / 2 : cx;
     runs.push(run(`${penalty.a} : ${penalty.b}`, x, value, printType.body, 'bold', 'center'));
     runs.push(beside ? run(texts.shootout, beside.x + beside.w, label, small, 'normal', 'right') : run(texts.shootout, cx, label, small, 'normal', 'center'));
     up = Math.max(up, valueCap - value);
-    down = Math.max(down, label + inkDescent(texts.shootout, small));
+    down = Math.max(down, label + inkBottom(texts.shootout, small));
   } else if (afterOvertime) {
-    const base = beside ? half(small) : down + gap + ascent(small);
+    const base = beside ? half(small) : digits + printMatchTable.secondGap + inkTop(texts.overtime, small);
     runs.push(beside ? run(texts.overtime, beside.x + beside.w, base, small, 'normal', 'right') : run(texts.overtime, cx, base, small, 'normal', 'center'));
-    down = Math.max(down, base + inkDescent(texts.overtime, small));
+    down = Math.max(down, base + inkBottom(texts.overtime, small));
   }
   if (src.markText !== undefined) {
-    const base = down + gap + ascent(printType.mark);
+    // Direkt unter den Ziffern mit deren Abstand, unter einer zweiten Zeile im Zeilenabstand
+    const base = Math.max(digits + printMatchTable.secondGap, down + gap) + inkTop(src.markText, printType.mark);
     runs.push(run(src.markText, cx, base, printType.mark, 'normal', 'center'));
-    down = base + inkDescent(src.markText, printType.mark);
+    down = base + inkBottom(src.markText, printType.mark);
   }
   return { runs, up, down };
 }

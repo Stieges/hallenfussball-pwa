@@ -15,28 +15,31 @@ import { box, conflictsIn, MIN_STACK, TOL } from './pdfKennzeichenSupport';
 import { joinedTexts, type LayoutPage, type LayoutText } from './pdfjsLayout';
 
 type Mark = 'corrected' | 'awarded';
-const MARK_TEXT: Record<Mark, RegExp> = { corrected: /^korrigiert 12:00$/, awarded: /^gewertet$/ };
+const MARK_TEXT: Record<Mark, RegExp> = { corrected: /^korrigiert 12:00$/, awarded: /^(gewertet|awarded)$/ };
 const GROUP = Array.from({ length: 20 }, (_, i) => i + 1);
 
-async function groupPdf(fields: number, mark: Mark, marked: readonly number[]): Promise<LayoutPage[]> {
+async function groupPdf(fields: number, mark: Mark, marked: readonly number[], done: (nr: number) => boolean = () => true, locale: 'de' | 'en' = 'de'): Promise<LayoutPage[]> {
   const matches = fallMatches(FALL_B).map((m): Match => {
     const nr = m.matchNumber ?? 0;
-    if (nr > 20) { return m; }
-    const done: Match = { ...m, matchStatus: 'finished', scoreA: 2, scoreB: 0 };
-    if (!marked.includes(nr)) { return done; }
+    if (nr > 20 || !done(nr)) { return m; }
+    const finished: Match = { ...m, matchStatus: 'finished', scoreA: 2, scoreB: 0 };
+    if (!marked.includes(nr)) { return finished; }
     return mark === 'awarded'
-      ? { ...done, decidedBy: 'forfeit', forfeitAbsent: 'B' }
-      : { ...done, correctionHistory: [{ timestamp: new Date(2026, 10, 15, 12, 0).toISOString(), previousScoreA: 3, previousScoreB: 0, newScoreA: 2, newScoreB: 0 }] };
+      ? { ...finished, decidedBy: 'forfeit', forfeitAbsent: 'B' }
+      : { ...finished, correctionHistory: [{ timestamp: new Date(2026, 10, 15, 12, 0).toISOString(), previousScoreA: 3, previousScoreB: 0, newScoreA: 2, newScoreB: 0 }] };
   });
-  const { pages } = await handzettelPdf(FALL_B, { tournament: { matches, numberOfFields: fields }, options: { includeScores: true } });
+  const { pages } = await handzettelPdf(FALL_B, { locale, tournament: { matches, numberOfFields: fields }, options: { includeScores: true } });
   return pages;
 }
+
+/** Lichte Luft zwischen Hauptziffern und zweiter Zeile, an der Tinte, mm. */
+const SECOND_GAP = 1.2;
 
 /** Seiten der Gruppenspiele (Spaltenkopf mit „Gr.“) und darauf die Texte unter dem Spaltenkopf bis zur Fußzeile. */
 function groupPages(pages: LayoutPage[]): Array<{ page: LayoutPage; texts: LayoutText[] }> {
   return pages.flatMap(page => {
     const texts = joinedTexts(page.texts.filter(t => t.str.trim() !== ''));
-    const head = texts.find(t => t.str.trim() === 'Gr.');
+    const head = texts.find(t => /^(Gr\.|Grp)$/.test(t.str.trim()));
     return head ? [{ page, texts: texts.filter(t => t.y > head.y + 0.5 && t.y < 275) }] : [];
   });
 }
@@ -105,8 +108,8 @@ describe('@DR-001 Nur die Zeile mit Kennzeichen wird höher', () => {
     expect(step(one, '10:24', '10:36')).toBeGreaterThan(step(without, '10:24', '10:36') + 1);
   });
 
-  it.each([1, 2])('@DR-001 %i Feld/er: ohne Kennzeichen stehen die Zeilen wie auf main', async fields => {
-    const pages = await groupPdf(fields, 'corrected', []);
+  it.each([1, 2])('@DR-001 %i Feld/er: offene Spiele stehen wie auf main', async fields => {
+    const pages = await groupPdf(fields, 'corrected', [], () => false);
     const ys = groupPages(pages).flatMap(p => p.texts).filter(t => /^\d\d:\d\d$/.test(t.str)).map(t => Number(t.y.toFixed(2)));
 
     expect(ys).toEqual(MAIN_TIME_Y);
@@ -116,28 +119,90 @@ describe('@DR-001 Nur die Zeile mit Kennzeichen wird höher', () => {
 /** Grundlinien der 20 Uhrzeiten, mm: vor hf-5vdj (origin/main 70349747) gemessen, mit 1 und 2 Feldern gleich. */
 const MAIN_TIME_Y: number[] = [111.71, 120.07, 128.43, 136.79, 145.15, 153.99, 162.84, 171.2, 179.56, 187.92, 196.77, 205.62, 213.98, 222.34, 230.7, 239.55, 248.4, 256.76, 265.12, 273.47];
 
-describe.each([1, 2])('@DR-001 Gruppenspiele mit Kennzeichen: Ergebnisblock mittig (%i Feld/er)', fields => {
-  it.each(['corrected', 'awarded'] as const)('@DR-001 %s: oben und unten gleich viel Luft', async mark => {
-    // Gerade Spiele tragen die Zebra-Fläche und damit messbare Zeilenkanten; 6 folgt auf einen Stundentrenner
-    const marked = [2, 6, 8, 14];
-    const pages = await groupPdf(fields, mark, marked);
-    const measured = groupPages(pages).flatMap(({ page, texts }) => page.rects.filter(r => r.w > 150 && r.h < 30).flatMap(r => {
-      const inside = texts.filter(t => t.y > r.y && t.y < r.y + r.h);
-      const nr = inside.find(t => t.x < 22 && t.size < 11 && marked.includes(Number(t.str)));
-      if (!nr) { return []; }
-      const content = inside.filter(t => t.size >= 17.9 || MARK_TEXT[mark].test(t.str.trim()));
-      const rules = page.lines.filter(l => Math.abs(l.x2 - l.x1) > 100 && l.y1 > r.y - 0.1 && l.y1 < r.y + r.h / 2);
-      const top = Math.max(r.y, ...rules.map(l => l.y1 + l.width / 2));
-      const above = Math.min(...content.map(t => box(t).y1)) - top;
-      const below = r.y + r.h - Math.max(...content.map(t => box(t).y2));
-      return [{ nr: Number(nr.str), above, below }];
-    }));
+interface RowAir { nr: number; above: number; below: number; toBaseline: number; offMiddle: number }
 
+/** Luft um den Ergebnisblock der Zeilen mit Zebra-Fläche (jede zweite): oben ab Trenner bzw. Kante, unten bis zur Tinte bzw. Grundlinie. */
+function rowAir(pages: LayoutPage[], wanted: readonly number[]): RowAir[] {
+  return groupPages(pages).flatMap(({ page, texts }) => page.rects.filter(r => r.w > 150 && r.h < 30).flatMap(r => {
+    const inside = texts.filter(t => t.y > r.y && t.y < r.y + r.h);
+    const nr = inside.find(t => t.x < 22 && t.size < 11 && wanted.includes(Number(t.str)));
+    if (!nr) { return []; }
+    const isMark = (t: LayoutText): boolean => Object.values(MARK_TEXT).some(re => re.test(t.str.trim()));
+    const content = inside.filter(t => t.size >= 17.9 || isMark(t) || /^(ausgefallen|cancelled)$/.test(t.str.trim()));
+    const rules = page.lines.filter(l => Math.abs(l.x2 - l.x1) > 100 && l.y1 > r.y - 0.1 && l.y1 < r.y + r.h / 2);
+    const top = Math.max(r.y, ...rules.map(l => l.y1 + l.width / 2));
+    const first = Math.min(...content.map(t => box(t).y1));
+    const time = inside.find(t => /^\d\d:\d\d$/.test(t.str))!;
+    const digit = content[0];
+    const middle = (t: LayoutText): number => (box(t).y1 + box(t).y2) / 2;
+    return [{
+      nr: Number(nr.str),
+      above: first - top,
+      below: r.y + r.h - Math.max(...content.map(t => box(t).y2)),
+      toBaseline: r.y + r.h - Math.max(...content.map(t => t.y)),
+      offMiddle: digit.size >= 17.9 ? Math.abs(middle(time) - middle(digit)) : 0,
+    }];
+  }));
+}
+
+describe.each([1, 2])('@DR-074 beendete Gruppenspiele ohne Kennzeichen stehen mittig (%i Feld/er)', fields => {
+  // Gerade Spiele tragen die Zebra-Fläche; 6 und 16 folgen auf einen Stundentrenner
+  const even = [2, 4, 6, 8, 10, 12, 14, 16];
+
+  it('@DR-074 oben und unten gleich viel Luft, Zeit auf Höhe der Ziffern', async () => {
+    const measured = rowAir(await groupPdf(fields, 'corrected', []), even);
+    expect(measured.map(m => m.nr)).toEqual(even);
+    for (const m of measured) {
+      expect(Math.abs(m.above - m.below), `Spiel ${m.nr}: oben ${m.above.toFixed(2)} unten ${m.below.toFixed(2)}`).toBeLessThanOrEqual(0.3);
+      expect(m.above).toBeGreaterThanOrEqual(0.8);
+      expect(m.offMiddle, `Spiel ${m.nr}: Zeit`).toBeLessThanOrEqual(0.3);
+    }
+  });
+
+  it('@DR-074 ausgefallen steht mittig', async () => {
+    const skipped = (m: Match): Match => ((m.matchNumber ?? 0) <= 20 ? { ...m, matchStatus: 'skipped' } : m);
+    const { pages } = await handzettelPdf(FALL_B, { tournament: { matches: fallMatches(FALL_B).map(skipped), numberOfFields: fields }, options: { includeScores: true } });
+    const measured = rowAir(pages, even);
+    expect(measured.map(m => m.nr)).toEqual(even);
+    measured.forEach(m => expect(Math.abs(m.above - m.below), `Spiel ${m.nr}`).toBeLessThanOrEqual(0.4));
+  });
+
+  it('@DR-074 Übergang zu offenen Spielen: nichts überdruckt, offene Zeilen wie auf main', async () => {
+    const pages = await groupPdf(fields, 'corrected', [], nr => nr <= 9);
+    expect(conflicts(pages)).toEqual([]);
+    expect(ruleConflicts(pages)).toEqual([]);
+    const times = groupPages(pages)[0].texts.filter(t => /^\d\d:\d\d$/.test(t.str)).map(t => Number(t.y.toFixed(2)));
+    expect(times.slice(9)).toEqual(MAIN_TIME_Y.slice(9));
+  });
+});
+
+describe.each([1, 2])('@DR-001 Gruppenspiele mit Kennzeichen: Ergebnisblock ausgewogen (%i Feld/er)', fields => {
+  it.each(['corrected', 'awarded'] as const)('@DR-001 %s: oben so viel Luft wie bis zur Grundlinie, unten nichts an der Kante', async mark => {
+    const marked = [2, 6, 8, 14];
+    const measured = rowAir(await groupPdf(fields, mark, marked), marked);
     expect(measured.map(m => m.nr)).toEqual(marked);
     for (const m of measured) {
-      expect(m.above, `Spiel ${m.nr}: Luft oben`).toBeGreaterThanOrEqual(0.8 - TOL);
+      expect(m.above, `Spiel ${m.nr}: Luft oben`).toBeGreaterThanOrEqual(1.1);
       expect(m.below, `Spiel ${m.nr}: Luft unten`).toBeGreaterThanOrEqual(0.8 - TOL);
-      expect(Math.abs(m.above - m.below), `Spiel ${m.nr}: oben ${m.above.toFixed(2)} unten ${m.below.toFixed(2)}`).toBeLessThanOrEqual(0.3);
+      expect(Math.abs(m.above - m.toBaseline), `Spiel ${m.nr}: oben ${m.above.toFixed(2)} bis Grundlinie ${m.toBaseline.toFixed(2)}`).toBeLessThanOrEqual(0.4);
+    }
+  });
+
+  it('@DR-001 Englisch „awarded“ ohne Unterlänge: oben so viel Luft wie unter der Grundlinie', async () => {
+    const marked = [2, 6];
+    const measured = rowAir(await groupPdf(fields, 'awarded', marked, () => true, 'en'), marked);
+    expect(measured.map(m => m.nr)).toEqual(marked);
+    for (const m of measured) {
+      expect(Math.abs(m.above - m.toBaseline), `Spiel ${m.nr}: oben ${m.above.toFixed(2)} unten ${m.toBaseline.toFixed(2)}`).toBeLessThanOrEqual(0.4);
+    }
+  });
+
+  it.each(['corrected', 'awarded'] as const)('@DR-001 %s: Abstand Ziffern → Kennzeichen an der Tinte wie beim Strafstoßschießen', async mark => {
+    const pages = await groupPdf(fields, mark, [2, 6]);
+    for (const t of marks(pages, mark)) {
+      const digits = groupPages(pages).flatMap(p => p.texts).filter(d => d.size >= 17.9 && d.y < t.y);
+      const gap = box(t).y1 - Math.max(...digits.map(d => d.y));
+      expect(gap).toBeCloseTo(SECOND_GAP, 1);
     }
   });
 });

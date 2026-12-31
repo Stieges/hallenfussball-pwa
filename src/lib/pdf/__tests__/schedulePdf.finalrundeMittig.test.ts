@@ -148,3 +148,20 @@ describe('Gegenfall: offene Zeilen und gemischte Runden', () => {
     }
   });
 });
+
+describe.each([1, 2])('@DR-074 zweite Zeile mit gleichem Abstand zu den Hauptziffern (%i Feld/er)', fields => {
+  const SECOND = /^(\d : \d|nach Verlängerung|korrigiert 12:00|gewertet)$/;
+
+  it.each(['Strafstoßschießen', 'Verlängerung', 'korrigiert', 'gewertet'])('@DR-074 %s: 1,2 mm an der Tinte', async name => {
+    const rows = zebraRows(await pdf({ fields, change: () => CASES[name] }));
+    const gaps = rows.flatMap(row => {
+      const digits = row.texts.filter(t => t.size >= 17.9);
+      const baseline = Math.max(...digits.map(t => t.y));
+      const under = row.texts.filter(t => SECOND.test(t.str.trim()) && box(t).y1 > baseline && t.x < Math.max(...digits.map(d => d.x + d.w)));
+      return under.length > 0 ? [Math.min(...under.map(t => box(t).y1)) - baseline] : [];
+    });
+    // Mit Spalte neben dem Ergebnis (1 Feld) stehen Strafstoß und Verlängerung daneben, dann gibt es hier nichts zu messen
+    if (gaps.length === 0) { expect(['Strafstoßschießen', 'Verlängerung']).toContain(name); }
+    gaps.forEach(gap => expect(gap).toBeCloseTo(1.2, 1));
+  });
+});

@@ -9,16 +9,21 @@ export const MIN_STACK = 0.8;
 /** Texte nebeneinander dürfen sich nicht berühren, mm. */
 const MIN_SIDE = 0.3;
 export const TOL = 0.02;
-/** Tintenhöhe in em (Inter): Ziffern und Versalien 0,7275, Oberlängen wie „k“ und „ß“ 0,76; Unterlängen nur bei Zeichen, die eine haben. */
+/**
+ * Tintenhöhe in em, an den Glyphen von Inter 4.1 abgelesen: Ziffern, Versalien und Oberlängen 0,7275 (nur „f“ und „ß“ bis 0,76),
+ * ohne diese das „t“ 0,676, sonst die x-Höhe; Unterlängen nur bei Zeichen, die eine haben.
+ */
 const CAP_EM = 0.7275;
-const ASCENDER_EM = 0.76;
-const ASCENDER = /[bdfhklß]/;
+const TALL = /[0-9A-ZÄÖÜbdfhikläöüß]/;
+const T_EM = 0.676;
+const X_EM = 0.546;
+export const inkTopEm = (text: string): number => (TALL.test(text) ? CAP_EM : text.includes('t') ? T_EM : X_EM);
 const DESCENT_EM = 0.21;
 const DESCENDER = /[gjpqy(),;/]/;
 
 export function box(t: LayoutText): { x1: number; x2: number; y1: number; y2: number } {
   const em = t.size * printUnit.mmPerPt;
-  return { x1: t.x, x2: t.x + t.w, y1: t.y - (ASCENDER.test(t.str) ? ASCENDER_EM : CAP_EM) * em, y2: t.y + (DESCENDER.test(t.str) ? DESCENT_EM * em : 0) };
+  return { x1: t.x, x2: t.x + t.w, y1: t.y - inkTopEm(t.str) * em, y2: t.y + (DESCENDER.test(t.str) ? DESCENT_EM * em : 0) };
 }
 
 /** Paare, die sich überdrucken, zu nah übereinander stehen oder sich seitlich berühren. */
