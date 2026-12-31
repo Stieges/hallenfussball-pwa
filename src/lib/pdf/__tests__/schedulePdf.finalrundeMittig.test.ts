@@ -65,8 +65,17 @@ function zebraRows(pages: LayoutPage[]): Row[] {
 
 /** Ergebnisinhalt einer Zeile: alles zwischen dem rechten Rand der Heim- und dem linken Rand der Gastnamen. */
 const RESULT_CONTENT = /^(\d|:|\d : \d|Strafstoßschießen|Penalty shoot-out|nach Verlängerung|after extra time|korrigiert 12:00|corrected .*|gewertet|awarded|ausgefallen|cancelled|skipped)$/;
+/** Mitte der Ergebnisspalte: die des großen Doppelpunkts bzw. der als Ganzes gesetzten Ziffern oder des Worts. */
+function inResultColumn(row: Row, content: LayoutText[]): LayoutText[] {
+  const main = row.texts.find(t => t.size >= 17 && t.x > 60) ?? row.texts.find(t => /^(ausgefallen|cancelled|skipped)$/.test(t.str.trim()))!;
+  const digits = row.texts.filter(t => t.size >= 17 && t.x > 60);
+  const middle = digits.length > 0 ? (Math.min(...digits.map(t => t.x)) + Math.max(...digits.map(t => t.x + t.w))) / 2 : main.x + main.w / 2;
+  return content.filter(t => Math.abs(t.x + t.w / 2 - middle) < 8);
+}
+
 function resultBox(row: Row): { top: number; bottom: number } {
-  const content = row.texts.filter(t => RESULT_CONTENT.test(t.str.trim()) && t.x > 60);
+  // Nur die Spalte „Ergebnis“: mittig unter dem Doppelpunkt bzw. dem Wort; die Nachbarspalte mit Strafstoß zählt nicht mit
+  const content = inResultColumn(row, row.texts.filter(t => RESULT_CONTENT.test(t.str.trim()) && t.x > 60));
   expect(content.length, `Inhalt Spiel ${row.nr}`).toBeGreaterThan(0);
   return { top: Math.min(...content.map(t => box(t).y1)), bottom: Math.max(...content.map(t => box(t).y2)) };
 }
@@ -81,6 +90,11 @@ function assertCentered(pages: LayoutPage[], label: string): void {
     expect(above, `${label}, Spiel ${row.nr}: Luft oben`).toBeGreaterThanOrEqual(AIR - 0.02);
     expect(below, `${label}, Spiel ${row.nr}: Luft unten`).toBeGreaterThanOrEqual(AIR - 0.02);
     expect(Math.abs(above - below), `${label}, Spiel ${row.nr}: oben ${above.toFixed(2)} unten ${below.toFixed(2)}`).toBeLessThanOrEqual(SYMMETRY);
+    // Auch was neben dem Ergebnis steht (Strafstoß, Verlängerung), hält die Mindestluft zur Zeilenkante
+    for (const t of row.texts.filter(x => RESULT_CONTENT.test(x.str.trim()) && x.x > 60)) {
+      expect(box(t).y1 - row.top, `${label}, Spiel ${row.nr}: ${t.str} oben`).toBeGreaterThanOrEqual(AIR - 0.02);
+      expect(row.bottom - box(t).y2, `${label}, Spiel ${row.nr}: ${t.str} unten`).toBeGreaterThanOrEqual(AIR - 0.02);
+    }
     // Die zwei Zeilen eines umbrochenen Namens stehen im gewollten Zeilenabstand 1,15 (@DR-033), nicht im Abstand des Kennzeichens
     const overlaps = conflictsIn(row.texts).filter(pair => !pair.startsWith('SG Grabenstätt/Chieming/ | Übersee'));
     expect(overlaps, `${label}, Spiel ${row.nr}`).toEqual([]);

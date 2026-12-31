@@ -102,7 +102,8 @@ describe('@DR-001 Nur die Zeile mit Kennzeichen wird höher', () => {
 
     // Ohne Kennzeichen verteilt die Seite freien Platz auf alle Zeilen; die höhere Zeile nimmt davon, keine andere wird größer
     for (const [a, b] of [['10:00', '10:12'], ['10:36', '10:48']] as const) {
-      expect(step(one, a, b)).toBeGreaterThanOrEqual(printMatchRow.minHeight - TOL);
+      // Beendete Zeilen ohne Kennzeichen dürfen für die Seite abgeben, bis zu Ziffern (4,6 mm) mit 0,8 mm Luft
+      expect(step(one, a, b)).toBeGreaterThanOrEqual(4.6 + 2 * 0.8 - TOL);
       expect(step(one, a, b)).toBeLessThanOrEqual(step(without, a, b) + TOL);
     }
     expect(step(one, '10:24', '10:36')).toBeGreaterThan(step(without, '10:24', '10:36') + 1);
@@ -204,5 +205,42 @@ describe.each([1, 2])('@DR-001 Gruppenspiele mit Kennzeichen: Ergebnisblock ausg
       const gap = box(t).y1 - Math.max(...digits.map(d => d.y));
       expect(gap).toBeCloseTo(SECOND_GAP, 1);
     }
+  });
+});
+
+/** Fall b: zweizeiliger Turniername, 20 Gruppenspiele füllen Seite 1. Ohne Kennzeichen hat das Dokument 3 Seiten. */
+describe.each([1, 2])('@DR-001 Wenige Kennzeichen kosten keine Seite (%i Feld/er)', fields => {
+  const PAGES = 3;
+
+  it.each([[[3]], [[2, 6, 8]], [[1, 5, 6, 11, 20]]])('@DR-001 Kennzeichen an %j: gleiche Seitenzahl, Ziffern mit 0,8 mm Luft', async marked => {
+    const pages = await assertClean(fields, 'corrected', marked);
+    expect(pages).toHaveLength(PAGES);
+    // Die abgebenden Zeilen ohne Kennzeichen bleiben mittig und halten die Mindestluft
+    const even = [4, 10, 12, 14, 16, 18].filter(nr => !marked.includes(nr));
+    const measured = rowAir(pages, even);
+    expect(measured.map(m => m.nr)).toEqual(even);
+    for (const m of measured) {
+      expect(m.above, `Spiel ${m.nr}: oben`).toBeGreaterThanOrEqual(0.8 - TOL);
+      expect(m.below, `Spiel ${m.nr}: unten`).toBeGreaterThanOrEqual(0.8 - TOL);
+      expect(Math.abs(m.above - m.below), `Spiel ${m.nr}`).toBeLessThanOrEqual(0.3);
+    }
+    groupPages(pages)[0].texts.filter(t => /^\d\d:\d\d$/.test(t.str)).forEach(t => expect(t.size).toBeCloseTo(14, 1));
+  });
+
+  it('@DR-001 viele Kennzeichen: lieber eine Seite mehr als weniger als 0,8 mm Luft', async () => {
+    for (const count of [7, 9, 11, 13]) {
+      const marked = GROUP.slice(0, count);
+      const pages = await groupPdf(fields, 'corrected', marked);
+      for (const m of rowAir(pages, [14, 16, 18])) {
+        expect(Math.min(m.above, m.below), `${count} Kennzeichen, Spiel ${m.nr}`).toBeGreaterThanOrEqual(0.8 - TOL);
+      }
+    }
+  });
+
+  it('@DR-034 offene Zeilen geben keine Höhe ab', async () => {
+    const pages = await groupPdf(fields, 'corrected', [2, 3], nr => nr <= 9);
+    const times = groupPages(pages)[0].texts.filter(t => /^\d\d:\d\d$/.test(t.str)).map(t => t.y);
+    const steps = times.slice(10).map((y, i) => y - times[9 + i]);
+    steps.forEach(step => expect(step).toBeGreaterThanOrEqual(printMatchRow.minHeight - TOL));
   });
 });

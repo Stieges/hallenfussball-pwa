@@ -22,15 +22,18 @@ export function isDoneRow(src: RowSource): boolean {
 /** Halbe Versalhöhe: so weit liegt die Grundlinie unter der Mitte. */
 const half = (pt: number): number => centeredBaseline(0, pt);
 
-/** Ergebnisinhalt relativ zur Mitte der Hauptziffern: Textstücke ohne x-Bezug zur Zeile, dazu Ober- und Unterkante der Tinte. */
-interface Block { runs: TextRun[]; up: number; down: number }
+/**
+ * Ergebnisinhalt relativ zur Mitte der Hauptziffern. `up`/`down`: Tinte in der Spalte „Ergebnis“, nach ihr steht der Block mittig;
+ * `besideUp`/`besideDown`: Tinte daneben (Spalte `shootout`), sie muss nur in die Zeile passen.
+ */
+interface Block { runs: TextRun[]; up: number; down: number; besideUp: number; besideDown: number }
 
 function resultBlock(src: RowSource, cols: ColumnModel[], texts: RowTexts): Block {
   const result = column(cols, 'result');
   const cx = (result?.x ?? 0) + (result?.w ?? 0) / 2;
   if (src.state.kind !== 'final') {
     const pt = texts.skippedPt((result?.w ?? 0) - 2 * printMatchTable.nameInner);
-    return { runs: [run(texts.skipped, cx, half(pt), pt, 'bold', 'center')], up: half(pt), down: half(pt) + inkBottom(texts.skipped, pt) };
+    return { runs: [run(texts.skipped, cx, half(pt), pt, 'bold', 'center')], up: half(pt), down: half(pt) + inkBottom(texts.skipped, pt), besideUp: 0, besideDown: 0 };
   }
   const { scoreA, scoreB, penalty, afterOvertime } = src.state;
   const digits = half(printType.result);
@@ -39,8 +42,10 @@ function resultBlock(src: RowSource, cols: ColumnModel[], texts: RowTexts): Bloc
     run(':', cx, half(printType.resultColon), printType.resultColon, 'bold', 'center'),
     run(String(scoreB), cx + printMatchTable.scoreGap, digits, printType.result, 'bold', 'left'),
   ];
-  let up = digits;
+  const up = digits;
   let down = digits;
+  let besideUp = 0;
+  let besideDown = 0;
   const beside = column(cols, 'shootout');
   const gap = printMatchTable.stackGap;
   const small = printFinals.smallPt;
@@ -49,17 +54,31 @@ function resultBlock(src: RowSource, cols: ColumnModel[], texts: RowTexts): Bloc
     const valueCap = 2 * half(printType.body);
     const toLabel = printFinals.textGap + ascent(small);
     const height = valueCap + toLabel + inkBottom(texts.shootout, small);
-    const value = beside ? valueCap - height / 2 : digits + printMatchTable.secondGap + valueCap;
+    let value = beside ? valueCap - height / 2 : digits + printMatchTable.secondGap + valueCap;
+    if (beside && src.markText !== undefined) {
+      // Die Beschriftung endet auf der Grundlinie der Ziffern und so um `secondGap` über dem Kennzeichen, das in der Nachbarspalte
+      // beginnt: seitlich ist zwischen den beiden Wörtern kaum Platz
+      value -= Math.max(0, value + toLabel + inkBottom(texts.shootout, small) - digits);
+    }
     const label = value + toLabel;
     const x = beside ? beside.x + printWriteLine.nameInset + (2 * printWriteLine.small + printWriteLine.smallColon) / 2 : cx;
     runs.push(run(`${penalty.a} : ${penalty.b}`, x, value, printType.body, 'bold', 'center'));
     runs.push(beside ? run(texts.shootout, beside.x + beside.w, label, small, 'normal', 'right') : run(texts.shootout, cx, label, small, 'normal', 'center'));
-    up = Math.max(up, valueCap - value);
-    down = Math.max(down, label + inkBottom(texts.shootout, small));
+    if (beside) {
+      besideUp = valueCap - value;
+      besideDown = label + inkBottom(texts.shootout, small);
+    } else {
+      down = label + inkBottom(texts.shootout, small);
+    }
   } else if (afterOvertime) {
     const base = beside ? half(small) : digits + printMatchTable.secondGap + inkTop(texts.overtime, small);
     runs.push(beside ? run(texts.overtime, beside.x + beside.w, base, small, 'normal', 'right') : run(texts.overtime, cx, base, small, 'normal', 'center'));
-    down = Math.max(down, base + inkBottom(texts.overtime, small));
+    if (beside) {
+      besideUp = inkTop(texts.overtime, small) - base;
+      besideDown = base + inkBottom(texts.overtime, small);
+    } else {
+      down = base + inkBottom(texts.overtime, small);
+    }
   }
   if (src.markText !== undefined) {
     // Direkt unter den Ziffern mit deren Abstand, unter einer zweiten Zeile im Zeilenabstand
@@ -67,7 +86,7 @@ function resultBlock(src: RowSource, cols: ColumnModel[], texts: RowTexts): Bloc
     runs.push(run(src.markText, cx, base, printType.mark, 'normal', 'center'));
     down = base + inkBottom(src.markText, printType.mark);
   }
-  return { runs, up, down };
+  return { runs, up, down, besideUp, besideDown };
 }
 
 /** Wie weit Namen und Schiedsrichter-Eintrag über und unter ihre Mitte reichen. */
@@ -87,13 +106,15 @@ function sidesReach(src: RowSource, cols: ColumnModel[], measure: TextMeasure): 
  * der Ergebnisblock samt Luft oder mehrzeilige Namen sonst nicht passen. Die Beschriftungen zählen hier mit Unterlänge.
  */
 export function doneRowHeight(src: RowSource, cols: ColumnModel[], measure: TextMeasure, height: number): number {
-  // Für die Höhe genügen Platzhalter mit Unterlänge: nie zu knapp, egal in welcher Sprache
-  const texts: RowTexts = { skipped: 'g', overtime: 'g', shootout: 'g', skippedPt: () => printType.result };
+  // Für die Höhe stehen Platzhalter mit Ober- und Unterlänge für die übersetzten Wörter
+  const texts: RowTexts = { skipped: 'Ag', overtime: 'Ag', shootout: 'Ag', skippedPt: () => printType.result };
   const block = resultBlock(src, cols, texts);
   const air = printMatchTable.edgeAir;
   const blockH = block.up + block.down;
   const names = sidesReach(src, cols, measure);
-  return Math.max(height, blockH + 2 * air, blockH + 2 * (air + names - block.up), 2 * (block.up + names + air) - blockH);
+  // Was neben dem Ergebnis über den mittigen Block hinausragt, braucht oben bzw. unten zusätzlich Luft
+  const beside = Math.max(0, block.besideUp - block.up, block.besideDown - block.down);
+  return Math.max(height, blockH + 2 * (air + beside), blockH + 2 * (air + names - block.up), 2 * (block.up + names + air) - blockH);
 }
 
 /** Baut die Zeile an `top` mit `height` aus `doneRowHeight`. */
