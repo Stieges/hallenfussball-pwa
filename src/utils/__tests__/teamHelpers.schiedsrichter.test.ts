@@ -45,11 +45,41 @@ describe('@W3-057 Team löschen im Modus „Teams pfeifen“', () => {
     expect(result.updatedMatches.map((m) => m.referee)).toEqual([1, 2, 3, 4, 5, 6]);
     expect(result.updatedRefereeConfig).toEqual(config);
   });
+});
 
-  it('@W3-057 ein Team mit Ergebnis bleibt als entfernt in der Liste, die Nummern bleiben', () => {
-    const played = matches.map((m) => (m.id === 'm7' ? { ...m, scoreA: 1, scoreB: 0, matchStatus: 'finished' as const } : m));
-    const result = deleteTeamSafely({ teams, matches: played, refereeConfig: { mode: 'teams' } }, teams[2].id);
+/** Team 3 hat gespielt (m7) und reist ab: Es bleibt als entfernt in der Liste, pfeift aber kein offenes Spiel mehr. */
+const departed: Match[] = [
+  { id: 'offen', round: 1, field: 1, slotA: teamSlot(teams[0].id), slotB: teamSlot(teams[1].id), referee: 3 },
+  { id: 'geplant', round: 2, field: 1, slotA: teamSlot(teams[0].id), slotB: teamSlot(teams[1].id), referee: 3, matchStatus: 'scheduled' },
+  { id: 'laeuft', round: 3, field: 1, slotA: teamSlot(teams[0].id), slotB: teamSlot(teams[1].id), referee: 3, matchStatus: 'running' },
+  { id: 'beendet', round: 4, field: 1, slotA: teamSlot(teams[0].id), slotB: teamSlot(teams[1].id), referee: 3, matchStatus: 'finished', scoreA: 0, scoreB: 0 },
+  { id: 'anderes', round: 5, field: 1, slotA: teamSlot(teams[0].id), slotB: teamSlot(teams[1].id), referee: 4 },
+  { id: 'm7', round: 6, field: 1, slotA: teamSlot(teams[2].id), slotB: teamSlot(teams[3].id), referee: 1, matchStatus: 'finished', scoreA: 1, scoreB: 0 },
+];
+
+function removeDeparted(config: RefereeConfig) {
+  return deleteTeamSafely({ teams, matches: departed, refereeConfig: config }, teams[2].id);
+}
+
+const refereesById = (list: readonly Match[]) => Object.fromEntries(list.map((m) => [m.id, m.referee]));
+
+describe('@W3-057 Team mit gespieltem Spiel entfernen im Modus „Teams pfeifen“', () => {
+  it('@W3-057 offene Spiele haben keinen Schiedsrichter, angepfiffene und beendete behalten ihn, nichts verrutscht', () => {
+    const result = removeDeparted({ mode: 'teams' });
     expect(result.updatedTeams).toHaveLength(6);
-    expect(result.updatedMatches.map((m) => m.referee)).toEqual([1, 2, 3, 4, 5, 6, 1]);
+    expect(result.updatedTeams[2].isRemoved).toBe(true);
+    expect(refereesById(result.updatedMatches)).toEqual({ offen: undefined, geplant: undefined, laeuft: 3, beendet: 3, anderes: 4, m7: 1 });
+  });
+
+  it('@W3-057 eine Wahl von Hand für das entfernte Team entfällt an offenen Spielen, sonst bleibt sie', () => {
+    const result = removeDeparted({ mode: 'teams', manualAssignments: { offen: 3, laeuft: 3, beendet: 3, anderes: 4 } });
+    expect(result.updatedRefereeConfig?.manualAssignments).toEqual({ laeuft: 3, beendet: 3, anderes: 4 });
+  });
+
+  it('@W3-057 Gegenfall „Veranstalter“: Nummern und Wahlen bleiben', () => {
+    const config: RefereeConfig = { mode: 'organizer', numberOfReferees: 4, manualAssignments: { offen: 3 } };
+    const result = removeDeparted(config);
+    expect(refereesById(result.updatedMatches)).toEqual(refereesById(departed));
+    expect(result.updatedRefereeConfig).toEqual(config);
   });
 });

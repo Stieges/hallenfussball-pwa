@@ -30,3 +30,32 @@ export function renumberTeamReferees(
     },
   };
 }
+
+/** Angepfiffen oder mit Stand: Ein solches Spiel behält seinen Schiedsrichter. Abgesetzt oder wartend zählt nicht. */
+const wasKickedOff = (match: Match): boolean =>
+  match.matchStatus === 'running' || match.matchStatus === 'paused' || match.matchStatus === 'finished'
+  || match.scoreA !== undefined || match.scoreB !== undefined || (match.events?.length ?? 0) > 0;
+
+/**
+ * @W3-057: Ein Team, das als entfernt in der Liste bleibt, pfeift kein noch nicht angepfiffenes Spiel mehr, auch nicht per
+ * Wahl von Hand. Die Liste bleibt gleich lang, andere Nummern verrutschen nicht. Nur „Teams pfeifen“.
+ */
+export function releaseTeamReferee(
+  matches: Match[],
+  config: RefereeConfig | undefined,
+  removedIndex: number,
+): { matches: Match[]; refereeConfig: RefereeConfig | undefined } {
+  if (config?.mode !== 'teams') {
+    return { matches, refereeConfig: config };
+  }
+  const removed = removedIndex + 1;
+  const keeps = new Set(matches.filter(wasKickedOff).map((match) => match.id));
+  const manual = config.manualAssignments;
+  return {
+    matches: matches.map((match) => (match.referee === removed && !keeps.has(match.id) ? { ...match, referee: undefined } : match)),
+    refereeConfig: manual === undefined ? config : {
+      ...config,
+      manualAssignments: Object.fromEntries(Object.entries(manual).filter(([matchId, referee]) => referee !== removed || keeps.has(matchId))),
+    },
+  };
+}

@@ -8,7 +8,7 @@
  */
 
 import { Match, Team, Tournament, RefereeConfig } from '../types/tournament';
-import { renumberTeamReferees } from './teamRefereeRenumber';
+import { releaseTeamReferee, renumberTeamReferees } from './teamRefereeRenumber';
 import { matchInvolvesTeam } from '../core/models/matchSlot';
 
 /**
@@ -119,7 +119,7 @@ export interface TeamDeletionResult {
   // Updated data
   updatedTeams: Team[];
   updatedMatches: Match[];
-  /** @W3-057: Nummern von Hand, nach einem vollständigen Löschen nachgezogen. */
+  /** @W3-057: Wahlen von Hand, nach dem Entfernen oder Löschen nachgezogen. */
   updatedRefereeConfig?: RefereeConfig;
 
   // For undo capability
@@ -173,9 +173,11 @@ export function deleteTeamSafely(
         : t
     );
 
-    // Remove only unprotected matches
-    const updatedMatches = tournament.matches.filter(
-      m => !unprotectedIds.includes(m.id)
+    // Remove only unprotected matches; @W3-057: das entfernte Team pfeift kein offenes Spiel mehr
+    const referees = releaseTeamReferee(
+      tournament.matches.filter(m => !unprotectedIds.includes(m.id)),
+      tournament.refereeConfig,
+      tournament.teams.findIndex(t => t.id === teamId),
     );
 
     return {
@@ -185,8 +187,8 @@ export function deleteTeamSafely(
       matchesRemoved: unprotectedIds.length,
       matchesPreserved: protectedIds.length,
       updatedTeams,
-      updatedMatches,
-      updatedRefereeConfig: tournament.refereeConfig,
+      updatedMatches: referees.matches,
+      updatedRefereeConfig: referees.refereeConfig,
       removedMatchIds: unprotectedIds,
     };
   }
