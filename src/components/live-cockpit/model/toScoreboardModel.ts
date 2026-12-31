@@ -5,7 +5,7 @@
  * @ZM-139); der Stand ist der Endstand-Zwischenstand aus `getEffectiveScore` (regulär + Verlängerung, ohne
  * Strafstoßschießen). Texte laufen über den übergebenen Übersetzer, Zahlen und Teamnamen bleiben Zahlen und Namen.
  */
-import { getClockDisplay, type ClockMode } from '../../../core/match/clockDisplay';
+import { gespieltImAbschnitt, getClockDisplay, type ClockMode } from '../../../core/match/clockDisplay';
 import type { LiveMatch } from '../types';
 import type { TimerDirection } from '../../../types/tournament';
 import type { PhaseView } from '../../../core/match/client/phaseView';
@@ -140,7 +140,7 @@ function uhrOf(input: ScoreboardInput, t: Uebersetzer): UhrErgebnis {
     // @SL-198 „vorwärts“: groß die gespielte Zeit im Abschnitt (wie im Dialog, höchstens die Abschnittszeit), darunter die Restzeit
     const vorwaerts = input.zaehlweise === 'elapsed';
     const rest = formatUhr(anzeige.restSekunden);
-    const imAbschnitt = formatUhr(Math.min(view.sectionElapsedMs, view.sectionLimitMs) / 1000);
+    const imAbschnitt = formatUhr(gespieltImAbschnitt(view.sectionElapsedMs / 1000, view.sectionLimitMs / 1000));
     const unterzeile = vorwaerts ? t('tafel.unterzeile.restzeit', { zeit: rest }) : t('tafel.unterzeile.spielzeit', { zeit: gespielt });
     if (anzeige.hinweisUhrHaelt && !schlussphase) { hinweise.push(t('tafel.uhrHaelt')); }
     return {
@@ -149,7 +149,7 @@ function uhrOf(input: ScoreboardInput, t: Uebersetzer): UhrErgebnis {
         ziffern: vorwaerts ? imAbschnitt : rest,
         gespielt: vorwaerts ? null : gespielt, // „vorwärts“ steht die gespielte Zeit schon groß da: nicht zusätzlich in der Kopfzeile
         schlussphase, steht, hervorgehoben: anzeige.hervorhebung || steht,
-        balken: zeitBalkenLaufend(anzeige.restSekunden * 1000, view.sectionLimitMs, steht, schlussphase),
+        balken: zeitBalkenLaufend(anzeige.restSekunden * 1000, view.sectionLimitMs, steht, schlussphase, vorwaerts),
         label: abgelaufen ? t('tafel.uhr.zeitAbgelaufen') : steht ? (input.angehalten?.seitText ?? t('tafel.uhr.steht')) : t(vorwaerts ? 'tafel.uhr.gespielt' : 'tafel.uhr.restzeit'),
         ...(vorwaerts ? { unterzeileAmBalken: true } : {}), unterzeile: abgelaufen ? '' : unterzeile, // '' statt null: sonst setzt die Handy-Tafel die gespielte Zeit darunter
       },

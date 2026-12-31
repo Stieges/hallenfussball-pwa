@@ -62,6 +62,14 @@ export interface ClockDisplayInput {
   verlaengerung?: boolean;
 }
 
+/**
+ * Gespielte Zeit im Abschnitt für eine vorwärts zählende Uhr (@ZM-139, @SL-198): ganze Sekunden, nie negativ, nie mehr als
+ * der Abschnitt. Eine Quelle für Cockpit, Hallenmonitor und Zuschauer.
+ */
+export function gespieltImAbschnitt(gespielt: number, abschnittSekunden: number): number {
+  return Math.min(abschnittSekunden, Math.max(0, Math.floor(gespielt)));
+}
+
 export interface ClockDisplay {
   /** Restzeit in ganzen Sekunden, nie negativ */
   restSekunden: number;

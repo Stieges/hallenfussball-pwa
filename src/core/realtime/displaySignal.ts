@@ -76,8 +76,8 @@ function join(client: DisplaySignalClient, topic: string, entry: Entry): void {
 
 export interface DisplaySignalOptions {
   /**
-   * Die Meldung des ersten Beitritts unterdrücken (für Zuhörer, die schon frisch gelesen haben, etwa die Turnierverwaltung,
-   * @FU-105); jedes Signal und jeder erneute Beitritt nach einer Trennung meldet weiter.
+   * Die Meldung des ersten Beitritts unterdrücken (für Zuhörer, deren eigenes Laden den Stand des Servers schon holt, etwa die
+   * Turnierverwaltung, @FU-105/@FU-155); jedes Signal und jeder erneute Beitritt nach einer Trennung meldet weiter.
    */
   ohneErsteMeldung?: boolean;
 }

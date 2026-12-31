@@ -1,7 +1,7 @@
 /**
  * MatchTimer – Uhr des Hallenmonitors (R5 PR 2; @ZM-176, @ZM-084, @ZM-139, @ZM-145, @ZM-165, @ZM-166, @ZM-137, @ME-031).
  *
- * - Restzeit des Abschnitts bzw. der Pause aus `monitorUhrOf` (core/view): Feinstatus `live_state` in Serverzeit,
+ * - Restzeit (bzw. vorwärts die gespielte Zeit, @ZM-139) des Abschnitts oder der Pause aus `monitorUhrOf` (core/view): Feinstatus `live_state` in Serverzeit,
  *   „jetzt“ aus `NowSourceContext` (die Monitor-Seite stellt Serverzeit bereit, C-MONITOR-UHR-RECHNER).
  * - Takt an der Sekundengrenze: die Anzeige wechselt kurz nach dem Sekundenwechsel der Spieluhr, nicht bis zu 1 s später.
  * - Sperre gegen Rückwärts je Uhr-Anker (`monitorUhrMitSperre`).
@@ -45,7 +45,7 @@ export const MatchTimer: React.FC<MatchTimerProps> = (props) => {
         )}
         {uhr?.restSekunden !== undefined && uhr.restSekunden !== null && (
           <div style={clockBoxStyle(size)} data-testid="monitor-clock" data-phase={uhr.schlussphase ? 'schlussphaseAngehalten' : uhr.text === 'zeitAbgelaufen' ? 'abgelaufen' : 'normal'}>
-            <span style={timeStyle(stufe, themeColors, uhr.schlussphase, ziffernGedaempft(uhr))} data-monitor="uhr">{formatRemaining(uhr.restSekunden)}</span>
+            <span style={timeStyle(stufe, themeColors, uhr.schlussphase, ziffernGedaempft(uhr))} data-monitor="uhr">{formatRemaining(uhr.gespieltSekunden ?? uhr.restSekunden)}</span>
           </div>
         )}
         {abschnitt !== null && (

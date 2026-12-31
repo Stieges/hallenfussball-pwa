@@ -54,6 +54,8 @@
 #     G17 Uhr-Block laesst alle Cockpit-Einstellungen durch (in 20261118_008)      -> P rot (Datenschutz)
 #     G18 ends_on_goal fehlt (in 20261124_001)                                    -> P rot (@ZM-192)
 #     G19 ends_on_goal ohne Pruefung auf den Wahrheitswert (in 20261124_001)       -> P rot (Gegenbeispiel)
+#     G20 Zaehlrichtung fehlt (in 20261230_001)                                   -> P rot (@ZM-139)
+#     G21 Zaehlrichtung ohne Pruefung auf die zwei Werte (in 20261230_001)        -> P rot (Gegenbeispiel)
 #
 # Aendert NICHTS an der Produktionsdatenbank und nichts am lokalen Supabase-Stack -- eigene Wegwerf-Container und ein
 # eigenes Wegwerf-Netz, am Ende entfernt (trap). Harness-Hilfen liegen im Schema "harness".
@@ -80,12 +82,13 @@ ROLLBACK_FILE="$REPO_ROOT/supabase/rollbacks/20261117_104_public_payload_rollbac
 #   20261118_007 basis = gespeicherter Fingerabdruck (C-PUBLIC-ENTSCHEIDUNG-BASIS-LEER);
 #   20261118_008 (U) Uhr-Art und Schlussphase aus matchCockpitSettings (C-MONITOR-UHRART-FEHLT) -- braucht 20261118_004
 #   (Kindermodus im Endstand, Fail-fast von 008), deshalb steht 004 davor;
-#   20261124_001 public_view.match_events traegt ends_on_goal der Zeitstrafe (C-ZEITSTRAFE-GEGENTOR-FEHLT).
+#   20261124_001 public_view.match_events traegt ends_on_goal der Zeitstrafe (C-ZEITSTRAFE-GEGENTOR-FEHLT);
+#   20261230_001 Zaehlrichtung der Uhr aus matchCockpitSettings (C-MONITOR-UHR-OHNE-ZAEHLWEISE), setzt 008 voraus.
 # Fehlt eine Datei, laufen die Proben ohne sie (Gegenprobe: die zugehoerigen P-Pruefungen werden rot). Vor dem Rueckweg von
 # 20261117_104 werden sie in umgekehrter Reihenfolge ueber ihre Rueckwege zurueckgenommen.
 FOLLOWUP_FILES=()
 FOLLOWUP_ROLLBACKS=()
-for followup in 20261118_004_abschluss_nachzug 20261118_007_public_entscheidung_basis 20261118_008_monitor_endstand 20261124_001_zeitstrafe_endet_bei_gegentor; do
+for followup in 20261118_004_abschluss_nachzug 20261118_007_public_entscheidung_basis 20261118_008_monitor_endstand 20261124_001_zeitstrafe_endet_bei_gegentor 20261230_001_monitor_zaehlrichtung; do
   if [[ -f "$MIGRATIONS_DIR/$followup.sql" ]]; then
     FOLLOWUP_FILES+=("$MIGRATIONS_DIR/$followup.sql")
     FOLLOWUP_ROLLBACKS+=("$REPO_ROOT/supabase/rollbacks/${followup}_rollback.sql")
@@ -408,7 +411,7 @@ VALUES ('$T', '$U_OLLI', 'Hallencup Nord', '2026-11-21', '13:00', 6, 2, 10, 'Spo
           'contactInfo', '{"name":"Olga Orga","email":"olga@orga.test","phone":"0171 1112223","website":"https://orga.test"}'::jsonb,
           'adminNotes', 'Schluessel bei Hausmeister Kurt',
           'dashboardStatus', 'intern-dashboard',
-          'matchCockpitSettings', '{"internSetting":"cockpit-intern","clockMode":"immer-durchlaufend","finalPhaseMinutes":2,"soundId":"horn-intern","foulLimit":5}'::jsonb,
+          'matchCockpitSettings', '{"internSetting":"cockpit-intern","clockMode":"immer-durchlaufend","finalPhaseMinutes":2,"timerDirection":"elapsed","soundId":"horn-intern","foulLimit":5}'::jsonb,
           'standingDecisions', jsonb_build_array(jsonb_build_object('id', 'd1', 'groupId', 'A',
               'teamIds', jsonb_build_array('$SV_SUED', '$TSV_WEST'), 'order', jsonb_build_array('$SV_SUED', '$TSV_WEST'),
               'kind', 'order', 'basis', '$BASIS_D1', 'decidedBy', 'Olli Leitung', 'reason', 'Losentscheid-Grund'),
@@ -589,9 +592,13 @@ run_probes() {
   check P "@W2A-059 basis = gespeicherter Fingerabdruck (Zuschauer, Monitor); Alt-Text in basis -> leer" "gleich|gleich|" \
     "$([[ "$(jq -r '.tournament.config.standingDecisions[0].basis' <<<"$full" 2>/dev/null)" == "$BASIS_D1" ]] && echo gleich || echo verschieden)|$([[ "$(jq -r '.tournament.config.standingDecisions[0].basis' <<<"$(disp anon "$T" mon-feld1 null)" 2>/dev/null)" == "$BASIS_D1" ]] && echo gleich || echo verschieden)|$(jq -r '.tournament.config.standingDecisions[1].basis' <<<"$full" 2>/dev/null)"
   # @ZM-166/@ZM-137, C-MONITOR-UHRART-FEHLT (20261118_008 (U)): aus matchCockpitSettings nur Uhr-Art und Schlussphase.
-  check P "@ZM-166 Uhr: matchCockpitSettings = genau clockMode und finalPhaseMinutes (Zuschauer, Monitor); Ton/Regeln/Intern fehlen" \
-    '{"clockMode":"immer-durchlaufend","finalPhaseMinutes":2}|{"clockMode":"immer-durchlaufend","finalPhaseMinutes":2}|fehlt|fehlt|fehlt' \
+  check P "@ZM-166 @ZM-139 Uhr: matchCockpitSettings = genau clockMode, finalPhaseMinutes, timerDirection (Zuschauer, Monitor); Ton/Regeln/Intern fehlen" \
+    '{"clockMode":"immer-durchlaufend","finalPhaseMinutes":2,"timerDirection":"elapsed"}|{"clockMode":"immer-durchlaufend","finalPhaseMinutes":2,"timerDirection":"elapsed"}|fehlt|fehlt|fehlt' \
     "$(jq -cS '.tournament.config.matchCockpitSettings' <<<"$full" 2>/dev/null)|$(jq -cS '.tournament.config.matchCockpitSettings' <<<"$(disp anon "$T" mon-feld1 null)" 2>/dev/null)|$(has "$full" 'horn-intern')|$(has "$full" 'foulLimit')|$(has "$(disp anon "$T" mon-feld1 null)" 'horn-intern')"
+  # @ZM-139 (20261230_001): timerDirection nur als "countdown" oder "elapsed"; jeder andere Wert und Typ bleibt weg.
+  check P "@ZM-139 Zaehlrichtung: nur countdown/elapsed; anderer Text, Zahl, Wahrheitswert, Liste, null fehlen" \
+    'countdown,elapsed,-,-,-,-,-,-' \
+    "$(q "SELECT string_agg(coalesce(public_view.config_for(jsonb_build_object('matchCockpitSettings', jsonb_build_object('timerDirection', v)), 'viewer', NULL, true) -> 'matchCockpitSettings' ->> 'timerDirection', '-'), ',' ORDER BY n) FROM unnest(ARRAY['\"countdown\"','\"elapsed\"','\"up\"','\"ELAPSED\"','1','true','[\"elapsed\"]','null']::jsonb[]) WITH ORDINALITY AS x(v, n);")"
   check P "@W3-001 Zuschauer: kein Schiedsrichter, weder Name noch Nummer" "fehlt|fehlt|fehlt" \
     "$(has "$full" 'Paul Schmidt')|$(has "$full" 'referee_number')|$(has "$full" 'referee_config')"
   check P "Turnier: owner_id, version, Teams-Kontakte und Spieler fehlen" "fehlt|false|fehlt|fehlt" \
@@ -994,7 +1001,12 @@ if [[ "$MODE" == "gegenprobe" ]]; then
   export G18_TO=""
   export G19_FROM=" AND jsonb_typeof(s.payload -> 'endsOnGoal') = 'boolean'"
   export G19_TO=""
-  MUTS=(G1 G2 G3 G4 G5 G6 G7 G8 G9 G10 G11 G11B G12 G13 G14 G15 G16 G17 G18 G19)
+  # G20/G21 stehen nur in 20261230_001 (Zaehlrichtung): Bedingung fehlt bzw. ohne Pruefung auf die zwei Werte
+  export G20_FROM="OR (s.key = 'timerDirection' AND s.value IN ('\"countdown\"'::jsonb, '\"elapsed\"'::jsonb))"
+  export G20_TO=""
+  export G21_FROM=" AND s.value IN ('\"countdown\"'::jsonb, '\"elapsed\"'::jsonb)"
+  export G21_TO=""
+  MUTS=(G1 G2 G3 G4 G5 G6 G7 G8 G9 G10 G11 G11B G12 G13 G14 G15 G16 G17 G18 G19 G20 G21)
   RED_TOTAL=0
   for mut in "${MUTS[@]}"; do
     start_container "$(tr 'A-Z' 'a-z' <<<"$mut")"
