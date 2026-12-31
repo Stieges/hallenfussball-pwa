@@ -73,8 +73,12 @@ if [[ "${WITH_MIGRATION:-1}" -eq 1 ]] && psql_stdin < "$REPO_ROOT/supabase/migra
 # 20261230_001 (Zaehlrichtung) aendert config_for und damit dieselbe md5.
 ZR_DA=0
 if [[ "${WITH_MIGRATION:-1}" -eq 1 ]] && psql_stdin < "$REPO_ROOT/supabase/migrations/20261230_001_monitor_zaehlrichtung.sql" >/dev/null 2>&1; then ZR_DA=1; fi
+# 20261231_001 (entfallenes Tor) aendert match_events und damit dieselbe md5.
+ET_DA=0
+if [[ "${WITH_MIGRATION:-1}" -eq 1 ]] && psql_stdin < "$REPO_ROOT/supabase/migrations/20261231_001_korrektur_entfallenes_tor.sql" >/dev/null 2>&1; then ET_DA=1; fi
 PRIV_OUT="$( { echo "GRANT ci_schema_reader TO postgres; SET ROLE ci_schema_reader;"; cat "$REPO_ROOT/scripts/db_privilege_assertions.sql"; } \
   | docker exec -i -e PGOPTIONS="-c client_min_messages=warning" "$C" psql -U postgres -X -q -tA -v ON_ERROR_STOP=1 2>&1 || true)"
+if [[ "$ET_DA" -eq 1 ]]; then psql_stdin < "$REPO_ROOT/supabase/rollbacks/20261231_001_korrektur_entfallenes_tor_rollback.sql" >/dev/null; fi
 if [[ "$ZR_DA" -eq 1 ]]; then psql_stdin < "$REPO_ROOT/supabase/rollbacks/20261230_001_monitor_zaehlrichtung_rollback.sql" >/dev/null; fi
 if [[ "$WK_DA" -eq 1 ]]; then psql_stdin < "$REPO_ROOT/supabase/rollbacks/20261229_001_weiterkommen_festlegen_rollback.sql" >/dev/null; fi
 # Assertions spaeterer Migrationen mit eigenem Harness (OWN_HARNESS_LATER, hier nicht eingespielt) zaehlen nicht: Namen aus

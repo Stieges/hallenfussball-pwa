@@ -56,6 +56,9 @@
 #     G19 ends_on_goal ohne Pruefung auf den Wahrheitswert (in 20261124_001)       -> P rot (Gegenbeispiel)
 #     G20 Zaehlrichtung fehlt (in 20261230_001)                                   -> P rot (@ZM-139)
 #     G21 Zaehlrichtung ohne Pruefung auf die zwei Werte (in 20261230_001)        -> P rot (Gegenbeispiel)
+#     G22..G26 entfallenes Tor (20261231_001), siehe public-payload-check.d/entfallenes-tor.sh
+#   bash scripts/public-payload-check.sh --without-korrektur Gegenprobe: nur Abschnitt K ohne 20261231_001, muss ROT sein
+#   bash scripts/public-payload-check.sh --gegenprobe-korrektur  nur die Gegenproben G22..G26 (in --gegenprobe enthalten)
 #
 # Aendert NICHTS an der Produktionsdatenbank und nichts am lokalen Supabase-Stack -- eigene Wegwerf-Container und ein
 # eigenes Wegwerf-Netz, am Ende entfernt (trap). Harness-Hilfen liegen im Schema "harness".
@@ -67,7 +70,9 @@ case "${1:-}" in
   "") ;;
   --without-migration) MODE="without-migration" ;;
   --gegenprobe) MODE="gegenprobe" ;;
-  *) echo "::error::Unbekannte Option: $1 (erlaubt: --without-migration, --gegenprobe)" >&2; exit 2 ;;
+  --without-korrektur) MODE="without-korrektur" ;;
+  --gegenprobe-korrektur) MODE="gegenprobe-korrektur" ;;
+  *) echo "::error::Unbekannte Option: $1 (erlaubt: --without-migration, --gegenprobe, --without-korrektur, --gegenprobe-korrektur)" >&2; exit 2 ;;
 esac
 
 POSTGRES_IMAGE="supabase/postgres:17.6.1.063" # wie event-author-names-check.sh
@@ -947,7 +952,30 @@ summary() {
   for i in "${!CATS[@]}"; do echo "Kategorie ${CATS[$i]}: ${OKS[$i]} OK, ${DEVS[$i]} Abweichung(en)"; done
 }
 
+# Abschnitt K (entfallenes Tor, 20261231_001)
+source "$REPO_ROOT/scripts/public-payload-check.d/entfallenes-tor.sh"
+
 # ---------------------------------------------------------------------------------------------------------------
+if [[ "$MODE" == "without-korrektur" ]]; then
+  run_entfallenes_tor ohne
+  summary
+  P_DEV="${DEVS[$(cat_index P)]}"
+  if [[ "$P_DEV" -gt 0 ]]; then
+    echo "Ohne 20261231_001: P rot ($P_DEV) -- Gegenprobe wie verlangt."
+    exit 0
+  fi
+  echo "::error::Ohne 20261231_001 blieb Abschnitt K gruen."
+  exit 1
+fi
+
+if [[ "$MODE" == "gegenprobe-korrektur" ]]; then
+  k_gegenprobe
+  echo
+  echo "Gegenprobe: $K_RED von $K_TOTAL Mutationen rot."
+  [[ "$K_RED" -eq "$K_TOTAL" ]]
+  exit $?
+fi
+
 if [[ "$MODE" == "gegenprobe" ]]; then
   export G1_FROM="CREATE POLICY tournaments_select_v4 ON public.tournaments FOR SELECT TO authenticated
   USING (((SELECT auth.uid()) = owner_id) OR public.is_reading_member(id));"
@@ -1049,9 +1077,10 @@ sys.stdout.write(s.replace(frm, os.environ[k + "_TO"]))' < "$1" | psql_stdin
     fi
     stop_container
   done
+  k_gegenprobe
   echo
-  echo "Gegenprobe: $RED_TOTAL von ${#MUTS[@]} Mutationen rot."
-  [[ "$RED_TOTAL" -eq "${#MUTS[@]}" ]]
+  echo "Gegenprobe: $((RED_TOTAL + K_RED)) von $((${#MUTS[@]} + K_TOTAL)) Mutationen rot."
+  [[ "$RED_TOTAL" -eq "${#MUTS[@]}" && "$K_RED" -eq "$K_TOTAL" ]]
   exit $?
 fi
 
@@ -1160,6 +1189,9 @@ for f in ${AFTER[@]+"${AFTER[@]}"}; do
       "$(has "$after_out" '20261117_104')"
   fi
 done
+
+stop_container
+run_entfallenes_tor mit
 
 summary
 echo

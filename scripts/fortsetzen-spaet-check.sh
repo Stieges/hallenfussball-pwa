@@ -153,6 +153,8 @@ while IFS= read -r line; do
     : # 20261223_001 (Strafstoss bei Korrekturen) setzt die Fassung 20261213_001 voraus und wird erst nach den Weichen-Proben eingespielt
   elif [[ "$(basename "$line")" == "$SIEGER_NAME" ]]; then
     : # 20261228_001 setzt 20261223_001 voraus (Fail-fast)
+  elif [[ "$(basename "$line")" == "20261231_001_korrektur_entfallenes_tor.sql" ]]; then
+    : # ersetzt public_view.match_events auf der Fassung 20261212_001; hier wird 20261212_001 zurueckgebaut -> scripts/public-payload-check.sh
   else
     AFTER+=("$line")
   fi

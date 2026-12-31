@@ -190,6 +190,7 @@ FS_FILE=""
 FOLGE_FILE=""
 FRIST_FILE=""
 GG_FILE=""
+ENTFALLEN_FILE=""
 WEICHEN_FILE=""
 KORR_FILE=""
 # 20261227_001 (hf-gi8h): fasst match_engine.review_route/review_store neu (Basis 20261117_005) -- das erneute Einspielen von
@@ -285,6 +286,11 @@ while IFS= read -r line; do
   if [[ "$(basename "$line")" == "20261212_001_golden_goal_fortsetzen.sql" ]]; then
     [[ "$MODE" == "without-sw" ]] && continue
     GG_FILE="$line"
+  fi
+  # 20261231_001 (entfallenes Tor: public_view.match_events) setzt 20261212_001 voraus (Fail-fast) -- ohne SW faellt sie weg.
+  if [[ "$(basename "$line")" == "20261231_001_korrektur_entfallenes_tor.sql" ]]; then
+    [[ "$MODE" == "without-sw" ]] && continue
+    ENTFALLEN_FILE="$line"
   fi
   # 20261213_001 (Fortsetzen PR-9 Teil A, Weichen: append_match_events) setzt 20261212_001 voraus (Fail-fast) -- ohne SW faellt sie weg.
   if [[ "$(basename "$line")" == "20261213_001_fortsetzen_weichen.sql" ]]; then
@@ -413,7 +419,10 @@ if [[ "$MODE" != "without-migration" ]]; then
   # 20261210_001: seit dort steht die juengste Fassung von apply_effect (das erneute _009 oben stellt die mit 120 s/einmal wieder her).
   if [[ -n "$FRIST_FILE" && "$MODE" != "without-sw" ]]; then psql_stdin < "$FRIST_FILE"; fi
   # 20261212_001: juengste Fassung von apply_effect und append_match_events (Golden Goal fortsetzen); ersetzt die Fassungen aus 20261204_001/20261210_001.
+  # 20261231_001: 20261212_001 bricht an der neueren Fassung von match_events ab -- erst deren Rueckweg, danach wieder obenauf.
+  if [[ -n "$ENTFALLEN_FILE" && "$MODE" != "without-sw" ]]; then psql_stdin < "$REPO_ROOT/supabase/rollbacks/20261231_001_korrektur_entfallenes_tor_rollback.sql"; fi
   if [[ -n "$GG_FILE" && "$MODE" != "without-sw" ]]; then psql_stdin < "$GG_FILE"; fi
+  if [[ -n "$ENTFALLEN_FILE" && "$MODE" != "without-sw" ]]; then psql_stdin < "$ENTFALLEN_FILE"; fi
   # 20261213_001: juengste Fassung von append_match_events (Weichen beim Fortsetzen); ersetzt die Fassung aus 20261212_001.
   if [[ -n "$WEICHEN_FILE" && "$MODE" != "without-sw" ]]; then psql_stdin < "$WEICHEN_FILE"; fi
   # 20261223_001: juengste Fassung von apply_effect, apply_correction, apply_retract, payload_valid, cache_columns und
