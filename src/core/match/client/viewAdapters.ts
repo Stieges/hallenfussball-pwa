@@ -20,6 +20,7 @@ import type { MatchEventTeamRef } from '../../../utils/matchEvents';
 import { viewDurationSeconds } from './viewDuration';
 import { minutenRegeln } from '../spielminute';
 import { penaltyEndSeconds } from './penaltyEndedByGoal';
+import { scoresAfter } from './scoreAfter';
 
 export interface LiveMatchMeta {
   id: string;
@@ -264,8 +265,7 @@ function isOpenEntry(state: MatchState, entry: ShownEntry): boolean | undefined 
 
 /**
  * Nur angenommene, nicht zurueckgenommene Ereignisse der UI-Typen, in
- * Log-Reihenfolge. `scoreAfter` laeuft vom wirksamen Kopfstand (inkl.
- * Korrekturen) rueckwaerts aus den Toren (N8) -- home ist `ctx.teamAId`.
+ * Log-Reihenfolge. `scoreAfter` ist der Stand nach dem Ereignis (`scoreAfter.ts`, inkl. Korrekturen an ihrer Stelle im Log).
  */
 export function toRuntimeEvents(
   state: MatchState,
@@ -273,16 +273,12 @@ export function toRuntimeEvents(
   ctx: MatchContext,
   elapsedMs: number = Number.POSITIVE_INFINITY,
 ): LiveRuntimeEvent[] {
-  const entries = collectEntries(state, log, false);
-  let home = effectiveScoreFor(state, ctx.teamAId);
-  let away = effectiveScoreFor(state, ctx.teamBId);
-  const events: LiveRuntimeEvent[] = new Array<LiveRuntimeEvent>(entries.length);
+  const scores = scoresAfter(state, log, ctx);
   const penaltyEnds = penaltyEndSeconds(state, elapsedMs);
-  for (let i = entries.length - 1; i >= 0; i--) {
-    const entry = entries[i];
+  return collectEntries(state, log, false).map((entry) => {
     const open = isOpenEntry(state, entry);
     const endedBySeconds = entry.type === 'TIME_PENALTY' ? penaltyEnds.get(entry.id) : undefined;
-    events[i] = {
+    return {
       id: entry.id,
       matchId: ctx.matchId,
       timestampSeconds: Math.floor((entry.source.clockMs ?? 0) / 1000),
@@ -290,22 +286,12 @@ export function toRuntimeEvents(
       ...(entry.source.clockMs !== null ? { clockMs: entry.source.clockMs } : {}),
       type: entry.type,
       payload: buildPayload(state, entry.source, ctx),
-      scoreAfter: { home, away },
+      scoreAfter: scores.get(entry.id) ?? { home: 0, away: 0 },
       ...(entry.source.section !== null ? { section: entry.source.section } : {}),
       ...(open !== undefined ? { incomplete: open } : {}),
       ...(endedBySeconds !== undefined ? { endedByGoalSeconds: endedBySeconds } : {}),
     };
-    if (entry.source.type === 'GOAL' || entry.source.type === 'OWN_GOAL') {
-      const scoringTeamId =
-        entry.source.type === 'OWN_GOAL' ? otherTeamId(ctx, entry.source.teamId ?? '') : entry.source.teamId;
-      if (scoringTeamId === ctx.teamAId) {
-        home = Math.max(0, home - 1);
-      } else if (scoringTeamId === ctx.teamBId) {
-        away = Math.max(0, away - 1);
-      }
-    }
-  }
-  return events;
+  });
 }
 
 /**

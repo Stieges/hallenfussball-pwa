@@ -44,7 +44,7 @@ describe('@ET-042 vorläufige Torschützen mit Spielsteuerung', () => {
 
   it('abgeschlossen (nicht aktiv): keine Liste, kein Laden', () => {
     const { result } = renderHook(() => useProvisionalScorers(turnier, false), { wrapper });
-    expect(result.current).toEqual({ scorers: [], incomplete: false });
+    expect(result.current).toEqual({ scorers: [], incomplete: false, loading: false });
     expect(load).not.toHaveBeenCalled();
   });
 });

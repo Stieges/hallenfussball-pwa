@@ -19,7 +19,7 @@ const NORD = '00000000-0000-4000-8000-0000000013b1';
 const SUED = '00000000-0000-4000-8000-0000000013b2';
 const WEST = '00000000-0000-4000-8000-0000000013b3';
 const OST = '00000000-0000-4000-8000-0000000013b4';
-const WARNUNG = 'Im Cockpit sind Tore gebucht, die nicht zu 3:1 passen (dort 1:0). Die Torschützenliste zählt nur die gebuchten Tore.';
+const WARNUNG = 'Im Cockpit sind Tore gebucht, die nicht zu 3:1 passen (dort 1:0). Fehlende Tore stehen in der Torschützenliste als ‚ohne Nummer‘.';
 
 function turnier(): Record<string, unknown> {
   const d = new Date();

@@ -32,13 +32,15 @@ export interface FinalStandingsViewProps {
   finishedAt?: string;
   /** Torschützen evtl. unvollständig (vorläufig, Ereignisse der Spielsteuerung nicht lesbar): Hinweis über der Liste. */
   scorersIncomplete?: boolean;
+  /** Torschützen werden zum ersten Mal geladen (vorläufig). */
+  scorersLoading?: boolean;
   /** `public` = Zuschauer-Seite (R3-6, Mockup `zs-*`): Platz 1 in Gold (`medalGold`), keine Herkunftszeile je Platz; sonst die App. */
   variant?: 'app' | 'public';
   /** Herkunft der Plätze, Spalten Sp/Diff/Pkt und Strafstoß-Satz weglassen: Tabellen für Zuschauer aus (@ZM-102). */
   hideTableDetails?: boolean;
 }
 
-export function FinalStandingsView({ tournament, ranking, scorers, provisional, finishedAt, scorersIncomplete = false, variant = 'app', hideTableDetails = false }: FinalStandingsViewProps) {
+export function FinalStandingsView({ tournament, ranking, scorers, provisional, finishedAt, scorersIncomplete = false, scorersLoading = false, variant = 'app', hideTableDetails = false }: FinalStandingsViewProps) {
   const { t, i18n } = useTranslation('tournament');
   const gold = variant === 'public';
   const note = provisional || hideTableDetails ? null : shootoutNote(tournament, ranking);
@@ -83,7 +85,7 @@ export function FinalStandingsView({ tournament, ranking, scorers, provisional, 
         </h3>
         <FinalStandingsList ranking={ranking} withValues={withValues} provisional={provisional} gold={gold} originOf={originOf} />
       </section>
-      {scorers !== undefined && <ScorerList scorers={scorers} provisional={provisional} incomplete={scorersIncomplete} />}
+      {scorers !== undefined && <ScorerList scorers={scorers} provisional={provisional} incomplete={scorersIncomplete} loading={scorersLoading} />}
       {!provisional && (
         <p style={{ ...small, textAlign: 'center' }} data-testid="final-standings-saved">
           {day !== null && clock !== null ? t('finalStandings.savedAt', { date: day, time: clock }) : t('finalStandings.savedNoDate')}

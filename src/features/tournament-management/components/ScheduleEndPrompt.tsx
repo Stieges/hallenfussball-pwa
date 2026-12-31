@@ -4,11 +4,13 @@
  * Steuert ein anderes Gerät das Feld, steht der Hinweis „Feld 2 wird gerade von Tom gesteuert“ über der Frage (@FU-115,
  * @FU-081). Beim laufenden Spiel beendet „Beenden“, „Abbrechen“ ändert nichts (@FU-112); bei abgelaufener Zeit (@FU-114) „Ja“ / „Nein“. Dazu „Spielleitung übernehmen“ (B-49, @FU-081), wenn
  * `takeOver` gesetzt ist: Antwort `'takeover'`. Passt der Eintrag nicht zu den im Cockpit gebuchten Toren (`bookedScore`), steht darunter ein
- * eigener Warnhinweis (@FU-139: „… (dort 1:0). Die Torschützenliste zählt nur die gebuchten Tore.“, Warn-Symbol, Teil der Rückfrage). Szenarien: @FU-112, @FU-114, @FU-115, @FU-081, @FU-139.
+ * eigener Warnhinweis (@FU-139: „… (dort 1:0).“, dahinter je Fall „Fehlende Tore stehen … als ‚ohne Nummer‘.“ und/oder „Die gebuchten Tore
+ * bleiben in der Torschützenliste.“, Warn-Symbol, Teil der Rückfrage). Szenarien: @FU-112, @FU-114, @FU-115, @FU-081, @FU-139.
  */
 import { useTranslation } from 'react-i18next';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { InlineNotice } from '../../../components/ui/molecules/InlineNotice';
+import { bookedScoreGap } from '../../../core/match';
 import { cssVars } from '../../../design-tokens';
 import type { EndPrompt } from '../hooks/scheduleEndMatch';
 
@@ -24,6 +26,7 @@ export function ScheduleEndPrompt({ prompt, answerPrompt }: ScheduleEndPromptPro
     ? t('schedule.resultEntry.endQuestionExpired', { score: prompt.score })
     : t('schedule.resultEntry.endQuestionRunning', { number: prompt.matchNumber, rest: prompt.rest, score: prompt.score });
   const controlled = prompt.controlledBy;
+  const gap = prompt.bookedScore === undefined ? null : bookedScoreGap(prompt.bookedScore, prompt.score);
   const hint = controlled === null
     ? null
     : controlled.holder
@@ -41,7 +44,11 @@ export function ScheduleEndPrompt({ prompt, answerPrompt }: ScheduleEndPromptPro
           </span>
           {prompt.bookedScore !== undefined && (
             <InlineNotice tone="warn" live={false} data-testid="result-entry-end-goals-warning">
-              {t('schedule.resultEntry.endGoalsMismatch', { entered: prompt.score, booked: prompt.bookedScore })}
+              {[
+                t('schedule.resultEntry.endGoalsMismatch', { entered: prompt.score, booked: prompt.bookedScore }),
+                ...(gap?.fewer === true ? [t('schedule.resultEntry.endGoalsMissing')] : []),
+                ...(gap?.more === true ? [t('schedule.resultEntry.endGoalsSurplus')] : []),
+              ].join(' ')}
             </InlineNotice>
           )}
         </div>

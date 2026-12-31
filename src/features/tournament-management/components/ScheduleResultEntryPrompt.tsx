@@ -3,7 +3,8 @@
  * - abgesetzt (@FU-093): „Spiel war abgesetzt – trotzdem Ergebnis eintragen?“ Ja/Nein.
  * - noch nicht angepfiffen (@SL-195): „Spiel 7 ist erst um 10:36 geplant. Ergebnis trotzdem eintragen?“ Ja/Nein.
  * - beendet (Grundpflicht @EK-004, @EK-037): Grund aus der Grundliste (`CorrectionReason`), ohne Vorauswahl;
- *   „Sonstiges“ nur mit Freitext. Abbruch speichert nichts. Fixrunde 1 (I-3): Bausteine `Select`/`Input`
+ *   „Sonstiges“ nur mit Freitext; darunter der Vorschlag „Spielabbruch“,
+ *   der den festen, nie übersetzten Text vor das Getippte setzt (@EK-042, @EK-072). Abbruch speichert nichts. Fixrunde 1 (I-3): Bausteine `Select`/`Input`
  *   (Schrift ≥ 16 px, sichtbare Beschriftung), Fläche `DialogSurface`.
  *   Hängen angepfiffene oder gespielte Folgespiele am Sieger, steht darüber der Warnblock (@EK-015, `KorrekturFolgenWarnung`).
  * - K.-o.-Unentschieden (A-25a, @FU-094): Ergebnis des Strafstoßschießens (`ScheduleShootoutPrompt`).
@@ -13,10 +14,12 @@
 import { useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../../../components/ui/Button';
+import { ChipButton } from '../../../components/ui/atoms/ChipButton';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { Input } from '../../../components/ui/Input';
 import { Select } from '../../../components/ui/Select';
 import { DialogSurface } from '../../../components/ui/molecules/DialogSurface';
+import { ABANDONMENT_NOTE, isAbandonmentReason } from '../../../core/match';
 import { cssVars, dialogWidths } from '../../../design-tokens';
 import { CORRECTION_REASONS, type CorrectionReason } from '../../../types/userProfile';
 import type { ResultEntryPrompt } from '../hooks/useScheduleResultEntry';
@@ -35,6 +38,8 @@ const bodyStyle: CSSProperties = { padding: cssVars.spacing.lg, display: 'flex',
 const titleStyle: CSSProperties = { margin: 0, fontSize: cssVars.fontSizes.lg, fontWeight: cssVars.fontWeights.bold, color: cssVars.colors.textPrimary };
 const textStyle: CSSProperties = { margin: 0, fontSize: cssVars.fontSizes.lg, color: cssVars.colors.textPrimary };
 const errorStyle: CSSProperties = { margin: 0, color: cssVars.colors.error, fontSize: cssVars.fontSizes.md };
+// Freitext mit Vorschlag direkt darunter; der Vorschlag ist keine Aktion des Dialogs (Chip statt Taste).
+const noteStyle: CSSProperties = { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: cssVars.spacing.sm };
 const footerStyle: CSSProperties = { display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: cssVars.spacing.md };
 
 function ReasonPrompt({ prompt, answerPrompt }: { prompt: Extract<ResultEntryPrompt, { kind: 'reason' }>; answerPrompt: (answer: string | null) => void }) {
@@ -53,6 +58,14 @@ function ReasonPrompt({ prompt, answerPrompt }: { prompt: Extract<ResultEntryPro
       return;
     }
     answerPrompt(reason === 'other' ? `other: ${note.trim()}` : reason);
+  };
+  const abandoned = isAbandonmentReason(`other: ${note}`);
+  // Getippter Text bleibt: der feste Text kommt davor, ein zweites Antippen ändert nichts. Das Feld hat keine Längengrenze.
+  const suggestAbandonment = () => {
+    if (!abandoned) {
+      setNote(note.trim() === '' ? ABANDONMENT_NOTE : `${ABANDONMENT_NOTE}, ${note.trim()}`);
+    }
+    setError(null);
   };
   const stand = (ergebnis: string, strafstoss: string | undefined) => (strafstoss === undefined ? ergebnis : `${ergebnis} (${strafstoss} ${t('matchResult.penaltyShort')})`);
   const options = [
@@ -75,16 +88,21 @@ function ReasonPrompt({ prompt, answerPrompt }: { prompt: Extract<ResultEntryPro
           data-testid="result-entry-reason"
         />
         {reason === 'other' && (
-          <Input
-            label={t('schedule.resultEntry.noteLabel')}
-            value={note}
-            onChange={(value) => { setNote(value); setError(null); }}
-            error={error !== null}
-            data-testid="result-entry-note"
-          />
+          <div style={noteStyle}>
+            <Input
+              label={t('schedule.resultEntry.noteLabel')}
+              value={note}
+              onChange={(value) => { setNote(value); setError(null); }}
+              error={error !== null}
+              data-testid="result-entry-note"
+            />
+            <ChipButton selected={abandoned} onClick={suggestAbandonment} radius="full" size="minimum" fontSize="sm" data-testid="result-entry-abandoned">
+              {t('schedule.resultEntry.abandonedButton')}
+            </ChipButton>
+          </div>
         )}
         {error && <p role="alert" data-testid="result-entry-reason-error" style={errorStyle}>{error}</p>}
-        <div style={footerStyle}>
+        <div style={reason === 'other' ? { ...footerStyle, marginTop: cssVars.spacing.lg } : footerStyle}>
           <Button variant="secondary" onClick={() => answerPrompt(null)} data-testid="result-entry-cancel">{t('schedule.resultEntry.cancel')}</Button>
           <Button variant="primary" onClick={confirm} data-testid="result-entry-save">{t('schedule.resultEntry.save')}</Button>
         </div>

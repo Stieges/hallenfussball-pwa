@@ -130,7 +130,8 @@ describe('toRuntimeEvents (I2)', () => {
     expect(view.awayScore).toBe(1);
     expect(events.map((e) => e.id)).toEqual(['g1', 'g2']);
     expect(events[events.length - 1]?.scoreAfter).toEqual({ home: 5, away: 1 });
-    expect(events[0]?.scoreAfter).toEqual({ home: 5, away: 0 });
+    // hf-9ld9 („Stand danach“): g1 fiel VOR der Korrektur und zeigt den damals gebuchten Stand, nicht den später eingetragenen
+    expect(events[0]?.scoreAfter).toEqual({ home: 1, away: 0 });
   });
 
   it('toRuntimeEvents mit leerem Log liefert leere Ereignisliste', () => {

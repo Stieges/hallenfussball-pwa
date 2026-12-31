@@ -14,7 +14,8 @@ export {
   type EventResult,
   type ReduceResult,
 } from './reduceMatch';
-export { bookedScoreMismatch } from './bookedScore';
+export { bookedScoreMismatch, bookedScoreGap } from './bookedScore';
+export { ABANDONMENT_NOTE, goalFactsFor, isAbandonmentReason, type MatchGoalFacts } from './missingGoals';
 export { toServerState, type ServerMatchState } from './serverState';
 export {
   activePenalties, elapsedAt, ergaenzenTeams, penaltyRemainingMs, penaltyStatuses, resolvePenalties, runningPenalties,

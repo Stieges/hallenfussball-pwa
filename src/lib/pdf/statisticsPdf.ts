@@ -10,6 +10,7 @@ import type { FairPlayProfile } from '../../core/stats/fairPlayProfiles';
 import { DEFAULT_FAIR_PLAY_PROFILE } from '../../core/stats/fairPlayProfiles';
 import { defaultChapters, orderedChapters, type StatisticsChapter } from '../../core/statistics/chapters';
 import type { PlacementRow } from '../../core/statistics/rankings';
+import type { ScorerRow } from '../../core/standings/finalStandings/types';
 import type { Tournament } from '../../types/tournament';
 import type { EngineEventsById } from '../../utils/calculations';
 import i18next from 'i18next';
@@ -38,6 +39,8 @@ export interface StatisticsPdfOptions {
   accent?: PdfAccent;
   /** Fair-Play-Profil des Turniers: Punkte und Legende (@DR-071); Vorgabe: DFBnet. */
   fairPlayProfile?: FairPlayProfile;
+  /** Gespeicherte Torschützenliste eines abgeschlossenen Turniers (@ET-045). */
+  scorers?: ReadonlyArray<ScorerRow>;
 }
 
 export interface StatisticsPdf {
@@ -53,7 +56,7 @@ export async function buildStatisticsPdf(
   const translate = options.translate ?? appTranslator(locale);
   const texts = buildStatisticsTexts(translate);
   const kidsMode = tournament.hideScoresForPublic;
-  const context = { tournament, events: engineEventsById, placement: options.placement ?? [], texts, translate, locale,
+  const context = { tournament, events: engineEventsById, placement: options.placement ?? [], scorers: options.scorers, texts, translate, locale,
     fairPlayProfile: options.fairPlayProfile ?? DEFAULT_FAIR_PLAY_PROFILE };
   const blocks = orderedChapters(options.chapters ?? defaultChapters(kidsMode))
     .map(chapter => buildChapter(chapter, context))
@@ -76,7 +79,7 @@ export async function buildStatisticsPdf(
 /** Erzeugt den Bericht in der Sprache der App (@DR-022) und speichert ihn; `empty`, wenn es nichts zu zeigen gibt. */
 export async function exportStatisticsToPDF(
   tournament: Tournament, engineEventsById?: EngineEventsById, language: string | undefined = i18next.language,
-  options: Pick<StatisticsPdfOptions, 'chapters' | 'placement' | 'accent' | 'fairPlayProfile'> = {},
+  options: Pick<StatisticsPdfOptions, 'chapters' | 'placement' | 'scorers' | 'accent' | 'fairPlayProfile'> = {},
 ): Promise<'saved' | 'empty'> {
   const pdf = await buildStatisticsPdf(tournament, engineEventsById, { ...options, locale: resolvePdfLocale(language) });
   if (pdf === null) {
