@@ -331,7 +331,7 @@
   },
   "finalsConfig": {
     "parallelization": {
-      "title": "Parallelization",
+      "title": "Simultaneous matches",
       "semifinals": "Play semifinals simultaneously",
       "quarterfinals": "Play quarterfinals simultaneously",
       "roundOf16": "Play round of 16 simultaneously",

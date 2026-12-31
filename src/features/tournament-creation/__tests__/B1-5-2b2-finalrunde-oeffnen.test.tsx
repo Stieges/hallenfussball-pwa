@@ -534,3 +534,17 @@ describe('@TM-176 Texte: Gruppenzahl im Grund, Zahl und Wort bleiben zusammen', 
     expect(en.finalsError.followsLater).toBe('Not yet possible with {{groups}} groups.');
   });
 });
+
+describe('@TM-004 gleichzeitige Spiele sehen aus wie der Rest des Kastens', () => {
+  it('Überschrift „Gleichzeitige Spiele“, Häkchen im selben Grün wie die Platzierungsspiele', () => {
+    const w = sized(4, 4);
+    w.set('numberOfFields', 2);
+    expect(screen.getByRole('heading', { name: 'Gleichzeitige Spiele' })).toBeTruthy();
+    const box = screen.getByRole<HTMLInputElement>('checkbox', { name: 'Halbfinale gleichzeitig austragen' });
+    expect(box.style.accentColor).toBe(place(3)!.style.accentColor);
+  });
+
+  it('Englisch: „Simultaneous matches“', () => {
+    expect(en.finalsConfig.parallelization.title).toBe('Simultaneous matches');
+  });
+});

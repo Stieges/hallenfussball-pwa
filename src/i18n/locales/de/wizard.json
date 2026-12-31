@@ -331,7 +331,7 @@
   },
   "finalsConfig": {
     "parallelization": {
-      "title": "Parallelisierung",
+      "title": "Gleichzeitige Spiele",
       "semifinals": "Halbfinale gleichzeitig austragen",
       "quarterfinals": "Viertelfinale gleichzeitig austragen",
       "roundOf16": "Achtelfinale gleichzeitig austragen",

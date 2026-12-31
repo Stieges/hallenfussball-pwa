@@ -4,6 +4,8 @@ import { effectiveHostTeamIds } from '../../../core/models/hostTeams';
 
 /** Finalrunden-Einstellung in fester Reihenfolge: Schlüssel und Plätze sortiert, sonst zählt „wieder gesetzt“ als Änderung. */
 function finalsSignature(config: Tournament['finalsConfig']): string {
+  // Ohne Finalrunde liest der Generator nichts davon: „selbst gewählt“ (`placements: []`, @TM-248) ändert den Plan nicht
+  if ((config?.preset ?? 'none') === 'none') { return 'none'; }
   const ordered = (value: unknown): unknown => {
     if (Array.isArray(value)) { return value.map(ordered).sort(); }
     if (value === null || typeof value !== 'object') { return value; }

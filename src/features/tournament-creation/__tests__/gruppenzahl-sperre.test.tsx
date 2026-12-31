@@ -6,7 +6,7 @@
  * hasStructuralChanges -> T13 rot; Sperre auch bei vorhandenen Spielen -> T14 rot.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, act, within } from '@testing-library/react';
+import { render, screen, fireEvent, act, within, cleanup } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import type { Tournament, Team } from '../../../types/tournament';
 
@@ -412,5 +412,69 @@ describe('Fixrunde 1 – Befunde 3, 4 und der doppelte Hinweis', () => {
     expect(screen.queryByText(/12 Teams hinzugefügt/)).not.toBeInTheDocument();
     await verteilen();
     expect(screen.getByText(/12 Teams hinzugefügt/)).toBeInTheDocument();
+  });
+});
+
+/** Die Finalrunden-Karte antippen, wie in Schritt „Modus“. */
+const tippeGroesse = async (preset: string): Promise<void> => {
+  await oeffne(/Finalrunde/);
+  await klick(screen.getByTestId(`finals-preset-${preset}`));
+};
+const dreiGruppen = (extra: Partial<Tournament> = {}): Partial<Tournament> => ({
+  numberOfGroups: 3, numberOfTeams: 9, teams: teams('AAABBBCCC'), groups: [{ id: 'A' }, { id: 'B' }, { id: 'C' }], ...extra,
+});
+const vier = teams('AAAABBBB');
+const fuenf = teams('AAAAABBBBB');
+
+describe('@TM-248 Antippen der schon gewählten Finalrunde ist keine Strukturänderung (@GB-026)', () => {
+  it.each<[string, Partial<Tournament>, string]>([
+    ['„Keine“, 3 Gruppen ohne Plätze', dreiGruppen(), 'none'],
+    ['„Keine“, 3 Gruppen ohne gespeicherte Einstellung', dreiGruppen({ finalsConfig: undefined }), 'none'],
+    ['„4 Teams“ ohne Plätze', { numberOfTeams: 8, teams: vier, finalsConfig: { preset: 'top-4' } }, 'top-4'],
+    ['„Nur Finale“ ohne Plätze', { numberOfTeams: 8, teams: vier, finalsConfig: { preset: 'final-only' } }, 'final-only'],
+    ['„8 Teams“ ohne Plätze', { numberOfTeams: 10, teams: fuenf, finalsConfig: { preset: 'top-8' } }, 'top-8'],
+    ['altes „Alle Plätze“, angezeigt als „4 Teams“', { numberOfTeams: 8, teams: vier, finalsConfig: { preset: 'all-places' } }, 'top-4'],
+  ])('veröffentlicht, %s: antippen → kein Hinweis, der Ort speichert weiter', async (_name, extra, preset) => {
+    assistent(published(extra));
+    await tippeGroesse(preset);
+    expect(screen.getByTestId(`finals-preset-${preset}`)).toHaveAttribute('aria-checked', 'true');
+    expect(hinweis()).not.toBeInTheDocument();
+    await schritt('Stammdaten');
+    aendere('Halle Nord', 'Halle Süd');
+    await warte(15_000);
+    expect(saved().at(-1)?.location.name).toBe('Halle Süd');
+  });
+
+  it('nach dem Anpfiff: „Keine“ antippen → kein Hinweis, der Ort speichert weiter', async () => {
+    spies.start = 'started';
+    assistent(published(dreiGruppen()));
+    await tippeGroesse('none');
+    expect(hinweis()).not.toBeInTheDocument();
+    await schritt('Stammdaten');
+    aendere('Halle Nord', 'Halle Süd');
+    await warte(15_000);
+    expect(saved().at(-1)?.location.name).toBe('Halle Süd');
+  });
+
+  it('Gegenbeispiel: von „4 Teams“ auf „Keine“ bleibt eine Strukturänderung', async () => {
+    const vorher = published({ numberOfTeams: 8, teams: vier, finalsConfig: { preset: 'top-4' } });
+    assistent(vorher);
+    await tippeGroesse('none');
+    expect(hinweis()).toBeInTheDocument();
+    expect(hasStructuralChanges(vorher, { ...vorher, finalsConfig: { preset: 'none', placements: [] } })).toBe(true);
+  });
+
+  it('Entwurf: die angetippte „Keine“ ist nach Speichern und Wiederöffnen noch die eigene Wahl', async () => {
+    assistent(entwurf(dreiGruppen()));
+    await tippeGroesse('none');
+    await warte(15_000);
+    const gespeichert = saved().at(-1)!;
+    expect(gespeichert.finalsConfig).toMatchObject({ preset: 'none', placements: [] });
+    cleanup();
+    assistent(JSON.parse(JSON.stringify(gespeichert)) as Tournament);
+    await gruppenzahl('+'); // 3 → 4: ohne eigene Wahl käme hier die Voreinstellung „4 Teams“
+    await oeffne(/Finalrunde/);
+    expect(screen.getByTestId('finals-preset-none')).toHaveAttribute('aria-checked', 'true');
+    expect(screen.queryByTestId('finals-default-notice')).not.toBeInTheDocument();
   });
 });

@@ -50,6 +50,7 @@ const labelStyle: CSSProperties = {
 const hintStyle: CSSProperties = {
   display: 'block',
   marginTop: cssVars.spacing.xs,
+  lineHeight: 'normal', // die enge Zeile oben gilt nur der Beschriftung, mehrzeilige Hinweise nicht
   color: cssVars.colors.textSecondary,
   fontSize: cssVars.fontSizes.xs,
 };
