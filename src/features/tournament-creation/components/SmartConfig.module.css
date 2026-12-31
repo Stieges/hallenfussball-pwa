@@ -170,6 +170,12 @@
   color: var(--color-text-secondary);
 }
 
+/* Warnfarbe wäre auf der Ergebniskarte zu schwach (< 4,5:1); die Warnung darunter trägt die Farbe. */
+.resultDurationShort {
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-bold);
+}
+
 .resultFooter {
   margin-top: var(--spacing-md);
   padding-top: var(--spacing-md);
@@ -210,6 +216,12 @@
   font-size: var(--font-size-sm);
   color: var(--color-warning);
   line-height: 1.4;
+}
+
+.statusText {
+  margin-top: var(--spacing-md);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
 }
 
 .appliedText {
@@ -295,6 +307,7 @@
 
 .constraintRow {
   display: flex;
+  flex-wrap: wrap; /* am Handy rückt das Auswahlfeld in die nächste Zeile, statt aus dem Kasten zu ragen */
   align-items: center;
   gap: var(--spacing-sm);
   cursor: pointer;
@@ -358,15 +371,17 @@
 
 .constraintSelect {
   height: var(--touch-target-minimum); /* @OB-022 */
-  padding: 0 var(--spacing-lg) 0 var(--spacing-sm);
-  background: var(--color-surface-dark);
+  padding: 0 calc(var(--spacing-xl) + var(--spacing-sm)) 0 var(--spacing-sm); /* rechts Platz für den Pfeil */
+  /* nur die Farbe: die Kurzform `background` setzt Wiederholung, Lage und Größe des Pfeilbilds aus global.css zurück */
+  background-color: var(--color-surface-dark);
   border: 1px solid var(--color-border-control);
   border-radius: var(--border-radius-sm);
   color: var(--color-text-primary);
   font-size: var(--font-size-lg); /* @OB-022: Eingabeschrift mindestens 16 px */
-  /* G2: Breite folgt dem längsten Wert („10 Min“), nie „…“ (Gestaltungsregel 1/2); der Auswahlpfeil kommt aus dem rechten Innenabstand */
+  /* G2: Breite folgt dem längsten Wert („10 Min“), nie „…“ (Gestaltungsregel 1/2) */
   width: auto;
   flex: 0 0 auto;
+  margin-left: auto; /* auch in der umbrochenen Zeile rechtsbündig */
   min-width: var(--touch-target-minimum);
   cursor: pointer;
   line-height: var(--touch-target-minimum); /* @OB-022 */
@@ -404,6 +419,11 @@
     margin-left: 0;
     flex: 1 1 100%;
     margin-top: var(--spacing-sm);
+  }
+
+  /* alle Vorgaben gleich: Wert in voller Breite unter der Bezeichnung */
+  .constraintSelect {
+    flex: 1 0 100%;
   }
 
   .statsGrid {

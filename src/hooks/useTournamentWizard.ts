@@ -12,7 +12,7 @@ import type { ConfirmFn } from '../components/ui/ConfirmDialog';
 import { Tournament, TournamentType, PlacementCriterion } from '../types/tournament';
 import { countMatchesWithResults, deleteTeamSafely } from '../utils/teamHelpers';
 import { TournamentCreationService } from '../core/services/TournamentCreationService';
-import { followFinals, type FinalsNotice } from '../features/tournament-creation/model/finalsSelection';
+import { applyFollowedFinals, type FinalsNotice } from '../features/tournament-creation/model/finalsSelection';
 import { withGroupCount } from '../core/models/groupAssignment';
 import { followRefereeDefault } from '../core/models/refereeDefault';
 import { useRepository } from './useRepository';
@@ -193,9 +193,9 @@ export function useTournamentWizard(
 
       // @TM-177/@TM-245/@TM-246: die Finalrunde folgt Turnierform, Gruppen- und Teamzahl
       if (field === 'groupSystem' || field === 'numberOfGroups' || field === 'numberOfTeams') {
-        const followed = followFinals(prev, updated, field);
-        if (followed.finalsConfig) { updated.finalsConfig = followed.finalsConfig; }
-        if (followed.notice) { setFinalsNotice(followed.notice); }
+        const { form, notice } = applyFollowedFinals(prev, updated, field);
+        if (notice) { setFinalsNotice(notice); }
+        return form;
       }
 
       return updated;

@@ -270,7 +270,7 @@ export const Step2_ModeAndSystem: React.FC<Step2Props> = ({
               margin: `0 0 ${cssVars.spacing.sm} 0`,
               textAlign: 'center',
             }}>
-              💡 {t('step2.smartConfigTip')}
+              {t('step2.smartConfigTip')}
             </p>
             <SmartConfig
               formData={formData}

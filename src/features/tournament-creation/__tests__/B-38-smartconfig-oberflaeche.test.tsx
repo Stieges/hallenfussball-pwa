@@ -23,7 +23,7 @@
  * Die Oberfläche läuft über die echte Komponente und den echten Hook; die Übersetzung
  * kommt aus der deutschen wizard.json, damit der Text geprüft werden kann.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { useState } from 'react';
 import { render, screen, fireEvent, renderHook, act } from '@testing-library/react';
 import type { Tournament } from '../../../types/tournament';
@@ -54,6 +54,11 @@ vi.mock('react-i18next', async () => {
   };
 });
 
+// Die Rechnung läuft erst, nachdem „Wird berechnet …“ gezeichnet ist: mit Fake-Timern abwarten
+beforeEach(() => { vi.useFakeTimers(); });
+afterEach(() => { vi.useRealTimers(); });
+const warte = (): void => { act(() => { vi.runAllTimers(); }); };
+
 const gruppenFormData = (): Partial<Tournament> => ({
   numberOfTeams: 8,
   groupSystem: 'groupsAndFinals',
@@ -67,6 +72,7 @@ const gruppenFormData = (): Partial<Tournament> => ({
 const oeffnenUndBerechnen = (formData: Partial<Tournament>) => {
   render(<SmartConfig formData={formData} onApply={vi.fn()} />);
   fireEvent.click(screen.getByText('Smart-Konfiguration'));
+  warte();
 };
 
 describe('@W4-021 Zeit-Empfehlung nennt die Spielstruktur', () => {
@@ -97,16 +103,25 @@ describe('@W4-021 Zeit-Empfehlung nennt die Spielstruktur', () => {
     expect(screen.queryByTestId('smart-config-structure')).toBeNull();
   });
 
-  it('Rückfall: Top 8 mit 2 Gruppen wird als gerechnete Finalrunde Halbfinale + Finale genannt (16 Spiele)', () => {
+  it('@TM-229 altes „Top 8“ mit gespeicherten Spielen (bisher als Halbfinale gespielt) → Halbfinale + Finale, 16 Spiele', () => {
     oeffnenUndBerechnen({
       ...gruppenFormData(),
       finalsConfig: { preset: 'top-8' },
+      matches: [{ id: 'm1', round: 1, field: 1, phase: 'groupStage' }] as unknown as Tournament['matches'],
     });
 
     expect(screen.getByTestId('smart-config-structure').textContent).toBe(
       '2 Gruppen, Halbfinale + Finale'
     );
     expect(screen.getByText('16 Spiele')).toBeTruthy();
+  });
+
+  // seit B2.3 (@W4-054): „Top 8“ ohne gespeicherte Spiele lehnt der Generator bei 2×4 ab – keine Zahlen erfinden
+  it('„Top 8“ bei 2×4 ohne gespeicherte Spiele: kein Spielplan erzeugbar, keine Empfehlung', () => {
+    oeffnenUndBerechnen({ ...gruppenFormData(), finalsConfig: { preset: 'top-8' } });
+
+    expect(screen.getByTestId('smart-config-no-plan')).toBeTruthy();
+    expect(screen.queryByTestId('smart-config-structure')).toBeNull();
   });
 
   it('Gegenbeispiel Rückfall: Top 8 mit 4 Gruppen bleibt Viertelfinale bis Finale', () => {
@@ -147,6 +162,7 @@ describe('@W4-022 festgehaltene Teamzahl ändert die Zeit-Empfehlung nie', () =>
     });
     act(() => {
       result.current.handleCalculate();
+      vi.runAllTimers();
     });
     expect(result.current.recommendation?.teams).toBe(12);
     expect(result.current.teamsKeptTimeShort).toBe(true);
@@ -169,6 +185,7 @@ describe('@W4-022 festgehaltene Teamzahl ändert die Zeit-Empfehlung nie', () =>
     });
     act(() => {
       result.current.handleCalculate();
+      vi.runAllTimers();
     });
     expect(result.current.recommendation?.teams).toBe(8);
     expect(result.current.teamsKeptTimeShort).toBe(false);
@@ -178,9 +195,11 @@ describe('@W4-022 festgehaltene Teamzahl ändert die Zeit-Empfehlung nie', () =>
     const onApply = vi.fn();
     render(<SmartConfig formData={teams12FormData()} onApply={onApply} />);
     fireEvent.click(screen.getByText('Smart-Konfiguration'));
+    warte();
     fireEvent.change(screen.getByLabelText('Stunden'), { target: { value: '0' } });
     fireEvent.change(screen.getByLabelText('Minuten'), { target: { value: '5' } });
     fireEvent.click(screen.getByLabelText('Optimale Konfiguration berechnen'));
+    warte();
 
     expect(screen.getByTestId('smart-config-teams-short').textContent).toContain('12 Teams');
     fireEvent.click(screen.getByLabelText('Empfohlene Konfiguration übernehmen'));
@@ -198,11 +217,13 @@ describe('@W4-022 festgehaltene Teamzahl ändert die Zeit-Empfehlung nie', () =>
       />
     );
     fireEvent.click(screen.getByText('Smart-Konfiguration'));
+    warte();
     // Erste Auswahlliste = festgehaltene Teamzahl im Panel
     fireEvent.change(screen.getAllByRole('combobox')[0], { target: { value: '12' } });
     fireEvent.change(screen.getByLabelText('Stunden'), { target: { value: '0' } });
     fireEvent.change(screen.getByLabelText('Minuten'), { target: { value: '5' } });
     fireEvent.click(screen.getByLabelText('Optimale Konfiguration berechnen'));
+    warte();
 
     const hinweis = screen.getByTestId('smart-config-teams-short').textContent ?? '';
     expect(hinweis).toContain('12 Teams');
@@ -229,6 +250,7 @@ describe('@W4-022 Übernehmen übergibt exakt die angezeigten Werte', () => {
     });
     act(() => {
       result.current.handleCalculate();
+      vi.runAllTimers();
     });
     const shown = result.current.recommendation;
     expect(shown?.teams).toBe(12);
@@ -255,6 +277,7 @@ describe('@W4-022 Übernehmen übergibt exakt die angezeigten Werte', () => {
     });
     act(() => {
       result.current.handleCalculate();
+      vi.runAllTimers();
     });
     expect(result.current.recommendation?.teams).toBe(12);
     expect(result.current.teamsKeptTimeShort).toBe(false);
@@ -264,12 +287,14 @@ describe('@W4-022 Übernehmen übergibt exakt die angezeigten Werte', () => {
     const onApply = vi.fn();
     render(<SmartConfig formData={teams12FormData()} onApply={onApply} />);
     fireEvent.click(screen.getByText('Smart-Konfiguration'));
+    warte();
     // Checkbox 0 = Teams (schon fest), Checkbox 1 = Felder
     fireEvent.click(screen.getAllByRole('checkbox')[1]);
     fireEvent.change(screen.getAllByRole('combobox')[1], { target: { value: '2' } });
     fireEvent.change(screen.getByLabelText('Stunden'), { target: { value: '1' } });
     fireEvent.change(screen.getByLabelText('Minuten'), { target: { value: '0' } });
     fireEvent.click(screen.getByLabelText('Optimale Konfiguration berechnen'));
+    warte();
 
     expect(screen.getByTestId('smart-config-teams-short')).toBeTruthy();
     fireEvent.click(screen.getByLabelText('Empfohlene Konfiguration übernehmen'));
@@ -288,9 +313,11 @@ describe('B-38 Rückmeldung „Übernommen“ nach Übernehmen', () => {
   it('Hinweis-Fall: nach Übernehmen erscheint „Übernommen“ (Panel bleibt offen), bei Änderung der Eingabe verschwindet sie', () => {
     render(<SmartConfig formData={teams12FormData()} onApply={vi.fn()} />);
     fireEvent.click(screen.getByText('Smart-Konfiguration'));
+    warte();
     fireEvent.change(screen.getByLabelText('Stunden'), { target: { value: '0' } });
     fireEvent.change(screen.getByLabelText('Minuten'), { target: { value: '5' } });
     fireEvent.click(screen.getByLabelText('Optimale Konfiguration berechnen'));
+    warte();
     expect(screen.queryByTestId('smart-config-applied')).toBeNull();
 
     fireEvent.click(screen.getByLabelText('Empfohlene Konfiguration übernehmen'));
@@ -305,9 +332,11 @@ describe('B-38 Rückmeldung „Übernommen“ nach Übernehmen', () => {
   it('Gegenbeispiel: normale Empfehlung, Übernehmen zeigt die Rückmeldung; Neu-Berechnen blendet sie aus', () => {
     render(<SmartConfig formData={teams12FormData()} onApply={vi.fn()} />);
     fireEvent.click(screen.getByText('Smart-Konfiguration'));
+    warte();
     fireEvent.change(screen.getByLabelText('Stunden'), { target: { value: '10' } });
     fireEvent.change(screen.getByLabelText('Minuten'), { target: { value: '0' } });
     fireEvent.click(screen.getByLabelText('Optimale Konfiguration berechnen'));
+    warte();
     expect(screen.queryByTestId('smart-config-applied')).toBeNull();
 
     fireEvent.click(screen.getByLabelText('Empfohlene Konfiguration übernehmen'));
@@ -315,6 +344,7 @@ describe('B-38 Rückmeldung „Übernommen“ nach Übernehmen', () => {
 
     // Panel schließt sich bei normaler Empfehlung; Wieder-Öffnen rechnet neu
     fireEvent.click(screen.getByText('Smart-Konfiguration'));
+    warte();
     expect(screen.queryByTestId('smart-config-applied')).toBeNull();
   });
 });
@@ -338,9 +368,11 @@ describe('B-38 Rückmeldung „Übernommen“ im Wizard mit Rückfluss aus formD
   it('(i) Hinweis-Fall: nach Übernehmen bleibt „Übernommen“ sichtbar, obwohl formData zurückgeschrieben wird', () => {
     render(<WizardHarness initial={teams12FormData()} />);
     fireEvent.click(screen.getByText('Smart-Konfiguration'));
+    warte();
     fireEvent.change(screen.getByLabelText('Stunden'), { target: { value: '0' } });
     fireEvent.change(screen.getByLabelText('Minuten'), { target: { value: '5' } });
     fireEvent.click(screen.getByLabelText('Optimale Konfiguration berechnen'));
+    warte();
     fireEvent.click(screen.getByLabelText('Empfohlene Konfiguration übernehmen'));
 
     expect(screen.getByTestId('smart-config-applied').textContent).toBe('Übernommen');
@@ -349,9 +381,11 @@ describe('B-38 Rückmeldung „Übernommen“ im Wizard mit Rückfluss aus formD
   it('(ii) Normalfall: nach Übernehmen (10 h) bleibt „Übernommen“ sichtbar', () => {
     render(<WizardHarness initial={teams12FormData()} />);
     fireEvent.click(screen.getByText('Smart-Konfiguration'));
+    warte();
     fireEvent.change(screen.getByLabelText('Stunden'), { target: { value: '10' } });
     fireEvent.change(screen.getByLabelText('Minuten'), { target: { value: '0' } });
     fireEvent.click(screen.getByLabelText('Optimale Konfiguration berechnen'));
+    warte();
     fireEvent.click(screen.getByLabelText('Empfohlene Konfiguration übernehmen'));
 
     expect(screen.getByTestId('smart-config-applied').textContent).toBe('Übernommen');
@@ -360,9 +394,11 @@ describe('B-38 Rückmeldung „Übernommen“ im Wizard mit Rückfluss aus formD
   it('Gegenbeispiel: Eingabe nach Übernehmen (Minuten ändern) blendet „Übernommen“ aus', () => {
     render(<WizardHarness initial={teams12FormData()} />);
     fireEvent.click(screen.getByText('Smart-Konfiguration'));
+    warte();
     fireEvent.change(screen.getByLabelText('Stunden'), { target: { value: '0' } });
     fireEvent.change(screen.getByLabelText('Minuten'), { target: { value: '5' } });
     fireEvent.click(screen.getByLabelText('Optimale Konfiguration berechnen'));
+    warte();
     fireEvent.click(screen.getByLabelText('Empfohlene Konfiguration übernehmen'));
     expect(screen.getByTestId('smart-config-applied')).toBeTruthy();
 
@@ -379,22 +415,27 @@ describe('B-38 Teamzahl-Warnung nur ohne Team-Sperre (@W4-022)', () => {
   it('festgehaltene Teamzahl 8 bei Wizard 12, Zeit reicht → keine Warnung „12 Teams passen nicht“', () => {
     render(<SmartConfig formData={teams12FormData()} onApply={vi.fn()} />);
     fireEvent.click(screen.getByText('Smart-Konfiguration'));
+    warte();
     fireEvent.change(screen.getAllByRole('combobox')[0], { target: { value: '8' } });
     fireEvent.change(screen.getByLabelText('Stunden'), { target: { value: '10' } });
     fireEvent.change(screen.getByLabelText('Minuten'), { target: { value: '0' } });
     fireEvent.click(screen.getByLabelText('Optimale Konfiguration berechnen'));
+    warte();
 
     expect(screen.queryByText(/12 Teams passen nicht/)).toBeNull();
   });
 
-  it('Gegenbeispiel: Teamzahl frei, Wizard 12, 30 min → Warnung „12 Teams passen nicht“ mit Alternative 8', () => {
+  it('Gegenbeispiel: Teamzahl frei, Wizard 12, 1:30 h → Warnung „12 Teams passen nicht“ mit Alternative 8', () => {
     render(<SmartConfig formData={teams12FormData()} onApply={vi.fn()} />);
     fireEvent.click(screen.getByText('Smart-Konfiguration'));
+    warte();
     // Erste Checkbox = Teamzahl-Sperre: ausschalten
     fireEvent.click(screen.getAllByRole('checkbox')[0]);
-    fireEvent.change(screen.getByLabelText('Stunden'), { target: { value: '0' } });
+    // seit B2.3 rechnet der Planer: 8 Teams brauchen mehr als eine Stunde (das wäre @W4-055, eigene Meldung)
+    fireEvent.change(screen.getByLabelText('Stunden'), { target: { value: '1' } });
     fireEvent.change(screen.getByLabelText('Minuten'), { target: { value: '30' } });
     fireEvent.click(screen.getByLabelText('Optimale Konfiguration berechnen'));
+    warte();
 
     const warnung = screen.getByText(/12 Teams passen nicht/);
     expect(warnung.textContent).toContain('Alternative: 8 Teams');

@@ -5,7 +5,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { ValidationWarnings } from '../components/ValidationWarnings';
-import { countTournamentMatches } from '../utils/smartConfigCalculator';
+import { planMatches } from './planMatches.testkit';
 import type { Tournament } from '../../../types/tournament';
 import { i18nWrapper } from '../../tournament-management/standings/__tests__/tieTestKit';
 
@@ -41,7 +41,7 @@ describe('@TM-152 Dauer-Warnung und Smart-Konfiguration mit Rundenzahl', () => {
   });
 
   it('@TM-152 Smart-Konfiguration rechnet je Runde alle Paarungen: 6 Teams, 3 Runden = 45 Spiele', () => {
-    expect(countTournamentMatches(6, { rounds: 3 })).toBe(45);
-    expect(countTournamentMatches(6)).toBe(15);
+    expect(planMatches(6, { rounds: 3 })).toBe(45);
+    expect(planMatches(6)).toBe(15);
   });
 });

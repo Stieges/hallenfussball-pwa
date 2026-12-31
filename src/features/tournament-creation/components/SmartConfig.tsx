@@ -2,7 +2,11 @@ import { useTranslation } from 'react-i18next';
 import { Tournament } from '../../../types/tournament';
 import { SmartConfigResult } from '../utils/smartConfigCalculator';
 import { useSmartConfig } from '../hooks/useSmartConfig';
-import { FINALS_LABEL_KEYS } from './smartConfigFinalsLabel';
+import { SmartConfigResult as ResultCard } from './SmartConfigResult';
+import { ConstraintRow } from './SmartConfigConstraintRow';
+import { durationText } from '../utils/durationText';
+import { Icons } from '../../../components/ui/Icons';
+import { iconSizeValues } from '../../../design-tokens';
 import styles from './SmartConfig.module.css';
 
 interface SmartConfigProps {
@@ -22,6 +26,9 @@ export const SmartConfig: React.FC<SmartConfigProps> = ({ formData, onApply }) =
     availableHours,
     recommendation,
     teamsKeptTimeShort,
+    reducedTeamsTimeShort,
+    noPlan,
+    calculating,
     lastApplied,
     lockTeams,
     setLockTeams,
@@ -45,6 +52,9 @@ export const SmartConfig: React.FC<SmartConfigProps> = ({ formData, onApply }) =
     showTeamsWarning,
     applied,
   } = useSmartConfig({ formData, onApply });
+  const timeShort = teamsKeptTimeShort || reducedTeamsTimeShort;
+  // „auch mit“ nur, wenn der Vorschlag wirklich weniger Teams hat als eingestellt
+  const fewerTeams = (recommendation?.teams ?? 0) < (formData.numberOfTeams ?? 6);
 
   return (
     <div className={styles.container}>
@@ -54,7 +64,6 @@ export const SmartConfig: React.FC<SmartConfigProps> = ({ formData, onApply }) =
         aria-expanded={isOpen}
         aria-controls="smart-config-panel"
       >
-        <span aria-hidden="true">🧙</span>
         <span>{t('smartConfig.title')}</span>
         <span className={styles.toggleIcon} aria-hidden="true">
           {isOpen ? '▼' : '▶'}
@@ -64,7 +73,7 @@ export const SmartConfig: React.FC<SmartConfigProps> = ({ formData, onApply }) =
       {isOpen && (
         <div id="smart-config-panel" className={styles.panel} role="region" aria-label={t('smartConfig.ariaLabel')}>
           {/* Quick Apply from last session */}
-          {lastApplied && !recommendation && (
+          {lastApplied && !recommendation && !calculating && (
             <div className={styles.quickApply}>
               <span className={styles.quickApplyLabel}>
                 {t('smartConfig.lastConfig', { teams: lastApplied.teams, fields: lastApplied.fields, fieldLabel: lastApplied.fields === 1 ? t('smartConfig.fieldSingular') : t('smartConfig.fieldPlural'), duration: lastApplied.gameDuration })}
@@ -146,7 +155,7 @@ export const SmartConfig: React.FC<SmartConfigProps> = ({ formData, onApply }) =
           {/* Fixed Constraints */}
           <div className={styles.constraintsSection}>
             <div className={styles.constraintsHeader}>
-              <span aria-hidden="true">🔒</span>
+              <Icons.Lock size={iconSizeValues.sm} />
               <span>{t('smartConfig.constraints.title')}</span>
             </div>
             <p className={styles.constraintsHint}>
@@ -198,34 +207,21 @@ export const SmartConfig: React.FC<SmartConfigProps> = ({ formData, onApply }) =
             </div>
           </div>
 
+          {calculating && (
+            <p className={styles.statusText} role="status" data-testid="smart-config-calculating">
+              {t('smartConfig.calculating')}
+            </p>
+          )}
+
+          {noPlan && (
+            <p className={styles.warningText} role="alert" data-testid="smart-config-no-plan">
+              {t('smartConfig.noPlan')}
+            </p>
+          )}
+
           {recommendation && (
             <>
-              <div className={styles.resultCard} role="region" aria-label={t('smartConfig.result.title')}>
-                <div className={styles.resultTitle}>
-                  {t('smartConfig.result.title')}
-                </div>
-
-                {recommendation.groupCount !== undefined && recommendation.finalsPlan !== undefined && (
-                  <div className={styles.resultStructure} data-testid="smart-config-structure">
-                    {t('smartConfig.result.structure', {
-                      groups: t('smartConfig.result.groupCount', { count: recommendation.groupCount }),
-                      finals: t(FINALS_LABEL_KEYS[recommendation.finalsPlan]),
-                    })}
-                  </div>
-                )}
-
-                <div className={styles.statsGrid}>
-                  <StatItem label={t('smartConfig.result.teams')} value={recommendation.teams} />
-                  <StatItem label={t('smartConfig.result.fields')} value={recommendation.fields} />
-                  <StatItem label={t('smartConfig.result.gameDuration')} value={`${recommendation.gameDuration} ${t('smartConfig.result.minuteSuffix')}`} />
-                  <StatItem label={t('smartConfig.result.pause')} value={`${recommendation.breakDuration} ${t('smartConfig.result.minuteSuffix')}`} />
-                </div>
-
-                <div className={styles.resultFooter}>
-                  <span>{t('smartConfig.result.matches', { count: recommendation.totalMatches })}</span>
-                  <span>{t('smartConfig.result.duration', { hours: recommendation.estimatedHours.toFixed(1) })}</span>
-                </div>
-              </div>
+              <ResultCard recommendation={recommendation} timeShort={timeShort} />
 
               <button
                 onClick={handleApply}
@@ -239,13 +235,23 @@ export const SmartConfig: React.FC<SmartConfigProps> = ({ formData, onApply }) =
 
           {teamsKeptTimeShort && (
             <p className={styles.warningText} role="alert" data-testid="smart-config-teams-short">
-              <span aria-hidden="true">⚠️</span> {t('smartConfig.teamsKeptTimeShort', { teams: recommendation?.teams })}
+              {t('smartConfig.teamsKeptTimeShort', { teams: recommendation?.teams })}
+            </p>
+          )}
+
+          {reducedTeamsTimeShort && (
+            <p className={styles.warningText} role="alert" data-testid="smart-config-time-short">
+              {t(fewerTeams ? 'smartConfig.reducedTeamsShort' : 'smartConfig.timeShort', { teams: recommendation?.teams })}
             </p>
           )}
 
           {showTeamsWarning && (
             <p className={styles.warningText} role="alert">
-              <span aria-hidden="true">⚠️</span> {t('smartConfig.teamsWarning', { current: formData.numberOfTeams, hours: availableHours, suggested: recommendation?.teams })}
+              {t('smartConfig.teamsWarning', {
+                current: formData.numberOfTeams,
+                time: durationText(t, Math.round(availableHours * 60)),
+                suggested: recommendation?.teams,
+              })}
             </p>
           )}
         </div>
@@ -259,58 +265,3 @@ export const SmartConfig: React.FC<SmartConfigProps> = ({ formData, onApply }) =
     </div>
   );
 };
-
-// Sub-components for cleaner code
-interface ConstraintRowProps {
-  label: string;
-  checked: boolean;
-  onCheckedChange: (checked: boolean) => void;
-  value: number;
-  onValueChange: (value: number) => void;
-  options: number[];
-  suffix?: string;
-}
-
-const ConstraintRow: React.FC<ConstraintRowProps> = ({
-  label,
-  checked,
-  onCheckedChange,
-  value,
-  onValueChange,
-  options,
-  suffix = '',
-}) => (
-  <label className={styles.constraintRow}>
-    <input
-      type="checkbox"
-      checked={checked}
-      onChange={(e) => onCheckedChange(e.target.checked)}
-      className={styles.constraintCheckbox}
-    />
-    <span className={styles.constraintLabel}>{label}</span>
-    <select
-      value={value}
-      onChange={(e) => onValueChange(Number(e.target.value))}
-      disabled={!checked}
-      className={styles.constraintSelect}
-    >
-      {options.map((n) => (
-        <option key={n} value={n}>
-          {n}{suffix}
-        </option>
-      ))}
-    </select>
-  </label>
-);
-
-interface StatItemProps {
-  label: string;
-  value: string | number;
-}
-
-const StatItem: React.FC<StatItemProps> = ({ label, value }) => (
-  <div className={styles.statItem}>
-    <div className={styles.statLabel}>{label}</div>
-    <div className={styles.statValue}>{value}</div>
-  </div>
-);

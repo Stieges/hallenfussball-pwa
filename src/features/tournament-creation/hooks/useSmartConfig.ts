@@ -1,11 +1,12 @@
 import { useState, useEffect, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Tournament } from '../../../types/tournament';
 import { useToast } from '../../../components/ui/Toast/ToastContext';
-import { effectiveRoundCount } from '../../../core/generators/repeatRounds';
-import { shownFinals } from '../model/finalsChoices';
+import { createRecommendationPlanner } from '../utils/recommendationPlanner';
+import { durationText } from '../utils/durationText';
+import { useDeferredRun } from './useDeferredRun';
 import {
   LockedConstraints,
-  MatchStructure,
   Recommendation,
   SmartConfigResult,
   StoredConfig,
@@ -36,6 +37,12 @@ interface UseSmartConfigReturn {
   recommendation: Recommendation | null;
   /** Festgehaltene Teamzahl passt mit keiner Konfiguration in die Zeit (@W4-022) */
   teamsKeptTimeShort: boolean;
+  /** Auch der Vorschlag mit weniger Teams passt nicht in die Zeit (@W4-055) */
+  reducedTeamsTimeShort: boolean;
+  /** Für diese Eingaben lässt sich kein Spielplan erzeugen */
+  noPlan: boolean;
+  /** Die Rechnung läuft („Wird berechnet …“) */
+  calculating: boolean;
   lastApplied: StoredConfig['lastApplied'];
 
   // Constraint locks
@@ -110,6 +117,10 @@ export function useSmartConfig({
 
   const [recommendation, setRecommendation] = useState<Recommendation | null>(null);
   const [teamsKeptTimeShort, setTeamsKeptTimeShort] = useState(false);
+  const [reducedTeamsTimeShort, setReducedTeamsTimeShort] = useState(false);
+  const [noPlan, setNoPlan] = useState(false);
+  const { pending: calculating, run, cancel } = useDeferredRun();
+  const { t } = useTranslation('wizard');
   const [applied, setApplied] = useState(false);
   const [lastApplied, setLastApplied] = useState<StoredConfig['lastApplied']>(
     () => loadStoredConfig().lastApplied
@@ -141,9 +152,6 @@ export function useSmartConfig({
   const setConstraintFields = withApplyReset(setConstraintFieldsState, resetApplied);
   const setConstraintGameDuration = withApplyReset(setConstraintGameDurationState, resetApplied);
   const setConstraintBreakDuration = withApplyReset(setConstraintBreakDurationState, resetApplied);
-
-  // Derived state
-  const usesGroups = formData.groupSystem === 'groupsAndFinals';
 
   // Toast for warnings
   const { showWarning } = useToast();
@@ -205,38 +213,36 @@ export function useSmartConfig({
 
   const handleCalculate = useCallback(() => {
     setApplied(false);
+    setRecommendation(null);
+    setTeamsKeptTimeShort(false);
+    setReducedTeamsTimeShort(false);
+    setNoPlan(false);
     const constraints = getConstraints();
     const teamsToUse = lockTeams ? constraintTeams : (formData.numberOfTeams ?? 6);
-    // @W4-020: Gruppenzahl und Finalrunden-Wahl aus dem Wizard-Zustand (formData), nicht aus dem Panel-Lock
-    const structure: MatchStructure = usesGroups
-      ? {
-          groupCount: formData.numberOfGroups ?? 2,
-          // @TM-229: gerechnet wird, was gespielt würde (abgeleitete Wahl), nicht das alte Gespeicherte
-          finalsPlan: shownFinals(formData)?.config.preset ?? 'none',
-          finalsPlacements: shownFinals(formData)?.config.placements,
-        }
-      : { rounds: effectiveRoundCount({ groupSystem: formData.groupSystem, numberOfRounds: formData.numberOfRounds }) }; // @TM-152
-    const result = calculateRecommendation(availableHours, teamsToUse, constraints, structure);
-
-    if (result.constraintsImpossible) {
-      const constraintsList = buildConstraintsList(constraints);
-      showWarning(
-        `Mit den Einschränkungen (${constraintsList.join(', ')}) werden mindestens ${result.minRequiredHours}h benötigt. Aktuell verfügbar: ${availableHours}h.`
-      );
-      setRecommendation(null);
-      setTeamsKeptTimeShort(false);
-    } else {
+    run(() => {
+      const result = calculateRecommendation(availableHours, teamsToUse, constraints, createRecommendationPlanner(formData));
+      if (result.constraintsImpossible) {
+        showWarning(t('smartConfig.constraintsImpossible', {
+          constraints: buildConstraintsList(constraints).join(', '),
+          needed: durationText(t, Math.round((result.minRequiredHours ?? 0) * 60)),
+          available: durationText(t, Math.round(availableHours * 60)),
+        }));
+        return;
+      }
       setRecommendation(result.recommendation);
       setTeamsKeptTimeShort(result.teamsKeptTimeShort === true);
-    }
+      setReducedTeamsTimeShort(result.reducedTeamsTimeShort === true);
+      setNoPlan(result.noPlan === true);
+    });
   }, [
     getConstraints,
     lockTeams,
     constraintTeams,
     formData,
     availableHours,
-    usesGroups,
     showWarning,
+    run,
+    t,
   ]);
 
   const handleApply = useCallback(() => {
@@ -262,13 +268,13 @@ export function useSmartConfig({
     saveStoredConfig({ lastHours: availableHours, lastApplied: appliedConfig });
     setLastApplied(appliedConfig);
 
-    // Solange die Zeit mit der festen Teamzahl nicht reicht, bleibt die Empfehlung mit Hinweis sichtbar (@W4-022)
-    if (teamsKeptTimeShort) {
+    // Solange die Zeit nicht reicht, bleibt die Empfehlung mit Hinweis sichtbar (@W4-022, @W4-055)
+    if (teamsKeptTimeShort || reducedTeamsTimeShort) {
       return;
     }
     setIsOpen(false);
     setRecommendation(null);
-  }, [recommendation, onApply, availableHours, teamsKeptTimeShort]);
+  }, [recommendation, onApply, availableHours, teamsKeptTimeShort, reducedTeamsTimeShort]);
 
   const handleQuickApply = useCallback(() => {
     if (!lastApplied) {return;}
@@ -286,13 +292,16 @@ export function useSmartConfig({
     setIsOpen(newIsOpen);
     if (newIsOpen) {
       handleCalculate();
+    } else {
+      cancel();
     }
-  }, [isOpen, handleCalculate]);
+  }, [isOpen, handleCalculate, cancel]);
 
   // Derived: Alternative zur Wizard-Teamzahl nur, wenn die Teamzahl frei ist (@W4-022).
   // Bei festgehaltener Teamzahl wurde nicht mit der Wizard-Zahl gerechnet.
   const showTeamsWarning =
     recommendation !== null &&
+    !reducedTeamsTimeShort &&
     !lockTeams &&
     recommendation.teams < (formData.numberOfTeams ?? 6);
 
@@ -306,6 +315,9 @@ export function useSmartConfig({
     availableHours,
     recommendation,
     teamsKeptTimeShort,
+    reducedTeamsTimeShort,
+    noPlan,
+    calculating,
     lastApplied,
     lockTeams,
     setLockTeams,
