@@ -57,9 +57,8 @@ async function besetzt(page: Page): Promise<void> {
   await expect(karte(page, PLATZ3)).toContainText('TSV West');
 }
 
-/** Im Cockpit anpfeifen, ein Heimtor, Abpfiff von Hand. */
-async function spieleImCockpit(page: Page, matchId: string): Promise<void> {
-  await page.goto(`/#/tournament/${ID}/live?f=1&matchId=${matchId}`);
+/** Im gezeigten Cockpit anpfeifen, ein Heimtor, Abpfiff von Hand. */
+async function spieleImCockpit(page: Page): Promise<void> {
   await expect(page.getByTestId('match-start-button')).toBeEnabled({ timeout: 20000 });
   await page.getByTestId('match-start-button').click();
   await expect(page.getByTestId('match-pause-button')).toBeVisible();
@@ -85,8 +84,11 @@ test.describe('Weiterrücken ohne Konto', () => {
 
   test('@TM-017 Abpfiff im Cockpit: Sieger und Verlierer rücken weiter', async ({ page, seedIndexedDB }, testInfo) => {
     await vorbereiten(page, seedIndexedDB);
-    await spieleImCockpit(page, HF1);
-    await spieleImCockpit(page, HF2);
+    await page.goto(`/#/tournament/${ID}/live?f=1&matchId=${HF1}`);
+    await spieleImCockpit(page);
+    // weiter wie am Turniertag; ein Adresswechsel im Endstand wird nicht zuverlässig übernommen
+    await page.getByTestId('match-next-button').click();
+    await spieleImCockpit(page);
     await page.goto(`/#/tournament/${ID}/schedule`);
     await besetzt(page);
     await neuLaden(page);

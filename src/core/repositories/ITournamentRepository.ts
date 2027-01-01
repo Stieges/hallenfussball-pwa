@@ -68,6 +68,9 @@ export interface ITournamentRepository {
      */
     fillMissingKoSides?(tournamentId: string): Promise<void>;
 
+    /** @TM-250: der gespeicherte Stand, nachdem alle bis jetzt angestoßenen Schreibzugriffe fertig sind. Nur der Gerätespeicher. */
+    getAfterWrites?(tournamentId: string): Promise<Tournament | null>;
+
     /**
      * Bulk updates multiple matches.
      * Useful for schedule generation or mass-edits.

@@ -21,15 +21,18 @@ import { readFollowUpViews } from './advancementLocalState';
 
 const RETRY_FIRST_MS = 5_000;
 const RETRY_MAX_MS = 60_000;
+/** @TM-250: so oft wird eine überschriebene Besetzung sofort neu gerechnet, danach mit Abstand. */
+const OVERWRITTEN_AT_ONCE = 3;
 
 interface Retry {
   tried: Set<string>;
   failures: number;
   notBefore: number;
+  overwritten: number;
   timer: ReturnType<typeof setTimeout> | undefined;
 }
 
-const freshRetry = (): Retry => ({ tried: new Set(), failures: 0, notBefore: 0, timer: undefined });
+const freshRetry = (): Retry => ({ tried: new Set(), failures: 0, notBefore: 0, overwritten: 0, timer: undefined });
 
 type EntryState = 'pending' | 'accepted' | 'rejected';
 
@@ -66,7 +69,8 @@ async function withLocalFollowUps(context: MatchEngineContextValue, tournament: 
 
 export function useKoResolutionAfterAck(
   tournament: Tournament | null,
-  onSlotUpdates: (updates: MatchUpdate[]) => void | Promise<void>,
+  /** Speichert die Besetzung; liefert den gespeicherten Stand, wenn sie darin nicht (mehr) steht. */
+  onSlotUpdates: ((updates: MatchUpdate[]) => void) | ((updates: MatchUpdate[]) => Promise<Tournament | undefined>),
   fillOnServer?: () => Promise<void>,
 ): void {
   const context = useMatchEngineContextOptional();
@@ -79,6 +83,7 @@ export function useKoResolutionAfterAck(
   const retry = useRef<Retry>(freshRetry());
   const saveRetry = useRef<Retry>(freshRetry()); // @TM-250: gescheitertes Speichern der Besetzung ohne Server
   const checkRef = useRef<() => void>(() => undefined);
+  const checkOnceRef = useRef<() => Promise<void>>(() => Promise.resolve());
 
   const verifyOnServer = useCallback(async (accountId: string, tournamentId: string, eventIds: Set<string>, fill: () => Promise<void>): Promise<void> => {
     const state = retry.current;
@@ -109,6 +114,8 @@ export function useKoResolutionAfterAck(
     if (!current || !context) {
       return;
     }
+    // @TM-250: gehört das Turnier nicht mehr zu diesem Lauf, bricht er ab -- nie in ein anderes schreiben oder dort austragen
+    const switched = (): boolean => tournamentRef.current?.id !== current.id;
     const fill = fillRef.current;
     const done = new Set<string>();
     const toVerify = new Set<string>();
@@ -119,6 +126,9 @@ export function useKoResolutionAfterAck(
     const guest = context.accountId === 'guest';
     for (const awaited of readKoQueue(context.accountId, current.id)) {
       const state = await entryState(context, awaited);
+      if (switched()) {
+        return;
+      }
       if (state === 'pending') {
         continue;
       }
@@ -146,6 +156,9 @@ export function useKoResolutionAfterAck(
     let updates: MatchUpdate[] = [];
     if (changed.length > 0 && guest) {
       const followUps = await withLocalFollowUps(context, resolved, changed);
+      if (switched()) {
+        return;
+      }
       updates = followUpUpdatesWithoutServer(followUps.state, changed);
       // erst nach dem Lesen austragen: war ein Folgespiel nicht lesbar, bleibt der Eintrag für den nächsten Anstoß vorgemerkt
       if (followUps.unreadable) {
@@ -158,17 +171,36 @@ export function useKoResolutionAfterAck(
       // @TM-250: erst gespeichert, dann ausgetragen -- scheitert es oder verschwindet die Seite, bleibt der Eintrag vorgemerkt
       const state = saveRetry.current;
       clearTimeout(state.timer);
-      try {
-        await onSlotUpdates(updates);
-      } catch (error) {
+      const later = (): void => {
         const delay = Math.min(RETRY_FIRST_MS * 2 ** state.failures, RETRY_MAX_MS);
         state.failures += 1;
         if (saveRetry.current === state) {
           state.timer = setTimeout(() => { checkRef.current(); }, delay);
         }
+      };
+      let overwritten: Tournament | undefined;
+      try {
+        overwritten = (await onSlotUpdates(updates)) as Tournament | undefined;
+      } catch (error) {
+        later();
         throw error;
       }
+      if (switched()) {
+        return;
+      }
+      if (overwritten) {
+        // bleibt vorgemerkt; neu gerechnet aus dem gespeicherten Stand (beide Änderungen bleiben: geschrieben werden nur Seiten)
+        tournamentRef.current = overwritten;
+        if (state.overwritten < OVERWRITTEN_AT_ONCE) {
+          state.overwritten += 1;
+          again.current = true;
+        } else {
+          later();
+        }
+        return;
+      }
       state.failures = 0;
+      state.overwritten = 0;
       // ein direkt folgender Lauf kommt vor dem Neu-Rendern: er muss die neue Besetzung schon sehen
       tournamentRef.current = applySlotUpdates(tournamentRef.current ?? current, updates);
     }
@@ -190,12 +222,13 @@ export function useKoResolutionAfterAck(
     try {
       do {
         again.current = false;
-        await checkOnce().catch(() => undefined);
+        await checkOnceRef.current().catch(() => undefined); // immer der neueste: ein Turnierwechsel bringt eigene Funktionen mit
       } while (again.current);
     } finally {
       running.current = false;
     }
-  }, [checkOnce]);
+  }, []);
+  checkOnceRef.current = checkOnce;
 
   const tournamentId = tournament?.id;
   useEffect(() => {

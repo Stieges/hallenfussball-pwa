@@ -18,4 +18,4 @@ export function withEngineResult(tournament: Tournament, entry: ValidMatchEntry,
   return applyEngineOverlay(tournament, new Map([[entry.externalId, fields]]));
 }
 
-export { applySlotUpdates, slotUpdatesAfterResult } from '../core/services/koSlotUpdates';
+export { applySlotUpdates, hasSlots, slotUpdatesAfterResult } from '../core/services/koSlotUpdates';
