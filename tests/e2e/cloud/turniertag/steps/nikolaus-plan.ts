@@ -8,6 +8,7 @@
  */
 import { expect, type Page } from '@playwright/test';
 import { E2E_NIKOLAUS_CUPS, E2E_NIKOLAUS_HOST_TEAM_NAMES } from '../../testData';
+import { mitEigenenKontexten } from './eigeneKontexte';
 import { berlinZeit, stelleMonitorUhr, stelleServerZeit } from './monitorUhr';
 import { expectPageAnchor, expectSollMarker, getRows, vorbedingung } from './shared';
 import { openCockpit } from '../../engineHelpers';
@@ -197,5 +198,5 @@ export const steps: readonly TurniertagStep[] = [
   { id: 'N1c', title: 'Spielplan: Abstand zwischen zwei Spielen eines Teams wie im DFB-Schlüssel', scenarios: ['@W4-031'], owner: 'Runden-Spielplan (gebaut, #290)', expectedFail: false, run: abstand },
   { id: 'N2a', title: 'Eröffnung: Waging als Heim gegen Gast, Vereinsduell in Runde 2', scenarios: ['@W4-027', '@W4-033'], owner: 'Runden-Spielplan (gebaut, #290)', expectedFail: false, run: eroeffnungWaging },
   { id: 'N2b', title: 'Assistent: Mannschaft des Veranstalters markieren', scenarios: ['@W4-034', '@W4-033'], owner: 'Assistent Veranstalter-Markierung (gebaut, #547)', expectedFail: false, run: markierungImAssistenten },
-  { id: 'N5', title: 'Zeitplan vor dem ersten Anpfiff um 15 Minuten vorziehen, Zuschauer und Monitor ohne Neuladen', scenarios: ['@ZP-089', '@ZP-090'], befunde: ['C-MONITOR-OHNE-NAECHSTES-SPIEL'], owner: 'B-26 / B-27', expectedFail: false, run: zeitplanVorziehen },
+  { id: 'N5', title: 'Zeitplan vor dem ersten Anpfiff um 15 Minuten vorziehen, Zuschauer und Monitor ohne Neuladen', scenarios: ['@ZP-089', '@ZP-090'], befunde: ['C-MONITOR-OHNE-NAECHSTES-SPIEL'], owner: 'B-26 / B-27', expectedFail: false, run: mitEigenenKontexten(zeitplanVorziehen) },
 ];

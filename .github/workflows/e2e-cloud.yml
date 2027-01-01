@@ -5,16 +5,10 @@ name: E2E Cloud
 # Functions) -- keine Produktions-URL, keine Secrets. Läuft dieselbe Befehlskette wie lokal
 # (`npm run test:env:reset` + `npm run test:e2e:cloud`), nichts davon ist hier neu erfunden.
 #
-# Eigener Workflow statt Job in ci.yml: ci.yml deckt bereits Unit-Tests + die Offline-E2E-Matrix
-# (9 Viewport-Projekte, kein Supabase) ab und ist scharf geschnitten. Dieser Job braucht einen
-# komplett anderen Unterbau (Docker-Stack, Supabase-CLI, eigenes Zeitbudget von 12 Minuten statt
-# der 20 Minuten der Offline-Matrix) und soll separat beobachtbar/deaktivierbar sein, ohne
-# ci.yml anzufassen -- genau das Muster, das dieses Repo für Supabase-nahe Prüfungen bereits
-# nutzt (siehe supabase-drift-check.yml, ebenfalls ein eigener Workflow statt Job in ci.yml).
-#
-# Noch NICHT Pflicht-Check (Branch-Protection unverändert) -- wird laut Ruling im Programm-
-# Ledger (.superpowers/sdd/2026-09-24-testumgebung/progress.md) eine Woche nur beobachtet, siehe
-# docs/TESTUMGEBUNG.md, Abschnitt "CI".
+# Eigener Workflow statt Job in ci.yml: ci.yml deckt bereits Unit-Tests + die Offline-E2E-Matrix ab. Dieser hier braucht
+# einen komplett anderen Unterbau (Docker-Stack, Supabase-CLI) -- genau das Muster, das dieses Repo für Supabase-nahe
+# Prüfungen bereits nutzt (siehe supabase-drift-check.yml). „Cloud E2E Tests (lokaler Supabase-Stack)“ ist Pflicht-Prüfung
+# der Branch-Regel für main; der Name gehört dem Sammel-Job unten (@TA-048).
 #
 # Der Job `visual` (Bildvergleiche, T5) ist bewusst NICHT Teil dieser Datei.
 
@@ -28,10 +22,16 @@ permissions:
   contents: read
 
 jobs:
-  e2e-cloud:
-    name: Cloud E2E Tests (lokaler Supabase-Stack)
+  # @TA-048: zwei Teile mit je eigenem Stack, damit eine langsame Leihmaschine nicht an die Zeitgrenze stößt.
+  # Aufteilung in tests/e2e/cloud/cloudTeile.ts. Die Pflicht-Prüfung ist der Job „e2e-cloud“ unten.
+  e2e-cloud-teil:
+    name: Cloud E2E Teil ${{ matrix.teil }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        teil: [1, 2]
 
     steps:
       - name: Checkout
@@ -133,10 +133,11 @@ jobs:
           # Der Stack oben entsteht aus den Migrationen des Repos, also mit 20261110_008_helper_join.sql (A-16):
           # die Helfer-Beitritts-Specs (helfer-beitritt.cloud.spec.ts, A-17b) laufen hier statt fixme.
           E2E_STACK_HAS_008: '1'
+          CLOUD_TEIL: ${{ matrix.teil }}
         run: npm run test:e2e:cloud
 
       - name: Supabase-Diagnose einsammeln
-        if: failure()
+        if: failure() || cancelled()
         run: |
           mkdir -p ci-diagnostics
           supabase status > ci-diagnostics/supabase-status.txt 2>&1 || true
@@ -149,10 +150,10 @@ jobs:
           } > ci-diagnostics/container-logs.txt
 
       - name: Supabase-Diagnose hochladen
-        if: failure()
+        if: failure() || cancelled()
         uses: actions/upload-artifact@v7
         with:
-          name: supabase-logs-cloud
+          name: supabase-logs-cloud-teil${{ matrix.teil }}-v${{ github.run_attempt }}
           path: ci-diagnostics/
           retention-days: 7
 
@@ -160,7 +161,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: b49-bilder
+          name: b49-bilder-teil${{ matrix.teil }}
           path: test-results/b49-bilder/
           if-no-files-found: ignore
           retention-days: 14
@@ -169,7 +170,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: wk-bilder
+          name: wk-bilder-teil${{ matrix.teil }}
           path: test-results/wk-bilder/
           if-no-files-found: ignore
           retention-days: 14
@@ -179,6 +180,7 @@ jobs:
       # (`screenshot: 'only-on-failure'`) und der Anhang `belege-*.txt` (Adresse, sichtbarer Text, Konsole, Netz) in dessen
       # Ordner unter test-results liegen, weil `preserveOutput` auf „always“ steht. Bei rotem Job wird immer hochgeladen,
       # bei grünem nur, wenn so ein Beleg vorliegt.
+      # Ein Abbruch an der Zeitgrenze meldet „cancelled“, nicht „failure“; auch dann wird eingesammelt (@TA-048).
       - name: Gibt es Belege gescheiterter Versuche?
         id: belege
         if: always()
@@ -190,22 +192,42 @@ jobs:
           fi
 
       - name: Playwright-Report hochladen
-        if: failure() || (always() && steps.belege.outputs.vorhanden == 'true')
+        if: failure() || cancelled() || (always() && steps.belege.outputs.vorhanden == 'true')
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report-cloud-v${{ github.run_attempt }}
+          name: playwright-report-cloud-teil${{ matrix.teil }}-v${{ github.run_attempt }}
           path: playwright-report/
           if-no-files-found: ignore
           retention-days: 7
 
       - name: Belege gescheiterter Versuche hochladen (Bild, Anhänge)
-        if: failure() || (always() && steps.belege.outputs.vorhanden == 'true')
+        if: failure() || cancelled() || (always() && steps.belege.outputs.vorhanden == 'true')
         uses: actions/upload-artifact@v7
         with:
-          name: test-results-cloud-v${{ github.run_attempt }}
+          name: test-results-cloud-teil${{ matrix.teil }}-v${{ github.run_attempt }}
           path: |
             test-results/
             !test-results/b49-bilder/
             !test-results/wk-bilder/
           if-no-files-found: ignore
           retention-days: 7
+
+  # Ein Ergebnis über beide Teile, unter dem Namen der Pflicht-Prüfung. Läuft immer und scheitert dann selbst: Ein
+  # übersprungener Pflicht-Check gälte als bestanden. failure, cancelled und skipped zählen als rot.
+  e2e-cloud:
+    name: Cloud E2E Tests (lokaler Supabase-Stack)
+    needs: [e2e-cloud-teil]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Gate - beide Teile grün
+        env:
+          TEILE: ${{ needs.e2e-cloud-teil.result }}
+        run: |
+          echo "Ergebnis der Teile: $TEILE"
+          if [ "$TEILE" != "success" ]; then
+            echo "::error::Mindestens ein Teil der Cloud-Tests war nicht grün ($TEILE)."
+            exit 1
+          fi
