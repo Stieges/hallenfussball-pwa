@@ -18,7 +18,7 @@ import { Dialog } from '../../../components/dialogs/Dialog';
 import { Button } from '../../../components/ui';
 import { HandRefereeHint } from './HandRefereeHint';
 import { handGameName, matchGameName } from '../utils/handGameNames';
-import { OpenRefereeHint } from './OpenRefereeHint';
+import { RefereePlanHints } from './RefereePlanHints';
 import { HostSummaryLines } from './HostSummaryLines';
 import { hostSummary, type HostSummaryInput } from '../utils/hostOpeningSummary';
 import { cssVars } from '../../../design-tokens';
@@ -138,11 +138,14 @@ export const ReplanPanel: React.FC<ReplanPanelProps> = ({
               games={preview.lostRefereeMatches?.map((m) => matchGameName(m, teams))}
             />
             {/* @W3-046: gezählt am Stand, der bestätigt wird – behaltene Spiele behalten ihren Schiedsrichter */}
-            <OpenRefereeHint
-              config={preview.schedule.refereeConfig}
-              matches={preview.schedule.allMatches.map((m) => preview.keptMatches.find((k) => k.id === m.id) ?? m)}
-              chosenWithout={preview.schedule.noRefereeByHand}
-            />
+            {preview.refereePlan && (
+              <RefereePlanHints
+                config={preview.schedule.refereeConfig}
+                teams={preview.refereePlan.teams}
+                matches={preview.refereePlan.matches}
+                chosenWithout={preview.schedule.noRefereeByHand}
+              />
+            )}
             <div style={boxStyle} data-testid="replan-end-time">
               <strong>{t('replan.endTime')}:</strong> {formatReplanTime(preview.endTime, i18n.language)}
             </div>

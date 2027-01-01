@@ -14,6 +14,7 @@ import { redistributeFields } from '../../schedule-editor/utils/autoReassign';
 import { applyDraftSteps, blockedMovePhase, diffStep, fieldStep, refereeStep, swapPhaseOf, swapStep, type DraftStep } from '../schedule-draft/draftSteps';
 import { matchNumberLookup } from '../schedule-draft/draftTexts';
 import { redistributeOpenReferees } from '../schedule-draft/refereeRedistribution';
+import { openRefereeCount } from '../schedule-draft/openRefereeCount';
 import { conflictsOf, type ScheduleDraftControls } from './useScheduleDraft';
 
 interface UseScheduleEditActionsOptions {
@@ -44,12 +45,6 @@ export interface ScheduleEditActions {
 /** Gehören alle Spiele zur selben Phase (Gruppenphase bzw. Finalrunde)? */
 function samePhase(t: Tournament, ids: readonly string[]): boolean {
   return new Set(t.matches.filter((m) => ids.includes(m.id)).map(swapPhaseOf)).size <= 1;
-}
-
-/** Noch nicht angepfiffene Spiele ohne Schiedsrichter; bei „Teams pfeifen“ bauartbedingt ohne Aussage. */
-function openRefereeCount(t: Tournament): number {
-  if (t.refereeConfig?.mode !== 'organizer') { return 0; }
-  return t.matches.filter((m) => !m.referee && !isStartedMatch(m) && m.matchStatus !== 'skipped').length;
 }
 
 export function useScheduleEditActions({ tournament, draft, onTournamentUpdate, showSuccess, showWarning }: UseScheduleEditActionsOptions): ScheduleEditActions {
