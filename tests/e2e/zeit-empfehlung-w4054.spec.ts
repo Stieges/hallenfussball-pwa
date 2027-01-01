@@ -111,3 +111,39 @@ for (const breite of [390, 1440] as const) {
     await expect(teamzahl).toContainText('10');
   });
 }
+
+const elfTeams = () => {
+  const turnier = entwurf();
+  const teams = Array.from({ length: 11 }, (_, i) => ({
+    id: `00000000-0000-4000-8000-0000000000e${i.toString(16)}`,
+    name: `Team ${String(i + 1)}`,
+    group: i < 6 ? 'A' : 'B',
+  }));
+  return { ...turnier, teams, numberOfTeams: 11 };
+};
+
+for (const breite of [390, 1440] as const) {
+  test(`@W4-058 berechnen und übernehmen lässt Felder und Pause, wie sie sind (${String(breite)} px)`, async ({ page, seedIndexedDB }) => {
+    await page.setViewportSize({ width: breite, height: breite === 390 ? 844 : 900 });
+    await seedIndexedDB({ tournaments: [elfTeams()] });
+    await page.goto(`/#/tournament/${ID}/edit?step=3`);
+    const felder = page.locator('label', { hasText: /^Anzahl Felder$/ }).locator('..');
+    await expect(felder).toContainText('2');
+    await page.getByRole('button', { name: /Smart-Konfiguration/ }).click();
+    await page.locator('#available-hours').fill('4');
+    await page.getByRole('button', { name: 'Optimale Konfiguration berechnen' }).click();
+
+    await expect(page.getByTestId('smart-config-duration')).toHaveText('Turnierdauer: 3 Std. 34 Minuten');
+    await page.getByRole('button', { name: 'Empfohlene Konfiguration übernehmen' }).click();
+    await expect(page.getByTestId('smart-config-applied')).toBeVisible();
+    await expect(page.getByTestId('duration-estimate')).toContainText('3 Std. 34 Minuten');
+    await expect(felder).toContainText('2');
+
+    // neu geöffnet zeigen die (nicht festgehaltenen) Auswahlfelder, was jetzt eingestellt ist
+    await page.getByRole('button', { name: /Smart-Konfiguration/ }).click();
+    const auswahl = page.locator('#smart-config-panel select');
+    await expect(auswahl.nth(1)).toHaveValue('2');
+    await expect(auswahl.nth(2)).toHaveValue('10');
+    await expect(auswahl.nth(3)).toHaveValue('2');
+  });
+}
