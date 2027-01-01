@@ -74,7 +74,8 @@ export const SmartConfig: React.FC<SmartConfigProps> = ({ formData, onApply }) =
       {isOpen && (
         <div id="smart-config-panel" className={styles.panel} role="region" aria-label={t('smartConfig.ariaLabel')}>
           {/* Quick Apply from last session */}
-          {lastApplied && !recommendation && !calculating && (
+          {/* @W4-056: nicht, solange Eingaben überholt sind – sonst käme die alte Empfehlung zurück */}
+          {lastApplied && !recommendation && !calculating && !stale && (
             <div className={styles.quickApply}>
               <span className={styles.quickApplyLabel}>
                 {t('smartConfig.lastConfig', { teams: lastApplied.teams, fields: lastApplied.fields, fieldLabel: lastApplied.fields === 1 ? t('smartConfig.fieldSingular') : t('smartConfig.fieldPlural'), duration: lastApplied.gameDuration })}
@@ -151,6 +152,11 @@ export const SmartConfig: React.FC<SmartConfigProps> = ({ formData, onApply }) =
                 {t('smartConfig.calculate')}
               </button>
             </div>
+            {stale && (
+              <p className={styles.staleText} role="status" data-testid="smart-config-stale">
+                {t('smartConfig.inputsChanged')}
+              </p>
+            )}
           </div>
 
           {/* Fixed Constraints */}
@@ -215,12 +221,6 @@ export const SmartConfig: React.FC<SmartConfigProps> = ({ formData, onApply }) =
           {calculating && (
             <p className={styles.statusText} role="status" data-testid="smart-config-calculating">
               {t('smartConfig.calculating')}
-            </p>
-          )}
-
-          {stale && (
-            <p className={styles.statusText} role="status" data-testid="smart-config-stale">
-              {t('smartConfig.inputsChanged')}
             </p>
           )}
 

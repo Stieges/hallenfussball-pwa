@@ -95,6 +95,12 @@ for (const breite of [390, 1440] as const) {
     await expect(uebernehmen).toHaveCount(0);
     await expect(page.getByTestId('smart-config-stale')).toHaveText('Eingaben geändert. Bitte neu berechnen.');
     await expect(teamzahl).toContainText('10');
+    // der Hinweis steht direkt unter „Berechnen“
+    const taste = await page.getByRole('button', { name: 'Optimale Konfiguration berechnen' }).boundingBox();
+    const hinweis = await page.getByTestId('smart-config-stale').boundingBox();
+    const abstand = (hinweis?.y ?? 0) - ((taste?.y ?? 0) + (taste?.height ?? 0));
+    expect(abstand).toBeGreaterThanOrEqual(0);
+    expect(abstand).toBeLessThanOrEqual(16);
     // @W4-057: das festgehaltene Feld folgt dem eingestellten Wert
     await expect(page.locator('#smart-config-panel select').first()).toHaveValue('10');
 

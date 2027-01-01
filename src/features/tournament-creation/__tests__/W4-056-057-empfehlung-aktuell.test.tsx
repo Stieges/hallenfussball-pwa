@@ -87,7 +87,7 @@ const erwarteUeberholt = (): void => {
   expect(screen.getAllByLabelText('Optimale Konfiguration berechnen')).toHaveLength(1);
 };
 
-beforeEach(() => { localStorage.clear(); showWarning.mockClear(); vi.useFakeTimers(); });
+beforeEach(() => { vi.mocked(localStorage.getItem).mockReset(); showWarning.mockClear(); vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); });
 
 describe('@W4-056 eine überholte Empfehlung lässt sich nicht mehr übernehmen', () => {
@@ -233,6 +233,88 @@ describe('@W4-056 eine überholte Empfehlung lässt sich nicht mehr übernehmen'
     warte();
     expect(showWarning).not.toHaveBeenCalled();
     erwarteUeberholt();
+  });
+
+  const wiederherstellen = () => screen.queryByLabelText('Letzte Konfiguration wiederherstellen');
+  // der Speicher ist im Test eine Attrappe: die gespeicherte letzte Konfiguration hier hineinlegen
+  const mitLetzterKonfiguration = (): void => {
+    vi.mocked(localStorage.getItem).mockReturnValue(JSON.stringify({ lastHours: 4, lastApplied: { teams: 8, fields: 2, gameDuration: 5, breakDuration: 0 } }));
+  };
+
+  it('nach „Übernehmen“ und geänderten Eingaben bietet auch „Wiederherstellen“ die alte Empfehlung nicht an', () => {
+    oeffne();
+    zeit('1');
+    sperre(1);
+    berechne();
+    fireEvent.click(uebernehmen()!);
+    warte();
+
+    aendere('numberOfTeams', 12);
+    aendere('numberOfGroups', 4);
+
+    erwarteUeberholt();
+    expect(wiederherstellen()).toBeNull();
+    expect(wizard.formData).toMatchObject({ numberOfTeams: 12, numberOfGroups: 4 });
+
+    // nach dem neuen Berechnen steht die neue Karte, weiterhin ohne die alte Zeile
+    berechne();
+    expect(karte()).not.toBeNull();
+    expect(wiederherstellen()).toBeNull();
+  });
+
+  it('Gegenbeispiel: mit gespeicherter letzter Konfiguration bleibt das frische Öffnen wie bisher', () => {
+    mitLetzterKonfiguration();
+    oeffne();
+    expect(karte()).not.toBeNull();
+    expect(wiederherstellen()).toBeNull();
+    expect(hinweis()).toBeNull();
+  });
+
+  it('Gegenbeispiel: ohne Ergebnis und ohne Änderung (kein Spielplan) bleibt „Wiederherstellen“ angeboten', () => {
+    mitLetzterKonfiguration();
+    oeffne({ numberOfTeams: 4, numberOfGroups: 4, finalsConfig: { preset: 'none' } });
+    expect(wiederherstellen()).not.toBeNull();
+  });
+
+  it('während des Rechnens geändert und danach zurückgestellt: Karte oder Hinweis, nie nichts', () => {
+    oeffne();
+    zeit('8');
+    fireEvent.click(screen.getByLabelText('Optimale Konfiguration berechnen'));
+    act(() => { wizard.updateForm('numberOfTeams', 12); });
+    warte();
+    aendere('numberOfTeams', 8);
+    expect(hinweis() !== null || karte() !== null).toBe(true);
+    berechne();
+    expect(karte()).not.toBeNull();
+    expect(hinweis()).toBeNull();
+  });
+
+  it('automatisches Speichern ergänzt Vorgaben (Halbzeiten, Sportart, Pause vor der Finalrunde): die Karte bleibt', () => {
+    // ein älterer Entwurf: die Angaben fehlen ganz
+    const { gamePeriods: _p, halftimeBreak: _h, sportId: _s, breakBetweenPhases: _b, ...luecke } = turnier();
+    render(<Assistent start={luecke as Tournament} />);
+    fireEvent.click(screen.getByText('Smart-Konfiguration'));
+    warte();
+    zeit('8');
+    berechne();
+    expect(wizard.formData.gamePeriods).toBeUndefined();
+
+    act(() => { wizard.setFormData((alt) => TournamentCreationService.draftFrom(alt)); });
+    warte();
+
+    expect(wizard.formData.gamePeriods).toBeDefined();
+    expect(karte()).not.toBeNull();
+    expect(hinweis()).toBeNull();
+  });
+
+  it('der Hinweis steht bei „Berechnen“, vor den festen Einschränkungen', () => {
+    oeffne();
+    berechne();
+    zeit('8');
+    const folgt = Node.DOCUMENT_POSITION_FOLLOWING;
+    const taste = screen.getByLabelText('Optimale Konfiguration berechnen');
+    expect(taste.compareDocumentPosition(hinweis()!) & folgt).toBeTruthy();
+    expect(hinweis()!.compareDocumentPosition(screen.getAllByRole('checkbox')[0]) & folgt).toBeTruthy();
   });
 
   it('Gegenbeispiel: ohne Berechnung gibt es keinen Hinweis', () => {

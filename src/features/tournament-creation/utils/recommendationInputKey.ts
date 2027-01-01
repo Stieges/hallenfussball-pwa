@@ -3,12 +3,15 @@
  * Ergebnis überholt. Er führt auf, was der Planer (`recommendationPlanner.ts`) aus dem Formular liest; Name, Ort,
  * Teamnamen, Punkte oder Schiedsrichter gehören nicht dazu. Rein, ohne React.
  */
+import { TournamentCreationService } from '../../../core/services/TournamentCreationService';
 import type { Tournament } from '../../../types/tournament';
 import type { LockedConstraints } from './smartConfigCalculator';
 
 export function recommendationInputKey(
-  form: Partial<Tournament>, availableHours: number, constraints: LockedConstraints,
+  entered: Partial<Tournament>, availableHours: number, constraints: LockedConstraints,
 ): string {
+  // Fehlende Angaben zählen wie ihre Vorgabe: das automatische Speichern ergänzt sie, ohne dass jemand etwas ändert
+  const form = TournamentCreationService.draftFrom(entered);
   const finals = form.finalsConfig;
   const matches = form.matches ?? [];
   return JSON.stringify([
