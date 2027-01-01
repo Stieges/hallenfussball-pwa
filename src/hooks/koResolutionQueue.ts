@@ -15,6 +15,12 @@ export interface KoAwaitedEntry {
   matchId: string;
 }
 
+const OPEN_CHECK = 'open:';
+
+/** @TM-251: Vormerkung ohne Eintrag -- beim Öffnen nachsehen, ob das Ergebnis dieses Spiels schon alle Folgeseiten erreicht hat. */
+export const openCheckId = (matchId: string): string => `${OPEN_CHECK}${matchId}`;
+export const isOpenCheck = (eventId: string): boolean => eventId.startsWith(OPEN_CHECK);
+
 const listeners = new Set<(tournamentId: string) => void>();
 const removedListeners = new Set<(tournamentId: string) => void>();
 const memory = new Map<string, KoAwaitedEntry[]>();

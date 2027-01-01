@@ -2,6 +2,9 @@
   "toast": {
     "dismissAriaLabel": "Hinweis schließen"
   },
+  "save": {
+    "failed": "Die letzte Änderung ist nicht gespeichert."
+  },
   "loading": {
     "generic": "Lade...",
     "tournaments": "Lade Turniere..."

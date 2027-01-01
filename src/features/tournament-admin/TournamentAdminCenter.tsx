@@ -14,8 +14,8 @@ import { useNavigate } from 'react-router-dom';
 import { cssVars } from '../../design-tokens';
 import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { useTournamentManager } from '../../hooks/useTournamentManager';
-import type { MatchUpdate } from '../../core/models/types';
-import { useToast } from '../../components/ui/Toast';
+import { useMatchesSave } from '../../hooks/useMatchesSave';
+import { SaveFailedNotice } from '../../components/SaveFailedNotice';
 import type { AdminCategoryId, AdminWarning } from './types/admin.types';
 import { ADMIN_LAYOUT, getAdminCategory } from './constants/admin.constants';
 import { CategoryRightGate } from './components/CategoryRightGate';
@@ -93,7 +93,6 @@ export function TournamentAdminCenter({
   onBackToTournament,
 }: TournamentAdminCenterProps) {
   const { t } = useTranslation('admin');
-  const { showError } = useToast();
   const navigate = useNavigate();
   const { isMobile } = useBreakpoint();
   // A4 (C-SYNC): AdminHeader schaltet SyncStatusIndicator frei, das intern selbst nichts rendert
@@ -111,25 +110,11 @@ export function TournamentAdminCenter({
   const [showMobileHub, setShowMobileHub] = useState(true);
 
   // Tournament data
-  const { tournament, handleTournamentUpdate, applyRemote, scheduleService, loadingError, reload } =
+  const { tournament, handleTournamentUpdate, applyRemote, scheduleService, loadingError, savesOnDevice, reload } =
     useTournamentManager(tournamentId);
 
-  // A2 Fixrunde 1 (Ruling AJ, I1: .superpowers/sdd/2026-09-25-oktober-fundament-helfer/
-  // task-A2-review.md): actions that deliberately change a match's RESULT/STATUS (reset
-  // results/schedule in DangerZone, restore a backup in Exports, ...) must persist that through a
-  // targeted update -- a full save() skips result/status columns for existing matches (A2).
-  const handleMatchesUpdate = useCallback((updates: MatchUpdate[]) => {
-    if (updates.length === 0 || !scheduleService) { return; }
-    const run = updates.length === 1
-      ? scheduleService.updateMatch(tournamentId, updates[0])
-      : scheduleService.updateMatches(tournamentId, updates);
-    run.catch((err: unknown) => {
-      console.error('Failed to persist match update:', err);
-      // A2 Fixrunde 1 (M6): sichtbares Feedback statt nur console.error, gleiches Muster wie
-      // TournamentManagementScreen.tsx.
-      showError('Änderung konnte nicht gespeichert werden. Bitte erneut versuchen.');
-    });
-  }, [scheduleService, tournamentId, showError]);
+  // A2 (Ruling AJ, I1): Aktionen, die Ergebnis oder Status ändern (DangerZone, Wiederherstellen), speichern gezielt
+  const handleMatchesUpdate = useMatchesSave(scheduleService, tournamentId, savesOnDevice);
 
   // Warnings (placeholder - will be computed from tournament state)
   const [warnings] = useState<AdminWarning[]>([]);
@@ -167,7 +152,9 @@ export function TournamentAdminCenter({
 
   // Render category content
   const renderCategoryContent = () => {
-    if (!tournament) {
+    // @TM-252: ohne Konto steht ein Ladefehler nur da, wenn es nichts zu zeigen gibt
+    const showLoadError = !!loadingError && (!savesOnDevice || !tournament);
+    if (!tournament && !(savesOnDevice && showLoadError)) {
       return (
         <div style={styles.loadingContainer}>
           <div>{t('center.loading')}</div>
@@ -175,7 +162,7 @@ export function TournamentAdminCenter({
       );
     }
 
-    if (loadingError) {
+    if (showLoadError || !tournament) {
       return (
         <div style={styles.errorContainer}>
           <div>{t('center.loadError', { error: loadingError })}</div>
@@ -221,12 +208,15 @@ export function TournamentAdminCenter({
   if (isMobile) {
     if (showMobileHub) {
       return (
-        <AdminMobileHub
-          onNavigate={handleNavigate}
-          warnings={warnings}
-          onBackToTournament={onBackToTournament}
-          hiddenCategories={hiddenCategories}
-        />
+        <>
+          <SaveFailedNotice tournamentId={tournamentId} />
+          <AdminMobileHub
+            onNavigate={handleNavigate}
+            warnings={warnings}
+            onBackToTournament={onBackToTournament}
+            hiddenCategories={hiddenCategories}
+          />
+        </>
       );
     }
 
@@ -243,6 +233,7 @@ export function TournamentAdminCenter({
             showSyncStatus={showSyncStatus}
             ohneLautsprecherEintrag={activeCategory === 'hallenton'}
           />
+          <SaveFailedNotice tournamentId={tournamentId} top={ADMIN_LAYOUT.headerHeight} />
           <div style={{ ...styles.contentArea, ...styles.contentAreaMobile }}>
             <ErrorBoundary onReset={handleErrorReset}>
               <Suspense fallback={<CategorySkeleton />}>
@@ -281,6 +272,7 @@ export function TournamentAdminCenter({
           showSyncStatus={showSyncStatus}
           ohneLautsprecherEintrag={activeCategory === 'hallenton'}
         />
+        <SaveFailedNotice tournamentId={tournamentId} top={ADMIN_LAYOUT.headerHeight} />
         <div style={styles.contentArea}>
           <ErrorBoundary onReset={handleErrorReset}>
             <Suspense fallback={<CategorySkeleton />}>

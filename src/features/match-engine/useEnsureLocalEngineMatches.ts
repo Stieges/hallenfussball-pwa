@@ -18,6 +18,17 @@ export function needsLocalCopy(copy: MatchCopy, isGuest: boolean): boolean {
   return copy.pending.length > 0 || copy.rejected.length > 0;
 }
 
+/** Lädt die Kopien des Turniers, die Einträge tragen und noch fehlen. */
+export async function ensureLocalEngineCopies({ engine, store, accountId }: MatchEngineContextValue, tournament: Tournament): Promise<void> {
+  const copies = await store.forAccount(accountId);
+  const wanted = new Set(copies.filter((copy) => needsLocalCopy(copy, accountId === 'guest')).map((copy) => copy.matchId));
+  for (const entry of buildValidMatches(tournament)) {
+    if (wanted.has(entry.matchId) && !engine.view(entry.matchId)) {
+      await engine.ensureMatch(entry.matchId, entry.ctx, tournament.id);
+    }
+  }
+}
+
 export function useEnsureLocalEngineMatches(tournament: Tournament | null, context: MatchEngineContextValue | null): void {
   const tournamentRef = useRef(tournament);
   tournamentRef.current = tournament;
@@ -32,15 +43,6 @@ export function useEnsureLocalEngineMatches(tournament: Tournament | null, conte
     if (!current || !context || matchKey === '') {
       return;
     }
-    const { engine, store, accountId } = context;
-    void (async () => {
-      const copies = await store.forAccount(accountId);
-      const wanted = new Set(copies.filter((copy) => needsLocalCopy(copy, accountId === 'guest')).map((copy) => copy.matchId));
-      for (const entry of buildValidMatches(current)) {
-        if (wanted.has(entry.matchId) && !engine.view(entry.matchId)) {
-          await engine.ensureMatch(entry.matchId, entry.ctx, current.id);
-        }
-      }
-    })().catch(() => undefined);
+    void ensureLocalEngineCopies(context, current).catch(() => undefined);
   }, [matchKey, context]);
 }
