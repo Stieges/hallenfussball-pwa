@@ -21,6 +21,7 @@ import { MatchStatusBadge } from '../ui/molecules/MatchStatusBadge';
 import { LeadDecidedNote, ShortLabel, WrapSelect } from '../ui/atoms';
 import { SlashBreaks } from '../ui/atoms/TeamName';
 import { MatchMenuSlot, OriginalTimeNote } from './MatchTimeShiftSlots';
+import { useMatchMenuColumn } from './matchTimeShiftContext';
 import { SwapWithButton } from './SwapWithButton';
 import { MatchNeuBesetztSlot } from './MatchNeuBesetztSlot';
 import { MatchActionTrigger } from './actionMenu/MatchActionTrigger';
@@ -59,6 +60,9 @@ export const FinalStageTable: React.FC<FinalStageTableProps> = ({
   refereeChoiceList, refereeTeamOf, fieldOptions, openMenu, inlineForfeit, onScoreChange, onRefereeChange, onFieldChange, changeAuthorOf, restPauses, showRestReason, phasePause,
 }) => {
   const { t } = useTranslation('tournament');
+  // @ZP-122: das Menü ⋮ hat eine eigene Spalte ganz rechts, in der Uhrzeit-Zelle rutschte es in eine zweite Zeile
+  const showMenu = useMatchMenuColumn() && !editingSchedule;
+  const columnCount = 6 + Number(editingSchedule) + Number(showReferees) + Number(showFields) + Number(showMenu);
   // @ZP-118: im Bearbeiten-Modus schmalerer Seitenabstand, damit Auswahlfelder und Namen Platz haben (1024 px, lange Namen)
   const cellX = editingSchedule ? cssVars.spacing.xs : cssVars.spacing.sm;
   const tableStyle: CSSProperties = {
@@ -114,11 +118,12 @@ export const FinalStageTable: React.FC<FinalStageTableProps> = ({
           <th style={{ ...thStyle, width: '80px', textAlign: 'center' }}>{t('finals.columns.result')}</th>
           <th style={thStyle}>{t('finals.columns.away')}</th>
           {showFields && <th style={{ ...thStyle, width: '60px', textAlign: 'center' }}>{t('finals.columns.field')}</th>}
+          {showMenu && <td style={{ ...thStyle, width: '1%' }} />}
         </tr>
       </thead>
       <tbody>
         <PhasePauseTableRow pause={phasePause} withReason={showRestReason}
-          columns={6 + Number(editingSchedule) + Number(showReferees) + Number(showFields)} />
+          columns={columnCount} />
         {sortedMatches.map((match, index) => {
           const status = statusOf(match);
           const isRunning = status === 'running';
@@ -129,7 +134,7 @@ export const FinalStageTable: React.FC<FinalStageTableProps> = ({
           return (
             <Fragment key={match.id}>
               <RestPauseTableRow matches={sortedMatches} index={index} pauses={restPauses} withReason={showRestReason}
-                columns={6 + Number(editingSchedule) + Number(showReferees) + Number(showFields)} />
+                columns={columnCount} />
               <FinalSortableRow
                 matchId={match.id}
                 isRunning={isRunning}
@@ -189,7 +194,7 @@ export const FinalStageTable: React.FC<FinalStageTableProps> = ({
                     }}>
                       {isDragging ? '↕️' : match.time}
                       {!isDragging && <OriginalTimeNote matchId={match.id} />}
-                      {!isDragging && !editingSchedule && <MatchMenuSlot matchId={match.id} />}
+                      {!isDragging && !editingSchedule && !showMenu && <MatchMenuSlot matchId={match.id} />}
                     </td>
                     <td style={{ ...tdStyle, ...matchLabelCellStyle }}>{finalMatchLabel(match, sides, t)}<MatchNeuBesetztSlot matchId={match.id} />{matchViewOf(sides, match.id)?.leadDecided && <LeadDecidedNote testId={`match-lead-decided-${match.id}`} />}</td>
                     <td style={{
@@ -242,6 +247,7 @@ export const FinalStageTable: React.FC<FinalStageTableProps> = ({
                         </td>
                       );
                     })()}
+                    {showMenu && <td style={{ ...tdStyle, width: '1%', paddingBlock: 0 }}><MatchMenuSlot matchId={match.id} /></td>}
                   </>
                 )}
               </FinalSortableRow>

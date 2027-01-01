@@ -15,6 +15,12 @@ export function nameTeamRefereeConflicts(
   return conflicts.map((conflict) => {
     if (conflict.type !== 'referee_double_booking') { return conflict; }
     const team = teamRefereeName(config, teams, conflict.context?.refereeId);
-    return team ? { ...conflict, message: i18next.t('tournament:scheduleEditor.refereeTeamDoubleBooked', { team }) } : conflict;
+    if (team === undefined) { return conflict; } // kein „Teams pfeifen“: Nummer wie bisher
+    return {
+      ...conflict,
+      message: team
+        ? i18next.t('tournament:scheduleEditor.refereeTeamDoubleBooked', { team })
+        : i18next.t('tournament:scheduleEditor.refereeUnknownDoubleBooked'), // Nummer ohne Team: nie die Nummer
+    };
   });
 }

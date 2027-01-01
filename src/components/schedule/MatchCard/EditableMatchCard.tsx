@@ -10,15 +10,15 @@
  * Used in GroupStageSchedule when isEditing=true.
  */
 
-import { type CSSProperties, useState, useRef, useCallback } from 'react';
+import { type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { DraggableAttributes } from '@dnd-kit/core';
 import type { SyntheticListenerMap } from '@dnd-kit/core/dist/hooks/utilities';
 import { cssVars } from '../../../design-tokens'
 import { MatchCard, type MatchCardProps } from './MatchCard';
 import { ConflictBadge } from './ConflictBadge';
-import { SRQuickEditPopover, type RefereeOption } from './SRQuickEditPopover';
-import { formatReferee } from './utils';
+import type { RefereeOption } from './SRQuickEditPopover';
+import { RefereeQuickEdit } from './RefereeQuickEdit';
 import type { ScheduleConflict } from '../../../features/schedule-editor/types';
 
 // ---------------------------------------------------------------------------
@@ -100,30 +100,8 @@ export const EditableMatchCard: React.FC<EditableMatchCardProps> = ({
   ...matchCardProps
 }) => {
   const { t } = useTranslation('tournament');
-  const [showSRPopover, setShowSRPopover] = useState(false);
-  const srBadgeRef = useRef<HTMLButtonElement>(null);
 
   const hasConflicts = conflicts.length > 0;
-  const hasReferee = referee !== undefined;
-
-  // ---------------------------------------------------------------------------
-  // Handlers
-  // ---------------------------------------------------------------------------
-
-  const handleSRClick = useCallback(() => {
-    if (refereeOptions.length > 0 && onRefereeChange && !isLocked) { // @ZP-093: angepfiffen = Schiri gesperrt
-      setShowSRPopover(true);
-    }
-  }, [refereeOptions.length, onRefereeChange, isLocked]);
-
-  const handleSRSelect = useCallback(
-    (value: number | string | null) => {
-      if (onRefereeChange) {
-        onRefereeChange(matchId, value);
-      }
-    },
-    [matchId, onRefereeChange]
-  );
 
   // ---------------------------------------------------------------------------
   // Styles
@@ -180,25 +158,6 @@ export const EditableMatchCard: React.FC<EditableMatchCardProps> = ({
       : undefined,
   };
 
-  const srBadgeStyle: CSSProperties = {
-    position: 'absolute',
-    top: cssVars.spacing.sm,
-    right: cssVars.spacing.sm,
-    display: 'flex',
-    alignItems: 'center',
-    gap: cssVars.spacing.xs,
-    padding: `2px ${cssVars.spacing.sm}`,
-    backgroundColor: hasReferee ? cssVars.colors.surfaceSolid : cssVars.colors.surfaceDark,
-    border: `1px solid ${cssVars.colors.border}`,
-    borderRadius: cssVars.borderRadius.sm,
-    fontSize: cssVars.fontSizes.xs,
-    fontWeight: cssVars.fontWeights.medium,
-    color: hasReferee ? cssVars.colors.textPrimary : cssVars.colors.textMuted,
-    cursor: isLocked ? 'not-allowed' : refereeOptions.length > 0 ? 'pointer' : 'default',
-    transition: 'background-color 0.15s ease',
-    zIndex: 5,
-  };
-
   const lockedBadgeStyle: CSSProperties = {
     position: 'absolute',
     top: '50%',
@@ -241,33 +200,10 @@ export const EditableMatchCard: React.FC<EditableMatchCardProps> = ({
           disabled={true} // Disable normal interactions in edit mode
         />
 
-        {/* SR Badge */}
-        {refereeOptions.length > 0 && (
-          <button
-            ref={srBadgeRef}
-            style={srBadgeStyle}
-            onClick={handleSRClick}
-            disabled={isLocked}
-            onMouseEnter={(e) => {
-              if (refereeOptions.length > 0 && !isLocked) {
-                (e.currentTarget as HTMLElement).style.backgroundColor = cssVars.colors.surfaceHover;
-              }
-            }}
-            onMouseLeave={(e) => {
-              (e.currentTarget as HTMLElement).style.backgroundColor = hasReferee
-                ? cssVars.colors.surfaceSolid
-                : cssVars.colors.surfaceDark;
-            }}
-            aria-label={refereeTeam ? `${t('matchCard.refereeTeam', { team: refereeTeam })}. ${t('matchCard.changeReferee')}` : t('matchCard.changeReferee')}
-            aria-haspopup="listbox"
-            aria-expanded={showSRPopover}
-          >
-            <span>🎯</span>
-            <span>{refereeTeam === undefined
-              ? formatReferee(typeof referee === 'number' ? referee : undefined, refereeName) ?? t('matchCard.noReferee')
-              : refereeTeam || t('matchCard.noReferee')}</span>
-          </button>
-        )}
+        <RefereeQuickEdit
+          matchId={matchId} referee={referee} options={refereeOptions} onRefereeChange={onRefereeChange}
+          refereeName={refereeName} refereeTeam={refereeTeam} isLocked={isLocked}
+        />
 
         {/* Conflict Badge */}
         {hasConflicts && (
@@ -286,16 +222,6 @@ export const EditableMatchCard: React.FC<EditableMatchCardProps> = ({
         )}
       </div>
 
-      {/* SR Popover */}
-      {showSRPopover && (
-        <SRQuickEditPopover
-          currentReferee={referee}
-          options={refereeOptions}
-          onSelect={handleSRSelect}
-          onClose={() => setShowSRPopover(false)}
-          anchorRef={srBadgeRef}
-        />
-      )}
     </div>
   );
 };

@@ -208,12 +208,17 @@ export const FinalStageMobileCard: React.FC<FinalStageMobileCardProps> = (props)
           {note && <span style={{ fontWeight: cssVars.fontWeights.bold }} data-testid={`final-decision-${match.id}`}>{note}</span>}
         </div>
         <div style={{ display: 'flex', gap: cssVars.spacing.sm, color: cssVars.colors.textMuted, fontSize: cssVars.fontSizes.xs }}>
-          {showReferees && refereeTeam && <span style={hasPendingRef ? { color: cssVars.colors.primary } : undefined}><RefereeTeam team={refereeTeam} matchId={match.id} /></span>}
           {showReferees && refereeTeam === undefined && displayedRef && <span style={hasPendingRef ? { color: cssVars.colors.primary } : undefined}>{t('matchCard.refereePrefix', { referee: displayedRef })}</span>}
           {showFields && displayedField && displayedField > 1 && <span style={hasPendingField ? { color: cssVars.colors.primary } : undefined}>F:{displayedField}</span>}
           <MatchMenuSlot matchId={match.id} />
         </div>
       </div>
+      {/* @W3-055: eigene Zeile wie in `MatchCardHeader` – ein langer Name klebt sonst an der Uhrzeit */}
+      {showReferees && refereeTeam && (
+        <div style={{ fontSize: cssVars.fontSizes.xs, color: hasPendingRef ? cssVars.colors.primary : cssVars.colors.textSecondary, marginBottom: cssVars.spacing.xs, overflowWrap: 'break-word' }}>
+          <RefereeTeam team={refereeTeam} matchId={match.id} />
+        </div>
+      )}
 
       <div
         style={{

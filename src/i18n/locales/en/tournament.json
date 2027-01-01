@@ -2276,6 +2276,7 @@
     "refereeLabel": "Referee:",
     "refereeAssigned": "Referee {{referee}} assigned to match {{match}}",
     "refereeTeamDoubleBooked": "Referee: {{team}} is assigned to two matches at the same time",
+    "refereeUnknownDoubleBooked": "An unknown team is assigned to referee two matches at the same time",
     "reassignSummary": "{{referees}} referee assignments, {{fields}} field assignments adjusted",
     "breakViolation": "Team \"{{team}}\" has only a break of $t(sport:zeit.minuteCount, {\"count\": {{pause}} }) (at least $t(sport:zeit.minuteCount, {\"count\": {{min}} }) required)"
   },

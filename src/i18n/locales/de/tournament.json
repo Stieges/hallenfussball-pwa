@@ -2276,6 +2276,7 @@
     "refereeLabel": "Schiedsrichter:",
     "refereeAssigned": "Schiedsrichter {{referee}} zu Spiel {{match}} zugewiesen",
     "refereeTeamDoubleBooked": "Schiedsrichter: {{team}} ist zwei Spielen gleichzeitig zugewiesen",
+    "refereeUnknownDoubleBooked": "Ein unbekanntes Team ist zwei Spielen gleichzeitig als Schiedsrichter zugewiesen",
     "reassignSummary": "{{referees}} Schiedsrichter-Zuweisungen, {{fields}} Feld-Zuweisungen angepasst",
     "breakViolation": "Team „{{team}}“ hat nur $t(sport:zeit.minuteCount, {\"count\": {{pause}} }) Pause (mindestens $t(sport:zeit.minuteCount, {\"count\": {{min}} }) erforderlich)"
   },

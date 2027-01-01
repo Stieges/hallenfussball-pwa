@@ -238,7 +238,7 @@ export const LiveCockpit: React.FC<LiveCockpitProps> = (props) => {
               <FortsetzenPruefungArea pruefungen={props.pruefungen} verdeckt={wahlVerdeckt} melde={notices.melde} gezeigteId={match.id} onFortgesetzt={props.onFortgesetzt} istLeitung={istLeitung} wiederOeffnen={cmd.controls.onWiederOeffnen !== undefined} />
               {tafel}
               <CockpitKopfStreifen
-                tournamentId={tournamentId} matchId={match.id} schiriTeam={match.refereeTeamName} feldId={match.fieldId} zustand={phase.zustand} verdeckt={wahlVerdeckt} readOnly={readOnly} fremdGesteuert={Boolean(props.steuerung)}
+                tournamentId={tournamentId} matchId={match.id} feldId={match.fieldId} zustand={phase.zustand} verdeckt={wahlVerdeckt} readOnly={readOnly} fremdGesteuert={Boolean(props.steuerung)}
                 outboxStatus={outboxStatus} onOutboxReload={handleOutboxReload} nurZusehen={uebergabe?.art === 'zusehen' ? uebergabe.count : null}
               />
             </>

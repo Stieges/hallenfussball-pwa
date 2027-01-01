@@ -26,6 +26,7 @@ import type { MatchBadgeModel, SpectatorClock, ViewMatchStatus } from '../../../
 import type { ResultFigures } from '../matchResult';
 import type { TeamLogo, TeamColors } from '../../../types/tournament';
 import { MatchMenuSlot, OriginalTimeNote } from '../MatchTimeShiftSlots';
+import { useMatchMenuColumn } from '../matchTimeShiftContext';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -112,6 +113,7 @@ export const MatchCardDesktop: React.FC<MatchCardDesktopProps> = ({
 }) => {
   const { t } = useTranslation('tournament');
   const [isHovered, setIsHovered] = useState(false);
+  const menuSpalte = useMatchMenuColumn();
 
   const isLive = status === 'running';
 
@@ -149,13 +151,15 @@ export const MatchCardDesktop: React.FC<MatchCardDesktopProps> = ({
     border: `${cssVars.borderWidth.thin} solid ${isLive ? cssVars.colors.borderActive : cssVars.colors.border}`,
   };
 
-  const hasFieldColumn = field !== undefined || Boolean(matchNumber && matchNumber > 0 && (Boolean(referee) || refereeTeam !== undefined));
+  // Platz für Teamnamen: die Zeile der Leitung hält ihn auch leer (Spalten bündig); die Zuschauer-Hälften brauchen das nicht
+  const teamSpalte = refereeTeam !== undefined && !(symmetric && refereeTeam === '');
+  const hasFieldColumn = field !== undefined || Boolean(matchNumber && matchNumber > 0 && (Boolean(referee) || teamSpalte));
   const rowStyle: CSSProperties = {
     display: 'grid',
-    // ohne Feld-Spalte (ein Feld, @ZP-116) eine Spalte weniger, sonst rutschen alle Zellen eine Spalte nach links
+    // Spalten wie Zellen: ohne Feld-Spalte (ein Feld, @ZP-116) eine weniger, mit Menü ⋮ eine mehr (@ZP-122); sonst bricht die Zeile um
     gridTemplateColumns: symmetric
       ? 'minmax(0, 1fr) auto minmax(0, 1fr)'
-      : hasFieldColumn ? 'auto auto 1fr auto 1fr auto' : 'auto 1fr auto 1fr auto',
+      : ['auto', hasFieldColumn && 'auto', '1fr auto 1fr auto', menuSpalte && 'auto'].filter(Boolean).join(' '),
     alignItems: 'center',
     gap: cssVars.spacing.md,
     padding: `${cssVars.spacing.sm} ${cssVars.spacing.md}`,
@@ -178,7 +182,9 @@ export const MatchCardDesktop: React.FC<MatchCardDesktopProps> = ({
     color: isLive ? cssVars.colors.primary : cssVars.colors.textSecondary,
     fontVariantNumeric: 'tabular-nums',
     ...schrumpfNie,
-    width: '11em', // fest: Uhrzeit und Abzeichen teilen die Spalte, die Feld-Spalte steht in jeder Zeile gleich (@OB-065)
+    // fest: Uhrzeit und Abzeichen teilen die Spalte, die Feld-Spalte steht in jeder Zeile gleich (@OB-065). In den Hälften der
+    // Vorschau mit Teamnamen ohne Abzeichen nur so breit wie die Uhrzeit, sonst bleibt dem Heim-Team zu wenig Platz (@W3-055)
+    width: symmetric && teamSpalte && badge?.kind !== 'badge' ? '5em' : '11em',
   };
 
   const fieldStyle: CSSProperties = {
@@ -186,8 +192,9 @@ export const MatchCardDesktop: React.FC<MatchCardDesktopProps> = ({
     color: cssVars.colors.textSecondary,
     ...schrumpfNie,
     minWidth: cssVars.touchTargets.primary,
-    // Teamnamen: feste Breite, sonst rücken die Teamspalten von Zeile zu Zeile (@W3-055)
-    ...(refereeTeam === undefined ? {} : { width: '11em' }),
+    // Teamnamen: feste Breite je Fensterbreite, sonst rücken die Teamspalten von Zeile zu Zeile (@W3-055); schmal bei 768 px,
+    // 15em bei 1024 px (langer Name in zwei Zeilen), 16em darüber
+    ...(teamSpalte ? { width: 'clamp(7em, calc(37.5vw - 17em), 16em)' } : {}),
   };
 
   const groupStyle: CSSProperties = {
@@ -233,7 +240,8 @@ export const MatchCardDesktop: React.FC<MatchCardDesktopProps> = ({
       {showGroupLabel && group && group !== 'all' ? t('matchCard.groupShort', { group }) : ''}
     </div>
   );
-  const menuCell = <MatchMenuSlot matchId={matchId} />;
+  // Die Zeile der Turnierleitung hält die Menü-Spalte auch dann, wenn ein Spiel kein Menü hat (gleiche Spalten je Zeile)
+  const menuCell = menuSpalte && !symmetric ? <div><MatchMenuSlot matchId={matchId} /></div> : <MatchMenuSlot matchId={matchId} />;
 
   // ---------------------------------------------------------------------------
   // Render

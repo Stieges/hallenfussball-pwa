@@ -118,7 +118,7 @@ export const GroupStageSchedule: React.FC<GroupStageScheduleProps> = ({
   const { sensors, sortedMatches, activeMatch, handleDragStart, handleDragEnd, handleDragCancel } = useScheduleDrag(matches, onMatchSwap);
   // Schiedsrichter-Auswahl aus einer Quelle (Teams pfeifen: Teamnamen, @W3-011)
   const refereeChoiceList = useRefereeChoices(refereeConfig, tournament?.teams);
-  const refereeTeamOf = (number: number | undefined) => teamRefereeName(refereeConfig, tournament?.teams, number); // @W3-055
+  const refereeTeamOf = useCallback((number: number | undefined) => teamRefereeName(refereeConfig, tournament?.teams, number), [refereeConfig, tournament?.teams]); // @W3-055
 
   // Spielplan 2.0: Expand state for mobile cards
   type ExpandType = 'live' | 'start' | 'summary' | null;
