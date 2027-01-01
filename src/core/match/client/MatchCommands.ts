@@ -59,6 +59,8 @@ export interface MatchCommandsDeps {
   sender: MatchCommandsSender;
   /** V14: Gast (`'guest'`) schreibt sofort `confirmed`, kein Sender. */
   accountId: string;
+  /** @TM-017: ein Eintrag an einem Spiel, das davor oder danach beendet ist, ist gespeichert und angezeigt (Spielende, Fortsetzen, Änderung). */
+  onResultTouched?: (matchId: string, eventId: string) => void;
 }
 
 /** RC1: die lokale Vorpruefung (`applyEvent`) hat das Ereignis abgelehnt -- nichts gespeichert. */
@@ -430,6 +432,10 @@ export class MatchCommands {
     // Fixrunde F4: der Eintrag ist gespeichert -- ein Fehler beim Aktualisieren der Anzeige darf den
     // Vertrag „ID = gespeichert“ nicht brechen (die Anzeige liest beim naechsten Lauf nach).
     await this.deps.engine.notifyStoreChange(matchId).catch(() => undefined);
+    const eventId = events[events.length - 1].id;
+    if (view.result.state.status === 'finished' || this.deps.engine.view(matchId)?.result.state.status === 'finished') {
+      this.deps.onResultTouched?.(ctx.matchId, eventId);
+    }
     if (accountId !== 'guest') {
       // Minor (Review Fixrunde 1): `.catch` statt nacktem `void` -- ein Fehler hier (z. B. IDB-
       // Lesefehler in OutboxSender.refresh()) darf keine unbehandelte Ablehnung werden. Das
@@ -437,6 +443,6 @@ export class MatchCommands {
       // `kick()`/`start()` sendet es nach.
       this.deps.sender.kick(matchId).catch(() => undefined);
     }
-    return events[events.length - 1].id;
+    return eventId;
   }
 }

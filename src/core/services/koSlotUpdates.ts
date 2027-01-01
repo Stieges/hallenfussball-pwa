@@ -47,6 +47,16 @@ function sameSlot(a: Match['slotA'], b: Match['slotA']): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
+/** @TM-250: Stehen die Seiten aus `updates` im Turnier? Maßgeblich ist das Team der Seite (offen = keines). */
+export function hasSlots(tournament: Tournament, updates: readonly MatchUpdate[]): boolean {
+  return updates.every((update) => {
+    const match = tournament.matches.find((candidate) => candidate.id === update.id);
+    return match !== undefined
+      && (!update.slotA || slotTeamId(match.slotA) === slotTeamId(update.slotA))
+      && (!update.slotB || slotTeamId(match.slotB) === slotTeamId(update.slotB));
+  });
+}
+
 /** Übernimmt Slot-Updates in ein Turnier (lokaler Stand nach dem Speichern). */
 export function applySlotUpdates(tournament: Tournament, updates: readonly MatchUpdate[]): Tournament {
   const byId = new Map(updates.map((update) => [update.id, update]));
