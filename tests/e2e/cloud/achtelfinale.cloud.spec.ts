@@ -11,7 +11,7 @@ import { test, expect } from './fixtures';
 import { deleteCup, svc } from './coadminEinsatz';
 import { newRoleContext } from './engineHelpers';
 import { safeCleanup } from './helpers';
-import { appendOwner, regularResultEvents } from './turniertag/steps/playViaRpc';
+import { appendOwner, eventOf } from './turniertag/steps/playViaRpc';
 import type { TurniertagMatch } from './turniertag/steps/shared';
 import { neuLaden } from '../helpers/neuLaden';
 import { localDateIso } from '../../../src/core/view/time';
@@ -85,11 +85,25 @@ async function abpfeifen(page: Page, id: string, label: string, sieger: 'home' |
   return (sieger === 'home' ? vorher.team_a_id : vorher.team_b_id) ?? '';
 }
 
+/**
+ * Ergebnis für ein Spiel mit nur einem Abschnitt (Voreinstellung Fußball): Anpfiff, Tore, Abpfiff -- in der Vergangenheit.
+ * `regularResultEvents` des Turniertag-Cups spielt zwei Abschnitte, den zweiten lehnt der Server hier ab.
+ */
+function ergebnis(match: Spiel | TurniertagMatch, toreA: number, toreB: number): ReturnType<typeof eventOf>[] {
+  const start = Date.now() - 600_000;
+  const tore = [...Array<string | null>(toreA).fill(match.team_a_id), ...Array<string | null>(toreB).fill(match.team_b_id)];
+  return [
+    eventOf('MATCH_START', start, start),
+    ...tore.map((teamId, i) => eventOf('GOAL', start + (i + 1) * 1000, start, { teamId })),
+    eventOf('MATCH_END', start + (tore.length + 1) * 1000, start),
+  ];
+}
+
 /** Vorbedingung am Server: `label` mit Sieg der Heimseite (2:1). */
 async function heimsiegAmServer(id: string, label: string): Promise<string> {
   await expect.poll(async () => (await spiel(id, label)).team_b_id, { timeout: WARTEN }).not.toBeNull();
   const match = await spiel(id, label);
-  const events = regularResultEvents(match, 2, 1);
+  const events = ergebnis(match, 2, 1);
   const result = await appendOwner(match.id, events);
   expect(result.results.map((r) => r.status), label).toEqual(events.map(() => 'accepted'));
   return match.team_a_id ?? '';
@@ -121,7 +135,7 @@ test('@TM-187 Achtelfinale speichern, neu laden, Sieger rücken über drei Runde
       .sort((a, b) => nummer(String(a.id)) - nummer(String(b.id)))[rang - 1].id);
     for (const match of alle.filter((m) => m.phase === 'groupStage')) {
       const heim = nummer(match.team_a_id) < nummer(match.team_b_id);
-      const events = regularResultEvents(match, heim ? 2 : 0, heim ? 0 : 2);
+      const events = ergebnis(match, heim ? 2 : 0, heim ? 0 : 2);
       const result = await appendOwner(match.id, events);
       expect(result.results.map((r) => r.status)).toEqual(events.map(() => 'accepted'));
     }
