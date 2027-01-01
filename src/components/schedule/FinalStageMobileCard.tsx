@@ -260,6 +260,7 @@ export const FinalStageMobileCard: React.FC<FinalStageMobileCardProps> = (props)
                 ariaLabel={t('sortable.refereeForMatch', { number: match.matchNumber })}
                 disabled={isRunning || isFinished /* @ZP-093 */}
                 changed={hasPendingRef}
+                textSize="lg"
                 value={displayedRef ?? ''}
                 options={[{ value: '', label: '-' }, ...refereeOptions]}
                 onChange={(value) => onRefereeChange(match.id, value ? parseInt(value, 10) : null)}
@@ -273,6 +274,7 @@ export const FinalStageMobileCard: React.FC<FinalStageMobileCardProps> = (props)
                 ariaLabel={t('sortable.fieldForMatch', { number: match.matchNumber })}
                 disabled={isRunning || isFinished /* @ZP-093 */}
                 changed={hasPendingField}
+                textSize="lg"
                 value={displayedField ?? 1}
                 options={fieldOptions}
                 onChange={(value) => onFieldChange(match.id, parseInt(value, 10))}

@@ -21,13 +21,15 @@ export interface WrapSelectProps {
   changed?: boolean;
   /** Text, wenn der gespeicherte Wert zu keinem Eintrag mehr passt; der Wert selbst bleibt unverändert */
   missingLabel?: string;
+  /** Größe des sichtbaren Werts; ohne Angabe klein (Tabellen und Karten am PC) */
+  textSize?: 'lg';
 }
 
 /** Eine Nummer bleibt beim Wort davor („Schiedsrichter 2“ bricht nicht zwischen beiden um) */
 const NUMBER_GAP = / (?=\d+(?: |$))/g;
 const keepNumber = (label: string): string => label.replace(NUMBER_GAP, '\u00a0');
 
-export const WrapSelect = ({ value, options, onChange, ariaLabel, disabled = false, changed = false, missingLabel = '-' }: WrapSelectProps) => {
+export const WrapSelect = ({ value, options, onChange, ariaLabel, disabled = false, changed = false, missingLabel = '-', textSize }: WrapSelectProps) => {
   const selected = options.find((option) => String(option.value) === String(value));
   const shownLabel = selected?.label ?? missingLabel;
   const boxStyle: CSSProperties = {
@@ -39,7 +41,7 @@ export const WrapSelect = ({ value, options, onChange, ariaLabel, disabled = fal
     borderRadius: cssVars.borderRadius.sm,
     backgroundColor: cssVars.colors.background,
     color: disabled ? cssVars.colors.textSecondary : cssVars.colors.textPrimary,
-    fontSize: cssVars.fontSizes.sm,
+    fontSize: textSize === 'lg' ? cssVars.fontSizes.lg : cssVars.fontSizes.sm,
     fontWeight: cssVars.fontWeights.semibold,
   };
 

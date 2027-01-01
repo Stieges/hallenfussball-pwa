@@ -30,11 +30,12 @@ const LANG = [
 /** Verschieden lange Namen; `gemischt`: benannte Schiedsrichter und zwei Spiele ohne, `pfeifen`: Teams pfeifen */
 const GEMISCHT = ['FC Nord', LANG[1], 'SG Hafen', LANG[3], 'VfL Mitte', 'TSV Westtal'];
 
-type Variante = 'kurz' | 'lang' | 'gemischt' | 'pfeifen';
+/** `offen`: Finalteams stehen noch nicht fest (niedrige Zeilen), letzte Zeile ohne Schiedsrichter */
+type Variante = 'kurz' | 'lang' | 'gemischt' | 'pfeifen' | 'offen';
 
-function turnier(variante: Variante): Record<string, unknown> {
-  const namen = variante === 'lang' ? LANG : variante === 'kurz' ? KURZ : GEMISCHT;
-  const ohneSr = (n: number): boolean => variante === 'gemischt' && (n === 3 || n === 8);
+function turnier(variante: Variante, mehr: Record<string, unknown> = {}): Record<string, unknown> {
+  const namen = variante === 'lang' ? LANG : variante === 'kurz' || variante === 'offen' ? KURZ : GEMISCHT;
+  const ohneSr = (n: number): boolean => (variante === 'gemischt' && (n === 3 || n === 8)) || (variante === 'offen' && (n === 3 || n === 8 || n === 10));
   const [f1, f2] = variante === 'lang' ? [11, 12] : [1, 2];
   const uhr = (slot: number): string => `2026-03-14T${String(9 + Math.floor(slot / 4)).padStart(2, '0')}:${String((slot % 4) * 15).padStart(2, '0')}:00.000Z`;
   const basis = (n: number, slot: number, feld: number) => ({
@@ -44,6 +45,9 @@ function turnier(variante: Variante): Record<string, unknown> {
   const team = (i: number) => ({ kind: 'team', teamId: teamId(i) });
   const gruppe = (n: number, slot: number, feld: number, g: 'A' | 'B', a: number, b: number) => ({ ...basis(n, slot, feld), phase: 'groupStage', group: g, slotA: team(a), slotB: team(b) });
   const runde = (n: number, slot: number, feld: number, phase: string, label: string, a: number, b: number) => ({ ...basis(n, slot, feld), isFinal: true, phase, label, slotA: team(a), slotB: team(b) });
+  const rang = (group: string, rank: number) => ({ kind: 'pending', source: { kind: 'groupRank', group, rank } });
+  const aus = (n: number, role: 'winner' | 'loser') => ({ kind: 'pending', source: { kind: 'matchResult', matchId: matchId(n), role } });
+  const offen = (spiel: Record<string, unknown>, slotA: unknown, slotB: unknown) => (variante === 'offen' ? { ...spiel, slotA, slotB } : spiel);
   return buildVisualTournament({
     id: ID, title: 'Nordstadt Hallencup',
     extra: {
@@ -53,15 +57,18 @@ function turnier(variante: Variante): Record<string, unknown> {
       refereeConfig: variante === 'pfeifen' ? { mode: 'teams' } : {
         mode: 'organizer', numberOfReferees: 2,
         ...(variante === 'lang' ? { refereeNames: { 1: 'Spielleitung Weißenberger-Unterholzner Nachwuchs', 2: 'Spielleitung Oberbergkirchen-Hinterweidach Zwei' } } : {}),
-        ...(variante === 'gemischt' ? { refereeNames: { 1: 'Ida', 2: 'Spielleitung Weißenberger-Unterholzner Nachwuchs' } } : {}),
+        ...(variante === 'gemischt' || variante === 'offen' ? { refereeNames: { 1: 'Ida', 2: 'Spielleitung Weißenberger-Unterholzner Nachwuchs' } } : {}),
       },
       teams: namen.map((name, i) => ({ id: teamId(i + 1), name, group: i < 3 ? 'A' : 'B' })),
       matches: [
         gruppe(1, 0, f1, 'A', 1, 2), gruppe(2, 0, f2, 'B', 4, 5), gruppe(3, 1, f1, 'A', 3, 1), gruppe(4, 1, f2, 'B', 6, 4),
         gruppe(5, 2, f1, 'A', 2, 3), gruppe(6, 2, f2, 'B', 5, 6),
-        runde(7, 3, f1, 'semifinal', '1. Halbfinale', 1, 5), runde(8, 3, f2, 'semifinal', '2. Halbfinale', 4, 2),
-        runde(9, 4, f1, 'thirdPlace', 'Spiel um Platz 3', 5, 2), runde(10, 5, f2, 'final', 'Finale', 1, 4),
+        offen(runde(7, 3, f1, 'semifinal', '1. Halbfinale', 1, 5), rang('A', 1), rang('B', 2)),
+        offen(runde(8, 3, f2, 'semifinal', '2. Halbfinale', 4, 2), rang('B', 1), rang('A', 2)),
+        offen(runde(9, 4, f1, 'thirdPlace', 'Spiel um Platz 3', 5, 2), aus(7, 'loser'), aus(8, 'loser')),
+        offen(runde(10, 5, f2, 'final', 'Finale', 1, 4), aus(7, 'winner'), aus(8, 'winner')),
       ],
+      ...mehr,
     },
   });
 }
@@ -69,14 +76,14 @@ function turnier(variante: Variante): Record<string, unknown> {
 type Seed = (d: Record<string, unknown>) => Promise<void>;
 type Thema = 'light' | 'dark';
 
-async function bearbeiten(page: Page, seed: Seed, o: { breite: number; hoehe?: number; variante?: Variante; thema?: Thema }): Promise<void> {
+async function bearbeiten(page: Page, seed: Seed, o: { breite: number; hoehe?: number; variante?: Variante; thema?: Thema; mehr?: Record<string, unknown> }): Promise<void> {
   await freezeClock(page);
   await page.setViewportSize({ width: o.breite, height: o.hoehe ?? 900 });
   await page.addInitScript((thema) => {
     localStorage.setItem('hallenfussball-settings', JSON.stringify({ language: 'de' }));
     localStorage.setItem('hallenfussball-theme', JSON.stringify(thema));
   }, o.thema ?? 'light');
-  await seed({ tournaments: [turnier(o.variante ?? 'kurz')] });
+  await seed({ tournaments: [turnier(o.variante ?? 'kurz', o.mehr)] });
   await page.goto(`/#/tournament/${ID}/schedule`);
   await page.getByTestId('schedule-edit-start').click();
   await expect(page.getByTestId('schedule-edit-save')).toBeVisible();
@@ -100,6 +107,7 @@ const messeAuswahlen = (page: Page): Promise<Auswahl[]> => page.evaluate(() => {
     if (anzeige) {
       const text = anzeige.getBoundingClientRect();
       const pfeil = s.parentElement?.querySelector('svg')?.getBoundingClientRect();
+      if (pfeil && (pfeil.left < r.left || pfeil.right > r.right || pfeil.top < r.top || pfeil.bottom > r.bottom)) {fehler.push('Pfeil abgeschnitten');}
       if (anzeige.textContent?.replace(/\u00a0/g, ' ').trim() !== wert) {fehler.push(`Anzeige „${anzeige.textContent}“ statt „${wert}“`);}
       if (anzeige.scrollWidth > anzeige.clientWidth + 1 || anzeige.scrollHeight > anzeige.clientHeight + 1) {fehler.push('Text abgeschnitten');}
       if (text.left < r.left - 0.5 || text.right > r.right + 0.5 || text.top < r.top - 0.5 || text.bottom > r.bottom + 0.5) {fehler.push('Text ragt heraus');}
@@ -134,6 +142,18 @@ const messeBreite = (page: Page) => page.evaluate(() => ({
     .filter((v) => v.getBoundingClientRect().width > 0)
     .map((v) => v.scrollWidth - v.clientWidth),
 }));
+
+/** Seitlicher und senkrechter Überstand des Scrollbereichs um die Finaltabelle */
+const messeRollbereich = (page: Page) => page.locator('.final-stage-schedule .desktop-view').evaluate((v) => ({ quer: v.scrollWidth - v.clientWidth, hoch: v.scrollHeight - v.clientHeight }));
+
+/** Abstände der Gruppenkarte: zwischen Auswahl und Uhrzeit und um das Wort „gegen“ */
+const messeAbstaende = (page: Page) => page.locator('.group-stage-schedule [data-match-card] [data-teamname]').first().evaluate((heim) => {
+  const zeit = heim.previousElementSibling!;
+  return {
+    vorZeit: Math.round(zeit.getBoundingClientRect().left - zeit.previousElementSibling!.getBoundingClientRect().right),
+    gegen: getComputedStyle(heim.nextElementSibling!).paddingLeft,
+  };
+});
 
 /** Linke Kanten von Uhrzeit, Heim, Gast und Feld je Zeile (Gruppenkarten und Finaltabelle) */
 const messeKanten = (page: Page) => page.evaluate(() => {
@@ -216,6 +236,19 @@ test.describe('@ZP-118 Bearbeiten-Modus: Feld und Schiedsrichter lesbar', () => 
       await bild(page, `${breite}-namen-finalrunde`, '.final-stage-schedule');
       await bild(page, `${breite}-namen-gruppenphase`, '.group-stage-schedule');
     }
+    await bearbeiten(page, seedIndexedDB, { breite: 1440, variante: 'offen' });
+    await bild(page, '1440-offen-finalrunde', '.final-stage-schedule');
+    // Rückfrage nur mit Warnungen: kurze Pausen unter der Mindestpause, keine Überschneidung
+    await bearbeiten(page, seedIndexedDB, { breite: 1440, mehr: { groupPhaseBreakDuration: 10 } });
+    // Spiel 1 und 5 tauschen: neue kurze Pausen, aber keine Doppelbelegung
+    await page.getByTestId(`swap-with-${matchId(1)}`).filter({ visible: true }).first().click();
+    await page.getByTestId('swap-with-select').selectOption(matchId(5));
+    await page.getByTestId('confirm-dialog-confirm').click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await page.getByTestId('schedule-edit-save').click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
+    await bild(page, '1440-warnung-konflikt');
   });
 
   for (const variante of ['kurz', 'lang'] as const) {
@@ -277,7 +310,7 @@ test.describe('@ZP-118 Bearbeiten-Modus: Feld und Schiedsrichter lesbar', () => 
   }
 
   for (const variante of ['gemischt', 'pfeifen'] as const) {
-    for (const breite of [1024, 1440]) {
+    for (const breite of [1024, 1025, 1100, 1440]) {
       test(`Uhrzeit, Teams und Feld stehen in allen Zeilen untereinander · ${variante} · ${breite}`, async ({ page, seedIndexedDB }) => {
         await bearbeiten(page, seedIndexedDB, { breite, variante });
         const { karten, zeilen } = await messeKanten(page);
@@ -295,6 +328,41 @@ test.describe('@ZP-118 Bearbeiten-Modus: Feld und Schiedsrichter lesbar', () => 
         expect(await ueberhoheKaesten(page)).toEqual([]);
       });
     }
+  }
+
+  // Finalteams noch offen: niedrige Zeilen, die unsichtbaren Einträge dürfen keinen Rollbalken erzeugen
+  for (const breite of [1024, 1440]) {
+    test(`offene Finalteams: kein zusätzlicher Rollbalken in der Finaltabelle · ${breite}`, async ({ page, seedIndexedDB }) => {
+      await bearbeiten(page, seedIndexedDB, { breite, variante: 'offen' });
+      const finale = (await messeAuswahlen(page)).filter((a) => a.gruppe === 'finalrunde');
+      expect(finale).toHaveLength(8);
+      expect(finale.flatMap((a) => a.fehler)).toEqual([]);
+      const rollen = await messeRollbereich(page);
+      expect(rollen.hoch).toBeLessThanOrEqual(0);
+      expect(rollen.quer).toBeLessThanOrEqual(0);
+    });
+  }
+
+  // Enge Abstände bis 1024 px, darüber wachsend, ab 1088 px wie gewohnt (1025 px: Wortprüfung unten)
+  for (const [breite, vorZeit, gegen] of [[1024, 8, '0px'], [1100, 16, '8px'], [1440, 16, '8px']] as const) {
+    test(`Abstände in der Gruppenphase · ${breite}`, async ({ page, seedIndexedDB }) => {
+      await bearbeiten(page, seedIndexedDB, { breite });
+      expect(await messeAbstaende(page)).toEqual({ vorZeit, gegen });
+    });
+  }
+
+  for (const breite of [360, 390]) {
+    test(`Auswahl am Handy: sichtbarer Text groß, „Schiedsrichter 2“ einzeilig · ${breite}`, async ({ page, seedIndexedDB }) => {
+      await bearbeiten(page, seedIndexedDB, { breite, hoehe: 844 });
+      expect((await messeAuswahlen(page)).flatMap((a) => a.fehler)).toEqual([]);
+      const werte = await page.locator('.final-stage-schedule .mobile-view [data-select-value]').evaluateAll((liste) => liste.map((w) => {
+        const bereich = document.createRange();
+        bereich.selectNodeContents(w);
+        return { schrift: parseFloat(getComputedStyle(w).fontSize), zeilen: new Set([...bereich.getClientRects()].map((r) => Math.round(r.top))).size };
+      }));
+      expect(werte).toHaveLength(8);
+      expect(werte.filter((w) => w.schrift < 16 || w.zeilen !== 1)).toEqual([]);
+    });
   }
 
   for (const breite of [360, 390]) {

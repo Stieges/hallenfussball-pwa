@@ -20,6 +20,7 @@ import type { RefereeChoice } from './refereeChoices';
 import { SwapWithButton } from './SwapWithButton';
 import { Versus, WrapSelect } from '../ui/atoms';
 import { SlashBreaks } from '../ui/atoms/TeamName';
+import styles from './SortableDesktopCard.module.css';
 
 /** Auswahl-Eintrag (Schiedsrichter aus `refereeChoices`, Feld) */
 type SelectOption = RefereeChoice;
@@ -177,7 +178,6 @@ export const SortableDesktopCard: React.FC<SortableDesktopCardProps> = ({
             ? cssVars.colors.statusLiveRowBg
             : cssVars.colors.surface,
   };
-
   // Conflict indicator - touch target of 44px
   const conflictIndicatorStyle: CSSProperties = {
     display: 'flex',
@@ -261,13 +261,13 @@ export const SortableDesktopCard: React.FC<SortableDesktopCardProps> = ({
           )}
 
           {/* Time */}
-          <div style={timeStyle}>{isDragging ? '↕️' : match.time}</div>
+          <div className={styles.time} style={timeStyle}>{isDragging ? '↕️' : match.time}</div>
 
           {/* Home Team */}
           <div style={{ ...teamNameStyle, textAlign: 'right' }} data-teamname><SlashBreaks text={sideName(match, 'A', sides)} /></div>
 
           {/* VS */}
-          <div style={vsStyle}><Versus /></div>
+          <div className={styles.versus} style={vsStyle}><Versus /></div>
 
           {/* Away Team */}
           <div style={teamNameStyle} data-teamname><SlashBreaks text={sideName(match, 'B', sides)} /></div>

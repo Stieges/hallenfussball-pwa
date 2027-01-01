@@ -1,0 +1,10 @@
+/* @ZP-118: Abstände der Gruppenkarte. Eng bis 1024 px, damit den Teamnamen Platz für ganze Wörter bleibt; darüber wächst
+   die Luft um „gegen“ und zwischen Auswahl und Uhrzeit bis zum normalen Maß (erreicht ab 1088 px). Ein harter Sprung
+   bei 1025 px teilte lange Wörter mitten durch (@ZM-207). */
+.time {
+  margin-left: clamp(0px, calc((100vw - 1024px) / 8), var(--spacing-sm));
+}
+
+.versus {
+  padding: 0 clamp(0px, calc((100vw - 1024px) / 8), var(--spacing-sm));
+}

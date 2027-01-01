@@ -4,6 +4,9 @@
   align-items: center;
   justify-content: space-between;
   text-align: left;
+  /* die unsichtbaren Einträge ragen unten heraus; ohne Begrenzung rechnet ein Rollbereich sie mit (@ZP-118).
+     `clip`, nicht `hidden`: die Mindestbreite aus dem Inhalt bleibt erhalten */
+  overflow: clip;
 }
 
 /* Fokusring der durchsichtigen Auswahl am sichtbaren Kasten */
