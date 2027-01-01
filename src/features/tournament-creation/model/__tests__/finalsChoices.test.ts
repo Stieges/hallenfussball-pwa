@@ -19,7 +19,7 @@ describe('@TM-175:teil nur Finalrunden, die aufgehen', () => {
     [4, 3, [4, 8], 'top-4'],
     [4, 4, [4, 8], 'top-4'],
     [8, 2, [8], 'top-8'],
-    [8, 3, [8], 'top-8'],
+    [8, 3, [8, 16], 'top-8'],
   ])('@TM-175:teil %i Gruppen zu %i → %j, Vorgabe %s', (groups, perGroup, teams, preset) => {
     expect(offered(groups, perGroup)).toEqual(teams);
     expect(finalsChoices(data(groups, perGroup)).defaultPreset).toBe(preset);
