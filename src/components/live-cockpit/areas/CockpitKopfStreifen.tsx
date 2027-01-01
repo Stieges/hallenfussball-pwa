@@ -10,7 +10,8 @@ import { merkeRueckkehr } from '../../../features/auth/utils/loginRueckkehr';
 import { OutboxNotice } from '../../../features/collaboration/outbox/OutboxNotice';
 import type { OutboxStatus } from '../../../core/match/client/outboxTypes';
 import { useNeuBesetzt } from '../../../hooks/neuBesetztContext';
-import { LeadDecidedNote, NeuBesetztMarke } from '../../ui/atoms';
+import { LeadDecidedNote, NeuBesetztMarke, RefereeTeam } from '../../ui/atoms';
+import { cssVars } from '../../../design-tokens';
 import { MatchAdvancementContext } from '../../schedule/matchAdvancementContext';
 import { CockpitHallHinweis } from '../../../features/hallenton/ui/CockpitHallHinweis';
 import type { CockpitZustand } from '../model/cockpitPhase';
@@ -20,6 +21,8 @@ import shell from '../LiveCockpitShell.module.css';
 export interface CockpitKopfStreifenProps {
   tournamentId: string;
   matchId: string;
+  /** „Teams pfeifen“: pfeifendes Team des gezeigten Spiels (@W3-055). */
+  schiriTeam?: string;
   /** Feld des Spiels (`field-N`) und Zustand im Cockpit: Hinweise zum Hallen-Lautsprecher (H4-12, @HT-039). */
   feldId: string | undefined;
   zustand: CockpitZustand;
@@ -33,6 +36,8 @@ export interface CockpitKopfStreifenProps {
   /** Anzahl übergebener Einträge, wenn das Gerät nur noch zusieht (B-50), sonst `null`. */
   nurZusehen: number | null;
 }
+
+const schiriStil = { margin: 0, textAlign: 'center' as const, fontSize: cssVars.fontSizes.sm, color: cssVars.colors.textSecondary };
 
 type AusgangsHinweisProps = Pick<React.ComponentProps<typeof OutboxNotice>, 'status' | 'matchId' | 'onReload'>;
 
@@ -50,7 +55,7 @@ function AusgangsHinweis(props: AusgangsHinweisProps): ReactElement {
   return useInRouterContext() ? <AusgangsHinweisMitAnmelden {...props} /> : <OutboxNotice {...props} />;
 }
 
-export function CockpitKopfStreifen({ tournamentId, matchId, feldId, zustand, verdeckt, readOnly, fremdGesteuert, outboxStatus, onOutboxReload, nurZusehen }: CockpitKopfStreifenProps): ReactElement {
+export function CockpitKopfStreifen({ tournamentId, matchId, schiriTeam, feldId, zustand, verdeckt, readOnly, fremdGesteuert, outboxStatus, onOutboxReload, nurZusehen }: CockpitKopfStreifenProps): ReactElement {
   const { t } = useTranslation('cockpit');
   const { t: tt } = useTranslation('tournament'); // das Wort der Marke steht nur einmal (tournament:matchCard.neuBesetzt)
   // @TM-070/@TM-165: das geöffnete Spiel wurde neu besetzt und ist noch nicht angepfiffen (nur Leitung und Helfer; die Zeile hinter dem Anpfiff entfällt auch ohne neuen Stand vom Server)
@@ -59,6 +64,7 @@ export function CockpitKopfStreifen({ tournamentId, matchId, feldId, zustand, ve
   const entschieden = useContext(MatchAdvancementContext)?.leadDecided(matchId) === true && zustand === 'vorAnpfiff';
   return (
     <>
+      {schiriTeam && <p style={schiriStil}><RefereeTeam team={schiriTeam} matchId={`cockpit-${matchId}`} /></p>}
       {entschieden && <LeadDecidedNote testId="cockpit-entscheidung" zentriert />}
       {neuBesetzt && <NeuBesetztMarke testId="cockpit-neu-besetzt">{tt('matchCard.neuBesetzt')}</NeuBesetztMarke>}
       {/* @FU-109: Statuszeile im normalen Fluss unter der Anzeigetafel (Review Version-Fix R1) */}

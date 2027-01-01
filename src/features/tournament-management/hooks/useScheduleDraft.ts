@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { generateFullSchedule, type GeneratedSchedule } from '../../../core/generators';
 import type { Tournament } from '../../../types/tournament';
 import { detectAllConflicts } from '../../schedule-editor/utils/scheduleConflicts';
+import { nameTeamRefereeConflicts } from '../../schedule-editor/utils/teamRefereeConflicts';
 import type { ScheduleConflict } from '../../schedule-editor/types';
 import { applyDraftSteps, changedValues, type DraftResult, type DraftStep } from '../schedule-draft/draftSteps';
 import { describeSkipped, matchNumberLookup } from '../schedule-draft/draftTexts';
@@ -64,12 +65,13 @@ export interface ScheduleDraftControls {
 
 /** Konflikte der Spiele eines Turniers (Zeiten, Felder, Schiedsrichter, Pausen); auch für Änderungen direkt am Spiel. */
 export function conflictsOf(tournament: Tournament, matches: Tournament['matches']): ScheduleConflict[] {
-  return detectAllConflicts(matches, tournament.teams, {
+  const conflicts = detectAllConflicts(matches, tournament.teams, {
     timing: tournament,
     minBreakMinutes: tournament.groupPhaseBreakDuration ?? 0,
     checkRefereeConflicts: tournament.refereeConfig?.mode !== 'none',
     checkFieldConflicts: tournament.numberOfFields > 1,
   });
+  return nameTeamRefereeConflicts(conflicts, tournament.refereeConfig, tournament.teams); // @W3-055
 }
 
 export function useScheduleDraft({ tournament, schedule, saveTournament, showSuccess, showWarning, showError }: UseScheduleDraftOptions): ScheduleDraftControls {

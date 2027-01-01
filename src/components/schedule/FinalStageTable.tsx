@@ -25,6 +25,7 @@ import { SwapWithButton } from './SwapWithButton';
 import { MatchNeuBesetztSlot } from './MatchNeuBesetztSlot';
 import { MatchActionTrigger } from './actionMenu/MatchActionTrigger';
 import type { RefereeChoice } from './refereeChoices';
+import { RefereeTeam } from '../ui/atoms/RefereeTeam';
 
 export interface FinalStageTableProps {
   sortedMatches: ScheduledMatch[];
@@ -38,6 +39,8 @@ export interface FinalStageTableProps {
   canSwap: boolean;
   pendingChanges?: { refereeAssignments: Record<string, number | null>; fieldAssignments: Record<string, number> };
   refereeChoiceList: RefereeChoice[];
+  /** „Teams pfeifen“: Teamname zur Nummer, sonst `undefined` (@W3-055) */
+  refereeTeamOf: (number: number | undefined) => string | undefined;
   fieldOptions: Array<{ value: number; label: string }>;
   openMenu?: (matchId: string) => void;
   inlineForfeit?: MatchForfeitActions;
@@ -53,7 +56,7 @@ export interface FinalStageTableProps {
 
 export const FinalStageTable: React.FC<FinalStageTableProps> = ({
   sortedMatches, sides, statusOf, showReferees, showFields, editingSchedule, editable, canEndRunning, canSwap, pendingChanges,
-  refereeChoiceList, fieldOptions, openMenu, inlineForfeit, onScoreChange, onRefereeChange, onFieldChange, changeAuthorOf, restPauses, showRestReason, phasePause,
+  refereeChoiceList, refereeTeamOf, fieldOptions, openMenu, inlineForfeit, onScoreChange, onRefereeChange, onFieldChange, changeAuthorOf, restPauses, showRestReason, phasePause,
 }) => {
   const { t } = useTranslation('tournament');
   // @ZP-118: im Bearbeiten-Modus schmalerer Seitenabstand, damit Auswahlfelder und Namen Platz haben (1024 px, lange Namen)
@@ -163,6 +166,7 @@ export const FinalStageTable: React.FC<FinalStageTableProps> = ({
                       const hasPendingRef = pendingChanges?.refereeAssignments[match.id] !== undefined;
                       const displayedRef = hasPendingRef ? pendingChanges.refereeAssignments[match.id] : match.referee;
                       const isPendingChange = hasPendingRef;
+                      const team = refereeTeamOf(displayedRef ?? undefined);
                       return (
                         <td style={{ ...tdStyle, textAlign: 'center', padding: editingSchedule ? cssVars.spacing.xs : cssVars.spacing.sm, backgroundColor: isPendingChange ? cssVars.colors.editorDragActiveBg : undefined }}>
                           {editingSchedule && onRefereeChange ? (
@@ -174,7 +178,7 @@ export const FinalStageTable: React.FC<FinalStageTableProps> = ({
                               options={[{ value: '', label: '-' }, ...refereeChoiceList]}
                               onChange={(value) => onRefereeChange(match.id, value ? parseInt(value) : null)}
                             />
-                          ) : (<span style={{ fontWeight: cssVars.fontWeights.semibold }}>{displayedRef ?? '-'}</span>)}
+                          ) : (<span style={{ fontWeight: cssVars.fontWeights.semibold }}>{team ? <RefereeTeam team={team} matchId={match.id} short /> : team === '' ? '-' : displayedRef ?? '-'}</span>)}
                         </td>
                       );
                     })()}

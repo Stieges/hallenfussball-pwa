@@ -29,6 +29,7 @@ import { SCHEDULE_AUTO_SCROLL, useScheduleDrag } from './useScheduleDrag';
 import type { LiveMatch } from '../live-cockpit/types';
 import { NO_LIVE_MATCHES } from './noLiveMatches';
 import { useRefereeChoices } from './refereeChoices';
+import { teamRefereeName } from '../../core/models/refereeDisplay';
 import { SwapWithButton } from './SwapWithButton';
 import { focusScoreInput } from './actionMenu/focusScoreInput';
 import { useMatchActionMenu } from './actionMenu/useMatchActionMenu';
@@ -112,9 +113,10 @@ export const FinalStageSchedule: React.FC<FinalStageScheduleProps> = ({
   const { sensors, sortedMatches, activeMatch, handleDragStart, handleDragEnd, handleDragCancel } = useScheduleDrag(matches, onMatchSwap);
   // Schiedsrichter-Auswahl aus einer Quelle (Teams pfeifen: Teamnamen, @W3-011)
   const refereeChoiceList = useRefereeChoices(refereeConfig, tournament?.teams);
+  const refereeTeamOf = (number: number | undefined) => teamRefereeName(refereeConfig, tournament?.teams, number); // @W3-055
   // Eine Tippfläche je Spiel: die Aktionsauswahl (@SL-193); „Ergebnis eintragen“ setzt den Fokus auf das Eingabefeld des Spiels
   const menu = useMatchActionMenu({
-    rights: actionRights, liveMatches, matches, sides, numberOfFields, refereeChoices: refereeChoiceList,
+    rights: actionRights, liveMatches, matches, sides, numberOfFields, refereeChoices: refereeChoiceList, refereeTeamOf,
     onEnterResult: onScoreChange ? focusScoreInput : undefined, onNavigateToCockpit, onCorrect, onRefereeChange, onFieldChange, forfeit, reopenAllowed,
   });
   const openMenu = menu.enabled && !editingSchedule ? menu.open : undefined;
@@ -142,7 +144,7 @@ export const FinalStageSchedule: React.FC<FinalStageScheduleProps> = ({
     <FinalStageTable
       sortedMatches={sortedMatches} sides={sides} statusOf={statusOf} showReferees={!!showReferees} showFields={showFields}
       editingSchedule={editingSchedule} editable={editable} canEndRunning={canEndRunning} canSwap={onMatchSwap !== undefined}
-      pendingChanges={pendingChanges} refereeChoiceList={refereeChoiceList} fieldOptions={fieldOptions} openMenu={openMenu}
+      pendingChanges={pendingChanges} refereeChoiceList={refereeChoiceList} refereeTeamOf={refereeTeamOf} fieldOptions={fieldOptions} openMenu={openMenu}
       inlineForfeit={inlineForfeit} onScoreChange={onScoreChange} onRefereeChange={onRefereeChange} onFieldChange={onFieldChange}
       changeAuthorOf={changeAuthorOf} restPauses={restPauses} showRestReason={showRestReason} phasePause={phasePause}
     />
@@ -262,6 +264,7 @@ export const FinalStageSchedule: React.FC<FinalStageScheduleProps> = ({
                 hasPendingRef={hasPendingRef}
                 hasPendingField={hasPendingField}
                 refereeOptions={refereeChoiceList}
+                refereeTeam={refereeTeamOf((hasPendingRef ? pendingChanges.refereeAssignments[match.id] : match.referee) ?? undefined)}
                 fieldOptions={fieldOptions}
                 onRefereeChange={onRefereeChange}
                 onFieldChange={onFieldChange}

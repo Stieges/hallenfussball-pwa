@@ -472,8 +472,18 @@ export function balanceRefereeWorkloads(
  */
 export function getRefereeStats(
   matches: Match[],
-  refereeConfig: RefereeConfig | undefined
+  refereeConfig: RefereeConfig | undefined,
+  teams: ReadonlyArray<{ name: string; isRemoved?: boolean }> = []
 ): { refereeId: number; name: string; count: number; percentage: number }[] {
+  // „Teams pfeifen“: gezählt wird je Team mit Namen, nicht je „Schiedsrichter n“ (@W3-055)
+  if (refereeConfig?.mode === 'teams') {
+    const active = matches.filter(m => m.matchStatus !== 'skipped' && m.matchStatus !== 'finished');
+    return teams.flatMap((team, index) => {
+      if (team.isRemoved) {return [];}
+      const count = active.filter(m => m.referee === index + 1).length;
+      return [{ refereeId: index + 1, name: team.name, count, percentage: active.length > 0 ? Math.round((count / active.length) * 100) : 0 }];
+    });
+  }
   if (!refereeConfig || refereeConfig.mode === 'none' || !refereeConfig.numberOfReferees) {
     return [];
   }

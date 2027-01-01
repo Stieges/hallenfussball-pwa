@@ -740,7 +740,7 @@ export const TournamentCreationScreen: React.FC<TournamentCreationScreenProps> =
                   icon={<Icons.Check />}
                   size={isMobile ? 'sm' : 'md'}
                 >
-                  {isMobile ? 'Speichern' : 'Als Entwurf speichern'}
+                  {t(isMobile ? 'navigation.saveShort' : 'navigation.saveDraft')}
                 </Button>
               )}
 

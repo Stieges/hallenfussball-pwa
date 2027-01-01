@@ -50,6 +50,7 @@ export interface MatchCardProps {
   group?: string;
   /** Referee name */
   referee?: string;
+  refereeTeam?: string; // „Teams pfeifen“: Name statt Nummer (@W3-055)
   /** Whether to show group label (hide for single-group tournaments) */
   showGroupLabel?: boolean;
   /** Home team */
@@ -93,6 +94,7 @@ export const MatchCard: React.FC<MatchCardProps> = ({
   field,
   group,
   referee,
+  refereeTeam,
   showGroupLabel = true,
   homeTeam,
   awayTeam,
@@ -193,6 +195,7 @@ export const MatchCard: React.FC<MatchCardProps> = ({
         group={group}
         showGroupLabel={showGroupLabel}
         referee={referee}
+        refereeTeam={refereeTeam}
         status={status}
         result={result}
         badge={badge}

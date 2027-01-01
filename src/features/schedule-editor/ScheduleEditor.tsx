@@ -351,6 +351,7 @@ export const ScheduleEditor: React.FC<ScheduleEditorProps> = ({
     timing: tournament,
     minBreakMinutes: tournament.groupPhaseBreakDuration ?? 2,
     checkRefereeConflicts: tournament.refereeConfig?.mode !== 'none',
+    refereeConfig: tournament.refereeConfig,
     checkFieldConflicts: true,
     enabled: isEditing,
   });
@@ -568,8 +569,8 @@ export const ScheduleEditor: React.FC<ScheduleEditorProps> = ({
 
   // Get referee stats
   const refereeStats = useMemo(
-    () => getRefereeStats(tournament.matches, tournament.refereeConfig),
-    [tournament.matches, tournament.refereeConfig]
+    () => getRefereeStats(tournament.matches, tournament.refereeConfig, tournament.teams),
+    [tournament.matches, tournament.refereeConfig, tournament.teams]
   );
 
   // Check if there are unsaved changes (using local history)
@@ -683,6 +684,7 @@ export const ScheduleEditor: React.FC<ScheduleEditorProps> = ({
                         <DraggableMatch
                           match={match}
                           teams={tournament.teams}
+                          refereeConfig={tournament.refereeConfig}
                           tournament={tournament}
                           isEditing={isEditing}
                           isSelected={state.selectedMatchId === match.id}
@@ -732,6 +734,7 @@ export const ScheduleEditor: React.FC<ScheduleEditorProps> = ({
                 <DraggableMatch
                   match={activeMatch}
                   teams={tournament.teams}
+                  refereeConfig={tournament.refereeConfig}
                   tournament={tournament}
                   isEditing={true}
                   isSelected={true}

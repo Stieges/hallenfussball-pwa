@@ -741,6 +741,7 @@
     "groupPrefix": "Group {{group}}",
     "refereePrefix": "Referee {{referee}}",
     "refereeSR": "Referee {{referee}}",
+    "refereeTeam": "Referee: {{team}}",
     "groupShort": "Group {{group}}",
     "scoreAriaLive": "Score {{homeScore}}:{{awayScore}}, {{elapsed}}",
     "live": "Live",
@@ -2274,6 +2275,7 @@
     "refereeWorkload": "Referee workload:",
     "refereeLabel": "Referee:",
     "refereeAssigned": "Referee {{referee}} assigned to match {{match}}",
+    "refereeTeamDoubleBooked": "Referee: {{team}} is assigned to two matches at the same time",
     "reassignSummary": "{{referees}} referee assignments, {{fields}} field assignments adjusted",
     "breakViolation": "Team \"{{team}}\" has only a break of $t(sport:zeit.minuteCount, {\"count\": {{pause}} }) (at least $t(sport:zeit.minuteCount, {\"count\": {{min}} }) required)"
   },

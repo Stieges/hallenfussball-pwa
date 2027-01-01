@@ -35,6 +35,9 @@ export { NeuBesetztMarke } from './NeuBesetztMarke';
 export type { NeuBesetztMarkeProps } from './NeuBesetztMarke';
 export { LeadDecidedNote } from './LeadDecidedNote';
 export type { LeadDecidedNoteProps } from './LeadDecidedNote';
+// @W3-055: pfeifendes Team mit Namen
+export { RefereeTeam } from './RefereeTeam';
+export type { RefereeTeamProps } from './RefereeTeam';
 // @ZP-118: Auswahl, deren gewählter Wert immer ganz lesbar ist (bricht um, Pfeil daneben)
 export { WrapSelect } from './WrapSelect';
 export type { WrapSelectProps } from './WrapSelect';

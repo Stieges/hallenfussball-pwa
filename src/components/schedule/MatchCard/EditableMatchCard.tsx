@@ -51,6 +51,8 @@ export interface EditableMatchCardProps extends Omit<MatchCardProps, 'disabled' 
   onRefereeChange?: (matchId: string, referee: number | string | null) => void;
   /** Referee display name (for custom names) */
   refereeName?: string;
+  /** „Teams pfeifen“: Name des pfeifenden Teams, leer = niemand (@W3-055) */
+  refereeTeam?: string;
 
   // ---------------------------------------------------------------------------
   // Conflicts
@@ -84,6 +86,7 @@ export const EditableMatchCard: React.FC<EditableMatchCardProps> = ({
   refereeOptions = [],
   onRefereeChange,
   refereeName,
+  refereeTeam,
 
   // Conflicts
   conflicts = [],
@@ -255,12 +258,14 @@ export const EditableMatchCard: React.FC<EditableMatchCardProps> = ({
                 ? cssVars.colors.surfaceSolid
                 : cssVars.colors.surfaceDark;
             }}
-            aria-label={t('matchCard.changeReferee')}
+            aria-label={refereeTeam ? `${t('matchCard.refereeTeam', { team: refereeTeam })}. ${t('matchCard.changeReferee')}` : t('matchCard.changeReferee')}
             aria-haspopup="listbox"
             aria-expanded={showSRPopover}
           >
             <span>🎯</span>
-            <span>{formatReferee(typeof referee === 'number' ? referee : undefined, refereeName) ?? t('matchCard.noReferee')}</span>
+            <span>{refereeTeam === undefined
+              ? formatReferee(typeof referee === 'number' ? referee : undefined, refereeName) ?? t('matchCard.noReferee')
+              : refereeTeam || t('matchCard.noReferee')}</span>
           </button>
         )}
 

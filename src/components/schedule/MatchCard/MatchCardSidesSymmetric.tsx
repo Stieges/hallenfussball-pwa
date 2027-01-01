@@ -40,6 +40,7 @@ const teamStyle = (align: 'left' | 'right'): CSSProperties => ({
   alignItems: 'center',
   gap: cssVars.spacing.sm,
   justifyContent: align === 'right' ? 'flex-end' : 'flex-start',
+  textAlign: align, // mehrzeiliger Name bleibt beim Abzeichen (C-VORSCHAU-ASSISTENT-OPTIKRESTE)
 });
 
 // Mitte: nur der Stand, mit fester Mindestbreite für „12:3“ (tabular-nums); gleicher Abstand zu beiden Logos (Zeilenabstand des Rasters)

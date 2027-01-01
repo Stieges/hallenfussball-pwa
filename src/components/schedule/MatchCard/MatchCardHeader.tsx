@@ -16,6 +16,7 @@ import type { ResultFigures } from '../matchResult';
 import type { MatchCardStatus } from './MatchCardScore';
 import { formatTime } from './utils';
 import { MatchStatusBadge } from '../../ui/molecules/MatchStatusBadge';
+import { RefereeTeam } from '../../ui/atoms/RefereeTeam';
 import { MatchMenuSlot, OriginalTimeNote } from '../MatchTimeShiftSlots';
 
 export interface MatchCardHeaderProps {
@@ -24,6 +25,7 @@ export interface MatchCardHeaderProps {
   group?: string;
   showGroupLabel: boolean;
   referee?: string;
+  refereeTeam?: string; // „Teams pfeifen“: Name statt Nummer (@W3-055)
   status: MatchCardStatus;
   result: ResultFigures | null;
   /** Abzeichen der Ansicht (`MatchView.badge`): Wort je Zustand, ohne Uhr (@OB-065, @OB-066) */
@@ -56,10 +58,12 @@ const metaStyle: CSSProperties = {
   color: cssVars.colors.textSecondary,
 };
 
+const refereeRowStyle: CSSProperties = { flexBasis: '100%', fontSize: cssVars.fontSizes.xs, color: cssVars.colors.textSecondary };
+
 const FROM_CARD_STATUS: Record<MatchCardStatus, ViewMatchStatus> = { scheduled: 'scheduled', waiting: 'scheduled', running: 'running', finished: 'finished', skipped: 'cancelled' };
 
 export const MatchCardHeader: React.FC<MatchCardHeaderProps> = ({
-  scheduledTime, field, group, showGroupLabel, referee, status, result, badge, viewStatus, matchId, decisionAtScore = false,
+  scheduledTime, field, group, showGroupLabel, referee, refereeTeam, status, result, badge, viewStatus, matchId, decisionAtScore = false,
 }) => {
   const { t } = useTranslation('tournament');
   const isLive = status === 'running';
@@ -95,6 +99,8 @@ export const MatchCardHeader: React.FC<MatchCardHeaderProps> = ({
         )}
         {matchId !== undefined && <MatchMenuSlot matchId={matchId} />}
       </div>
+      {/* „Teams pfeifen“: eigene Zeile, sonst springt die Kopfzeile je nach Länge des Namens (@W3-055) */}
+      {refereeTeam && <div style={refereeRowStyle}><RefereeTeam team={refereeTeam} matchId={matchId} /></div>}
     </div>
   );
 };

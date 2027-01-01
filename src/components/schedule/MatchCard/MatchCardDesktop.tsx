@@ -21,6 +21,7 @@ import { MatchCardSides } from './MatchCardSides';
 import { MatchCardSidesSymmetric } from './MatchCardSidesSymmetric';
 import { formatTime } from './utils';
 import { MatchStatusBadge } from '../../ui/molecules/MatchStatusBadge';
+import { RefereeTeam } from '../../ui/atoms/RefereeTeam';
 import type { MatchBadgeModel, SpectatorClock, ViewMatchStatus } from '../../../core/view';
 import type { ResultFigures } from '../matchResult';
 import type { TeamLogo, TeamColors } from '../../../types/tournament';
@@ -50,6 +51,8 @@ export interface MatchCardDesktopProps {
   group?: string;
   /** Referee name */
   referee?: string;
+  /** „Teams pfeifen“ (@W3-055): Teamname statt Nummer; leer = niemand, die Spalte bleibt gleich breit */
+  refereeTeam?: string;
   /** Whether to show group label (hide for single-group tournaments) */
   showGroupLabel?: boolean;
   /** Home team */
@@ -90,6 +93,7 @@ export const MatchCardDesktop: React.FC<MatchCardDesktopProps> = ({
   field,
   group,
   referee,
+  refereeTeam,
   showGroupLabel = true,
   homeTeam,
   awayTeam,
@@ -145,7 +149,7 @@ export const MatchCardDesktop: React.FC<MatchCardDesktopProps> = ({
     border: `${cssVars.borderWidth.thin} solid ${isLive ? cssVars.colors.borderActive : cssVars.colors.border}`,
   };
 
-  const hasFieldColumn = field !== undefined || Boolean(matchNumber && matchNumber > 0 && referee);
+  const hasFieldColumn = field !== undefined || Boolean(matchNumber && matchNumber > 0 && (Boolean(referee) || refereeTeam !== undefined));
   const rowStyle: CSSProperties = {
     display: 'grid',
     // ohne Feld-Spalte (ein Feld, @ZP-116) eine Spalte weniger, sonst rutschen alle Zellen eine Spalte nach links
@@ -182,6 +186,8 @@ export const MatchCardDesktop: React.FC<MatchCardDesktopProps> = ({
     color: cssVars.colors.textSecondary,
     ...schrumpfNie,
     minWidth: cssVars.touchTargets.primary,
+    // Teamnamen: feste Breite, sonst rücken die Teamspalten von Zeile zu Zeile (@W3-055)
+    ...(refereeTeam === undefined ? {} : { width: '11em' }),
   };
 
   const groupStyle: CSSProperties = {
@@ -215,6 +221,9 @@ export const MatchCardDesktop: React.FC<MatchCardDesktopProps> = ({
       {field !== undefined ? t('matchCard.field', { field }) : ''}
       {matchNumber && matchNumber > 0 && referee && (
         <div style={{ fontSize: cssVars.fontSizes.xs, color: cssVars.colors.textMuted }}>{t('matchCard.refereeSR', { referee })}</div>
+      )}
+      {refereeTeam && (
+        <div style={{ fontSize: cssVars.fontSizes.xs, color: cssVars.colors.textMuted }}><RefereeTeam team={refereeTeam} matchId={matchId} /></div>
       )}
     </div>
   );
