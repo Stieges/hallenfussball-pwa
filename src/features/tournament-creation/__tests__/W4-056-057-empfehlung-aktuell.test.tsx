@@ -370,3 +370,25 @@ describe('@W4-057 die Auswahlfelder zeigen den eingestellten Wert', () => {
     expect(werte(0)).toEqual([4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20, 24]);
   });
 });
+
+describe('@W4-058 / @W4-059 Felder und Pause in der Oberfläche', () => {
+  it('Pause gekürzt: „Übernehmen“ setzt sie, Felder bleiben, nichts gilt als überholt', () => {
+    oeffne({ numberOfTeams: 11, numberOfFields: 2, groupPhaseBreakDuration: 5 });
+    zeit('3');
+    berechne();
+    fireEvent.click(uebernehmen()!);
+    warte();
+    expect(wizard.formData).toMatchObject({ numberOfTeams: 11, numberOfFields: 2 });
+    expect(wizard.formData.groupPhaseBreakDuration).toBeLessThan(5);
+    expect(hinweis()).toBeNull();
+    expect(screen.getByTestId('smart-config-applied').textContent).toBe('Übernommen');
+  });
+
+  it('Hinweis „mit diesen Einschränkungen“ nennt die eingestellten Felder, für die die Mindestzeit gilt', () => {
+    oeffne();
+    sperre(0); sperre(2);
+    zeit('0');
+    berechne();
+    expect(showWarning).toHaveBeenCalledWith(expect.stringContaining('(2 Felder, 10 Minuten Spieldauer)'));
+  });
+});

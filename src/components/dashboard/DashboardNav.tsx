@@ -3,7 +3,6 @@
  *
  * Mobile: Bottom Navigation (fixed at bottom)
  * Desktop: Tab Bar (inline at top)
- *
  * Tabs:
  * - Turniere (active: running, upcoming, draft)
  * - Archiv (finished tournaments)
@@ -109,7 +108,7 @@ const MobileNav: React.FC<NavItemsProps> = ({ items, activeTab, onTabChange }) =
     display: 'flex',
     justifyContent: 'space-around',
     alignItems: 'center',
-    background: cssVars.colors.surface,
+    background: cssVars.colors.surfaceSolid, // deckend: `surface` ist im Dunkeln nur 5 % Weiß, Text schien durch (@OB-084)
     borderTop: `${cssVars.borderWidth.thin} solid ${cssVars.colors.border}`,
     paddingBottom: 'env(safe-area-inset-bottom, 0px)',
     zIndex: 1000,
@@ -128,6 +127,7 @@ const MobileNav: React.FC<NavItemsProps> = ({ items, activeTab, onTabChange }) =
     cursor: 'pointer',
     background: 'transparent',
     border: 'none',
+    borderTop: `${cssVars.borderWidth.medium} solid ${isActive ? cssVars.colors.primary : 'transparent'}`, // nicht nur Farbe (@OB-084)
     color: isActive ? cssVars.colors.primary : cssVars.colors.textSecondary,
     transition: 'color 0.2s ease, transform 0.1s ease',
     gap: '4px',
@@ -271,7 +271,7 @@ const Badge: React.FC<BadgeProps> = ({ count, type = 'count', inline = false }) 
         fontSize: cssVars.fontSizes.xs,
         fontWeight: cssVars.fontWeights.semibold,
         background: isWarning ? cssVars.colors.statusWarning : cssVars.colors.textSecondary,
-        color: isWarning ? cssVars.colors.textOnDark : cssVars.colors.surface,
+        color: isWarning ? cssVars.colors.textOnDark : cssVars.colors.surfaceSolid,
         marginLeft: cssVars.spacing.xs,
       }
     : {
@@ -285,11 +285,11 @@ const Badge: React.FC<BadgeProps> = ({ count, type = 'count', inline = false }) 
         fontSize: '10px',
         fontWeight: cssVars.fontWeights.bold,
         background: isWarning ? cssVars.colors.statusWarning : cssVars.colors.primary,
-        color: cssVars.colors.textOnDark,
+        color: isWarning ? cssVars.colors.onWarning : cssVars.colors.onPrimary,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        border: `2px solid ${cssVars.colors.surface}`,
+        border: `2px solid ${cssVars.colors.surfaceSolid}`,
       };
 
   return (

@@ -77,8 +77,18 @@ export interface PlannedSetup {
   finalsPlan?: FinalsPreset;
 }
 
+/** Die im Assistenten eingestellten Werte, von denen die Suche ausgeht (@W4-058, @W4-059). */
+export interface EnteredValues {
+  fields: number;
+  gameDuration: number;
+  breakDuration: number;
+}
+
 /** Plant das Formular, wie es mit dieser Team- und Felderzahl nach „Übernehmen“ aussieht; null, wenn nicht erzeugbar. */
-export type RecommendationPlanner = (teams: number, fields: number) => PlannedSetup | null;
+export interface RecommendationPlanner {
+  (teams: number, fields: number): PlannedSetup | null;
+  entered: EnteredValues;
+}
 
 /** Teams je Gruppe bei gleichmäßiger Verteilung, größere Gruppen zuerst. */
 export function evenSizes(teams: number, groupCount: number): number[] {
@@ -146,42 +156,46 @@ export function saveStoredConfig(config: StoredConfig): void {
 
 const GAME_DURATIONS = [5, 6, 7, 8, 10, 12, 15];
 const BREAK_DURATIONS = [0, 1, 2, 3, 5];
-const FIELD_OPTIONS = [1, 2, 3, 4];
 const MIN_REDUCED_TEAMS = 4;
 
 interface Search {
-  /** Beste passende Konfiguration: wenig Felder, dann lange Spielzeit. */
+  /** Passende Konfiguration: längste Pause bis zur eingestellten, darunter die längste Spielzeit. */
   fitting: Recommendation | null;
   /** Kürzeste Konfiguration; null, wenn sich nichts planen lässt. */
   fastest: Recommendation | null;
 }
 
-/** Alle erlaubten Kombinationen für eine Teamzahl; je Felderzahl wird nur einmal geplant, dann nur neu getaktet. */
+/**
+ * Sucht für eine Teamzahl. Freie Werte (@W4-058, @W4-059): Felder wie eingestellt; zuerst die eingestellte Pause mit der
+ * längsten passenden Spielzeit, sonst die nächstkürzere Pause bis 0. Festgehaltene Werte gehen vor. Geplant wird einmal,
+ * dann nur neu getaktet.
+ */
 function search(teams: number, availableMinutes: number, constraints: LockedConstraints, planner: RecommendationPlanner): Search {
-  const gameDurations = constraints.gameDuration !== undefined ? [constraints.gameDuration] : GAME_DURATIONS;
-  const breakDurations = constraints.breakDuration !== undefined ? [constraints.breakDuration] : BREAK_DURATIONS;
-  const fieldOptions = constraints.fields !== undefined ? [constraints.fields] : FIELD_OPTIONS;
-  const planned = new Map(fieldOptions.map((fields) => [fields, planner(teams, fields)]));
+  const { entered } = planner;
+  const fields = constraints.fields ?? entered.fields;
+  const setup = planner(teams, fields);
+  if (!setup) { return { fitting: null, fastest: null }; }
+  // Die eingestellten Werte zählen auch, wenn sie nicht in der Auswahlliste stehen
+  const gameDurations = constraints.gameDuration !== undefined
+    ? [constraints.gameDuration]
+    : [...new Set([...GAME_DURATIONS, entered.gameDuration])].sort((a, b) => b - a);
+  const breakDurations = constraints.breakDuration !== undefined
+    ? [constraints.breakDuration]
+    : [entered.breakDuration, ...BREAK_DURATIONS.filter((pause) => pause < entered.breakDuration).sort((a, b) => b - a)];
 
-  const fitting: Recommendation[] = [];
   let fastest: Recommendation | null = null;
-  for (const gameDuration of gameDurations) {
-    for (const breakDuration of breakDurations) {
-      for (const fields of fieldOptions) {
-        const setup = planned.get(fields);
-        if (!setup) { continue; }
-        const { minutes, matches } = setup.time({ groupPhaseGameDuration: gameDuration, groupPhaseBreakDuration: breakDuration });
-        const candidate: Recommendation = {
-          teams, fields, gameDuration, breakDuration, totalMatches: matches, durationMinutes: minutes,
-          ...(setup.groupCount === undefined ? {} : { groupCount: setup.groupCount, finalsPlan: setup.finalsPlan }),
-        };
-        if (fastest === null || minutes < fastest.durationMinutes) { fastest = candidate; }
-        if (minutes <= availableMinutes) { fitting.push(candidate); }
-      }
+  for (const breakDuration of breakDurations) {
+    for (const gameDuration of gameDurations) {
+      const { minutes, matches } = setup.time({ groupPhaseGameDuration: gameDuration, groupPhaseBreakDuration: breakDuration });
+      const candidate: Recommendation = {
+        teams, fields, gameDuration, breakDuration, totalMatches: matches, durationMinutes: minutes,
+        ...(setup.groupCount === undefined ? {} : { groupCount: setup.groupCount, finalsPlan: setup.finalsPlan }),
+      };
+      if (minutes <= availableMinutes) { return { fitting: candidate, fastest: candidate }; }
+      if (fastest === null || minutes < fastest.durationMinutes) { fastest = candidate; }
     }
   }
-  fitting.sort((a, b) => a.fields - b.fields || b.gameDuration - a.gameDuration);
-  return { fitting: fitting.at(0) ?? null, fastest };
+  return { fitting: null, fastest };
 }
 
 /**
@@ -203,7 +217,7 @@ export function calculateRecommendation(
   }
 
   // Festgehaltene Teamzahl: nie verändern, auch wenn die Zeit nicht reicht (@W4-022).
-  // Festgehaltene Werte bleiben wie eingestellt, freie Werte nehmen die schnellste Konfiguration.
+  // Festgehaltene Werte bleiben wie eingestellt, ebenso die Felderzahl; freie Pause und Spielzeit nehmen die kürzeste.
   // Der Hinweis sagt, dass die Zeit nicht reicht; „Übernehmen“ bleibt möglich.
   if (constraints.teams !== undefined) {
     return { recommendation: full.fastest, constraintsImpossible: false, teamsKeptTimeShort: true };

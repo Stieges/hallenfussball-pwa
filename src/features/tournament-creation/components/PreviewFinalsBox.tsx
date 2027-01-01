@@ -49,7 +49,7 @@ export const PreviewFinalsBox: React.FC<PreviewFinalsBoxProps> = ({
       <strong>{t(`finalsQuestion.choice.${shownPreset}`)}</strong>
     </p>
 
-    {['top-4', 'top-8', 'all-places'].includes(shownPreset) && numberOfFields > 1 && (
+    {['top-4', 'top-8', 'top-16', 'all-places'].includes(shownPreset) && numberOfFields > 1 && (
       <div style={{ display: 'flex', flexDirection: 'column', gap: cssVars.spacing.sm }}>
         <ParallelCheckbox
           label="Halbfinale gleichzeitig austragen"
@@ -61,6 +61,13 @@ export const PreviewFinalsBox: React.FC<PreviewFinalsBoxProps> = ({
             label="Viertelfinale gleichzeitig austragen"
             checked={config.parallelQuarterfinals ?? true}
             onChange={(checked) => onChange({ ...config, parallelQuarterfinals: checked })}
+          />
+        )}
+        {shownPreset === 'top-16' && (
+          <ParallelCheckbox
+            label={t('finalsConfig.parallelization.roundOf16')}
+            checked={config.parallelRoundOf16 ?? true}
+            onChange={(checked) => onChange({ ...config, parallelRoundOf16: checked })}
           />
         )}
       </div>

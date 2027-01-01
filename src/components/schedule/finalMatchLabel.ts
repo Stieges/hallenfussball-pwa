@@ -6,7 +6,7 @@ import type { ScheduledMatch } from '../../core/generators';
 import { matchHeading, type SideContext } from './matchSides';
 
 /** Schlüssel der Rundennamen (`tournament:finals.labels.*`) */
-type FinalsLabelKey = `finals.labels.${'final' | 'thirdPlace' | 'fifthSixth' | 'seventhEighth' | 'semifinal' | 'quarterfinal' | 'finalMatch'}`;
+type FinalsLabelKey = `finals.labels.${'final' | 'thirdPlace' | 'fifthSixth' | 'seventhEighth' | 'semifinal' | 'quarterfinal' | 'roundOf16' | 'finalMatch'}`;
 
 export function finalMatchLabel(match: ScheduledMatch, sides: SideContext, t: (key: FinalsLabelKey) => string): string {
   const heading = matchHeading(match, sides);
@@ -22,5 +22,6 @@ export function finalMatchLabelKey(match: { finalType?: ScheduledMatch['finalTyp
   if (match.finalType === 'seventhEighth') { return 'finals.labels.seventhEighth'; }
   if (match.phase === 'semifinal') { return 'finals.labels.semifinal'; }
   if (match.phase === 'quarterfinal') { return 'finals.labels.quarterfinal'; }
+  if (match.phase === 'roundOf16') { return 'finals.labels.roundOf16'; }
   return 'finals.labels.finalMatch';
 }

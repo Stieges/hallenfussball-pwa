@@ -14,10 +14,6 @@ export const BambiniSettings: React.FC<BambiniSettingsProps> = ({
 }) => {
   const { t } = useTranslation('wizard');
 
-  if (formData.tournamentType !== 'bambini') {
-    return null;
-  }
-
   const summaryStyle: CSSProperties = {
     padding: '16px',
     background: cssVars.colors.warningMedium,

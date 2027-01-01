@@ -4,6 +4,8 @@
  */
 import type { Tournament } from '../../../types/tournament';
 import { createPlanTimer } from '../../../core/generators/scheduleGenerator';
+import { DEFAULT_VALUES } from '../../../constants/tournamentOptions';
+import { TournamentCreationService } from '../../../core/services/TournamentCreationService';
 import { effectiveRoundCount } from '../../../core/generators/repeatRounds';
 import { shownFinals } from '../model/finalsChoices';
 import { applyFollowedFinals } from '../model/finalsSelection';
@@ -21,7 +23,9 @@ function structureOf(form: Partial<Tournament>, teams: number): Pick<PlannedSetu
 }
 
 export function createRecommendationPlanner(formData: Partial<Tournament>): RecommendationPlanner {
-  return (teams, fields) => {
+  // fehlende Angaben zählen wie ihre Vorgabe, wie beim Speichern und beim Vergleich der Eingaben (@W4-056)
+  const { numberOfFields, groupPhaseGameDuration, groupPhaseBreakDuration } = TournamentCreationService.draftFrom(formData);
+  const plan = (teams: number, fields: number): PlannedSetup | null => {
     // „Übernehmen“ setzt die Teamzahl (die Finalrunde folgt ihr wie im Assistenten) und dann die Felderzahl
     const form = {
       ...applyFollowedFinals(formData, { ...formData, numberOfTeams: teams }, 'numberOfTeams').form,
@@ -41,4 +45,7 @@ export function createRecommendationPlanner(formData: Partial<Tournament>): Reco
       return null; // nicht erzeugbar: die Karte sagt es („kein Spielplan erzeugen“)
     }
   };
+  return Object.assign(plan, {
+    entered: { fields: numberOfFields, gameDuration: groupPhaseGameDuration, breakDuration: groupPhaseBreakDuration ?? DEFAULT_VALUES.groupPhaseBreakDuration },
+  });
 }
