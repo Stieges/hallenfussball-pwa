@@ -137,7 +137,7 @@ jobs:
         run: npm run test:e2e:cloud
 
       - name: Supabase-Diagnose einsammeln
-        if: failure()
+        if: failure() || cancelled()
         run: |
           mkdir -p ci-diagnostics
           supabase status > ci-diagnostics/supabase-status.txt 2>&1 || true
@@ -150,7 +150,7 @@ jobs:
           } > ci-diagnostics/container-logs.txt
 
       - name: Supabase-Diagnose hochladen
-        if: failure()
+        if: failure() || cancelled()
         uses: actions/upload-artifact@v7
         with:
           name: supabase-logs-cloud-teil${{ matrix.teil }}-v${{ github.run_attempt }}
@@ -180,6 +180,7 @@ jobs:
       # (`screenshot: 'only-on-failure'`) und der Anhang `belege-*.txt` (Adresse, sichtbarer Text, Konsole, Netz) in dessen
       # Ordner unter test-results liegen, weil `preserveOutput` auf „always“ steht. Bei rotem Job wird immer hochgeladen,
       # bei grünem nur, wenn so ein Beleg vorliegt.
+      # Ein Abbruch an der Zeitgrenze meldet „cancelled“, nicht „failure“; auch dann wird eingesammelt (@TA-048).
       - name: Gibt es Belege gescheiterter Versuche?
         id: belege
         if: always()
@@ -191,7 +192,7 @@ jobs:
           fi
 
       - name: Playwright-Report hochladen
-        if: failure() || (always() && steps.belege.outputs.vorhanden == 'true')
+        if: failure() || cancelled() || (always() && steps.belege.outputs.vorhanden == 'true')
         uses: actions/upload-artifact@v7
         with:
           name: playwright-report-cloud-teil${{ matrix.teil }}-v${{ github.run_attempt }}
@@ -200,7 +201,7 @@ jobs:
           retention-days: 7
 
       - name: Belege gescheiterter Versuche hochladen (Bild, Anhänge)
-        if: failure() || (always() && steps.belege.outputs.vorhanden == 'true')
+        if: failure() || cancelled() || (always() && steps.belege.outputs.vorhanden == 'true')
         uses: actions/upload-artifact@v7
         with:
           name: test-results-cloud-teil${{ matrix.teil }}-v${{ github.run_attempt }}

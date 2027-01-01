@@ -4,11 +4,14 @@
  * Foul, Gelbe Karte, Zeitstrafe und zweite Gelbe Karte (Gelb-Rot) ein. Die Spielzeit von 9 Minuten belegt N3b an der Restzeit. Den Abpfiff
  * löst N4g als Aufbau über die Turnierleitungs-RPC aus (ein Abpfiff von Hand auf dem Server, nicht der Ablauf der 9 Minuten) und prüft dann den Endstand.
  * Die Schritte laufen nacheinander auf Spiel 1, sind aber einzeln lauffähig: jeder öffnet seine Seiten selbst (Playwright startet nach
- * einem fehlgeschlagenen Schritt, auch einem erwartet roten, einen neuen Worker; Modulzustand würde dabei verloren gehen).
+ * einem fehlgeschlagenen Schritt, auch einem erwartet roten, einen neuen Worker; Modulzustand würde dabei verloren gehen). Nach dem
+ * Schritt schließt `mitEigenenKontexten` diese Seiten wieder. Alles, was ein Handy schreibt, wartet der Schritt selbst auf dem
+ * Server ab; ein neuer Schreibweg braucht das auch, sonst geht er beim Schließen verloren.
  */
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { expectEngineMatchRunningUi, fetchEngineRows, openCockpit } from '../../engineHelpers';
 import { tippeKarte, wartePicker } from '../../../helpers/cockpitNeu';
+import { mitEigenenKontexten } from './eigeneKontexte';
 import { appendOwner, finishingEvents } from './playViaRpc';
 import { DEFAULT_MATCH_COCKPIT_SETTINGS } from '../../../../../src/types/tournament';
 import { expectPageAnchor, getRows, vorbedingung } from './shared';
@@ -238,13 +241,13 @@ async function endstandQuittung({ browser }: StepContext): Promise<void> {
 }
 
 export const steps: readonly TurniertagStep[] = [
-  { id: 'N3a', title: 'Spiel 1 steht bereit: Anstoß 16:30, nichts überfällig, Spielnummern im Cockpit („Nächstes“) und auf der Zuschauer-Seite', scenarios: ['@SL-118', '@SL-049', '@ZM-007'], owner: 'Anstoßzeit mit Datum im Cockpit (gebaut, #295)', expectedFail: false, run: bereitNichtUeberfaellig },
-  { id: 'N3b', title: 'Früher Anpfiff: Spiel 1 läuft ab dem Anpfiff, ohne Rückfrage, Monitor live ohne Neuladen', scenarios: ['@ZP-008', '@ZP-092'], owner: 'B-11 / B-15 (gebaut)', expectedFail: false, run: frueherAnpfiff },
-  { id: 'N3c', title: 'Zuschauer-Seite und Monitor zeigen „live“ und die tatsächliche Anpfiffzeit', scenarios: ['@ZP-051', '@ZP-092'], owner: 'B-27', expectedFail: true, run: anpfiffzeitAnzeige },
-  { id: 'N4a', title: 'Spiel 1: Tor mit Rückennummer', scenarios: ['@SL-019'], owner: 'B-11 (gebaut)', expectedFail: false, run: torMitNummer },
-  { id: 'N4b', title: 'Spiel 1: Foul zählt gegen die Grenze', scenarios: ['@SL-033'], owner: 'B-10b (gebaut)', expectedFail: false, run: foul },
-  { id: 'N4c', title: 'Spiel 1: Gelbe Karte zählt als Foul', scenarios: ['@SL-023'], owner: 'B-10b (gebaut)', expectedFail: false, run: gelbeKarte },
-  { id: 'N4d', title: 'Spiel 1: Zeitstrafe mit Dauer aus den Regeln, Restzeit zählt herunter', scenarios: ['@SL-029'], owner: 'B-10b (gebaut)', expectedFail: false, run: zeitstrafe },
-  { id: 'N4e', title: 'Spiel 1: zweite Gelbe Karte bietet Gelb-Rot an', scenarios: ['@SL-088'], owner: 'B-10b (gebaut)', expectedFail: false, run: gelbRot },
-  { id: 'N4g', title: 'Spiel 1: nach dem Abpfiff Endstand 30 Sekunden mit Einträgen und „Nächstes Spiel“, ohne Bestätigen', scenarios: ['@SL-048'], owner: 'B-10a2 (gebaut, #325)', expectedFail: false, run: endstandQuittung },
+  { id: 'N3a', title: 'Spiel 1 steht bereit: Anstoß 16:30, nichts überfällig, Spielnummern im Cockpit („Nächstes“) und auf der Zuschauer-Seite', scenarios: ['@SL-118', '@SL-049', '@ZM-007'], owner: 'Anstoßzeit mit Datum im Cockpit (gebaut, #295)', expectedFail: false, run: mitEigenenKontexten(bereitNichtUeberfaellig) },
+  { id: 'N3b', title: 'Früher Anpfiff: Spiel 1 läuft ab dem Anpfiff, ohne Rückfrage, Monitor live ohne Neuladen', scenarios: ['@ZP-008', '@ZP-092'], owner: 'B-11 / B-15 (gebaut)', expectedFail: false, run: mitEigenenKontexten(frueherAnpfiff) },
+  { id: 'N3c', title: 'Zuschauer-Seite und Monitor zeigen „live“ und die tatsächliche Anpfiffzeit', scenarios: ['@ZP-051', '@ZP-092'], owner: 'B-27', expectedFail: true, run: mitEigenenKontexten(anpfiffzeitAnzeige) },
+  { id: 'N4a', title: 'Spiel 1: Tor mit Rückennummer', scenarios: ['@SL-019'], owner: 'B-11 (gebaut)', expectedFail: false, run: mitEigenenKontexten(torMitNummer) },
+  { id: 'N4b', title: 'Spiel 1: Foul zählt gegen die Grenze', scenarios: ['@SL-033'], owner: 'B-10b (gebaut)', expectedFail: false, run: mitEigenenKontexten(foul) },
+  { id: 'N4c', title: 'Spiel 1: Gelbe Karte zählt als Foul', scenarios: ['@SL-023'], owner: 'B-10b (gebaut)', expectedFail: false, run: mitEigenenKontexten(gelbeKarte) },
+  { id: 'N4d', title: 'Spiel 1: Zeitstrafe mit Dauer aus den Regeln, Restzeit zählt herunter', scenarios: ['@SL-029'], owner: 'B-10b (gebaut)', expectedFail: false, run: mitEigenenKontexten(zeitstrafe) },
+  { id: 'N4e', title: 'Spiel 1: zweite Gelbe Karte bietet Gelb-Rot an', scenarios: ['@SL-088'], owner: 'B-10b (gebaut)', expectedFail: false, run: mitEigenenKontexten(gelbRot) },
+  { id: 'N4g', title: 'Spiel 1: nach dem Abpfiff Endstand 30 Sekunden mit Einträgen und „Nächstes Spiel“, ohne Bestätigen', scenarios: ['@SL-048'], owner: 'B-10a2 (gebaut, #325)', expectedFail: false, run: mitEigenenKontexten(endstandQuittung) },
 ];

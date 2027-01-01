@@ -92,28 +92,40 @@ interface Job {
   steps: Schritt[]
   'continue-on-error'?: unknown
   'timeout-minutes'?: number
-  strategy?: { 'fail-fast'?: boolean; matrix: { teil: number[] } }
+  strategy?: { 'fail-fast'?: boolean; matrix: { teil: number[]; exclude?: unknown; include?: unknown } }
 }
 type Jobs = Record<string, Job>
 
 const jobs = (parse(readFileSync(join(WURZEL, '.github', 'workflows', 'e2e-cloud.yml'), 'utf8')) as { jobs: Jobs }).jobs
 const TEIL = '${{ matrix.teil }}'
+const SKRIPT = (JSON.parse(readFileSync(join(WURZEL, 'package.json'), 'utf8')) as { scripts: Record<string, string> }).scripts['test:e2e:cloud']
+/** Bei rotem und bei abgebrochenem Teil (Zeitgrenze) einsammeln, bei Erfolg nicht. */
+const BEI_NICHT_GRUEN = 'failure() || cancelled()'
 
 /** Alle Verstöße gegen @TA-048 im Workflow; leer = in Ordnung. */
-function verstoesse(alle: Jobs): string[] {
+function verstoesse(alle: Jobs, skript: string = SKRIPT): string[] {
   const funde: string[] = []
   const teile = alle['e2e-cloud-teil']
   const gesamt = alle['e2e-cloud']
   if (!teile || !gesamt) return ['Jobs e2e-cloud-teil und e2e-cloud fehlen']
   if (Object.keys(alle).length !== 2) funde.push('fremder Job im Workflow')
   if (gesamt.name !== NAME || Object.values(alle).filter((j) => j.name === NAME).length !== 1) funde.push('Name der Pflicht-Prüfung')
-  if (JSON.stringify(teile.strategy?.matrix.teil) !== '[1,2]') funde.push('nicht genau die Teile 1 und 2')
+  // die Matrix als Ganzes: `exclude`/`include` nähme oder ergänzte Teile, ohne `teil` zu ändern
+  if (JSON.stringify(teile.strategy?.matrix) !== '{"teil":[1,2]}') funde.push('nicht genau die Teile 1 und 2')
   if (teile.strategy?.['fail-fast'] !== false) funde.push('fail-fast nicht false')
   if (teile.if !== undefined) funde.push('Teile mit Job-Bedingung')
   if (teile['timeout-minutes'] !== 40) funde.push('Zeitgrenze nicht 40 Minuten')
   const lauf = teile.steps.filter((s) => s.run?.includes('npm run test:e2e:cloud'))
   if (lauf.length !== 1 || lauf[0].run?.trim() !== 'npm run test:e2e:cloud' || lauf[0].env?.CLOUD_TEIL !== TEIL || lauf[0].if !== undefined) {
     funde.push('Testschritt reicht den Teil nicht weiter')
+  }
+  const projekte = [...skript.matchAll(/--project[= ](\S+)/g)].map((m) => m[1]).sort()
+  if (JSON.stringify(projekte) !== '["cloud-desktop","cloud-mobile","cloud-setup"]') funde.push('Testskript fährt nicht genau die drei cloud-Projekte')
+  const diagnose = teile.steps.filter((s) => s.name?.startsWith('Supabase-Diagnose'))
+  if (diagnose.length !== 2 || diagnose.some((s) => s.if !== BEI_NICHT_GRUEN)) funde.push('Diagnose fehlt bei rotem oder abgebrochenem Teil')
+  const belege = teile.steps.filter((s) => s.name === 'Playwright-Report hochladen' || s.name?.startsWith('Belege gescheiterter Versuche'))
+  if (belege.length !== 2 || belege.some((s) => s.if !== `${BEI_NICHT_GRUEN} || (always() && steps.belege.outputs.vorhanden == 'true')`)) {
+    funde.push('Belege fehlen bei rotem oder abgebrochenem Teil')
   }
   for (const job of [teile, gesamt]) {
     if (job['continue-on-error'] !== undefined || job.steps.some((s) => s['continue-on-error'] !== undefined)) funde.push('continue-on-error')
@@ -158,9 +170,18 @@ describe('@TA-048 e2e-cloud.yml', () => {
       (k) => (k['e2e-cloud-teil'].steps.find((s) => s.with?.name)!.with!.name = 'wk-bilder'),
       'Artefakt-Name je Teil nicht eindeutig: wk-bilder',
     ],
+    ['Teil 2 per exclude', (k) => (k['e2e-cloud-teil'].strategy!.matrix.exclude = [{ teil: 2 }]), 'nicht genau die Teile 1 und 2'],
+    ['Diagnose nur bei failure', (k) => k['e2e-cloud-teil'].steps.forEach((s) => s.name?.startsWith('Supabase-Diagnose') && (s.if = 'failure()')), 'Diagnose fehlt bei rotem oder abgebrochenem Teil'],
+    ['Belege ohne cancelled', (k) => (k['e2e-cloud-teil'].steps.find((s) => s.name === 'Playwright-Report hochladen')!.if = 'failure()'), 'Belege fehlen bei rotem oder abgebrochenem Teil'],
   ])('@TA-048 Gegenprobe: %s wird erkannt', (_was, verbiegen, fund) => {
     const k = kopie()
     verbiegen(k)
     expect(verstoesse(k)).toContain(fund)
+  })
+
+  it.each(['cloud-setup', 'cloud-desktop', 'cloud-mobile'])('@TA-048 Gegenprobe: Testskript ohne %s wird erkannt', (projekt) => {
+    expect(SKRIPT).toContain(`--project=${projekt}`)
+    const ohne = SKRIPT.replace(`--project=${projekt}`, '')
+    expect(verstoesse(jobs, ohne)).toContain('Testskript fährt nicht genau die drei cloud-Projekte')
   })
 })
