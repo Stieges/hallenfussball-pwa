@@ -170,7 +170,8 @@ describe('@W4-020 Mindestzeit und „weniger Teams“ kommen aus demselben Plane
   });
 
   it('nichts fest: die kleinere Teamzahl passt → ihre Werte sind die des Plans', () => {
-    const form = gruppen({ numberOfTeams: 20 });
+    // 3 Felder eingestellt: die Suche nimmt keine Felder dazu (@W4-058)
+    const form = gruppen({ numberOfTeams: 20, numberOfFields: 3 });
     const result = rechne(form, 2.5);
     const empfehlung = result.recommendation!;
     expect(empfehlung.teams).toBe(14);
@@ -195,10 +196,13 @@ describe('@W4-020 Rechenaufwand und nicht erzeugbare Eingaben', () => {
   it('je Teamzahl und Felderzahl höchstens ein Planer-Lauf', () => {
     const echt = createRecommendationPlanner(gruppen({ numberOfTeams: 20 }));
     const laeufe: string[] = [];
-    const zaehlend: RecommendationPlanner = (teams, fields) => { laeufe.push(`${String(teams)}/${String(fields)}`); return echt(teams, fields); };
+    const zaehlend: RecommendationPlanner = Object.assign(
+      (teams: number, fields: number) => { laeufe.push(`${String(teams)}/${String(fields)}`); return echt(teams, fields); },
+      { entered: echt.entered },
+    );
     calculateRecommendation(1, 20, {}, zaehlend);
-    expect(laeufe).toHaveLength(8);
-    expect(new Set(laeufe).size).toBe(8);
+    // nur die eingestellte Felderzahl (@W4-058): je Teamzahl ein Lauf
+    expect(laeufe).toEqual(['20/1', '14/1']);
   });
 
   it('kein Spielplan erzeugbar (4 Teams in 4 Gruppen) → keine Empfehlung, kein Rückfall', () => {

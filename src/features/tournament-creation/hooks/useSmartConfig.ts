@@ -231,10 +231,12 @@ export function useSmartConfig({
     run(() => {
       // Während des Wartens geänderte Eingaben: nicht rechnen, nur „neu berechnen“ zeigen
       if (!claim(inputKey)) {return;}
-      const result = calculateRecommendation(availableHours, teamsToUse, constraints, createRecommendationPlanner(formData));
+      const planner = createRecommendationPlanner(formData);
+      const result = calculateRecommendation(availableHours, teamsToUse, constraints, planner);
       if (result.constraintsImpossible) {
         showWarning(t('smartConfig.constraintsImpossible', {
-          constraints: buildConstraintsList(constraints).join(', '),
+          // die Mindestzeit gilt für die eingestellte Felderzahl, auch ohne Haken (@W4-058)
+          constraints: buildConstraintsList({ fields: planner.entered.fields, ...constraints }).join(', '),
           needed: durationText(t, Math.round((result.minRequiredHours ?? 0) * 60)),
           available: durationText(t, Math.round(availableHours * 60)),
         }));

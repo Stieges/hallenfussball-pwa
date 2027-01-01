@@ -426,7 +426,8 @@ describe('B-38 Teamzahl-Warnung nur ohne Team-Sperre (@W4-022)', () => {
   });
 
   it('Gegenbeispiel: Teamzahl frei, Wizard 12, 1:30 h → Warnung „12 Teams passen nicht“ mit Alternative 8', () => {
-    render(<SmartConfig formData={teams12FormData()} onApply={vi.fn()} />);
+    // 2 Felder eingestellt: die Suche nimmt keine Felder dazu (@W4-058)
+    render(<SmartConfig formData={{ ...teams12FormData(), numberOfFields: 2 }} onApply={vi.fn()} />);
     fireEvent.click(screen.getByText('Smart-Konfiguration'));
     warte();
     // Erste Checkbox = Teamzahl-Sperre: ausschalten
