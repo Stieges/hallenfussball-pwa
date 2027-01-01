@@ -25,6 +25,17 @@ describe('@ZP-118 Rückfrage „Konflikte gefunden“', () => {
     expect(onSaveAnyway).toHaveBeenCalledTimes(1);
   });
 
+  it('nur Warnungen: Haupttaste in der Warnfarbe wie bei den übrigen Rückfragen; kritisch: Gefahr-Farbe', () => {
+    const haupttaste = (kritisch: boolean) => {
+      const { unmount } = render(<ScheduleConflictDialog isOpen critical={kritisch ? [{ ...konflikt, matchIds: [...konflikt.matchIds] }] : []} warnings={kritisch ? [] : [{ ...konflikt, severity: 'warning', matchIds: [...konflikt.matchIds] }]} onBack={vi.fn()} onSaveAnyway={vi.fn()} />);
+      const farbe = screen.getByTestId('confirm-dialog-confirm').style.background;
+      unmount();
+      return farbe;
+    };
+    expect(haupttaste(false)).toBe('var(--color-warning-solid)');
+    expect(haupttaste(true)).toBe('var(--color-error)');
+  });
+
   it('Gegenbeispiel: geschlossen gibt es keinen Dialog', () => {
     render(<ScheduleConflictDialog isOpen={false} critical={[]} warnings={[]} onBack={vi.fn()} onSaveAnyway={vi.fn()} />);
     expect(screen.queryByRole('dialog')).toBeNull();

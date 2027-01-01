@@ -26,14 +26,14 @@ const finale: ScheduledMatch = {
 };
 const LANG = 'Spielleitung Weißenberger-Unterholzner Nachwuchs';
 
-async function zeige(lng: RealLanguage) {
+async function zeige(lng: RealLanguage, spiel: ScheduledMatch = finale) {
   const onFieldChange = vi.fn();
   const onRefereeChange = vi.fn();
   const i18n = await createRealI18n(lng);
   const { container } = render(
     <I18nextProvider i18n={i18n}>
       <FinalStageSchedule
-        matches={[finale]} tournament={{ teams }} editingSchedule onFieldChange={onFieldChange} onRefereeChange={onRefereeChange}
+        matches={[spiel]} tournament={{ teams }} editingSchedule onFieldChange={onFieldChange} onRefereeChange={onRefereeChange}
         numberOfFields={11}
         refereeConfig={{ mode: 'organizer', numberOfReferees: 2, refereeNames: { 2: LANG } }}
       />
@@ -66,5 +66,18 @@ describe('@ZP-118 Finalrunde im Bearbeiten-Modus', () => {
     expect(onFieldChange).toHaveBeenCalledWith(finale.id, 1);
     expect(onRefereeChange).toHaveBeenCalledWith(finale.id, null);
     expect(screen.queryAllByRole('combobox', { name: 'Feld' })).toHaveLength(0);
+  });
+
+  it('@ZP-118 steht der gespeicherte Wert nicht mehr zur Auswahl, ist der Kasten nicht leer und nichts wird still geändert', async () => {
+    const { tabelle, onFieldChange, onRefereeChange } = await zeige('de', { ...finale, referee: 7, field: 14 });
+    for (const [name, wert] of [['Schiedsrichter, Spiel 12', '7'], ['Feld, Spiel 12', '14']] as const) {
+      const auswahl = tabelle.getByRole<HTMLSelectElement>('combobox', { name });
+      expect(auswahl.value).toBe(wert);
+      expect(auswahl.selectedOptions[0]).toHaveTextContent('-');
+      expect(auswahl.selectedOptions[0]).toBeDisabled();
+      expect(auswahl.parentElement?.querySelector('[data-select-value]')?.textContent).toBe('-');
+    }
+    expect(onFieldChange).not.toHaveBeenCalled();
+    expect(onRefereeChange).not.toHaveBeenCalled();
   });
 });

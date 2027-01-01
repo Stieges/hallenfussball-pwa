@@ -59,7 +59,7 @@ export const ScheduleConflictDialog = ({ isOpen, critical, warnings, onBack, onS
       initialFocusRef={danger ? backRef : undefined}
       suppressEnter={danger}
       header={
-        <div style={headerStyle}>
+        <div style={headerStyle} className="dialog-surface-edge">
           <span style={{ display: 'flex', flexShrink: 0, color: accent }} aria-hidden="true">
             <Icons.AlertTriangle size={iconSizeValues.lg} />
           </span>
@@ -72,12 +72,12 @@ export const ScheduleConflictDialog = ({ isOpen, critical, warnings, onBack, onS
         <DialogActions
           secondary={[{ label: t('schedule.conflicts.backToEdit'), onClick: onBack, buttonRef: backRef, 'data-testid': 'confirm-dialog-cancel' }]}
           primary={{ label: t('schedule.conflicts.saveAnyway'), onClick: onSaveAnyway, buttonRef: saveRef, 'data-testid': 'confirm-dialog-confirm' }}
-          primaryVariant={danger ? 'danger' : 'primary'}
+          primaryVariant={danger ? 'danger' : 'warning'}
           data-testid="schedule-conflict-actions"
         />
       }
     >
-      <div style={{ padding: `${cssVars.spacing.lg} ${cssVars.spacing.xl} ${cssVars.spacing.md}`, color: cssVars.colors.textPrimary }}>
+      <div className="dialog-surface-edge" style={{ padding: `${cssVars.spacing.lg} ${cssVars.spacing.xl} ${cssVars.spacing.md}`, color: cssVars.colors.textPrimary }}>
         <ScheduleConflictContent criticalConflicts={critical} warningConflicts={warnings} />
       </div>
     </DialogSurface>

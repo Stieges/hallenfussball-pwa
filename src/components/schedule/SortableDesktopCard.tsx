@@ -163,10 +163,10 @@ export const SortableDesktopCard: React.FC<SortableDesktopCardProps> = ({
     flex: 1,
     display: 'grid',
     gridTemplateColumns: showReferees
-      ? 'auto fit-content(20%) auto 1fr auto 1fr auto auto auto' // @ZP-118: lange Schiedsrichternamen brechen um, statt die Teamspalten zu verdrängen
-      : 'auto auto 1fr auto 1fr auto auto auto',
+      ? 'auto fit-content(16%) auto minmax(0,1fr) auto minmax(0,1fr) auto auto auto' // @ZP-118: lange Schiedsrichternamen brechen um, statt die Teamspalten zu verdrängen
+      : 'auto auto minmax(0,1fr) auto minmax(0,1fr) auto auto auto',
     alignItems: 'center',
-    gap: cssVars.spacing.md,
+    gap: cssVars.spacing.sm, // @ZP-118: bei 1024 px bleibt den Teamnamen Platz für ganze Wörter
     padding: `${cssVars.spacing.sm} ${cssVars.spacing.md}`,
     backgroundColor:
       isOver && !isDragging
@@ -213,7 +213,6 @@ export const SortableDesktopCard: React.FC<SortableDesktopCardProps> = ({
   const vsStyle: CSSProperties = {
     fontSize: cssVars.fontSizes.sm,
     color: cssVars.colors.textMuted,
-    padding: `0 ${cssVars.spacing.sm}`,
   };
 
   const groupStyle: CSSProperties = {
@@ -255,7 +254,7 @@ export const SortableDesktopCard: React.FC<SortableDesktopCardProps> = ({
               ariaLabel={t('sortable.refereeForMatch', { number: match.matchNumber })}
               disabled={isLocked}
               changed={hasPendingRef}
-              value={displayedRef ?? ''}
+              value={displayedRef ?? ''} missingLabel={t('sortable.refereePlaceholder')}
               options={[{ value: '', label: t('sortable.refereePlaceholder') }, ...refereeOptions]}
               onChange={(value) => onRefereeChange(match.id, value ? parseInt(value) : null)}
             />

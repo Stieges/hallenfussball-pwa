@@ -27,15 +27,19 @@ const LANG = [
   'Verein für Leibesübungen Mittelangerdorf Gelb 1911',
 ];
 
-type Variante = 'kurz' | 'lang';
+/** Verschieden lange Namen; `gemischt`: benannte Schiedsrichter und zwei Spiele ohne, `pfeifen`: Teams pfeifen */
+const GEMISCHT = ['FC Nord', LANG[1], 'SG Hafen', LANG[3], 'VfL Mitte', 'TSV Westtal'];
+
+type Variante = 'kurz' | 'lang' | 'gemischt' | 'pfeifen';
 
 function turnier(variante: Variante): Record<string, unknown> {
-  const namen = variante === 'lang' ? LANG : KURZ;
+  const namen = variante === 'lang' ? LANG : variante === 'kurz' ? KURZ : GEMISCHT;
+  const ohneSr = (n: number): boolean => variante === 'gemischt' && (n === 3 || n === 8);
   const [f1, f2] = variante === 'lang' ? [11, 12] : [1, 2];
   const uhr = (slot: number): string => `2026-03-14T${String(9 + Math.floor(slot / 4)).padStart(2, '0')}:${String((slot % 4) * 15).padStart(2, '0')}:00.000Z`;
   const basis = (n: number, slot: number, feld: number) => ({
     id: matchId(n), matchNumber: n, round: slot + 1, slot, field: feld, scheduledTime: uhr(slot), time: uhr(slot).slice(11, 16),
-    matchStatus: 'scheduled', status: 'SCHEDULED', referee: (n % 2) + 1,
+    matchStatus: 'scheduled', status: 'SCHEDULED', referee: ohneSr(n) ? undefined : variante === 'pfeifen' ? (n % 4) + 1 : (n % 2) + 1,
   });
   const team = (i: number) => ({ kind: 'team', teamId: teamId(i) });
   const gruppe = (n: number, slot: number, feld: number, g: 'A' | 'B', a: number, b: number) => ({ ...basis(n, slot, feld), phase: 'groupStage', group: g, slotA: team(a), slotB: team(b) });
@@ -46,9 +50,10 @@ function turnier(variante: Variante): Record<string, unknown> {
       groupSystem: 'groupsAndFinals', numberOfTeams: 6, numberOfGroups: 2, finals: { enabled: true },
       numberOfFields: f2,
       fields: Array.from({ length: f2 }, (_, i) => ({ id: `field-${i + 1}`, defaultName: `Feld ${i + 1}` })),
-      refereeConfig: {
+      refereeConfig: variante === 'pfeifen' ? { mode: 'teams' } : {
         mode: 'organizer', numberOfReferees: 2,
         ...(variante === 'lang' ? { refereeNames: { 1: 'Spielleitung Weißenberger-Unterholzner Nachwuchs', 2: 'Spielleitung Oberbergkirchen-Hinterweidach Zwei' } } : {}),
+        ...(variante === 'gemischt' ? { refereeNames: { 1: 'Ida', 2: 'Spielleitung Weißenberger-Unterholzner Nachwuchs' } } : {}),
       },
       teams: namen.map((name, i) => ({ id: teamId(i + 1), name, group: i < 3 ? 'A' : 'B' })),
       matches: [
@@ -124,10 +129,27 @@ const messeAuswahlen = (page: Page): Promise<Auswahl[]> => page.evaluate(() => {
 /** Seite und Tabellen laufen nicht über; Teamnamen in der Finalrunde behalten Platz für ein Wort. */
 const messeBreite = (page: Page) => page.evaluate(() => ({
   seite: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-  tabellen: [...document.querySelectorAll<HTMLTableElement>('.final-stage-schedule table')]
-    .filter((t) => t.getBoundingClientRect().width > 0)
-    .map((t) => t.getBoundingClientRect().right - (t.closest('.schedule-tab-card')!).getBoundingClientRect().right),
+  // Scrollbereich um die Finaltabelle: nichts darf seitlich gescrollt werden müssen
+  tabellen: [...document.querySelectorAll<HTMLElement>('.final-stage-schedule .desktop-view')]
+    .filter((v) => v.getBoundingClientRect().width > 0)
+    .map((v) => v.scrollWidth - v.clientWidth),
 }));
+
+/** Linke Kanten von Uhrzeit, Heim, Gast und Feld je Zeile (Gruppenkarten und Finaltabelle) */
+const messeKanten = (page: Page) => page.evaluate(() => {
+  const links = (e: Element) => Math.round(e.getBoundingClientRect().left * 2) / 2;
+  const karten = [...document.querySelectorAll('.group-stage-schedule [data-match-card]')].filter((k) => k.getBoundingClientRect().width > 0).map((k) => {
+    const [heim, gast] = [...k.querySelectorAll('[data-teamname]')];
+    const feld = [...k.querySelectorAll('select')].at(-1)!.parentElement!;
+    return [links(heim.previousElementSibling!), links(heim), links(gast), links(feld)];
+  });
+  const zeilen = [...document.querySelectorAll('.final-stage-schedule table tbody tr')].filter((z) => z.querySelectorAll('[data-teamname]').length === 2 && z.getBoundingClientRect().width > 0).map((z) => {
+    const [heim, gast] = [...z.querySelectorAll('[data-teamname]')];
+    const feld = [...z.querySelectorAll('select')].at(-1)!.parentElement!;
+    return [links(heim), links(gast), links(feld)];
+  });
+  return { karten, zeilen };
+});
 
 async function bild(page: Page, name: string, bereich?: string): Promise<void> {
   const ordner = process.env.ZP118_BILDER;
@@ -140,6 +162,32 @@ async function bild(page: Page, name: string, bereich?: string): Promise<void> {
     await page.screenshot({ path, animations: 'disabled' });
   }
 }
+
+/** Wörter ohne Bindestrich, die in einem Teamnamen auf zwei Zeilen stehen */
+const geteilteWoerter = (page: Page) => page.evaluate(() => {
+  const funde: string[] = [];
+  for (const name of document.querySelectorAll('.group-stage-schedule [data-teamname], .final-stage-schedule [data-teamname]')) {
+    if (name.getBoundingClientRect().width === 0) {continue;}
+    const lauf = document.createTreeWalker(name, NodeFilter.SHOW_TEXT);
+    for (let n = lauf.nextNode(); n; n = lauf.nextNode()) {
+      for (const wort of (n.textContent ?? '').matchAll(/\S+/g)) {
+        const bereich = document.createRange();
+        bereich.setStart(n, wort.index); bereich.setEnd(n, wort.index + wort[0].length);
+        if (!wort[0].includes('-') && new Set([...bereich.getClientRects()].map((r) => Math.round(r.top))).size > 1) {funde.push(wort[0]);}
+      }
+    }
+  }
+  return funde;
+});
+
+/** Auswahlkästen, die mehr als eine Zeile höher sind, als ihr eigener Wert braucht */
+const ueberhoheKaesten = (page: Page) => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.group-stage-schedule [data-select-value], .final-stage-schedule [data-select-value]')]
+  .filter((w) => w.getBoundingClientRect().width > 0)
+  .map((w) => ({ wert: w.textContent, ueber: Math.round(w.parentElement!.parentElement!.getBoundingClientRect().height - Math.max(44, w.getBoundingClientRect().height + 10)) }))
+  .filter((k) => k.ueber > 14));
+
+// Feste Zeitzone: die Uhrzeiten der Zeilen passen auf jedem Rechner zum Turnierbeginn im Kopf (Vorher/Nachher-Bilder)
+test.use({ timezoneId: 'UTC' });
 
 test.describe('@ZP-118 Bearbeiten-Modus: Feld und Schiedsrichter lesbar', () => {
   test.beforeEach(({ browserName }, testInfo) => {
@@ -163,6 +211,11 @@ test.describe('@ZP-118 Bearbeiten-Modus: Feld und Schiedsrichter lesbar', () => 
         await bild(page, `${name}-konflikt`);
       }
     }
+    for (const breite of [1024, 1440]) {
+      await bearbeiten(page, seedIndexedDB, { breite, variante: 'gemischt' });
+      await bild(page, `${breite}-namen-finalrunde`, '.final-stage-schedule');
+      await bild(page, `${breite}-namen-gruppenphase`, '.group-stage-schedule');
+    }
   });
 
   for (const variante of ['kurz', 'lang'] as const) {
@@ -181,13 +234,6 @@ test.describe('@ZP-118 Bearbeiten-Modus: Feld und Schiedsrichter lesbar', () => 
       }
     }
   }
-
-  test('Wert samt Pfeil passt auch in den Karten der Finalrunde am Handy · 390', async ({ page, seedIndexedDB }) => {
-    await bearbeiten(page, seedIndexedDB, { breite: 390, hoehe: 844, variante: 'lang' });
-    const karten = (await messeAuswahlen(page)).filter((a) => a.gruppe === 'finalrunde');
-    expect(karten).toHaveLength(8);
-    expect(karten.filter((a) => a.fehler.length > 0).map((a) => `${a.name} „${a.wert}“: ${a.fehler.join(', ')}`)).toEqual([]);
-  });
 
   for (const breite of [390, 1440]) {
     test(`jede Auswahl nennt Zweck und Spiel · ${breite}`, async ({ page, seedIndexedDB }) => {
@@ -230,6 +276,58 @@ test.describe('@ZP-118 Bearbeiten-Modus: Feld und Schiedsrichter lesbar', () => 
     });
   }
 
+  for (const variante of ['gemischt', 'pfeifen'] as const) {
+    for (const breite of [1024, 1440]) {
+      test(`Uhrzeit, Teams und Feld stehen in allen Zeilen untereinander · ${variante} · ${breite}`, async ({ page, seedIndexedDB }) => {
+        await bearbeiten(page, seedIndexedDB, { breite, variante });
+        const { karten, zeilen } = await messeKanten(page);
+        expect(karten).toHaveLength(6);
+        expect(zeilen).toHaveLength(4);
+        for (const liste of [karten, zeilen]) {
+          for (const zeile of liste) {expect(zeile).toEqual(liste[0]);}
+        }
+        expect((await messeAuswahlen(page)).flatMap((a) => a.fehler)).toEqual([]);
+        const masse = await messeBreite(page);
+        for (const ueber of masse.tabellen) {expect(ueber).toBeLessThanOrEqual(0);}
+        // @ZM-207: kein Teamname bricht mitten im Wort
+        expect(await geteilteWoerter(page)).toEqual([]);
+        // die Höhe eines Kastens richtet sich nach seinem eigenen Wert, nicht nach dem längsten Eintrag
+        expect(await ueberhoheKaesten(page)).toEqual([]);
+      });
+    }
+  }
+
+  for (const breite of [360, 390]) {
+    test(`Auswahl am Handy: Schrift mindestens 16 px und Wert ganz lesbar · ${breite}`, async ({ page, seedIndexedDB }) => {
+      await bearbeiten(page, seedIndexedDB, { breite, hoehe: 844, variante: 'lang' });
+      const karten = (await messeAuswahlen(page)).filter((a) => a.gruppe === 'finalrunde');
+      expect(karten).toHaveLength(8);
+      expect(karten.filter((a) => a.fehler.length > 0).map((a) => `${a.name} „${a.wert}“: ${a.fehler.join(', ')}`)).toEqual([]);
+      const schrift = await page.locator('.final-stage-schedule .mobile-view select').evaluateAll((s) => s.map((e) => parseFloat(getComputedStyle(e).fontSize)));
+      expect(schrift).toHaveLength(8);
+      expect(Math.min(...schrift)).toBeGreaterThanOrEqual(16);
+    });
+  }
+
+  test('Tastatur: die Auswahl ist erreichbar, der Fokus sichtbar, Tippen ändert den Wert', async ({ page, seedIndexedDB }) => {
+    await bearbeiten(page, seedIndexedDB, { breite: 1440 });
+    const feld = page.getByRole('combobox', { name: 'Feld, Spiel 7', exact: true }).filter({ visible: true });
+    const sr = page.getByRole('combobox', { name: 'Schiedsrichter, Spiel 7', exact: true }).filter({ visible: true });
+    await sr.focus();
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    await expect(sr).toBeFocused();
+    const rahmen = () => sr.evaluate((s) => { const c = getComputedStyle(s.parentElement!); return `${c.outlineStyle} ${c.outlineWidth}`; });
+    expect(await rahmen()).toBe('solid 2px');
+    await page.keyboard.press('Tab');
+    await expect(sr).not.toBeFocused();
+    expect(await rahmen()).not.toBe('solid 2px');
+    await feld.focus();
+    await page.keyboard.press('2');
+    await expect(feld).toHaveValue('2');
+    await expect(feld.locator('xpath=..').locator('[data-select-value]')).toHaveText('2');
+  });
+
   for (const [breite, hoehe] of [[1440, 900], [360, 640]] as const) {
     test(`Rückfrage „Konflikte gefunden“: Tasten gleich geordnet, Haupttaste zuletzt · ${breite}`, async ({ page, seedIndexedDB }) => {
       await bearbeiten(page, seedIndexedDB, { breite, hoehe });
@@ -250,6 +348,26 @@ test.describe('@ZP-118 Bearbeiten-Modus: Feld und Schiedsrichter lesbar', () => 
         expect(b!.y).toBeGreaterThan(a!.y);
         expect(Math.abs(a!.width - b!.width)).toBeLessThanOrEqual(1);
       }
+    });
+  }
+
+  for (const breite of [360, 390, 1440]) {
+    test(`Rückfrage „Konflikte gefunden“: Symbol, Kasten und Tasten auf einer Kante · ${breite}`, async ({ page, seedIndexedDB }) => {
+      await bearbeiten(page, seedIndexedDB, { breite, hoehe: 844 });
+      await page.getByRole('combobox', { name: 'Feld, Spiel 2', exact: true }).filter({ visible: true }).selectOption('1');
+      await page.getByTestId('schedule-edit-save').click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
+      const kanten = await page.getByTestId('schedule-conflict-dialog').evaluate((d) => {
+        const r = (auswahl: string) => d.querySelector(auswahl)!.getBoundingClientRect();
+        const symbol = r('[data-testid="dialog-surface-header"] span[aria-hidden]');
+        const kasten = r('[data-testid="dialog-surface-body"] > div > div > div');
+        const taste = r('[data-testid="confirm-dialog-confirm"]');
+        return { symbol: symbol.left, kasten: kasten.left, taste: taste.left, kastenRechts: kasten.right, tasteRechts: taste.right };
+      });
+      expect(Math.abs(kanten.symbol - kanten.taste)).toBeLessThanOrEqual(1);
+      expect(Math.abs(kanten.kasten - kanten.taste)).toBeLessThanOrEqual(1);
+      expect(Math.abs(kanten.kastenRechts - kanten.tasteRechts)).toBeLessThanOrEqual(1);
     });
   }
 

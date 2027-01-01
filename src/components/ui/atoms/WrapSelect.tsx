@@ -19,13 +19,17 @@ export interface WrapSelectProps {
   disabled?: boolean;
   /** Noch nicht gespeicherte Änderung: Rand in der Hauptfarbe */
   changed?: boolean;
+  /** Text, wenn der gespeicherte Wert zu keinem Eintrag mehr passt; der Wert selbst bleibt unverändert */
+  missingLabel?: string;
 }
 
 /** Eine Nummer bleibt beim Wort davor („Schiedsrichter 2“ bricht nicht zwischen beiden um) */
 const NUMBER_GAP = / (?=\d+(?: |$))/g;
+const keepNumber = (label: string): string => label.replace(NUMBER_GAP, '\u00a0');
 
-export const WrapSelect = ({ value, options, onChange, ariaLabel, disabled = false, changed = false }: WrapSelectProps) => {
+export const WrapSelect = ({ value, options, onChange, ariaLabel, disabled = false, changed = false, missingLabel = '-' }: WrapSelectProps) => {
   const selected = options.find((option) => String(option.value) === String(value));
+  const shownLabel = selected?.label ?? missingLabel;
   const boxStyle: CSSProperties = {
     gap: cssVars.spacing.xs,
     minHeight: cssVars.touchTargets.minimum,
@@ -41,16 +45,21 @@ export const WrapSelect = ({ value, options, onChange, ariaLabel, disabled = fal
 
   return (
     <span className={styles.box} style={boxStyle}>
-      <span className={styles.value} aria-hidden="true" data-select-value>{selected?.label.replace(NUMBER_GAP, '\u00a0')}</span>
-      {!disabled && <span className={styles.arrow} aria-hidden="true"><Icons.ChevronDown size={iconSizeValues.sm} /></span>}
+      <span className={styles.value} aria-hidden="true">
+        <span data-select-value>{keepNumber(shownLabel)}</span>
+        {options.map((option) => <span key={option.value} className={styles.sizer} data-label={keepNumber(option.label)} />)}
+      </span>
+      {/* gesperrt unsichtbar statt entfernt: gleiche Breite wie in offenen Zeilen */}
+      <span className={styles.arrow} style={{ visibility: disabled ? 'hidden' : 'visible' }} aria-hidden="true" data-select-arrow><Icons.ChevronDown size={iconSizeValues.sm} /></span>
       <select
         className={styles.select}
-        style={{ fontSize: cssVars.fontSizes.md, cursor: disabled ? 'not-allowed' : 'pointer' }}
+        style={{ fontSize: cssVars.fontSizes.lg, cursor: disabled ? 'not-allowed' : 'pointer' }}
         value={value}
         disabled={disabled}
         aria-label={ariaLabel}
         onChange={(e) => onChange(e.target.value)}
       >
+        {selected === undefined && <option value={value} disabled>{missingLabel}</option>}
         {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
       </select>
     </span>

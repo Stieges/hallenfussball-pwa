@@ -15,8 +15,25 @@
 
 .value {
   flex: 1 1 auto;
+  display: grid;
   /* ohne eigene Mindestbreite: die Spalte richtet sich nach dem längsten Wort, ein zu langes Wort bricht */
   overflow-wrap: break-word;
+}
+
+/* Alle Einträge liegen unsichtbar in derselben Rasterzelle wie der gewählte Wert: Die Breite hängt nicht von der Wahl ab,
+   Zeilen mit eigenem Raster (Gruppenphase) bleiben untereinander. Als ::after, damit kein zweiter Text im Baum steht. */
+.value > * {
+  grid-area: 1 / 1;
+}
+
+/* nur die Breite zählt: die Höhe richtet sich nach dem gewählten Wert */
+.sizer {
+  visibility: hidden;
+  height: 0; /* ohne overflow: sonst zählt die Mindestbreite des Eintrags nicht mehr mit */
+}
+
+.sizer::after {
+  content: attr(data-label);
 }
 
 .arrow {
