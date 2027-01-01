@@ -224,6 +224,14 @@
   color: var(--color-text-secondary);
 }
 
+/* Hinweis direkt unter „Berechnen“: am PC an dessen rechter Kante, am Handy bündig mit der vollbreiten Taste */
+.staleText {
+  margin: var(--spacing-sm) 0 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+  text-align: right;
+}
+
 .appliedText {
   margin-top: var(--spacing-sm);
   font-size: var(--font-size-sm);
@@ -413,6 +421,10 @@
 
   .timeInputWrapper {
     flex: 0 0 auto;
+  }
+
+  .staleText {
+    text-align: left;
   }
 
   .calculateButton {

@@ -229,9 +229,9 @@ export class MatchCommands {
     scores: TeamScores,
     reason: string,
     basedOn: string | null,
-    rule: { knockout: boolean; shootout?: TeamScores; doubleForfeit?: boolean },
+    rule: { knockout: boolean; shootout?: TeamScores; doubleForfeit?: boolean; removedGoals?: readonly string[] },
   ): CommandResult {
-    const built = correctionCommand(rule.knockout, scores, reason, basedOn, rule.shootout, rule.doubleForfeit);
+    const built = correctionCommand(rule.knockout, scores, reason, basedOn, rule.shootout, rule.doubleForfeit, rule.removedGoals);
     return built.ok ? this.submit(matchId, ctx, actor, built.spec) : Promise.reject(new MatchCommandRejectedError(built.code, built.detail));
   }
 

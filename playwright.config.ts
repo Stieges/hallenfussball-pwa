@@ -1,5 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 import { getLocalSupabaseStatus } from './scripts/lib/localSupabaseStatus';
+import { cloudAuswahl } from './tests/e2e/cloud/cloudTeile';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // C1 (Abschluss-Review, final-review.md; Ruling AG): CI_E2E_USE_PREVIEW baut per `npm run
@@ -106,6 +107,9 @@ export const networkProfiles = {
 // Mac-gerenderten Bildern zu überschreiben. Ohne die Variable (CI, `npm run test:visual[:update]`
 // im Docker-Container) zeigt es auf den eingecheckten Ordner.
 const VISUAL_SNAPSHOT_ROOT = process.env.VISUAL_SNAPSHOT_DIR ?? 'tests/e2e/visual/__screenshots__';
+
+// @TA-048: Die CI fährt die cloud-Projekte in zwei Teilen (CLOUD_TEIL), siehe tests/e2e/cloud/cloudTeile.ts.
+const cloudTests = cloudAuswahl(process.env.CLOUD_TEIL, [/auth\.setup\.ts/, /__tests__\//]);
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -335,7 +339,7 @@ export default defineConfig({
       // Playwright-)Tests (registrationCodeParity.test.ts, Task T2) — ohne diesen Ausschluss
       // versucht Playwright, sie zu laden, und stürzt mit "Cannot read properties of undefined
       // (reading 'config')" ab (reproduziert).
-      testIgnore: [/auth\.setup\.ts/, /__tests__\//],
+      ...cloudTests,
       dependencies: ['cloud-setup'],
       use: {
         baseURL: cloudBaseURL,
@@ -347,7 +351,7 @@ export default defineConfig({
     {
       name: 'cloud-mobile',
       testDir: './tests/e2e/cloud',
-      testIgnore: [/auth\.setup\.ts/, /__tests__\//],
+      ...cloudTests,
       dependencies: ['cloud-setup'],
       use: {
         baseURL: cloudBaseURL,

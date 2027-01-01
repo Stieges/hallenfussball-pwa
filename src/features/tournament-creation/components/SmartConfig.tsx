@@ -29,6 +29,7 @@ export const SmartConfig: React.FC<SmartConfigProps> = ({ formData, onApply }) =
     reducedTeamsTimeShort,
     noPlan,
     calculating,
+    stale,
     lastApplied,
     lockTeams,
     setLockTeams,
@@ -73,7 +74,8 @@ export const SmartConfig: React.FC<SmartConfigProps> = ({ formData, onApply }) =
       {isOpen && (
         <div id="smart-config-panel" className={styles.panel} role="region" aria-label={t('smartConfig.ariaLabel')}>
           {/* Quick Apply from last session */}
-          {lastApplied && !recommendation && !calculating && (
+          {/* @W4-056: nicht, solange Eingaben überholt sind – sonst käme die alte Empfehlung zurück */}
+          {lastApplied && !recommendation && !calculating && !stale && (
             <div className={styles.quickApply}>
               <span className={styles.quickApplyLabel}>
                 {t('smartConfig.lastConfig', { teams: lastApplied.teams, fields: lastApplied.fields, fieldLabel: lastApplied.fields === 1 ? t('smartConfig.fieldSingular') : t('smartConfig.fieldPlural'), duration: lastApplied.gameDuration })}
@@ -150,6 +152,11 @@ export const SmartConfig: React.FC<SmartConfigProps> = ({ formData, onApply }) =
                 {t('smartConfig.calculate')}
               </button>
             </div>
+            {stale && (
+              <p className={styles.staleText} role="status" data-testid="smart-config-stale">
+                {t('smartConfig.inputsChanged')}
+              </p>
+            )}
           </div>
 
           {/* Fixed Constraints */}
@@ -169,6 +176,7 @@ export const SmartConfig: React.FC<SmartConfigProps> = ({ formData, onApply }) =
                 checked={lockTeams}
                 onCheckedChange={setLockTeams}
                 value={constraintTeams}
+                formValue={formData.numberOfTeams}
                 onValueChange={setConstraintTeams}
                 options={[4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20, 24]}
               />
@@ -179,6 +187,7 @@ export const SmartConfig: React.FC<SmartConfigProps> = ({ formData, onApply }) =
                 checked={lockFields}
                 onCheckedChange={setLockFields}
                 value={constraintFields}
+                formValue={formData.numberOfFields}
                 onValueChange={setConstraintFields}
                 options={[1, 2, 3, 4]}
               />
@@ -189,6 +198,7 @@ export const SmartConfig: React.FC<SmartConfigProps> = ({ formData, onApply }) =
                 checked={lockGameDuration}
                 onCheckedChange={setLockGameDuration}
                 value={constraintGameDuration}
+                formValue={formData.groupPhaseGameDuration}
                 onValueChange={setConstraintGameDuration}
                 options={[5, 6, 7, 8, 10, 12, 15]}
                 suffix={t('smartConfig.constraints.minuteSuffix')}
@@ -200,6 +210,7 @@ export const SmartConfig: React.FC<SmartConfigProps> = ({ formData, onApply }) =
                 checked={lockBreakDuration}
                 onCheckedChange={setLockBreakDuration}
                 value={constraintBreakDuration}
+                formValue={formData.groupPhaseBreakDuration}
                 onValueChange={setConstraintBreakDuration}
                 options={[0, 1, 2, 3, 5]}
                 suffix={t('smartConfig.constraints.minuteSuffix')}

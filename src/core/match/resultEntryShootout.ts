@@ -62,13 +62,19 @@ export function correctionCommand(
   basedOn: string | null,
   shootout?: Record<string, number>,
   doubleForfeit = false,
+  removedGoals: readonly string[] = [],
 ): ResultEntryCommand {
   const goalless = Object.values(scores).every((value) => value === 0);
   const violation = shootoutRuleViolation(knockout, { scores, shootout, ...(doubleForfeit && goalless ? { forfeit: { absent: 'both' as const } } : {}) });
   if (violation !== null) {
     return { ok: false, code: ERROR_CODES.INVALID_PAYLOAD, detail: { reason: violation } };
   }
-  const payload = { scores: { ...scores }, reason, basedOn, ...(shootout === undefined ? {} : { shootout: { ...shootout } }) };
+  // hf-9ld9 (@EK-011): die vollständige Menge der nicht zählenden Tore; leer = kein Feld.
+  const payload = {
+    scores: { ...scores }, reason, basedOn,
+    ...(shootout === undefined ? {} : { shootout: { ...shootout } }),
+    ...(removedGoals.length === 0 ? {} : { removedGoals: removedGoals.map((id) => id.toLowerCase()) }),
+  };
   return { ok: true, spec: { type: 'CORRECTION', teamId: null, payload } };
 }
 

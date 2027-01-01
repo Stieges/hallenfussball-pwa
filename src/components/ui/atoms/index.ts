@@ -35,3 +35,6 @@ export { NeuBesetztMarke } from './NeuBesetztMarke';
 export type { NeuBesetztMarkeProps } from './NeuBesetztMarke';
 export { LeadDecidedNote } from './LeadDecidedNote';
 export type { LeadDecidedNoteProps } from './LeadDecidedNote';
+// @ZP-118: Auswahl, deren gewählter Wert immer ganz lesbar ist (bricht um, Pfeil daneben)
+export { WrapSelect } from './WrapSelect';
+export type { WrapSelectProps } from './WrapSelect';

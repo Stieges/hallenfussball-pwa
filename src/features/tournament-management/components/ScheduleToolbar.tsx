@@ -98,6 +98,8 @@ export const ScheduleToolbar: React.FC<ScheduleToolbarProps> = ({
     alignItems: 'center',
     // nur senkrecht: waagerecht bündig mit Karte, Filterzeile und Liste (am Handy standen die Tasten sonst 24 px eingerückt, @ZP-113)
     padding: `${cssVars.spacing.lg} 0`,
+    // @ZP-118: im Bearbeiten-Modus steht keine Karte über der Leiste, der Kartenrand genügt als Abstand
+    paddingTop: isEditing ? 0 : cssVars.spacing.lg,
     borderBottom: `${cssVars.borderWidth.thin} solid ${cssVars.colors.border}`,
     gap: cssVars.spacing.md,
     flexWrap: 'wrap',

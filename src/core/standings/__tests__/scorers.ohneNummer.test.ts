@@ -4,77 +4,13 @@
  * handgebauten Zustände. F-/X-Nummern: Zahlenfälle aus `REVIEW-PLAN-TORSCHUETZEN.md` (Rechenregel N1).
  */
 import { describe, expect, it } from 'vitest';
-import { goalFactsFor, reduceMatch, type EngineEvent, type MatchState } from '../../match';
-import { toRuntimeEvents } from '../../match/client';
-import { ctx, ev, goal, RULES, start } from '../../match/client/__tests__/fixtures';
-import type { EngineEventsById } from '../../../utils/calculations';
-import type { Match, Team } from '../../../types/tournament';
+import { goalFactsFor, reduceMatch } from '../../match';
+import { ctx, ev, goal, RULES } from '../../match/client/__tests__/fixtures';
+import type { Match } from '../../../types/tournament';
 import { looseVs } from '../../../test/matchSlotFixtures';
 import { computeScorers } from '../scorers';
+import { ausgang, kurz, liste, neu, NORD, nurN7, sortiert, SUED, TEAMS } from './spielKit';
 
-const NORD = ctx.teamAId;
-const SUED = ctx.teamBId;
-const TEAMS: Team[] = [{ id: NORD, name: 'FC Nord' }, { id: SUED, name: 'SV Süd' }];
-
-/** Baut eine Ereignisfolge; jeder Schritt muss von der Engine angenommen werden. */
-class Spiel {
-  log: EngineEvent[] = [start()];
-  private n = 0;
-
-  private push(make: (id: string, at: number, state: MatchState) => EngineEvent): this {
-    this.n += 1;
-    const event = make(`e${String(this.n)}`, 1000 + this.n * 1000, this.state());
-    const last = reduceMatch([...this.log, event], ctx).results.at(-1);
-    expect(last, `${event.type} ${JSON.stringify(event.payload)}`).toMatchObject({ status: 'accepted' });
-    this.log.push(event);
-    return this;
-  }
-
-  state(): MatchState { return reduceMatch(this.log, ctx).state; }
-
-  tor(team: 'N' | 'S', nr?: number): this {
-    return this.push((id, at) => goal(id, team === 'N' ? NORD : SUED, at, this.n * 10_000, nr === undefined ? {} : { playerNumber: nr }));
-  }
-
-  ende(): this { return this.push((id, at) => ev({ id, type: 'MATCH_END', actor: 'leitung', at, clockMs: 600_000 })); }
-
-  offen(): this { return this.push((id, at) => ev({ id, type: 'REOPEN', actor: 'leitung', at, clockMs: 600_000 })); }
-
-  direkt(a: number, b: number): this {
-    return this.push((id, at, s) => ev({ id, type: 'RESULT_ENTRY', actor: 'leitung', at, payload: { scores: { [NORD]: a, [SUED]: b }, basedOn: s.lastScoreEventId } }));
-  }
-
-  wertung(a: number, b: number): this {
-    this.log = [ev({ id: 'w', type: 'RESULT_ENTRY', actor: 'leitung', at: 1000, payload: { scores: { [NORD]: a, [SUED]: b }, forfeit: { absent: a > b ? 'B' : 'A' } } })];
-    expect(reduceMatch(this.log, ctx).results[0]).toMatchObject({ status: 'accepted' });
-    return this;
-  }
-
-  korrektur(a: number, b: number, reason = 'input_error'): this {
-    return this.push((id, at, s) => ev({ id, type: 'CORRECTION', actor: 'leitung', at, payload: { scores: { [NORD]: a, [SUED]: b }, reason, basedOn: s.lastScoreEventId } }));
-  }
-
-  abbruch(a: number, b: number): this { return this.korrektur(a, b, 'other: Spielabbruch'); }
-}
-
-function liste(spiel: Spiel, matchExtra: Partial<Match> = {}, options?: { fill?: boolean }) {
-  const state = spiel.state();
-  const match: Match = { id: 'm', round: 1, field: 1, ...looseVs(NORD, SUED), matchStatus: state.status === 'finished' ? 'finished' : 'running', ...matchExtra };
-  const events: EngineEventsById = Object.assign(new Map([['m', toRuntimeEvents(state, spiel.log, ctx)]]), {
-    goalFacts: new Map([['m', goalFactsFor(state, ctx)]]),
-  });
-  return computeScorers({ teams: TEAMS, matches: [match] }, events, options);
-}
-
-/** Kurzschrift je Zeile: „N7:1“, „N+2“ (ohne Nummer). */
-const kurz = (rows: ReturnType<typeof liste>): string[] =>
-  rows.map((r) => `${r.teamName === 'FC Nord' ? 'N' : 'S'}${r.kind === 'player' ? `${String(r.number)}:` : r.kind === 'noNumber' ? '+' : 'E'}${String(r.goals)}`);
-
-const sortiert = (spiel: Spiel): string[] => kurz(liste(spiel)).sort();
-const neu = () => new Spiel();
-/** Ausgang 2:1 (N9, N7, S5), abgepfiffen. */
-const ausgang = () => neu().tor('N', 9).tor('N', 7).tor('S', 5).ende();
-const nurN7 = () => neu().tor('N', 7).ende();
 
 describe('@EK-010 erhöhtes Endergebnis', () => {
   it('F1 2:1 → 2:2: SV Süd ein Tor „ohne Nummer“, Nummern unverändert', () => {

@@ -15,7 +15,7 @@ import { withEffectiveFinals } from '../../core/generators/finalsChoice';
 import { NO_REFEREE, resolveHandReferees, withHandReferee } from '../../core/generators/handReferees';
 import { handGameName } from './utils/handGameNames';
 import { HandRefereeHint } from './components/HandRefereeHint';
-import { OpenRefereeHint } from './components/OpenRefereeHint';
+import { RefereePlanHints } from './components/RefereePlanHints';
 import { IncompleteScheduleError } from '../../core/generators/incompleteScheduleError';
 import { ScheduleDisplay } from '../../components/ScheduleDisplay';
 import { RefereeAssignmentEditor } from '../../components/RefereeAssignmentEditor';
@@ -259,7 +259,7 @@ export const TournamentPreview: React.FC<TournamentPreviewProps> = ({
           />
         )}
 
-        <OpenRefereeHint config={currentTournament.refereeConfig} matches={schedule.allMatches} chosenWithout={schedule.noRefereeByHand} />
+        <RefereePlanHints config={currentTournament.refereeConfig} teams={currentTournament.teams} matches={schedule.allMatches} chosenWithout={schedule.noRefereeByHand} />
         <HandRefereeHint
           count={schedule.staleHandReferees ?? 0}
           games={schedule.staleHandGames?.map((game) => handGameName(game, currentTournament.teams))}
