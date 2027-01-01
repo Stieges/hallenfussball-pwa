@@ -13,7 +13,7 @@ import { tournamentChannelStatusKey } from './realtimeChannelStatus';
 import { useEngineOverlayForTournament, useEngineOverlaidMatchIds } from './useEngineOverlayForTournament';
 import { useKitChoiceOverlay } from './useKitChoices';
 import { useKoResolutionAfterAck } from './useKoResolutionAfterAck';
-import { applySlotUpdates } from './koSlotResolution';
+import { applySlotUpdates, hasSlots } from './koSlotResolution';
 import { useEngineCatchUpOnCloudChange } from './useEngineCatchUpOnCloudChange';
 import { gleicherStand, useErneutLesen, useNachleseBuendler, useNachlesenBeiVerbindung } from './useNachlesenBeimOeffnen';
 import { subscribeDisplaySignal } from '../core/realtime/displaySignal';
@@ -334,11 +334,20 @@ export function useTournamentManager(tournamentId: string) {
     // ueberlagert.
     const overlaidTournament = useKitChoiceOverlay(useEngineOverlayForTournament(tournament)); // Leibchen 2b: lokale Wahl über der Kopie
     // A-08f3e2 Fixrunde 1 (I-1): K.-o.-Plätze nach Server-Bestätigung besetzen, auch ohne offenen Spielplan-Tab
-    const applyKoSlots = useCallback((updates: MatchUpdate[]) => {
+    const applyKoSlots = useCallback(async (updates: MatchUpdate[]) => {
         if (lifecycleLock.closed) { return; } // R3-3: nach dem Abschluss besetzt niemand mehr K.-o.-Plätze (der Server lehnte ab)
-        setTournament((current) => (current ? applySlotUpdates(current, updates) : current));
-        service.schedule.updateMatches(tournamentId, updates).catch(() => { setError('Speichern fehlgeschlagen'); });
-    }, [service, tournamentId, lifecycleLock.closed]);
+        // @TM-250: erst speichern, dann zeigen; der Fehler geht an den Aufrufer, der den Eintrag vorgemerkt lässt
+        try {
+            await service.schedule.updateMatches(tournamentId, updates);
+        } catch (err) {
+            setError('Speichern fehlgeschlagen');
+            throw err;
+        }
+        if (activeIdRef.current === tournamentId) { setTournament((current) => (current ? applySlotUpdates(current, updates) : current)); } // @HE-086
+        // @TM-250: ein Voll-Speichern aus dem Stand davor kann die Besetzung überschrieben haben -- dann der gespeicherte Stand zurück
+        const stored = await tournamentRepository.getAfterWrites?.(tournamentId);
+        return stored && !hasSlots(stored, updates) ? stored : undefined;
+    }, [service, tournamentRepository, tournamentId, lifecycleLock.closed]);
     // @TM-166/@TM-167: im Konto prüft und schreibt nur der Weg über den Serverstand; danach liest die Anzeige frisch (auch ohne Push)
     const fillKoOnServer = useCallback(async () => {
         if (lifecycleLock.closed) { return; }

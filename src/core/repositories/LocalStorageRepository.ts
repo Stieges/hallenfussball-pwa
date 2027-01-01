@@ -65,6 +65,11 @@ export class LocalStorageRepository implements ITournamentRepository {
         return run;
     }
 
+    /** @TM-250: liest hinter der Schreibkette -- ein gleichzeitiges Voll-Speichern ist dann schon zu sehen. */
+    getAfterWrites(id: string): Promise<Tournament | null> {
+        return this.serialize(() => this.get(id));
+    }
+
     /** A-08f3a: server-geführte Spielfelder (Feldweg) übernehmen – ohne Änderung an version, updatedAt, ownerId. */
     applyServerMatchFields(id: string, patch: ReadonlyMap<string, ServerLedMatchPatch>): Promise<void> {
         return this.serialize(() => this.patchNow(id, patch));
