@@ -2268,6 +2268,8 @@
     "finalsStayInFinals": "Finalspiele bleiben in der Finalrunde"
   },
   "scheduleEditor": {
+    "dependencyViolation": "{{match}} beginnt vor dem Ende von {{previous}}.",
+    "dependencySuggestion": "{{match}} erst nach dem Ende von {{previous}} ansetzen",
     "autoAssignReferees": "Schiedsrichter automatisch zuweisen",
     "balanceReferees": "Schiedsrichter-Auslastung ausgleichen",
     "refereeWorkload": "Schiedsrichter-Auslastung:",

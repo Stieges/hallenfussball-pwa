@@ -2268,6 +2268,8 @@
     "finalsStayInFinals": "Final-round matches stay in the final round"
   },
   "scheduleEditor": {
+    "dependencyViolation": "{{match}} starts before {{previous}} ends.",
+    "dependencySuggestion": "Schedule {{match}} after {{previous}} has ended",
     "autoAssignReferees": "Assign referees automatically",
     "balanceReferees": "Balance referee workload",
     "refereeWorkload": "Referee workload:",

@@ -6,6 +6,7 @@
  * - Referee double booking
  * - Field overlap
  * - Break time violations
+ * - Dependency violations (`dependencyConflicts.ts`, @ZP-120)
  */
 
 import i18next from 'i18next';
@@ -18,6 +19,7 @@ import {
   ConflictDetectionConfig,
   MatchChange,
 } from '../types';
+import { detectDependencyConflicts } from './dependencyConflicts';
 
 // ============================================================================
 // Helper Functions
@@ -369,6 +371,11 @@ export function detectAllConflicts(
       config.timing,
       config.minBreakMinutes
     )
+  );
+
+  // Spiel vor dem Ende des Spiels, aus dem sein Teilnehmer kommt (always check)
+  conflicts.push(
+    ...detectDependencyConflicts(matches, config.timing)
   );
 
   return conflicts;
