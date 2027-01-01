@@ -142,7 +142,13 @@ describe('@W4-054 nach „Übernehmen“ zeigen Empfehlung, Schätzung und Vorsc
     ['Gruppen 16/4 mit Viertelfinale, Teamzahl frei, 2 h (weniger Teams)', gruppen({ numberOfTeams: 16, numberOfGroups: 4, finalsConfig: { preset: 'top-8' } }), 2, {}],
     ['jeder gegen jeden 14, Teamzahl frei, 1 h', jederGegenJeden({ numberOfTeams: 14 }), 1, {}],
     ['jeder gegen jeden 6, 2 Runden', jederGegenJeden({ numberOfRounds: 2 }), 5, { teams: 6 }],
+    // die Finalrunde folgt der Teamzahl: bei 5 Teams in 2 Gruppen gibt es keine mehr
+    ['Gruppen 8/2 mit Halbfinale, Teamzahl frei, 1 h (8 → 5 Teams)', gruppen(), 1, {}],
   ];
+
+  it('der Fall „8 → 5 Teams“ rechnet wirklich mit 5 Teams ohne Finalrunde', () => {
+    expect(rechne(gruppen(), 1).recommendation).toMatchObject({ teams: 5, finalsPlan: 'none' });
+  });
 
   it.each(faelle)('%s', (_name, form, stunden, sperren) => {
     const result = rechne(form, stunden, sperren);

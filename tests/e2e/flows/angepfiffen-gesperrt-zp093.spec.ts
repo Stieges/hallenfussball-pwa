@@ -51,7 +51,7 @@ test.describe('@ZP-093 C-ANGEPFIFFEN-TAUSCHZIEL: laufendes Spiel im Bearbeitungs
     await page.getByTestId('schedule-edit-start').click();
 
     // Sichtbar ist je Breite nur ein Satz Karten; die Feld-Auswahlen sind nach Spielen sortiert (Spiel 1 zuerst)
-    const auswahlen = page.getByRole('combobox', { name: 'Feld', exact: true }).filter({ visible: true });
+    const auswahlen = page.getByRole('combobox', { name: /^Feld, Spiel \d+$/ }).filter({ visible: true });
     const laufend = auswahlen.first();
     const geplant = auswahlen.nth(1);
     await expect(laufend).toBeDisabled();

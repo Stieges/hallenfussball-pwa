@@ -218,10 +218,9 @@ Ergebnis — das ist das erwartete Verhalten, kein Bug.
 ## CI
 
 Task T6 (`.superpowers/sdd/2026-09-24-testumgebung/task-T6-brief.md`) bringt diese Testumgebung
-und den Rechte-Harness als zwei eigene GitHub-Actions-Workflows in die CI. **Beide sind noch
-KEIN Pflicht-Check** — die Branch-Protection ist unverändert. Sie werden eine Woche lang nur
-beobachtet, bevor Daniel entscheidet, ob sie zur Pflicht werden (Ruling im Programm-Ledger,
-`.superpowers/sdd/2026-09-24-testumgebung/progress.md`).
+und den Rechte-Harness als zwei eigene GitHub-Actions-Workflows in die CI. Die Cloud-E2E-Prüfung
+„Cloud E2E Tests (lokaler Supabase-Stack)“ ist inzwischen Pflicht-Check der Branch-Regel für `main`; der
+Rechte-Harness ist es nicht.
 
 ### `.github/workflows/e2e-cloud.yml`
 
@@ -234,14 +233,14 @@ beobachtet, bevor Daniel entscheidet, ob sie zur Pflicht werden (Ruling im Progr
   Chromium installiert). Keine Produktions-URL, keine Secrets — die Produktions-Sperre
   (`assertLocalSupabaseTarget`, `scripts/require-local-stack.sh`) bleibt wie lokal aktiv, weil
   der Job nirgends eine andere Ziel-URL setzt.
-- **Zeitbudget:** `timeout-minutes: 12`. Lokal (warme Docker-Images, warmer `node_modules`-/
-  Playwright-Cache) dauert die Kette `supabase start` (~25 s) + `test:env:reset` (~33 s) +
-  `test:e2e:cloud` (~67 s) zusammen rund 2 Minuten — der CI-Runner braucht zusätzlich `npm ci`,
-  die Chromium-Installation und einen kalten Image-Pull für den Supabase-Stack (Runner hat dafür
-  kein Docker-Layer-Cache); ob 12 Minuten dafür reichen, zeigt erst der erste echte Lauf.
-- **Roten Lauf lesen:** bei Fehlschlag lädt der Job zwei Artefakte hoch —
-  `playwright-report-cloud` (HTML-Report, wie beim bestehenden `e2e-tests`-Job in `ci.yml`) und
-  `supabase-logs-cloud` (`supabase status` + die letzten 100 Zeilen jedes
+- **Zwei Teile (@TA-048):** Der Job `e2e-cloud-teil` läuft zweimal nebeneinander, jeder Teil mit eigenem Stack. Welche
+  Dateien in Teil 1 laufen, steht in `tests/e2e/cloud/cloudTeile.ts`; Teil 2 ist alles Übrige (neue Dateien landen dort).
+  `cloud-setup` läuft in beiden. Lokal (ohne `CLOUD_TEIL`) läuft alles; `CLOUD_TEIL=1` bzw. `2` wählt einen Teil. Die
+  Prüfung „Cloud E2E Tests (lokaler Supabase-Stack)“ fasst beide zusammen und ist rot, wenn ein Teil nicht grün ist.
+- **Zeitbudget:** `timeout-minutes: 40` je Teil; Ziel im Normalfall höchstens 20 Minuten.
+- **Roten Lauf lesen:** zuerst den roten Teil öffnen. Bei Fehlschlag lädt er
+  `playwright-report-cloud-teil<n>-v<Versuch>`, `test-results-cloud-teil<n>-v<Versuch>` und
+  `supabase-logs-cloud-teil<n>-v<Versuch>` (`supabase status` + die letzten 100 Zeilen jedes
   `supabase_*`-Containers). Ein `test.fail()`-annotierter Cloud-Spec-Test, der wie erwartet
   fehlschlägt, zählt NICHT als roter Lauf (Playwright zählt ihn als „passed" — siehe
   `docs/superpowers/plans/2026-09-24-testumgebung.md`, Task T4).

@@ -35,14 +35,14 @@ const inDnd = (node: React.ReactNode) => render(
 describe('@ZP-093 Schiedsrichter eines angepfiffenen Spiels ist gesperrt', () => {
   it.each(['running', 'finished'] as const)('@ZP-093 Desktop-Karte (%s): Schiedsrichter-Auswahl gesperrt', (status) => {
     inDnd(<SortableDesktopCard {...common} status={status} />);
-    const auswahl = screen.getByRole('combobox', { name: 'tournament:sortable.referee' });
+    const auswahl = screen.getByRole('combobox', { name: 'tournament:sortable.refereeForMatch' });
     expect(auswahl).toHaveProperty('disabled', true);
     expect(auswahl.style.cursor).toBe('not-allowed');
   });
 
   it('@ZP-093 Gegenbeispiel: Desktop-Karte eines geplanten Spiels – Auswahl bedienbar, Einträge ohne doppeltes „SR“', () => {
     inDnd(<SortableDesktopCard {...common} status="scheduled" />);
-    const auswahl = screen.getByRole('combobox', { name: 'tournament:sortable.referee' });
+    const auswahl = screen.getByRole('combobox', { name: 'tournament:sortable.refereeForMatch' });
     expect(auswahl).toHaveProperty('disabled', false);
     expect(within(auswahl).getByRole('option', { name: 'SR 2 (Tom)' })).toBeTruthy();
   });

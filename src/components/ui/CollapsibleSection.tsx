@@ -129,7 +129,9 @@ export const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({
     padding: isOpen ? (compact ? cssVars.spacing.sm : cssVars.spacing.md) : `0 ${compact ? cssVars.spacing.sm : cssVars.spacing.md}`,
     maxHeight: isOpen ? '50000px' : '0',
     overflow,
-    transition: 'all 0.3s ease-in-out',
+    // Nur die Deckkraft geht über: Höhe und Innenabstand wechseln in einem Schritt, sonst rutscht darunter die Taste „Weiter“
+    // noch nach, während schon gedrückt wird (@W1-049).
+    transition: 'opacity 0.3s ease-in-out',
     opacity: isOpen ? 1 : 0,
   };
 

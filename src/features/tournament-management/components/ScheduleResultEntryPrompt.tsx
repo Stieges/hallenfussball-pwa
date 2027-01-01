@@ -4,9 +4,11 @@
  * - noch nicht angepfiffen (@SL-195): „Spiel 7 ist erst um 10:36 geplant. Ergebnis trotzdem eintragen?“ Ja/Nein.
  * - beendet (Grundpflicht @EK-004, @EK-037): Grund aus der Grundliste (`CorrectionReason`), ohne Vorauswahl;
  *   „Sonstiges“ nur mit Freitext; darunter der Vorschlag „Spielabbruch“,
- *   der den festen, nie übersetzten Text vor das Getippte setzt (@EK-042, @EK-072). Abbruch speichert nichts. Fixrunde 1 (I-3): Bausteine `Select`/`Input`
+ *   der den festen, nie übersetzten Text vor das Getippte setzt (@EK-042, @EK-072); ein zweites Antippen nimmt ihn zurück. Abbruch speichert nichts. Fixrunde 1 (I-3): Bausteine `Select`/`Input`
  *   (Schrift ≥ 16 px, sichtbare Beschriftung), Fläche `DialogSurface`.
  *   Hängen angepfiffene oder gespielte Folgespiele am Sieger, steht darüber der Warnblock (@EK-015, `KorrekturFolgenWarnung`).
+ *   Feststehende Folgen für gebuchte Tore stehen darunter (`KorrekturTorHinweise`, hf-9ld9), nicht beim Spielabbruch.
+ * - Gebuchte Tore (@EK-011, @EK-075): Auswahl nach dem Grund (`ScheduleRemovedGoalsPrompt`).
  * - K.-o.-Unentschieden (A-25a, @FU-094): Ergebnis des Strafstoßschießens (`ScheduleShootoutPrompt`).
  * - Spiel beenden (@FU-112, @FU-114, @FU-115): „Spiel 9 läuft noch – Uhr zeigt 2:00 Restzeit. Jetzt mit 3:1 beenden?“ bzw.
  *   „Spielzeit abgelaufen – …“, darüber der Hinweis „Feld 2 wird gerade von Tom gesteuert“ (`ScheduleEndPrompt`).
@@ -26,6 +28,8 @@ import type { ResultEntryPrompt } from '../hooks/useScheduleResultEntry';
 import { ScheduleShootoutPrompt } from './ScheduleShootoutPrompt';
 import { ScheduleEndPrompt } from './ScheduleEndPrompt';
 import { KorrekturFolgenWarnung } from './KorrekturFolgenWarnung';
+import { KorrekturTorHinweise } from './KorrekturTorHinweise';
+import { ScheduleRemovedGoalsPrompt } from './ScheduleRemovedGoalsPrompt';
 
 export interface ScheduleResultEntryPromptProps {
   prompt: ResultEntryPrompt | null;
@@ -47,6 +51,7 @@ function ReasonPrompt({ prompt, answerPrompt }: { prompt: Extract<ResultEntryPro
   const [reason, setReason] = useState<CorrectionReason | ''>('');
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [stattdessen, setStattdessen] = useState<string[]>([]);
 
   const confirm = () => {
     if (reason === '') {
@@ -57,12 +62,15 @@ function ReasonPrompt({ prompt, answerPrompt }: { prompt: Extract<ResultEntryPro
       setError(t('schedule.resultEntry.noteRequired'));
       return;
     }
+    prompt.onStattdessen?.(stattdessen);
     answerPrompt(reason === 'other' ? `other: ${note.trim()}` : reason);
   };
   const abandoned = isAbandonmentReason(`other: ${note}`);
-  // Getippter Text bleibt: der feste Text kommt davor, ein zweites Antippen ändert nichts. Das Feld hat keine Längengrenze.
+  // Getippter Text bleibt: der feste Text kommt davor, ein zweites Antippen nimmt ihn (samt Komma) wieder weg. Keine Längengrenze.
   const suggestAbandonment = () => {
-    if (!abandoned) {
+    if (abandoned) {
+      setNote(note.trim().slice(ABANDONMENT_NOTE.length).replace(/^\s*[,:]?\s*/, ''));
+    } else {
       setNote(note.trim() === '' ? ABANDONMENT_NOTE : `${ABANDONMENT_NOTE}, ${note.trim()}`);
     }
     setError(null);
@@ -79,6 +87,12 @@ function ReasonPrompt({ prompt, answerPrompt }: { prompt: Extract<ResultEntryPro
         <h2 id="result-entry-reason-title" style={titleStyle}>{t('schedule.resultEntry.reasonTitle', { number: prompt.matchNumber })}</h2>
         <p style={textStyle}>{t('schedule.resultEntry.beforeAfter', { before: stand(prompt.before, prompt.beforeShootout), after: stand(prompt.after, prompt.afterShootout) })}</p>
         {prompt.folgen !== undefined && <KorrekturFolgenWarnung folgen={prompt.folgen} />}
+        {prompt.tore !== undefined && !(reason === 'other' && abandoned) && (
+          <KorrekturTorHinweise
+            tore={prompt.tore} stattdessen={stattdessen}
+            onToggle={(teamId) => setStattdessen((bisher) => (bisher.includes(teamId) ? bisher.filter((id) => id !== teamId) : [...bisher, teamId]))}
+          />
+        )}
         <Select
           label={t('schedule.resultEntry.reasonLabel')}
           value={reason}
@@ -118,6 +132,9 @@ export function ScheduleResultEntryPrompt({ prompt, answerPrompt }: ScheduleResu
   }
   if (prompt.kind === 'reason') {
     return <ReasonPrompt key={`${prompt.matchNumber}-${prompt.after}-${prompt.afterShootout ?? ''}`} prompt={prompt} answerPrompt={answerPrompt} />;
+  }
+  if (prompt.kind === 'goals') {
+    return <ScheduleRemovedGoalsPrompt key={`${prompt.matchNumber}-${prompt.after}`} prompt={prompt} answerPrompt={answerPrompt} />;
   }
   if (prompt.kind === 'end') {
     return <ScheduleEndPrompt prompt={prompt} answerPrompt={answerPrompt} />;

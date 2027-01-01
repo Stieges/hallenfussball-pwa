@@ -254,16 +254,15 @@ export const RefereeSettings: React.FC<RefereeSettingsProps> = ({
         <div style={{ marginTop: '16px' }}>
           <Select
             label={t('referees.finalsMode.label')}
-            value={refereeConfig?.finalsRefereeMode ?? 'none'}
+            // @W3-052: ohne eigene Wahl gilt „Unbeteiligte Teams“, auch für den früheren Wert „neutralTeams“
+            value={refereeConfig?.finalsRefereeMode === 'none' ? 'none' : 'nonParticipatingTeams'}
             onChange={handleFinalsRefereeMode}
             options={[
               { value: 'none', label: t('referees.finalsMode.none') },
-              { value: 'neutralTeams', label: t('referees.finalsMode.neutralTeams') },
               { value: 'nonParticipatingTeams', label: t('referees.finalsMode.nonParticipatingTeams') },
             ]}
           />
           <p style={{ fontSize: cssVars.fontSizes.xs, color: cssVars.colors.textSecondary, lineHeight: '1.4', marginTop: '8px' }}>
-            <strong>{t('referees.finalsMode.hintNeutral')}</strong> {t('referees.finalsMode.hintNeutralDescription')}{' '}
             <strong>{t('referees.finalsMode.hintNonParticipating')}</strong> {t('referees.finalsMode.hintNonParticipatingDescription')}
           </p>
         </div>
