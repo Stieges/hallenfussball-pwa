@@ -395,7 +395,7 @@
       "none": "No referees in final phase",
       "nonParticipatingTeams": "Non-participating teams (not in current match)",
       "hintNonParticipating": "Non-participating teams:",
-      "hintNonParticipatingDescription": "Teams not currently in the final match (more flexible)."
+      "hintNonParticipatingDescription": "Teams that are not playing in this final match and are free at that time."
     }
   },
   "validation": {
@@ -675,7 +675,7 @@
   },
   "refereeOpen_one": "{{count}} match has no referee yet",
   "refereeOpen_other": "{{count}} matches have no referee yet",
-  "refereeUneven": "{{team}} referees {{max}} times, others {{min}} times.",
+  "refereeUneven": "{{team}} referees {{max}} matches, the team with the fewest {{min}}.",
   "refereeHand": {
     "stale_one": "{{count}} manual referee choice no longer applies. Please assign it again.",
     "stale_other": "{{count}} manual referee choices no longer apply. Please assign them again.",

@@ -16,6 +16,7 @@ describe('@W3-052 die Einstellung für die Finalrunde wirkt', () => {
     ['Unbeteiligte Teams', 'nonParticipatingTeams'],
   ])('%s: ein unbeteiligtes Team pfeift', (_name, finalsRefereeMode) => {
     const r = zuteilen(spiele, teamsAB(6), { mode: 'teams', finalsRefereeMode });
+    expect(r.get('s1f1')).toBeDefined();
     expect([testUuid(3), testUuid(4)]).not.toContain(testUuid(r.get('s1f1')!));
   });
 

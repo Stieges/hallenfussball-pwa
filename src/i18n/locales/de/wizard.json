@@ -395,7 +395,7 @@
       "none": "Keine Schiedsrichter in Finalphase",
       "nonParticipatingTeams": "Unbeteiligte Teams (nicht im aktuellen Spiel)",
       "hintNonParticipating": "Unbeteiligte Teams:",
-      "hintNonParticipatingDescription": "Teams die aktuell nicht im Finalspiel stehen (flexibler)."
+      "hintNonParticipatingDescription": "Teams, die in diesem Finalspiel nicht spielen und gerade frei sind."
     }
   },
   "validation": {
@@ -675,7 +675,7 @@
   },
   "refereeOpen_one": "{{count}} Spiel hat noch keinen Schiedsrichter",
   "refereeOpen_other": "{{count}} Spiele haben noch keinen Schiedsrichter",
-  "refereeUneven": "{{team}} pfeift {{max}}-mal, andere {{min}}-mal.",
+  "refereeUneven": "{{team}} pfeift {{max}}-mal, das Team mit den wenigsten Einsätzen {{min}}-mal.",
   "refereeHand": {
     "stale_one": "{{count}} Schiedsrichter-Wahl von Hand gilt nicht mehr. Bitte teile neu ein.",
     "stale_other": "{{count}} Schiedsrichter-Wahlen von Hand gelten nicht mehr. Bitte teile neu ein.",

@@ -60,7 +60,7 @@ for (const [breite, hoehe] of [[390, 844], [1440, 900]] as const) {
     await page.setViewportSize({ width: breite, height: hoehe });
     await zurVorschau(page, 9, 3);
 
-    await expect(page.getByTestId('referee-uneven-hint')).toContainText(/\S+.* pfeift 10-mal, andere 3-mal\./);
+    await expect(page.getByTestId('referee-uneven-hint')).toContainText(/\S+.* pfeift 10-mal, das Team mit den wenigsten Einsätzen 3-mal\./);
     expect(await ohneQuerrollen(page)).toBeLessThanOrEqual(0);
 
     await page.locator('[data-testid="preview-publish"]').click();

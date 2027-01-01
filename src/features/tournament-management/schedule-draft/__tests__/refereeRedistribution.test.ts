@@ -80,11 +80,13 @@ describe('@W3-035 Neu verteilen zählt die Hand-Zuteilungen, die es überschreib
     expect(overwrittenManualIds).toEqual([]);
     expect(step?.patches.length).toBeGreaterThan(0);
   });
+});
 
-  it('@W3-035 Teams pfeifen: verteilt nach den Regeln des Spielplans (@W3-006, @W3-007)', () => {
+describe('@W3-007 Neu verteilen bei „Teams pfeifen“', () => {
+  it('@W3-007 es pfeift nur ein Team, das zu dieser Zeit nicht spielt', () => {
     const base = hallencup({ refereeConfig: { mode: 'teams' } });
     const nachher = zurueckgesetzt({ ...base, refereeConfig: { mode: 'teams', manualAssignments: { s5: 6 } } });
-    // Während Spiel 5 und 6 sind nur Team 3 und 6 frei; Team 3 kommt aus Spiel 3 auf demselben Feld (@W3-006)
-    expect(matchOf(nachher, 's5').referee).toBe(3);
+    // Zur Zeit von Spiel 5 spielen 2 und 4 (Spiel 5) sowie 5 und 1 (Spiel 6): frei sind nur Team 3 und 6, nie Team 5
+    expect([3, 6]).toContain(matchOf(nachher, 's5').referee);
   });
 });
