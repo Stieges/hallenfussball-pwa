@@ -200,7 +200,8 @@ export function ProtocolRow({
   const mark = discardedText !== null ? (
     <span style={retractedMarkStyle} data-testid="event-discarded-mark">{discardedText}</span>
   ) : removed ? (
-    <span style={retractedMarkStyle} data-testid="event-removed-mark">
+    // Eigene Zeile auf der Textkante; `inline-block`, damit der Durchstrich der Zeile nicht auf die Markierung übergeht.
+    <span style={{ ...retractedMarkStyle, width: '100%', marginLeft: 0 }} data-testid="event-removed-mark">
       {t('sidebar.removedMark')}
     </span>
   ) : retracted ? (
@@ -241,6 +242,7 @@ export function ProtocolRow({
                 ✏️
               </button>
             )}
+            {removed && onEventEdit && editable && <span style={{ minWidth: touchTargets.minimum }} data-testid="event-edit-placeholder" aria-hidden="true" />}
           </div>
         </>
       ) : (

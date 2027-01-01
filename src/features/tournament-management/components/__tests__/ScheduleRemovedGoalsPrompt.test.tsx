@@ -48,7 +48,16 @@ describe('@EK-011 Tor wählen', () => {
   it('@EK-039 Eigentor und Tor ohne Rückennummer sind benannt und wählbar', () => {
     const { zeilen } = zeige(wahl('entfaellt', 1, [tor('e', 4, true), tor('o')]));
     expect(zeilen()[0]).toHaveTextContent(/Eigentor/);
-    expect(zeilen()[1]).toHaveTextContent('ohne Nummer');
+    expect(zeilen()[1]).toHaveTextContent('Ohne Nummer');
+  });
+
+  it('@EK-011 die Zeile nennt nur Nummer und Minute, das Team steht in der Überschrift; der volle Name bleibt für Vorlesegeräte', () => {
+    const { zeilen } = zeige(wahl('entfaellt', 1, [tor('a', 9), tor('o'), tor('e', 4, true), tor('x', undefined, true)]));
+    const sichtbar = zeilen().map((zeile) => zeile.textContent);
+    expect(sichtbar).toEqual(['#93. Minute', 'Ohne Nummer3. Minute', 'Eigentor SV Süd #43. Minute', 'Eigentor SV Süd3. Minute']);
+    expect(zeilen()[0]).toHaveAccessibleName('Tor FC Nord #9, 3. Minute');
+    expect(zeilen()[1]).toHaveAccessibleName('Tor FC Nord ohne Nummer, 3. Minute');
+    expect(zeilen()[2]).toHaveAccessibleName('Eigentor SV Süd #4, 3. Minute');
   });
 
   it('@EK-075 zurückholen: „Tor ohne Nummer“ ist eine gültige Wahl, ohne ein Tor zu nennen', () => {
@@ -59,6 +68,18 @@ describe('@EK-011 Tor wählen', () => {
     expect(zeilen()[0]).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(save());
     expect(gewaehlt()).toEqual({ remove: [], restore: [] });
+  });
+
+  it('@EK-075 mehrere zurückholen: „Tor ohne Nummer“ nach voller Wahl wählt das älteste Tor ab, nichts wird still übergangen', () => {
+    const { save, gewaehlt, zeilen } = zeige(wahl('zaehlt', 2, [tor('a', 9), tor('b', 7), tor('c', 8)]));
+    const ohne = () => screen.getByTestId('result-entry-goal-unnumbered');
+    fireEvent.click(zeilen()[0]);
+    fireEvent.click(zeilen()[1]);
+    fireEvent.click(ohne());
+    expect(ohne()).toHaveAttribute('aria-pressed', 'true');
+    expect(zeilen().map((zeile) => zeile.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false']);
+    fireEvent.click(save());
+    expect(gewaehlt()).toEqual({ remove: [], restore: ['b'] });
   });
 
   it('beide Teams: gespeichert erst, wenn jede Liste gewählt ist', () => {

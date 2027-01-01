@@ -10,6 +10,8 @@ export interface ChoiceRowProps {
   label: string;
   /** Zweite Angabe rechts, etwa eine Spielminute. */
   detail?: string;
+  /** Voller Name für Vorlesegeräte, wenn die sichtbare Beschriftung gekürzt ist; `detail` wird angehängt. */
+  accessibleName?: string;
   selected: boolean;
   onToggle: () => void;
   'data-testid'?: string;
@@ -18,7 +20,7 @@ export interface ChoiceRowProps {
 const textStyle: CSSProperties = { flex: '1 1 auto', minWidth: 0, overflowWrap: 'anywhere', textAlign: 'left' };
 const detailStyle: CSSProperties = { flex: '0 0 auto', whiteSpace: 'nowrap', color: cssVars.colors.textPrimary, fontVariantNumeric: 'tabular-nums' };
 
-export function ChoiceRow({ label, detail, selected, onToggle, 'data-testid': testId }: ChoiceRowProps) {
+export function ChoiceRow({ label, detail, accessibleName, selected, onToggle, 'data-testid': testId }: ChoiceRowProps) {
   const row: CSSProperties = {
     display: 'flex',
     alignItems: 'center',
@@ -48,7 +50,7 @@ export function ChoiceRow({ label, detail, selected, onToggle, 'data-testid': te
     color: cssVars.colors.onPrimary,
   };
   return (
-    <button type="button" aria-pressed={selected} data-testid={testId} style={row} onClick={onToggle}>
+    <button type="button" aria-label={accessibleName === undefined ? undefined : [accessibleName, detail].filter(Boolean).join(', ')} aria-pressed={selected} data-testid={testId} style={row} onClick={onToggle}>
       <span style={mark} aria-hidden="true">{selected ? <Icons.Check size={iconSizeValues.xs} /> : null}</span>
       <span style={textStyle}>{label}</span>
       {detail !== undefined && <span style={detailStyle}>{detail}</span>}

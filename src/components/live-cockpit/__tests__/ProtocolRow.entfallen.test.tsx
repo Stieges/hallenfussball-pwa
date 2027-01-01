@@ -34,3 +34,26 @@ describe('@EK-011 Verlauf nach der Korrektur', () => {
     expect(screen.queryByTestId('event-retracted-mark')).toBeNull();
   });
 });
+
+describe('@EK-011 Ausrichtung der entfallenen Zeile', () => {
+  const seitenleiste = (removed: boolean) => render(
+    <ProtocolRow entry={{ event: removed ? { ...tor, removedByCorrection: true } : tor, retracted: removed }} description="Tor FC Nord #7" variant="sidebar" onEventEdit={vi.fn()} />,
+  );
+
+  it('die Markierung steht ohne Einzug auf eigener Zeile (Kante wie der Text darüber)', () => {
+    seitenleiste(true);
+    expect(screen.getByTestId('event-removed-mark')).toHaveStyle({ width: '100%', marginLeft: '0px' });
+  });
+
+  it('die Minute bleibt in ihrer Spalte: an der Stelle des Stifts steht ein gleich breiter Platzhalter', () => {
+    seitenleiste(true);
+    expect(screen.getByTestId('event-edit-placeholder')).toHaveStyle({ minWidth: '44px' });
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('Gegenbeispiel gültiges Tor: Stift statt Platzhalter', () => {
+    seitenleiste(false);
+    expect(screen.getByRole('button')).toBeInTheDocument();
+    expect(screen.queryByTestId('event-edit-placeholder')).toBeNull();
+  });
+});

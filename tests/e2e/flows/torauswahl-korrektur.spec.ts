@@ -9,7 +9,7 @@
  */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { test, expect } from '../helpers/test-fixtures';
 import { mitSpielplan } from '../helpers/seedMatches';
 import { wartePicker } from '../helpers/cockpitNeu';
@@ -97,15 +97,44 @@ async function oeffneDialog(page: Page, weg: 'spielplan' | 'cockpit', heim: numb
   await standEingeben(page, heim, gast);
 }
 
+/** Titel, Liste und Tasten stehen links und rechts auf einer Linie. */
+async function kantenBuendig(page: Page): Promise<void> {
+  const dialog = page.getByTestId('result-entry-goals-dialog');
+  await page.waitForTimeout(400); // Einblende-Bewegung des Fensters
+  const kante = async (ziel: Locator) => {
+    const box = (await ziel.boundingBox())!;
+    return { links: Math.round(box.x), rechts: Math.round(box.x + box.width) };
+  };
+  const zeile = await kante(dialog.getByTestId('result-entry-goal-choice').first());
+  expect((await kante(dialog.getByRole('heading'))).links, 'Titel links').toBe(zeile.links);
+  expect((await kante(page.getByTestId('result-entry-goals-cancel'))).links, 'Abbrechen links').toBe(zeile.links);
+  expect((await kante(page.getByTestId('result-entry-goals-save'))).rechts, 'Speichern rechts').toBe(zeile.rechts);
+}
+
+/** Entfallene Zeile: Markierung ohne Einzug; am PC steht die Minute in derselben Spalte wie bei den gültigen Toren. */
+async function verlaufBuendig(page: Page): Promise<void> {
+  const mark = page.getByTestId('event-removed-mark').first();
+  const links = (await mark.boundingBox())!.x;
+  expect(Math.abs(links - (await mark.locator('..').boundingBox())!.x), 'Markierung auf der Textkante').toBeLessThanOrEqual(1);
+  const platz = page.getByTestId('event-edit-placeholder');
+  if ((await platz.count()) === 0) { return; } // schmale Liste hat keine eigene Stift-Spalte
+  const zeit = async (reihe: Locator) => Math.round((await reihe.locator(':scope > div > span').first().boundingBox())!.x);
+  const gueltig = page.locator('[data-event-type="GOAL"]:not([data-testid])').first();
+  expect(await zeit(page.getByTestId('event-row-removed').first()), 'Minute in der Spalte').toBe(await zeit(gueltig));
+}
+
 /** Die Auswahl: Kandidaten, gesperrt ohne Wahl, dann die genannte Nummer. */
 async function waehle(page: Page, nummer: number): Promise<void> {
   const dialog = page.getByTestId('result-entry-goals-dialog');
   await expect(dialog).toBeVisible();
   const tore = dialog.getByTestId('result-entry-goal-choice');
   await expect(tore).toHaveCount(2);
-  await expect(tore.first()).toContainText('Tor FC Nord #9');
+  await expect(tore.first()).toContainText('#9');
+  await expect(tore.first()).not.toContainText('FC Nord');
+  await expect(tore.first()).toHaveAccessibleName(/^Tor\sFC\sNord\s#9,\s\d+\.\sMinute$/);
   await expect(tore.first()).toContainText(/\d+\. Minute/);
-  await expect(tore.last()).toContainText('Tor FC Nord #7');
+  await expect(tore.last()).toContainText('#7');
+  await kantenBuendig(page);
   await expect(page.getByTestId('result-entry-goals-save')).toBeDisabled();
   for (const zeileBox of await tore.all()) {
     expect((await zeileBox.boundingBox())!.height, 'Zeile ≥ 44 px').toBeGreaterThanOrEqual(44);
@@ -166,6 +195,7 @@ test.describe('hf-9ld9 Torauswahl bei der Korrektur', () => {
       await oeffneVerlauf(page, spielEins(turnier()));
       await expect(page.getByTestId('event-row-removed')).toHaveCount(1);
       await expect(page.getByTestId('event-removed-mark')).toHaveText('entfallen durch Korrektur');
+      await verlaufBuendig(page);
       await bild(page, `verlauf-${weg}`, testInfo.project.name);
 
       await oeffneDialog(page, 'spielplan', 2, 1);

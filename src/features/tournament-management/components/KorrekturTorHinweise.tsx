@@ -23,7 +23,8 @@ export function KorrekturTorHinweise({ tore, stattdessen, onToggle }: { tore: To
           ...team.entfaellt.map((tor) => (
             <p key={tor.id} style={lineStyle} data-testid="result-entry-goal-removed">{t('schedule.resultEntry.goals.removed', { goal: torName(tor, team.teamName, t) })}</p>
           )),
-          ...(team.ohneNummerEntfaellt > 0
+          // Mit „Stattdessen“ kommt ein Tor ohne Nummer dazu, statt dass eines wegfällt.
+          ...(team.ohneNummerEntfaellt > 0 && !(bleibt && team.zaehltWieder.length > 0)
             ? [<p key={`${team.teamId}-missing`} style={lineStyle} data-testid="result-entry-goal-missing">{t('schedule.resultEntry.goals.missingDropped', { team: team.teamName, count: team.ohneNummerEntfaellt })}</p>]
             : []),
           ...team.zaehltWieder.map((tor) => (

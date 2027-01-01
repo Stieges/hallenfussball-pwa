@@ -8,10 +8,10 @@ import { useTranslation } from 'react-i18next';
 import { ChoiceRow } from '../../../components/ui/molecules/ChoiceRow';
 import { DialogActions } from '../../../components/ui/molecules/DialogActions';
 import { DialogSurface } from '../../../components/ui/molecules/DialogSurface';
-import { cssVars, dialogWidths } from '../../../design-tokens';
+import { cssVars, dialogWidths, mediaQueries } from '../../../design-tokens';
 import type { GoalPromptData } from '../hooks/scheduleCorrection';
 import { antwortDerAuswahl, type TorWahl } from '../hooks/scheduleCorrectionTore';
-import { torName } from './torTexte';
+import { torName, torZeile } from './torTexte';
 
 const headerStyle: CSSProperties = { padding: `${cssVars.spacing.lg} ${cssVars.spacing.xl} ${cssVars.spacing.sm}`, display: 'flex', flexDirection: 'column', gap: cssVars.spacing.xs };
 const titleStyle: CSSProperties = { margin: 0, fontSize: cssVars.fontSizes.lg, fontWeight: cssVars.fontWeights.bold, color: cssVars.colors.textPrimary };
@@ -20,6 +20,9 @@ const bodyStyle: CSSProperties = { padding: `${cssVars.spacing.sm} ${cssVars.spa
 const groupStyle: CSSProperties = { display: 'flex', flexDirection: 'column', gap: cssVars.spacing.sm, margin: 0, padding: 0, border: 0, minWidth: 0 };
 const legendStyle: CSSProperties = { padding: 0, margin: `0 0 ${cssVars.spacing.sm}`, fontSize: cssVars.fontSizes.md, fontWeight: cssVars.fontWeights.semibold, color: cssVars.colors.textPrimary };
 const hintStyle: CSSProperties = { margin: `0 0 ${cssVars.spacing.sm}`, fontSize: cssVars.fontSizes.md, color: cssVars.colors.textSecondary };
+
+// Kopf und Liste stehen auf derselben Kante wie der Fuß von `DialogSurface`, der am Handy enger ist.
+const kanten = `${mediaQueries.tabletDown} { .torwahl-kante { padding-left: ${cssVars.spacing.md} !important; padding-right: ${cssVars.spacing.md} !important; } }`;
 
 interface Stand { tore: string[]; ohneNummer: boolean }
 const keyOf = (wahl: TorWahl): string => `${wahl.teamId}-${wahl.art}`;
@@ -40,7 +43,9 @@ export function ScheduleRemovedGoalsPrompt({ prompt, answerPrompt }: { prompt: G
   };
   const toggleOhne = (wahl: TorWahl) => {
     const stand = standOf(wahl);
-    set(wahl, { ohneNummer: !stand.ohneNummer, tore: !stand.ohneNummer && wahl.anzahl === 1 ? [] : stand.tore });
+    // „ohne Nummer“ braucht mindestens einen freien Platz: nach voller Wahl weicht das älteste Tor.
+    const tore = stand.ohneNummer ? stand.tore : stand.tore.slice(Math.max(0, stand.tore.length - wahl.anzahl + 1));
+    set(wahl, { ohneNummer: !stand.ohneNummer, tore });
   };
 
   const fertig = prompt.wahl.every((wahl) => genug(wahl, standOf(wahl)));
@@ -57,7 +62,8 @@ export function ScheduleRemovedGoalsPrompt({ prompt, answerPrompt }: { prompt: G
       isOpen onClose={() => answerPrompt(null)} maxWidth={dialogWidths.md} accent={cssVars.colors.warning} labelledBy="result-entry-goals-title"
       testId="result-entry-goals-dialog" moreBelowHint
       header={(
-        <div style={headerStyle}>
+        <div style={headerStyle} className="torwahl-kante">
+          <style>{kanten}</style>
           <h2 id="result-entry-goals-title" style={titleStyle}>{t(`schedule.resultEntry.goals.${titel}`, { number: prompt.matchNumber })}</h2>
           <p style={textStyle}>{t('schedule.resultEntry.beforeAfter', { before: prompt.before, after: prompt.after })}</p>
         </div>
@@ -73,7 +79,7 @@ export function ScheduleRemovedGoalsPrompt({ prompt, answerPrompt }: { prompt: G
         </div>
       )}
     >
-      <div style={bodyStyle}>
+      <div style={bodyStyle} className="torwahl-kante">
         {prompt.wahl.map((wahl) => {
           const stand = standOf(wahl);
           return (
@@ -86,8 +92,8 @@ export function ScheduleRemovedGoalsPrompt({ prompt, answerPrompt }: { prompt: G
               )}
               {wahl.kandidaten.map((tor) => (
                 <ChoiceRow
-                  key={tor.id} data-testid="result-entry-goal-choice" label={torName(tor, wahl.teamName, t)} selected={stand.tore.includes(tor.id)}
-                  onToggle={() => toggleTor(wahl, tor.id)}
+                  key={tor.id} data-testid="result-entry-goal-choice" label={torZeile(tor, t)} selected={stand.tore.includes(tor.id)}
+                  accessibleName={torName(tor, wahl.teamName, t)} onToggle={() => toggleTor(wahl, tor.id)}
                   {...(tor.minute === undefined ? {} : { detail: t('schedule.resultEntry.goals.minute', { minute: tor.minute }) })}
                 />
               ))}

@@ -9,3 +9,11 @@ export function torName(tor: TorAngabe, teamName: string, t: TFunction<'tourname
   }
   return tor.nummer === undefined ? t('schedule.resultEntry.goals.unnumbered', { team }) : t('schedule.resultEntry.goals.numbered', { team, number: tor.nummer });
 }
+
+/** Zeile der Auswahl: Das Team steht schon in der Überschrift; nur das Eigentor nennt seines, der Schütze ist vom Gegner. */
+export function torZeile(tor: TorAngabe, t: TFunction<'tournament'>): string {
+  if (tor.eigentor) {
+    return torName(tor, tor.schuetzenTeam, t);
+  }
+  return tor.nummer === undefined ? t('schedule.resultEntry.goals.rowUnnumbered') : t('schedule.resultEntry.goals.rowNumbered', { number: tor.nummer });
+}
