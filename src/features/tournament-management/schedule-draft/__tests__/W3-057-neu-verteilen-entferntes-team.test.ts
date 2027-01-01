@@ -1,6 +1,6 @@
 /**
  * @W3-057 Nach dem Entfernen eines Teams darf „SR neu verteilen“ es nicht wieder einteilen, auch wenn es im Spiel davor
- * auf demselben Feld gespielt hat.
+ * auf demselben Feld gespielt hat. Ein anderes freies Team pfeift dann (@W3-010: offen bleibt nur, wenn keines frei ist).
  */
 import { describe, expect, it } from 'vitest';
 import type { Match, Team, Tournament } from '../../../../types/tournament';
@@ -25,7 +25,7 @@ const patchesFor = (removed: boolean) => redistributeOpenReferees({
 
 describe('@W3-057 „SR neu verteilen“ im Modus „Teams pfeifen“', () => {
   it('@W3-057 das entfernte Team wird nicht wieder eingeteilt', () => {
-    expect(patchesFor(true)).toEqual([]);
+    expect(patchesFor(true).map((p) => [p.matchId, p.referee])).toEqual([['offen', 4]]);
   });
 
   it('Gegenfall: ohne Entfernen pfeift es das nächste Spiel', () => {

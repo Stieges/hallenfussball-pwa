@@ -371,13 +371,13 @@
     "modes": {
       "none": "No referees",
       "organizer": "Organizer provides referees",
-      "teams": "Teams provide referees (after own match)"
+      "teams": "Teams provide referees"
     },
     "modeHint": {
       "organizerMode": "Organizer mode:",
       "organizerDescription": "You bring your own referees (e.g., Referee 1, Referee 2).",
       "teamsMode": "Teams mode:",
-      "teamsDescription": "Each team referees the next match on the same field after their own game."
+      "teamsDescription": "Teams that are free referee, as evenly as possible and preferably right after their own match."
     },
     "organizerSettings": {
       "count": "Number of Referees",
@@ -393,10 +393,7 @@
     "finalsMode": {
       "label": "Referees in Final Phase",
       "none": "No referees in final phase",
-      "neutralTeams": "Eliminated teams (not in final round)",
       "nonParticipatingTeams": "Non-participating teams (not in current match)",
-      "hintNeutral": "Eliminated teams:",
-      "hintNeutralDescription": "Only teams not playing in the final round.",
       "hintNonParticipating": "Non-participating teams:",
       "hintNonParticipatingDescription": "Teams not currently in the final match (more flexible)."
     }
@@ -678,6 +675,7 @@
   },
   "refereeOpen_one": "{{count}} match has no referee yet",
   "refereeOpen_other": "{{count}} matches have no referee yet",
+  "refereeUneven": "{{team}} referees {{max}} times, others {{min}} times.",
   "refereeHand": {
     "stale_one": "{{count}} manual referee choice no longer applies. Please assign it again.",
     "stale_other": "{{count}} manual referee choices no longer apply. Please assign them again.",

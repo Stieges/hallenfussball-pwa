@@ -371,13 +371,13 @@
     "modes": {
       "none": "Keine Schiedsrichter",
       "organizer": "Veranstalter stellt eigene Schiedsrichter",
-      "teams": "Teams stellen Schiedsrichter (nach eigenem Spiel)"
+      "teams": "Teams stellen Schiedsrichter"
     },
     "modeHint": {
       "organizerMode": "Veranstalter-Modus:",
       "organizerDescription": "Du bringst eigene Schiedsrichter mit (z. B. Schiedsrichter 1, Schiedsrichter 2).",
       "teamsMode": "Teams-Modus:",
-      "teamsDescription": "Jedes Team pfeift nach seinem Spiel das nächste Spiel auf dem gleichen Feld."
+      "teamsDescription": "Teams, die gerade frei sind, pfeifen, möglichst gleich oft und gern direkt nach dem eigenen Spiel."
     },
     "organizerSettings": {
       "count": "Anzahl Schiedsrichter",
@@ -393,10 +393,7 @@
     "finalsMode": {
       "label": "Schiedsrichter in Finalphase",
       "none": "Keine Schiedsrichter in Finalphase",
-      "neutralTeams": "Ausgeschiedene Teams (nicht in Finalrunde)",
       "nonParticipatingTeams": "Unbeteiligte Teams (nicht im aktuellen Spiel)",
-      "hintNeutral": "Ausgeschiedene Teams:",
-      "hintNeutralDescription": "Nur Teams, die nicht in der Finalrunde spielen.",
       "hintNonParticipating": "Unbeteiligte Teams:",
       "hintNonParticipatingDescription": "Teams die aktuell nicht im Finalspiel stehen (flexibler)."
     }
@@ -678,6 +675,7 @@
   },
   "refereeOpen_one": "{{count}} Spiel hat noch keinen Schiedsrichter",
   "refereeOpen_other": "{{count}} Spiele haben noch keinen Schiedsrichter",
+  "refereeUneven": "{{team}} pfeift {{max}}-mal, andere {{min}}-mal.",
   "refereeHand": {
     "stale_one": "{{count}} Schiedsrichter-Wahl von Hand gilt nicht mehr. Bitte teile neu ein.",
     "stale_other": "{{count}} Schiedsrichter-Wahlen von Hand gelten nicht mehr. Bitte teile neu ein.",

@@ -152,7 +152,8 @@ describe('assignReferees mode=organizer', () => {
 // =============================================================================
 
 describe('assignReferees mode=teams', () => {
-  it('assigns previous home team as referee for next match on same field', () => {
+  // Regeln @W3-006 bis @W3-010 (Record Turniertag vorbereiten) statt „Heimteam des vorigen Spiels auf dem Feld“
+  it('@W3-006 ab Spiel 2 pfeift ein Team aus dem Spiel davor', () => {
     const teams = createTeams(4);
     const matches = [
       createMatch({ id: 'm1', slot: 0, field: 1, ...vs(testUuid(1), testUuid(2)) }),
@@ -161,9 +162,8 @@ describe('assignReferees mode=teams', () => {
     const config: RefereeConfig = { mode: 'teams' };
     const result = assignReferees(matches, teams, config);
 
-    // First match: no previous match, so no referee
-    expect(result.find(m => m.id === 'm1')!.referee).toBeUndefined();
-    // Second match: Team 1 (index 0 + 1 = 1) was home in previous match
+    // Spiel 1: nur 3 und 4 sind frei; Spiel 2: Team 1 kommt aus dem Spiel davor
+    expect(result.find(m => m.id === 'm1')!.referee).toBe(3);
     expect(result.find(m => m.id === 'm2')!.referee).toBe(1);
   });
 
@@ -185,41 +185,32 @@ describe('assignReferees mode=teams', () => {
       { id: testUuid(2), name: testUuid(1) },
       { id: testUuid(3), name: 'Team 3' },
     ];
-    const matches = [
-      createMatch({ id: 'm1', slot: 0, field: 1, ...vs(testUuid(2), testUuid(3)) }),
-      createMatch({ id: 'm2', slot: 1, field: 1, ...vs(testUuid(1), testUuid(3)) }),
-    ];
+    const matches = [createMatch({ id: 'm1', slot: 0, field: 1, ...vs(testUuid(2), testUuid(3)) })];
     const result = assignReferees(matches, teams, { mode: 'teams' });
 
-    // Heim des Vorgängerspiels ist das Team mit der ID …02 = Nummer 2
-    expect(result.find(m => m.id === 'm2')!.referee).toBe(2);
+    // frei ist nur das Team mit der ID …01 = Nummer 1
+    expect(result[0].referee).toBe(1);
   });
 
-  it('A-03 Vorgängerspiel mit offener Heimseite ergibt keinen Schiedsrichter', () => {
+  it('@W3-010 offene Paarung bekommt keinen Schiedsrichter', () => {
     const matches = [
       createMatch({ id: 'm1', slot: 0, field: 1, ...slots(groupRank('A', 1), groupRank('B', 2)) }),
       createMatch({ id: 'm2', slot: 1, field: 1, ...vs(testUuid(1), testUuid(2)) }),
     ];
     const result = assignReferees(matches, createTeams(4), { mode: 'teams' });
 
-    expect(result.find(m => m.id === 'm2')!.referee).toBeUndefined();
+    expect(result.find(m => m.id === 'm1')!.referee).toBeUndefined();
+    expect(result.find(m => m.id === 'm2')!.referee).toBe(3);
   });
 
-  it('assigns separately per field', () => {
-    const teams = createTeams(4);
+  it('@W3-007 zwei Felder, vier Teams: niemand ist frei', () => {
     const matches = [
       createMatch({ id: 'm1', slot: 0, field: 1, ...vs(testUuid(1), testUuid(2)) }),
       createMatch({ id: 'm2', slot: 0, field: 2, ...vs(testUuid(3), testUuid(4)) }),
-      createMatch({ id: 'm3', slot: 1, field: 1, ...vs(testUuid(3), testUuid(4)) }),
-      createMatch({ id: 'm4', slot: 1, field: 2, ...vs(testUuid(1), testUuid(2)) }),
     ];
-    const config: RefereeConfig = { mode: 'teams' };
-    const result = assignReferees(matches, teams, config);
+    const result = assignReferees(matches, createTeams(4), { mode: 'teams' });
 
-    // Field 1: previous home was Team 1 → ref = 1
-    expect(result.find(m => m.id === 'm3')!.referee).toBe(1);
-    // Field 2: previous home was Team 3 → ref = 3
-    expect(result.find(m => m.id === 'm4')!.referee).toBe(3);
+    expect(result.map(m => m.referee)).toEqual([undefined, undefined]);
   });
 
   it('preserves manual assignments in teams mode', () => {

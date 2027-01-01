@@ -64,10 +64,14 @@ describe('@W3-046 „Neuplanung prüfen“', () => {
     expect(texte).toEqual(['2 Spiele haben noch keinen Schiedsrichter']);
   });
 
-  it('bei 0 steht nichts, ebenso bei „Teams pfeifen“', () => {
+  it('bei 0 steht nichts', () => {
     expect(zeige(turnier(2, 2)).texte).toEqual([]);
+  });
+
+  it('@W3-010 „Teams pfeifen“: die Zahl der offenen Spiele steht da', () => {
     const teams = zeige(turnier(2, 2, 'teams'));
-    expect(offen(teams.bestaetigt)).toBeGreaterThan(0);
-    expect(teams.texte).toEqual([]);
+    const n = offen(teams.bestaetigt);
+    expect(n).toBeGreaterThan(1);
+    expect(teams.texte).toEqual([`${String(n)} Spiele haben noch keinen Schiedsrichter`]);
   });
 });
