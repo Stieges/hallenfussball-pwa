@@ -23,7 +23,7 @@ describe('@OB-038 Taste zum Schließen eines Dialogs: überall dasselbe gezeichn
   const DIALOGE: ReadonlyArray<readonly [string, () => ReactElement, () => HTMLElement]> = [
     ['Karten-Dialog', () => <CardDialog isOpen onClose={noop} onConfirm={noop} homeTeam={home} awayTeam={away} />, () => screen.getByTestId('dialog-close-button')],
     ['Torschützen-Dialog', () => <GoalScorerDialog isOpen onClose={noop} onConfirm={noop} teamName="VfB Ufer" />, () => screen.getByTestId('dialog-close-button')],
-    ['Konflikt-Dialog', () => <ConflictDialog isOpen onClose={noop} conflicts={[]} matches={[]} />, () => taste('Schließen')],
+    ['Konflikt-Dialog', () => <ConflictDialog isOpen onClose={noop} conflicts={[]} matches={[]} />, () => taste(/conflictDialog.close/)],
     ['Logo-Dialog', () => <LogoUploadDialog teamName="TSV Waging" onSave={noop} onCancel={noop} />, () => taste('Schließen')],
     ['Anmeldung erfolgreich', () => <LoginSuccessDialog migratedCount={0} onClose={noop} />, () => taste(/login.close/)],
     ['Spielzusammenfassung', () => <MatchSummary isOpen onClose={noop} homeScore={2} awayScore={1} homeTeamId="h" awayTeamId="a" homeTeamName="FC Nord" awayTeamName="SV Süd" events={[]} />, () => screen.getByRole('button', { name: /matchSummary.close/ })],

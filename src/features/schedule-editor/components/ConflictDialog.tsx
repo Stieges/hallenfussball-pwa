@@ -1,22 +1,20 @@
 /**
  * US-SCHEDULE-EDITOR: ConflictDialog Component
  *
- * Modal dialog for displaying and managing schedule conflicts.
- * Features:
- * - Grouped conflict display
- * - Severity indicators
- * - Resolution suggestions
- * - "Save anyway" option for warnings
+ * Konfliktfenster der Rasteransicht (@ZP-121): erklärt die Konflikte und bietet nur das Schließen an.
+ * Gespeichert wird im Spielplan-Reiter oben, dort fragt die App selbst nach (`ScheduleConflictDialog`).
  */
 
 import React, { useId, useMemo } from 'react';
-import { ScheduleConflict, ConflictType } from '../types';
+import { useTranslation } from 'react-i18next';
+import { ScheduleConflict } from '../types';
 import { Match } from '../../../types/tournament';
 import { cssVars, dialogWidths, mediaQueries, iconSizeValues } from '../../../design-tokens';
 import { Icons } from '../../../components/ui/Icons';
 import { DialogSurface } from '../../../components/ui/molecules/DialogSurface';
-import { DialogActions, type DialogAction } from '../../../components/ui/molecules/DialogActions';
+import { DialogActions } from '../../../components/ui/molecules/DialogActions';
 import { getConflictTypeLabel, groupConflictsByType } from '../utils/scheduleConflicts';
+import * as styles from './conflictDialogStyles';
 
 // ============================================================================
 // Types
@@ -31,224 +29,46 @@ interface ConflictDialogProps {
   conflicts: ScheduleConflict[];
   /** All matches (for context) */
   matches: Match[];
-  /** Callback to save despite warnings (if no errors) */
-  onSaveAnyway?: () => void;
-  /** Title override */
-  title?: string;
 }
 
-// ============================================================================
-// Styles
-// ============================================================================
-
-const headerStyle: React.CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  padding: cssVars.spacing.xl,
-  borderBottom: `1px solid ${cssVars.colors.border}`,
-};
-
-const titleStyle: React.CSSProperties = {
-  fontSize: cssVars.fontSizes.lg,
-  fontWeight: cssVars.fontWeights.semibold,
-  color: cssVars.colors.textPrimary,
-  display: 'flex',
-  alignItems: 'center',
-  gap: cssVars.spacing.sm,
-  margin: 0,
-};
-
-const closeButtonStyle: React.CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  width: '44px',
-  height: '44px',
-  minWidth: '44px',
-  minHeight: '44px',
-  background: 'none',
-  border: 'none',
-  fontSize: cssVars.fontSizes.xl,
-  color: cssVars.colors.textSecondary,
-  cursor: 'pointer',
-  padding: 0,
-  lineHeight: 1,
-  borderRadius: cssVars.borderRadius.sm,
-};
-
-// Der Inhalt scrollt im festen Rahmen des Bausteins (DialogSurface-Inhalt), nicht selbst (DA-2a, @OB-062)
-const contentStyle: React.CSSProperties = {
-  padding: cssVars.spacing.xl,
-};
-
-const summaryStyle: React.CSSProperties = {
-  display: 'flex',
-  gap: cssVars.spacing.md,
-  marginBottom: cssVars.spacing.lg,
-  padding: cssVars.spacing.md,
-  backgroundColor: cssVars.colors.background,
-  borderRadius: cssVars.borderRadius.md,
-};
-
-const summaryItemStyle = (isError: boolean): React.CSSProperties => ({
-  display: 'flex',
-  alignItems: 'center',
-  gap: cssVars.spacing.xs,
-  fontSize: cssVars.fontSizes.sm,
-  color: isError ? cssVars.colors.error : cssVars.colors.warningSolid,
-  fontWeight: cssVars.fontWeights.medium,
-});
-
-const groupStyle: React.CSSProperties = {
-  marginBottom: cssVars.spacing.lg,
-};
-
-const groupHeaderStyle: React.CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: cssVars.spacing.sm,
-  marginBottom: cssVars.spacing.sm,
-  fontSize: cssVars.fontSizes.md,
-  fontWeight: cssVars.fontWeights.semibold,
-  color: cssVars.colors.textPrimary,
-};
-
-const conflictListStyle: React.CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: cssVars.spacing.sm,
-};
-
-const conflictItemStyle = (severity: 'error' | 'warning'): React.CSSProperties => ({
-  display: 'flex',
-  flexDirection: 'column',
-  gap: cssVars.spacing.xs,
-  padding: cssVars.spacing.md,
-  backgroundColor: severity === 'error'
-    ? cssVars.colors.editorErrorRowBg
-    : cssVars.colors.editorDirtyRowBg,
-  border: `1px solid ${severity === 'error' ? cssVars.colors.error : cssVars.colors.warning}`,
-  borderRadius: cssVars.borderRadius.md,
-});
-
-const conflictMessageStyle: React.CSSProperties = {
-  fontSize: cssVars.fontSizes.sm,
-  color: cssVars.colors.textPrimary,
-};
-
-const conflictSuggestionStyle: React.CSSProperties = {
-  fontSize: cssVars.fontSizes.xs,
-  color: cssVars.colors.textPrimary,
-  fontStyle: 'italic',
-};
-
-const conflictMatchesStyle: React.CSSProperties = {
-  display: 'flex',
-  gap: cssVars.spacing.xs,
-  flexWrap: 'wrap',
-  marginTop: cssVars.spacing.xs,
-};
-
-const matchBadgeStyle: React.CSSProperties = {
-  fontSize: cssVars.fontSizes.xs,
-  color: cssVars.colors.textSecondary,
-  backgroundColor: cssVars.colors.surface,
-  padding: `2px ${cssVars.spacing.sm}`,
-  borderRadius: cssVars.borderRadius.sm,
-  border: `1px solid ${cssVars.colors.border}`,
-};
-
-const emptyStateStyle: React.CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'center',
-  justifyContent: 'center',
-  padding: cssVars.spacing.xl,
-  textAlign: 'center',
-  color: cssVars.colors.textSecondary,
-};
-
-// ============================================================================
-// Helper Functions
-// ============================================================================
-
-function formatTime(date: Date | string | undefined): string {
+function formatTime(date: Date | string | undefined, language: string): string {
   if (!date) {return '--:--';}
   const d = date instanceof Date ? date : new Date(date);
-  return d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-}
-
-function getConflictTypeIcon(type: ConflictType): string {
-  switch (type) {
-    case 'team_double_booking':
-      return '👥';
-    case 'referee_double_booking':
-      return '🎗️';
-    case 'field_overlap':
-      return '🏟️';
-    case 'break_violation':
-      return '⏱️';
-    case 'dependency_violation':
-      return '🔗';
-    default:
-      return '⚠️';
-  }
+  return d.toLocaleTimeString(language.startsWith('de') ? 'de-DE' : 'en-GB', { hour: '2-digit', minute: '2-digit' });
 }
 
 // ============================================================================
 // Component
 // ============================================================================
 
-export const ConflictDialog: React.FC<ConflictDialogProps> = ({
-  isOpen,
-  onClose,
-  conflicts,
-  matches,
-  onSaveAnyway,
-  title = 'Konflikte im Spielplan',
-}) => {
+export const ConflictDialog: React.FC<ConflictDialogProps> = ({ isOpen, onClose, conflicts, matches }) => {
+  const { t, i18n } = useTranslation('tournament');
   // Group conflicts by type
   const groupedConflicts = useMemo(() => groupConflictsByType(conflicts), [conflicts]);
 
-  // Count by severity
-  const { errorCount, warningCount } = useMemo(() => {
-    let errors = 0;
-    let warnings = 0;
-    for (const conflict of conflicts) {
-      if (conflict.severity === 'error') {errors++;}
-      else {warnings++;}
-    }
-    return { errorCount: errors, warningCount: warnings };
-  }, [conflicts]);
-
-  const hasErrors = errorCount > 0;
+  const errorCount = conflicts.filter((c) => c.severity === 'error').length;
+  const warningCount = conflicts.length - errorCount;
+  const accent = errorCount > 0 ? cssVars.colors.error : cssVars.colors.warning;
   const titleId = useId();
-
-  // Tasten im festen Fuß (DA-2a, @OB-061/@OB-062): Nebentasten in der Reihenfolge der Seite, „Verstanden“/„Schließen“ zuletzt
-  const secondary: DialogAction[] = [];
-  if (!hasErrors && onSaveAnyway && warningCount > 0) {
-    secondary.push({ label: 'Trotzdem speichern', onClick: onSaveAnyway, 'data-testid': 'conflict-save-anyway' });
-  }
+  const closeLabel = t('scheduleEditor.conflictDialog.close');
 
   const header = (
-    <div style={headerStyle} className="conflict-dialog-header">
-      <h2 id={titleId} style={titleStyle}>
-        <span>{hasErrors ? '⚠️' : '⚡'}</span>
-        <span>{title}</span>
+    <div style={styles.headerStyle} className="conflict-dialog-header">
+      <h2 id={titleId} style={styles.titleStyle}>
+        <span style={{ display: 'flex', flexShrink: 0, color: accent }} aria-hidden="true">
+          <Icons.AlertTriangle size={iconSizeValues.md} />
+        </span>
+        <span>{t('scheduleEditor.conflictDialog.title')}</span>
       </h2>
-      <button style={closeButtonStyle} onClick={onClose} aria-label="Schließen">
+      <button type="button" style={styles.closeButtonStyle} onClick={onClose} aria-label={closeLabel}>
         <Icons.X size={iconSizeValues.sm} />
       </button>
     </div>
   );
 
+  // Taste im festen Fuß (DA-2a, @OB-061/@OB-062): nur Schließen (@ZP-121)
   const footer = (
-    <DialogActions
-      secondary={secondary}
-      primary={{ label: conflicts.length === 0 ? 'Schließen' : 'Verstanden', onClick: onClose, 'data-testid': 'conflict-close' }}
-      data-testid="conflict-dialog-actions"
-    />
+    <DialogActions primary={{ label: closeLabel, onClick: onClose, 'data-testid': 'conflict-close' }} data-testid="conflict-dialog-actions" />
   );
 
   return (
@@ -261,69 +81,44 @@ export const ConflictDialog: React.FC<ConflictDialogProps> = ({
       header={header}
       footer={footer}
     >
-      <div style={contentStyle} className="conflict-dialog-content">
+      <div style={styles.contentStyle} className="conflict-dialog-content">
         {conflicts.length === 0 ? (
-          <div style={emptyStateStyle}>
-            <span style={{ fontSize: '48px', marginBottom: cssVars.spacing.md }}>✅</span>
-            <p style={{ fontSize: cssVars.fontSizes.md, fontWeight: cssVars.fontWeights.medium }}>
-              Keine Konflikte gefunden
-            </p>
-            <p style={{ fontSize: cssVars.fontSizes.sm }}>
-              Der Spielplan ist konfliktfrei.
-            </p>
-          </div>
+          <p style={styles.emptyStateStyle}>{t('scheduleEditor.conflictDialog.none')}</p>
         ) : (
           <>
             {/* Summary */}
-            <div style={summaryStyle}>
+            <div style={styles.summaryStyle}>
               {errorCount > 0 && (
-                <div style={summaryItemStyle(true)}>
-                  <span>⚠️</span>
-                  <span>{errorCount} Fehler</span>
-                </div>
+                <span style={styles.summaryItemStyle(true)}>{t('scheduleEditor.conflictDialog.errors', { count: errorCount })}</span>
               )}
               {warningCount > 0 && (
-                <div style={summaryItemStyle(false)}>
-                  <span>⚡</span>
-                  <span>{warningCount} Warnungen</span>
-                </div>
+                <span style={styles.summaryItemStyle(false)}>{t('scheduleEditor.conflictDialog.warnings', { count: warningCount })}</span>
               )}
             </div>
 
             {/* Grouped Conflicts */}
             {Array.from(groupedConflicts.entries()).map(([type, typeConflicts]) => (
-              <div key={type} style={groupStyle}>
-                <div style={groupHeaderStyle}>
-                  <span>{getConflictTypeIcon(type)}</span>
+              <div key={type} style={styles.groupStyle}>
+                <div style={styles.groupHeaderStyle}>
                   <span>{getConflictTypeLabel(type)}</span>
-                  <span style={{
-                    fontSize: cssVars.fontSizes.sm,
-                    color: cssVars.colors.textSecondary,
-                    fontWeight: cssVars.fontWeights.normal
-                  }}>
-                    ({typeConflicts.length})
-                  </span>
+                  <span style={styles.groupCountStyle}>({typeConflicts.length})</span>
                 </div>
 
-                <div style={conflictListStyle}>
-                  {typeConflicts.map(conflict => (
-                    <div key={conflict.id} style={conflictItemStyle(conflict.severity)}>
-                      <div style={conflictMessageStyle}>{conflict.message}</div>
+                <div style={styles.conflictListStyle}>
+                  {typeConflicts.map((conflict) => (
+                    <div key={conflict.id} style={styles.conflictItemStyle(conflict.severity)}>
+                      <div style={styles.conflictMessageStyle} data-testid="conflict-message">{conflict.message}</div>
 
-                      {conflict.suggestion && (
-                        <div style={conflictSuggestionStyle}>
-                          💡 {conflict.suggestion}
-                        </div>
-                      )}
+                      {conflict.suggestion && <div style={styles.conflictSuggestionStyle}>{conflict.suggestion}</div>}
 
                       {/* Affected matches */}
-                      <div style={conflictMatchesStyle}>
-                        {conflict.matchIds.map(matchId => {
-                          const match = matches.find(m => m.id === matchId);
+                      <div style={styles.conflictMatchesStyle}>
+                        {conflict.matchIds.map((matchId) => {
+                          const match = matches.find((m) => m.id === matchId);
                           if (!match) {return null;}
                           return (
-                            <span key={matchId} style={matchBadgeStyle}>
-                              {formatTime(match.scheduledTime)} - Feld {match.field}
+                            <span key={matchId} style={styles.matchBadgeStyle}>
+                              {t('scheduleEditor.conflictDialog.matchBadge', { time: formatTime(match.scheduledTime, i18n.language), field: match.field })}
                             </span>
                           );
                         })}
@@ -348,75 +143,6 @@ export const ConflictDialog: React.FC<ConflictDialogProps> = ({
         }
       `}</style>
     </DialogSurface>
-  );
-};
-
-// ============================================================================
-// Compact Conflict List (for inline display)
-// ============================================================================
-
-interface ConflictListProps {
-  conflicts: ScheduleConflict[];
-  maxItems?: number;
-  onViewAll?: () => void;
-}
-
-export const ConflictList: React.FC<ConflictListProps> = ({
-  conflicts,
-  maxItems = 5,
-  onViewAll,
-}) => {
-  const displayedConflicts = conflicts.slice(0, maxItems);
-  const remainingCount = conflicts.length - maxItems;
-
-  const listStyle: React.CSSProperties = {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: cssVars.spacing.xs,
-  };
-
-  const itemStyle = (severity: 'error' | 'warning'): React.CSSProperties => ({
-    display: 'flex',
-    alignItems: 'flex-start',
-    gap: cssVars.spacing.xs,
-    fontSize: cssVars.fontSizes.sm,
-    color: severity === 'error' ? cssVars.colors.error : cssVars.colors.warning,
-    padding: cssVars.spacing.xs,
-    backgroundColor: severity === 'error'
-      ? cssVars.colors.editorErrorRowBgLight
-      : cssVars.colors.editorDirtyRowBgLight,
-    borderRadius: cssVars.borderRadius.sm,
-  });
-
-  const moreButtonStyle: React.CSSProperties = {
-    background: 'none',
-    border: 'none',
-    color: cssVars.colors.primary,
-    fontSize: cssVars.fontSizes.sm,
-    cursor: 'pointer',
-    padding: cssVars.spacing.xs,
-    textAlign: 'left',
-  };
-
-  if (conflicts.length === 0) {
-    return null;
-  }
-
-  return (
-    <div style={listStyle}>
-      {displayedConflicts.map(conflict => (
-        <div key={conflict.id} style={itemStyle(conflict.severity)}>
-          <span>{conflict.severity === 'error' ? '⚠️' : '⚡'}</span>
-          <span>{conflict.message}</span>
-        </div>
-      ))}
-
-      {remainingCount > 0 && onViewAll && (
-        <button style={moreButtonStyle} onClick={onViewAll}>
-          + {remainingCount} weitere Konflikte anzeigen
-        </button>
-      )}
-    </div>
   );
 };
 

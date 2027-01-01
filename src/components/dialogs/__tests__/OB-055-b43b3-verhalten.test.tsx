@@ -147,7 +147,7 @@ describe('@OB-055 B-43b3 Verhalten – Ergebnis korrigieren und Konflikte', () =
   });
 
   const conflict = (onClose: () => void) =>
-    render(<ConflictDialog isOpen onClose={onClose} conflicts={[]} matches={[]} title="Konflikte im Spielplan" />);
+    render(<ConflictDialog isOpen onClose={onClose} conflicts={[]} matches={[]} />);
 
   it('Konflikte: Esc ruft onClose genau einmal auf, der Fokus liegt im Dialog', () => {
     const onClose = vi.fn();

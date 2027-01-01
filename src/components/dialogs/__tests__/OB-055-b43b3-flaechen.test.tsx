@@ -63,7 +63,7 @@ const KINDS: Kind[] = [
     ),
   },
   { name: 'Team wählen (Zuschauer)', mount: () => void render(<TeamSelectorDialog teams={teams} myTeamId="team-nord" onSelectTeam={noop} onClose={noop} />) },
-  { name: 'Konflikte im Spielplan', mount: () => void render(<ConflictDialog isOpen onClose={noop} conflicts={conflicts} matches={[]} onSaveAnyway={noop} />) },
+  { name: 'Konflikte im Spielplan', mount: () => void render(<ConflictDialog isOpen onClose={noop} conflicts={conflicts} matches={[]} />) },
   { name: 'Konflikte im Spielplan (keine)', mount: () => void render(<ConflictDialog isOpen onClose={noop} conflicts={[]} matches={[]} />) },
 ];
 

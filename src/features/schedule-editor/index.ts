@@ -33,7 +33,7 @@ export { TimeSlot, TimeSlotCompact } from './components/TimeSlot';
 export { ConflictIndicator, ConflictBadge } from './components/ConflictIndicator';
 export { SkippedMatchOverlay, SkippedBadge } from './components/SkippedMatchOverlay';
 export { InlineMatchEditor, CompactInlineEditor } from './components/InlineMatchEditor';
-export { ConflictDialog, ConflictList } from './components/ConflictDialog';
+export { ConflictDialog } from './components/ConflictDialog';
 
 // Utilities
 export {

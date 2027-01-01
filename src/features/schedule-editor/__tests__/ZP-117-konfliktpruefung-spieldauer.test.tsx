@@ -2,19 +2,25 @@
  * @ZP-117 Die Konfliktprüfung im Spielplan rechnet mit der echten Dauer jedes Spiels:
  * Spielzeit der Phase (Gruppen- oder Finalrunde) samt Halbzeitpause. Dazu @ZP-105 (Rückfrage nur bei neuem Konflikt).
  */
-import { describe, it, expect, vi } from 'vitest';
+import { beforeAll, describe, it, expect, vi } from 'vitest';
 import { act, render, renderHook } from '@testing-library/react';
+// Echte Texte: die Anzeige der Fehler und Warnungen ist übersetzt (@ZP-121)
+vi.unmock('i18next');
+vi.unmock('react-i18next');
 vi.mock('../../../hooks/useActorRole', () => ({ useActorRole: () => 'leitung' }));
 
 import type { Match, Tournament } from '../../../types/tournament';
 import type { ConflictType } from '../types';
 import { createMockMatch, createMockTeams, createMockTournament } from '../../../test/factories';
 import { teamSlot } from '../../../core/models/matchSlot';
+import { initRealGlobalI18n } from '../../../test/realI18n';
 import { generateFullSchedule } from '../../../core/generators';
 import { ScheduleEditor } from '../ScheduleEditor';
 import { autoReassignReferees } from '../utils/autoReassign';
 import { useScheduleDraft, conflictsOf } from '../../tournament-management/hooks/useScheduleDraft';
 import { useScheduleEditActions } from '../../tournament-management/hooks/useScheduleEditActions';
+
+beforeAll(() => initRealGlobalI18n('de'));
 
 const teams = createMockTeams(8, 1);
 const at = (hhmm: string): Date => new Date(`2030-01-01T${hhmm}:00`);
