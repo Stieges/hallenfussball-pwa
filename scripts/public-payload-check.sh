@@ -31,9 +31,11 @@
 #   bash scripts/public-payload-check.sh                     normaler Lauf, Exit 0 nur ohne Abweichung
 #   bash scripts/public-payload-check.sh --without-migration Gegenprobe: ohne die Migration muessen P, A, M und R
 #                                                            ROT sein (Exit 0 nur dann)
+#                                                            (P, A, M, R, S laufen gegen den Endstand aller Migrationen)
 #   PAYLOAD_DUMP_DIR=<ordner> bash scripts/public-payload-check.sh   zusaetzlich die gemessenen Antworten ablegen
 #   bash scripts/public-payload-check.sh --gegenprobe        je Lauf eine Mutation der Migration; Exit 0 NUR, wenn
-#                                                            JEDE Mutation mindestens eine Pruefung rot faerbt:
+#                                                            JEDE Mutation die genannte Kategorie rot faerbt
+#                                                            (S allein zaehlt nicht):
 #     G1 alte SELECT-Policy mit is_public fuer anon zurueck (tournaments)        -> R rot
 #     G2 Kontaktperson ohne Haekchen ausgeliefert                                -> P rot (@W1-032)
 #     G3 Kindermodus blendet Spielstaende nicht aus                              -> P rot
@@ -83,14 +85,11 @@ BASELINE_FILE="$MIGRATIONS_DIR/00000000000000_baseline_live_schema.sql"
 TARGET_NAME="20261117_104_public_payload.sql"
 TARGET_FILE="$MIGRATIONS_DIR/$TARGET_NAME"
 ROLLBACK_FILE="$REPO_ROOT/supabase/rollbacks/20261117_104_public_payload_rollback.sql"
-# Spaetere Migrationen, die public_view.config_for ersetzen (Proben laufen gegen den Stand MIT ihnen, in dieser Reihenfolge):
-#   20261118_007 basis = gespeicherter Fingerabdruck (C-PUBLIC-ENTSCHEIDUNG-BASIS-LEER);
-#   20261118_008 (U) Uhr-Art und Schlussphase aus matchCockpitSettings (C-MONITOR-UHRART-FEHLT) -- braucht 20261118_004
-#   (Kindermodus im Endstand, Fail-fast von 008), deshalb steht 004 davor;
-#   20261124_001 public_view.match_events traegt ends_on_goal der Zeitstrafe (C-ZEITSTRAFE-GEGENTOR-FEHLT);
-#   20261230_001 Zaehlrichtung der Uhr aus matchCockpitSettings (C-MONITOR-UHR-OHNE-ZAEHLWEISE), setzt 008 voraus.
-# Fehlt eine Datei, laufen die Proben ohne sie (Gegenprobe: die zugehoerigen P-Pruefungen werden rot). Vor dem Rueckweg von
-# 20261117_104 werden sie in umgekehrter Reihenfolge ueber ihre Rueckwege zurueckgenommen.
+# Alle Proben laufen gegen den Endstand: Baseline + ALLE Migrationen (@TA-047). Eine neue Migration wird ohne Eintrag
+# mitgeprueft. Die Liste hier ist NUR fuer W und X (zweites Einspielen und Rueckweg von 20261117_104): Folge-Migrationen mit
+# eigenem Rueckweg, die vor dem Rueckweg von 104 zurueckgenommen werden (public_view.config_for, match_events):
+#   20261118_007 basis; 20261118_008 Uhr (braucht 20261118_004 davor); 20261124_001 ends_on_goal;
+#   20261230_001 Zaehlrichtung. Sie ist geschlossen: eine neue Migration gehoert nicht hinein.
 FOLLOWUP_FILES=()
 FOLLOWUP_ROLLBACKS=()
 for followup in 20261118_004_abschluss_nachzug 20261118_007_public_entscheidung_basis 20261118_008_monitor_endstand 20261124_001_zeitstrafe_endet_bei_gegentor 20261230_001_monitor_zaehlrichtung; do
@@ -830,18 +829,12 @@ run_probes() {
   check R "anon: GET /tournaments (ohne Filter) zaehlt keine oeffentlichen Turniere auf" "0" "$(rows anon "/tournaments?select=id")"
 }
 
-# run_assertions -- Rechte-Assertion als ci_schema_reader; Namensliste = db-drift-check.sh.
+# run_assertions -- Rechte-Assertion als ci_schema_reader; Namensliste = db-drift-check.sh. Alle Migrationen sind
+# eingespielt, deshalb muss JEDE Zeile |t sein.
 run_assertions() {
   local priv names_sql names_sh
   priv="$( { echo "GRANT ci_schema_reader TO postgres; SET ROLE ci_schema_reader;"; cat "$REPO_ROOT/scripts/db_privilege_assertions.sql"; } | psql_value 2>&1)" || priv="nicht ausfuehrbar: $priv"
-  # Assertions spaeterer Migrationen (nach 20261117_104, hier nicht eingespielt) zaehlen nicht: Namen aus der festen
-  # Zuordnung in db-drift-check.sh (pending_assertions_for).
-  local later="" f
-  for f in ${AFTER[@]+"${AFTER[@]}"}; do
-    later="$later $(awk -v n="    $(basename "$f"))" '$0 == n { getline; if ($0 ~ /echo "/) { sub(/^[^"]*"/, ""); sub(/"[^"]*$/, ""); print } }' "$REPO_ROOT/scripts/db-drift-check.sh")"
-  done
-  check S "Rechte-Assertion: keine Zeile |f (ohne Assertions spaeterer Migrationen)" "" \
-    "$(grep -v '|t$' <<<"$priv" | while IFS= read -r line; do [[ " $later " == *" ${line%%|*} "* ]] || echo "$line"; done || true)"
+  check S "Rechte-Assertion: keine Zeile |f" "" "$(grep -v '|t$' <<<"$priv" || true)"
   check S "Rechte-Assertion: die B-14-Zeilen vorhanden und |t" \
     "public-read-core-unchanged|t,public-read-default-privileges-no-anon|t,public-read-functions-definer-execute-anon|t,public-read-no-anon-select-policies|t,public-read-reading-member-execute-only-authenticated|t,public-read-reshare-keeps-code|t,public-read-view-schema-no-client-access|t" \
     "$(grep -E '^public-read-' <<<"$priv" | sort | paste -sd, -)"
@@ -889,6 +882,24 @@ apply_basis_followup() {
     psql_stdin < "$f" >/dev/null || { echo "::error::$(basename "$f") scheitert" >&2; exit 1; }
     echo "Folge-Migration $(basename "$f") eingespielt (Proben gegen diese Fassung)." >&2
   done
+}
+
+# apply_later [mutierte Datei] [Original] -- alle Migrationen nach 20261117_104 in Reihenfolge (Endstand)
+apply_later() {
+  local f
+  for f in ${AFTER[@]+"${AFTER[@]}"}; do
+    if [[ -n "${1:-}" && "$f" == "${2:-}" ]]; then
+      psql_stdin < "$1" >/dev/null || { echo "::error::$(basename "$f") (mutiert) scheitert" >&2; exit 1; }
+    else
+      psql_stdin < "$f" >/dev/null || { echo "::error::$(basename "$f") scheitert auf dem Stand mit 20261117_104" >&2; exit 1; }
+    fi
+  done
+}
+
+# Schema aller App-Schemas (fuer "ein Abbruch legt nichts an")
+app_schema_dump() {
+  docker exec "$CURRENT_CONTAINER" pg_dump -U postgres --schema-only --schema=public --schema='public_view' --schema='match_engine' postgres |
+    grep -vE '^\\(un)?restrict '
 }
 
 # @SL-066 (Muster @ZM-180, Review #448 P5): ein versehentlicher Anpfiff, sofort zurueckgenommen, steht in der oeffentlichen
@@ -1034,12 +1045,20 @@ if [[ "$MODE" == "gegenprobe" ]]; then
   export G20_TO=""
   export G21_FROM=" AND s.value IN ('\"countdown\"'::jsonb, '\"elapsed\"'::jsonb)"
   export G21_TO=""
+  # Dateien, die eine Funktion der Zuschauer-Daten (Kern aus public-read-core-unchanged) definieren
+  CORE_DEF='CREATE (OR REPLACE )?FUNCTION (public_view\.|public\.(public_tournament|display_tournament|is_reading_member))'
   MUTS=(G1 G2 G3 G4 G5 G6 G7 G8 G9 G10 G11 G11B G12 G13 G14 G15 G16 G17 G18 G19 G20 G21)
+  # Je Mutation die Kategorie, die rot werden MUSS (siehe Kopf). S zaehlt nie als Beweis: Die Pruefsumme
+  # public-read-core-unchanged wird bei jeder Aenderung eines Funktionstextes rot, auch ohne jede Wirkung.
+  WANT=(R P P P M A P A P A A A P P P P P P P P P P)
   RED_TOTAL=0
-  for mut in "${MUTS[@]}"; do
+  for i_mut in "${!MUTS[@]}"; do
+    mut="${MUTS[$i_mut]}"
+    want="${WANT[$i_mut]}"
     start_container "$(tr 'A-Z' 'a-z' <<<"$mut")"
     setup_before
-    mutate() {
+    mutate() { mutate_to "$1" /dev/stdout | psql_stdin; }
+    mutate_to() { # mutate_to <Quelle> <Ziel>
       MUT_KEY="$mut" python3 -c '
 import os, sys
 s = sys.stdin.read()
@@ -1047,33 +1066,40 @@ k = os.environ["MUT_KEY"]
 frm = os.environ[k + "_FROM"]
 if s.count(frm) != 1:
     sys.exit("Gegenprobe: Muster %s nicht genau einmal in der Migration (%d)" % (k, s.count(frm)))
-sys.stdout.write(s.replace(frm, os.environ[k + "_TO"]))' < "$1" | psql_stdin
+sys.stdout.write(s.replace(frm, os.environ[k + "_TO"]))' < "$1" > "$2"
     }
-    # Mutiert wird nur die LETZTE Datei (Ziel, dann die Folge-Migrationen) mit dem Muster -- sie bestimmt die Fassung, die am
-    # Ende gilt (config_for ersetzt jede Folge-Migration ganz). Fruehere Dateien laufen unveraendert, sonst haelt die
-    # Fassungspruefung von 20261118_008 (md5 der Fassung 007) die mutierte 007 an.
+    # Mutiert wird nur die LETZTE Datei mit dem Muster, die eine Funktion der Zuschauer-Daten definiert -- sie bestimmt
+    # die Fassung, die am Ende gilt (z. B. config_for ersetzt jede spaetere Migration ganz). Dieselbe Zeile in einer
+    # fremden Funktion (Zuschauer-Zaehlung) zaehlt nicht. Fruehere Dateien laufen unveraendert, sonst haelt eine
+    # Fassungspruefung (md5) die mutierte Fassung an.
     from_var="${mut}_FROM"
     last=""
-    for f in "$TARGET_FILE" ${FOLLOWUP_FILES[@]+"${FOLLOWUP_FILES[@]}"}; do
+    for f in "$TARGET_FILE" ${AFTER[@]+"${AFTER[@]}"}; do
+      [[ "$f" == "$TARGET_FILE" ]] || grep -qE "$CORE_DEF" "$f" || continue
       if python3 -c 'import os,sys; sys.exit(0 if open(sys.argv[1], encoding="utf-8").read().count(os.environ[sys.argv[2]]) > 0 else 1)' "$f" "$from_var"; then
         last="$f"
       fi
     done
     [[ -n "$last" ]] || { echo "::error::Gegenprobe $mut: Muster in keiner Datei" >&2; exit 1; }
-    for f in "$TARGET_FILE" ${FOLLOWUP_FILES[@]+"${FOLLOWUP_FILES[@]}"}; do
-      if [[ "$f" == "$last" ]]; then mutate "$f"; else psql_stdin < "$f" >/dev/null; fi
-    done
+    if [[ "$last" == "$TARGET_FILE" ]]; then
+      mutate "$TARGET_FILE"
+      apply_later
+    else
+      psql_stdin < "$TARGET_FILE" >/dev/null
+      mutate_to "$last" "$WORK/$mut.sql"
+      apply_later "$WORK/$mut.sql" "$last"
+    fi
     post_migration_data
     start_rest
     reset_counts
     echo "--- GEGENPROBE $mut ---"
     run_probes
     run_assertions
-    if [[ "$(total_dev)" -gt 0 ]]; then
-      echo "GEGENPROBE $mut: rot ($(total_dev) Abweichung(en): $(for i in "${!CATS[@]}"; do [[ "${DEVS[$i]}" -gt 0 ]] && printf '%s=%s ' "${CATS[$i]}" "${DEVS[$i]}"; done)) -- wie verlangt"
+    if [[ "${DEVS[$(cat_index "$want")]}" -gt 0 ]]; then
+      echo "GEGENPROBE $mut: rot in $want ($(total_dev) Abweichung(en): $(for i in "${!CATS[@]}"; do [[ "${DEVS[$i]}" -gt 0 ]] && printf '%s=%s ' "${CATS[$i]}" "${DEVS[$i]}"; done)) -- wie verlangt"
       RED_TOTAL=$((RED_TOTAL + 1))
     else
-      echo "::error::GEGENPROBE $mut blieb gruen (zahnlos)"
+      echo "::error::GEGENPROBE $mut: Kategorie $want blieb gruen (zahnlos)"
     fi
     stop_container
   done
@@ -1103,9 +1129,6 @@ if [[ "$MODE" == "without-migration" ]]; then
 fi
 
 DUMP_BEFORE="$(schema_dump)"
-# forfeit_absent gibt es seit 20261110_005 (vor dieser Migration) echt; nur wenn sie fehlt, legt der Harness sie an
-# (post_migration_data) und nimmt sie vor dem Rueckweg-Vergleich wieder weg.
-FORFEIT_REAL="$(q "SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'matches' AND column_name = 'forfeit_absent';")"
 COUNTS_BEFORE="$(counts "$DUMP_BEFORE")"
 ROWS_SQL="SELECT (SELECT count(*) FROM public.tournaments) || '|' || (SELECT count(*) FROM public.teams) || '|' || (SELECT count(*) FROM public.matches) || '|' || (SELECT count(*) FROM public.match_events) || '|' || (SELECT count(*) FROM public.tournament_collaborators);"
 ROWS_BEFORE="$(q "$ROWS_SQL")"
@@ -1137,7 +1160,8 @@ for dim in columns functions triggers tables policies indexes rls_tables; do
   check S "Katalogzaehlung public $dim: Zuwachs" "$expected" $(( $(count_of "$COUNTS_AFTER" "$dim") - $(count_of "$COUNTS_BEFORE" "$dim") ))
 done
 
-apply_basis_followup
+echo "${#AFTER[@]} spaetere Migration(en) einspielen (Endstand)..." >&2
+apply_later
 post_migration_data
 start_rest
 run_probes
@@ -1146,8 +1170,20 @@ run_measurement
 run_anpfiff_zurueck
 run_spielminute_beendet
 
+stop_container
+
+# --- W und X: eigener Container mit dem Stand direkt nach 20261117_104 (samt Folge-Migrationen) ----------------------
+start_container rueckweg
+setup_before
+DUMP_BEFORE="$(schema_dump)"
+# forfeit_absent gibt es seit 20261110_005 (vor dieser Migration) echt; nur wenn sie fehlt, legt der Harness sie an
+# (post_migration_data) und nimmt sie vor dem Rueckweg-Vergleich wieder weg.
+FORFEIT_REAL="$(q "SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'matches' AND column_name = 'forfeit_absent';")"
+psql_stdin < "$TARGET_FILE"
+apply_basis_followup
+post_migration_data
+
 # --- W: idempotent -----------------------------------------------------------------------------------------------
-stop_rest
 DUMP_W1="$(schema_dump)"
 set +e
 psql_stdin < "$TARGET_FILE" >/dev/null 2>&1
@@ -1175,23 +1211,48 @@ fi
 check X "nach dem Rueckweg: Schema public_view weg, anon liest das oeffentliche Turnier wieder direkt" "f|t" \
   "$(q "SELECT to_regnamespace('public_view') IS NOT NULL;")|$(q "BEGIN; SET LOCAL ROLE anon; SELECT count(*) = 1 FROM public.tournaments WHERE share_code = '$SHARE'; ROLLBACK;" | grep -E '^[tf]$')"
 
+# Spaetere Migrationen auf einer zurueckgerollten Datenbank: jede laeuft entweder durch oder bricht selbst ab (RAISE),
+# ohne etwas anzulegen. Wer 20261117_104 in seiner Datei nennt, muss es auch in der Abbruchmeldung nennen. Die uebrigen
+# haengen ueber einen Vorgaenger daran (z. B. 20261207_001 an original_start aus 104, 20261213_001 an der Fassung von
+# 20261212_001, die ohne 104 selbst abbricht); ihre Meldung nennt, was ihnen fehlt.
 for f in ${AFTER[@]+"${AFTER[@]}"}; do
-  # Spaetere Migrationen laufen nach dem Rueckweg -- ausser sie brauchen 20261117_104 selbst (20261118_001 Zeitspalten,
-  # 20261118_007 public_view.config_for): dann brechen sie mit Hinweis auf 20261117_104 ab, ohne etwas anzulegen.
+  name="$(basename "$f")"
+  dump_app="$(app_schema_dump)"
   set +e
   after_out="$(psql_stdin < "$f" 2>&1)"
   after_exit=$?
   set -e
   if [[ "$after_exit" -eq 0 ]]; then
-    echo "OK    spaetere Migration laeuft nach dem Rueckweg: $(basename "$f")" >&2
-  else
-    check X "$(basename "$f") nach dem Rueckweg von 20261117_104: bricht mit Hinweis auf 20261117_104 ab" "enthalten" \
+    echo "OK    spaetere Migration laeuft nach dem Rueckweg: $name" >&2
+    continue
+  fi
+  echo "INFO  $name bricht ab: $(grep -m1 'ERROR:' <<<"$after_out" || echo "$after_out" | head -1)" >&2
+  check X "$name nach dem Rueckweg: bricht selbst mit RAISE ab (sonst Voraussetzungs-Pruefung DO \$\$ ... RAISE EXCEPTION in der Migration ergaenzen)" \
+    "enthalten" "$(has "$after_out" 'at RAISE')"
+  check X "$name nach dem Rueckweg: der Abbruch legt nichts an (public, public_view, match_engine unveraendert)" "identisch" \
+    "$([[ "$(app_schema_dump)" == "$dump_app" ]] && echo identisch || echo verschieden)"
+  if grep -q '20261117_104' "$f"; then
+    check X "$name nach dem Rueckweg von 20261117_104: bricht mit Hinweis auf 20261117_104 ab" "enthalten" \
       "$(has "$after_out" '20261117_104')"
   fi
 done
 
+# Gegenstueck: mit 20261117_104 wieder vorwaerts -- die abgebrochenen Migrationen hingen nur daran.
+set +e
+again_out="$( { psql_stdin < "$TARGET_FILE" && apply_later; } 2>&1 )"
+again_exit=$?
+set -e
+check X "nach erneutem 20261117_104 laufen alle spaeteren Migrationen wieder durch" "0" "$again_exit"
+[[ "$again_exit" -eq 0 ]] || tail -15 <<<"$again_out"
+check X "danach alle Rechte-Assertionen |t" "" \
+  "$({ echo "GRANT ci_schema_reader TO postgres; SET ROLE ci_schema_reader;"; cat "$REPO_ROOT/scripts/db_privilege_assertions.sql"; } | psql_value 2>&1 | grep -v '|t$' || true)"
+
 stop_container
 run_entfallenes_tor mit
+# Wirkung auf dem Endstand: kommt nach 20261231_001 eine Migration, prueft Abschnitt K zusaetzlich mit allen Migrationen.
+if [[ "$(basename "${AFTER[${#AFTER[@]} - 1]}")" != "$K_NAME" ]]; then
+  run_entfallenes_tor endstand
+fi
 
 summary
 echo

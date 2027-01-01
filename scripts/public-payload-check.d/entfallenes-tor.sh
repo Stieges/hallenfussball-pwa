@@ -1,8 +1,9 @@
 # shellcheck shell=bash
 # Teil von scripts/public-payload-check.sh (wird dort eingebunden, nutzt dessen Helfer und Testdaten).
 # Abschnitt K: ein durch Korrektur entfallenes Tor (payload.removedGoals) ist fuer Zuschauer und Monitor nicht sichtbar
-# (@EK-011, @EK-039, @ZM-099; Migration 20261231_001). Eigener Container mit ALLEN Migrationen -- so steht
-# public_view.match_events in der Produktions-Fassung (20261212_001), die der Haupt-Container nicht erreicht.
+# (@EK-011, @EK-039, @ZM-099; Migration 20261231_001). Eigener Container mit allen Migrationen vor 20261231_001 -- so
+# steht public_view.match_events davor in der Fassung 20261212_001 (Vorher/Nachher, Rueckweg). Kommen spaeter Migrationen
+# dazu, laeuft derselbe Abschnitt noch einmal als "endstand" mit ALLEN Migrationen (nur die Wirkung).
 #
 # Gegenproben (--gegenprobe): G22 Ausschluss fehlt, G23 aeltere statt juengste Korrektur, G24 zurueckgenommene
 # Korrektur zaehlt weiter, G25 falscher Typ fuehrt zum Fehler, G26 auch Karten werden ausgeschlossen.
@@ -18,13 +19,14 @@ KY="$(uuid_for match:spiel-13-ohne-korrektur)"
 
 k_md5() { q "SELECT md5(prosrc) FROM pg_proc WHERE oid = to_regprocedure('$1');"; }
 
-# k_start <name> -- Baseline + alle Migrationen ausser $K_NAME, Helfer, Testdaten
+# k_start <name> [alle] -- Baseline + Migrationen vor $K_NAME (bzw. alle), Helfer, Testdaten
 k_start() {
   start_container "$1"
   psql_stdin < "$BASELINE_FILE"
   local f
   while IFS= read -r f; do
-    [[ -z "$f" || "$(basename "$f")" == "$K_NAME" ]] && continue
+    [[ -z "$f" ]] && continue
+    [[ "${2:-}" != "alle" && "$(basename "$f")" == "$K_NAME" ]] && break
     psql_stdin < "$f" >/dev/null || { echo "::error::$(basename "$f") scheitert" >&2; exit 1; }
   done <<< "$NEWER_RAW"
   setup_helpers
@@ -93,15 +95,16 @@ k_snapshot() {
   jq -cS 'del(.server_now)' <<<"$(disp anon "$T" mon-feld1 null)"
 }
 
-run_entfallenes_tor() { # run_entfallenes_tor <mit|ohne> [mutierte Datei]
-  local apply="$1" file="${2:-$K_FILE}" before_w after_w snap_before snap_after v st
-  k_start "k-$apply-${3:-normal}"
+run_entfallenes_tor() { # run_entfallenes_tor <mit|ohne|endstand> [mutierte Datei]
+  local apply="$1" file="${2:-$K_FILE}" before_w snap_before snap_after v st alle=""
+  [[ "$apply" == "endstand" ]] && alle="alle"
+  k_start "k-$apply-${3:-normal}" "$alle"
   k_play
   # Eine Korrektur von heute (ohne removedGoals) gehoert zum Bestand des Vorher/Nachher-Vergleichs.
   k_corr heute 2 1
   age_rows
   start_rest
-  check S "Fassung vorher: match_events = 20261212_001, public_payload = 20261229_001" \
+  [[ "$apply" == "endstand" ]] || check S "Fassung vorher: match_events = 20261212_001, public_payload = 20261229_001" \
     "$K_MD5_ALT|bb88289d0001e171f423348acd7496ed" \
     "$(k_md5 "$K_SIG")|$(k_md5 'public_view.public_payload(uuid,bigint,text,text)')"
   k_messen vorher   # legt das Lauf-Turnier an -- vor dem Vorher-Abbild, das alle Spiele umfasst
