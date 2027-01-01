@@ -1,0 +1,63 @@
+name: Zuschauer-Daten
+
+# @TA-047: Jede Aenderung an den Daten fuer Zuschauer und Monitore wird an einer echten Datenbank geprueft.
+# scripts/public-payload-check.sh spielt Baseline + ALLE Migrationen in Wegwerf-Container (supabase/postgres + PostgREST),
+# prueft die Antworten (P, A, M, R), Rechte und Schema (S), zweites Einspielen und Rueckweg (W, X) sowie Abschnitt K
+# (durch Korrektur entfallenes Tor). Eine neue Migration wird ohne Eintrag mitgeprueft. Die Gegenproben beweisen, dass
+# der Check Fehler auch erkennt.
+
+# push: main (@TA-022): das Zusammenspiel zweier PRs zeigt erst der Lauf nach dem Merge.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/**'
+      - 'supabase/rollbacks/**'
+      - 'scripts/public-payload-check.sh'
+      - 'scripts/public-payload-check.d/**'
+      - 'scripts/lib/migrations-since-baseline.sh'
+      - 'scripts/lib/docker-abbild.sh'
+      - 'scripts/db_catalog_counts.py'
+      - 'scripts/db_privilege_assertions.sql'
+      - 'scripts/db-drift-check.sh'
+      - 'src/core/models/publicContentDefaults.json'
+      - '.github/workflows/public-payload.yml'
+  pull_request:
+    paths:
+      - 'supabase/migrations/**'
+      - 'supabase/rollbacks/**'
+      - 'scripts/public-payload-check.sh'
+      - 'scripts/public-payload-check.d/**'
+      - 'scripts/lib/migrations-since-baseline.sh'
+      - 'scripts/lib/docker-abbild.sh'
+      - 'scripts/db_catalog_counts.py'
+      - 'scripts/db_privilege_assertions.sql'
+      - 'scripts/db-drift-check.sh'
+      - 'src/core/models/publicContentDefaults.json'
+      - '.github/workflows/public-payload.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  public-payload:
+    name: Zuschauer-Daten (Postgres- und PostgREST-Wegwerfcontainer)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Zuschauer-Daten pruefen
+        # Exit 1 bei jeder Abweichung. Container und Netz werden per trap entfernt.
+        run: bash scripts/public-payload-check.sh
+
+      - name: Gegenprobe ohne 20261117_104 (P, A, M und R muessen ROT sein)
+        run: bash scripts/public-payload-check.sh --without-migration
+
+      - name: Gegenprobe ohne 20261231_001 (entfallenes Tor wieder sichtbar, Abschnitt K muss ROT sein)
+        run: bash scripts/public-payload-check.sh --without-korrektur
+
+      - name: Gegenprobe Mutationen (jede der Mutationen G1-G26 muss mindestens eine Pruefung ROT machen)
+        run: bash scripts/public-payload-check.sh --gegenprobe
