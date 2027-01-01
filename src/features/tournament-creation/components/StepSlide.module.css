@@ -1,0 +1,31 @@
+/*
+ * Einblendung beim Schrittwechsel im Assistenten (@OB-021). Der Weg ist bewusst kurz: Ein verschobener Schritt zählt zur
+ * Seitenbreite, bis zum Fensterrand sind aber nur die Seitenränder frei (am Handy 12 px). `spacing-sm` bleibt darunter.
+ */
+.step[data-slide='right'] {
+  animation: fromRight 250ms ease-out;
+}
+
+.step[data-slide='left'] {
+  animation: fromLeft 250ms ease-out;
+}
+
+@keyframes fromRight {
+  from {
+    transform: translateX(var(--spacing-sm));
+    opacity: 0;
+  }
+}
+
+@keyframes fromLeft {
+  from {
+    transform: translateX(calc(-1 * var(--spacing-sm)));
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .step[data-slide] {
+    animation: none;
+  }
+}
