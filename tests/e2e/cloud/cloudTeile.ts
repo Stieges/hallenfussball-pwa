@@ -5,24 +5,21 @@
  * die übersprungenen Handy-Fälle zählen mit (gemessen 96 gegen 11 Testminuten).
  *
  * Gewählt nach der Testdauer je Datei aus sechs CI-Läufen (31.12./01.01.), beide Teile etwa 54 Testminuten. Beim
- * Umhängen zwei Dinge beachten: gleiche Dauer, und die schweren Dateien mit mehreren Browsern je Test (turniertag,
- * nikolaus, weiterkommen, hallenton, zeiten-abbruch, monitor-sofort) auf beide Teile verteilen. Lagen sie alle in einem
- * Teil, liefen vier davon gleichzeitig, und ein Seitenaufbau überschritt seine 15 Sekunden (Lauf 53104279470).
+ * Umhängen zwei Dinge beachten: gleiche Dauer, und `zeiten-abbruch` getrennt von den Durchstichen (nikolaus, turniertag)
+ * und den Monitor-Tests mit 2-Sekunden-Frist halten. Lief es neben dem Nikolaus-Durchstich, belegte es die drei anderen
+ * Worker, und ein Seitenaufbau überschritt seine 15 Sekunden (Läufe 53104279470 und 53108726489).
  * Wächter: scripts/__tests__/cloudAufteilung.test.ts.
  */
 export const CLOUD_TEIL_1 = [
   'assistent-oeffnet-vollstaendig.cloud.spec.ts',
+  'coadmin-einsatz.cloud.spec.ts',
   'endstand-gruppen-ohne-finalrunde.cloud.spec.ts',
-  'feldsteuerung.cloud.spec.ts',
+  'engine-entries.cloud.spec.ts',
   'hallenton.cloud.spec.ts',
-  'helfer-team.cloud.spec.ts',
-  'klaerungsliste-360.cloud.spec.ts',
-  'leibchen.cloud.spec.ts',
-  'neustart-offline.cloud.spec.ts',
-  'nikolaus.spec.ts',
   'offline-robustheit-2.cloud.spec.ts',
   'offline-robustheit.cloud.spec.ts',
-  'spielplan-tauschen.cloud.spec.ts',
+  'spielplan-lesen.cloud.spec.ts',
+  'weiterkommen.cloud.spec.ts',
   'zeiten-abbruch-mittendrin.cloud.spec.ts',
   'zeiten-verschieben.cloud.spec.ts',
 ];
