@@ -48,7 +48,7 @@ describe('@EK-011 Tor wählen', () => {
   it('@EK-039 Eigentor und Tor ohne Rückennummer sind benannt und wählbar', () => {
     const { zeilen } = zeige(wahl('entfaellt', 1, [tor('e', 4, true), tor('o')]));
     expect(zeilen()[0]).toHaveTextContent(/Eigentor/);
-    expect(zeilen()[1]).toHaveTextContent('ohne Rückennummer');
+    expect(zeilen()[1]).toHaveTextContent('ohne Nummer');
   });
 
   it('@EK-075 zurückholen: „Tor ohne Nummer“ ist eine gültige Wahl, ohne ein Tor zu nennen', () => {

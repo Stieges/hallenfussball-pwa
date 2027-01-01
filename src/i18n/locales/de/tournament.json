@@ -149,7 +149,7 @@
         "titleRestore": "Spiel {{number}}: Welches Tor zählt wieder?",
         "titleBoth": "Spiel {{number}}: Tore wählen",
         "numbered": "Tor {{team}} #{{number}}",
-        "unnumbered": "Tor {{team}} ohne Rückennummer",
+        "unnumbered": "Tor {{team}} ohne Nummer",
         "ownGoalNumbered": "Eigentor {{team}} #{{number}}",
         "ownGoalUnnumbered": "Eigentor {{team}}",
         "removed": "{{goal}} entfällt",
