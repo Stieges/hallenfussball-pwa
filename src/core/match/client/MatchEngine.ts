@@ -283,6 +283,11 @@ export class MatchEngine {
     return copy ? viewOfCopy(copy) : null;
   }
 
+  /** Das Turnier, unter dem die lokale Kopie angelegt wurde (`ensureMatch`). */
+  tournamentOf(matchId: string): string | undefined {
+    return this.copies.get(matchId)?.tournamentId;
+  }
+
   status(matchId: string): EngineMatchStatus {
     return this.statusFor(matchId);
   }
