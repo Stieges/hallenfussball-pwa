@@ -904,10 +904,11 @@
     "takeOver": "Use {{score}}"
   },
   "sortable": {
-    "referee": "Referee",
     "refereePlaceholder": "Referee -",
     "refereeOption": "Referee {{label}}",
-    "fieldLabel": "Field"
+    "fieldLabel": "Field",
+    "fieldForMatch": "Field, match {{number}}",
+    "refereeForMatch": "Referee, match {{number}}"
   },
   "field": {
     "saveError": "Error saving",

@@ -33,8 +33,8 @@ export interface DialogAction {
 export interface DialogActionsProps {
   /** Haupttaste (steht unten bzw. rechts). */
   primary: DialogAction;
-  /** Ton der Haupttaste; `danger` für zerstörende Aktionen. */
-  primaryVariant?: 'primary' | 'danger';
+  /** Ton der Haupttaste; `danger` für zerstörende Aktionen, `warning` für „trotz Warnung weiter“. */
+  primaryVariant?: 'primary' | 'danger' | 'warning';
   /** Nebentasten in der Reihenfolge von oben nach unten bzw. links nach rechts. */
   secondary?: DialogAction[];
   /** Engere Tasten (Innenabstand `md` statt `xl`): zwei Beschriftungen wie „Abbrechen“ und „Ergebnis speichern“ passen auch am Handy nebeneinander, beide Tasten in Haupttastenhöhe */
@@ -57,6 +57,9 @@ const secondaryStyle: CSSProperties = { ...buttonBase, minHeight: cssVars.touchT
 // compact: engerer Innenabstand, beide Tasten gleich hoch (Haupttastenhöhe) wie im Mockup Runde 4
 const compactStyle: CSSProperties = { padding: `${cssVars.spacing.sm} ${cssVars.spacing.md}`, minHeight: cssVars.touchTargets.primary };
 
+// Warnfarbe wie in ConfirmDialog: warningSolid hält 4,5 : 1 (@OB-055)
+const warningStyle: CSSProperties = { background: cssVars.colors.warningSolid, color: cssVars.colors.onWarning };
+
 const ownRowPrimary: CSSProperties = { flexBasis: '100%' };
 const ownRowSecondary: CSSProperties = { padding: `${cssVars.spacing.sm} ${cssVars.spacing.md}` };
 
@@ -67,7 +70,7 @@ export const DialogActions = ({ primary, primaryVariant = 'primary', secondary =
         {a.label}
       </Button>
     ))}
-    <Button ref={primary.buttonRef} variant={primaryVariant} size="lg" style={{ ...primaryStyle, ...(compact ? compactStyle : {}), ...(primaryOwnRow ? ownRowPrimary : {}) }} onClick={primary.onClick} disabled={primary.disabled} aria-describedby={primary.describedBy} loading={primary.loading} data-testid={primary['data-testid']} data-primary>
+    <Button ref={primary.buttonRef} variant={primaryVariant === 'warning' ? 'primary' : primaryVariant} size="lg" style={{ ...primaryStyle, ...(primaryVariant === 'warning' ? warningStyle : {}), ...(compact ? compactStyle : {}), ...(primaryOwnRow ? ownRowPrimary : {}) }} onClick={primary.onClick} disabled={primary.disabled} aria-describedby={primary.describedBy} loading={primary.loading} data-testid={primary['data-testid']} data-primary>
       {primary.label}
     </Button>
   </div>

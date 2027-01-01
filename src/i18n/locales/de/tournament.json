@@ -904,10 +904,11 @@
     "takeOver": "{{score}} einsetzen"
   },
   "sortable": {
-    "referee": "Schiedsrichter",
     "refereePlaceholder": "Schiedsrichter -",
     "refereeOption": "Schiedsrichter {{label}}",
-    "fieldLabel": "Feld"
+    "fieldLabel": "Feld",
+    "fieldForMatch": "Feld, Spiel {{number}}",
+    "refereeForMatch": "Schiedsrichter, Spiel {{number}}"
   },
   "field": {
     "saveError": "Fehler beim Speichern",
@@ -1030,7 +1031,7 @@
     "cancel": "Abbrechen",
     "switchView": "Ansicht wechseln",
     "viewTable": "Tabelle",
-    "viewGrid": "Grid"
+    "viewGrid": "Raster"
   },
   "slideEditor": {
     "configAria": "Einstellungen der Folie „{{type}}“",

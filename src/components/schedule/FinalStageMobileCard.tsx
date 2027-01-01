@@ -27,6 +27,7 @@ import { MatchNeuBesetztSlot } from './MatchNeuBesetztSlot';
 import { MatchActionTrigger } from './actionMenu/MatchActionTrigger';
 import { isInteractiveTarget } from './actionMenu/isInteractiveTarget';
 import { SlashBreaks } from '../ui/atoms/TeamName';
+import { WrapSelect } from '../ui/atoms';
 
 export interface FinalMobileOption {
   value: number;
@@ -77,18 +78,6 @@ export interface FinalStageMobileCardProps {
 }
 
 const nameStyle: CSSProperties = { overflowWrap: 'break-word' };
-
-const selectStyle: CSSProperties = {
-  width: '100%',
-  height: cssVars.touchTargets.minimum,
-  padding: `0 ${cssVars.spacing.lg} 0 ${cssVars.spacing.sm}`,
-  borderRadius: cssVars.borderRadius.sm,
-  fontSize: cssVars.fontSizes.lg,
-  fontWeight: cssVars.fontWeights.semibold,
-  cursor: 'pointer',
-  backgroundColor: cssVars.colors.background,
-  color: cssVars.colors.textPrimary,
-};
 
 export const FinalStageMobileCard: React.FC<FinalStageMobileCardProps> = (props) => {
   const {
@@ -267,28 +256,29 @@ export const FinalStageMobileCard: React.FC<FinalStageMobileCardProps> = (props)
           {showReferees && onRefereeChange && (
             <div style={{ flex: 1 }}>
               <label style={{ fontSize: cssVars.fontSizes.xs, color: cssVars.colors.textMuted }}>{t('finals.columns.referee')}</label>
-              <select
-                value={displayedRef ?? ''}
+              <WrapSelect
+                ariaLabel={t('sortable.refereeForMatch', { number: match.matchNumber })}
                 disabled={isRunning || isFinished /* @ZP-093 */}
-                onChange={(e) => onRefereeChange(match.id, e.target.value ? parseInt(e.target.value, 10) : null)}
-                style={{ ...selectStyle, border: `1px solid ${hasPendingRef ? cssVars.colors.primary : cssVars.colors.borderControl}` }}
-              >
-                <option value="">-</option>
-                {refereeOptions.map((opt) => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
-              </select>
+                changed={hasPendingRef}
+                textSize="lg"
+                value={displayedRef ?? ''}
+                options={[{ value: '', label: '-' }, ...refereeOptions]}
+                onChange={(value) => onRefereeChange(match.id, value ? parseInt(value, 10) : null)}
+              />
             </div>
           )}
           {showFields && onFieldChange && (
             <div style={{ flex: 1 }}>
               <label style={{ fontSize: cssVars.fontSizes.xs, color: cssVars.colors.textMuted }}>{t('finals.field')}</label>
-              <select
-                value={displayedField ?? 1}
+              <WrapSelect
+                ariaLabel={t('sortable.fieldForMatch', { number: match.matchNumber })}
                 disabled={isRunning || isFinished /* @ZP-093 */}
-                onChange={(e) => onFieldChange(match.id, parseInt(e.target.value, 10))}
-                style={{ ...selectStyle, border: `1px solid ${hasPendingField ? cssVars.colors.primary : cssVars.colors.borderControl}` }}
-              >
-                {fieldOptions.map((opt) => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
-              </select>
+                changed={hasPendingField}
+                textSize="lg"
+                value={displayedField ?? 1}
+                options={fieldOptions}
+                onChange={(value) => onFieldChange(match.id, parseInt(value, 10))}
+              />
             </div>
           )}
         </div>
