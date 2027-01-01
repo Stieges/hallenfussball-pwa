@@ -144,6 +144,33 @@
       "endControlledBy": "Feld {{field}} wird gerade von {{name}} gesteuert",
       "endControlledByOther": "Feld {{field}} wird gerade von einem anderen Gerät gesteuert",
       "endGoalsMismatch": "Im Cockpit sind Tore gebucht, die nicht zu {{entered}} passen (dort {{booked}}).",
+      "goals": {
+        "titleRemove": "Spiel {{number}}: Welches Tor entfällt?",
+        "titleRestore": "Spiel {{number}}: Welches Tor zählt wieder?",
+        "titleBoth": "Spiel {{number}}: Tore wählen",
+        "rowNumbered": "#{{number}}",
+        "rowUnnumbered": "Ohne Nummer",
+        "numbered": "Tor {{team}} #{{number}}",
+        "unnumbered": "Tor {{team}} ohne Nummer",
+        "ownGoalNumbered": "Eigentor {{team}} #{{number}}",
+        "ownGoalUnnumbered": "Eigentor {{team}}",
+        "removed": "{{goal}} entfällt",
+        "returns": "{{goal}} zählt wieder",
+        "staysRemoved": "{{goal}} bleibt entfallen",
+        "instead": "Stattdessen Tor ohne Nummer",
+        "missingDropped_one": "{{team}}: {{count}}\u00a0Tor ohne Nummer entfällt",
+        "missingDropped_other": "{{team}}: {{count}}\u00a0Tore ohne Nummer entfallen",
+        "sectionRemove_one": "{{team}}: {{count}}\u00a0Tor entfällt",
+        "sectionRemove_other": "{{team}}: {{count}}\u00a0Tore entfallen",
+        "sectionRestore_one": "{{team}}: {{count}}\u00a0Tor zählt wieder",
+        "sectionRestore_other": "{{team}}: {{count}}\u00a0Tore zählen wieder",
+        "booked_one": "{{booked}}\u00a0Tore gebucht, {{count}}\u00a0bleibt",
+        "booked_other": "{{booked}}\u00a0Tore gebucht, {{count}}\u00a0bleiben",
+        "unnumberedChoice": "Tor ohne Nummer",
+        "minute": "{{minute}}. Minute",
+        "chooseMore_one": "Bitte noch {{count}}\u00a0Tor wählen",
+        "chooseMore_other": "Bitte noch {{count}}\u00a0Tore wählen"
+      },
       "abandonedButton": "Spielabbruch",
       "endGoalsMissing": "Fehlende Tore stehen in der Torschützenliste als ‚ohne Nummer‘.",
       "endGoalsSurplus": "Die gebuchten Tore bleiben in der Torschützenliste.",
@@ -904,10 +931,11 @@
     "takeOver": "{{score}} einsetzen"
   },
   "sortable": {
-    "referee": "Schiedsrichter",
     "refereePlaceholder": "Schiedsrichter -",
     "refereeOption": "Schiedsrichter {{label}}",
-    "fieldLabel": "Feld"
+    "fieldLabel": "Feld",
+    "fieldForMatch": "Feld, Spiel {{number}}",
+    "refereeForMatch": "Schiedsrichter, Spiel {{number}}"
   },
   "field": {
     "saveError": "Fehler beim Speichern",
@@ -1030,7 +1058,7 @@
     "cancel": "Abbrechen",
     "switchView": "Ansicht wechseln",
     "viewTable": "Tabelle",
-    "viewGrid": "Grid"
+    "viewGrid": "Raster"
   },
   "slideEditor": {
     "configAria": "Einstellungen der Folie „{{type}}“",

@@ -230,7 +230,9 @@ export const DialogSurface = ({
           .dialog-surface-panel[data-layout="center"] {
             max-width: 100% !important;
           }
-          .dialog-surface-footer {
+          /* .dialog-surface-edge: eigener Kopf oder Inhalt eines Dialogs auf derselben Seitenkante wie der Tasten-Fuß (@ZP-118) */
+          .dialog-surface-footer,
+          .dialog-surface-edge {
             padding-left: ${cssVars.spacing.md} !important;
             padding-right: ${cssVars.spacing.md} !important;
           }

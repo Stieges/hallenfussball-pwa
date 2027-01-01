@@ -18,8 +18,9 @@ import type { MatchCardStatus } from './MatchCard';
 import type { ScheduleConflict } from '../../features/schedule-editor/types';
 import type { RefereeChoice } from './refereeChoices';
 import { SwapWithButton } from './SwapWithButton';
-import { Versus } from '../ui/atoms';
+import { Versus, WrapSelect } from '../ui/atoms';
 import { SlashBreaks } from '../ui/atoms/TeamName';
+import styles from './SortableDesktopCard.module.css';
 
 /** Auswahl-Eintrag (Schiedsrichter aus `refereeChoices`, Feld) */
 type SelectOption = RefereeChoice;
@@ -163,10 +164,10 @@ export const SortableDesktopCard: React.FC<SortableDesktopCardProps> = ({
     flex: 1,
     display: 'grid',
     gridTemplateColumns: showReferees
-      ? 'auto auto auto 1fr auto 1fr auto auto auto'
-      : 'auto auto 1fr auto 1fr auto auto auto',
+      ? 'auto fit-content(16%) auto minmax(0,1fr) auto minmax(0,1fr) auto auto auto' // @ZP-118: lange Schiedsrichternamen brechen um, statt die Teamspalten zu verdrängen
+      : 'auto auto minmax(0,1fr) auto minmax(0,1fr) auto auto auto',
     alignItems: 'center',
-    gap: cssVars.spacing.md,
+    gap: cssVars.spacing.sm, // @ZP-118: bei 1024 px bleibt den Teamnamen Platz für ganze Wörter
     padding: `${cssVars.spacing.sm} ${cssVars.spacing.md}`,
     backgroundColor:
       isOver && !isDragging
@@ -177,7 +178,6 @@ export const SortableDesktopCard: React.FC<SortableDesktopCardProps> = ({
             ? cssVars.colors.statusLiveRowBg
             : cssVars.colors.surface,
   };
-
   // Conflict indicator - touch target of 44px
   const conflictIndicatorStyle: CSSProperties = {
     display: 'flex',
@@ -192,42 +192,6 @@ export const SortableDesktopCard: React.FC<SortableDesktopCardProps> = ({
     fontWeight: cssVars.fontWeights.bold,
     cursor: 'help',
     flexShrink: 0,
-  };
-
-  const srSelectStyle: CSSProperties = {
-    height: spacingSemantics.touchTarget, // 44px touch target
-    padding: `0 ${cssVars.spacing.lg} 0 ${cssVars.spacing.sm}`,
-    border: `1px solid ${hasPendingRef ? cssVars.colors.primary : cssVars.colors.borderControl}`,
-    borderRadius: cssVars.borderRadius.sm,
-    fontSize: cssVars.fontSizes.sm,
-    fontWeight: cssVars.fontWeights.semibold,
-    backgroundColor: cssVars.colors.background,
-    color: isLocked ? cssVars.colors.textDisabled : cssVars.colors.textPrimary,
-    cursor: isLocked ? 'not-allowed' : 'pointer',
-    minWidth: 60,
-    // Fix: Prevent all options from rendering at once
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-    whiteSpace: 'nowrap',
-    lineHeight: spacingSemantics.touchTarget,
-  };
-
-  const fieldSelectStyle: CSSProperties = {
-    height: spacingSemantics.touchTarget, // 44px touch target
-    padding: `0 ${cssVars.spacing.lg} 0 ${cssVars.spacing.sm}`,
-    border: `1px solid ${hasPendingField ? cssVars.colors.primary : cssVars.colors.borderControl}`,
-    borderRadius: cssVars.borderRadius.sm,
-    fontSize: cssVars.fontSizes.sm,
-    fontWeight: cssVars.fontWeights.semibold,
-    backgroundColor: cssVars.colors.background,
-    color: isLocked ? cssVars.colors.textDisabled : cssVars.colors.textPrimary,
-    cursor: isLocked ? 'not-allowed' : 'pointer',
-    minWidth: 60,
-    // Fix: Prevent all options from rendering at once
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-    whiteSpace: 'nowrap',
-    lineHeight: spacingSemantics.touchTarget,
   };
 
   const timeStyle: CSSProperties = {
@@ -249,7 +213,6 @@ export const SortableDesktopCard: React.FC<SortableDesktopCardProps> = ({
   const vsStyle: CSSProperties = {
     fontSize: cssVars.fontSizes.sm,
     color: cssVars.colors.textMuted,
-    padding: `0 ${cssVars.spacing.sm}`,
   };
 
   const groupStyle: CSSProperties = {
@@ -287,50 +250,38 @@ export const SortableDesktopCard: React.FC<SortableDesktopCardProps> = ({
 
           {/* SR Selector */}
           {showReferees && onRefereeChange && (
-            <select
-              value={displayedRef ?? ''}
-              onChange={(e) => {
-                const value = e.target.value;
-                onRefereeChange(match.id, value ? parseInt(value) : null);
-              }}
+            <WrapSelect
+              ariaLabel={t('sortable.refereeForMatch', { number: match.matchNumber })}
               disabled={isLocked}
-              style={srSelectStyle}
-              aria-label={t('sortable.referee')}
-            >
-              <option value="">{t('sortable.refereePlaceholder')}</option>
-              {refereeOptions.map((opt) => (
-                <option key={opt.value} value={opt.value}>{opt.label}</option>
-              ))}
-            </select>
+              changed={hasPendingRef}
+              value={displayedRef ?? ''} missingLabel={t('sortable.refereePlaceholder')}
+              options={[{ value: '', label: t('sortable.refereePlaceholder') }, ...refereeOptions]}
+              onChange={(value) => onRefereeChange(match.id, value ? parseInt(value) : null)}
+            />
           )}
 
           {/* Time */}
-          <div style={timeStyle}>{isDragging ? '↕️' : match.time}</div>
+          <div className={styles.time} style={timeStyle}>{isDragging ? '↕️' : match.time}</div>
 
           {/* Home Team */}
           <div style={{ ...teamNameStyle, textAlign: 'right' }} data-teamname><SlashBreaks text={sideName(match, 'A', sides)} /></div>
 
           {/* VS */}
-          <div style={vsStyle}><Versus /></div>
+          <div className={styles.versus} style={vsStyle}><Versus /></div>
 
           {/* Away Team */}
           <div style={teamNameStyle} data-teamname><SlashBreaks text={sideName(match, 'B', sides)} /></div>
 
           {/* Field Selector */}
           {showFields && onFieldChange && (
-            <select
-              value={displayedField ?? 1}
-              onChange={(e) => onFieldChange(match.id, parseInt(e.target.value))}
+            <WrapSelect
+              ariaLabel={t('sortable.fieldForMatch', { number: match.matchNumber })}
               disabled={isLocked}
-              style={fieldSelectStyle}
-              aria-label={t('sortable.fieldLabel')}
-            >
-              {fieldOptions.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  F{opt.label}
-                </option>
-              ))}
-            </select>
+              changed={hasPendingField}
+              value={displayedField ?? 1}
+              options={fieldOptions.map((opt) => ({ value: opt.value, label: `F${opt.label}` }))}
+              onChange={(value) => onFieldChange(match.id, parseInt(value))}
+            />
           )}
 
           {/* Group */}

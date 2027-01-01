@@ -62,6 +62,8 @@ export type ReplanPreviewResult =
       conflictMatchIds: string[];
       /** @W3-049: bisherige Spiele mit Wahl von Hand, die der neue Plan nicht übernimmt. */
       lostRefereeMatches?: Match[];
+      /** @W3-046, @W3-056: der Stand, der bestätigt wird; Nummern auf die ganze Teamliste bezogen (@W3-057). */
+      refereePlan?: { teams: Team[]; matches: Array<{ id: string; referee?: number; phase?: string; isFinal?: boolean }> };
     }
   | {
       status: 'impossible';
@@ -229,6 +231,11 @@ export function buildReplanPreview(
         willBeRemoved: false as const,
       })),
       conflictMatchIds,
+      refereePlan: {
+        teams: tournament.teams,
+        matches: allMatches.map((m) => keptMatches.find((k) => k.id === m.id)
+          ?? { id: m.id, phase: m.phase, referee: listNumber(tournament, m.referee) }),
+      },
       lostRefereeMatches: tournament.matches.filter(
         (m) => tournament.refereeConfig?.manualAssignments?.[m.id] !== undefined && !keptIds.has(m.id)
       ),
@@ -263,6 +270,12 @@ export function buildReplanPreview(
   }
 }
 
+/** @W3-057: bei „Teams pfeifen“ zählt der Generator nur die aktiven Teams, gespeichert wird die ganze Liste. */
+function listNumber(tournament: Tournament, referee: number | undefined): number | undefined {
+  if (referee === undefined || tournament.refereeConfig?.mode !== 'teams') { return referee; }
+  return tournament.teams.indexOf(tournament.teams.filter((team) => !team.isRemoved)[referee - 1]) + 1;
+}
+
 /**
  * @W5-005: Nach Bestätigung ersetzt der neue Spielplan den alten.
  * Ersetzt ausschließlich matches – Einstellungen bleiben unangetastet.
@@ -272,12 +285,6 @@ export function applyReplan(
   preview: Extract<ReplanPreviewResult, { status: 'preview' }>
 ): Tournament {
   const keptById = new Map(preview.keptMatches.map((m) => [m.id, m]));
-  // @W3-057: bei „Teams pfeifen“ zählt der Generator nur die aktiven Teams, gespeichert wird die ganze Liste.
-  const activeTeams = tournament.teams.filter((team) => !team.isRemoved);
-  const listNumber = (referee: number | undefined): number | undefined =>
-    referee === undefined || tournament.refereeConfig?.mode !== 'teams'
-      ? referee
-      : tournament.teams.indexOf(activeTeams[referee - 1]) + 1;
   const matches: Match[] = preview.schedule.allMatches.map((m, index) => {
     // @W5-009: Das behaltene Spiel liegt mit seinen Ergebnissen im Plan.
     const kept = keptById.get(m.id);
@@ -304,7 +311,7 @@ export function applyReplan(
     finalType: m.finalType,
     label: m.label,
       scheduledTime: m.startTime,
-      referee: listNumber(m.referee),
+      referee: listNumber(tournament, m.referee),
     });
   });
   // C-SPIELNUMMER-FEHLT (@SL-049): der neue Plan wird in Spielplan-Reihenfolge gezählt (neue Spiele tragen noch keine

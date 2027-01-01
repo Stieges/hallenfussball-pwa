@@ -57,10 +57,9 @@ describe('@W3-046 Vorschau', () => {
     expect(zeige(turnier(4, 2, 1, 'none'))).toEqual([]);
   });
 
-  it('„Teams pfeifen“: kein Hinweis, obwohl das erste Spiel je Feld keinen hat', () => {
-    const t = turnier(4, 2, 1, 'teams');
-    expect(generateFullSchedule(t).allMatches.some((m) => m.referee === undefined)).toBe(true);
-    expect(zeige(t)).toEqual([]);
+  it('@W3-010 „Teams pfeifen“: auch dort wird die Zahl der offenen Spiele genannt', () => {
+    // 4 Teams, 2 Felder: in jedem Zeitfenster spielen alle
+    expect(zeige(turnier(4, 2, 1, 'teams'))).toEqual(['6 Spiele haben noch keinen Schiedsrichter']);
   });
 
   it('Fertigstellen bleibt möglich', () => {

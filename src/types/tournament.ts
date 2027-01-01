@@ -1082,6 +1082,8 @@ export interface RuntimeMatchEvent {
   incomplete?: boolean;
   /** Zeitstrafe, die ein Gegentor beendet hat: Spielsekunde dieses Tores (abgeleitet, nur Cockpit-Protokoll, @SL-242). */
   endedByGoalSeconds?: number;
+  /** hf-9ld9 (@EK-011): durch eine Korrektur entfallenes Tor – steht nur in den Protokoll-Listen, gekennzeichnet. */
+  removedByCorrection?: true;
 }
 
 /**

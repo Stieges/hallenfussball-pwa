@@ -1,11 +1,12 @@
 /**
  * Im Cockpit gebuchte Tore gegen einen eingetragenen Stand (@FU-139, Befund C-ERGEBNISEINTRAG-TORE-WIDERSPRUCH).
- * Gebuchte Tore (GOAL/OWN_GOAL, nicht zurückgenommen) bleiben im Protokoll und in der Torschützenliste; fehlende zählen dort
+ * Gebuchte Tore (GOAL/OWN_GOAL, nicht zurückgenommen, nicht durch Korrektur entfallen) bleiben im Protokoll und in der Torschützenliste; fehlende zählen dort
  * „ohne Nummer“ (`missingGoals.ts`). Trägt die Turnierleitung im Spielplan einen anderen Stand ein, warnt die App vorher. Gleiche Ableitung wie Cockpit und
- * Torschützenliste: `computedScoreFor` (Tore je Seite inkl. Eigentore für die Gegenseite, ohne zurückgenommene Tore).
+ * Torschützenliste: `countedScoreFor` (Tore je Seite inkl. Eigentore für die Gegenseite, ohne zurückgenommene und entfallene).
  * Rein, kein React.
  */
-import { computedScoreFor, type MatchContext, type MatchState } from './types';
+import { countedScoreFor } from './removedGoals';
+import type { MatchContext, MatchState } from './types';
 
 /** Der aus gebuchten Toren berechnete Stand („1:0“, Heim:Gast) -- nur wenn mindestens ein Tor gebucht ist und der Eintrag davon abweicht, sonst `null`. */
 export function bookedScoreMismatch(
@@ -13,8 +14,8 @@ export function bookedScoreMismatch(
   ctx: Pick<MatchContext, 'teamAId' | 'teamBId'>,
   entered: { home: number; away: number },
 ): string | null {
-  const home = computedScoreFor(state, ctx.teamAId);
-  const away = computedScoreFor(state, ctx.teamBId);
+  const home = countedScoreFor(state, ctx.teamAId);
+  const away = countedScoreFor(state, ctx.teamBId);
   if (home + away === 0) {
     return null; // keine Tore gebucht: nichts, was dem Eintrag widerspricht
   }

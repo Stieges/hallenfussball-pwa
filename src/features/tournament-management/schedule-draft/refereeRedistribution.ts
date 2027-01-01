@@ -5,8 +5,9 @@
  * Regeln = dieselben wie beim Erzeugen des Spielplans (`assignReferees`). Angepfiffene Spiele (läuft, Halbzeit,
  * beendet) behalten ihren Schiedsrichter und ihre Hand-Zuteilung; Uhrzeiten, Felder und Ergebnisse bleiben unberührt.
  * Belegt ist nur, wer noch pfeift: Beim Veranstalter-Schiedsrichter zählt ein beendetes Spiel als Einsatz, hält ihn
- * aber nicht fest; ein abgesetztes Spiel rechnet nicht mit und bleibt, wie es ist. Ebenso rechnet ein angepfiffenes
- * Spiel ohne Schiedsrichter nicht mit: Es bekommt keinen mehr und darf deshalb auch keinen belegen.
+ * aber nicht fest; ein abgesetztes Spiel rechnet nicht mit und bleibt, wie es ist. Ein angepfiffenes Spiel ohne
+ * Schiedsrichter bekommt keinen mehr und darf deshalb auch keinen belegen; bei „Teams pfeifen“ spielen seine Teams
+ * aber mit (@W3-007).
  * Rein (kein React).
  */
 import { assignReferees } from '../../../core/generators/refereeAssigner';
@@ -38,12 +39,12 @@ export function redistributeOpenReferees(
   if (!config || config.mode === 'none') { return { step: null, overwrittenManualIds: [] }; }
 
   const startedIds = new Set(tournament.matches.filter(isStartedMatch).map((m) => m.id));
-  // Bei „Teams pfeifen“ hängt die Zuteilung an der Reihenfolge je Feld, dort bleibt alles beim Alten.
   const out = (m: Match): boolean => m.matchStatus === 'skipped' || (startedIds.has(m.id) && !m.referee);
-  const idle = new Set(config.mode === 'organizer' ? tournament.matches.filter(out).map((m) => m.id) : []);
+  const idle = new Set(tournament.matches.filter(out).map((m) => m.id));
   const times = [...new Set(tournament.matches.flatMap((m) => timeOf(m.scheduledTime) ?? []))].sort((a, b) => a - b);
   const slotOf = new Map(times.map((t, index) => [t, index]));
-  const input = tournament.matches.filter((m) => !idle.has(m.id)).map((m) => {
+  const teamsMode = config.mode === 'teams';
+  const input = tournament.matches.filter((m) => teamsMode || !idle.has(m.id)).map((m) => {
     const start = timeOf(m.scheduledTime);
     return {
       ...m,
@@ -56,6 +57,8 @@ export function redistributeOpenReferees(
           }),
       referee: startedIds.has(m.id) ? m.referee : undefined,
       released: m.matchStatus === 'finished',
+      skipped: m.matchStatus === 'skipped',
+      noReferee: startedIds.has(m.id) && !m.referee,
     };
   });
   const startedManual = Object.fromEntries(
