@@ -65,7 +65,7 @@ describe('@W3-055 Konflikttext in Planeditor und Speichern-Rückfrage', () => {
   });
   it('Nummer ohne Team: Satz ohne Nummer', () => {
     for (const [meldung] of texte(99)) {
-      expect(meldung).toBe('Ein unbekanntes Team ist zwei Spielen gleichzeitig als Schiedsrichter zugewiesen');
+      expect(meldung).toBe('Ein unbekanntes Team ist zwei Spielen gleichzeitig als Schiedsrichter zugewiesen.');
     }
     expect(texte(99).flat()).toHaveLength(2);
   });

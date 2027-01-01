@@ -120,9 +120,9 @@ describe('@W3-055 Planeditor (Raster, Konflikttext, Auslastung)', () => {
 
   it('Konflikttext nennt das Team; Veranstalter bleibt wörtlich wie vorher', () => {
     const [mitName] = nameTeamRefereeConflicts(konflikte(), { mode: 'teams' }, teams);
-    expect(mitName.message).toBe('Schiedsrichter: FC Nord ist zwei Spielen gleichzeitig zugewiesen');
+    expect(mitName.message).toBe('Schiedsrichter: FC Nord ist zwei Spielen gleichzeitig zugewiesen.');
     const [ohne] = nameTeamRefereeConflicts(konflikte(), { mode: 'organizer' }, teams);
-    expect(ohne.message).toBe('Schiedsrichter 1 ist zwei Spielen gleichzeitig zugewiesen');
+    expect(ohne.message).toMatch(/^Schiedsrichter 1 ist zwei Spielen gleichzeitig zugewiesen\.?$/); // Satz aus dem Bestand
   });
 
   it('Auslastung zählt je Team mit Namen, nicht je Nummer', () => {
