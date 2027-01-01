@@ -90,13 +90,13 @@ describe('@TM-006:teil „bester n-ter“ unabhängig von den Gruppengrößen (m
   });
 });
 
-describe('@TM-175:teil heute nicht wählbar: Zuteilplätze und Achtelfinale (Schalter aus)', () => {
+describe('@TM-175:teil heute nicht wählbar: Zuteilplätze (Schalter aus)', () => {
   it('der Schalter steht aus', () => {
     expect(FINALS_ALLOCATION_ENABLED).toBe(false);
   });
 
   it.each([
-    [3, 4, 4], [3, 4, 8], [5, 3, 8], [6, 4, 8], [6, 4, 16], [7, 4, 8], [7, 4, 16], [8, 3, 16],
+    [3, 4, 4], [3, 4, 8], [5, 3, 8], [6, 4, 8], [6, 4, 16], [7, 4, 8], [7, 4, 16],
   ] as const)('@TM-175:teil %i Gruppen zu je %i Teams, %i Teams: notYetAvailable', (groups, perGroup, teams) => {
     expect(offerFor(sizes(groups, perGroup), teams)?.reason).toBe('notYetAvailable');
   });
@@ -106,7 +106,7 @@ describe('@TM-175:teil heute nicht wählbar: Zuteilplätze und Achtelfinale (Sch
     expect(finalsOffers(sizes(groups, perGroup)).defaultPreset).toBe('none');
   });
 
-  it.each([[2, 5, [2, 4, 8]], [4, 3, [4, 8]], [8, 3, [8]]] as const)('@TM-175:teil %i Gruppen zu je %i Teams bleibt wählbar', (groups, perGroup, teams) => {
+  it.each([[2, 5, [2, 4, 8]], [4, 3, [4, 8]], [8, 3, [8, 16]]] as const)('@TM-175:teil %i Gruppen zu je %i Teams bleibt wählbar', (groups, perGroup, teams) => {
     expect(offered(sizes(groups, perGroup))).toEqual(teams);
   });
 });

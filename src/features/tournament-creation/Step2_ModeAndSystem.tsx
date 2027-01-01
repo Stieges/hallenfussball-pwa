@@ -86,7 +86,6 @@ export const Step2_ModeAndSystem: React.FC<Step2Props> = ({
 
   // Helper to get special rules summary
   const getSpecialRulesSummary = (): string => {
-    if (formData.tournamentType !== 'bambini') {return t('step2.summaries.specialNone');}
     const rules: string[] = [];
     if (formData.hideScoresForPublic) {rules.push('Ergebnisse');}
     if (formData.hideRankingsForPublic) {rules.push('Tabellen');}
@@ -402,16 +401,19 @@ export const Step2_ModeAndSystem: React.FC<Step2Props> = ({
           {/* ============================================
               SECTION 6: Sonderregeln (collapsible)
               ============================================ */}
-          <CollapsibleSection
-            title={t('step2.specialRules')}
-            badge={getSpecialRulesSummary()}
-            defaultOpen={false}
-          >
-            <BambiniSettings
-              formData={formData}
-              onUpdate={onUpdate}
-            />
-          </CollapsibleSection>
+          {/* @W1-050: Sonderregeln gibt es nur für Bambini-Turniere, sonst wäre der Bereich leer */}
+          {formData.tournamentType === 'bambini' && (
+            <CollapsibleSection
+              title={t('step2.specialRules')}
+              badge={getSpecialRulesSummary()}
+              defaultOpen={false}
+            >
+              <BambiniSettings
+                formData={formData}
+                onUpdate={onUpdate}
+              />
+            </CollapsibleSection>
+          )}
 
           {/* ============================================
               SECTION 7: Match Cockpit Pro (collapsible)

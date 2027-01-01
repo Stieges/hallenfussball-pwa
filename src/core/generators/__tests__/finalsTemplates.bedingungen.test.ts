@@ -23,7 +23,7 @@ describe('@TM-176:teil Eine Finalrunde, die die Gruppen nicht hergeben, entsteht
     [4, 2, { preset: 'top-8' }, /zu klein/],
     [2, 4, { preset: 'top-8' }, /zu klein/],
     [3, 4, { preset: 'top-4' }, /folgt/],
-    [8, 3, { preset: 'top-16' }, /Achtelfinale folgt/],
+    [6, 4, { preset: 'top-16' }, /Achtelfinale folgt/],
     [3, 4, { preset: 'all-places' }, /nur|folgt/],
     [4, 4, { preset: 'all-places' }, /./],
     [3, 4, { preset: 'final-only' }, /Gruppensieger/],

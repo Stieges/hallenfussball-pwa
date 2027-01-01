@@ -43,6 +43,11 @@ export function StandingsTable({ rows, themeColors, tie, fontSize: modelSize = d
   } as const;
   // overflowWrap: Zahlen und Kürzel stehen in schmalen Spalten; sehr lange Inhalte brechen um, statt in die Nachbarspalte zu ragen
   const number = { textAlign: 'center', minWidth: 0, overflowWrap: 'anywhere' } as const;
+  // @ZM-223: Die kleinere Kopfschrift sitzt auf den Kopfzellen, nie auf dem Gitter des Kopfs – Spalten, Abstand und Innenabstand stehen in em
+  // und müssen in Kopf und Zeilen dieselbe Schrift haben. Nie unter 3 % der Bildhöhe (@ZM-125), sonst im Verhältnis zur Zeilenschrift
+  // (`em` der Zelle = Zeilenschrift; dieselbe Rechnung wie die Kopfhöhe in `standingsFit.ts`).
+  const headCell = { fontSize: `max(${displayList.fontSizes.head}, ${String(displayList.standings.headRatio)}em)` } as const;
+  const headNumber = { ...number, ...headCell } as const;
   // @ZM-198: Vor dem ersten gespielten Spiel steht bei allen Teams „–“ statt „1“ (`placeLabel`, dieselbe Logik wie auf der Zuschauer-Seite)
   return (
     <div ref={ref} style={{
@@ -60,19 +65,17 @@ export function StandingsTable({ rows, themeColors, tie, fontSize: modelSize = d
         ...grid,
         padding: `${displayList.standings.rowPaddingY} ${displayList.standings.rowPaddingX}`,
         borderBottom: `${cssVars.borderWidth.thin} solid ${themeColors.border}`,
-        // nie unter 3 % der Bildhöhe (HART), sonst im Verhältnis zur Zeilenschrift
-        fontSize: `max(${displayList.fontSizes.head}, ${String(displayList.standings.headRatio)}em)`,
         // textSecondary statt textMuted: Kontrast zum Verlauf mindestens 4,5 : 1 (textMuted 3,07 : 1, Messung kontrast.text)
         color: themeColors.textSecondary,
         fontWeight: cssVars.fontWeights.medium,
       }}>
-        <div><ShortLabel term="rank" /></div>
-        <div>{t('standings.header.team')}</div>
-        <div style={number}><ShortLabel term="won" /></div>
-        <div style={number}><ShortLabel term="drawn" /></div>
-        <div style={number}><ShortLabel term="lost" /></div>
-        <div style={number}><ShortLabel term="goalDifference" /></div>
-        <div style={number}><ShortLabel term="points" /></div>
+        <div style={headCell}><ShortLabel term="rank" /></div>
+        <div style={headCell}>{t('standings.header.team')}</div>
+        <div style={headNumber}><ShortLabel term="won" /></div>
+        <div style={headNumber}><ShortLabel term="drawn" /></div>
+        <div style={headNumber}><ShortLabel term="lost" /></div>
+        <div style={headNumber}><ShortLabel term="goalDifference" /></div>
+        <div style={headNumber}><ShortLabel term="points" /></div>
       </div>
 
       {/* Table Rows: Farbe nur mit Bedeutung – Punkte und Tordifferenz; Siege, Unentschieden, Niederlagen neutral */}
