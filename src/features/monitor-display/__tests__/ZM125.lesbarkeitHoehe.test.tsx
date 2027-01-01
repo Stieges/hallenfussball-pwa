@@ -67,8 +67,11 @@ describe('@ZM-125 Tabelle: Schrift wächst mit der freien Höhe, nie unter 3 % d
       const px = resolveCss(name.style.fontSize, { vw, vh });
       expect(px / vh, `${String(vw)}×${String(vh)}: Teamname`).toBeGreaterThanOrEqual(0.05);
     }
-    const kopf = screen.getByText('Team').parentElement!;
-    expect(kopf.style.fontSize).toContain(displayList.fontSizes.head);
+    // @ZM-223: die Kopfschrift sitzt auf den Kopfzellen; das Gitter des Kopfs behält die Schrift der Zeilen, sonst schrumpfen seine em-Spalten
+    const zelle = screen.getByText('Team');
+    expect(zelle.style.fontSize).toContain(displayList.fontSizes.head);
+    for (const kopfzelle of zelle.parentElement!.children) { expect((kopfzelle as HTMLElement).style.fontSize).toBe(zelle.style.fontSize); }
+    expect(zelle.parentElement!.style.fontSize).toBe('');
     expect(standingsFontSize(['A'], 5)).toMatch(/^\d+(\.\d+)?vh$/);
     cleanup();
   });
