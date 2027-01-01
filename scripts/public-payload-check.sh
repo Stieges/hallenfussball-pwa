@@ -230,6 +230,17 @@ check() { # check <Kategorie> <Name> <erwartet> <erhalten>
 total_dev() { local s=0 d; for d in "${DEVS[@]}"; do s=$((s + d)); done; echo "$s"; }
 reset_counts() { DEVS=(0 0 0 0 0 0 0); OKS=(0 0 0 0 0 0 0); }
 has() { [[ "$1" == *"$2"* ]] && echo "enthalten" || echo "fehlt"; }
+# has_zahl <json> <ziffern> -- fuer kurze Ziffernfolgen: die ganze Antwort traegt Zeitstempel und UUIDs, die sie zufaellig
+# enthalten koennen. Gesucht wird die Zahl als Wert sowie in jedem Text und Schluessel ausserhalb von Zeitangaben und UUIDs.
+has_zahl() {
+  jq -r --arg n "$2" '
+    def ohne_zeit_und_id:
+      gsub("[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}"; " ")
+      | gsub("([0-9]{4}-[0-9]{2}-[0-9]{2}[T ])?[0-9]{2}:[0-9]{2}(:[0-9]{2}([.][0-9]+)?)?(Z|[+-][0-9]{2}(:?[0-9]{2})?)?"; " ");
+    if any(.. | numbers; . == ($n | tonumber))
+       or any((.. | strings), (.. | objects | keys_unsorted[]); ohne_zeit_und_id | contains($n))
+    then "enthalten" else "fehlt" end' <<<"$1" 2>/dev/null || echo "kein-json"
+}
 
 uuid_for() {
   local h
@@ -574,7 +585,7 @@ run_probes() {
   check P "@ZM-098 Z. 1 Korrektur: weder Grund noch korrigierende Person" "fehlt|fehlt|fehlt|fehlt" \
     "$(has "$full" 'Tor falsch zugeordnet')|$(has "$full" "$U_MARIA")|$(has "$full" 'Maria')|$(has "$full" 'input_error')"
   check P "@ZM-098 Z. 4 keine Sponsoren-Auswertung (Zaehler) und fuer Zuschauer keine Sponsoren" "fehlt|fehlt|fehlt" \
-    "$(has "$full" '4711')|$(has "$full" 'impressions')|$(has "$full" 'sponsors')"
+    "$(has_zahl "$full" 4711)|$(has "$full" 'impressions')|$(has "$full" 'sponsors')"
   check P "@ZM-096 Z. 1/@ZM-097 Ansprechpartner von FC Nord nie (Name, E-Mail, Telefon)" "fehlt|fehlt|fehlt" \
     "$(has "$full" 'Trainer Nordmann')|$(has "$full" 'nord@verein.test')|$(has "$full" '0160 9998887')"
   check P "@ZM-096 Z. 3/@W1-030/@W1-032 ohne Haekchen keine Kontaktperson des Veranstalters" "fehlt|fehlt|fehlt|fehlt" \
@@ -640,7 +651,7 @@ run_probes() {
   set_config "config - 'monitorReferees'"
   check P "@ME-018 Monitor-Link: nur der eigene Monitor, nur seine Sponsoren, kein access_code" "mon-feld1|sp-baecker|fehlt|fehlt|fehlt" \
     "$(jq -r '[.tournament.config.monitors[]?.id] | join(",")' <<<"$screen" 2>/dev/null)|$(jq -r '[.tournament.config.sponsors[]?.id] | join(",")' <<<"$screen" 2>/dev/null)|$(has "$screen" 'mon-eingang')|$(has "$screen" 'sp-auto')|$(has "$screen" 'ACC9Z1')"
-  check P "Monitor-Link: keine internen Notizen, keine Sponsoren-Zaehler" "fehlt|fehlt" "$(has "$screen" 'Hausmeister Kurt')|$(has "$screen" '4711')"
+  check P "Monitor-Link: keine internen Notizen, keine Sponsoren-Zaehler" "fehlt|fehlt" "$(has "$screen" 'Hausmeister Kurt')|$(has_zahl "$screen" 4711)"
 
   # @ZM-099 ausgeschaltete Inhalte (Zuschauer-Link und Monitor-Link)
   set_config "config || '{\"publicScorers\":true}'::jsonb"
@@ -1242,7 +1253,7 @@ set +e
 again_out="$( { psql_stdin < "$TARGET_FILE" && apply_later; } 2>&1 )"
 again_exit=$?
 set -e
-check X "nach erneutem 20261117_104 laufen alle spaeteren Migrationen wieder durch" "0" "$again_exit"
+check X "nach erneutem 20261117_104 laufen alle spaeteren Migrationen wieder durch (jede muss zweimal einspielbar sein: IF NOT EXISTS / OR REPLACE)" "0" "$again_exit"
 [[ "$again_exit" -eq 0 ]] || tail -15 <<<"$again_out"
 check X "danach alle Rechte-Assertionen |t" "" \
   "$({ echo "GRANT ci_schema_reader TO postgres; SET ROLE ci_schema_reader;"; cat "$REPO_ROOT/scripts/db_privilege_assertions.sql"; } | psql_value 2>&1 | grep -v '|t$' || true)"
