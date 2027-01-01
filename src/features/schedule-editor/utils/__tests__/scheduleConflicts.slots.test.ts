@@ -31,8 +31,8 @@ describe('Schedule-Editor – Konflikte aus Slots (A-04b)', () => {
       match('s2', slots(groupRank('B', 1), groupRank('A', 2)), '10:00', 2),
     ];
 
-    expect(detectTeamConflicts(semis, 10, teams)).toEqual([]);
-    expect(detectAllConflicts(semis, teams, { matchDurationMinutes: 10, minBreakMinutes: 2, checkRefereeConflicts: false, checkFieldConflicts: false })
+    expect(detectTeamConflicts(semis, { groupPhaseGameDuration: 10 }, teams)).toEqual([]);
+    expect(detectAllConflicts(semis, teams, { timing: { groupPhaseGameDuration: 10 }, minBreakMinutes: 2, checkRefereeConflicts: false, checkFieldConflicts: false })
       .filter((c) => c.type === 'team_double_booking')).toEqual([]);
   });
 
@@ -42,7 +42,7 @@ describe('Schedule-Editor – Konflikte aus Slots (A-04b)', () => {
       match('g2', slots(resolveSlot({ kind: 'groupRank', group: 'A', rank: 1 }, NORD), groupRank('B', 1)), '10:00', 2),
     ];
 
-    const conflicts = detectTeamConflicts(double, 10, teams);
+    const conflicts = detectTeamConflicts(double, { groupPhaseGameDuration: 10 }, teams);
 
     expect(conflicts).toHaveLength(1);
     expect(conflicts[0].context).toMatchObject({ teamId: NORD, teamName: 'FC Nord' });
@@ -54,7 +54,7 @@ describe('Schedule-Editor – Konflikte aus Slots (A-04b)', () => {
       match('s2', slots(groupRank('B', 1), groupRank('A', 2)), '10:12', 1),
     ];
 
-    expect(detectBreakViolations(matches, teams, 10, 5)).toEqual([]);
+    expect(detectBreakViolations(matches, teams, { groupPhaseGameDuration: 10 }, 5)).toEqual([]);
   });
 
   it('A-04b Gegenbeispiel: dasselbe Team ohne Pause zwischen zwei Spielen wird gemeldet', () => {
@@ -63,15 +63,15 @@ describe('Schedule-Editor – Konflikte aus Slots (A-04b)', () => {
       match('g2', vs(NORD, UFER), '10:12', 1),
     ];
 
-    expect(detectBreakViolations(matches, teams, 10, 5).length).toBeGreaterThan(0);
+    expect(detectBreakViolations(matches, teams, { groupPhaseGameDuration: 10 }, 5).length).toBeGreaterThan(0);
   });
 
   it('A-04b Spiele ohne Anstoßzeit werden bei Doppelbelegung und Pause übersprungen (kein Absturz, keine Meldung)', () => {
     const unscheduled: Match = { id: 'u1', round: 1, field: 1, matchStatus: 'scheduled', ...vs(NORD, UFER) };
     const timed = match('t1', vs(NORD, UFER), '10:00');
 
-    expect(detectTeamConflicts([timed, unscheduled], 10, teams)).toEqual([]);
-    expect(detectTeamConflicts([unscheduled, timed], 10, teams)).toEqual([]);
-    expect(detectBreakViolations([timed, unscheduled], teams, 10, 5)).toEqual([]);
+    expect(detectTeamConflicts([timed, unscheduled], { groupPhaseGameDuration: 10 }, teams)).toEqual([]);
+    expect(detectTeamConflicts([unscheduled, timed], { groupPhaseGameDuration: 10 }, teams)).toEqual([]);
+    expect(detectBreakViolations([timed, unscheduled], teams, { groupPhaseGameDuration: 10 }, 5)).toEqual([]);
   });
 });

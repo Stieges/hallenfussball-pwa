@@ -65,7 +65,7 @@ export interface ScheduleDraftControls {
 /** Konflikte der Spiele eines Turniers (Zeiten, Felder, Schiedsrichter, Pausen); auch für Änderungen direkt am Spiel. */
 export function conflictsOf(tournament: Tournament, matches: Tournament['matches']): ScheduleConflict[] {
   return detectAllConflicts(matches, tournament.teams, {
-    matchDurationMinutes: tournament.groupPhaseGameDuration,
+    timing: tournament,
     minBreakMinutes: tournament.groupPhaseBreakDuration ?? 0,
     checkRefereeConflicts: tournament.refereeConfig?.mode !== 'none',
     checkFieldConflicts: tournament.numberOfFields > 1,

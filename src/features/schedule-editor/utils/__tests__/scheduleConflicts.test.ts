@@ -66,7 +66,7 @@ function createTeam(overrides: Partial<Team> = {}): Team {
 // ============================================================================
 
 describe('detectTeamConflicts', () => {
-  const matchDuration = 10; // 10 minutes
+  const matchDuration = { groupPhaseGameDuration: 10 }; // 10 minutes
 
   it('should detect no conflicts when teams have no overlapping matches', () => {
     const teams = [
@@ -256,7 +256,7 @@ describe('detectTeamConflicts', () => {
 // ============================================================================
 
 describe('detectRefereeConflicts', () => {
-  const matchDuration = 10;
+  const matchDuration = { groupPhaseGameDuration: 10 };
 
   it('should detect no conflicts when referees have no overlapping matches', () => {
     const matches = [
@@ -359,7 +359,7 @@ describe('detectRefereeConflicts', () => {
 // ============================================================================
 
 describe('detectFieldOverlaps', () => {
-  const matchDuration = 10;
+  const matchDuration = { groupPhaseGameDuration: 10 };
 
   it('should detect no conflicts when fields have no overlapping matches', () => {
     const matches = [
@@ -467,7 +467,7 @@ describe('detectFieldOverlaps', () => {
 // ============================================================================
 
 describe('detectBreakViolations', () => {
-  const matchDuration = 10;
+  const matchDuration = { groupPhaseGameDuration: 10 };
   const minBreak = 5;
 
   it('should detect no violations when teams have sufficient break time', () => {
@@ -610,7 +610,7 @@ describe('detectAllConflicts', () => {
     ];
 
     const config = {
-      matchDurationMinutes: 10,
+      timing: { groupPhaseGameDuration: 10 },
       minBreakMinutes: 5,
       checkRefereeConflicts: true,
       checkFieldConflicts: true,
@@ -642,7 +642,7 @@ describe('detectAllConflicts', () => {
     ];
 
     const configNoChecks = {
-      matchDurationMinutes: 10,
+      timing: { groupPhaseGameDuration: 10 },
       minBreakMinutes: 5,
       checkRefereeConflicts: false,
       checkFieldConflicts: false,
@@ -653,7 +653,7 @@ describe('detectAllConflicts', () => {
     expect(conflictsNoChecks.filter(c => c.type === 'field_overlap')).toHaveLength(0);
 
     const configWithChecks = {
-      matchDurationMinutes: 10,
+      timing: { groupPhaseGameDuration: 10 },
       minBreakMinutes: 5,
       checkRefereeConflicts: true,
       checkFieldConflicts: true,
@@ -688,7 +688,7 @@ describe('validateMatchChange', () => {
     ];
 
     const config = {
-      matchDurationMinutes: 10,
+      timing: { groupPhaseGameDuration: 10 },
       minBreakMinutes: 5,
       checkRefereeConflicts: true,
       checkFieldConflicts: true,
@@ -777,7 +777,7 @@ describe('getConflictTypeLabel', () => {
 describe('Edge Cases', () => {
   it('should handle empty match list', () => {
     const conflicts = detectAllConflicts([], [], {
-      matchDurationMinutes: 10,
+      timing: { groupPhaseGameDuration: 10 },
       minBreakMinutes: 5,
       checkRefereeConflicts: true,
       checkFieldConflicts: true,
@@ -788,7 +788,7 @@ describe('Edge Cases', () => {
   it('should handle single match', () => {
     const matches = [createMatch()];
     const conflicts = detectAllConflicts(matches, [], {
-      matchDurationMinutes: 10,
+      timing: { groupPhaseGameDuration: 10 },
       minBreakMinutes: 5,
       checkRefereeConflicts: true,
       checkFieldConflicts: true,
@@ -817,7 +817,7 @@ describe('Edge Cases', () => {
     ];
 
     // With 10 min match duration, these overlap
-    const conflicts = detectTeamConflicts(matches, 10, teams);
+    const conflicts = detectTeamConflicts(matches, { groupPhaseGameDuration: 10 }, teams);
     expect(conflicts).toHaveLength(1);
   });
 
@@ -841,7 +841,7 @@ describe('Edge Cases', () => {
       }),
     ];
 
-    const conflicts = detectTeamConflicts(matches, 10, teams);
+    const conflicts = detectTeamConflicts(matches, { groupPhaseGameDuration: 10 }, teams);
     expect(conflicts).toHaveLength(1);
   });
 
@@ -866,7 +866,7 @@ describe('Edge Cases', () => {
     ];
 
     // With 120 min match duration, these overlap
-    const conflicts = detectTeamConflicts(matches, 120, teams);
+    const conflicts = detectTeamConflicts(matches, { groupPhaseGameDuration: 120 }, teams);
     expect(conflicts).toHaveLength(1);
   });
 });

@@ -40,7 +40,7 @@ export interface SortableDesktopCardProps {
   /** Whether field has pending changes */
   hasPendingField: boolean;
   /** Conflicts for this match */
-  conflicts: ScheduleConflict[];
+  conflicts?: ScheduleConflict[];
   /** Whether in edit mode */
   editingSchedule: boolean;
   /** Whether match swapping is enabled */
@@ -77,7 +77,7 @@ export const SortableDesktopCard: React.FC<SortableDesktopCardProps> = ({
   hasUnsavedChanges,
   hasPendingRef,
   hasPendingField,
-  conflicts,
+  conflicts = [],
   editingSchedule,
   canSwap,
   tournament,

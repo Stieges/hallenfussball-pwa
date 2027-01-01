@@ -10,7 +10,7 @@
  */
 
 import { useMemo, useCallback } from 'react';
-import { Match, Team, Tournament } from '../../../types/tournament';
+import { Match, Team } from '../../../types/tournament';
 import {
   ScheduleConflict,
   ConflictDetectionConfig,
@@ -20,6 +20,7 @@ import {
   detectAllConflicts,
   validateMatchChange,
 } from '../utils/scheduleConflicts';
+import type { ShiftTimingRules } from '../../../core/services/scheduleShift';
 
 // ============================================================================
 // Types
@@ -30,8 +31,8 @@ export interface UseMatchConflictsOptions {
   matches: Match[];
   /** Array of teams for team name lookups */
   teams: Team[];
-  /** Match duration in minutes */
-  matchDurationMinutes: number;
+  /** Spielzeiten und Halbzeitpause des Turniers (stabile Referenz, z. B. das Turnier selbst) */
+  timing: ShiftTimingRules;
   /** Minimum break between matches for a team (in minutes) */
   minBreakMinutes?: number;
   /** Whether to check referee conflicts */
@@ -86,7 +87,7 @@ export function useMatchConflicts(
   const {
     matches,
     teams,
-    matchDurationMinutes,
+    timing,
     minBreakMinutes = DEFAULT_MIN_BREAK_MINUTES,
     checkRefereeConflicts = DEFAULT_CHECK_REFEREES,
     checkFieldConflicts = DEFAULT_CHECK_FIELDS,
@@ -96,12 +97,12 @@ export function useMatchConflicts(
   // Build configuration object
   const config: ConflictDetectionConfig = useMemo(
     () => ({
-      matchDurationMinutes,
+      timing,
       minBreakMinutes,
       checkRefereeConflicts,
       checkFieldConflicts,
     }),
-    [matchDurationMinutes, minBreakMinutes, checkRefereeConflicts, checkFieldConflicts]
+    [timing, minBreakMinutes, checkRefereeConflicts, checkFieldConflicts]
   );
 
   // Detect all conflicts (memoized)
@@ -186,49 +187,6 @@ export function useMatchConflicts(
     matchHasConflicts,
     matchHasErrors,
   };
-}
-
-// ============================================================================
-// Convenience Hook for Tournament Context
-// ============================================================================
-
-/** Was die Konflikterkennung von einem Turnier liest (ein `Tournament` passt, ein Stand-in ebenso). */
-export type ConflictSource = Partial<
-  Pick<Tournament, 'matches' | 'teams' | 'groupPhaseGameDuration' | 'gameDuration' | 'groupPhaseBreakDuration' | 'breakDuration' | 'refereeConfig'>
->;
-
-/**
- * Hook that works directly with a Tournament object
- */
-export function useMatchConflictsFromTournament(
-  tournament: ConflictSource | null,
-  enabled: boolean = true
-): UseMatchConflictsReturn {
-  const emptyResult: UseMatchConflictsReturn = {
-    conflicts: [],
-    conflictsByMatch: new Map(),
-    errorCount: 0,
-    warningCount: 0,
-    hasErrors: false,
-    hasWarnings: false,
-    validateChange: () => [],
-    getMatchConflicts: () => [],
-    matchHasConflicts: () => false,
-    matchHasErrors: () => false,
-  };
-
-  const result = useMatchConflicts({
-    matches: tournament?.matches ?? [],
-    teams: tournament?.teams ?? [],
-    matchDurationMinutes: (tournament?.groupPhaseGameDuration ?? tournament?.gameDuration) ?? 10,
-    minBreakMinutes: (tournament?.groupPhaseBreakDuration ?? tournament?.breakDuration) ?? 2,
-    checkRefereeConflicts: tournament?.refereeConfig?.mode !== 'none',
-    checkFieldConflicts: true,
-    enabled: enabled && tournament !== null,
-  });
-
-  if (!tournament) {return emptyResult;}
-  return result;
 }
 
 export default useMatchConflicts;
