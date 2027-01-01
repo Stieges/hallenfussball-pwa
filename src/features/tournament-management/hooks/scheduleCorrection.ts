@@ -9,11 +9,14 @@
  *  - @EK-018 / @EK-065: Kommt es ohne diese Angabe an (Schnelleingabe auf einem inzwischen beendeten Spiel), wird es vor dem
  *    Grund abgefragt (vorbelegt mit dem bisherigen), wo erlaubt mit „Wieder öffnen“ (@EK-066).
  *    Ausnahme @EK-067: beide nicht angetreten, 0:0 bleibt 0:0.
+ *  - @EK-011 (hf-9ld9): sinkt der Stand, fragt nach dem Grund eine Auswahl, welches Tor entfällt (bzw. wieder zählt), wo etwas zu
+ *    wählen ist; was feststeht, nennt schon die Grund-Rückfrage. Beim Spielabbruch bleibt die Menge unverändert, ohne Auswahl.
+ *    Die vollständige Menge geht als `removedGoals` mit (`core/match/removedGoals.ts`).
  *  - @EK-032: auch eine Änderung während einer Rückfrage speichert nichts; der neue Stand wird gezeigt.
  * Rein bis auf die übergebenen Abhängigkeiten (kein React).
  */
 import type { TFunction } from 'i18next';
-import { effectiveScoreFor, type MatchState, type TiebreakMode } from '../../../core/match';
+import { effectiveScoreFor, isAbandonmentReason, nextRemovedGoals, planRemovedGoals, type MatchState, type TiebreakMode } from '../../../core/match';
 import { doubleForfeitStands } from '../../../core/match/resultEntryShootout';
 import type { MatchCommands } from '../../../core/match/client';
 import { countingShootout } from '../../../core/match/client/cacheColumns';
@@ -22,6 +25,7 @@ import { koFolgenVorschau, type KoStand } from '../../../core/view';
 import type { ValidMatchEntry } from '../../../hooks/engineMatchModel';
 import type { Tournament } from '../../../types/tournament';
 import { finalMatchLabelKey } from '../../../components/schedule/finalMatchLabel';
+import { auswahlAusAntwort, torHinweise, torWahlen, type TorHinweis, type TorWahl } from './scheduleCorrectionTore';
 
 export { NACHLESE_GRENZE_MS };
 
@@ -93,6 +97,19 @@ export interface ReasonPromptData {
   beforeShootout?: string;
   afterShootout?: string;
   folgen?: FolgenZeile[];
+  /** @EK-011, @EK-074, @EK-076: feststehende Folgen für die gebuchten Tore; bei „Spielabbruch“ nicht gezeigt (@EK-072) */
+  tore?: TorHinweis[];
+  /** @EK-074 „Stattdessen Tor ohne Nummer“: meldet vor der Antwort die Teams, deren Tore entfallen bleiben */
+  onStattdessen?: (teamIds: string[]) => void;
+}
+
+/** Rückfrage „Welches Tor entfällt?“ bzw. „… zählt wieder?“ (@EK-011, @EK-075), erst nach dem Grund */
+export interface GoalPromptData {
+  kind: 'goals';
+  matchNumber: number;
+  before: string;
+  after: string;
+  wahl: TorWahl[];
 }
 
 /** Eine Zeile des Warnblocks: „Finale (Spiel 14): SG Mitte käme statt FC Nord“, mit Stand des Folgespiels. */
@@ -121,7 +138,7 @@ export interface CorrectionInput {
   knownScore?: KnownScore;
   /** Stand beim Absenden vor dem Abgleich (für die Prüfung ohne `knownScore`) */
   basedOn: string | null;
-  ask: (prompt: ReasonPromptData | ShootoutPromptData) => Promise<string | null>;
+  ask: (prompt: ReasonPromptData | ShootoutPromptData | GoalPromptData) => Promise<string | null>;
   /** Neuer Abgleich nach einer Rückfrage: der aktuelle Zustand (@EK-032), höchstens `NACHLESE_GRENZE_MS` lang (`leseNach`) */
   refresh: () => Promise<MatchState | undefined>;
   /** Entscheidungsart des Spiels laut Turnierregel */
@@ -181,7 +198,7 @@ async function meldeVeraltet(input: CorrectionInput, state: MatchState): Promise
 }
 
 /** Stellt eine Rückfrage; `null` = abgebrochen oder das Spiel hat sich währenddessen geändert. */
-async function frage(input: CorrectionInput, prompt: ReasonPromptData | ShootoutPromptData): Promise<string | null> {
+async function frage(input: CorrectionInput, prompt: ReasonPromptData | ShootoutPromptData | GoalPromptData): Promise<string | null> {
   const answer = await input.ask(prompt);
   if (!answer) {
     return null;
@@ -255,16 +272,33 @@ export async function correctFromSchedule(input: CorrectionInput): Promise<{ eve
     return null;
   }
   const folgen = folgenZeilen(input, neu);
+  const plan = planRemovedGoals(state, entry.ctx, input.scores);
+  const teamName = (id: string): string => input.tournament.teams.find((team) => team.id === id)?.name ?? '';
+  const tore = torHinweise(state, plan, teamName);
+  let stattdessen: string[] = [];
+  const before = standText(bisher, t);
   const reason = await frage(input, {
     kind: 'reason', matchNumber: entry.meta.number, before: score(bisher.a, bisher.b), after: score(neu.a, neu.b),
     ...(bisher.penalty === undefined ? {} : { beforeShootout: score(bisher.penalty.a, bisher.penalty.b) }),
     ...(neu.penalty === undefined ? {} : { afterShootout: score(neu.penalty.a, neu.penalty.b) }),
     ...(folgen.length > 0 ? { folgen } : {}),
+    ...(tore.length > 0 ? { tore, onStattdessen: (teamIds: string[]) => { stattdessen = teamIds; } } : {}),
   });
   if (reason === null) {
     return null;
   }
+  const abandoned = isAbandonmentReason(reason);
+  const wahl = abandoned ? [] : torWahlen(state, plan, input.scores, teamName);
+  let auswahl: { remove: string[]; restore: string[] } = { remove: [], restore: [] };
+  if (wahl.length > 0) {
+    const antwort = await frage(input, { kind: 'goals', matchNumber: entry.meta.number, before, after: standText(neu, t), wahl });
+    if (antwort === null) {
+      return null; // @EK-011: ohne Wahl wird nichts gespeichert
+    }
+    auswahl = auswahlAusAntwort(antwort);
+  }
+  const removedGoals = nextRemovedGoals(state, plan, { ...auswahl, keepRemoved: stattdessen }, abandoned);
   return { eventId: await input.commands.correct(entry.matchId, entry.ctx, input.actor, input.scores, reason, state.lastScoreEventId, {
-    knockout: input.knockout, doubleForfeit, ...(shootout === undefined ? {} : { shootout }),
+    knockout: input.knockout, doubleForfeit, ...(shootout === undefined ? {} : { shootout }), ...(removedGoals.length > 0 ? { removedGoals } : {}),
   }) };
 }

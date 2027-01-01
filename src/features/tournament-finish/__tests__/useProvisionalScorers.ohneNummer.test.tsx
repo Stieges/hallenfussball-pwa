@@ -14,6 +14,7 @@ import { MatchEngineContext, type MatchEngineContextValue } from '../../match-en
 const load = vi.hoisted(() => vi.fn());
 vi.mock('../../match-engine/loadEngineEventsForExport', () => ({ loadEngineEventsForExport: load }));
 import { useProvisionalScorers } from '../hooks/useProvisionalScorers';
+import { CLOUD_READ_TIMEOUT_MS } from '../../../core/repositories/cloudAdoption';
 
 const NORD = '00000000-0000-4000-8000-000000000c01';
 const SUED = '00000000-0000-4000-8000-000000000c02';
@@ -79,6 +80,40 @@ describe('vorläufige Torschützen: „ohne Nummer“ nur aus frischem Stand', (
 
     rerender({ t: turnier(0, 0) });
     expect(result.current.scorers).toEqual(vorher);
+  });
+
+  it('ohne `goalFacts` am Spiel: auch dann rechnet die veraltete Liste mit dem alten Stand, nicht mit dem neuen', async () => {
+    const tor = { id: 'g', type: 'GOAL' as const, timestampSeconds: 1, matchId: 'm1', scoreAfter: { home: 1, away: 0 }, payload: { teamId: NORD, playerNumber: 7 } };
+    load.mockResolvedValueOnce(new Map([['m1', [tor]]]));
+    load.mockReturnValueOnce(new Promise(() => undefined));
+    const { result, rerender } = renderHook(({ t }) => useProvisionalScorers(t, true), { wrapper, initialProps: { t: turnier(3, 1) } });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    const vorher = result.current.scorers;
+    expect(fehlend(vorher)).toEqual(['FC Nord 2', 'SV Süd 1']);
+
+    rerender({ t: turnier(0, 0) });
+    expect(result.current.scorers).toEqual(vorher);
+  });
+
+  it('hf-k1ns das Lesen antwortet nie: nach der Obergrenze endet „wird geladen“, Hinweis „evtl. unvollständig“; eine späte Antwort gilt noch', async () => {
+    vi.useFakeTimers();
+    try {
+      let liefere: (value: EngineEventsById) => void = () => undefined;
+      load.mockReturnValue(new Promise<EngineEventsById>((resolve) => { liefere = resolve; }));
+      const { result } = renderHook(() => useProvisionalScorers(turnier(), true), { wrapper });
+      await act(async () => { await vi.advanceTimersByTimeAsync(CLOUD_READ_TIMEOUT_MS - 1); });
+      expect(result.current.loading).toBe(true);
+      expect(result.current.incomplete).toBe(false);
+      await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+      expect(result.current.loading).toBe(false);
+      expect(result.current.incomplete).toBe(true);
+
+      await act(async () => { liefere(geladen(3, 1)); await vi.advanceTimersByTimeAsync(0); });
+      expect(result.current.incomplete).toBe(false);
+      expect(fehlend(result.current.scorers)).toEqual(['FC Nord 3', 'SV Süd 1']);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('Ladefehler nach geladener Liste: die alte Liste gilt nicht weiter, kein „wird geladen“', async () => {

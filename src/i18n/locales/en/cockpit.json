@@ -311,6 +311,8 @@
     "edit": "Edit",
     "penaltyEndedByGoal": "ended by goal {{time}}",
     "retractedMark": "retracted",
+    "removedMark": "removed by correction",
+    "removedAria": "{{description}} – removed by correction",
     "discardedMark": "discarded by {{by}}, {{time}}",
     "discardedByLead": "the organisers",
     "retractedAria": "{{description}} – retracted",

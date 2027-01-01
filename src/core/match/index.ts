@@ -16,6 +16,8 @@ export {
 } from './reduceMatch';
 export { bookedScoreMismatch, bookedScoreGap } from './bookedScore';
 export { ABANDONMENT_NOTE, goalFactsFor, isAbandonmentReason, type MatchGoalFacts } from './missingGoals';
+export { countedScoreFor, removedGoalIds } from './removedGoals';
+export { nextRemovedGoals, planRemovedGoals, type GoalChoice, type GoalPicks, type TeamGoalPlan } from './removedGoalsPlan';
 export { toServerState, type ServerMatchState } from './serverState';
 export {
   activePenalties, elapsedAt, ergaenzenTeams, penaltyRemainingMs, penaltyStatuses, resolvePenalties, runningPenalties,
