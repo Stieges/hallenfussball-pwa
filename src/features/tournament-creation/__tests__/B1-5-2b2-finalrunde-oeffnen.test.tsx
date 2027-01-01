@@ -3,7 +3,7 @@
  * Frage „Wie viele Teams spielen die Finalrunde?“ (@TM-175, @TM-176), Platzierungsspiele (@TM-004), Voreinstellung
  * (@TM-172, @TM-177, @TM-245, @TM-246), altes „Top 8“ (@TM-229), Grund vor dem Festlegen (@TM-247).
  * „Keine Finalrunde“ bleibt (@TM-248), unmögliches Platzierungsspiel abwählbar (@TM-249).
- * `:teil` – @TM-175/@TM-176 für 3, 5, 6, 7 Gruppen und 16 Teams folgt mit den Zuteilplätzen bzw. dem Achtelfinale.
+ * `:teil` – @TM-175/@TM-176 für 3, 5, 6, 7 Gruppen folgt mit den Zuteilplätzen (16 Teams bei 8 Gruppen: seit B3.2).
  */
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -78,7 +78,7 @@ describe('@TM-175:teil Angebot und Voreinstellung je Gruppenzahl und -größe', 
     [2, 5, ['final-only', 'top-4', 'top-8'], 'top-4'],
     [4, 3, ['top-4', 'top-8'], 'top-4'],
     [8, 2, ['top-8'], 'top-8'],
-    [8, 3, ['top-8'], 'top-8'],
+    [8, 3, ['top-8', 'top-16'], 'top-8'],
   ])('%i Gruppen zu je %i: angeboten %j, vorgewählt %s', (groups, perGroup, presets, preset) => {
     sized(groups, perGroup);
     expect(offered()).toEqual(presets);

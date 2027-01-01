@@ -228,7 +228,9 @@ export function mapMatchFromSupabase(row: MatchRow, tournamentDate: string): Mat
     scoreB: row.score_b ?? undefined,
     group: row.group_letter ?? undefined,
     isFinal: row.is_final ?? undefined,
-    finalType: row.final_type as Match['finalType'],
+    // Spalte `final_type` ist NULL ohne Platzierungsart (z. B. Achtelfinale): wie „nicht gesetzt“, sonst zählt `koRoundOf` die
+    // Verlierer beim ersten Laden aus der Cloud nicht zu ihrer Runde (@ET-011)
+    finalType: (row.final_type ?? undefined) as Match['finalType'],
     label: row.label ?? undefined,
     scheduledTime: kickoffOf(tournamentDate, row.scheduled_start),
     ...originalStartFromRow(tournamentDate, row.original_start), // B-26
