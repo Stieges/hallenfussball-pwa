@@ -470,6 +470,15 @@
     "applied": "Applied",
     "teamsKeptTimeShort": "The time is not enough for {{teams}} teams. The number of teams stays fixed: plan more time or fields.",
     "teamsWarning": "{{current}} teams don't fit in {{time}}. Alternative: {{suggested}} teams or plan more time/fields.",
+    "inputsChanged": "Inputs changed. Please calculate again.",
+    "constraintList": {
+      "teams_one": "{{count}} team",
+      "teams_other": "{{count}} teams",
+      "fields_one": "{{count}} field",
+      "fields_other": "{{count}} fields",
+      "gameDuration": "{{duration}} game duration",
+      "breakDuration": "{{duration}} break"
+    },
     "calculating": "Calculating …",
     "noPlan": "No schedule can be generated for these settings.",
     "timeShort": "The time is not enough for {{teams}} teams: plan more time or fields.",

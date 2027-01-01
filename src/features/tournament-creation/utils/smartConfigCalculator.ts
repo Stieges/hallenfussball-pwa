@@ -227,12 +227,13 @@ export function calculateRecommendation(
  * Build constraints list for display in warnings
  */
 export function buildConstraintsList(constraints: LockedConstraints): string[] {
+  const minutes = (count: number): string => i18next.t('sport:zeit.minuteCount', { count });
+  const { teams, fields, gameDuration, breakDuration } = constraints;
   const list: string[] = [];
-  if (constraints.teams) {list.push(`${constraints.teams} Teams`);}
-  if (constraints.fields) {
-    list.push(`${constraints.fields} ${constraints.fields === 1 ? 'Feld' : 'Felder'}`);
-  }
-  if (constraints.gameDuration) {list.push(`${i18next.t('sport:zeit.minuteCount', { count: constraints.gameDuration })} Spieldauer`);}
-  if (constraints.breakDuration) {list.push(`${i18next.t('sport:zeit.minuteCount', { count: constraints.breakDuration })} Pause`);}
+  // @W4-057: auch „Pause 0“ ist ein fester Wert
+  if (teams !== undefined) {list.push(i18next.t('wizard:smartConfig.constraintList.teams', { count: teams }));}
+  if (fields !== undefined) {list.push(i18next.t('wizard:smartConfig.constraintList.fields', { count: fields }));}
+  if (gameDuration !== undefined) {list.push(i18next.t('wizard:smartConfig.constraintList.gameDuration', { duration: minutes(gameDuration) }));}
+  if (breakDuration !== undefined) {list.push(i18next.t('wizard:smartConfig.constraintList.breakDuration', { duration: minutes(breakDuration) }));}
   return list;
 }

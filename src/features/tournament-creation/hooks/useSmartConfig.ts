@@ -4,7 +4,9 @@ import { Tournament } from '../../../types/tournament';
 import { useToast } from '../../../components/ui/Toast/ToastContext';
 import { createRecommendationPlanner } from '../utils/recommendationPlanner';
 import { durationText } from '../utils/durationText';
+import { recommendationInputKey } from '../utils/recommendationInputKey';
 import { useDeferredRun } from './useDeferredRun';
+import { useResultFreshness } from './useResultFreshness';
 import {
   LockedConstraints,
   Recommendation,
@@ -43,6 +45,8 @@ interface UseSmartConfigReturn {
   noPlan: boolean;
   /** Die Rechnung läuft („Wird berechnet …“) */
   calculating: boolean;
+  /** Eingaben nach dem Berechnen geändert: kein Ergebnis mehr, neu berechnen (@W4-056) */
+  stale: boolean;
   lastApplied: StoredConfig['lastApplied'];
 
   // Constraint locks
@@ -211,7 +215,12 @@ export function useSmartConfig({
     constraintBreakDuration,
   ]);
 
+  const inputKey = recommendationInputKey(formData, availableHours, getConstraints());
+  const { stale: inputsChanged, claim, clear, adoptNext } = useResultFreshness(inputKey);
+  const stale = inputsChanged && !calculating;
+
   const handleCalculate = useCallback(() => {
+    clear();
     setApplied(false);
     setRecommendation(null);
     setTeamsKeptTimeShort(false);
@@ -220,6 +229,8 @@ export function useSmartConfig({
     const constraints = getConstraints();
     const teamsToUse = lockTeams ? constraintTeams : (formData.numberOfTeams ?? 6);
     run(() => {
+      // Während des Wartens geänderte Eingaben: nicht rechnen, nur „neu berechnen“ zeigen
+      if (!claim(inputKey)) {return;}
       const result = calculateRecommendation(availableHours, teamsToUse, constraints, createRecommendationPlanner(formData));
       if (result.constraintsImpossible) {
         showWarning(t('smartConfig.constraintsImpossible', {
@@ -243,6 +254,9 @@ export function useSmartConfig({
     showWarning,
     run,
     t,
+    inputKey,
+    claim,
+    clear,
   ]);
 
   const handleApply = useCallback(() => {
@@ -256,6 +270,7 @@ export function useSmartConfig({
     };
 
     onApply(config);
+    adoptNext(); // das eigene „Übernehmen“ zählt nicht als Änderung
     setApplied(true);
 
     // Save applied config to localStorage
@@ -274,7 +289,7 @@ export function useSmartConfig({
     }
     setIsOpen(false);
     setRecommendation(null);
-  }, [recommendation, onApply, availableHours, teamsKeptTimeShort, reducedTeamsTimeShort]);
+  }, [recommendation, onApply, availableHours, teamsKeptTimeShort, reducedTeamsTimeShort, adoptNext]);
 
   const handleQuickApply = useCallback(() => {
     if (!lastApplied) {return;}
@@ -300,6 +315,7 @@ export function useSmartConfig({
   // Derived: Alternative zur Wizard-Teamzahl nur, wenn die Teamzahl frei ist (@W4-022).
   // Bei festgehaltener Teamzahl wurde nicht mit der Wizard-Zahl gerechnet.
   const showTeamsWarning =
+    !stale &&
     recommendation !== null &&
     !reducedTeamsTimeShort &&
     !lockTeams &&
@@ -313,11 +329,13 @@ export function useSmartConfig({
     minutes,
     setMinutes,
     availableHours,
-    recommendation,
-    teamsKeptTimeShort,
-    reducedTeamsTimeShort,
-    noPlan,
+    // Überholtes wird nicht angezeigt und lässt sich nicht übernehmen (@W4-056)
+    recommendation: stale ? null : recommendation,
+    teamsKeptTimeShort: !stale && teamsKeptTimeShort,
+    reducedTeamsTimeShort: !stale && reducedTeamsTimeShort,
+    noPlan: !stale && noPlan,
     calculating,
+    stale,
     lastApplied,
     lockTeams,
     setLockTeams,
@@ -339,6 +357,6 @@ export function useSmartConfig({
     handleApply,
     handleQuickApply,
     showTeamsWarning,
-    applied,
+    applied: applied && !stale,
   };
 }

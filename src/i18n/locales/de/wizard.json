@@ -470,6 +470,15 @@
     "applied": "Übernommen",
     "teamsKeptTimeShort": "Die Zeit reicht mit {{teams}} Teams nicht. Die Teamzahl bleibt fix: mehr Zeit oder Felder einplanen.",
     "teamsWarning": "{{current}} Teams passen nicht in {{time}}. Alternative: {{suggested}} Teams oder mehr Zeit/Felder einplanen.",
+    "inputsChanged": "Eingaben geändert. Bitte neu berechnen.",
+    "constraintList": {
+      "teams_one": "{{count}} Team",
+      "teams_other": "{{count}} Teams",
+      "fields_one": "{{count}} Feld",
+      "fields_other": "{{count}} Felder",
+      "gameDuration": "{{duration}} Spieldauer",
+      "breakDuration": "{{duration}} Pause"
+    },
     "calculating": "Wird berechnet …",
     "noPlan": "Für diese Eingaben lässt sich kein Spielplan erzeugen.",
     "timeShort": "Die Zeit reicht mit {{teams}} Teams nicht: mehr Zeit oder Felder einplanen.",
