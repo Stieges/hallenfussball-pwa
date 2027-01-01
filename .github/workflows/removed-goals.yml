@@ -1,0 +1,49 @@
+name: Entfallene Tore
+
+# @TA-049: Server und Geraet werden auf dieselben entfallenen Tore geprueft. Gemeinsame Falltabelle
+# src/core/match/__contracts__/removed-goals.json: Die Geraeteseite prueft removedGoals.table.test.ts (Vitest in CI),
+# die Server-Seite scripts/removed-goals-parity.sh (public_view.match_events der juengsten Migration in einem
+# Wegwerf-Container supabase/postgres). Die Gegenprobe beweist, dass eine abweichende Server-Regel rot wird.
+
+# push: main (@TA-022): das Zusammenspiel zweier PRs zeigt erst der Lauf nach dem Merge.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/core/match/__contracts__/removed-goals.json'
+      - 'src/core/match/removedGoals.ts'
+      - 'src/core/match/__tests__/removedGoals.table.test.ts'
+      - 'supabase/migrations/**'
+      - 'scripts/removed-goals-parity.sh'
+      - 'scripts/lib/docker-abbild.sh'
+      - '.github/workflows/removed-goals.yml'
+  pull_request:
+    paths:
+      - 'src/core/match/__contracts__/removed-goals.json'
+      - 'src/core/match/removedGoals.ts'
+      - 'src/core/match/__tests__/removedGoals.table.test.ts'
+      - 'supabase/migrations/**'
+      - 'scripts/removed-goals-parity.sh'
+      - 'scripts/lib/docker-abbild.sh'
+      - '.github/workflows/removed-goals.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  removed-goals:
+    name: Entfallene Tore Server == Falltabelle (Postgres-Wegwerfcontainer)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Falltabelle gegen die Server-Regel pruefen
+        # Exit 1 bei jeder Abweichung, mit Namen des Falls. Der Container wird per trap entfernt.
+        run: bash scripts/removed-goals-parity.sh
+
+      - name: Gegenprobe (Server-Regel ohne entfallene Tore muss erkannt werden)
+        # Exit 0 NUR, wenn jeder Fall eine Zeile liefert und mindestens einer abweicht.
+        run: bash scripts/removed-goals-parity.sh --gegenprobe
