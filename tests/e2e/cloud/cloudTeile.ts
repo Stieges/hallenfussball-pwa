@@ -21,9 +21,15 @@ export const CLOUD_TEIL_1 = [
 
 /** `testMatch`/`testIgnore` der cloud-Projekte für den gesetzten Teil. Unbekannter Wert: Abbruch statt stiller Auswahl. */
 export function cloudAuswahl(teil: string | undefined, immerAus: RegExp[]): { testMatch?: RegExp; testIgnore: RegExp[] } {
-  if (!teil) return { testIgnore: immerAus };
+  if (!teil) {
+    return { testIgnore: immerAus };
+  }
   const teil1 = new RegExp(`[\\\\/](${CLOUD_TEIL_1.map((d) => d.replaceAll('.', '\\.')).join('|')})$`);
-  if (teil === '1') return { testMatch: teil1, testIgnore: immerAus };
-  if (teil === '2') return { testIgnore: [...immerAus, teil1] };
+  if (teil === '1') {
+    return { testMatch: teil1, testIgnore: immerAus };
+  }
+  if (teil === '2') {
+    return { testIgnore: [...immerAus, teil1] };
+  }
   throw new Error(`CLOUD_TEIL muss 1 oder 2 sein oder fehlen, ist „${teil}“.`);
 }
