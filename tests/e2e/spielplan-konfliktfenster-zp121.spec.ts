@@ -50,6 +50,25 @@ const FAELLE = [
   { name: 'de-dunkel', sprache: 'de', thema: 'dark', anzeige: '0 Fehler / 2 Warnungen', satz: 'Halbfinale 1 beginnt vor dem Ende von Viertelfinale 1.', schliessen: 'Schließen' },
 ] as const;
 
+const gruppe = (nr: number, field: number, a: number, b: number) => ({
+  id: uuid(20 + nr), matchNumber: nr, round: 1, field, phase: 'groupStage', isFinal: false, matchStatus: 'scheduled',
+  scheduledTime: `${FIXED_DATE}T10:00:00`, slotA: team(a), slotB: team(b),
+});
+
+/** Feld 1 zur selben Zeit doppelt belegt (Spiel 1 und 2), FC Nordstadt doppelt eingeteilt (Spiel 1 und 3). */
+const doppelt = (): Record<string, unknown> => buildVisualTournament({
+  id: ID,
+  title: 'Nordstadt Hallencup',
+  extra: {
+    teams: TEAMS,
+    numberOfFields: 2,
+    fields: [{ id: 'field-1', defaultName: 'Feld 1' }, { id: 'field-2', defaultName: 'Feld 2' }],
+    groupPhaseGameDuration: 10,
+    groupPhaseBreakDuration: 0,
+    matches: [gruppe(1, 1, 0, 1), gruppe(2, 1, 2, 3), gruppe(3, 2, 0, 2)],
+  },
+});
+
 test.describe('@ZP-121 Konfliktfenster der Rasteransicht', () => {
   test.beforeEach(({ browserName }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop' || browserName !== 'chromium', 'setzt Fenstergröße selbst');
@@ -90,4 +109,24 @@ test.describe('@ZP-121 Konfliktfenster der Rasteransicht', () => {
       await expect(anzeige).toHaveText(fall.anzeige);
     });
   }
+
+  test('@ZP-121 1440: Feld und Team doppelt – jede Marke nennt ihr Spiel', async ({ page, seedIndexedDB }, testInfo) => {
+    const ordner = process.env.ZP121_SCR ?? testInfo.outputDir;
+    mkdirSync(ordner, { recursive: true });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await freezeClock(page);
+    await page.addInitScript(() => localStorage.setItem('hallenfussball-settings', JSON.stringify({ language: 'de' })));
+    await seedIndexedDB({ tournaments: [doppelt()] });
+    await page.goto(`/#/tournament/${ID}/schedule`);
+    await page.getByTestId('schedule-view-grid').click();
+    await page.getByTestId('schedule-edit-start').click();
+    await page.getByRole('button', { name: /Fehler \/ / }).click();
+    const dialog = page.getByTestId('conflict-dialog');
+    await expect(dialog).toBeVisible();
+    await page.screenshot({ path: join(ordner, 'fenster-doppelt.png'), animations: 'disabled' });
+    await expect(dialog).toContainText('Spiel 1 · 10:00 · Feld 1');
+    await expect(dialog).toContainText('Spiel 2 · 10:00 · Feld 1');
+    await expect(dialog).toContainText('Spiel 3 · 10:00 · Feld 2');
+  });
 });

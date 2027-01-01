@@ -2278,11 +2278,11 @@
       "warnings_one": "{{count}} warning",
       "warnings_other": "{{count}} warnings",
       "none": "No conflicts found",
-      "matchBadge": "{{time}} - Pitch {{field}}",
+      "matchBadge": "{{name}} · {{time}} · Field {{field}}",
       "type": {
         "team_double_booking": "Team booked twice",
         "referee_double_booking": "Referee booked twice",
-        "field_overlap": "Pitch booked twice",
+        "field_overlap": "Field booked twice",
         "break_violation": "Break too short",
         "dependency_violation": "Wrong order"
       }
@@ -2292,8 +2292,8 @@
       "teamSuggestion": "Move one of the matches to a different time.",
       "referee": "Referee {{referee}} is assigned to two matches at the same time.",
       "refereeSuggestion": "Change the referee for one of the matches.",
-      "field": "Pitch {{field}} has two overlapping matches.",
-      "fieldSuggestion": "Move one of the matches to a different pitch or time.",
+      "field": "Field {{field}} has two overlapping matches.",
+      "fieldSuggestion": "Move one of the matches to a different field or time.",
       "breakSuggestion": "Leave more time between the matches."
     },
     "dependencyViolation": "{{match}} starts before {{previous}} ends.",

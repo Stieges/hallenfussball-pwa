@@ -7,13 +7,12 @@
  * besetzt); für „Gruppe abschließen“ gelten sie ebenfalls als erledigt (@W2A-055).
  */
 import i18next from 'i18next';
-import { ensureMatchNumbers } from '../../../core/models/matchNumbers';
 import { groupKeyOf, isSingleGroupId } from '../../../core/models/standingsGroups';
 import type { MatchSlot, SlotSource } from '../../../core/models/schemas/MatchSlotSchema';
 import { matchDurationMinutes, type ShiftTimingRules } from '../../../core/services/scheduleShift';
-import { matchLabelText } from '../../../core/view/originText';
 import type { Match } from '../../../types/tournament';
 import type { ScheduleConflict } from '../types';
+import { matchNamesOf } from './matchNames';
 
 const MINUTE_MS = 60_000;
 
@@ -52,11 +51,7 @@ function feedersOf(source: SlotSource, matches: readonly Match[]): { key: string
 }
 
 export function detectDependencyConflicts(matches: readonly Match[], timing: ShiftTimingRules): ScheduleConflict[] {
-  const numbers = new Map(ensureMatchNumbers(matches).map((m) => [m.id, m.matchNumber]));
-  // Name wie im Spielplan: Rundenname, sonst „Spiel N“
-  const nameOf = (match: Match): string => match.label
-    ? matchLabelText(match.label)
-    : i18next.t('tournament:slot.matchNumber', { number: numbers.get(match.id) });
+  const nameOf = matchNamesOf(matches);
   const endOf = (match: Match): number | undefined => {
     const start = startOf(match);
     return start === undefined ? undefined : start + matchDurationMinutes(match, timing) * MINUTE_MS;
@@ -82,7 +77,7 @@ export function detectDependencyConflicts(matches: readonly Match[], timing: Shi
         id,
         type: 'dependency_violation',
         severity: 'warning',
-        matchIds: [last.match.id, match.id],
+        matchIds: [match.id, last.match.id], // Reihenfolge wie im Satz
         message: i18next.t('tournament:scheduleEditor.dependencyViolation', names),
         suggestion: i18next.t('tournament:scheduleEditor.dependencySuggestion', names),
       });

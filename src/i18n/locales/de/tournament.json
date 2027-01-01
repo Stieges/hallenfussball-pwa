@@ -2278,7 +2278,7 @@
       "warnings_one": "{{count}} Warnung",
       "warnings_other": "{{count}} Warnungen",
       "none": "Keine Konflikte gefunden",
-      "matchBadge": "{{time}} - Feld {{field}}",
+      "matchBadge": "{{name}} · {{time}} · Feld {{field}}",
       "type": {
         "team_double_booking": "Team doppelt eingeteilt",
         "referee_double_booking": "Schiedsrichter doppelt eingeteilt",

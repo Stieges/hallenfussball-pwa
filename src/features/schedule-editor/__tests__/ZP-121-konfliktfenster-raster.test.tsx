@@ -3,6 +3,7 @@
  * Dazu die Rasteransicht mit der Warnung „falsche Reihenfolge“ (@ZP-120).
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import i18next from 'i18next';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 // Echte Texte: das Szenario verlangt Sätze in der Sprache der App
 vi.unmock('i18next');
@@ -16,6 +17,7 @@ import { pendingSlot, teamSlot } from '../../../core/models/matchSlot';
 import { testUuid } from '../../../test/testIds';
 import { initRealGlobalI18n } from '../../../test/realI18n';
 import { ScheduleEditor } from '../ScheduleEditor';
+import { cssVars } from '../../../design-tokens';
 
 const teams = createMockTeams(4, 1);
 const at = (hhmm: string): Date => new Date(`2030-01-01T${hhmm}:00`);
@@ -61,6 +63,10 @@ const tasten = (fenster: HTMLElement): string[] =>
 const saetze = (fenster: HTMLElement): string[] =>
   within(fenster).getAllByTestId('conflict-message').map((e) => e.textContent ?? '');
 const EMOJI = /[\p{Extended_Pictographic}]/u;
+/** Marken der betroffenen Spiele je Meldung, in der Reihenfolge der Anzeige. */
+const marken = (fenster: HTMLElement): string[][] =>
+  within(fenster).getAllByTestId('conflict-message').map((m) =>
+    within(m.parentElement!).getAllByTestId('conflict-match').map((e) => e.textContent ?? ''));
 
 describe('@ZP-121 Rasteransicht mit falscher Reihenfolge (Deutsch)', () => {
   beforeAll(() => initRealGlobalI18n('de'));
@@ -80,6 +86,26 @@ describe('@ZP-121 Rasteransicht mit falscher Reihenfolge (Deutsch)', () => {
     expect(fenster.textContent).toContain('2 Warnungen');
     expect(fenster.textContent).not.toMatch(/Abhängigkeit|Verletzung/);
     expect(fenster.textContent).not.toMatch(EMOJI);
+  });
+
+  it('jede Marke nennt ihr Spiel, in der Reihenfolge des Satzes', () => {
+    expect(marken(oeffne(getauscht()))).toEqual([
+      ['Halbfinale 1 · 14:00 · Feld 1', 'Viertelfinale 1 · 14:20 · Feld 1'],
+      ['Halbfinale 1 · 14:00 · Feld 1', 'Viertelfinale 2 · 14:00 · Feld 2'],
+    ]);
+  });
+
+  it('Gruppenspiele heißen „Spiel N“: gleiche Uhrzeit und gleiches Feld bleiben unterscheidbar', () => {
+    expect(marken(oeffne(doppelt()))).toContainEqual(['Spiel 1 · 10:00 · Feld 1', 'Spiel 2 · 10:00 · Feld 1']);
+  });
+
+  it('der Satz ist größer als der Vorschlag und die Überschrift nicht kleiner als der Satz', () => {
+    const fenster = oeffne(getauscht());
+    const satz = within(fenster).getAllByTestId('conflict-message')[0];
+    expect(satz.style.fontSize).toBe(cssVars.fontSizes.md);
+    expect((satz.nextElementSibling as HTMLElement).style.fontSize).toBe(cssVars.fontSizes.sm);
+    const ueberschrift = within(fenster).getByText('Falsche Reihenfolge').parentElement!;
+    expect(ueberschrift.style.fontSize).toBe(cssVars.fontSizes.md);
   });
 
   it('bietet kein Speichern an, sondern nur das Schließen', () => {
@@ -119,7 +145,7 @@ describe('@ZP-121 in der Sprache der App (Englisch)', () => {
     expect(fenster.textContent).toContain('Conflicts in the schedule');
     expect(fenster.textContent).toContain('Wrong order');
     expect(saetze(fenster)[0]).toBe('Semifinal 1 starts before Quarterfinal 1 ends.');
-    expect(fenster.textContent).toContain('Pitch 1');
+    expect(marken(fenster)[0]).toEqual(['Semifinal 1 · 14:00 · Field 1', 'Quarterfinal 1 · 14:20 · Field 1']);
     expect(tasten(fenster)).toEqual(['Close', 'Close']);
     expect(fenster.textContent).not.toMatch(/Fehler|Warnung|Feld|Schließen|Konflikt/);
   });
@@ -128,5 +154,11 @@ describe('@ZP-121 in der Sprache der App (Englisch)', () => {
     const fenster = oeffne(doppelt());
     for (const satz of saetze(fenster)) { expect(satz).toMatch(/\.$/); }
     expect(fenster.textContent).not.toMatch(/Feld|Schiedsrichter|Spiel|Pause/);
+    expect(marken(fenster)).toContainEqual(['Match 1 · 10:00 · Field 1', 'Match 2 · 10:00 · Field 1']);
+  });
+
+  it('die Meldung „Feld nicht geändert“ nennt das Feld mit einem Wort', () => {
+    const satz = i18next.t('tournament:scheduleEditor.conflictMessage.field', { field: 1 });
+    expect(i18next.t('tournament:schedule.fieldConflict', { message: satz })).toBe('Field not changed: Field 1 has two overlapping matches.');
   });
 });

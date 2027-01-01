@@ -14,6 +14,7 @@ import { Icons } from '../../../components/ui/Icons';
 import { DialogSurface } from '../../../components/ui/molecules/DialogSurface';
 import { DialogActions } from '../../../components/ui/molecules/DialogActions';
 import { getConflictTypeLabel, groupConflictsByType } from '../utils/scheduleConflicts';
+import { matchNamesOf } from '../utils/matchNames';
 import * as styles from './conflictDialogStyles';
 
 // ============================================================================
@@ -51,6 +52,7 @@ export const ConflictDialog: React.FC<ConflictDialogProps> = ({ isOpen, onClose,
   const accent = errorCount > 0 ? cssVars.colors.error : cssVars.colors.warning;
   const titleId = useId();
   const closeLabel = t('scheduleEditor.conflictDialog.close');
+  const nameOf = matchNamesOf(matches);
 
   const header = (
     <div style={styles.headerStyle} className="conflict-dialog-header">
@@ -117,8 +119,10 @@ export const ConflictDialog: React.FC<ConflictDialogProps> = ({ isOpen, onClose,
                           const match = matches.find((m) => m.id === matchId);
                           if (!match) {return null;}
                           return (
-                            <span key={matchId} style={styles.matchBadgeStyle}>
-                              {t('scheduleEditor.conflictDialog.matchBadge', { time: formatTime(match.scheduledTime, i18n.language), field: match.field })}
+                            <span key={matchId} style={styles.matchBadgeStyle} data-testid="conflict-match">
+                              {t('scheduleEditor.conflictDialog.matchBadge', {
+                                name: nameOf(match), time: formatTime(match.scheduledTime, i18n.language), field: match.field,
+                              })}
                             </span>
                           );
                         })}

@@ -88,7 +88,7 @@ export const conflictItemStyle = (severity: 'error' | 'warning'): CSSProperties 
 });
 
 export const conflictMessageStyle: CSSProperties = {
-  fontSize: cssVars.fontSizes.sm,
+  fontSize: cssVars.fontSizes.md,
   color: cssVars.colors.textPrimary,
 };
 
@@ -106,6 +106,8 @@ export const conflictMatchesStyle: CSSProperties = {
 };
 
 export const matchBadgeStyle: CSSProperties = {
+  maxWidth: '100%',
+  overflowWrap: 'anywhere',
   fontSize: cssVars.fontSizes.sm,
   color: cssVars.colors.textSecondary,
   backgroundColor: cssVars.colors.surface,
