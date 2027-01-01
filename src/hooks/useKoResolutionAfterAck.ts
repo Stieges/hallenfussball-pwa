@@ -66,7 +66,7 @@ async function withLocalFollowUps(context: MatchEngineContextValue, tournament: 
 
 export function useKoResolutionAfterAck(
   tournament: Tournament | null,
-  onSlotUpdates: (updates: MatchUpdate[]) => void,
+  onSlotUpdates: (updates: MatchUpdate[]) => void | Promise<void>,
   fillOnServer?: () => Promise<void>,
 ): void {
   const context = useMatchEngineContextOptional();
@@ -77,6 +77,7 @@ export function useKoResolutionAfterAck(
   const fillRef = useRef(fillOnServer);
   fillRef.current = fillOnServer;
   const retry = useRef<Retry>(freshRetry());
+  const saveRetry = useRef<Retry>(freshRetry()); // @TM-250: gescheitertes Speichern der Besetzung ohne Server
   const checkRef = useRef<() => void>(() => undefined);
 
   const verifyOnServer = useCallback(async (accountId: string, tournamentId: string, eventIds: Set<string>, fill: () => Promise<void>): Promise<void> => {
@@ -153,13 +154,26 @@ export function useKoResolutionAfterAck(
     } else if (changed.length > 0) {
       updates = slotUpdatesAfterResult(resolved);
     }
-    if (done.size > 0) {
-      removeFromKoQueue(context.accountId, current.id, done);
-    }
     if (updates.length > 0) {
-      onSlotUpdates(updates);
+      // @TM-250: erst gespeichert, dann ausgetragen -- scheitert es oder verschwindet die Seite, bleibt der Eintrag vorgemerkt
+      const state = saveRetry.current;
+      clearTimeout(state.timer);
+      try {
+        await onSlotUpdates(updates);
+      } catch (error) {
+        const delay = Math.min(RETRY_FIRST_MS * 2 ** state.failures, RETRY_MAX_MS);
+        state.failures += 1;
+        if (saveRetry.current === state) {
+          state.timer = setTimeout(() => { checkRef.current(); }, delay);
+        }
+        throw error;
+      }
+      state.failures = 0;
       // ein direkt folgender Lauf kommt vor dem Neu-Rendern: er muss die neue Besetzung schon sehen
       tournamentRef.current = applySlotUpdates(tournamentRef.current ?? current, updates);
+    }
+    if (done.size > 0) {
+      removeFromKoQueue(context.accountId, current.id, done);
     }
     if (fill && toVerify.size > 0) {
       await verifyOnServer(context.accountId, current.id, toVerify, fill);
@@ -205,6 +219,8 @@ export function useKoResolutionAfterAck(
       window.removeEventListener('online', onOnline);
       clearTimeout(retry.current.timer);
       retry.current = freshRetry();
+      clearTimeout(saveRetry.current.timer);
+      saveRetry.current = freshRetry();
       checkRef.current = () => undefined;
     };
   }, [context, tournamentId, check]);
