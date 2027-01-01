@@ -97,7 +97,7 @@ export const JSON_TEMPLATE = {
       1: "Hans Müller",
       2: "Peter Schmidt"
     },
-    finalsRefereeMode: "neutralTeams"
+    finalsRefereeMode: "nonParticipatingTeams"
   },
 
   // === BAMBINI-EINSTELLUNGEN ===

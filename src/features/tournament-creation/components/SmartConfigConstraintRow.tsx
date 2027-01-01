@@ -8,6 +8,8 @@ interface ConstraintRowProps {
   value: number;
   onValueChange: (value: number) => void;
   options: number[];
+  /** Der im Assistenten eingestellte Wert: bleibt wählbar, auch wenn er nicht in `options` steht (@W4-057). */
+  formValue?: number;
   suffix?: string;
 }
 
@@ -18,6 +20,7 @@ export const ConstraintRow: React.FC<ConstraintRowProps> = ({
   value,
   onValueChange,
   options,
+  formValue,
   suffix = '',
 }) => (
   <label className={styles.constraintRow}>
@@ -34,7 +37,7 @@ export const ConstraintRow: React.FC<ConstraintRowProps> = ({
       disabled={!checked}
       className={styles.constraintSelect}
     >
-      {options.map((n) => (
+      {[...new Set([...options, value, formValue ?? value])].sort((a, b) => a - b).map((n) => (
         <option key={n} value={n}>
           {n}{suffix}
         </option>

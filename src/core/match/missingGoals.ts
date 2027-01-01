@@ -9,7 +9,8 @@
  * 3. Danach noch eine Korrektur: n = min(n0, d).
  * Nur beendete Spiele werden aufgefüllt. Rein, ohne React.
  */
-import { computedScoreFor, effectiveScoreFor, type MatchContext, type MatchState, type OverrideRecord } from './types';
+import { countedScoreFor, removedGoalIds } from './removedGoals';
+import { effectiveScoreFor, type MatchContext, type MatchState, type OverrideRecord } from './types';
 
 /** Fester, gespeicherter Freitext der Taste „Spielabbruch“ (nie übersetzt; Grund `other: Spielabbruch`, @EK-072). */
 export const ABANDONMENT_NOTE = 'Spielabbruch';
@@ -36,8 +37,9 @@ export interface MatchGoalFacts {
 const stopsFilling = (override: OverrideRecord): boolean =>
   override.kind === 'forfeit' || (override.kind === 'correction' && isAbandonmentReason(override.reason));
 
-function missingFor(state: MatchState, teamId: string): number {
-  const gap = Math.max(0, effectiveScoreFor(state, teamId) - computedScoreFor(state, teamId));
+/** Tore „ohne Nummer“ eines Teams; entfallene Tore (`removedGoalIds`) zählen nicht als gebucht. */
+export function missingFor(state: MatchState, teamId: string): number {
+  const gap = Math.max(0, effectiveScoreFor(state, teamId) - countedScoreFor(state, teamId));
   const { overrides } = state;
   const sinceDirect = overrides.map((override) => override.kind).lastIndexOf('direct') + 1;
   const first = overrides.findIndex((override, index) => index >= sinceDirect && stopsFilling(override));
@@ -48,8 +50,14 @@ function missingFor(state: MatchState, teamId: string): number {
   const before = first > 0 ? overrides[first - 1] : undefined;
   const earlier = before === undefined || overrides[first].kind === 'forfeit'
     ? 0
-    : Math.max(0, (before.scores[teamId] ?? 0) - (before.snapshot[teamId] ?? 0));
+    : Math.max(0, (before.scores[teamId] ?? 0) - (before.snapshot[teamId] ?? 0) + removedCount(state, teamId, first));
   return stopsFilling(overrides[overrides.length - 1]) ? earlier : Math.min(earlier, gap);
+}
+
+/** Wie viele Tore des Teams nach den ersten `count` Überschreibungen entfallen sind. */
+function removedCount(state: MatchState, teamId: string, count: number): number {
+  const removed = removedGoalIds(state, count);
+  return state.goals.filter((goal) => goal.scoringTeamId === teamId && removed.has(goal.id.toLowerCase())).length;
 }
 
 export function goalFactsFor(state: MatchState, ctx: Pick<MatchContext, 'teamAId' | 'teamBId'>): MatchGoalFacts {

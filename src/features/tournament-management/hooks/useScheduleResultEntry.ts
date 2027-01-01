@@ -41,12 +41,13 @@ import { readForeignFieldHolder } from '../../../core/repositories/fieldControlS
 import { getDeviceId } from '../../../core/device/deviceId';
 import { fieldHolderText } from '../../match-engine/fieldHolderText';
 import { abgleichBeantwortet, endMatchFromSchedule, type EndPrompt } from './scheduleEndMatch';
-import { correctFromSchedule, leseNach, shootoutOf, standText, type KnownScore, type ReasonPromptData, type ShootoutPromptData, type StaleInfo } from './scheduleCorrection';
+import { correctFromSchedule, leseNach, shootoutOf, standText, type GoalPromptData, type KnownScore, type ReasonPromptData, type ShootoutPromptData, type StaleInfo } from './scheduleCorrection';
 import { reopenAllowedOf, type ReopenAllowedInput } from '../../../components/schedule/actionMenu/reopenAllowed';
 import { korrekturLageQuelle, type KorrekturLageQuelle } from './korrekturLage';
 
 export type ResultEntryPrompt =
   | ReasonPromptData
+  | GoalPromptData
   | { kind: 'unskip'; matchNumber: number }
   /** @SL-195: der geplante Anstoß liegt (nach Serverzeit) noch in der Zukunft */
   | { kind: 'future'; matchNumber: number; time: string }

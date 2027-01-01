@@ -225,7 +225,7 @@ export const SortableMobileCard: React.FC<SortableMobileCardProps> = ({
               value={displayedField ?? 1}
               onChange={(e) => onFieldChange(match.id, parseInt(e.target.value))}
               disabled={isLocked}
-              aria-label={t('sortable.fieldLabel')}
+              aria-label={t('sortable.fieldForMatch', { number: match.matchNumber })}
               style={{
                 ...mobileSelectStyle,
                 width: '100%',

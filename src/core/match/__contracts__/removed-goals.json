@@ -1,0 +1,326 @@
+{
+ "description": "Gemeinsame Faelle: welche Tore nach Korrekturen sichtbar sind. Gelesen von removedGoals.table.test.ts (Geraet) und scripts/removed-goals-parity.sh (Server, public_view.match_events).",
+ "goals": {
+  "n9": {
+   "id": "00000000-0000-4000-8000-0000000000a1",
+   "type": "GOAL",
+   "team": "A",
+   "number": 9
+  },
+  "s5": {
+   "id": "00000000-0000-4000-8000-0000000000a2",
+   "type": "GOAL",
+   "team": "B",
+   "number": 5
+  },
+  "n7": {
+   "id": "00000000-0000-4000-8000-0000000000a3",
+   "type": "GOAL",
+   "team": "A",
+   "number": 7
+  },
+  "eig": {
+   "id": "00000000-0000-4000-8000-0000000000a4",
+   "type": "OWN_GOAL",
+   "team": "B",
+   "number": 4
+  }
+ },
+ "cases": [
+  {
+   "name": "Korrektur ohne Feld: alles zaehlt",
+   "steps": [
+    {
+     "step": "correction"
+    }
+   ],
+   "visible": [
+    "n9",
+    "s5",
+    "n7",
+    "eig"
+   ]
+  },
+  {
+   "name": "@EK-039 Eigentor entfaellt",
+   "steps": [
+    {
+     "step": "correction",
+     "removed": [
+      "eig"
+     ]
+    }
+   ],
+   "visible": [
+    "n9",
+    "s5",
+    "n7"
+   ]
+  },
+  {
+   "name": "@EK-011 #7 und Eigentor entfallen",
+   "steps": [
+    {
+     "step": "correction",
+     "removed": [
+      "eig",
+      "n7"
+     ]
+    }
+   ],
+   "visible": [
+    "n9",
+    "s5"
+   ]
+  },
+  {
+   "name": "juengere Korrektur ohne Feld: #7 ist wieder da",
+   "steps": [
+    {
+     "step": "correction",
+     "removed": [
+      "n7"
+     ]
+    },
+    {
+     "step": "correction"
+    }
+   ],
+   "visible": [
+    "n9",
+    "s5",
+    "n7",
+    "eig"
+   ]
+  },
+  {
+   "name": "juengere Korrektur mit leerer Liste",
+   "steps": [
+    {
+     "step": "correction",
+     "removed": [
+      "n7"
+     ]
+    },
+    {
+     "step": "correction",
+     "removed": []
+    }
+   ],
+   "visible": [
+    "n9",
+    "s5",
+    "n7",
+    "eig"
+   ]
+  },
+  {
+   "name": "juengste Korrektur zurueckgenommen: die vorige Menge gilt",
+   "steps": [
+    {
+     "step": "correction",
+     "removed": [
+      "eig"
+     ]
+    },
+    {
+     "step": "correction",
+     "removed": [
+      "eig",
+      "n7"
+     ]
+    },
+    {
+     "step": "retract",
+     "of": 1
+    }
+   ],
+   "visible": [
+    "n9",
+    "s5",
+    "n7"
+   ]
+  },
+  {
+   "name": "einzige Korrektur zurueckgenommen",
+   "steps": [
+    {
+     "step": "correction",
+     "removed": [
+      "n7"
+     ]
+    },
+    {
+     "step": "retract",
+     "of": 0
+    }
+   ],
+   "visible": [
+    "n9",
+    "s5",
+    "n7",
+    "eig"
+   ]
+  },
+  {
+   "name": "erste Korrektur zurueckgenommen: die juengste gilt",
+   "steps": [
+    {
+     "step": "correction",
+     "removed": [
+      "n7"
+     ]
+    },
+    {
+     "step": "correction",
+     "removed": [
+      "n9",
+      "n7"
+     ]
+    },
+    {
+     "step": "retract",
+     "of": 0
+    }
+   ],
+   "visible": [
+    "s5",
+    "eig"
+   ]
+  },
+  {
+   "name": "removedGoals als Text",
+   "steps": [
+    {
+     "step": "correction",
+     "raw": "$n7"
+    }
+   ],
+   "visible": [
+    "n9",
+    "s5",
+    "n7",
+    "eig"
+   ]
+  },
+  {
+   "name": "removedGoals als Objekt",
+   "steps": [
+    {
+     "step": "correction",
+     "raw": {
+      "$n7": true
+     }
+    }
+   ],
+   "visible": [
+    "n9",
+    "s5",
+    "n7",
+    "eig"
+   ]
+  },
+  {
+   "name": "removedGoals als Zahl",
+   "steps": [
+    {
+     "step": "correction",
+     "raw": 7
+    }
+   ],
+   "visible": [
+    "n9",
+    "s5",
+    "n7",
+    "eig"
+   ]
+  },
+  {
+   "name": "removedGoals wahr",
+   "steps": [
+    {
+     "step": "correction",
+     "raw": true
+    }
+   ],
+   "visible": [
+    "n9",
+    "s5",
+    "n7",
+    "eig"
+   ]
+  },
+  {
+   "name": "removedGoals null",
+   "steps": [
+    {
+     "step": "correction",
+     "raw": null
+    }
+   ],
+   "visible": [
+    "n9",
+    "s5",
+    "n7",
+    "eig"
+   ]
+  },
+  {
+   "name": "gemischte Liste, Kennung in Grossbuchstaben: nur #7",
+   "steps": [
+    {
+     "step": "correction",
+     "raw": [
+      5,
+      null,
+      true,
+      {},
+      [],
+      "kein-tor",
+      "",
+      "$N7"
+     ]
+    }
+   ],
+   "visible": [
+    "n9",
+    "s5",
+    "eig"
+   ]
+  },
+  {
+   "name": "unbekannte Kennung",
+   "steps": [
+    {
+     "step": "correction",
+     "raw": [
+      "00000000-0000-4000-8000-0000000000ff"
+     ]
+    }
+   ],
+   "visible": [
+    "n9",
+    "s5",
+    "n7",
+    "eig"
+   ]
+  },
+  {
+   "name": "doppelte Kennung",
+   "steps": [
+    {
+     "step": "correction",
+     "raw": [
+      "$n7",
+      "$n7"
+     ]
+    }
+   ],
+   "visible": [
+    "n9",
+    "s5",
+    "eig"
+   ]
+  }
+ ]
+}

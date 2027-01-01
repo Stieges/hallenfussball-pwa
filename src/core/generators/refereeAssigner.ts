@@ -4,31 +4,13 @@
  * Handles automatic and manual assignment of referees to matches
  * Supports two modes:
  * - Organizer provides referees (SR1, SR2, SR3...)
- * - Teams provide referees (team referees after their own match)
+ * - Teams provide referees (free teams, `teamReferees.ts`)
  */
 
 import { Match, RefereeConfig, Team } from '../../types/tournament';
-import { matchSideTeamId, matchInvolvesTeam, type MatchSides } from '../models/matchSlot';
-
-// Generic match interface that works with both Match and ScheduledMatch
-// Die Seiten kommen aus den Slots (Team-ID), nie aus Namen (A-03).
-interface MatchLike extends MatchSides {
-  id: string;
-  field: number;
-  slot?: number;
-  referee?: number;
-  /** nur an geplanten Spielen; ohne sie zählt der gleiche Slot als gleichzeitig */
-  startTime?: Date;
-  endTime?: Date;
-  /** schon vorbei: zählt als Einsatz, hält den Schiedsrichter aber nicht mehr fest */
-  released?: boolean;
-}
-
-/** Laufen beide Spiele zur selben Zeit? */
-const sameTime = (a: MatchLike, b: MatchLike): boolean =>
-  a.startTime && a.endTime && b.startTime && b.endTime
-    ? a.startTime < b.endTime && b.startTime < a.endTime
-    : a.slot !== undefined && a.slot === b.slot;
+import { matchInvolvesTeam } from '../models/matchSlot';
+import { sameTime, type MatchLike } from './refereeMatch';
+import { assignTeamReferees } from './teamReferees';
 
 interface MatchWithMetadata extends MatchLike {
   matchIndex: number;
@@ -55,7 +37,7 @@ export function assignReferees<T extends MatchLike>(
     return assignOrganizerReferees(matchesWithManual, config);
   }
   // config.mode === 'teams' at this point (only remaining option)
-  return assignTeamReferees(matchesWithManual, teams);
+  return assignTeamReferees(matchesWithManual, teams, config);
 }
 
 /**
@@ -164,70 +146,6 @@ function assignOrganizerReferees<T extends MatchLike>(matches: T[], config: Refe
       return { ...match, referee: assignedRef };
     }
     return match;
-  });
-
-  return result;
-}
-
-/**
- * Teams Mode: Teams referee after their own match
- *
- * Algorithm:
- * 1. After team plays, they referee the next match on the same field
- * 2. Map team IDs to team numbers (1, 2, 3...)
- * 3. Assign team number as referee number
- */
-function assignTeamReferees<T extends MatchLike>(matches: T[], teams: Team[]): T[] {
-  // Team-ID (nicht Name) -> Team-Nummer (Position in der Teamliste, 1, 2, 3...)
-  const teamToNumber = new Map<string, number>();
-  teams.forEach((team, index) => {
-    // @W3-057: ein entferntes Team behält seinen Platz in der Liste, wird aber nicht mehr eingeteilt
-    if (!team.isRemoved) { teamToNumber.set(team.id, index + 1); }
-  });
-
-  // Group matches by field
-  const matchesByField = new Map<number, T[]>();
-  matches.forEach(match => {
-    const fieldMatches = matchesByField.get(match.field) ?? [];
-    fieldMatches.push(match);
-    matchesByField.set(match.field, fieldMatches);
-  });
-
-  // Assign referees field by field
-  const result: T[] = [];
-
-  matchesByField.forEach((fieldMatches) => {
-    // Sort by time slot
-    const sortedMatches = [...fieldMatches].sort((a, b) => (a.slot ?? 0) - (b.slot ?? 0));
-
-    for (let i = 0; i < sortedMatches.length; i++) {
-      const match = sortedMatches[i];
-
-      // Skip if manually assigned
-      if (match.referee !== undefined) {
-        result.push(match);
-        continue;
-      }
-
-      // Look at previous match on same field
-      if (i > 0) {
-        const previousMatch = sortedMatches[i - 1];
-
-        // Use home team from previous match as referee
-        // (offene Seite oder fehlender Slot ergibt keine Team-ID und damit keinen Schiri)
-        const refereeTeamId = matchSideTeamId(previousMatch, 'A');
-        const refereeNumber = refereeTeamId ? teamToNumber.get(refereeTeamId) : undefined;
-
-        if (refereeNumber) {
-          result.push({ ...match, referee: refereeNumber });
-        } else {
-          result.push(match);
-        }
-      } else {
-        // First match on field has no referee
-        result.push(match);
-      }
-    }
   });
 
   return result;

@@ -371,13 +371,13 @@
     "modes": {
       "none": "No referees",
       "organizer": "Organizer provides referees",
-      "teams": "Teams provide referees (after own match)"
+      "teams": "Teams provide referees"
     },
     "modeHint": {
       "organizerMode": "Organizer mode:",
       "organizerDescription": "You bring your own referees (e.g., Referee 1, Referee 2).",
       "teamsMode": "Teams mode:",
-      "teamsDescription": "Each team referees the next match on the same field after their own game."
+      "teamsDescription": "Teams that are free referee, as evenly as possible and preferably right after their own match."
     },
     "organizerSettings": {
       "count": "Number of Referees",
@@ -393,12 +393,9 @@
     "finalsMode": {
       "label": "Referees in Final Phase",
       "none": "No referees in final phase",
-      "neutralTeams": "Eliminated teams (not in final round)",
       "nonParticipatingTeams": "Non-participating teams (not in current match)",
-      "hintNeutral": "Eliminated teams:",
-      "hintNeutralDescription": "Only teams not playing in the final round.",
       "hintNonParticipating": "Non-participating teams:",
-      "hintNonParticipatingDescription": "Teams not currently in the final match (more flexible)."
+      "hintNonParticipatingDescription": "Teams that are not playing in this final match and are free at that time."
     }
   },
   "validation": {
@@ -470,6 +467,15 @@
     "applied": "Applied",
     "teamsKeptTimeShort": "The time is not enough for {{teams}} teams. The number of teams stays fixed: plan more time or fields.",
     "teamsWarning": "{{current}} teams don't fit in {{time}}. Alternative: {{suggested}} teams or plan more time/fields.",
+    "inputsChanged": "Inputs changed. Please calculate again.",
+    "constraintList": {
+      "teams_one": "{{count}} team",
+      "teams_other": "{{count}} teams",
+      "fields_one": "{{count}} field",
+      "fields_other": "{{count}} fields",
+      "gameDuration": "{{duration}} game duration",
+      "breakDuration": "{{duration}} break"
+    },
     "calculating": "Calculating …",
     "noPlan": "No schedule can be generated for these settings.",
     "timeShort": "The time is not enough for {{teams}} teams: plan more time or fields.",
@@ -678,6 +684,7 @@
   },
   "refereeOpen_one": "{{count}} match has no referee yet",
   "refereeOpen_other": "{{count}} matches have no referee yet",
+  "refereeUneven": "{{team}} referees {{max}} matches, the team with the fewest {{min}}.",
   "refereeHand": {
     "stale_one": "{{count}} manual referee choice no longer applies. Please assign it again.",
     "stale_other": "{{count}} manual referee choices no longer apply. Please assign them again.",

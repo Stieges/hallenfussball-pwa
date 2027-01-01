@@ -21,6 +21,7 @@ import { viewDurationSeconds } from './viewDuration';
 import { minutenRegeln } from '../spielminute';
 import { penaltyEndSeconds } from './penaltyEndedByGoal';
 import { scoresAfter } from './scoreAfter';
+import { splitRemoved } from './splitRemoved';
 
 export interface LiveMatchMeta {
   id: string;
@@ -52,6 +53,7 @@ export function toLiveMatchView(
   const ctx: MatchContext = { matchId: meta.id, teamAId: meta.homeTeam.id, teamBId: meta.awayTeam.id };
   const columns = cacheColumns(state, ctx);
   const regeln = minutenRegeln(state.rules?.sections ?? 0, state.rules?.sectionSeconds ?? 0);
+  const { events, removed } = splitRemoved(state, allRuntimeEvents(state, log, ctx, elapsedAt(state.clock, clock.serverNow)));
 
   return {
     id: meta.id,
@@ -78,9 +80,9 @@ export function toLiveMatchView(
       ? undefined
       : new Date(clock.serverNow - clock.offsetMs).toISOString(),
     timerElapsedSeconds: Math.floor(state.clock.elapsedMs / 1000),
-    events: toRuntimeEvents(state, log, ctx, elapsedAt(state.clock, clock.serverNow)),
-    // C3b-1 (G6): Zurueckgenommenes getrennt -- `events` bleibt ohne (Fouls/Offen-Zaehlung/Export).
-    retractedEvents: toRetractedEvents(state, log, ctx),
+    // C3b-1 (G6): Zurueckgenommenes und durch Korrektur Entfallenes getrennt -- `events` bleibt ohne (Fouls/Offen-Zaehlung/Export).
+    events,
+    retractedEvents: [...toRetractedEvents(state, log, ctx), ...removed],
     // @SL-280: Schüsse des Strafstoßschießens für die Ereignisliste -- getrennt von `events` (zählt dort nirgends als Tor).
     ...(state.shootoutKicks.length === 0 ? {} : { shootoutKicks: toShootoutKicks(state) }),
     ...(regeln === null ? {} : { minutenRegeln: regeln }),
@@ -264,7 +266,7 @@ function isOpenEntry(state: MatchState, entry: ShownEntry): boolean | undefined 
 }
 
 /**
- * Nur angenommene, nicht zurueckgenommene Ereignisse der UI-Typen, in
+ * Nur angenommene, nicht zurueckgenommene und nicht entfallene Ereignisse der UI-Typen, in
  * Log-Reihenfolge. `scoreAfter` ist der Stand nach dem Ereignis (`scoreAfter.ts`, inkl. Korrekturen an ihrer Stelle im Log).
  */
 export function toRuntimeEvents(
@@ -273,6 +275,10 @@ export function toRuntimeEvents(
   ctx: MatchContext,
   elapsedMs: number = Number.POSITIVE_INFINITY,
 ): LiveRuntimeEvent[] {
+  return splitRemoved(state, allRuntimeEvents(state, log, ctx, elapsedMs)).events;
+}
+
+function allRuntimeEvents(state: MatchState, log: readonly EngineEvent[], ctx: MatchContext, elapsedMs: number): LiveRuntimeEvent[] {
   const scores = scoresAfter(state, log, ctx);
   const penaltyEnds = penaltyEndSeconds(state, elapsedMs);
   return collectEntries(state, log, false).map((entry) => {
