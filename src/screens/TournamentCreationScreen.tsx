@@ -14,6 +14,7 @@ import { usePublishedSaveLock } from '../features/tournament-creation/hooks/useP
 import { PendingReplanNotice } from '../features/tournament-creation/components/PendingReplanNotice';
 import { FinalsNoticeProvider } from '../features/tournament-creation/components/FinalsDefaultNotice';
 import { WizardSaveNotice } from '../features/tournament-creation/components/WizardSaveNotice';
+import slideStyles from '../features/tournament-creation/components/StepSlide.module.css';
 import { assertGroupAssignment, GroupAssignmentError } from '../core/models/groupAssignment';
 import { PublishErrorNotice } from '../features/tournament-creation/components/PublishErrorNotice';
 import type { ReplanSession } from '../features/tournament-creation/utils/replan';
@@ -602,7 +603,7 @@ export const TournamentCreationScreen: React.FC<TournamentCreationScreenProps> =
       {/* Schritte direkt eingebunden (@W1-046): ein Lade-Platzhalter ließe „Weiter“ wegspringen und den Klick verpuffen */}
       <FinalsNoticeProvider value={finalsNotice}><ErrorBoundary>
         <div
-          className="step-content"
+          className={`step-content ${slideStyles.step}`}
           data-slide={slideDirection}
           style={{ willChange: slideDirection ? 'transform, opacity' : 'auto' }}
         >
@@ -782,38 +783,8 @@ export const TournamentCreationScreen: React.FC<TournamentCreationScreenProps> =
 
       <ConfirmDialog {...wizardConfirm.dialogProps} />
 
-      {/* Slide Animation Styles */}
+      {/* Styles der Fußleiste */}
       <style>{`
-        .step-content[data-slide="right"] {
-          animation: slideFromRight 250ms ease-out;
-        }
-
-        .step-content[data-slide="left"] {
-          animation: slideFromLeft 250ms ease-out;
-        }
-
-        @keyframes slideFromRight {
-          from {
-            transform: translateX(30px);
-            opacity: 0;
-          }
-          to {
-            transform: translateX(0);
-            opacity: 1;
-          }
-        }
-
-        @keyframes slideFromLeft {
-          from {
-            transform: translateX(-30px);
-            opacity: 0;
-          }
-          to {
-            transform: translateX(0);
-            opacity: 1;
-          }
-        }
-
         .wizard-footer-actions {
           display: flex;
           gap: ${cssVars.spacing.md};
