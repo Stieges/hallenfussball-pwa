@@ -26,11 +26,13 @@ function turnier(): Record<string, unknown> {
 }
 
 const zeile = (page: Page) => page.getByRole('article', { name: /^Spiel 1:/ });
+/** Am linken Rand (Uhrzeit) antippen: die Zeilenmitte ist die Stand-Spalte und öffnet direkt die Ergebnis-Eingabe. */
+const oeffneAktionen = (page: Page) => zeile(page).click({ position: { x: 24, y: 24 } });
 
 /** Nächstes offenes Spiel (Reihenfolge im Spielplan) antippen → „Ergebnis eintragen“ → Blatt „Endergebnis“. */
 async function trageEin(page: Page, heim: number, gast: number): Promise<void> {
   await page.goto(`/#/tournament/${TOURNAMENT}/schedule`);
-  await zeile(page).click();
+  await oeffneAktionen(page);
   await page.getByTestId('match-action-enterResult').click();
   const blatt = page.getByTestId('result-sheet');
   await blatt.getByTestId('result-sheet-score-home').fill(String(heim));
@@ -41,7 +43,7 @@ async function trageEin(page: Page, heim: number, gast: number): Promise<void> {
 
 async function korrigiere(page: Page, heim: number, gast: number, grund: 'spielabbruch' | 'input_error'): Promise<void> {
   await page.goto(`/#/tournament/${TOURNAMENT}/schedule`);
-  await zeile(page).click();
+  await oeffneAktionen(page);
   await page.getByTestId('match-action-correct').click();
   await page.getByTestId('cockpit-korrektur-home').fill(String(heim));
   await page.getByTestId('cockpit-korrektur-away').fill(String(gast));
