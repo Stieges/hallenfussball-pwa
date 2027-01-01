@@ -675,7 +675,7 @@
   },
   "refereeOpen_one": "{{count}} Spiel hat noch keinen Schiedsrichter",
   "refereeOpen_other": "{{count}} Spiele haben noch keinen Schiedsrichter",
-  "refereeUneven": "{{team}} pfeift {{max}}-mal, das Team mit den wenigsten Einsätzen {{min}}-mal.",
+  "refereeUneven": "{{team}} pfeift {{max}} Spiele, das Team mit den wenigsten Einsätzen {{min}}.",
   "refereeHand": {
     "stale_one": "{{count}} Schiedsrichter-Wahl von Hand gilt nicht mehr. Bitte teile neu ein.",
     "stale_other": "{{count}} Schiedsrichter-Wahlen von Hand gelten nicht mehr. Bitte teile neu ein.",

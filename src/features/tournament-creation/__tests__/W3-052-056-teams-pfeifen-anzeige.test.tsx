@@ -46,7 +46,7 @@ describe('@W3-010 @W3-056 Hinweise zur Zuteilung in der Vorschau', () => {
 
   it('@W3-056 9 Teams, 3 Felder: nennt das Team mit den meisten Einsätzen und die Zahl', () => {
     hinweise(turnier(9, 3));
-    expect(screen.getByTestId('referee-uneven-hint')).toHaveTextContent('Team B pfeift 10-mal, das Team mit den wenigsten Einsätzen 3-mal.');
+    expect(screen.getByTestId('referee-uneven-hint')).toHaveTextContent('Team B pfeift 10 Spiele, das Team mit den wenigsten Einsätzen 3.');
   });
 
   it('@W3-056 Gegenbeispiel: 8 Teams, 2 Felder (Abstand unter 3) – kein Hinweis', () => {
