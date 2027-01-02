@@ -6,7 +6,6 @@
  */
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
 import { cssVars, iconSizeValues } from '../../../design-tokens';
 import { Icons } from '../../../components/ui/Icons';
 import { useToast } from '../../../components/ui/Toast';
@@ -53,27 +52,26 @@ const buttonStyle: CSSProperties = {
   cursor: 'pointer',
 };
 
-/** @FU-158: „Anmelden“ neben dem Hinweis, in derselben Lage wie „Ansehen“. */
-function LoginButton() {
+/** @FU-158: „Anmelden“ neben dem Hinweis, in derselben Lage wie „Ansehen“. Wohin es geht, entscheidet der Bildschirm (@FU-161). */
+function LoginButton({ onLogin }: { onLogin: () => void }) {
   const { t } = useTranslation('common');
-  const navigate = useNavigate();
   return (
     <span style={anchorStyle}>
-      <button type="button" style={buttonStyle} onClick={() => { void navigate('/login'); }} data-testid="sync-status-login">
+      <button type="button" style={buttonStyle} onClick={onLogin} data-testid="sync-status-login">
         {t('syncStatus.login')}
       </button>
     </span>
   );
 }
 
-export function TournamentSyncLine({ tournament }: { tournament: Tournament }) {
+export function TournamentSyncLine({ tournament, onLogin }: { tournament: Tournament; onLogin: () => void }) {
   const data = useTournamentDataSync(tournament.id);
   // Ohne Befund an den Turnierdaten nichts aufbauen (Spieleinträge allein bleiben die Marke im Kopf)
   if (data.failed.length === 0 && !showsWaitLine(data) && !data.awaitingCopy) { return null; }
-  return <SyncLines tournament={tournament} data={data} />;
+  return <SyncLines tournament={tournament} data={data} onLogin={onLogin} />;
 }
 
-function SyncLines({ tournament, data }: { tournament: Tournament; data: TournamentDataSync }) {
+function SyncLines({ tournament, data, onLogin }: { tournament: Tournament; data: TournamentDataSync; onLogin: () => void }) {
   const { t } = useTranslation('common');
   const { showError } = useToast();
   const outbox = useRejectedOutboxDialog(tournament.id, showError);
@@ -150,7 +148,7 @@ function SyncLines({ tournament, data }: { tournament: Tournament; data: Tournam
           <span style={textStyle}>
             {data.waitReason !== null && t(WAITING_KEY_BY_REASON[data.waitReason], { count: data.pending + outbox.pendingCount })}
           </span>
-          {data.waitReason === 'authExpired' && <LoginButton />}
+          {data.waitReason === 'authExpired' && <LoginButton onLogin={onLogin} />}
         </div>
       )}
       {data.awaitingCopy && <AwaitingServerCopyLine tournamentId={tournament.id} />}

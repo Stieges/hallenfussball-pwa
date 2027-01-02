@@ -6,7 +6,7 @@
 import 'fake-indexeddb/auto';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import type { ContextType } from 'react';
 import { AuthRetryableFetchError } from '@supabase/supabase-js';
 
@@ -42,6 +42,7 @@ import { createMockMatch, createMockTeam, createMockTournament } from '../../tes
 import { testUuid } from '../../test/testIds';
 import { teamSlot } from '../../core/models/matchSlot';
 import type { Tournament } from '../../types/tournament';
+import { holeRueckkehr } from '../../features/auth/utils/loginRueckkehr';
 import { TournamentManagementScreen } from '../TournamentManagementScreen';
 
 /** Nur für die Fälle mit Konto an der Warteschlange: die Sitzung, die auth-js liefert. `null` = die echte Bibliotheks-Brücke. */
@@ -115,6 +116,11 @@ const online = (wert: boolean): void => {
   window.dispatchEvent(new Event(wert ? 'online' : 'offline'));
 };
 
+/** Wie in `App.tsx`: „Anmelden“ führt nach `/login`. */
+function Bildschirm({ tournamentId }: { tournamentId: string }) {
+  const navigate = useNavigate();
+  return <TournamentManagementScreen tournamentId={tournamentId} onNavigateToLogin={() => { void navigate('/login'); }} onNavigateToRegister={vi.fn()} onNavigateToProfile={vi.fn()} />;
+}
 function Adresse() { return <output data-testid="adresse">{useLocation().pathname}</output>; }
 
 async function aufbauen(options: { reiter?: string; konto?: boolean; accountId?: string } = {}) {
@@ -132,7 +138,7 @@ async function aufbauen(options: { reiter?: string; konto?: boolean; accountId?:
       <MemoryRouter initialEntries={[`/tournament/${ID}/${options.reiter ?? 'settings'}`]}>
         <Adresse />
         <RepositoryContext.Provider value={repositories}>
-          <TournamentManagementScreen tournamentId={ID} onNavigateToLogin={vi.fn()} onNavigateToRegister={vi.fn()} onNavigateToProfile={vi.fn()} />
+          <Bildschirm tournamentId={ID} />
         </RepositoryContext.Provider>
       </MemoryRouter>
     </ToastProvider>,
@@ -267,6 +273,50 @@ describe('Turnierverwaltung: ehrlicher Speicherstand', () => {
     const zeile = await screen.findByTestId('tournament-sync-line', {}, { timeout: 10000 });
     fireEvent.click(within(zeile).getByRole('button', { name: 'Anmelden' }));
     expect(screen.getByTestId('adresse')).toHaveTextContent('/login');
+  });
+
+  async function abgelaufenAufEinstellungen() {
+    const { cloud } = await aufbauen();
+    cloud.state.antwort = 'anmeldung';
+    await ortSpeichern('Halle Z4-4');
+    const zeile = await screen.findByTestId('tournament-sync-line', {}, { timeout: 10000 });
+    return within(zeile).getByRole('button', { name: 'Anmelden' });
+  }
+  const turniername = (): HTMLElement => screen.getByLabelText(/^Turniername/);
+
+  it('@FU-161 mit ungespeicherter Eingabe fragt „Anmelden“ wie der Reiterwechsel; „Abbrechen“ lässt die Eingabe stehen', async () => {
+    const taste = await abgelaufenAufEinstellungen();
+    fireEvent.change(turniername(), { target: { value: 'Live-Cup Nord' } });
+
+    reiterWechseln('teams');
+    const beimReiter = screen.getByRole('dialog').textContent;
+    fireEvent.click(screen.getByTestId('confirm-dialog-cancel'));
+
+    fireEvent.click(taste);
+    expect(screen.getByRole('dialog').textContent).toBe(beimReiter);
+    expect(screen.getByTestId('adresse')).toHaveTextContent('/tournament/live-cup/settings');
+    fireEvent.click(screen.getByTestId('confirm-dialog-cancel'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(turniername()).toHaveValue('Live-Cup Nord');
+    expect(screen.getByTestId('adresse')).toHaveTextContent('/tournament/live-cup/settings');
+    expect(holeRueckkehr()).toBeNull();
+  });
+
+  it('@FU-161 wer die Eingabe verwirft, kommt zur Anmeldung und danach in denselben Reiter', async () => {
+    const taste = await abgelaufenAufEinstellungen();
+    fireEvent.change(turniername(), { target: { value: 'Live-Cup Nord' } });
+    fireEvent.click(taste);
+    fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
+    expect(screen.getByTestId('adresse')).toHaveTextContent('/login');
+    expect(holeRueckkehr()).toBe('/tournament/live-cup/settings');
+  });
+
+  it('@FU-161 ohne ungespeicherte Eingabe öffnet sich die Anmeldung ohne Rückfrage, der Rückweg ist der Reiter', async () => {
+    const taste = await abgelaufenAufEinstellungen();
+    fireEvent.click(taste);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByTestId('adresse')).toHaveTextContent('/login');
+    expect(holeRueckkehr()).toBe('/tournament/live-cup/settings');
   });
 
   it('@FU-159 Anmeldung muss erneuert werden, dafür fehlt nur das Netz → kein „abgelaufen“; mit Netz ohne neue Anmeldung übertragen', async () => {

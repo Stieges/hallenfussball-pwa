@@ -32,6 +32,8 @@ export interface ManagementHeaderProps {
   onNavigateToRegister: () => void;
   onNavigateToProfile: () => void;
   onNavigateToSettings?: () => void;
+  /** @FU-161: „Anmelden“ im Hinweis unter dem Kopf (mit Rückfrage und Rückweg); ohne Angabe wie die Anmeldung im Kopf. */
+  onAnmeldenImHinweis?: () => void;
   /** H4-5: Statuszeile des Hallentons unter dem Kopf, über den Reitern (@HT-045); ohne Angabe die echte (`HallStatusZeile`), der Prüfstand setzt eine eigene. */
   statuszeile?: ReactNode;
 }
@@ -163,7 +165,7 @@ export function ManagementHeader(p: ManagementHeaderProps): ReactElement {
         {isMobile && <OffenePunkteEinstieg tournament={tournament} compact />}
       </header>
       {/* @FU-126, @FU-158: abgelehnte bzw. festhängende Änderungen mit Grund; im Live-Tab zeigt sie das Cockpit */}
-      {activeTab !== 'management' && <TournamentSyncLine tournament={tournament} />}
+      {activeTab !== 'management' && <TournamentSyncLine tournament={tournament} onLogin={p.onAnmeldenImHinweis ?? p.onNavigateToLogin} />}
       {p.statuszeile === undefined ? <HallStatusZeile tournamentId={tournament.id} /> : p.statuszeile}
       <ZurueckZurListe />
 

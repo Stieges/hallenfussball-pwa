@@ -101,6 +101,10 @@ test.describe('Speicherstand in der Turnierverwaltung (Prüfstand)', () => {
             const rechts = async (was: ReturnType<Page['locator']>) => { const b = await was.boundingBox(); return (b?.x ?? 0) + (b?.width ?? 0); };
             const kreuz = await rechts(liste.getByRole('button', { name: 'Schließen' }).locator('svg'));
             expect(Math.abs(kreuz - await rechts(liste.locator('[data-testid^="sync-discard-"]')))).toBeLessThanOrEqual(3);
+            // unter der untersten Taste dieselbe Luft, mit und ohne „Spieleinträge ansehen“ (in EINEM Zug gemessen)
+            const luft = await liste.evaluate((el, wahl) => el.getBoundingClientRect().bottom - (el.querySelector(wahl)?.getBoundingClientRect().bottom ?? 0),
+              zustand.name === 'gemischt' ? '[data-testid="sync-failed-match-entries"]' : '[data-testid^="sync-discard-"]');
+            expect(Math.abs(luft - 21), `Luft unter der untersten Taste: ${luft}`).toBeLessThanOrEqual(1);
             if (zustand.name === 'gemischt') {
               const spiele = liste.getByTestId('sync-failed-match-entries');
               await expect(spiele).toHaveText('2 Spieleinträge ansehen');

@@ -82,9 +82,10 @@ const styles = {
         justifyContent: 'flex-end',
         padding: 0,
     } as CSSProperties,
-    /** Zusatz bündig mit den Tasten der Einträge (deren Innenabstand). */
+    /** Zusatz bündig mit den Tasten der Einträge; unten dieselbe Luft wie unter dem letzten Eintrag. */
     footer: {
-        padding: `0 ${cssVars.spacing.sm}`,
+        padding: `0 ${cssVars.spacing.sm} ${cssVars.spacing.sm}`,
+        marginBottom: cssVars.spacing.xs,
     } as CSSProperties,
     empty: {
         padding: cssVars.spacing.md,

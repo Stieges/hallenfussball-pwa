@@ -12,6 +12,7 @@ import { CSSProperties } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { cssVars } from '../design-tokens';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
+import { merkeRueckkehr } from '../features/auth/utils/loginRueckkehr';
 import { Tournament } from '../types/tournament';
 import { useMatchesSave } from '../hooks/useMatchesSave';
 import { SaveFailedNotice } from '../components/SaveFailedNotice';
@@ -75,8 +76,8 @@ export const TournamentManagementScreen: React.FC<TournamentManagementScreenProp
 
   // TOUR-EDIT-META: Dirty-State-Tracking für SettingsTab
   const [isSettingsDirty, setIsSettingsDirty] = useState(false);
-  const [pendingTab, setPendingTab] = useState<TabType | null>(null);
-  const [showDirtyWarning, setShowDirtyWarning] = useState(false);
+  // Der aufgeschobene Weg aus den Einstellungen heraus, solange die Rückfrage offen ist
+  const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
 
   // MON-KONF-01: Monitor-Konfigurator State
   const [editingMonitorId, setEditingMonitorId] = useState<string | null>(null);
@@ -111,31 +112,29 @@ export const TournamentManagementScreen: React.FC<TournamentManagementScreenProp
   // eines Helfers); den lokalen Stand hat `applyRemote` schon. Abgeschlossen: der Server lehnte jede Änderung ab (R3-3).
   const handleMatchesUpdate = useMatchesSave(scheduleService, tournamentId, savesOnDevice, closed);
 
-  // TOUR-EDIT-META: Tab-Wechsel mit Dirty-State-Prüfung
+  // TOUR-EDIT-META: die Einstellungen mit ungespeicherter Eingabe verlässt man nur nach Rückfrage
+  const leaveSettings = (weg: () => void) => {
+    if (activeTab === 'settings' && isSettingsDirty) { setPendingLeave(() => weg); } else { weg(); }
+  };
+
   const handleTabChange = (newTab: TabType) => {
-    if (activeTab === 'settings' && isSettingsDirty && newTab !== 'settings') {
-      setPendingTab(newTab);
-      setShowDirtyWarning(true);
-    } else {
-      // Navigate to new tab URL
-      void navigate(buildTournamentTabPath(tournamentId, newTab));
-    }
+    const wechseln = () => { void navigate(buildTournamentTabPath(tournamentId, newTab)); };
+    if (newTab === 'settings') { wechseln(); } else { leaveSettings(wechseln); }
+  };
+
+  // @FU-161: „Anmelden“ im Hinweis fragt wie der Reiterwechsel und merkt den Reiter für den Rückweg
+  const handleLoginFromNotice = () => {
+    leaveSettings(() => {
+      merkeRueckkehr(buildTournamentTabPath(tournamentId, activeTab));
+      onNavigateToLogin();
+    });
   };
 
   // TOUR-EDIT-META: Dirty-Warning Dialog bestätigen
-  const handleConfirmTabChange = () => {
-    if (pendingTab) {
-      void navigate(buildTournamentTabPath(tournamentId, pendingTab));
-      setPendingTab(null);
-      setShowDirtyWarning(false);
-      setIsSettingsDirty(false);
-    }
-  };
-
-  // TOUR-EDIT-META: Dirty-Warning Dialog abbrechen
-  const handleCancelTabChange = () => {
-    setPendingTab(null);
-    setShowDirtyWarning(false);
+  const handleConfirmLeave = () => {
+    setPendingLeave(null);
+    setIsSettingsDirty(false);
+    pendingLeave?.();
   };
 
   // Handle navigation to cockpit with specific match
@@ -210,7 +209,7 @@ export const TournamentManagementScreen: React.FC<TournamentManagementScreenProp
         <ManagementHeader
           tournament={tournament} isMobile={isMobile} activeTab={activeTab} isSettingsDirty={isSettingsDirty} onBack={onBack}
           onTabChange={handleTabChange} onNavigateToLogin={onNavigateToLogin} onNavigateToRegister={onNavigateToRegister}
-          onNavigateToProfile={onNavigateToProfile} onNavigateToSettings={onNavigateToSettings}
+          onNavigateToProfile={onNavigateToProfile} onNavigateToSettings={onNavigateToSettings} onAnmeldenImHinweis={handleLoginFromNotice}
         />
       )}
 
@@ -244,15 +243,15 @@ export const TournamentManagementScreen: React.FC<TournamentManagementScreenProp
       )}
 
       {/* TOUR-EDIT-META: Dirty-Warning Dialog */}
-      {showDirtyWarning && (
+      {pendingLeave && (
         <ConfirmDialog
           variant="danger"
           title="Ungespeicherte Änderungen"
           message="Du hast Änderungen an den Turnier-Einstellungen vorgenommen, die noch nicht gespeichert wurden. Möchtest du die Änderungen verwerfen?"
           confirmText="Verwerfen"
           cancelText="Abbrechen"
-          onConfirm={handleConfirmTabChange}
-          onCancel={handleCancelTabChange}
+          onConfirm={handleConfirmLeave}
+          onCancel={() => setPendingLeave(null)}
         />
       )}
 
