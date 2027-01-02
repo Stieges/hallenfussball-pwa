@@ -23,6 +23,7 @@ import { useActorRole } from '../../../hooks/useActorRole';
 import { buildValidMatches, type ValidMatchEntry } from '../../../hooks/engineMatchModel';
 import { rejectionMessageKey } from '../../../hooks/engineCommandWiringHelpers';
 import { useResultEntryAck } from './useResultEntryAck';
+import { reportEntryFailure } from '../../../hooks/saveFailure';
 
 export type ForfeitPrompt =
   | {
@@ -159,7 +160,8 @@ export function useScheduleForfeit({ tournament, showWarning, showSuccess }: Use
           trackAck(eventId, other);
         }
         done += 1;
-      } catch {
+      } catch (error) {
+        reportEntryFailure(tournament.id, error);
         failed += 1;
       }
     }
@@ -218,7 +220,7 @@ export function useScheduleForfeit({ tournament, showWarning, showSuccess }: Use
       }
       return true;
     } catch (error) {
-      showWarning(rejectionText(error));
+      if (!reportEntryFailure(tournament.id, error)) { showWarning(rejectionText(error)); }
       return false;
     }
   }, [prepare, ask, tournament, showWarning, t, trackAck, rejectionText, forfeitRest, advancement]);
@@ -245,10 +247,10 @@ export function useScheduleForfeit({ tournament, showWarning, showSuccess }: Use
       }
       return true;
     } catch (error) {
-      showWarning(rejectionText(error));
+      if (!reportEntryFailure(tournament.id, error)) { showWarning(rejectionText(error)); }
       return false;
     }
-  }, [prepare, ask, showWarning, t, rejectionText, context, trackAck]);
+  }, [prepare, ask, showWarning, t, rejectionText, context, trackAck, tournament.id]);
 
   return { allowed: actor === 'leitung', markForfeit, revokeForfeit, prompt, answerPrompt };
 }

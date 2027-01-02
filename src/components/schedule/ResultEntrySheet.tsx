@@ -47,7 +47,7 @@ export function ResultEntrySheet({ match, sides, saved, running, cockpit, time, 
 
   // Gespeichert wird erst mit „Ergebnis speichern“; wurde gespeichert (nicht abgelehnt, nicht „Nein“), schließt das Blatt (@SL-195)
   const commit = (a: number, b: number): ScoreCommitResult => Promise.resolve(onCommit(match.id, a, b)).then((result) => {
-    if (result !== false) { onClose(); }
+    if (result !== false && result !== 'unsaved') { onClose(); }
     return result;
   });
   const draft = useScoreDraft({

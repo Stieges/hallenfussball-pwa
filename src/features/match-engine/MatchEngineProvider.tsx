@@ -31,6 +31,7 @@ import { makeFetchConfirmed, type MatchEventsQueryClient } from './supabaseFetch
 import { MatchEngineContext, type MatchEngineContextValue } from './matchEngineContextInstance';
 import { useOutboxReport } from './useOutboxReport';
 import { useAfterFinishCleanup } from './useAfterFinishCleanup';
+import { clearSaveFailures } from '../../hooks/saveFailure';
 
 const BROADCAST_CHANNEL_NAME = BROADCAST_CHANNELS.MATCH_ENGINE;
 
@@ -181,6 +182,7 @@ export function MatchEngineProvider({ children }: { children: ReactNode }): Reac
     async function switchAccount(): Promise<void> {
       if (previousTarget !== null && previousTarget !== accountId) {
         bundle.engine.stop();
+        clearSaveFailures(); // @TM-252: Hinweise des vorherigen Kontos gehören nicht mehr dazu
       }
       if (cancelled || previousTarget === accountId) {
         return;

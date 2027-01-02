@@ -27,6 +27,7 @@ import {
   type RejectedEntry,
 } from './matchCopy';
 import { computeView } from './view';
+import { emitGuestEntryWrite, markEntryWriteError } from './guestEntryWrites';
 
 export { LocalStoreFullError, matchCopyKey };
 export type { StoredRecord, MatchCopy, RejectedEntry, BatchResolution };
@@ -110,6 +111,15 @@ export class LocalMatchStore {
    * (N2: der Ausgang wird nie still ueberschrieben, RC1/V3). Eine Transaktion.
    */
   async create(accountId: string, matchId: string, ctx: MatchContext, tournamentId?: string): Promise<void> {
+    try {
+      await this.createCopy(accountId, matchId, ctx, tournamentId);
+    } catch (error) {
+      if (accountId === 'guest') { markEntryWriteError(error); }
+      throw error;
+    }
+  }
+
+  private async createCopy(accountId: string, matchId: string, ctx: MatchContext, tournamentId?: string): Promise<void> {
     const key = this.key(accountId, matchId);
     await this.db.run(
       'readwrite',
@@ -302,7 +312,9 @@ export class LocalMatchStore {
     if (accountId !== 'guest') {
       throw new Error('addConfirmedLocal/addConfirmedLocalBatch sind nur fuer den Gastmodus (guest) erlaubt');
     }
-    await this.update(this.key(accountId, matchId), (copy) => {
+    let tournamentId: string | undefined;
+    const write = this.update(this.key(accountId, matchId), (copy) => {
+      tournamentId = copy.tournamentId;
       for (const event of events) {
         const maxSeq = copy.confirmed.reduce((max, entry) => Math.max(max, entry.seq), 0);
         const stored: EngineEventWithSeq = { ...event, seq: maxSeq + 1 };
@@ -311,5 +323,13 @@ export class LocalMatchStore {
       }
       copy.updatedAt = Date.now();
     });
+    try {
+      await write;
+    } catch (error) {
+      markEntryWriteError(error);
+      emitGuestEntryWrite({ tournamentId, ok: false, error });
+      throw error;
+    }
+    emitGuestEntryWrite({ tournamentId, ok: true });
   }
 }

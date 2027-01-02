@@ -19,6 +19,9 @@ export const styles = {
     padding: cssVars.spacing.md,
     borderBottom: `1px solid ${cssVars.colors.border}`,
     background: cssVars.colors.surface,
+  } as CSSProperties,
+
+  stickyTop: {
     position: 'sticky',
     top: 0,
     zIndex: 10,

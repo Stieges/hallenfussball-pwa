@@ -13,8 +13,8 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { cssVars } from '../design-tokens';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { Tournament } from '../types/tournament';
-import { MatchUpdate } from '../core/models/types';
-import { useToast } from '../components/ui/Toast';
+import { useMatchesSave } from '../hooks/useMatchesSave';
+import { SaveFailedNotice } from '../components/SaveFailedNotice';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useAutoRecompletion } from '../hooks/useAutoRecompletion';
 import { useTournamentManager } from '../hooks/useTournamentManager';
@@ -53,7 +53,6 @@ export const TournamentManagementScreen: React.FC<TournamentManagementScreenProp
   onNavigateToSettings,
 }) => {
   const navigate = useNavigate();
-  const { showError } = useToast();
   const location = useLocation();
 
   // Get active tab from URL path (e.g., /tournament/:id/schedule)
@@ -90,6 +89,7 @@ export const TournamentManagementScreen: React.FC<TournamentManagementScreenProp
     overallStandings,
     isLoading,
     loadingError,
+    savesOnDevice,
     handleTournamentUpdate,
     saveTournamentOrThrow,
     applyRemote,
@@ -107,24 +107,9 @@ export const TournamentManagementScreen: React.FC<TournamentManagementScreenProp
   useAutoRecompletion(tournamentId, tournament, reloadFresh);
 
 
-  // A2 (.superpowers/sdd/2026-09-25-oktober-fundament-helfer/task-A2-brief.md): result entry in
-  // the schedule persists ONLY the touched matches (targeted update) instead of a full tournament
-  // save -- a stale local tournament state at the owner must never overwrite a helper's live
-  // match. Local state is already synced by `applyRemote` (via ScheduleTab's
-  // onLocalTournamentUpdate); this only talks to the repository.
-  const handleMatchesUpdate = useCallback((updates: MatchUpdate[]) => {
-    if (updates.length === 0 || closed) { return; } // abgeschlossen: der Server lehnte jede Änderung ab (R3-3)
-    const run = updates.length === 1
-      ? scheduleService.updateMatch(tournamentId, updates[0])
-      : scheduleService.updateMatches(tournamentId, updates);
-    run.catch((err: unknown) => {
-      console.error('Failed to persist match update:', err);
-      // A2 Fixrunde 1 (M6): vorher nur console.error -- über OfflineRepository unkritisch (lokal
-      // geschrieben, eingereiht), aber ein Nutzer im reinen Cloud-Pfad bekam einen gescheiterten
-      // Ergebnis-/Status-Sync NIE angezeigt.
-      showError('Änderung konnte nicht gespeichert werden. Bitte erneut versuchen.');
-    });
-  }, [scheduleService, tournamentId, showError, closed]);
+  // A2: Spielplan-Eingaben speichern nur die berührten Spiele (nie das ganze Turnier aus altem Stand über das Live-Spiel
+  // eines Helfers); den lokalen Stand hat `applyRemote` schon. Abgeschlossen: der Server lehnte jede Änderung ab (R3-3).
+  const handleMatchesUpdate = useMatchesSave(scheduleService, tournamentId, savesOnDevice, closed);
 
   // TOUR-EDIT-META: Tab-Wechsel mit Dirty-State-Prüfung
   const handleTabChange = (newTab: TabType) => {
@@ -232,6 +217,8 @@ export const TournamentManagementScreen: React.FC<TournamentManagementScreenProp
       {closed && !vollbild && (
         <div style={{ padding: `${cssVars.spacing.md} ${cssVars.spacing.md} 0` }}><TournamentClosedHint live /></div>
       )}
+
+      <SaveFailedNotice tournamentId={tournamentId} />
 
       {/* TAB CONTENT */}
       <div style={contentStyle}>
