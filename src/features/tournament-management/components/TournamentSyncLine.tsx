@@ -6,6 +6,7 @@
  */
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router-dom';
 import { cssVars, iconSizeValues } from '../../../design-tokens';
 import { Icons } from '../../../components/ui/Icons';
 import { useToast } from '../../../components/ui/Toast';
@@ -51,6 +52,19 @@ const buttonStyle: CSSProperties = {
   fontWeight: cssVars.fontWeights.semibold,
   cursor: 'pointer',
 };
+
+/** @FU-158: „Anmelden“ neben dem Hinweis, in derselben Lage wie „Ansehen“. */
+function LoginButton() {
+  const { t } = useTranslation('common');
+  const navigate = useNavigate();
+  return (
+    <span style={anchorStyle}>
+      <button type="button" style={buttonStyle} onClick={() => { void navigate('/login'); }} data-testid="sync-status-login">
+        {t('syncStatus.login')}
+      </button>
+    </span>
+  );
+}
 
 export function TournamentSyncLine({ tournament }: { tournament: Tournament }) {
   const data = useTournamentDataSync(tournament.id);
@@ -136,6 +150,7 @@ function SyncLines({ tournament, data }: { tournament: Tournament; data: Tournam
           <span style={textStyle}>
             {data.waitReason !== null && t(WAITING_KEY_BY_REASON[data.waitReason], { count: data.pending + outbox.pendingCount })}
           </span>
+          {data.waitReason === 'authExpired' && <LoginButton />}
         </div>
       )}
       {data.awaitingCopy && <AwaitingServerCopyLine tournamentId={tournament.id} />}

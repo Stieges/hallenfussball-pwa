@@ -84,7 +84,7 @@ export function useTournamentDataSync(tournamentId: string): TournamentDataSync 
   const retry = useCallback((id: string) => { queue?.retryFailedMutation(id); }, [queue]);
   const discard = useCallback((id: string) => { queue?.clearFailedMutation(id); }, [queue]);
 
-  const settingsFailed = state.failed.some((item) => SETTINGS_TYPES.includes(item.type));
+  const settingsFailed = state.failed.some((item) => SETTINGS_TYPES.includes(item.type) && !item.superseded);
   return {
     pending: state.pending,
     badgeCount: dauert || waitReason !== null ? state.pending : 0,

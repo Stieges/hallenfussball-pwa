@@ -127,6 +127,7 @@
     "headerMore_one": "1 more",
     "headerMore_other": "{{count}} more",
     "headerShow": "View",
+    "login": "Sign in",
     "headerShowMatchEntries_one": "View 1 match entry",
     "headerShowMatchEntries_other": "View {{count}} match entries",
     "lastSyncNow": "Just now",

@@ -29,6 +29,8 @@ const GenericMutationItemSchema = z.object({
     retryCount: z.number(),
     // Weg 3 PR 3 (@FU-140): fehlt bei Einträgen im alten Format – sie gelten als unversucht
     attempted: z.boolean().optional(),
+    // @FU-160: Zeitpunkt der ersten Eingabe – bleibt bei „Erneut versuchen“ erhalten (fehlt: `timestamp`)
+    firstTimestamp: z.number().optional(),
 });
 
 const GenericFailedMutationItemSchema = GenericMutationItemSchema.extend({
@@ -39,6 +41,7 @@ const GenericFailedMutationItemSchema = GenericMutationItemSchema.extend({
     discardedCopy: z.boolean().optional(),
     // Review A3: tolerant – ein Grund einer neueren App-Version macht den Eintrag nicht ungültig (siehe knownRejection)
     rejection: z.unknown().optional(),
+    superseded: z.boolean().optional(),
 });
 
 /** Nachblick #344 A3: jede abgelegte Ablehnung ist hier bekannt – ein neuer Grund ohne Eintrag ist ein Typfehler. */
@@ -88,6 +91,8 @@ export interface GenericMutationItem<TType extends string> {
     retryCount: number;
     /** Weg 3 PR 3 (@FU-140): vor dem ersten Senden gesetzt, bleibt bis zum Ende des Eintrags (auch über den Neustart). */
     attempted?: boolean;
+    /** @FU-160: nach „Erneut versuchen“ der Zeitpunkt der ursprünglichen Eingabe; sonst gilt `timestamp`. */
+    firstTimestamp?: number;
 }
 
 export const MAX_RETRIES = 5;
@@ -116,6 +121,8 @@ export interface FailedMutationItem<TType extends string = string> extends Gener
      * abgeschlossen (R3-2a, 55000). Ein Konflikt trägt weiter `conflict`.
      */
     rejection?: StoredRejectionReason;
+    /** @FU-160: Der Server hat inzwischen eine neuere Eingabe bestätigt, die diese ersetzt. Der Eintrag bleibt in der Liste (@FU-004). */
+    superseded?: boolean;
 }
 
 /** Letzter Fehlerabschluss; 'auth' = Anmeldung abgelaufen, die Einträge warten (@FU-158). */
@@ -197,6 +204,8 @@ export interface MutationQueueConfig<TType extends string> {
      * verworfene, schon gestartete Instanz sendet die gespeicherten Einträge ein zweites Mal.
      */
     autoStart?: boolean;
+    /** @FU-160: Ersetzt ein bestätigter Eintrag dieses Typs einen abgelegten jenes Typs desselben Bereichs? Ohne Angabe: nie. */
+    supersedes?: (done: TType, failed: TType) => boolean;
 }
 
 /**
@@ -358,7 +367,11 @@ export class GenericMutationQueue<TType extends string> {
     }
 
     /** Letzter Fehlerabschluss (A-06e): 'transient' | 'permanent' | null nach Erfolg; 'storage' = Gerätespeicher voll (A-07i). */
-    public getLastFailure(): QueueFailureKind | null { return this.lastFailure; }
+    public getLastFailure(): QueueFailureKind | null {
+        // @FU-160: ein echter Fehler gehört zu einem Versuch – warten nur noch nicht versuchte Einträge, gilt er für sie nicht.
+        const stale = this.lastFailure === 'permanent' && this.queue.length > 0 && this.queue.every((item) => item.retryCount === 0);
+        return stale ? null : this.lastFailure;
+    }
 
     public subscribe(listener: (status: MutationQueueStatus) => void): () => void {
         this.listeners.push(listener);
@@ -419,6 +432,7 @@ export class GenericMutationQueue<TType extends string> {
             payload: failedItem.payload,
             timestamp: Date.now(),
             retryCount: 0,
+            firstTimestamp: failedItem.firstTimestamp ?? failedItem.timestamp,
         };
 
         this.queue.push(retriedItem);
@@ -453,6 +467,7 @@ export class GenericMutationQueue<TType extends string> {
                 payload: failedItem.payload,
                 timestamp: Date.now(),
                 retryCount: 0,
+                firstTimestamp: failedItem.firstTimestamp ?? failedItem.timestamp,
             };
             this.queue.push(retriedItem);
         }
@@ -657,6 +672,16 @@ export class GenericMutationQueue<TType extends string> {
 
     private saveFailed() { this.persist(this.config.failedStorageKey, this.failedQueue, 'saveFailedQueue'); }
 
+    /** @FU-160: abgelegte Einträge, die die bestätigte, neuere Eingabe ersetzt, bekommen die Marke `superseded`. */
+    private markSuperseded(done: GenericMutationItem<TType>, scope: string): void {
+        const enteredAt = (item: GenericMutationItem<TType>): number => item.firstTimestamp ?? item.timestamp;
+        const replaced = this.failedQueue.filter((failed) => !failed.superseded && this.inScope(failed, scope)
+            && this.config.supersedes?.(done.type, failed.type) && enteredAt(failed) <= enteredAt(done));
+        if (replaced.length === 0) { return; }
+        for (const failed of replaced) { failed.superseded = true; }
+        this.saveFailed();
+    }
+
     /**
      * Process the queue sequentially.
      * Stops on error (preserving order) unless max retries exceeded.
@@ -734,8 +759,8 @@ export class GenericMutationQueue<TType extends string> {
                         continue;
                     }
 
-                    this.lastFailure = 'permanent'; this.notifyListeners();
                     item.retryCount++;
+                    this.lastFailure = 'permanent'; this.notifyListeners();
 
                     if (item.retryCount >= MAX_RETRIES) {
                         if (import.meta.env.DEV) { console.error(`MutationQueue: Max retries exceeded for ${item.id}. Moving to dead-letter queue.`); }
@@ -760,7 +785,7 @@ export class GenericMutationQueue<TType extends string> {
                     this.queue = this.queue.map((p) => (p.id === next.id ? { ...p, payload: next.payload } : p));
                 }
                 const scope = this.config.scopeOf?.(item.type, item.payload);
-                if (scope) { this.completed.set(scope, this.completedCount(scope) + 1); }
+                if (scope) { this.completed.set(scope, this.completedCount(scope) + 1); this.markSuperseded(item, scope); }
                 this.retryTimer.reset();
                 this.retryTimer.hold = false;
                 this.save();

@@ -20,6 +20,8 @@ const ZUSTAENDE = [
   { name: 'wartet', fall: 'ok', anzeige: 'Auf dem Gerät gespeichert', zeile: null },
   { name: 'nicht-uebernommen', fall: 'konflikt', anzeige: 'Nicht übernommen', zeile: 'Nicht übernommen: Turnier wurde inzwischen auf einem anderen Gerät geändert' },
   { name: 'anmeldung', fall: 'anmeldung', anzeige: 'Auf dem Gerät gespeichert', zeile: 'Deine Anmeldung ist abgelaufen – bitte melde dich neu an' },
+  { name: 'gemischt', fall: 'gemischt', anzeige: 'Nicht übernommen', zeile: '2 weitere' },
+  { name: 'server-stand', fall: 'server-stand', anzeige: 'Nicht übernommen', zeile: null },
 ] as const;
 
 const NUR_BILDER = !!process.env.SPEICHERSTAND_VORHER;
@@ -32,14 +34,27 @@ const warteschlange = (page: Page) => page.evaluate(() => {
   return { wartet: liste('mutation_queue_v1'), abgelegt: liste('mutation_queue_failed_v1') };
 });
 
+/** Gemischte Liste: im Prüfstand gibt es kein Spielfeld – die Quelle der Spieleinträge liefert dort zwei abgelehnte. */
+const zweiSpieleintraege = (page: Page) => page.route('**/features/match-engine/useEngineOutboxSummary.ts*', (route) => route.fulfill({
+  contentType: 'text/javascript',
+  body: 'export function useEngineOutboxSummary() { return { pendingCount: 0, rejectedCount: 2, reviewCount: 0, entries: [], sendBlocked: false, dismiss: () => Promise.resolve() }; }',
+}));
+
 async function speichern(page: Page, zustand: (typeof ZUSTAENDE)[number], name = ''): Promise<void> {
+  if (zustand.name === 'gemischt') { await zweiSpieleintraege(page); }
   await page.goto(`/tests/e2e/harness/speicherstand.html?fall=${zustand.fall}&reiter=settings${name}`);
   await page.getByText('Metadaten bearbeiten').click({ timeout: 30_000 });
   await page.getByLabel(/^Veranstaltungsort/).fill('Halle Z4-4');
   if (zustand.name === 'wartet') { await page.context().setOffline(true); }
   await page.getByRole('button', { name: 'Speichern' }).click();
-  const erwartet = { gespeichert: { wartet: 0, abgelegt: 0 }, wartet: { wartet: 1, abgelegt: 0 }, 'nicht-uebernommen': { wartet: 0, abgelegt: 1 }, anmeldung: { wartet: 1, abgelegt: 0 } }[zustand.name];
+  const erwartet = { gespeichert: { wartet: 0, abgelegt: 0 }, wartet: { wartet: 1, abgelegt: 0 }, 'nicht-uebernommen': { wartet: 0, abgelegt: 1 }, anmeldung: { wartet: 1, abgelegt: 0 }, gemischt: { wartet: 0, abgelegt: 1 }, 'server-stand': { wartet: 0, abgelegt: 1 } }[zustand.name];
   await expect.poll(() => warteschlange(page)).toEqual(erwartet);
+  if (zustand.name === 'server-stand') {
+    await page.getByTestId('sync-status-rejected').click();
+    await page.getByTestId('sync-failed-list').getByRole('button', { name: /verwerfen/i }).click();
+    await page.getByRole('button', { name: 'Verwerfen', exact: true }).click();
+    await expect.poll(() => warteschlange(page)).toEqual({ wartet: 0, abgelegt: 0 });
+  }
 }
 
 test.describe('Speicherstand in der Turnierverwaltung (Prüfstand)', () => {
@@ -55,22 +70,38 @@ test.describe('Speicherstand in der Turnierverwaltung (Prüfstand)', () => {
           await page.setViewportSize({ width: g.width, height: g.height });
           await page.emulateMedia({ colorScheme: thema, reducedMotion: 'reduce' });
           await speichern(page, zustand);
-          const bild = (was: string, ganz = false) => speichereBild(page, testInfo.outputDir, 'SPEICHERSTAND_BILDER', `${zustand.name}-${was}-${g.name}-${thema}`, ganz);
+          // Erst aufnehmen, wenn keine Überblendung mehr läuft: sonst trägt die Marke im Bild noch die Farben von „Ungespeichert“
+          const ruhig = () => page.waitForFunction(() => document.getAnimations().every((lauf) => lauf.playState !== 'running'));
+          const bild = async (was: string, ganz = false) => {
+            await ruhig();
+            await page.evaluate(() => new Promise((fertig) => { requestAnimationFrame(() => requestAnimationFrame(fertig)); }));
+            await speichereBild(page, testInfo.outputDir, 'SPEICHERSTAND_BILDER', `${zustand.name}-${was}-${g.name}-${thema}`, ganz);
+          };
           if (!NUR_BILDER) {
             await expect(page.getByTestId('settings-save-state')).toHaveText(zustand.anzeige);
             if (zustand.zeile) { await expect(page.getByTestId('tournament-sync-line')).toContainText(zustand.zeile, { timeout: 10_000 }); }
             else { await expect(page.getByTestId('tournament-sync-line')).toHaveCount(0); }
+            if (zustand.name === 'server-stand') { await expect(page.getByTestId('sync-awaiting-server-copy')).toContainText('der Stand des Servers wird geladen'); }
             if (zustand.name === 'wartet') { await expect(page.getByTestId('engine-outbox-waiting')).toHaveAttribute('aria-label', '1 Eintrag wartet'); }
             expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'kein seitlicher Überlauf').toBe(true);
           }
           await page.evaluate(() => window.scrollTo(0, 0));
           await bild('kopf');
           if (!NUR_BILDER) { expect((await hartBefunde(page, g.art)).filter((befund) => !BESTAND.some((teil) => befund.includes(teil)))).toEqual([]); }
-          if (zustand.name === 'nicht-uebernommen' && !NUR_BILDER) {
+          if (zustand.name === 'anmeldung' && !NUR_BILDER) {
+            expect((await page.getByTestId('sync-status-login').boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+          }
+          if ((zustand.name === 'nicht-uebernommen' || zustand.name === 'gemischt') && !NUR_BILDER) {
             const taste = page.getByTestId('sync-status-rejected');
             expect((await taste.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
             await taste.click();
             await expect(page.getByTestId('sync-failed-list')).toBeInViewport();
+            // das Kreuz schließt rechts mit der Taste des Eintrags ab
+            const liste = page.getByTestId('sync-failed-list');
+            const rechts = async (was: ReturnType<Page['locator']>) => { const b = await was.boundingBox(); return (b?.x ?? 0) + (b?.width ?? 0); };
+            const kreuz = await rechts(liste.getByRole('button', { name: 'Schließen' }).locator('svg'));
+            expect(Math.abs(kreuz - await rechts(liste.locator('[data-testid^="sync-discard-"]')))).toBeLessThanOrEqual(3);
+            if (zustand.name === 'gemischt') { await expect(liste.getByTestId('sync-failed-match-entries')).toHaveText('2 Spieleinträge ansehen'); }
             await bild('liste');
           }
         });

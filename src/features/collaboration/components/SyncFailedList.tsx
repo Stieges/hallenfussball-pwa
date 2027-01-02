@@ -76,6 +76,11 @@ const styles = {
         minWidth: 44,
         minHeight: 44,
         fontSize: cssVars.fontSizes.md,
+        // Das Kreuz schließt rechts mit den Tasten der Einträge ab, die Fläche zum Treffen bleibt 44 px
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'flex-end',
+        padding: 0,
     } as CSSProperties,
     empty: {
         padding: cssVars.spacing.md,

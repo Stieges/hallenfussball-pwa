@@ -12,7 +12,7 @@ import 'fake-indexeddb/auto';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { Tournament } from '../../models/types';
 
-const session = vi.hoisted(() => ({ userId: null as string | null, failNext: false, returnError: false }));
+const session = vi.hoisted(() => ({ userId: null as string | null, failNext: false, returnError: false, noNetwork: null as Error | null }));
 const net = vi.hoisted(() => ({ online: true }));
 
 const mockStorage = new Map<string, string>();
@@ -42,6 +42,10 @@ vi.mock('../../../lib/supabase', () => ({
           session.failNext = false;
           throw new Error('Sitzungsspeicher nicht lesbar');
         }
+        if (session.noNetwork) {
+          // auth-js: Zugang abgelaufen, Erneuerung scheitert nur am Netz – Sitzung bleibt gespeichert, kommt aber als null zurück.
+          return { data: { session: null }, error: session.noNetwork };
+        }
         if (session.returnError) {
           // Fehler mit noch vorhandenen Sitzungsdaten: der Fehler gewinnt (Halt).
           return { data: { session: { user: { id: 'A' } } }, error: new Error('refresh failed') };
@@ -55,6 +59,7 @@ vi.mock('../../../lib/supabase', () => ({
   },
 }));
 
+import { AuthApiError, AuthRetryableFetchError } from '@supabase/supabase-js';
 import { MutationQueue } from '../MutationQueue';
 
 function createMockRepo() {
@@ -96,6 +101,7 @@ describe('MutationQueue Konto-Ausgang (A-07b, @FU-006 / @FU-019)', () => {
     session.userId = 'A';
     session.failNext = false;
     session.returnError = false;
+    session.noNetwork = null;
     net.online = true;
     vi.stubGlobal("navigator", { get onLine() { return net.online; } });
   });
@@ -175,6 +181,64 @@ describe('MutationQueue Konto-Ausgang (A-07b, @FU-006 / @FU-019)', () => {
 
       expect(repo.save).not.toHaveBeenCalled();
       expect(queue.getPendingCount()).toBe(1);
+      expect(storedItems('mutation_queue_v1:A')[0].retryCount).toBe(0);
+    });
+  });
+
+  describe('@FU-159: Anmeldung muss erneuert werden, dafür fehlt nur das Netz', () => {
+    it('kein Halt, kein Fehlversuch, nichts verbrannt; mit Netz wird ohne neue Anmeldung gesendet', async () => {
+      const repo = createMockRepo();
+      session.noNetwork = new AuthRetryableFetchError('Failed to fetch', 0);
+      const queue = track(new MutationQueue(repo as never, undefined, undefined, 'A'));
+      queue.enqueue('SAVE_TOURNAMENT', tournament('t1'));
+      await flush();
+      await vi.advanceTimersByTimeAsync(120_000);
+      await flush();
+
+      expect(repo.save).not.toHaveBeenCalled();
+      expect(queue.getLastFailure()).toBe('transient');
+      expect(queue.getPendingCount()).toBe(1);
+      expect(queue.getFailedCount()).toBe(0);
+      expect(storedItems('mutation_queue_v1:A')[0].retryCount).toBe(0);
+
+      session.noNetwork = null;
+      await vi.advanceTimersByTimeAsync(120_000);
+      await flush();
+      expect(repo.save).toHaveBeenCalledTimes(1);
+      expect(queue.getPendingCount()).toBe(0);
+    });
+
+    it('unter einem anderen Konto geht auch nach dem Netzausfall nichts raus', async () => {
+      const repo = createMockRepo();
+      session.noNetwork = new AuthRetryableFetchError('Failed to fetch', 0);
+      const queue = track(new MutationQueue(repo as never, undefined, undefined, 'A'));
+      queue.enqueue('SAVE_TOURNAMENT', tournament('t1'));
+      await flush();
+      session.noNetwork = null;
+      session.userId = 'B';
+      await vi.advanceTimersByTimeAsync(120_000);
+      await flush();
+
+      expect(repo.save).not.toHaveBeenCalled();
+      expect(queue.getLastFailure()).toBe('auth');
+      expect(queue.getPendingCount()).toBe(1);
+    });
+
+    it.each([
+      ['Sitzung entfernt', null],
+      ['Erneuerung endgültig abgelehnt', new AuthApiError('Invalid Refresh Token', 400, 'refresh_token_not_found')],
+    ])('Gegenbeispiel %s: Halt mit Anmeldehinweis', async (_name, fehler) => {
+      const repo = createMockRepo();
+      session.userId = null;
+      session.noNetwork = fehler;
+      const queue = track(new MutationQueue(repo as never, undefined, undefined, 'A'));
+      queue.enqueue('SAVE_TOURNAMENT', tournament('t1'));
+      await flush();
+      await vi.advanceTimersByTimeAsync(120_000);
+      await flush();
+
+      expect(repo.save).not.toHaveBeenCalled();
+      expect(queue.getLastFailure()).toBe('auth');
       expect(storedItems('mutation_queue_v1:A')[0].retryCount).toBe(0);
     });
   });

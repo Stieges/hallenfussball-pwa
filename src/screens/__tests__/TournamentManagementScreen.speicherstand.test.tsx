@@ -6,8 +6,9 @@
 import 'fake-indexeddb/auto';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import type { ContextType } from 'react';
+import { AuthRetryableFetchError } from '@supabase/supabase-js';
 
 vi.unmock('i18next');
 vi.unmock('react-i18next');
@@ -43,6 +44,25 @@ import { teamSlot } from '../../core/models/matchSlot';
 import type { Tournament } from '../../types/tournament';
 import { TournamentManagementScreen } from '../TournamentManagementScreen';
 
+/** Nur für die Fälle mit Konto an der Warteschlange: die Sitzung, die auth-js liefert. `null` = die echte Bibliotheks-Brücke. */
+const sitzung = vi.hoisted((): { client: unknown } => ({ client: null }));
+vi.mock('../../lib/supabase', async (importOriginal) => {
+  const echt = await importOriginal<typeof import('../../lib/supabase')>();
+  return { ...echt, get supabase() { return sitzung.client ?? echt.supabase; } };
+});
+
+/** Abgelehnte Spieleinträge der Übertragung vom Spielfeld; `0` = die echte Quelle (ohne Anbieter: leer). */
+const spiel = vi.hoisted(() => ({ abgelehnt: 0 }));
+vi.mock('../../features/match-engine/useEngineOutboxSummary', async (importOriginal) => {
+  const echt = await importOriginal<typeof import('../../features/match-engine/useEngineOutboxSummary')>();
+  return {
+    useEngineOutboxSummary: (id: string) => {
+      const ergebnis = echt.useEngineOutboxSummary(id);
+      return spiel.abgelehnt === 0 ? ergebnis : { ...ergebnis, rejectedCount: spiel.abgelehnt };
+    },
+  };
+});
+
 await initRealDeI18n();
 
 const ID = 'live-cup';
@@ -56,14 +76,17 @@ const startCup = (): Tournament => ({
   location: { name: 'Sporthalle Nord' }, sportId: 'football-indoor', version: 1, serverVersion: 1,
 });
 
-type Antwort = 'ok' | 'konflikt' | 'anmeldung' | 'ungueltig';
+type Antwort = 'ok' | 'konflikt' | 'anmeldung' | 'ungueltig' | 'stoerung' | 'haengt';
 
 /** Nachgebauter Server: ein Stand mit Version, `antwort` bestimmt, was er beim Speichern tut. */
 function fakeCloud() {
-  const state = { antwort: 'ok' as Antwort, server: startCup(), gesendet: 0 };
+  const state = { antwort: 'ok' as Antwort, server: startCup(), gesendet: 0, kopie: Promise.resolve() };
   const methods: Record<string, unknown> = {
     get: () => Promise.resolve(structuredClone(state.server)),
-    getWithMatchRevisions: () => Promise.resolve({ tournament: structuredClone(state.server), matchRevisions: new Map<string, number>() }),
+    getWithMatchRevisions: async () => {
+      await state.kopie;
+      return { tournament: structuredClone(state.server), matchRevisions: new Map<string, number>() };
+    },
     save: async (t: Tournament) => {
       await Promise.resolve();
       state.gesendet += 1;
@@ -74,6 +97,8 @@ function fakeCloud() {
       }
       if (state.antwort === 'ungueltig') { throw Object.assign(new Error('invalid input'), { code: '22007' }); }
       if (state.antwort === 'anmeldung') { throw new AuthenticationError('Sitzung beendet'); }
+      if (state.antwort === 'stoerung') { throw new Error('unerwartete Antwort'); }
+      if (state.antwort === 'haengt') { await new Promise<never>(() => undefined); }
       const version = (state.server.version ?? 1) + 1;
       state.server = { ...structuredClone(t), version, serverVersion: version };
       return version;
@@ -90,12 +115,14 @@ const online = (wert: boolean): void => {
   window.dispatchEvent(new Event(wert ? 'online' : 'offline'));
 };
 
-async function aufbauen(options: { reiter?: string; konto?: boolean; weiteresTurnier?: boolean } = {}) {
+function Adresse() { return <output data-testid="adresse">{useLocation().pathname}</output>; }
+
+async function aufbauen(options: { reiter?: string; konto?: boolean; accountId?: string } = {}) {
   const cloud = fakeCloud();
   const lokal = new LocalStorageRepository();
-  await lokal.save(startCup());
+  await lokal.save(options.accountId === undefined ? startCup() : { ...startCup(), ownerId: options.accountId });
   const konto = options.konto ?? true;
-  const offline = konto ? new OfflineRepository(lokal, cloud.repo) : null;
+  const offline = konto ? new OfflineRepository(lokal, cloud.repo, options.accountId) : null;
   const repositories = {
     tournamentRepository: offline ?? lokal, liveMatchRepository: new LocalStorageLiveMatchRepository(),
     isRealtimeEnabled: false, supabaseLiveMatchRepo: null, publicLiveMatchRepo: null,
@@ -103,6 +130,7 @@ async function aufbauen(options: { reiter?: string; konto?: boolean; weiteresTur
   render(
     <ToastProvider>
       <MemoryRouter initialEntries={[`/tournament/${ID}/${options.reiter ?? 'settings'}`]}>
+        <Adresse />
         <RepositoryContext.Provider value={repositories}>
           <TournamentManagementScreen tournamentId={ID} onNavigateToLogin={vi.fn()} onNavigateToRegister={vi.fn()} onNavigateToProfile={vi.fn()} />
         </RepositoryContext.Provider>
@@ -131,7 +159,7 @@ function leererGeraetespeicher(): void {
 }
 
 describe('Turnierverwaltung: ehrlicher Speicherstand', () => {
-  beforeEach(() => { leererGeraetespeicher(); online(true); });
+  beforeEach(() => { leererGeraetespeicher(); online(true); sitzung.client = null; spiel.abgelehnt = 0; });
   afterEach(() => { online(true); });
 
   it('@FU-157 Server bestätigt → „Gespeichert“, kein Hinweis im Kopf', async () => {
@@ -230,6 +258,103 @@ describe('Turnierverwaltung: ehrlicher Speicherstand', () => {
     await waitFor(() => { expect(screen.queryByTestId('tournament-sync-line')).toBeNull(); });
     expect(cloud.state.server.location.name).toBe('Halle Z4-4');
     expect(speicherstand()).toBe('Gespeichert');
+  });
+
+  it('@FU-158 neben dem Hinweis führt „Anmelden“ zur Anmeldung; andere Wartegründe haben die Taste nicht', async () => {
+    const { cloud } = await aufbauen();
+    cloud.state.antwort = 'anmeldung';
+    await ortSpeichern('Halle Z4-4');
+    const zeile = await screen.findByTestId('tournament-sync-line', {}, { timeout: 10000 });
+    fireEvent.click(within(zeile).getByRole('button', { name: 'Anmelden' }));
+    expect(screen.getByTestId('adresse')).toHaveTextContent('/login');
+  });
+
+  it('@FU-159 Anmeldung muss erneuert werden, dafür fehlt nur das Netz → kein „abgelaufen“; mit Netz ohne neue Anmeldung übertragen', async () => {
+    let netz = false;
+    sitzung.client = {
+      auth: {
+        getSession: () => Promise.resolve(netz
+          ? { data: { session: { user: { id: 'konto-a' } } }, error: null }
+          : { data: { session: null }, error: new AuthRetryableFetchError('Failed to fetch', 0) }),
+      },
+    };
+    const { cloud } = await aufbauen({ accountId: 'konto-a' });
+    await ortSpeichern('Halle Z4-4');
+    await screen.findByTestId('engine-outbox-waiting', {}, { timeout: 10000 });
+    await act(async () => { await new Promise((r) => setTimeout(r, 1500)); });
+    expect(document.body.textContent).not.toMatch(/abgelaufen/i);
+    expect(screen.queryByRole('button', { name: 'Anmelden' })).toBeNull();
+    expect(speicherstand()).toBe('Auf dem Gerät gespeichert');
+    expect(cloud.state.gesendet).toBe(0);
+
+    netz = true;
+    await waitFor(() => { expect(speicherstand()).toBe('Gespeichert'); }, { timeout: 30000 });
+    expect(cloud.state.server.location.name).toBe('Halle Z4-4');
+  }, 45000);
+
+  it('@FU-160 nach Ablehnung berichtigt und vom Server bestätigt → „Gespeichert“; die rote Zeile zum alten Eintrag bleibt (@FU-004)', async () => {
+    const { cloud } = await aufbauen();
+    cloud.state.antwort = 'ungueltig';
+    await ortSpeichern('Halle Z4-4');
+    await screen.findByTestId('tournament-sync-line', {}, { timeout: 10000 });
+    expect(speicherstand()).toBe('Nicht übernommen');
+
+    cloud.state.antwort = 'ok';
+    await ortSpeichern('Halle Z4-5');
+    await waitFor(() => { expect(speicherstand()).toBe('Gespeichert'); }, { timeout: 10000 });
+    expect(cloud.state.server.location.name).toBe('Halle Z4-5');
+    expect(screen.getByTestId('tournament-sync-line').textContent).toContain('Nicht übernommen – ungültiger Wert');
+  });
+
+  it('@FU-160 nach Ablehnung neu eingegeben, Server antwortet noch nicht → nirgends „Übertragung gestört“', async () => {
+    const { cloud } = await aufbauen();
+    cloud.state.antwort = 'ungueltig';
+    await ortSpeichern('Halle Z4-4');
+    await screen.findByTestId('tournament-sync-line', {}, { timeout: 10000 });
+
+    cloud.state.antwort = 'haengt';
+    await ortSpeichern('Halle Z4-5');
+    expect(document.body.textContent).not.toMatch(/gestört/i);
+    await act(async () => { await new Promise((r) => setTimeout(r, 1500)); });
+    expect(document.body.textContent).not.toMatch(/gestört/i);
+  });
+
+  it('Gegenbeispiel @FU-160: ein laufender Ausfall (der Versuch scheitert) zeigt „Übertragung gestört“', async () => {
+    const { cloud } = await aufbauen();
+    cloud.state.antwort = 'stoerung';
+    await ortSpeichern('Halle Z4-4');
+    await waitFor(() => { expect(document.body.textContent).toMatch(/Übertragung gestört/); }, { timeout: 10000 });
+  });
+
+  it('@FU-160 verworfen, Stand des Servers noch nicht geladen → „Nicht übernommen“; geladen → „Gespeichert“', async () => {
+    const { cloud } = await aufbauen();
+    cloud.state.antwort = 'konflikt';
+    await ortSpeichern('Halle Z4-4');
+    const zeile = await screen.findByTestId('tournament-sync-line', {}, { timeout: 10000 });
+    let laden: () => void = () => undefined;
+    cloud.state.kopie = new Promise<void>((resolve) => { laden = resolve; });
+    fireEvent.click(within(zeile).getByTestId('sync-status-rejected'));
+    fireEvent.click(within(screen.getByTestId('sync-failed-list')).getByRole('button', { name: /verwerfen/i }));
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Verwerfen' })); await Promise.resolve(); });
+    expect(speicherstand()).toBe('Nicht übernommen');
+
+    await act(async () => { laden(); await Promise.resolve(); });
+    await waitFor(() => { expect(speicherstand()).toBe('Gespeichert'); }, { timeout: 5000 });
+  });
+
+  it('@FU-126 Turnierdaten und Spieleinträge zugleich abgelehnt: EIN Hinweis mit gemeinsamer Zahl, die Taste führt zu beiden', async () => {
+    spiel.abgelehnt = 2;
+    const { cloud } = await aufbauen();
+    cloud.state.antwort = 'konflikt';
+    await ortSpeichern('Halle Z4-4');
+    const zeile = await screen.findByTestId('tournament-sync-line', {}, { timeout: 10000 });
+    expect(screen.getAllByTestId('tournament-sync-line')).toHaveLength(1);
+    expect(screen.getAllByTestId('sync-status-rejected')).toHaveLength(1);
+    expect(zeile.textContent).toContain('2 weitere');
+    const taste = within(zeile).getByTestId('sync-status-rejected');
+    expect(taste).toHaveAttribute('data-rejected', '3');
+    fireEvent.click(taste);
+    expect(within(screen.getByTestId('sync-failed-list')).getByTestId('sync-failed-match-entries').textContent).toBe('2 Spieleinträge ansehen');
   });
 
   it('Gegenbeispiel: die Warteschlange hält nur Einträge eines anderen Turniers → dieser Kopf sagt nichts', async () => {

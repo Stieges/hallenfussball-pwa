@@ -1,7 +1,7 @@
 /**
  * Prüfstand „Speicherstand im Kopf“ (@FU-126, @FU-157, @FU-158): echte Turnierverwaltung, echtes `OfflineRepository` mit
  * echter Warteschlange und echten Texten; nachgebaut ist nur der Server (Versionsstand im Speicher). Nur Testumgebung.
- * Adresse: `?reiter=settings|schedule|tabellen|monitor|teams`, `?fall=ok|konflikt|anmeldung|konto-los`, `?name=lang`.
+ * Adresse: `?reiter=settings|schedule|tabellen|monitor|teams`, `?fall=ok|konflikt|anmeldung|konto-los|gemischt|server-stand`, `?name=lang`.
  * Die Warteschlange läuft ohne Kontoangabe: die Konto-Wache vor dem Senden bräuchte eine echte Anmeldung.
  * Importiert nur, was es auch vor der Änderung gab, damit Vorher-Bilder dieselben Daten zeigen.
  */
@@ -48,12 +48,16 @@ const start = {
 
 /** Der nachgebaute Server: ein Stand mit Version; `fall` legt fest, wie er auf das Speichern antwortet. */
 let server: Tournament = structuredClone(start);
+let abgelehnt = false;
 const schreiben: Record<string, (...args: never[]) => Promise<unknown>> = {
   get: () => Promise.resolve(structuredClone(server)),
-  getWithMatchRevisions: () => Promise.resolve({ tournament: structuredClone(server), matchRevisions: new Map<string, number>() }),
+  getWithMatchRevisions: () => fall === 'server-stand' && abgelehnt
+    ? new Promise<never>(() => undefined) // der Server-Stand nach „Verwerfen“ kommt nicht an
+    : Promise.resolve({ tournament: structuredClone(server), matchRevisions: new Map<string, number>() }),
   save: async (t: Tournament) => {
     await Promise.resolve();
-    if (fall === 'konflikt') {
+    if (fall === 'konflikt' || fall === 'gemischt' || fall === 'server-stand') {
+      abgelehnt = true;
       server = { ...server, location: { name: 'Marias Halle' }, version: 2, serverVersion: 2 };
       throw new OptimisticLockError('save_tournament: conflict');
     }
