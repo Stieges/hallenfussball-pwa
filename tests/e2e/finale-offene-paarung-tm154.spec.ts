@@ -4,6 +4,8 @@
  *  Zeile 1: Platzhalter ohne Tor-Felder, ohne „Ergebnis speichern“, ohne „Nicht angetreten“
  *  Zeile 2: sind beide Halbfinale entschieden, stehen die Teams dort und die Eingabe ist da
  *  Zeile 3: steht erst ein Team fest, bleibt die Eingabe gesperrt
+ * Im Stand „offen“ hat kein Halbfinale ein Ergebnis: Den Sieger eines entschiedenen Spiels trägt die App ohne Konto beim
+ * Öffnen gleich ins Finale ein (@TM-251), der Platzhalter stünde nur kurz da.
  * Bilder nach TM154_BILDER (sonst in den Ausgabeordner des Tests). Läuft nur im Projekt `desktop` (setzt die Fenstergröße selbst).
  */
 import { mkdirSync } from 'node:fs';
@@ -39,7 +41,7 @@ function turnier(stand: Stand): Record<string, unknown> {
     id: ID, title: 'Hallencup Nord',
     extra: {
       groupSystem: 'groupsAndFinals', numberOfTeams: 4, finals: { enabled: true },
-      matches: [halbfinale(HF1, 10, 1, 2, true), halbfinale(HF2, 11, 3, 4, stand === 'entschieden'), finale],
+      matches: [halbfinale(HF1, 10, 1, 2, stand !== 'offen'), halbfinale(HF2, 11, 3, 4, stand === 'entschieden'), finale],
     },
   });
 }

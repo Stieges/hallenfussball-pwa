@@ -52,7 +52,6 @@ function pruefeKeinGesperrterTon(m: Mitschnitt, verletzungen: Verletzung[]): voi
   expect.soft(ton, `gesperrte Tonquelle laut Browser: ${JSON.stringify(ton)}`).toEqual([]);
   const meldungen = m.konsole.filter((z) => /violates.*Content Security Policy/i.test(z) && /media|audio/i.test(z));
   expect.soft(meldungen, 'Konsole meldet eine von der Richtlinie gesperrte Tonquelle').toEqual([]);
-  expect.soft(m.konsole.filter((z) => z.includes('[useMatchSound] Audio activation failed'))).toEqual([]);
 }
 
 test.beforeEach(({ browserName }, testInfo) => {

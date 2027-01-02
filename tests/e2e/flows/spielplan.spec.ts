@@ -6,10 +6,8 @@
  * Testet:
  * - Mobile Layout (Cards vertikal)
  * - Desktop Layout (Rows horizontal)
- * - Score-Circle Zustände (Geplant/Live/Beendet)
- * - Progress-Ring für Live-Spiele
- * - Tap-/Click-Logik
- * - Inline-Expand (Detail, Live, Start) und das Blatt „Endergebnis“
+ * - Ergebnisfeld (Größe am Handy und am Laptop, Menü bei laufendem Spiel)
+ * - Tap-/Click-Logik und das Blatt „Endergebnis“
  * - Score-Eingabe via Stepper
  * - Cockpit-Integration
  *
@@ -174,6 +172,16 @@ async function oeffneKorrektur(page: Page, matchId: string): Promise<void> {
   await expect(page.getByTestId('cockpit-korrektur-dialog')).toBeVisible();
 }
 
+/** @SL-195: jedes sichtbare Ergebnisfeld der ersten Karte ist als Tippfläche mindestens 44×44 px groß. */
+async function pruefeErgebnisfeld(page: Page): Promise<void> {
+  const felder = page.locator('[data-match-card]:visible').first().locator('[data-score-circle]:visible');
+  await expect(felder.first()).toBeVisible({ timeout: 10_000 });
+  for (const feld of await felder.all()) {
+    const box = await feld.boundingBox();
+    expect(Math.min(box?.width ?? 0, box?.height ?? 0), 'Ergebnisfeld mindestens 44×44 px').toBeGreaterThanOrEqual(43.9);
+  }
+}
+
 // =============================================================================
 // SECTION 11.1: Mobile Layout
 // =============================================================================
@@ -216,22 +224,9 @@ test.describe('Spielplan 2.0 - Mobile Layout', () => {
     expect(count).toBeGreaterThan(0);
   });
 
-  test('Mobile: Score-Circle Touch-Target mindestens 44px', async ({ page }) => {
-    // GIVEN - Navigate to Spielplan
+  test('@SL-195:teil am Handy ist das Ergebnisfeld mindestens 44×44 px groß', async ({ page }) => {
     await navigateToSpielplan(page);
-
-    // THEN - Score circle should have minimum 44px touch target (WCAG)
-    const scoreCircle = page.locator('[data-score-circle]').first();
-
-    if (await scoreCircle.isVisible()) {
-      const boundingBox = await scoreCircle.boundingBox();
-      expect(boundingBox).not.toBeNull();
-      if (boundingBox) {
-        // Score circle should be at least 44px (concept says 56px)
-        expect(boundingBox.width).toBeGreaterThanOrEqual(44);
-        expect(boundingBox.height).toBeGreaterThanOrEqual(44);
-      }
-    }
+    await pruefeErgebnisfeld(page);
   });
 
   test('Mobile: Card-Tap öffnet die Aktionsauswahl, „Ergebnis eintragen“ dann das Blatt „Endergebnis“ (@SL-193, @SL-195)', async ({ page }) => {
@@ -287,42 +282,11 @@ test.describe('Spielplan 2.0 - Desktop Layout', () => {
     await expect(page.locator('.desktop-view').first()).toBeVisible();
   });
 
-  test('Desktop: Score-Circle zeigt korrekten Status', async ({ page }) => {
-    // GIVEN - Navigate to Spielplan
+  test('@SL-195:teil am Laptop ist das Ergebnisfeld mindestens 44×44 px groß', async ({ page }) => {
     await navigateToSpielplan(page);
-
-    // THEN - Score circles der Liste (nicht die der Karte „Läuft / Nächstes Spiel“ oben, @ZP-109: ihre Kästen sind beim nächsten Spiel leer) sollten sichtbar sein
-    const scoreCircles = page.locator('[data-match-card] [data-score-circle]');
-    const count = await scoreCircles.count();
-
-    if (count > 0) {
-      // At least one score circle should be visible
-      await expect(scoreCircles.first()).toBeVisible();
-
-      // Geplante Spiele sollten "VS" oder "--" anzeigen
-      const firstCircle = scoreCircles.first();
-      const circleText = await firstCircle.textContent();
-      // Should contain either "VS", score like "0:0", or time
-      expect(circleText).toBeTruthy();
-    }
+    await pruefeErgebnisfeld(page);
   });
 
-  test('Desktop: Row-Click öffnet Expand', async ({ page }) => {
-    // GIVEN - Navigate to Spielplan
-    await navigateToSpielplan(page);
-
-    // WHEN - Click on a match row
-    const matchRow = page.locator('.desktop-view [role="article"]').first();
-    if (await matchRow.isVisible()) {
-      await matchRow.click();
-
-      // THEN - Expand content should become visible
-      await page.waitForTimeout(300);
-
-      // Check for any kind of expanded state - expand should open
-      // Test documents expected behavior
-    }
-  });
 });
 
 // =============================================================================
@@ -348,31 +312,6 @@ test.describe('Spielplan 2.0 - Progress-Ring', () => {
     } catch {
       // Ignore cleanup errors
     }
-  });
-
-  test('Progress-Ring nur bei Live-Spielen sichtbar', async ({ page }) => {
-    // GIVEN - Navigate to Spielplan (no live matches yet)
-    await page.goto('/#/');
-    await page.waitForLoadState('networkidle');
-    await page.getByText('Spielplan Test Turnier').click();
-
-    // First check Spielplan - should have NO progress ring initially
-    await clickSpielplanTab(page);
-    await page.waitForTimeout(500);
-
-    // Check if progress ring exists before starting match
-    const progressRingBefore = page.locator('[data-testid="progress-ring"], .progress-ring, svg circle[stroke-dasharray]');
-    await progressRingBefore.first().isVisible().catch(() => false);
-
-    // WHEN - Start a match in Live Cockpit
-    await startMatchInCockpit(page);
-
-    // Go back to Spielplan
-    await clickSpielplanTab(page);
-    await page.waitForTimeout(1000);
-
-    // THEN - Progress ring should now be visible for the live match
-    // Note: The exact selector depends on implementation
   });
 
   test('@OB-039 Live-Abzeichen im Live-Rot, nicht im Fehler-Rot', async ({ page }) => {
@@ -459,61 +398,6 @@ test.describe('Spielplan 2.0 - Tap/Click Logik', () => {
     await expect(page.getByTestId('result-sheet')).toHaveCount(0);
   });
 
-  test('Circle-Tap bei laufendem Spiel zeigt Events + Cockpit-Link', async ({ page }) => {
-    // GIVEN - Start a match
-    await page.goto('/#/');
-    await page.waitForLoadState('networkidle');
-    await page.getByText('Spielplan Test Turnier').click();
-    await startMatchInCockpit(page);
-
-    // Navigate to Spielplan
-    await clickSpielplanTab(page);
-    await page.waitForTimeout(500);
-
-    // WHEN - Click on score circle of the live match
-    const liveCard = page.locator('.group-stage-schedule').first();
-    const scoreCircle = liveCard.locator('[data-score-circle]').first();
-
-    if (await scoreCircle.isVisible()) {
-      await scoreCircle.click();
-      await page.waitForTimeout(300);
-
-      // THEN - Should show events list and "Zum Cockpit" button
-      // Verify cockpit button exists
-      await page.locator('button, a').filter({ hasText: /Cockpit/i }).first().waitFor({ state: 'attached', timeout: 2000 }).catch(() => { /* optional element */ });
-    }
-  });
-
-  test('Circle-Tap bei beendetem Spiel zeigt Detail-Expand', async ({ page }) => {
-    // GIVEN - Start, play, and finish a match
-    await page.goto('/#/');
-    await page.waitForLoadState('networkidle');
-    await page.getByText('Spielplan Test Turnier').click();
-    await startMatchInCockpit(page);
-
-    // Score a goal
-    await page.getByTestId('goal-button-home').click();
-    await schliesseTorAuswahl(page);
-
-    // Pause and finish
-    await page.getByTestId('match-pause-button').click();
-    await abpfiffHalten(page);
-    await expect(page.getByRole('alertdialog')).toHaveCount(0); // die Rückfrage ist beantwortet
-    await page.waitForTimeout(500);
-
-    // Navigate to Spielplan
-    await clickSpielplanTab(page);
-    await page.waitForTimeout(500);
-
-    // WHEN - Click on score circle of finished match
-    const scoreCircle = page.locator('[data-score-circle]').first();
-    if (await scoreCircle.isVisible()) {
-      await scoreCircle.click();
-
-      // THEN - Detail expand should show
-      // Test documents expected behavior
-    }
-  });
 });
 
 // =============================================================================
@@ -603,60 +487,29 @@ test.describe('Spielplan 2.0 - Cockpit-Integration', () => {
     }
   });
 
-  test('Live-Spiele sind im Spielplan read-only', async ({ page }) => {
-    // GIVEN - Start a match in cockpit
+  test('@SL-193:teil @SL-195:teil läuft das Spiel, zeigt der Tipp aufs Ergebnisfeld „Zum Cockpit“ und „Spiel beenden und Ergebnis eintragen“ statt der Eingabe; „Zum Cockpit“ führt zu diesem Spiel', async ({ page }) => {
+    // GIVEN - Spiel 1 läuft, Stand 1:0
     await page.goto('/#/');
-    await page.waitForLoadState('networkidle');
     await page.getByText('Spielplan Test Turnier').click();
     await startMatchInCockpit(page);
+    await page.getByTestId('goal-button-home').click();
+    await schliesseTorAuswahl(page);
 
-    // Navigate to Spielplan
+    // WHEN - Tipp auf das Ergebnisfeld des laufenden Spiels im Spielplan
     await clickSpielplanTab(page);
-    await page.waitForTimeout(500);
+    await page.locator('[data-match-card]:visible').first().locator('[data-score-circle]:visible').first().click();
 
-    // WHEN - Try to click on the live match card
-    const liveMatchCard = page.locator('.group-stage-schedule').first();
-    const cardContent = liveMatchCard.locator('[role="article"], > div > div').first();
+    // THEN - genau die zwei Aktionen, keine Eingabe
+    await expect(page.getByTestId('match-action-menu')).toBeVisible();
+    await expect(page.getByTestId('match-action-toCockpit')).toHaveText('Zum Cockpit');
+    await expect(page.getByTestId('match-action-endAndEnter')).toHaveText('Spiel beenden und Ergebnis eintragen');
+    await expect(page.locator('button[data-testid^="match-action-"]:not([data-testid="match-action-menu-close"])')).toHaveCount(2);
+    await expect(page.getByTestId('result-sheet')).toHaveCount(0);
 
-    if (await cardContent.isVisible()) {
-      await cardContent.click();
-      await page.waitForTimeout(300);
-
-      // THEN - Should NOT show editable stepper (score is controlled by cockpit)
-      // Either expand is disabled, or shows read-only info
-      // For live matches, stepper should not be available OR
-      // a message should indicate cockpit controls the score
-      await page.locator('[data-testid="stepper-increment"]').first().isVisible().catch(() => false);
-    }
-  });
-
-  test('"Zum Cockpit" Button navigiert korrekt', async ({ page }) => {
-    // GIVEN - Start a match and navigate to Spielplan
-    await page.goto('/#/');
-    await page.waitForLoadState('networkidle');
-    await page.getByText('Spielplan Test Turnier').click();
-    await startMatchInCockpit(page);
-
-    await clickSpielplanTab(page);
-    await page.waitForTimeout(500);
-
-    // Click on score circle to show live info expand
-    const scoreCircle = page.locator('[data-score-circle]').first();
-    if (await scoreCircle.isVisible()) {
-      await scoreCircle.click();
-      await page.waitForTimeout(300);
-
-      // WHEN - Click "Zum Cockpit" button
-      const cockpitButton = page.locator('button').filter({ hasText: /Cockpit/i }).first();
-      if (await cockpitButton.isVisible()) {
-        await cockpitButton.click();
-        await page.waitForTimeout(500);
-
-        // THEN - Should navigate to Live Cockpit with the match loaded
-        await expect(page.getByTestId('scoreboard')).toBeVisible({ timeout: 5000 });
-        await expect(page.getByTestId('match-pause-button')).toBeVisible();
-      }
-    }
+    await page.getByTestId('match-action-toCockpit').click();
+    await expect(page.getByTestId('match-pause-button')).toBeVisible();
+    await expect(page.getByTestId('scoreboard-box-links')).toHaveText('1');
+    await expect(page.getByTestId('scoreboard-box-rechts')).toHaveText('0');
   });
 
   test('@EK-001:teil @EK-063:teil im Spielplan mit Grund korrigiert: das neue Ergebnis des beendeten Spiels bleibt nach dem Neuladen gespeichert', async ({ page }) => {
@@ -697,61 +550,6 @@ test.describe('Spielplan 2.0 - Cockpit-Integration', () => {
 });
 
 // =============================================================================
-// Design Token Validation
-// =============================================================================
-
-test.describe('Spielplan 2.0 - Design Tokens', () => {
-  // Skip iPhone - Safe Area viewport emulation causes click interception issues
-  test.beforeEach(async ({ seedIndexedDB }, testInfo) => {
-    test.skip(testInfo.project.name.includes('iPhone'), 'Skipping on iPhone due to Safe Area emulation issues');
-
-    const tournament = createTestTournament();
-    await seedIndexedDB({
-      tournaments: [tournament]
-    });
-  });
-
-  test.afterEach(async ({ page }) => {
-    try {
-      await page.evaluate(() => {
-        localStorage.removeItem('tournaments');
-      });
-    } catch {
-      // Ignore cleanup errors
-    }
-  });
-
-  test('Ergebnis-Fläche ist ein Touch-Ziel von mindestens 44×44 px (@OB-064: der Kreis entfällt)', async ({ page }) => {
-    // GIVEN - Navigate to Spielplan
-    await navigateToSpielplan(page);
-
-    // THEN - Das Klickziel ins Cockpit (Torzahl bzw. Ergebnis) bleibt mindestens 44×44 px groß; 56×56 px galt dem Kreis (Variante D)
-    const scoreCircle = page.locator('[data-score-circle]').first();
-    if (await scoreCircle.isVisible()) {
-      const boundingBox = await scoreCircle.boundingBox();
-      expect(boundingBox).not.toBeNull();
-      if (boundingBox) {
-        expect(boundingBox.width).toBeGreaterThanOrEqual(44);
-        expect(boundingBox.height).toBeGreaterThanOrEqual(44);
-      }
-    }
-  });
-
-  test('Keine hardcoded Farben in kritischen UI-Elementen', async ({ page }) => {
-    // GIVEN - Navigate to Spielplan
-    await navigateToSpielplan(page);
-
-    // THEN - Primary elements should use CSS variables or token-based colors
-    // Check that primary color (#00E676) is used via CSS variable
-    const primaryElement = page.locator('[data-score-circle]').first();
-    if (await primaryElement.isVisible()) {
-      // Verify element styles can be computed (design token validation)
-      await primaryElement.evaluate((el) => window.getComputedStyle(el));
-    }
-  });
-});
-
-// =============================================================================
 // Accessibility Tests
 // =============================================================================
 
@@ -781,14 +579,9 @@ test.describe('Spielplan 2.0 - Accessibility', () => {
     // GIVEN - Navigate to Spielplan
     await navigateToSpielplan(page);
 
-    // THEN - Cards should have aria-label for screen readers
-    const matchRow = page.locator('[role="article"]').first();
-    if (await matchRow.isVisible()) {
-      const ariaLabel = await matchRow.getAttribute('aria-label');
-      expect(ariaLabel).toBeTruthy();
-      // Label should contain "Spiel" and team names
-      expect(ariaLabel).toMatch(/Spiel|Match/i);
-    }
+    // THEN - Cards should have aria-label for screen readers, containing "Spiel" and team names
+    const matchRow = page.locator('[role="article"]:visible').first();
+    await expect(matchRow).toHaveAttribute('aria-label', /Spiel|Match/i);
   });
 
   test('Interactive Elemente sind fokussierbar', async ({ page }) => {
@@ -810,28 +603,6 @@ test.describe('Spielplan 2.0 - Accessibility', () => {
     expect(['BUTTON', 'A', 'INPUT', 'DIV', 'BODY']).toContain(focusedElement);
   });
 
-  test('Touch-Targets sind mindestens 44×44px (WCAG)', async ({ page }) => {
-    // Note: This test focuses on critical touch targets (score circles, stepper buttons)
-    // Small utility buttons are exempt from this check
-
-    // GIVEN - Navigate to Spielplan
-    await navigateToSpielplan(page);
-
-    // THEN - Critical touch targets (score circles) should be at least 44×44px
-    const scoreCircles = page.locator('[data-score-circle]');
-    const count = await scoreCircles.count();
-
-    for (let i = 0; i < Math.min(count, 3); i++) {
-      const element = scoreCircles.nth(i);
-      if (await element.isVisible()) {
-        const boundingBox = await element.boundingBox();
-        if (boundingBox) {
-          // Score circles should be at least 44px (touch target)
-          expect(boundingBox.width >= 44 || boundingBox.height >= 44).toBeTruthy();
-        }
-      }
-    }
-  });
 });
 
 // =============================================================================
@@ -876,44 +647,36 @@ test.describe('Spielplan 2.0 - Edge Cases', () => {
     expect(pageContent).not.toContain('null');
   });
 
-  test('Lange Teamnamen werden korrekt abgeschnitten', async ({ page, seedIndexedDB }) => {
-    // GIVEN - Tournament with long team names
-    const longNameTournament = {
-      ...createTestTournament(),
-      id: 'long-names-tournament',
-      title: 'Turnier mit langen Namen',
-      teams: [
-        { id: '00000000-0000-4000-8000-0000000000a1', name: 'FC Bayern München e.V. Jugendabteilung' },
-        { id: '00000000-0000-4000-8000-0000000000a2', name: 'Borussia Dortmund Nachwuchsleistungszentrum' },
-        { id: '00000000-0000-4000-8000-0000000000a3', name: 'RB Leipzig' },
-        { id: '00000000-0000-4000-8000-0000000000a4', name: 'VfB Stuttgart' },
-      ],
-    };
+  test('@OB-025:teil Spielplan am Handy (360 px): ein Teamname mit 50 Zeichen steht vollständig, ohne „…“, und überlappt den Stand nicht', async ({ page, seedIndexedDB }) => {
+    const NAME = 'Sportgemeinschaft Fußballfreunde Nordheim-Süd 1921';
+    const turnier = createTestTournament();
+    turnier.teams[0].name = NAME;
+    await page.setViewportSize({ width: 360, height: 640 });
+    await seedIndexedDB({ tournaments: [turnier] });
+    await page.goto('/#/tournament/spielplan-test-tournament/schedule');
 
-    await seedIndexedDB({ tournaments: [longNameTournament] });
-
-    // Navigate to Spielplan
-    await page.goto('/#/');
-    await page.waitForLoadState('networkidle');
-    await page.getByText('Turnier mit langen Namen').click();
-    await page.waitForTimeout(500);
-
-    // Click Spielplan tab using exact button match
-    const spielplanButton = page.locator('button').filter({ hasText: /^Spielplan$/ }).first();
-    if (await spielplanButton.isVisible()) {
-      await spielplanButton.click({ force: true });
-    }
-    await page.waitForTimeout(500);
-
-    // THEN - Team names should not overflow the container
-    const teamNameElement = page.locator('span, div').filter({ hasText: 'Bayern' }).first();
-    if (await teamNameElement.isVisible()) {
-      // Verify overflow styling can be computed (text truncation validation)
-      await teamNameElement.evaluate((el) => ({
-        overflow: window.getComputedStyle(el).overflow,
-        textOverflow: window.getComputedStyle(el).textOverflow,
-        whiteSpace: window.getComputedStyle(el).whiteSpace,
-      }));
+    const namen = page.locator('[data-match-card] [data-testid^="match-name-"]').filter({ hasText: 'Sportgemeinschaft', visible: true });
+    await expect(namen.first()).toBeVisible({ timeout: 10_000 });
+    for (const name of await namen.all()) {
+      await expect(name).toHaveText(NAME);
+      const lage = await name.evaluate((el) => {
+        // abgeschnitten wäre: irgendein Element vom Namen bis zur Karte schneidet seinen Inhalt seitlich oder unten ab
+        const abgeschnitten: string[] = [];
+        for (let k: Element | null = el; k && !k.hasAttribute('data-match-card'); k = k.parentElement) {
+          const stil = getComputedStyle(k);
+          if (stil.overflow !== 'visible' && (k.scrollWidth > k.clientWidth + 1 || k.scrollHeight > k.clientHeight + 1)) { abgeschnitten.push(k.tagName); }
+        }
+        const karte = el.closest('[data-match-card]');
+        const n = el.getBoundingClientRect();
+        const ueberlappt = [...(karte?.querySelectorAll('[data-score-circle]') ?? [])].filter((s) => {
+          const r = s.getBoundingClientRect();
+          return r.width > 0 && n.left < r.right - 0.5 && r.left < n.right - 0.5 && n.top < r.bottom - 0.5 && r.top < n.bottom - 0.5;
+        }).length;
+        return { abgeschnitten, ueberlappt, rechts: n.right, fenster: window.innerWidth };
+      });
+      expect(lage.abgeschnitten).toEqual([]);
+      expect(lage.ueberlappt).toBe(0);
+      expect(lage.rechts).toBeLessThanOrEqual(lage.fenster);
     }
   });
 });

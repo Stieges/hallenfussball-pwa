@@ -107,6 +107,8 @@ export async function logoutViaUi(page: Page): Promise<void> {
   const desktopLoginButton = page.locator('[data-testid="auth-login-button"]');
   const mobileAuthButton = page.locator('[data-testid="auth-mobile-button"]');
   await expect(desktopLoginButton.or(mobileAuthButton)).toBeVisible({ timeout: 10000 });
+  // @AN-023: abgemeldet heißt auch, dass die gespeicherte Sitzung weg ist, nicht nur der Avatar
+  await expect.poll(() => readSessionAccessToken(page), { timeout: 10000 }).toBeNull();
 }
 
 // =============================================================================
