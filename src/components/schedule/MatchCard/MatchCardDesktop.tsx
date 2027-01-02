@@ -158,6 +158,7 @@ export const MatchCardDesktop: React.FC<MatchCardDesktopProps> = ({
   // Hälften mit Teamnamen am Tablet und kleinen Laptop: Feld und Schiedsrichter stehen unter Uhrzeit bzw. Abzeichen, nebeneinander
   // überdecken sie den Heimnamen (@W3-055). Die eine Spalte: ab 1024 px so breit wie sonst die Uhrzeit, darunter schmaler.
   const gestapelt = symmetric && teamSpalte && width >= 768 && width < 1280;
+  const schmal = gestapelt && width < 1024; // dann gehört der Platz neben dem Gast dem Namen: „Gr. A“ steht links unter dem Feld
   const hasFieldColumn = field !== undefined || Boolean(matchNumber && matchNumber > 0 && (Boolean(referee) || teamSpalte));
   const rowStyle: CSSProperties = {
     display: 'grid',
@@ -166,7 +167,7 @@ export const MatchCardDesktop: React.FC<MatchCardDesktopProps> = ({
       ? 'minmax(0, 1fr) auto minmax(0, 1fr)'
       : ['auto', hasFieldColumn && 'auto', '1fr auto 1fr auto', menuSpalte && 'auto'].filter(Boolean).join(' '),
     alignItems: 'center',
-    gap: cssVars.spacing.md,
+    gap: schmal ? cssVars.spacing.sm : cssVars.spacing.md,
     padding: `${cssVars.spacing.sm} ${cssVars.spacing.md}`,
     // Nur `background` (nie zusammen mit `backgroundColor`): sonst warnt React beim Wechsel des Zustands (Hover, laufend)
     background: isLive
@@ -206,10 +207,8 @@ export const MatchCardDesktop: React.FC<MatchCardDesktopProps> = ({
     fontSize: cssVars.fontSizes.xs,
     color: cssVars.colors.textSecondary,
     ...schrumpfNie,
-    textAlign: 'right',
-    minWidth: cssVars.touchTargets.minimum,
+    ...(schmal ? {} : { textAlign: 'right', minWidth: cssVars.touchTargets.minimum }),
   };
-
 
   const expandStyle: CSSProperties = {
     borderTop: `${cssVars.borderWidth.thin} solid ${cssVars.colors.border}`,
@@ -268,9 +267,9 @@ export const MatchCardDesktop: React.FC<MatchCardDesktopProps> = ({
             matchId={matchId} homeTeam={homeTeam} awayTeam={awayTeam} result={result} status={status} clock={clock}
             viewStatus={viewStatus} onCircleClick={handleCircleClick} disabled={disabled} hasEvents={hasEvents} isExpanded={isExpanded}
             leading={gestapelt
-              ? <div style={{ flexShrink: 0, width: width < 1024 ? '9em' : '11em', fontSize: cssVars.fontSizes.sm }}>{timeCell}{fieldCell}</div>
+              ? <div style={{ flexShrink: 0, width: schmal ? '7em' : '11em', display: 'flex', flexDirection: 'column', gap: cssVars.spacing.xs, fontSize: cssVars.fontSizes.sm }}>{timeCell}{fieldCell}{schmal && groupCell}</div>
               : <>{timeCell}{fieldCell}</>}
-            trailing={<>{groupCell}{menuCell}</>} schmal={gestapelt && width < 1024}
+            trailing={<>{!schmal && groupCell}{menuCell}</>} schmal={schmal}
           />
         ) : (
           <>

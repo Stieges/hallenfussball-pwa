@@ -30,7 +30,7 @@ export interface MatchCardSidesSymmetricProps {
   leading?: ReactNode;
   /** Inhalt rechts neben dem Gast-Team (Gruppe, Menü): liegt in der rechten Hälfte */
   trailing?: ReactNode;
-  /** Schmale Hälften: ein Bindestrich-Wort, das breiter als die Namensspalte ist, bricht innen, statt unter Feld/Schiedsrichter zu laufen (@W3-055) */
+  /** Schmale Hälften: engere Abstände; ein Bindestrich-Wort, das breiter als die Namensspalte ist, bricht innen, statt unter Feld/Schiedsrichter zu laufen (@W3-055) */
   schmal?: boolean;
 }
 
@@ -66,6 +66,7 @@ export const MatchCardSidesSymmetric: React.FC<MatchCardSidesSymmetricProps> = (
   matchId, homeTeam, awayTeam, result, status, clock, viewStatus, onCircleClick, disabled, hasEvents, isExpanded, leading, trailing, schmal = false,
 }) => {
   const isLive = status === 'running';
+  const haelfte: CSSProperties = schmal ? { ...halfStyle, gap: cssVars.spacing.sm } : halfStyle; // schmal: jeder Pixel gehört dem Namen
   const decided = result?.winner !== undefined && result.winner !== null;
   const teamNameStyle = (side: 'a' | 'b'): CSSProperties => {
     const isWinner = decided && result?.winner === side;
@@ -84,7 +85,7 @@ export const MatchCardSidesSymmetric: React.FC<MatchCardSidesSymmetricProps> = (
   return (
     <>
       {/* Linke Hälfte: Uhrzeit und Feld, dann das Heim-Team rechtsbündig; beide Hälften sind gleich breit (1fr), der Stand liegt in der Kartenmitte */}
-      <div style={halfStyle}>
+      <div style={haelfte}>
       {leading}
       <div style={teamStyle('right')}>
         <ZeitstrafeHinweis liste={clock?.zeitstrafen?.home} testId={`match-time-penalty-${matchId}-home`} align="end">
@@ -100,7 +101,7 @@ export const MatchCardSidesSymmetric: React.FC<MatchCardSidesSymmetricProps> = (
       </div>
 
       {/* Rechte Hälfte: Gast-Team linksbündig, dann Gruppe und Menü */}
-      <div style={halfStyle}>
+      <div style={haelfte}>
       <div style={teamStyle('left')}>
         <TeamAvatar team={awayTeam} size="sm" />
         <ZeitstrafeHinweis liste={clock?.zeitstrafen?.away} testId={`match-time-penalty-${matchId}-away`}>

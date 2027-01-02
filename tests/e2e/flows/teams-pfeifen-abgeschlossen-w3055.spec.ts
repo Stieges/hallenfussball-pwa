@@ -23,6 +23,8 @@ function turnier({ namen, felder, modus }: { namen: readonly string[]; felder: n
     lifecycleStatus: 'finished', finishedAt: new Date().toISOString(),
     refereeConfig: { mode: modus },
     finals: { enabled: true },
+    // Mit 2 Feldern zusätzlich zwei Gruppen: die Zeile trägt dann „Gr. A“ und braucht am meisten Breite
+    ...(felder === 2 ? { groups: [{ id: 'A' }, { id: 'B' }] } : {}),
     // Spiel 2 läuft noch (Abzeichen „Live“ neben „Ende“)
     matches: [...basis.matches.map((match, i) => ({ ...match, ...ende, ...(i === 1 ? { matchStatus: 'running' } : {}), referee: pfeift(i) })), finale],
   };
@@ -56,6 +58,25 @@ const ueberdeckt = (page: Page, zeilen: string): Promise<string[]> => page.evalu
   return funde;
 }, zeilen);
 
+/** Wörter (bzw. Teile bis zum Bindestrich), die in einer Zeile mitten im Wort umbrechen. */
+const wortbrueche = (page: Page, zeilen: string): Promise<string[]> => page.evaluate((selector) => {
+  const funde: string[] = [];
+  document.querySelectorAll(selector).forEach((zeile, z) => {
+    const walker = document.createTreeWalker(zeile, NodeFilter.SHOW_TEXT);
+    for (let knoten = walker.nextNode(); knoten; knoten = walker.nextNode()) {
+      if ((knoten.parentElement?.getBoundingClientRect().width ?? 2) <= 1) { continue; }
+      for (const wort of Array.from((knoten.textContent ?? '').matchAll(/[^\s-]+-?/g))) {
+        const bereich = document.createRange();
+        bereich.setStart(knoten, wort.index);
+        bereich.setEnd(knoten, wort.index + wort[0].length);
+        const oben = new Set(Array.from(bereich.getClientRects()).filter((k) => k.width > 0).map((k) => Math.round(k.top)));
+        if (oben.size > 1) { funde.push(`Zeile ${String(z + 1)}: „${wort[0]}“ bricht im Wort`); }
+      }
+    }
+  });
+  return funde;
+}, zeilen);
+
 test.beforeEach(({ viewport }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop' || viewport === null, 'die Tests setzen ihre Fenstergrößen selbst');
 });
@@ -76,8 +97,11 @@ for (const sprache of ['de', 'en']) {
           for (const breite of breiten) {
             await page.setViewportSize({ width: breite, height: 800 });
             await expect(page.getByRole('article').first()).toBeVisible();
-            expect(await ueberdeckt(page, '[role="article"]'), `Gruppenphase ${String(breite)} px`).toEqual([]);
-            expect(await ueberdeckt(page, '.final-stage-schedule tbody tr'), `Finalrunde ${String(breite)} px`).toEqual([]);
+            await page.evaluate(() => document.fonts.ready);
+            // gepollt: die Zeile richtet sich erst nach dem Neuzeichnen auf die neue Breite ein
+            await expect.poll(() => ueberdeckt(page, '[role="article"]'), { message: `Gruppenphase ${String(breite)} px` }).toEqual([]);
+            if (modus === 'teams') { await expect.poll(() => wortbrueche(page, '[role="article"]'), { message: `Wortbruch ${String(breite)} px` }).toEqual([]); }
+            await expect.poll(() => ueberdeckt(page, '.final-stage-schedule tbody tr'), { message: `Finalrunde ${String(breite)} px` }).toEqual([]);
           }
         });
       }
