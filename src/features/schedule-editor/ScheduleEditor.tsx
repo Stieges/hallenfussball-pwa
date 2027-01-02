@@ -41,8 +41,10 @@ import { EditorToolbar } from './components/EditorToolbar';
 import { DraggableMatch } from './components/DraggableMatch';
 import { TimeSlot } from './components/TimeSlot';
 import { ConflictDialog } from './components/ConflictDialog';
+import { SlotMatches } from './components/SlotMatches';
 
 // Utils
+import { groupMatchesByTimeSlot, isOnSlot, slotOccupants } from './utils/gridSlots';
 import { autoReassignReferees, balanceRefereeWorkloads, getRefereeStats } from './utils/autoReassign';
 
 // ============================================================================
@@ -75,6 +77,8 @@ interface ScheduleEditorProps {
   hideToolbar?: boolean;
   /** @ZP-093: Rückmeldung, wenn ein Ablegen wegen eines angepfiffenen Spiels abgelehnt wurde */
   onRejectStarted?: () => void;
+  /** @ZP-124: Rückmeldung, wenn auf einen schon doppelt belegten Platz abgelegt wurde */
+  onRejectDoubleBooked?: () => void;
 }
 
 // ============================================================================
@@ -165,63 +169,6 @@ const statItemStyle: React.CSSProperties = {
 };
 
 // ============================================================================
-// Helper Functions
-// ============================================================================
-
-function formatTime(date: Date | string | undefined): string {
-  if (!date) { return '--:--'; }
-  const d = date instanceof Date ? date : new Date(date);
-  return d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-}
-
-function groupMatchesByTimeSlot(
-  matches: Match[],
-  numberOfFields: number
-): Map<string, Map<number, Match | null>> {
-  const grid = new Map<string, Map<number, Match | null>>();
-
-  // Get all unique times with their actual timestamps
-  // This handles overnight tournaments correctly (23:50 before 00:02)
-  const timeMap = new Map<string, number>(); // time string -> earliest timestamp
-  for (const match of matches) {
-    if (match.scheduledTime) {
-      const timeStr = formatTime(match.scheduledTime);
-      const timestamp = new Date(match.scheduledTime).getTime();
-      // Keep the earliest timestamp for each time string
-      const existing = timeMap.get(timeStr);
-      if (existing === undefined || timestamp < existing) {
-        timeMap.set(timeStr, timestamp);
-      }
-    }
-  }
-
-  // Sort by actual timestamp, not alphabetically
-  const sortedTimes = Array.from(timeMap.entries())
-    .sort((a, b) => a[1] - b[1])
-    .map(entry => entry[0]);
-
-  // Build grid
-  for (const time of sortedTimes) {
-    const fieldsMap = new Map<number, Match | null>();
-    for (let f = 1; f <= numberOfFields; f++) {
-      fieldsMap.set(f, null);
-    }
-
-    // Find matches for this time
-    for (const match of matches) {
-      if (formatTime(match.scheduledTime) === time) {
-        const fieldId = match.field;
-        fieldsMap.set(fieldId, match);
-      }
-    }
-
-    grid.set(time, fieldsMap);
-  }
-
-  return grid;
-}
-
-// ============================================================================
 // Component
 // ============================================================================
 
@@ -236,6 +183,7 @@ export const ScheduleEditor: React.FC<ScheduleEditorProps> = ({
   onBeforeChange,
   hideToolbar = false,
   onRejectStarted,
+  onRejectDoubleBooked,
 }) => {
   const { t } = useTranslation('tournament');
   const [isConflictDialogOpen, setIsConflictDialogOpen] = useState(false);
@@ -356,18 +304,12 @@ export const ScheduleEditor: React.FC<ScheduleEditorProps> = ({
     enabled: isEditing,
   });
 
-  // @ZP-093: Ein Ablegen berührt ein angepfiffenes Spiel, wenn die Quelle oder das Spiel auf dem Zielplatz angepfiffen ist.
+  // @ZP-093: Ein Ablegen berührt ein angepfiffenes Spiel, wenn die Quelle oder ein Spiel auf dem Zielplatz angepfiffen ist.
   const startedInDrop = useCallback(
     (matchId: string, targetSlot: TimeSlotType): boolean => {
-      const isStarted = (m: Match | undefined): boolean => m !== undefined && getMatchStartState([m]) === 'started';
-      const source = tournament.matches.find(m => m.id === matchId);
-      const occupant = tournament.matches.find(
-        m =>
-          formatTime(m.scheduledTime) === targetSlot.startTime &&
-          m.field === targetSlot.fieldId &&
-          m.id !== matchId
-      );
-      return isStarted(source) || isStarted(occupant);
+      const source = tournament.matches.filter(m => m.id === matchId);
+      return [...source, ...slotOccupants(tournament.matches, targetSlot, matchId)]
+        .some(m => getMatchStartState([m]) === 'started');
     },
     [tournament.matches]
   );
@@ -376,26 +318,26 @@ export const ScheduleEditor: React.FC<ScheduleEditorProps> = ({
   // Uses ATOMIC UPDATE to avoid race conditions
   const handleMoveMatch = useCallback(
     (matchId: string, targetSlot: TimeSlotType) => {
+      // Find the source match to get its original position
+      const sourceMatch = tournament.matches.find(m => m.id === matchId);
+      // Auf den eigenen Platz abgelegt: nichts zu tun (auch wenn dort weitere Spiele stehen)
+      if (!sourceMatch || isOnSlot(sourceMatch, targetSlot)) { return; }
+
       // @ZP-093: angepfiffene Spiele (läuft, Halbzeit, beendet) bleiben stehen, auch als Tauschziel
       if (startedInDrop(matchId, targetSlot)) { return; }
 
+      // @ZP-124: auf einen mehrfach belegten Platz wird nichts abgelegt (mit wem sollte getauscht werden?)
+      const occupants = slotOccupants(tournament.matches, targetSlot, matchId);
+      if (occupants.length > 1) { return; }
+
       // SAVE TO HISTORY BEFORE MAKING CHANGES (for undo)
       saveToHistory();
-
-      // Find the source match to get its original position
-      const sourceMatch = tournament.matches.find(m => m.id === matchId);
-      if (!sourceMatch) { return; }
 
       const sourceTime = sourceMatch.scheduledTime;
       const sourceField = sourceMatch.field;
 
       // Check if target slot already has a match (for swapping)
-      const targetMatch = tournament.matches.find(
-        m =>
-          formatTime(m.scheduledTime) === targetSlot.startTime &&
-          m.field === targetSlot.fieldId &&
-          m.id !== matchId
-      );
+      const targetMatch = occupants.at(0);
 
       // Parse target time - need to create a proper Date from the time string
       // The targetSlot.startTime is a formatted string like "14:00"
@@ -451,13 +393,21 @@ export const ScheduleEditor: React.FC<ScheduleEditorProps> = ({
   // Swapping is handled in handleMoveMatch; angepfiffene Spiele sind weder Quelle noch Tauschziel (@ZP-093)
   const validateDrop = useCallback(
     (matchId: string, targetSlot: TimeSlotType): boolean => {
+      const source = tournament.matches.find(m => m.id === matchId);
+      if (source && isOnSlot(source, targetSlot)) { return false; }
+      // @ZP-124: „doppelt belegt“ geht vor – auch wenn eines der Spiele dort schon angepfiffen ist
+      const sourceStarted = source !== undefined && getMatchStartState([source]) === 'started';
+      if (!sourceStarted && slotOccupants(tournament.matches, targetSlot, matchId).length > 1) {
+        onRejectDoubleBooked?.();
+        return false;
+      }
       if (startedInDrop(matchId, targetSlot)) {
         onRejectStarted?.();
         return false;
       }
       return true;
     },
-    [startedInDrop, onRejectStarted]
+    [tournament.matches, startedInDrop, onRejectStarted, onRejectDoubleBooked]
   );
 
   const {
@@ -667,30 +617,36 @@ export const ScheduleEditor: React.FC<ScheduleEditorProps> = ({
               <div style={fieldsRowStyle}>
                 {Array.from({ length: tournament.numberOfFields }, (_, i) => {
                   const fieldId = i + 1;
-                  const match = fieldsMap.get(fieldId);
+                  const slotMatches = fieldsMap.get(fieldId) ?? [];
 
                   return (
                     <TimeSlot
                       key={createSlotId(time, fieldId)}
                       time={time}
                       fieldId={fieldId}
-                      hasMatch={!!match}
+                      hasMatch={slotMatches.length > 0}
+                      isDoubleBooked={slotMatches.length > 1}
                       isDragActive={!!activeId}
                       isValidDropTarget={isEditing}
                     >
-                      {match && (
-                        <DraggableMatch
-                          match={match}
-                          teams={tournament.teams}
-                          refereeConfig={tournament.refereeConfig}
-                          tournament={tournament}
-                          isEditing={isEditing}
-                          isSelected={state.selectedMatchId === match.id}
-                          conflicts={conflictResult.getMatchConflicts(match.id)}
-                          onSelect={() => selectMatch(match.id)}
-                          onUnskip={() => handleUnskip(match.id)}
-                          draggable={isEditing}
-                          compact={compact}
+                      {slotMatches.length > 0 && (
+                        <SlotMatches
+                          matches={slotMatches}
+                          renderMatch={(match) => (
+                            <DraggableMatch
+                              match={match}
+                              teams={tournament.teams}
+                              refereeConfig={tournament.refereeConfig}
+                              tournament={tournament}
+                              isEditing={isEditing}
+                              isSelected={state.selectedMatchId === match.id}
+                              conflicts={conflictResult.getMatchConflicts(match.id)}
+                              onSelect={() => selectMatch(match.id)}
+                              onUnskip={() => handleUnskip(match.id)}
+                              draggable={isEditing}
+                              compact={compact}
+                            />
+                          )}
                         />
                       )}
                     </TimeSlot>

@@ -262,6 +262,7 @@
       "restDone_other": "{{count}} more matches recorded as forfeits.",
       "restPartial": "{{done}} more matches recorded, {{skipped}} not (already started or error)."
     },
+    "slotDoubleBooked": "This slot is double-booked. Move one of the matches away first.",
     "startedLocked": "A match that has kicked off (running, half-time or finished) keeps its slot and field. It can be neither dragged nor swapped.",
     "refereeLocked": "A match that has kicked off (running, half-time or finished) keeps its referee.",
     "fieldConflict": "Field not changed: {{message}}"
@@ -2299,6 +2300,10 @@
     },
     "dependencyViolation": "{{match}} starts before {{previous}} ends.",
     "dependencySuggestion": "Schedule {{match}} after {{previous}} has ended.",
+    "slot": {
+      "doubleBooked": "Double-booked",
+      "multiBooked": "{{count}} matches in one slot"
+    },
     "autoAssignReferees": "Assign referees automatically",
     "balanceReferees": "Balance referee workload",
     "refereeWorkload": "Referee workload:",

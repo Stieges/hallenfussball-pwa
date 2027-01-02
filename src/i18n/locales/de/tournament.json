@@ -262,6 +262,7 @@
       "restDone_other": "{{count}} weitere Spiele als Wertung eingetragen.",
       "restPartial": "{{done}} weitere Spiele gewertet, {{skipped}} nicht (schon angepfiffen oder Fehler)."
     },
+    "slotDoubleBooked": "Dieser Platz ist doppelt belegt. Zieh zuerst eines der Spiele weg.",
     "startedLocked": "Ein angepfiffenes Spiel (läuft, Halbzeit oder beendet) bleibt auf seinem Platz und Feld. Es lässt sich weder ziehen noch tauschen.",
     "refereeLocked": "Ein angepfiffenes Spiel (läuft, Halbzeit oder beendet) behält seinen Schiedsrichter.",
     "fieldConflict": "Feld nicht geändert: {{message}}"
@@ -2299,6 +2300,10 @@
     },
     "dependencyViolation": "{{match}} beginnt vor dem Ende von {{previous}}.",
     "dependencySuggestion": "{{match}} erst nach dem Ende von {{previous}} ansetzen.",
+    "slot": {
+      "doubleBooked": "Doppelt belegt",
+      "multiBooked": "{{count}} Spiele auf einem Platz"
+    },
     "autoAssignReferees": "Schiedsrichter automatisch zuweisen",
     "balanceReferees": "Schiedsrichter-Auslastung ausgleichen",
     "refereeWorkload": "Schiedsrichter-Auslastung:",
