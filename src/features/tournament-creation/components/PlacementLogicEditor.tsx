@@ -19,6 +19,7 @@ import { cssVars } from '../../../design-tokens'
 import { PlacementCriterion } from '../../../types/tournament';
 import { PlacementAfterRow, PlacementBfvHelp } from './PlacementAfterRow';
 import { PlacementLogicItem } from './PlacementLogicItem';
+import styles from './PlacementLogicItem.module.css';
 
 interface PlacementLogicEditorProps {
   placementLogic: PlacementCriterion[];
@@ -97,7 +98,7 @@ export const PlacementLogicEditor: React.FC<PlacementLogicEditorProps> = ({
           strategy={verticalListSortingStrategy}
         >
           <div
-            style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}
+            className={styles.list}
             role="list"
             aria-label={t('placementLogic.listAriaLabel')}
           >

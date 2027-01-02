@@ -18,17 +18,18 @@ export const PlacementAfterRow = () => {
   const { t } = useTranslation('wizard');
   const row: CSSProperties = {
     display: 'grid',
-    gridTemplateColumns: `${cssVars.iconSizes.sm} minmax(0, 1fr)`,
-    gap: cssVars.spacing.sm,
+    // erste Spalte wie Griff und Nummer der Zeilen darüber, damit die Kanten stehen (@W2A-085)
+    gridTemplateColumns: `${cssVars.touchTargets.minimum} minmax(0, 1fr)`,
+    columnGap: cssVars.spacing.xs,
     alignItems: 'start',
     marginTop: cssVars.spacing.sm,
-    padding: `${cssVars.spacing.sm} ${cssVars.spacing.md}`,
+    padding: cssVars.spacing.sm,
     border: `${cssVars.borderWidth.thin} dashed ${cssVars.colors.borderControl}`,
     borderRadius: cssVars.borderRadius.md,
   };
   return (
     <div style={row} data-testid="placement-after-row">
-      <span style={{ display: 'flex', color: cssVars.colors.textSecondary, marginTop: cssVars.spacing.xs }}><LockSymbol /></span>
+      <span style={{ display: 'flex', justifyContent: 'center', color: cssVars.colors.textSecondary, marginTop: cssVars.spacing.xs }}><LockSymbol /></span>
       <span>
         <b style={{ display: 'block', fontWeight: cssVars.fontWeights.semibold, fontSize: cssVars.fontSizes.md, color: cssVars.colors.textPrimary }}>{t('placementLogic.afterRow')}</b>
         <small style={{ display: 'block', color: cssVars.colors.textSecondary, fontSize: cssVars.fontSizes.sm, lineHeight: cssVars.lineHeights.bodySm }}>{t('placementLogic.afterRowHint')}</small>

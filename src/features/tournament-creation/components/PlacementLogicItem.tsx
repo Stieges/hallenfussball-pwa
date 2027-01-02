@@ -1,6 +1,7 @@
 /**
  * Eine sortierbare Zeile der Reihenfolge bei Punktgleichheit: Griff, Pfeile, Nummer, Bezeichnung und Schalter
- * bzw. „immer an“ (@W2A-084).
+ * bzw. „immer an“ (@W2A-084). Aufteilung je nach Listenbreite im CSS-Modul (@W2A-085). Ausgeschaltet heißt: Schalter
+ * nur umrandet mit „Inaktiv“, Zeile ohne Tönung, Schrift gedämpft, aber voll deckend.
  */
 import { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -10,6 +11,7 @@ import { Icons } from '../../../components/ui';
 import { cssVars } from '../../../design-tokens'
 import { PlacementCriterion } from '../../../types/tournament';
 import { resolvePlacementCriterionLabel } from './placementLogicLabels';
+import styles from './PlacementLogicItem.module.css';
 import { AlwaysOnHint, DirectComparisonHint } from './PlacementAfterRow';
 
 interface SortableItemProps {
@@ -47,31 +49,21 @@ export const PlacementLogicItem: React.FC<SortableItemProps> = ({
   };
 
   const itemStyle: CSSProperties = {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '12px',
-    padding: '12px 16px',
     background: isDragging
       ? cssVars.colors.secondaryLight
       : criterion.enabled
         ? cssVars.colors.primaryMedium
-        : cssVars.colors.surfaceDarkMedium,
-    border: isDragging
-      ? `1px solid ${cssVars.colors.secondaryBorderActive}`
-      : criterion.enabled
-        ? `1px solid ${cssVars.colors.borderActive}`
-        : '1px solid transparent',
-    borderRadius: '10px',
-    opacity: criterion.enabled ? 1 : 0.5,
+        : 'transparent',
+    border: `${cssVars.borderWidth.thin} solid ${isDragging
+      ? cssVars.colors.secondaryBorderActive
+      : criterion.enabled ? cssVars.colors.borderActive : cssVars.colors.borderControl}`,
+    borderRadius: cssVars.borderRadius.md,
     cursor: isDragging ? 'grabbing' : 'grab',
     touchAction: 'none',
   };
 
   const dragHandleStyle: CSSProperties = {
     display: 'flex',
-    flexDirection: 'column',
-    gap: cssVars.spacing.xs,
-    padding: cssVars.spacing.xs,
     alignItems: 'center',
     justifyContent: 'center',
     // @OB-022: Griff und Pfeile mindestens 44 × 44 Bildpunkte
@@ -96,26 +88,26 @@ export const PlacementLogicItem: React.FC<SortableItemProps> = ({
   });
 
   const toggleButtonStyle: CSSProperties = {
-    padding: `${cssVars.spacing.sm} ${cssVars.spacing.md}`,
+    padding: cssVars.spacing.sm,
     minWidth: cssVars.touchTargets.minimum,
     minHeight: cssVars.touchTargets.minimum,
-    background: criterion.enabled ? cssVars.colors.primary : cssVars.colors.border,
-    border: 'none',
-    borderRadius: '6px',
+    background: criterion.enabled ? cssVars.colors.primary : 'transparent',
+    border: `${cssVars.borderWidth.thin} solid ${criterion.enabled ? cssVars.colors.primary : cssVars.colors.borderControl}`,
+    borderRadius: cssVars.borderRadius.md,
     color: criterion.enabled ? cssVars.colors.background : cssVars.colors.textSecondary,
     fontSize: cssVars.fontSizes.sm,
-    fontWeight: 600,
+    fontWeight: cssVars.fontWeights.semibold,
     cursor: 'pointer',
-    transition: 'all 0.2s',
   };
 
   return (
     <div ref={setNodeRef} style={style}>
-      <div style={itemStyle} role="listitem" aria-label={t(alwaysOn ? 'placementLogic.itemAriaLabelAlwaysOn' : 'placementLogic.itemAriaLabel', { label, position: index + 1, total: totalItems })}>
+      <div className={styles.row} style={itemStyle} role="listitem" aria-label={t(alwaysOn ? 'placementLogic.itemAriaLabelAlwaysOn' : 'placementLogic.itemAriaLabel', { label, position: index + 1, total: totalItems })}>
         {/* Drag Handle */}
         <div
           {...attributes}
           {...listeners}
+          className={styles.grip}
           style={dragHandleStyle}
           aria-label={t('placementLogic.dragHandle')}
           role="button"
@@ -132,8 +124,8 @@ export const PlacementLogicItem: React.FC<SortableItemProps> = ({
         </div>
 
         {/* Arrow Buttons (fallback for non-touch) */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: cssVars.spacing.xs }}>
           <button
+            className={styles.up}
             onClick={(e) => {
               e.stopPropagation();
               onMove(index, -1);
@@ -146,6 +138,7 @@ export const PlacementLogicItem: React.FC<SortableItemProps> = ({
             <Icons.ArrowUp />
           </button>
           <button
+            className={styles.down}
             onClick={(e) => {
               e.stopPropagation();
               onMove(index, 1);
@@ -157,16 +150,14 @@ export const PlacementLogicItem: React.FC<SortableItemProps> = ({
           >
             <Icons.ArrowDown />
           </button>
-        </div>
 
         {/* Position Number */}
         <span
+          className={styles.number}
           style={{
             fontFamily: cssVars.fontFamilies.heading,
             fontSize: cssVars.fontSizes.xl,
-            color: cssVars.colors.primary,
-            minWidth: '24px',
-            textAlign: 'center',
+            color: criterion.enabled ? cssVars.colors.primary : cssVars.colors.textSecondary,
           }}
           aria-hidden="true"
         >
@@ -174,7 +165,7 @@ export const PlacementLogicItem: React.FC<SortableItemProps> = ({
         </span>
 
         {/* Label */}
-        <span style={{ flex: 1, color: cssVars.colors.textPrimary, fontSize: cssVars.fontSizes.md }}>
+        <span className={styles.text} style={{ color: criterion.enabled ? cssVars.colors.textPrimary : cssVars.colors.textSecondary, fontSize: cssVars.fontSizes.md }}>
           {label}
           {criterion.id === 'directComparison' && <DirectComparisonHint />}
           {alwaysOn && <AlwaysOnHint />}
@@ -182,6 +173,7 @@ export const PlacementLogicItem: React.FC<SortableItemProps> = ({
 
         {!alwaysOn && (
           <button
+            className={styles.toggle}
             onClick={(e) => {
               e.stopPropagation();
               onToggle(index);

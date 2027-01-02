@@ -33,7 +33,7 @@ for (const size of SIZES) {
     const points = list.getByRole('listitem', { name: /^Punkte,/ });
     const goals = list.getByRole('listitem', { name: /^Erzielte Tore,/ });
 
-    const off = list.getByRole('button', { name: 'Kriterium deaktivieren' });
+    const off = list.getByRole('button', { name: /Kriterium deaktivieren/ });
     await expect(off).toHaveCount(3);
     for (let left = 3; left > 0; left -= 1) {
       await off.first().click();
@@ -45,10 +45,15 @@ for (const size of SIZES) {
     const hint = points.getByTestId('placement-always-on');
     await expect(hint).toHaveText('immer an');
 
-    // Kein Sprung: gleiche Zeilenhöhe wie eine Zeile mit Schalter; der Hinweis steht ganz sichtbar in der Zeile
+    // Kein Sprung: die Pfeile sitzen wie in einer Zeile mit Schalter (gleiche Kante links, gleicher Abstand nach unten);
+    // der Hinweis steht ganz sichtbar in der Zeile
     const pointsBox = await box(points);
     const goalsBox = await box(goals);
-    expect(Math.abs(pointsBox.height - goalsBox.height)).toBeLessThanOrEqual(1);
+    const pointsDown = await box(points.getByRole('button', { name: 'Nach unten verschieben' }));
+    const goalsDown = await box(goals.getByRole('button', { name: 'Nach unten verschieben' }));
+    expect(Math.abs(pointsDown.x - goalsDown.x)).toBeLessThanOrEqual(1);
+    const below = (row: { y: number; height: number }, button: { y: number; height: number }) => row.y + row.height - (button.y + button.height);
+    expect(Math.abs(below(pointsBox, pointsDown) - below(goalsBox, goalsDown))).toBeLessThanOrEqual(1);
     const hintBox = await box(hint);
     const overflow = await hint.evaluate((el) => el.scrollWidth - el.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);

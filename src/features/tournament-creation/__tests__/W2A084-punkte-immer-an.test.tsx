@@ -66,14 +66,14 @@ async function showStep(tournament: Tournament | undefined, lang: 'de' | 'en' = 
 }
 
 const pointsRow = () => within(screen.getByRole('list', { name: /Platzierungskriterien|Placement criteria/ })).getByRole('listitem', { name: /^(Punkte|Points),/ });
-const toggleNames = /Kriterium (de)?aktivieren|(Activate|Deactivate) criterion/;
+const toggleNames = /Kriterium (de)?aktivieren|(Activate|Deactivate) criterion/i;
 const enabledIds = (logic: PlacementCriterion[] | undefined) => (logic ?? []).filter((c) => c.enabled).map((c) => c.id);
 
 describe('@W2A-084 „Punkte“ bleibt immer an', () => {
   it('alles Abschaltbare aus: „Punkte“ bleibt an, ohne Schalter, mit Hinweis „immer an“ (auch im Vorlesetext)', async () => {
     const { wizard, sync } = await showStep(undefined);
     for (;;) {
-      const off = screen.queryAllByRole('button', { name: 'Kriterium deaktivieren' });
+      const off = screen.queryAllByRole('button', { name: /Kriterium deaktivieren/ });
       if (off.length === 0) { break; }
       fireEvent.click(off[0]);
       sync();
@@ -142,7 +142,7 @@ describe('@W2A-084 „Punkte“ bleibt immer an', () => {
     expect(wizard.result.current.formData.placementLogic).toEqual(pointsOff());
     // Kein „immer an“, solange es nicht stimmt; einschalten geht, danach steht der Hinweis
     expect(within(pointsRow()).queryByText('immer an')).toBeNull();
-    fireEvent.click(within(pointsRow()).getByRole('button', { name: 'Kriterium aktivieren' }));
+    fireEvent.click(within(pointsRow()).getByRole('button', { name: /Kriterium aktivieren/ }));
     sync();
     expect(within(pointsRow()).getByText('immer an')).toBeVisible();
     expect(within(pointsRow()).queryByRole('button', { name: toggleNames })).toBeNull();
@@ -152,5 +152,34 @@ describe('@W2A-084 „Punkte“ bleibt immer an', () => {
     await showStep(undefined, 'en');
     expect(within(pointsRow()).getByText('always on')).toBeVisible();
     expect(pointsRow().getAttribute('aria-label')).toMatch(/^Points, position 1 of 4, always on$/);
+  });
+});
+
+describe('@W2A-085 Regelzeilen: Beschriftung', () => {
+  it.each([
+    ['de', 'Aktiv', 'Inaktiv'],
+    ['en', 'Active', 'Inactive'],
+  ] as const)('%s: der Vorlesename des Schalters beginnt mit dem sichtbaren Text', async (lang, on, off) => {
+    const { sync } = await showStep(undefined, lang);
+    const toggles = () => screen.getAllByRole('button', { name: toggleNames });
+    for (const toggle of toggles()) { expect(toggle.getAttribute('aria-label')?.startsWith(toggle.textContent ?? '?')).toBe(true); }
+    expect(toggles()[0].textContent).toBe(on);
+    fireEvent.click(toggles()[0]);
+    sync();
+    expect(toggles()[0].textContent).toBe(off);
+    expect(toggles()[0].getAttribute('aria-label')?.startsWith(off)).toBe(true);
+  });
+
+  it.each([
+    ['de', '1 aktives Kriterium', '4 aktive Kriterien'],
+    ['en', '1 active criterion', '4 active criteria'],
+  ] as const)('%s: Einzahl im Abschnittskopf', async (lang, one, four) => {
+    const { wizard, sync } = await showStep(undefined, lang);
+    expect(screen.getByText(four)).toBeVisible();
+    for (const index of [1, 2, 3]) {
+      act(() => { wizard.result.current.togglePlacementLogic(index); });
+      sync();
+    }
+    expect(screen.getByText(one)).toBeVisible();
   });
 });

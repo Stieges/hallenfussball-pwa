@@ -70,7 +70,8 @@
     "cockpitSection": "Match Cockpit Pro",
     "cockpitDescription": "Einstellungen für das Live-Spielverwaltungs-Cockpit: Timer, Sound, Haptik und Auto-Funktionen.",
     "summaries": {
-      "activeCriteria": "{{count}} aktive Kriterien",
+      "activeCriteria_one": "{{count}} aktives Kriterium",
+      "activeCriteria_other": "{{count}} aktive Kriterien",
       "refereeNone": "Keine",
       "refereeCount_one": "{{count}} Schiedsrichter",
       "refereeCount_other": "{{count}} Schiedsrichter",
@@ -543,8 +544,8 @@
     "dragHandle": "Ziehen zum Neuordnen",
     "moveUp": "Nach oben verschieben",
     "moveDown": "Nach unten verschieben",
-    "activate": "Kriterium aktivieren",
-    "deactivate": "Kriterium deaktivieren",
+    "activate": "Inaktiv – Kriterium aktivieren",
+    "deactivate": "Aktiv – Kriterium deaktivieren",
     "active": "Aktiv",
     "inactive": "Inaktiv",
     "criteria": {
