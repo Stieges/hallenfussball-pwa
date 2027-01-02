@@ -34,7 +34,7 @@ const stelle = async (page: Page, label: string, ziel: number): Promise<void> =>
   }
 };
 
-interface Mass { links: number; rechts: number; fenster: number; breite: number; natur: number; hoehe: number; innen: number }
+interface Mass { links: number; rechts: number; fenster: number; breite: number; natur: number; hoehe: number }
 
 /** `natur` ist die Breite, die der Browser für den längsten Eintrag braucht; ist das Feld schmaler, wird gekürzt. */
 const messe = (auswahl: Locator): Promise<Mass> =>
@@ -47,7 +47,6 @@ const messe = (auswahl: Locator): Promise<Mass> =>
     const natur = select.getBoundingClientRect().width;
     select.style.position = position;
     select.style.width = width;
-    const name = select.closest('[data-testid$="-row"]')!.firstElementChild!.getBoundingClientRect();
     return {
       links: box.left,
       rechts: box.right,
@@ -55,9 +54,22 @@ const messe = (auswahl: Locator): Promise<Mass> =>
       breite: box.width,
       natur,
       hoehe: box.height,
-      innen: Math.max(0, box.top - name.bottom),
     };
   });
+
+/**
+ * Lage der Rundenzeilen, alle in einem Schritt gelesen: Über dem Kasten kann nachträglich eine Zeile erscheinen
+ * (Dauerschätzung), getrennte Aufrufe würden dann Lagen vor und nach dem Verschieben vergleichen.
+ * `innen` ist der Abstand zwischen Rundenname und Feld.
+ */
+const zeilenLagen = (page: Page, runden: string[]): Promise<{ oben: number; unten: number; innen: number }[]> =>
+  page.evaluate((ids) => ids.map((runde) => {
+    const zeile = document.querySelector(`[data-testid="tiebreaker-round-${runde}-row"]`)!;
+    const box = zeile.getBoundingClientRect();
+    const name = zeile.firstElementChild!.getBoundingClientRect();
+    const feld = zeile.querySelector(`[data-testid="tiebreaker-round-${runde}"]`)!.getBoundingClientRect();
+    return { oben: box.top, unten: box.bottom, innen: Math.max(0, feld.top - name.bottom) };
+  }), runden);
 
 /** Neues Turnier bis zur Finalrunde „Top 4“ (8 Teams, 2 Gruppen, 2 Felder). */
 const zurFinalrunde = async (page: Page, sprache: Sprache, breite: number): Promise<Record<string, unknown>> => {
@@ -104,8 +116,8 @@ for (const sprache of ['de', 'en'] as const) {
       }
       await page.getByTestId('tiebreaker-by-round-knopf').click();
 
-      const zeilen: { oben: number; unten: number; innen: number }[] = [];
-      for (const runde of ['semifinal', 'final', 'placement']) {
+      const runden = ['semifinal', 'final', 'placement'];
+      for (const runde of runden) {
         const auswahl = page.getByTestId(`tiebreaker-round-${runde}`);
         for (const wahl of ['shootout', 'overtime-then-shootout'] as const) {
           await auswahl.selectOption(wahl);
@@ -117,9 +129,8 @@ for (const sprache of ['de', 'en'] as const) {
         }
         // Kein zweites Mal derselbe Text unter dem Feld
         await expect(page.getByTestId(`tiebreaker-round-${runde}-full`)).toHaveCount(0);
-        const zeile = (await page.getByTestId(`tiebreaker-round-${runde}-row`).boundingBox())!;
-        zeilen.push({ oben: zeile.y, unten: zeile.y + zeile.height, innen: (await messe(auswahl)).innen });
       }
+      const zeilen = await zeilenLagen(page, runden);
       for (let i = 1; i < zeilen.length; i++) {
         const zwischen = zeilen[i].oben - zeilen[i - 1].unten;
         expect(zwischen, 'Abstand zwischen den Runden größer als zwischen Name und Feld').toBeGreaterThan(zeilen[i].innen + 1);
@@ -198,12 +209,15 @@ test('@W2A-007 am Handy nutzen die Rundenfelder die volle Breite, der Pfeil läs
 
 test('@W2A-007 am PC stehen Rundenname und Feld nebeneinander', async ({ page }) => {
   await mitAbweichung(page, 1280);
-  const zeile = page.getByTestId('tiebreaker-round-final-row');
-  const name = (await zeile.locator('label').boundingBox())!;
-  const feld = (await page.getByTestId('tiebreaker-round-final').boundingBox())!;
+  // Name und Feld in einem Schritt lesen
+  const lage = await page.getByTestId('tiebreaker-round-final-row').evaluate((zeile) => {
+    const name = zeile.querySelector('label')!.getBoundingClientRect();
+    const feld = zeile.querySelector('select')!.getBoundingClientRect();
+    return { nameRechts: name.right, nameUnten: name.bottom, feldLinks: feld.left, feldOben: feld.top };
+  });
 
-  expect(feld.x).toBeGreaterThan(name.x + name.width);
-  expect(feld.y).toBeLessThan(name.y + name.height);
+  expect(lage.feldLinks).toBeGreaterThan(lage.nameRechts);
+  expect(lage.feldOben).toBeLessThan(lage.nameUnten);
 });
 
 // ── @TM-004 Kasten „Finalrunde“: Ausrichtung und Luft ──────────────────────────────────────────────────────────────
@@ -221,10 +235,17 @@ for (const breite of [390, 1440] as const) {
     });
     expect(versatz).toBeLessThanOrEqual(1.5);
 
-    const kopf = (await page.getByRole('button', { name: new RegExp(text(wizard, 'step2.finalsSection')) })
-      .and(page.locator('[aria-expanded]')).last().boundingBox())!;
-    const frage = (await page.getByRole('heading', { name: text(wizard, 'finalsQuestion.title') }).boundingBox())!;
-    expect(frage.y - (kopf.y + kopf.height)).toBeLessThanOrEqual(32);
+    // Die Dauerschätzung darüber rechnet verzögert und bekommt dann eine Zeile mehr (@W4-051): erst danach ruht die Seite
+    await expect(page.getByTestId('duration-breakdown')).toContainText('Finalrunde: 4 Spiele');
+    const kopf = page.getByRole('button', { name: new RegExp(text(wizard, 'step2.finalsSection')) })
+      .and(page.locator('[aria-expanded]')).last();
+    const frage = page.getByRole('heading', { name: text(wizard, 'finalsQuestion.title') });
+    // beide Lagen in einem Schritt: Verschiebt sich die Seite, wandern beide gemeinsam
+    const abstand = await kopf.evaluate(
+      (oben, unten) => unten.getBoundingClientRect().top - oben.getBoundingClientRect().bottom,
+      await frage.elementHandle(),
+    );
+    expect(abstand).toBeLessThanOrEqual(32);
   });
 }
 
