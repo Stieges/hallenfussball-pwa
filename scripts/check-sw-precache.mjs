@@ -53,8 +53,10 @@ if (missing.length > 0) {
 // 4. jede Hupe aus sounds/ (@HT-033 Zeile 11)
 const soundsDir = path.join(distDir, 'sounds');
 const sounds = existsSync(soundsDir) ? readdirSync(soundsDir).filter((f) => f.endsWith('.mp3')) : [];
-if (sounds.length === 0) {
-  failures.push('dist/sounds enthaelt keine Hupen (.mp3)');
+// die Hupen, die die App anbietet (`src/hooks/matchSoundQuelle.ts`, `hallTonLader.ts`)
+const fehlend = ['horn-1.mp3', 'horn-2.mp3', 'horn-3.mp3'].filter((f) => !sounds.includes(f));
+if (fehlend.length > 0) {
+  failures.push(`Hupen fehlen in dist/sounds: ${fehlend.join(', ')}`);
 }
 const stumm = sounds.filter((f) => !manifest.has(`sounds/${f}`));
 if (stumm.length > 0) {

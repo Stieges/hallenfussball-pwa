@@ -64,15 +64,19 @@ describe('@ZM-198 nach den ersten beendeten Spielen stehen die Plätze nach der 
     ['Tabelle', (t: Tournament) => render(<StandingsSlide slide={slide('standings', {})} tournament={t} theme="dark" style={{}} />)],
   ] as const;
 
+  const namen = () => screen.getAllByTestId('standings-row').map((r) => r.querySelector('[data-teamname]')?.textContent);
+
   for (const [folie, anzeigen] of folien) {
     it(`Folie „${folie}“, ein Spiel beendet: 1, dann vier gleiche Teams auf 2, der Verlierer auf 6`, () => {
       anzeigen(turnier({ 'N–S': '2:0' }));
       expect(plaetze()).toEqual(['1', '2', '2', '2', '2', '6']);
+      expect(namen()).toEqual(['FC Nord', 'SG Mitte', 'TSV West', 'SC Ost', 'DJK Berg', 'SV Süd']);
     });
 
     it(`Folie „${folie}“, zwei Spiele beendet (3/1/1/0/0/0 Punkte): 1, 2, 2, 4, 4, 6`, () => {
       anzeigen(turnier({ 'N–S': '2:0', 'M–W': '1:1' }));
       expect(plaetze()).toEqual(['1', '2', '2', '4', '4', '6']);
+      expect(namen()).toEqual(['FC Nord', 'SG Mitte', 'TSV West', 'SC Ost', 'DJK Berg', 'SV Süd']);
     });
   }
 });

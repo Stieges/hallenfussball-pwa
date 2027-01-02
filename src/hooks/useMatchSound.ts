@@ -9,16 +9,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import type { MatchSoundPreset } from '../types/tournament';
-import { getCustomSoundUrl } from '../utils/soundStorage';
-
-/**
- * Sound preset URLs (relative to public folder)
- */
-const PRESET_SOUNDS: Record<Exclude<MatchSoundPreset, 'custom'>, string> = {
-  'horn-1': '/sounds/horn-1.mp3',
-  'horn-2': '/sounds/horn-2.mp3',
-  'horn-3': '/sounds/horn-3.mp3',
-};
+import { holeTonQuelle } from './matchSoundQuelle';
 
 /**
  * Return type for useMatchSound
@@ -65,7 +56,17 @@ export function useMatchSound(
   const [error, setError] = useState<string | null>(null);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const customUrlRef = useRef<string | null>(null);
+  const objectUrlRef = useRef<string | null>(null);
+  const volumeRef = useRef(volume);
+  /** Läuft gerade ein Laden, wartet „Anhören“ darauf. */
+  const ladenRef = useRef<Promise<void> | null>(null);
+
+  const releaseUrl = useCallback(() => {
+    if (objectUrlRef.current) {
+      URL.revokeObjectURL(objectUrlRef.current);
+      objectUrlRef.current = null;
+    }
+  }, []);
 
   // Load sound when soundId or tournamentId changes
   useEffect(() => {
@@ -75,110 +76,101 @@ export function useMatchSound(
       return;
     }
 
-    let isMounted = true;
+    const abbruch = new AbortController();
 
-    async function loadSound() {
+    async function loadSound(id: MatchSoundPreset) {
       setIsLoading(true);
       setIsReady(false);
       setError(null);
 
-      try {
-        let soundUrl: string;
+      // Create or update audio element; die vorige Hupe darf nicht mehr erklingen
+      const audio = (audioRef.current ??= new Audio());
+      if (audio.getAttribute('src')) {
+        audio.pause();
+        audio.removeAttribute('src');
+      }
+      releaseUrl();
 
-        if (soundId === 'custom') {
-          // Load custom sound from IndexedDB
-          const url = await getCustomSoundUrl(tournamentId);
-          if (!url) {
-            setError('Kein eigener Sound hochgeladen');
-            return;
-          }
-          // Revoke previous custom URL if exists
-          if (customUrlRef.current) {
-            URL.revokeObjectURL(customUrlRef.current);
-          }
-          customUrlRef.current = url;
-          soundUrl = url;
-        } else if (soundId && soundId in PRESET_SOUNDS) {
-          // Use preset sound
-          soundUrl = PRESET_SOUNDS[soundId];
-        } else {
-          setError('Unbekannter Sound');
+      try {
+        const quelle = await holeTonQuelle(id, tournamentId, abbruch.signal);
+        if (!quelle || abbruch.signal.aborted) {
           return;
         }
+        if ('meldung' in quelle) {
+          setError(quelle.meldung);
+          setIsLoading(false);
+          return;
+        }
+        objectUrlRef.current = quelle.url;
 
-        // Create or update audio element
-        audioRef.current ??= new Audio();
-
-        audioRef.current.src = soundUrl;
-        audioRef.current.volume = volume / 100;
-        audioRef.current.preload = 'auto';
+        audio.src = quelle.url;
+        audio.volume = volumeRef.current / 100;
+        audio.preload = 'auto';
 
         // Wait for audio to be loadable
         await new Promise<void>((resolve, reject) => {
-          if (!audioRef.current) {
-            reject(new Error('No audio element'));
-            return;
-          }
-
           const onCanPlay = () => {
-            audioRef.current?.removeEventListener('canplaythrough', onCanPlay);
-            audioRef.current?.removeEventListener('error', onError);
+            audio.removeEventListener('canplaythrough', onCanPlay);
+            audio.removeEventListener('error', onError);
             resolve();
           };
 
           const onError = () => {
-            audioRef.current?.removeEventListener('canplaythrough', onCanPlay);
-            audioRef.current?.removeEventListener('error', onError);
+            audio.removeEventListener('canplaythrough', onCanPlay);
+            audio.removeEventListener('error', onError);
             reject(new Error('Failed to load audio'));
           };
 
-          audioRef.current.addEventListener('canplaythrough', onCanPlay);
-          audioRef.current.addEventListener('error', onError);
+          audio.addEventListener('canplaythrough', onCanPlay);
+          audio.addEventListener('error', onError);
 
           // Trigger load
-          audioRef.current.load();
+          audio.load();
         });
 
-        if (isMounted) {
+        if (!abbruch.signal.aborted) {
           setIsReady(true);
           setIsLoading(false);
         }
       } catch (err) {
-        console.error('[useMatchSound] Failed to load sound:', err);
-        if (isMounted) {
+        if (!abbruch.signal.aborted) {
+          console.error('[useMatchSound] Failed to load sound:', err);
           setError('Sound konnte nicht geladen werden');
           setIsLoading(false);
         }
       }
     }
 
-    void loadSound();
+    const laden = loadSound(soundId).finally(() => {
+      if (ladenRef.current === laden) {
+        ladenRef.current = null;
+      }
+    });
+    ladenRef.current = laden;
 
     return () => {
-      isMounted = false;
+      abbruch.abort();
     };
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- volume is handled by separate effect
-  }, [soundId, tournamentId, enabled]);
+  }, [soundId, tournamentId, enabled, releaseUrl]);
 
   // Update volume when it changes
   useEffect(() => {
+    volumeRef.current = volume;
     if (audioRef.current) {
       audioRef.current.volume = volume / 100;
     }
   }, [volume]);
 
-  // Cleanup audio element and custom URL on unmount
+  // Cleanup audio element and object URL on unmount
   useEffect(() => {
     return () => {
       if (audioRef.current) {
         audioRef.current.pause();
-        audioRef.current.src = '';
+        audioRef.current.removeAttribute('src');
       }
-      if (customUrlRef.current) {
-        URL.revokeObjectURL(customUrlRef.current);
-      }
+      releaseUrl();
     };
-  }, []);
+  }, [releaseUrl]);
 
   // Activate audio context (must be called from user gesture)
   const activate = useCallback(async () => {
@@ -247,8 +239,12 @@ export function useMatchSound(
 
   // Test play (same as play but always tries)
   const testPlay = useCallback(async () => {
-    if (!audioRef.current) {
-      setError('Kein Audio geladen');
+    // Nur während des Ladens warten: sonst bleibt `play()` direkt in der Nutzergeste (iOS)
+    if (ladenRef.current) {
+      await ladenRef.current;
+    }
+    if (!audioRef.current?.getAttribute('src')) {
+      setError((bisher) => bisher ?? 'Kein Audio geladen');
       return;
     }
 
