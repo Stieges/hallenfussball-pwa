@@ -33,6 +33,7 @@ import { ConfirmDialog, useConfirmDialog } from '../../components/ui/ConfirmDial
 import { LeadOnlyHint } from '../../components/ui/molecules/LeadOnlyHint';
 import { TournamentClosedHint } from '../../components/ui/molecules/TournamentClosedHint';
 import { useTournamentClosed } from '../../hooks/useTournamentClosed';
+import { SettingsSaveState } from './components/SettingsSaveState';
 import { validateTournamentMeta, hasMetaErrors, type TournamentMetaErrors } from '../../core/services/tournamentMetaValidation';
 import { metaFormConflicts, metaFormOf, rebaseMetaForm, sameMetaForm } from './utils/metaFormRebase';
 
@@ -324,18 +325,6 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     border: variant === 'secondary' ? `1px solid ${cssVars.colors.borderControl}` : 'none',
   });
 
-  const dirtyIndicatorStyle: CSSProperties = {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: cssVars.spacing.xs,
-    padding: `${cssVars.spacing.xs} ${cssVars.spacing.sm}`,
-    background: isDirty ? cssVars.colors.dirtyIndicatorBg : cssVars.colors.successLight,
-    color: isDirty ? cssVars.colors.warning : cssVars.colors.success,
-    borderRadius: cssVars.borderRadius.sm,
-    fontSize: cssVars.fontSizes.sm,
-    fontWeight: cssVars.fontWeights.medium,
-  };
-
   const toggleIconStyle: CSSProperties = {
     transition: 'transform 0.2s ease',
     transform: isFormCollapsed ? 'rotate(-90deg)' : 'rotate(0deg)',
@@ -375,9 +364,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               </p>
             )}
           </div>
-          <span style={dirtyIndicatorStyle}>
-            {isDirty ? t('settings.unsavedChanges') : t('settings.saved')}
-          </span>
+          <SettingsSaveState tournamentId={tournament.id} isDirty={isDirty} />
         </div>
 
         {/* Collapsible Form Content (ohne tournamentSettings lesend: alle Eingaben gesperrt, L6) */}

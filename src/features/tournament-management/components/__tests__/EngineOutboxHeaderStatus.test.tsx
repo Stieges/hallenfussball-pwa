@@ -114,7 +114,8 @@ describe('A-08f3e3 Hinweis im Kopf der Turnierverwaltung', () => {
 
     const waiting = view.getByTestId('engine-outbox-waiting');
     expect(waiting.getAttribute('aria-label')).toBe('1 Eintrag wartet');
-    expect(waiting.textContent).toBe('⏳1');
+    expect(waiting.textContent).toBe('1'); // Symbol aus dem Design-System, kein Emoji
+    expect(waiting.querySelector('svg')).not.toBeNull();
   });
 
   it('I-4 ab 400 px: voller Text „1 Eintrag wartet“', async () => {

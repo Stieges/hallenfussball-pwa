@@ -15,6 +15,7 @@ import type { TournamentTab } from '../features/tournament-management/utils/tour
 import { AuthSection } from '../components/layout/AuthSection';
 import { OwnTournamentsMoreItem } from '../features/helpers/components/OwnTournamentsMoreItem';
 import { EngineOutboxHeaderStatus } from '../features/tournament-management/components/EngineOutboxHeaderStatus';
+import { TournamentSyncLine } from '../features/tournament-management/components/TournamentSyncLine';
 import { joinMeta } from '../core/view';
 import { HallStatusZeile } from '../features/hallenton/ui/HallStatusZeile';
 import { OffenePunkteEinstieg } from '../features/offene-punkte/OffenePunkteEinstieg';
@@ -161,6 +162,8 @@ export function ManagementHeader(p: ManagementHeaderProps): ReactElement {
         </div>
         {isMobile && <OffenePunkteEinstieg tournament={tournament} compact />}
       </header>
+      {/* @FU-126, @FU-158: abgelehnte bzw. festhängende Änderungen mit Grund; im Live-Tab zeigt sie das Cockpit */}
+      {activeTab !== 'management' && <TournamentSyncLine tournament={tournament} />}
       {p.statuszeile === undefined ? <HallStatusZeile tournamentId={tournament.id} /> : p.statuszeile}
       <ZurueckZurListe />
 

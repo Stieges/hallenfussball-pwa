@@ -31,7 +31,7 @@ const hoisted = vi.hoisted(() => ({
     failedChanges: 0,
     failedMutations: [] as never[],
     isCloudSyncAvailable: true,
-    queueLastFailure: null as 'transient' | 'permanent' | 'storage' | 'storageBlocked' | null,
+    queueLastFailure: null as 'transient' | 'permanent' | 'auth' | 'storage' | 'storageBlocked' | null,
   },
 }));
 
@@ -304,3 +304,21 @@ describe('SyncStatusIndicator — Antippen zeigt Wartedetails (A-06j, DE)', () =
   });
 });
 
+
+describe('SyncStatusIndicator — abgelaufene Anmeldung (@FU-158), wie im Admin Center und im Cockpit (kompakt)', () => {
+  it('die Anzeige zur Übertragung sagt „Deine Anmeldung ist abgelaufen – bitte melde dich neu an“, weder „gestört“ noch „nicht übernommen“', async () => {
+    hoisted.outbox = EMPTY_OUTBOX;
+    hoisted.sync.status = 'synced';
+    hoisted.sync.pendingChanges = 1;
+    hoisted.sync.failedChanges = 0;
+    hoisted.sync.queueLastFailure = 'auth';
+    await renderWithI18n(<SyncStatusIndicator compact />);
+
+    fireEvent.click(screen.getByTestId('sync-status'));
+
+    const details = screen.getByTestId('sync-wait-details');
+    expect(details.textContent).toBe('Deine Anmeldung ist abgelaufen – bitte melde dich neu an');
+    expect(screen.getByTestId('sync-status').getAttribute('aria-label')).toContain('Deine Anmeldung ist abgelaufen');
+    expect(document.body.textContent).not.toMatch(/gestört|nicht übernommen/i);
+  });
+});

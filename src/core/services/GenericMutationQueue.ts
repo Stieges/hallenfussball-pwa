@@ -118,6 +118,9 @@ export interface FailedMutationItem<TType extends string = string> extends Gener
     rejection?: StoredRejectionReason;
 }
 
+/** Letzter Fehlerabschluss; 'auth' = Anmeldung abgelaufen, die Einträge warten (@FU-158). */
+export type QueueFailureKind = 'transient' | 'permanent' | 'auth' | 'storage' | 'storageBlocked';
+
 /**
  * Status info for subscribers
  */
@@ -215,7 +218,7 @@ export class GenericMutationQueue<TType extends string> {
     private started = false;
     private retryTimer: QueueRetryTimer;
     private inFlight: QueueInFlight;
-    private lastFailure: 'transient' | 'permanent' | 'storage' | 'storageBlocked' | null = null;
+    private lastFailure: QueueFailureKind | null = null;
     private listeners: ((status: MutationQueueStatus) => void)[] = [];
     private readonly storageReported = new Set<string>(); // A-07i Fixrunde 1: Sentry je Ursache nur einmal
     private readonly completed = new Map<string, number>(); // A-08f3c2: erledigte Einträge je Bereich (H1)
@@ -341,6 +344,10 @@ export class GenericMutationQueue<TType extends string> {
     public completedCount(scope: string): number { return this.completed.get(scope) ?? 0; }
     /** A-08f3c2: wartet ein Eintrag des Bereichs? */
     public hasPending(scope: string): boolean { return this.queue.some((item) => this.inScope(item, scope)); }
+    /** Wartende Einträge des Bereichs (Kopf der Turnierverwaltung). */
+    public pendingItems(scope: string): GenericMutationItem<TType>[] { return this.queue.filter((item) => this.inScope(item, scope)); }
+    /** Abgelegte Einträge des Bereichs. */
+    public failedItems(scope: string): FailedMutationItem<TType>[] { return this.failedQueue.filter((item) => this.inScope(item, scope)); }
     /** A-15c: wartet ein Eintrag des Bereichs mit einem dieser Typen? */
     public hasPendingOf(scope: string, types: readonly TType[]): boolean {
         return this.queue.some((item) => types.includes(item.type) && this.inScope(item, scope));
@@ -351,7 +358,7 @@ export class GenericMutationQueue<TType extends string> {
     }
 
     /** Letzter Fehlerabschluss (A-06e): 'transient' | 'permanent' | null nach Erfolg; 'storage' = Gerätespeicher voll (A-07i). */
-    public getLastFailure(): 'transient' | 'permanent' | 'storage' | 'storageBlocked' | null { return this.lastFailure; }
+    public getLastFailure(): QueueFailureKind | null { return this.lastFailure; }
 
     public subscribe(listener: (status: MutationQueueStatus) => void): () => void {
         this.listeners.push(listener);
@@ -704,7 +711,7 @@ export class GenericMutationQueue<TType extends string> {
                     const authFailure = isAuthExpired(error);
                     if (authFailure && this.retryTimer.holdForAuth(this.inFlight.lastEpoch)) {
                         // A-06f (@FU-009): Anmeldung abgelaufen – zählt nicht, kein Zeitgeber; nur resumeAfterAuth() hebt auf.
-                        this.lastFailure = 'permanent'; this.notifyListeners();
+                        this.lastFailure = 'auth'; this.notifyListeners();
                         break;
                     }
 
@@ -793,6 +800,8 @@ export class GenericMutationQueue<TType extends string> {
      */
     public async resumeAfterAuth(): Promise<void> {
         this.retryTimer.authEpoch += 1;
+        // @FU-158: die Anmeldung ist erneuert, der Hinweis verschwindet sofort (nicht erst nach der Antwort)
+        if (this.lastFailure === 'auth') { this.lastFailure = null; this.notifyListeners(); }
         // A-06d2: während einer 30-s-Pause nur die Generation erhöhen (kein zählender Anstoß).
         if (!this.retryTimer.releaseAuthHold()) { return; }
         return this.process();

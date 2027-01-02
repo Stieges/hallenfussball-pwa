@@ -66,3 +66,18 @@ describe('deriveWaitReason (A-06i)', () => {
     expect(deriveWaitReason({ pendingCount: 1, status: 'offline', outboxKind: 'permanent', queueFailure: 'permanent' })).toBe('noInternet');
   });
 });
+
+describe('deriveWaitReason: abgelaufene Anmeldung (@FU-158)', () => {
+  it('queueFailure auth bei Netz -> authExpired, nie „gestört“ (auch wenn der Ausgang dauerhaft abgelehnt meldet)', () => {
+    expect(deriveWaitReason({ pendingCount: 1, status: 'synced', outboxKind: null, queueFailure: 'auth' })).toBe('authExpired');
+    expect(deriveWaitReason({ pendingCount: 1, status: 'synced', outboxKind: 'permanent', queueFailure: 'auth' })).toBe('authExpired');
+  });
+
+  it('Gegenbeispiel: ohne Netz bleibt „kein Internet“ (die Anmeldung lässt sich nicht prüfen)', () => {
+    expect(deriveWaitReason({ pendingCount: 1, status: 'offline', outboxKind: null, queueFailure: 'auth' })).toBe('noInternet');
+  });
+
+  it('Gegenbeispiel: ohne wartende Einträge kein Hinweis', () => {
+    expect(deriveWaitReason({ pendingCount: 0, status: 'synced', outboxKind: null, queueFailure: 'auth' })).toBeNull();
+  });
+});

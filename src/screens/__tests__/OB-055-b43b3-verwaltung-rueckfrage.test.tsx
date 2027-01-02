@@ -22,6 +22,7 @@ vi.mock('../../hooks/useTournamentManager', () => ({
 }));
 // Fixrunde TB-6: der Reiter „Einstellungen“ holt das Repository aus dem Kontext (schmaler Speicherweg der Plätze-Einstellung)
 vi.mock('../../core/contexts/RepositoryContext', () => ({ useRepositories: () => ({ tournamentRepository: {} }) }));
+vi.mock('../../features/tournament-management/components/TournamentSyncLine', () => ({ TournamentSyncLine: () => null }));
 vi.mock('../../hooks/useIsMobile', () => ({ useIsMobile: () => false }));
 vi.mock('../../components/layout/AuthSection', () => ({ AuthSection: () => null }));
 vi.mock('../../features/offene-punkte/OffenePunkteEinstieg', () => ({ OffenePunkteEinstieg: () => null }));

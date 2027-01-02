@@ -15,6 +15,7 @@ import { useOnlineStatus } from './useOnlineStatus';
 import { useRepositories } from '../core/contexts/RepositoryContext';
 import { SyncStatus, SyncResult, SyncConflict, OfflineRepository } from '../core/repositories/OfflineRepository';
 import type { MutationQueueStatus, FailedMutationItem } from '../core/services/MutationQueue';
+import type { QueueFailureKind } from '../core/services/GenericMutationQueue';
 
 export interface SyncState {
     /** Current sync status */
@@ -34,7 +35,7 @@ export interface SyncState {
     /** Failed mutations (dead-letter queue) with their reason (lastError), newest last */
     failedMutations: FailedMutationItem[];
     /** A-06j: Fehlerklasse des letzten Queue-Versuchs (`getLastFailure()`); optional, damit Mocks gueltig bleiben */
-    queueLastFailure?: 'transient' | 'permanent' | 'storage' | 'storageBlocked' | null;
+    queueLastFailure?: QueueFailureKind | null;
     /** @FU-109: Turniere, die nach „Verwerfen“ noch auf den Stand des Servers warten (z. B. ohne Verbindung); optional für Mocks */
     awaitingServerCopyIds?: string[];
 }

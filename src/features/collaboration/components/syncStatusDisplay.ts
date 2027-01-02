@@ -8,6 +8,7 @@
 import { cssVars } from '../../../design-tokens';
 import type { SyncStatus } from '../../../core/repositories/OfflineRepository';
 import type { OutboxStatus } from '../../../core/match/client/outboxTypes';
+import type { QueueFailureKind } from '../../../core/services/GenericMutationQueue';
 
 // =============================================================================
 // TYPES
@@ -19,14 +20,15 @@ export interface StatusConfig {
     bgColor: string;
 }
 
-/** Wartegrund: 'noInternet' = Verbindung fehlt/voruebergehend, 'disturbed' = Server-Problem, 'storageFull' = Geraetespeicher voll (A-07i). */
-export type WaitReason = 'noInternet' | 'disturbed' | 'storageFull' | 'storageBlocked';
+/** Wartegrund: 'authExpired' = Anmeldung abgelaufen (@FU-158), 'noInternet' = Verbindung fehlt/voruebergehend, 'disturbed' = Server-Problem, 'storageFull' = Geraetespeicher voll (A-07i). */
+export type WaitReason = 'authExpired' | 'noInternet' | 'disturbed' | 'storageFull' | 'storageBlocked';
 
 /** Fehlerklasse des letzten Versuchs der MutationQueue (`getLastFailure()`). */
-export type QueueFailure = 'transient' | 'permanent' | 'storage' | 'storageBlocked' | null | undefined;
+export type QueueFailure = QueueFailureKind | null | undefined;
 
 /** i18n-Schluessel je Wartegrund (Plural ueber count: _one/_other). */
 export const WAITING_KEY_BY_REASON = {
+    authExpired: 'syncStatus.waitingAuthExpired',
     noInternet: 'syncStatus.waitingNoInternet',
     disturbed: 'syncStatus.waitingDisturbed',
     storageFull: 'syncStatus.waitingStorageFull',
@@ -98,9 +100,10 @@ export const WAITING_CONFIG: StatusConfig = {
  * Reihenfolge der Regeln ist verbindlich (Brief A10):
  * 1. keine wartenden Eintraege -> null
  * 2. queueFailure 'storage' (A-07i, Geraetespeicher voll: Eintraege nicht dauerhaft gespeichert) -> 'storageFull'
- * 3. status offline oder irgendein 'transient' (auch gemischt mit 'permanent') -> 'noInternet'
- * 4. outboxKind 'permanent' oder queueFailure 'permanent' -> 'disturbed'
- * 5. sonst null
+ * 3. queueFailure 'auth' bei Netz -> 'authExpired' (@FU-158: nie „gestört“)
+ * 4. status offline oder irgendein 'transient' (auch gemischt mit 'permanent') -> 'noInternet'
+ * 5. outboxKind 'permanent' oder queueFailure 'permanent' -> 'disturbed'
+ * 6. sonst null
  */
 export function deriveWaitReason(input: {
     pendingCount: number;
@@ -117,6 +120,9 @@ export function deriveWaitReason(input: {
     }
     if (queueFailure === 'storageBlocked') {
         return 'storageBlocked';
+    }
+    if (queueFailure === 'auth' && status !== 'offline') {
+        return 'authExpired';
     }
     if (status === 'offline' || outboxKind === 'transient' || queueFailure === 'transient') {
         return 'noInternet';
