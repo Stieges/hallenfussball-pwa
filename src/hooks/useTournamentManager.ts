@@ -15,6 +15,7 @@ import { useKitChoiceOverlay } from './useKitChoices';
 import { useKoResolutionAfterAck } from './useKoResolutionAfterAck';
 import { useKoSlotSaving } from './useKoSlotSaving';
 import { useKoBackfillOnOpen } from './useKoBackfillOnOpen';
+import { ForfeitScoreLockedError } from '../core/errors';
 import { reportSaveFailed, reportSaveSucceeded } from './saveFailure';
 import { LocalStorageRepository } from '../core/repositories/LocalStorageRepository';
 import { useEngineCatchUpOnCloudChange } from './useEngineCatchUpOnCloudChange';
@@ -289,7 +290,7 @@ export function useTournamentManager(tournamentId: string) {
         const sanitized = stripEngineOverlayFields(updated, tournament, overlaidMatchIdsRef.current);
         try {
             await service.updateTournament(sanitized);
-            if (savesOnDevice) { reportSaveSucceeded(sanitized.id); }
+            if (savesOnDevice) { reportSaveSucceeded(sanitized.id, 'tournament'); }
             if (activeIdRef.current === sanitized.id) { setTournament(sanitized); } // @HE-086: nie unter fremder Adresse
             // @W5-027: die Turnierliste der Startseite (eigene Hook-Instanz in App.tsx) lädt bei diesem
             // Ereignis neu, sonst bliebe eine archivierte Kopie bis zum Neuladen auf der Startseite stehen.
@@ -297,7 +298,9 @@ export function useTournamentManager(tournamentId: string) {
         } catch (err) {
             console.error('Failed to update tournament:', err);
             // @TM-252: am Gerät ein eigener Hinweis statt des Ladefehlers
-            if (savesOnDevice) { reportSaveFailed(sanitized.id); }
+            // Eine gesperrte Wertung ist eine Ablehnung, kein Speicherfehler: der Grund als Meldung
+            if (savesOnDevice && err instanceof ForfeitScoreLockedError) { toast?.showWarning(t('save.forfeitLocked', { ns: 'common' })); }
+            else if (savesOnDevice) { reportSaveFailed(sanitized.id, 'tournament', err); }
             else if (activeIdRef.current === sanitized.id) { setError('Speichern fehlgeschlagen'); } // @HE-086: nie unter fremder Adresse
             await loadTournament(); // Reload to get consistent state
             if (rethrow) {

@@ -17,10 +17,10 @@ export function useMatchesSave(scheduleService: ScheduleService | undefined, tou
       ? scheduleService.updateMatch(tournamentId, updates[0])
       : scheduleService.updateMatches(tournamentId, updates);
     run.then(() => {
-      if (onDevice) { reportSaveSucceeded(tournamentId); }
+      if (onDevice) { reportSaveSucceeded(tournamentId, 'matches'); }
     }).catch((err: unknown) => {
       console.error('Failed to persist match update:', err);
-      if (onDevice) { reportSaveFailed(tournamentId); } else { showError('Änderung konnte nicht gespeichert werden. Bitte erneut versuchen.'); }
+      if (onDevice) { reportSaveFailed(tournamentId, 'matches', err); } else { showError('Änderung konnte nicht gespeichert werden. Bitte erneut versuchen.'); }
     });
   }, [scheduleService, tournamentId, onDevice, blocked, showError]);
 }

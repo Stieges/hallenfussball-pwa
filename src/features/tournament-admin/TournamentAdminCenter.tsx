@@ -208,15 +208,13 @@ export function TournamentAdminCenter({
   if (isMobile) {
     if (showMobileHub) {
       return (
-        <>
-          <SaveFailedNotice tournamentId={tournamentId} />
-          <AdminMobileHub
-            onNavigate={handleNavigate}
-            warnings={warnings}
-            onBackToTournament={onBackToTournament}
-            hiddenCategories={hiddenCategories}
-          />
-        </>
+        <AdminMobileHub
+          onNavigate={handleNavigate}
+          warnings={warnings}
+          onBackToTournament={onBackToTournament}
+          hiddenCategories={hiddenCategories}
+          notice={<SaveFailedNotice tournamentId={tournamentId} />}
+        />
       );
     }
 
@@ -272,7 +270,7 @@ export function TournamentAdminCenter({
           showSyncStatus={showSyncStatus}
           ohneLautsprecherEintrag={activeCategory === 'hallenton'}
         />
-        <SaveFailedNotice tournamentId={tournamentId} top={ADMIN_LAYOUT.headerHeight} />
+        <SaveFailedNotice tournamentId={tournamentId} top={ADMIN_LAYOUT.headerHeight} columnWidth={ADMIN_LAYOUT.contentMaxWidth} />
         <div style={styles.contentArea}>
           <ErrorBoundary onReset={handleErrorReset}>
             <Suspense fallback={<CategorySkeleton />}>

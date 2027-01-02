@@ -40,6 +40,8 @@ export interface CockpitKorrekturDialogProps {
   wiederOeffnen?: () => void;
   /** @EK-032: Hinweis „Spiel 7 wurde inzwischen von Olli geändert. Jetzt: 2:2“; `scoreHome`/`scoreAway` zeigen dann schon den neuen Stand. */
   staleHint?: string;
+  /** @TM-252: nach gescheitertem Speichern: die zuletzt getippten Zahlen. */
+  eingabe?: { home: number; away: number; penalty?: { a: number; b: number } };
   onWeiter: (home: number, away: number, shootout?: { a: number; b: number }) => void;
   onAbbrechen: () => void;
 }
@@ -61,12 +63,12 @@ const asCount = (value: string): number | null => (/^\d+$/.test(value.trim()) ? 
 const paar = (a: number | undefined, b: number | undefined): [string, string] => [a === undefined ? '' : String(a), b === undefined ? '' : String(b)];
 const ersetze = (index: 0 | 1, value: string) => ([a, b]: [string, string]): [string, string] => (index === 0 ? [value, b] : [a, value]);
 
-export function CockpitKorrekturDialog({ matchNumber, homeName, awayName, scoreHome, scoreAway, penalty, knockout, regel, beideNichtAngetreten, lageGeladen, wiederOeffnen, staleHint, onWeiter, onAbbrechen }: CockpitKorrekturDialogProps) {
+export function CockpitKorrekturDialog({ matchNumber, homeName, awayName, scoreHome, scoreAway, penalty, knockout, regel, beideNichtAngetreten, lageGeladen, wiederOeffnen, staleHint, eingabe, onWeiter, onAbbrechen }: CockpitKorrekturDialogProps) {
   const { t } = useTranslation('tournament');
   const isMobile = useIsMobile();
   const hintId = useId();
-  const [endstand, setEndstand] = useState(() => paar(scoreHome, scoreAway));
-  const [schuesse, setSchuesse] = useState(() => paar(penalty?.a, penalty?.b));
+  const [endstand, setEndstand] = useState(() => paar(eingabe?.home ?? scoreHome, eingabe?.away ?? scoreAway));
+  const [schuesse, setSchuesse] = useState(() => paar(eingabe?.penalty?.a ?? penalty?.a, eingabe?.penalty?.b ?? penalty?.b));
   const home = asCount(endstand[0]);
   const away = asCount(endstand[1]);
   const fehlt = home === null || away === null;

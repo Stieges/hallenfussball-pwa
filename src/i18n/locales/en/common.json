@@ -3,7 +3,9 @@
     "dismissAriaLabel": "Dismiss notice"
   },
   "save": {
-    "failed": "The last change has not been saved."
+    "failed": "The last change has not been saved.",
+    "failedFull": "The last change has not been saved. Please free up storage space.",
+    "forfeitLocked": "The forfeit score is locked: a match in this tournament has already been scored that way."
   },
   "loading": {
     "generic": "Loading...",

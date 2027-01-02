@@ -5,7 +5,7 @@
  */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Page } from '@playwright/test';
+import type { Page, TestInfo } from '@playwright/test';
 import { test, expect } from './helpers/test-fixtures';
 import { animationenFertig } from './helpers/animationenFertig';
 import { neuLaden } from './helpers/neuLaden';
@@ -44,12 +44,13 @@ function turnier(gespielt: boolean): Record<string, unknown> {
 }
 
 async function vorbereiten(page: Page, seed: (d: Record<string, unknown>) => Promise<void>, gespielt: boolean): Promise<void> {
-  // Der Turnierspeicher lässt sich auf Wunsch zum Scheitern bringen (Einträge der Spiele liegen in einer anderen Datenbank).
+  // Auf Wunsch scheitert jedes Schreiben wie bei vollem Speicher: `true` nur am Turnierspeicher, `'alles'` auch an den Einträgen der Spiele.
   await page.addInitScript(() => {
     localStorage.setItem('hallenfussball-settings', JSON.stringify({ language: 'de' }));
     const put = Object.getOwnPropertyDescriptor(IDBObjectStore.prototype, 'put')?.value as IDBObjectStore['put'];
     IDBObjectStore.prototype.put = function (this: IDBObjectStore, value: unknown, key?: IDBValidKey) {
-      if ((window as { speicherKaputt?: boolean }).speicherKaputt === true && this.transaction.db.name === 'hallenfussball') {
+      const kaputt = (window as { speicherKaputt?: boolean | 'alles' }).speicherKaputt;
+      if (kaputt === 'alles' || (kaputt === true && this.transaction.db.name === 'hallenfussball')) {
         throw new DOMException('Speicher voll', 'QuotaExceededError');
       }
       return put.call(this, value, key);
@@ -60,7 +61,24 @@ async function vorbereiten(page: Page, seed: (d: Record<string, unknown>) => Pro
 
 const karte = (page: Page, matchId: string) => page.getByTestId(`final-card-${matchId}`);
 const hinweis = (page: Page) => page.getByTestId('save-failed-notice');
-const speicher = (page: Page, kaputt: boolean) => page.evaluate((wert) => { (window as { speicherKaputt?: boolean }).speicherKaputt = wert; }, kaputt);
+const speicher = (page: Page, kaputt: boolean | 'alles') => page.evaluate((wert) => { (window as { speicherKaputt?: boolean | 'alles' }).speicherKaputt = wert; }, kaputt);
+const VOLL = 'Die letzte Änderung ist nicht gespeichert. Bitte Speicherplatz freigeben.';
+const feld = (page: Page, matchId: string, seite: 'home' | 'away') => page.locator(`[data-testid="final-score-input-${matchId}-${seite}"]:visible, [data-testid="match-score-input-${matchId}-${seite}"]:visible`).first();
+
+async function eintippen(page: Page, matchId: string): Promise<void> {
+  await feld(page, matchId, 'home').fill('2');
+  await feld(page, matchId, 'away').fill('1');
+  await page.locator(`[data-testid="final-score-save-${matchId}"]:visible, [data-testid="match-score-save-${matchId}"]:visible`).first().click();
+}
+
+function bilder(page: Page, testInfo: TestInfo, zusatz: string): (name: string) => Promise<void> {
+  const ordner = process.env.NB_BILDER ?? testInfo.outputDir;
+  mkdirSync(ordner, { recursive: true });
+  return async (name) => {
+    await animationenFertig(page);
+    await page.screenshot({ path: join(ordner, `${name}-${zusatz}.png`) });
+  };
+}
 
 async function besetzt(page: Page): Promise<void> {
   await expect(karte(page, FINALE)).toContainText('FC Nord');
@@ -110,7 +128,7 @@ test.describe('Nachtragen und Speicher-Hinweis ohne Konto', () => {
 
         await speicher(page, true);
         await ergebnis(page, HF2);
-        await expect(hinweis(page)).toHaveText('Die letzte Änderung ist nicht gespeichert.');
+        await expect(hinweis(page)).toHaveText(VOLL);
         await expect(hinweis(page)).toHaveRole('alert');
         await expect(hinweis(page)).toBeInViewport({ ratio: 1 }); // auch weit unten im Spielplan
         await expect(page.getByText('Spiel um Platz 3').filter({ visible: true }).first()).toBeVisible(); // der Inhalt darunter bleibt
@@ -120,6 +138,7 @@ test.describe('Nachtragen und Speicher-Hinweis ohne Konto', () => {
         await expect(hinweis(page)).toBeVisible();
         await expect(page.getByTestId('save-failed-notice')).toHaveCount(1);
         await expect(hinweis(page)).toBeInViewport({ ratio: 1 });
+        await expect(page.getByText('Fortschritt')).toBeVisible();
         await bild('admin');
 
         await speicher(page, false);
@@ -129,4 +148,90 @@ test.describe('Nachtragen und Speicher-Hinweis ohne Konto', () => {
       });
     }
   }
+
+  for (const [breite, hoehe] of [[390, 844], [1440, 900]]) {
+    for (const thema of ['light', 'dark'] as const) {
+      const zusatz = `${String(breite)}-${thema}`;
+
+      test(`@TM-252 Speicher voll im Spielplan: Hinweis statt kurzer Meldung, Zahlen bleiben (${zusatz})`, async ({ page, seedIndexedDB }, testInfo) => {
+        const bild = bilder(page, testInfo, zusatz);
+        await page.setViewportSize({ width: breite, height: hoehe });
+        await page.emulateMedia({ colorScheme: thema, reducedMotion: 'reduce' });
+        await vorbereiten(page, seedIndexedDB, false);
+        await page.goto(`/#/tournament/${ID}/schedule`);
+        await expect(feld(page, HF1, 'home')).toBeVisible();
+
+        await speicher(page, 'alles');
+        await eintippen(page, HF1);
+        await expect(hinweis(page)).toHaveText(VOLL);
+        await expect(hinweis(page)).toBeInViewport({ ratio: 1 });
+        await expect(feld(page, HF1, 'home')).toHaveValue('2');
+        await expect(feld(page, HF1, 'away')).toHaveValue('1');
+        await expect(page.getByText('Der Gerätespeicher ist voll')).toHaveCount(0); // keine zweite Meldung
+        await bild('voll-turnierfenster');
+
+        await page.goto(`/#/tournament/${ID}/admin/dashboard`);
+        await expect(hinweis(page)).toHaveText(VOLL);
+        await expect(page.getByText('Fortschritt')).toBeVisible(); // erst das geladene Fenster aufnehmen
+        await bild('voll-admin');
+
+        await speicher(page, false);
+        await page.goto(`/#/tournament/${ID}/schedule`);
+        await expect(hinweis(page)).toHaveText(VOLL); // erst ein gelungener Eintrag räumt ihn
+        await eintippen(page, HF1);
+        await expect(hinweis(page)).toHaveCount(0);
+        await expect(karte(page, FINALE)).toContainText('FC Nord');
+      });
+
+      test(`@TM-252 Speicher voll im Cockpit: Anpfiff und Tor zeigen den Hinweis (${zusatz})`, async ({ page, seedIndexedDB }, testInfo) => {
+        const bild = bilder(page, testInfo, zusatz);
+        await page.setViewportSize({ width: breite, height: breite === 390 ? 664 : hoehe });
+        await page.emulateMedia({ colorScheme: thema, reducedMotion: 'reduce' });
+        await vorbereiten(page, seedIndexedDB, false);
+        await page.goto(`/#/tournament/${ID}/live?f=1&matchId=${HF1}`);
+        await expect(page.getByTestId('match-start-button')).toBeEnabled({ timeout: 20_000 });
+
+        await speicher(page, 'alles');
+        await page.getByTestId('match-start-button').click();
+        await expect(hinweis(page)).toHaveText(VOLL);
+        await speicher(page, false);
+        await page.getByTestId('match-start-button').click();
+        await expect(page.getByTestId('match-pause-button')).toBeVisible();
+        await expect(hinweis(page)).toHaveCount(0);
+
+        await speicher(page, 'alles');
+        await page.getByTestId('goal-button-home').click();
+        await expect(hinweis(page)).toHaveText(VOLL);
+        await page.keyboard.press('Escape'); // das Blatt für die Rückennummer
+        await expect(page.locator('[aria-modal="true"]')).toHaveCount(0);
+        await expect(hinweis(page)).toBeInViewport({ ratio: 1 });
+        await expect(page.getByText('Der Gerätespeicher ist voll')).toHaveCount(0);
+        await bild('voll-cockpit');
+        // Der Hinweis nimmt Höhe: die Tasten darunter bleiben trotzdem erreichbar (Probeklick rollt hin und prüft Verdeckung)
+        await page.getByRole('button', { name: /Karte/ }).first().click({ trial: true });
+        await page.getByTestId('match-pause-button').click({ trial: true });
+
+        await speicher(page, false);
+        await page.getByTestId('goal-button-home').click();
+        await expect(hinweis(page)).toHaveCount(0);
+      });
+    }
+  }
+
+  test('@TM-252 Übersicht des Admin Centers am Handy: der Hinweis bleibt beim Rollen unter dem Kopf', async ({ page, seedIndexedDB }) => {
+    await page.setViewportSize({ width: 390, height: 500 });
+    await vorbereiten(page, seedIndexedDB, false);
+    await page.goto(`/#/tournament/${ID}/schedule`);
+    await expect(feld(page, HF1, 'home')).toBeVisible();
+    await speicher(page, 'alles');
+    await eintippen(page, HF1);
+    await page.goto(`/#/tournament/${ID}/admin`);
+    const kopf = page.getByRole('button', { name: /zum Turnier/i }).first();
+    await expect(kopf).toBeVisible();
+    await page.mouse.wheel(0, 600);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(200);
+    await expect(hinweis(page)).toBeInViewport({ ratio: 1 });
+    const [oben, darunter] = [await kopf.boundingBox(), await hinweis(page).boundingBox()];
+    expect(darunter?.y ?? 0).toBeGreaterThanOrEqual((oben?.y ?? 0) + (oben?.height ?? 0));
+  });
 });

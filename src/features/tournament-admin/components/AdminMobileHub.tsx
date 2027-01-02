@@ -34,6 +34,7 @@ export function AdminMobileHub({
   warnings = [],
   onBackToTournament,
   hiddenCategories,
+  notice,
 }: AdminMobileHubProps) {
   const { t } = useTranslation('admin');
 
@@ -128,12 +129,15 @@ export function AdminMobileHub({
 
   return (
     <div style={styles.container}>
-      {/* Header */}
-      <div style={styles.header}>
-        <button style={styles.backButton} onClick={onBackToTournament} aria-label={t('header.backToTournament')}>
-          <Icons.ChevronLeft size={iconSizeValues.md} />
-        </button>
-        <div style={styles.headerTitle}>{t('mobileHub.title')}</div>
+      {/* Header, darunter der Speicherhinweis (@TM-252): beide bleiben beim Rollen stehen */}
+      <div style={styles.stickyTop}>
+        <div style={styles.header}>
+          <button style={styles.backButton} onClick={onBackToTournament} aria-label={t('header.backToTournament')}>
+            <Icons.ChevronLeft size={iconSizeValues.md} />
+          </button>
+          <div style={styles.headerTitle}>{t('mobileHub.title')}</div>
+        </div>
+        {notice}
       </div>
 
       {/* Search */}

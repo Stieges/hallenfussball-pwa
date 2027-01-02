@@ -44,6 +44,7 @@ import { abgleichBeantwortet, endMatchFromSchedule, type EndPrompt } from './sch
 import { correctFromSchedule, leseNach, shootoutOf, standText, type GoalPromptData, type KnownScore, type ReasonPromptData, type ShootoutPromptData, type StaleInfo } from './scheduleCorrection';
 import { reopenAllowedOf, type ReopenAllowedInput } from '../../../components/schedule/actionMenu/reopenAllowed';
 import { korrekturLageQuelle, type KorrekturLageQuelle } from './korrekturLage';
+import { reportEntryFailure } from '../../../hooks/saveFailure';
 
 export type ResultEntryPrompt =
   | ReasonPromptData
@@ -57,7 +58,9 @@ export type ResultEntryPrompt =
 export type { KnownScore, StaleInfo };
 
 /** `shootout` = Strafstoßergebnis (Heim, Gast), das der Korrekturdialog schon mitbringt (@EK-070); dann fragt niemand nach. */
-export type EnterScore = (matchId: string, scoreA: number, scoreB: number, knownScore?: KnownScore, onStale?: (info: StaleInfo) => void, shootout?: { a: number; b: number }) => Promise<boolean>;
+export type EnterScore = (matchId: string, scoreA: number, scoreB: number, knownScore?: KnownScore, onStale?: (info: StaleInfo) => void, shootout?: { a: number; b: number },
+  /** @TM-252: der Eintrag ließ sich nicht schreiben -- die getippten Zahlen sollen stehen bleiben. */
+  onUnsaved?: () => void) => Promise<boolean>;
 
 export interface ScheduleResultEntry {
   /** `false` = nichts gespeichert (Nein/Abbrechen/Ablehnung), die Eingabe-Zelle zeigt dann wieder den gespeicherten Stand */
@@ -208,7 +211,7 @@ export function useScheduleResultEntry(options: UseScheduleResultEntryOptions): 
     return tCockpit(rejectionMessageKey(error));
   }, [staleText, serverStand, t, tCockpit]);
 
-  const enterScore = useCallback(async (matchId: string, scoreA: number, scoreB: number, knownScore?: KnownScore, onStale?: (info: StaleInfo) => void, shootoutEingabe?: { a: number; b: number }): Promise<boolean> => {
+  const enterScore = useCallback(async (matchId: string, scoreA: number, scoreB: number, knownScore?: KnownScore, onStale?: (info: StaleInfo) => void, shootoutEingabe?: { a: number; b: number }, onUnsaved?: () => void): Promise<boolean> => {
     if (isTournamentClosedById(tournament.id)) {
       // R3-3 (@LZ-036): zweite Linie -- der Spielplan bietet die Eingabe nach dem Abschluss nicht an; kommt sie doch, nie still verwerfen
       showWarning(t('rights.closedSaveBlocked'));
@@ -361,6 +364,10 @@ export function useScheduleResultEntry(options: UseScheduleResultEntryOptions): 
       }
       return true;
     } catch (error) {
+      if (reportEntryFailure(tournament.id, error)) {
+        onUnsaved?.(); // @TM-252: der stehende Hinweis sagt es, die Eingabe bleibt im Feld
+        return false;
+      }
       const message = await rejectionText(error, entry);
       const current = error instanceof MatchCommandRejectedError && error.code === ERROR_CODES.STALE_BASE
         ? (error.detail as { currentScores?: Record<string, number> } | undefined)?.currentScores

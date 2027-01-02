@@ -22,6 +22,7 @@ interface UseScheduleTabActionsProps {
 
 interface UseScheduleTabActionsResult {
   handleScoreChange: EnterScore;
+  handleScoreEntry: (matchId: string, scoreA: number, scoreB: number) => Promise<boolean | 'unsaved'>;
   /** A-08f3e2: Rückfrage (Grund bzw. abgesetzt) der Schnelleingabe -- ScheduleTab zeigt sie an. */
   resultEntry: Pick<ScheduleResultEntry, 'prompt' | 'answerPrompt' | 'changeAuthor' | 'korrekturLage'>;
 }
@@ -37,12 +38,19 @@ export function useScheduleTabActions({
   // A-08f3e2: die Schnelleingabe schreibt nur noch Server-Einträge (useScheduleResultEntry), nie den Spielstand selbst.
   const resultEntry = useScheduleResultEntry({ tournament, showWarning, lockFinishedResults, offerTakeover, onWiederOeffnen, liveMatches });
   const { enterScore } = resultEntry;
-  const handleScoreChange = useCallback<EnterScore>((matchId, scoreA, scoreB, knownScore, onStale, shootout) => {
-    return enterScore(matchId, scoreA, scoreB, knownScore, onStale, shootout);
+  const handleScoreChange = useCallback<EnterScore>((matchId, scoreA, scoreB, knownScore, onStale, shootout, onUnsaved) => {
+    return enterScore(matchId, scoreA, scoreB, knownScore, onStale, shootout, onUnsaved);
+  }, [enterScore]);
+  // Für die Eingabefelder: nach gescheitertem Schreiben bleiben die getippten Zahlen stehen (@TM-252)
+  const handleScoreEntry = useCallback(async (matchId: string, scoreA: number, scoreB: number): Promise<boolean | 'unsaved'> => {
+    let unsaved = false;
+    const saved = await enterScore(matchId, scoreA, scoreB, undefined, undefined, undefined, () => { unsaved = true; });
+    return unsaved ? 'unsaved' : saved;
   }, [enterScore]);
 
   return {
     handleScoreChange,
+    handleScoreEntry,
     resultEntry: { prompt: resultEntry.prompt, answerPrompt: resultEntry.answerPrompt, changeAuthor: resultEntry.changeAuthor, korrekturLage: resultEntry.korrekturLage },
   };
 }

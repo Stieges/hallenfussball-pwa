@@ -10,8 +10,9 @@ vi.mock('../../core/contexts/RepositoryContext', () => ({ useRepositories: () =>
 vi.mock('../../components/ui/Toast', () => ({ useToast: () => ({ showError: vi.fn() }), useOptionalToast: () => null }));
 vi.mock('../useRealtimeTournament', () => ({ useRealtimeTournament: () => ({ isConnected: false, status: 'disconnected' }) }));
 
+import { ForfeitScoreLockedError } from '../../core/errors';
 import { LocalStorageRepository } from '../../core/repositories/LocalStorageRepository';
-import { useSaveFailed } from '../saveFailure';
+import { useSaveFailure } from '../saveFailure';
 import { useMatchesSave } from '../useMatchesSave';
 import { useTournamentManager } from '../useTournamentManager';
 import { scheduleTournament } from '../../test/scheduleEngineHarness';
@@ -32,7 +33,7 @@ describe('@TM-252 Speichern auf dem Gerät scheitert', () => {
   });
 
   const oeffnen = async () => {
-    const view = renderHook(() => ({ manager: useTournamentManager(id), failed: useSaveFailed(id) }));
+    const view = renderHook(() => ({ manager: useTournamentManager(id), failed: useSaveFailure(id) !== 'none' }));
     await waitFor(() => expect(view.result.current.manager.tournament).not.toBeNull());
     return view;
   };
@@ -57,7 +58,7 @@ describe('@TM-252 Speichern auf dem Gerät scheitert', () => {
 
   it('gezieltes Speichern eines Spiels meldet und räumt denselben Hinweis', async () => {
     const schedule = { updateMatch: vi.fn().mockRejectedValueOnce(new Error('voll')).mockResolvedValue(undefined), updateMatches: vi.fn() };
-    const view = renderHook(() => ({ save: useMatchesSave(schedule as never, id, true), failed: useSaveFailed(id) }));
+    const view = renderHook(() => ({ save: useMatchesSave(schedule as never, id, true), failed: useSaveFailure(id) !== 'none' }));
 
     await act(async () => { view.result.current.save([{ id: 'spiel-7' }]); await Promise.resolve(); });
     await waitFor(() => expect(view.result.current.failed).toBe(true));
@@ -65,9 +66,21 @@ describe('@TM-252 Speichern auf dem Gerät scheitert', () => {
     await waitFor(() => expect(view.result.current.failed).toBe(false));
   });
 
+  it('eine gesperrte Wertung ist eine Ablehnung: kein Speicherhinweis', async () => {
+    const view = await oeffnen();
+    vi.spyOn(repo, 'save').mockRejectedValue(new ForfeitScoreLockedError());
+
+    await act(async () => {
+      await view.result.current.manager.handleTournamentUpdate({ ...view.result.current.manager.tournament!, title: 'neu' });
+    });
+
+    expect(view.result.current.failed).toBe(false);
+    expect(view.result.current.manager.loadingError).toBeNull();
+  });
+
   it('lässt sich das Turnier gar nicht laden, bleibt es beim Ladefehler ohne Speicher-Hinweis', async () => {
     vi.spyOn(repo, 'get').mockRejectedValue(new Error('kaputt'));
-    const view = renderHook(() => ({ manager: useTournamentManager(id), failed: useSaveFailed(id) }));
+    const view = renderHook(() => ({ manager: useTournamentManager(id), failed: useSaveFailure(id) !== 'none' }));
 
     await waitFor(() => expect(view.result.current.manager.loadingError).not.toBeNull());
     expect(view.result.current.failed).toBe(false);

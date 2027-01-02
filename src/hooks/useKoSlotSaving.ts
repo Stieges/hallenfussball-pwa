@@ -36,10 +36,10 @@ export function useKoSlotSaving(options: Options) {
     try {
       await limited(scheduleService.updateMatches(tournamentId, updates));
     } catch (err) {
-      if (onDevice) { reportSaveFailed(tournamentId); } else { setError('Speichern fehlgeschlagen'); }
+      if (onDevice) { reportSaveFailed(tournamentId, 'slots', err); } else { setError('Speichern fehlgeschlagen'); }
       throw err;
     }
-    if (onDevice) { reportSaveSucceeded(tournamentId); }
+    if (onDevice) { reportSaveSucceeded(tournamentId, 'slots'); }
     if (activeIdRef.current === tournamentId) { setTournament((current) => (current ? applySlotUpdates(current, updates) : current)); } // @HE-086
     // @TM-250: ein Voll-Speichern aus dem Stand davor kann die Besetzung überschrieben haben -- dann der gespeicherte Stand zurück
     const pending = repository.getAfterWrites?.(tournamentId);

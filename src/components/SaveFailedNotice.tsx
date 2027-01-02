@@ -5,7 +5,7 @@
 import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cssVars } from '../design-tokens';
-import { useSaveFailed } from '../hooks/saveFailure';
+import { useSaveFailure } from '../hooks/saveFailure';
 import { InlineNotice } from './ui/molecules/InlineNotice';
 
 const wrapperStyle: CSSProperties = {
@@ -15,14 +15,31 @@ const wrapperStyle: CSSProperties = {
   padding: `${cssVars.spacing.sm} ${cssVars.spacing.md}`,
 };
 
-export function SaveFailedNotice({ tournamentId, top = 0 }: { tournamentId: string; /** Höhe eines fest stehenden Kopfs darüber. */ top?: number | string }) {
+// Die erste Textzeile ist so hoch wie das Warnzeichen, beide stehen damit auf einer Höhe.
+const textStyle: CSSProperties = { lineHeight: cssVars.iconSizes.sm };
+
+export interface SaveFailedNoticeProps {
+  tournamentId: string;
+  /** Höhe eines fest stehenden Kopfs darüber. */
+  top?: number | string;
+  /** Breite der Spalte darunter (samt ihrem Seitenrand); ohne Angabe volle Breite. */
+  columnWidth?: number;
+}
+
+export function SaveFailedNotice({ tournamentId, top = 0, columnWidth }: SaveFailedNoticeProps) {
   const { t } = useTranslation('common');
-  if (!useSaveFailed(tournamentId)) {
+  const failure = useSaveFailure(tournamentId);
+  if (failure === 'none') {
     return null;
   }
+  const column: CSSProperties = columnWidth === undefined
+    ? {}
+    : { width: '100%', maxWidth: columnWidth, margin: '0 auto', paddingLeft: cssVars.spacing.lg, paddingRight: cssVars.spacing.lg };
   return (
-    <div style={{ ...wrapperStyle, top }}>
-      <InlineNotice tone="error" data-testid="save-failed-notice">{t('save.failed')}</InlineNotice>
+    <div style={{ ...wrapperStyle, ...column, top }}>
+      <InlineNotice tone="error" data-testid="save-failed-notice">
+        <span style={textStyle}>{t(failure === 'full' ? 'save.failedFull' : 'save.failed')}</span>
+      </InlineNotice>
     </div>
   );
 }
