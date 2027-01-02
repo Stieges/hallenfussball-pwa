@@ -82,6 +82,10 @@ const styles = {
         justifyContent: 'flex-end',
         padding: 0,
     } as CSSProperties,
+    /** Zusatz bündig mit den Tasten der Einträge (deren Innenabstand). */
+    footer: {
+        padding: `0 ${cssVars.spacing.sm}`,
+    } as CSSProperties,
     empty: {
         padding: cssVars.spacing.md,
         color: cssVars.colors.textMuted,
@@ -206,7 +210,7 @@ export function SyncFailedList({ items, onRetry, onDiscard, onClose, footer }: S
                 </div>
             ))}
 
-            {footer}
+            {footer && <div style={styles.footer}>{footer}</div>}
 
             {pendingDiscardId && (
                 <ConfirmDialog

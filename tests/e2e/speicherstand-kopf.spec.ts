@@ -101,7 +101,11 @@ test.describe('Speicherstand in der Turnierverwaltung (Prüfstand)', () => {
             const rechts = async (was: ReturnType<Page['locator']>) => { const b = await was.boundingBox(); return (b?.x ?? 0) + (b?.width ?? 0); };
             const kreuz = await rechts(liste.getByRole('button', { name: 'Schließen' }).locator('svg'));
             expect(Math.abs(kreuz - await rechts(liste.locator('[data-testid^="sync-discard-"]')))).toBeLessThanOrEqual(3);
-            if (zustand.name === 'gemischt') { await expect(liste.getByTestId('sync-failed-match-entries')).toHaveText('2 Spieleinträge ansehen'); }
+            if (zustand.name === 'gemischt') {
+              const spiele = liste.getByTestId('sync-failed-match-entries');
+              await expect(spiele).toHaveText('2 Spieleinträge ansehen');
+              expect(Math.abs(await rechts(spiele) - await rechts(liste.locator('[data-testid^="sync-discard-"]')))).toBeLessThanOrEqual(1);
+            }
             await bild('liste');
           }
         });
