@@ -58,8 +58,6 @@ export const PlacementLogicItem: React.FC<SortableItemProps> = ({
       ? cssVars.colors.secondaryBorderActive
       : criterion.enabled ? cssVars.colors.borderActive : cssVars.colors.borderControl}`,
     borderRadius: cssVars.borderRadius.md,
-    cursor: isDragging ? 'grabbing' : 'grab',
-    touchAction: 'none',
   };
 
   const dragHandleStyle: CSSProperties = {
@@ -69,7 +67,9 @@ export const PlacementLogicItem: React.FC<SortableItemProps> = ({
     // @OB-022: Griff und Pfeile mindestens 44 × 44 Bildpunkte
     minWidth: cssVars.touchTargets.minimum,
     minHeight: cssVars.touchTargets.minimum,
-    cursor: 'grab',
+    // Nur der Griff zieht (@W2A-085): nur hier Greifhand und kein Rollen, die übrige Zeile lässt sich wischen
+    cursor: isDragging ? 'grabbing' : 'grab',
+    touchAction: 'none',
     color: cssVars.colors.textSecondary,
   };
 
