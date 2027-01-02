@@ -2,33 +2,61 @@
 # removed-goals-parity.sh — die Falltabelle der entfallenen Tore (src/core/match/__contracts__/removed-goals.json, hf-9ld9)
 # gegen die Server-Regel: public_view.match_events (Text der jüngsten Migration) in einem Wegwerf-Container mit nur der
 # Ereignis-Tabelle. Die Geräteseite prüft removedGoals.table.test.ts mit derselben Datei. Exit != 0 bei Abweichung.
-# Ändert nichts an der Produktion; der Container wird am Ende entfernt.
+# Ändert nichts an der Produktion; der Container wird am Ende entfernt. Die CI führt beides aus (removed-goals.yml, @TA-049):
+#   bash scripts/removed-goals-parity.sh               jeder Fall muss übereinstimmen
+#   bash scripts/removed-goals-parity.sh --gegenprobe  Server-Regel nur im Container ohne „entfallen“; Exit 0 NUR, wenn
+#                                                      jeder Fall eine Zeile liefert und mindestens einer abweicht
 set -euo pipefail
+MODE="pruefen"
+case "${1:-}" in
+  "") ;;
+  --gegenprobe) MODE="gegenprobe" ;;
+  *) echo "::error::Unbekannte Option: $1 (erlaubt: --gegenprobe)" >&2; exit 2 ;;
+esac
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 IMAGE="supabase/postgres:17.6.1.063"
 NAME="removed-goals-parity-$$"
+OUT="${TMPDIR:-/tmp}/$NAME.out"
+TABLE="$ROOT/src/core/match/__contracts__/removed-goals.json"
+CASES="$(python3 -I -c 'import json,sys; print(len(json.load(open(sys.argv[1]))["cases"]))' "$TABLE")"
+[[ "$CASES" -gt 0 ]] || { echo "::error::Falltabelle ohne Fälle – nichts geprüft." >&2; exit 1; }
 bash "$ROOT/scripts/lib/docker-abbild.sh" "$IMAGE" || exit 1
-trap 'docker rm -f "$NAME" >/dev/null 2>&1 || true' EXIT
+trap 'docker rm -f "$NAME" >/dev/null 2>&1 || true; rm -f "$OUT"' EXIT
 docker run -d --rm --name "$NAME" -e POSTGRES_PASSWORD=postgres "$IMAGE" >/dev/null
+READY=0
 for _ in $(seq 1 60); do
-  docker exec "$NAME" psql -U postgres -h 127.0.0.1 -tAc 'SELECT 1' >/dev/null 2>&1 && break
+  if docker exec "$NAME" psql -U postgres -h 127.0.0.1 -tAc 'SELECT 1' >/dev/null 2>&1; then READY=1; break; fi
   sleep 1
 done
-python3 -I - "$ROOT" <<'PY' | docker exec -i "$NAME" psql -U postgres -X -q -tA -v ON_ERROR_STOP=1 | tee "${TMPDIR:-/tmp}/$NAME.out"
+[[ "$READY" -eq 1 ]] || { echo "::error::Postgres wurde nach 60 s nicht bereit – nichts geprüft." >&2; docker logs "$NAME" 2>&1 | tail -30 >&2; exit 1; }
+python3 -I - "$ROOT" "$MODE" <<'PY' | docker exec -i "$NAME" psql -U postgres -X -q -tA -v ON_ERROR_STOP=1 | tee "$OUT"
 import glob, json, re, sys
-root = sys.argv[1]
+root, mode = sys.argv[1], sys.argv[2]
 table = json.load(open(f"{root}/src/core/match/__contracts__/removed-goals.json"))
+# Jüngste Definition: letzte in der jüngsten Datei. Steht dort eine Schreibweise, die das Muster nicht ganz erfasst
+# (ohne OR REPLACE, kleingeschrieben, anderes $-Zeichen), wird abgebrochen statt still eine ältere Fassung zu prüfen.
 def function(name):
     for path in sorted(glob.glob(f"{root}/supabase/migrations/*.sql"), reverse=True):
-        found = re.search(r"CREATE OR REPLACE FUNCTION " + re.escape(name) + r"\(.*?\$\$;", open(path).read(), re.S)
-        if found:
-            return found.group(0)
+        text = open(path).read()
+        heads = re.findall(r"(?im)^\s*CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+" + re.escape(name) + r"\s*\(", text)
+        if not heads:
+            continue
+        found = re.findall(r"CREATE OR REPLACE FUNCTION " + re.escape(name) + r"\((?:(?!\bCREATE\b).)*?\bAS \$\$(?:(?!\$\$).)*\$\$;", text, re.S)
+        if len(found) != len(heads):
+            sys.exit(f"{path}: Definition von {name} nicht lesbar")
+        return found[-1]
     sys.exit(f"Funktion {name} nicht gefunden")
 print("""CREATE SCHEMA IF NOT EXISTS public_view;
 CREATE TABLE public.match_events (id uuid, match_id uuid, seq bigint, type text, team_id uuid, section int, clock_ms bigint,
   payload jsonb, target_event_id uuid, event_format int, review_state text);""")
 print(function("public_view.without_nulls"))
-print(function("public_view.match_events"))
+match_events = function("public_view.match_events")
+if mode == "gegenprobe":
+    rule = "EXISTS (SELECT 1 FROM removed d WHERE d.id = ev.id::text)"
+    if match_events.count(rule) != 1:
+        sys.exit(f"Gegenprobe: Muster nicht genau einmal in public_view.match_events ({match_events.count(rule)})")
+    match_events = match_events.replace(rule, "false")
+print(match_events)
 goals = table["goals"]
 def resolve(v):
     if isinstance(v, str) and v.startswith("$"):
@@ -68,8 +96,13 @@ for c, case in enumerate(table["cases"]):
   FROM (SELECT coalesce(array_agg(x ->> 'id' ORDER BY x ->> 'id'), ARRAY[]::text[]) AS actual
           FROM jsonb_array_elements(public_view.match_events({lit(match)}, true, false, false, true)) AS x) AS a;""")
 PY
-total="$(grep -c -E '^(OK|ABWEICHUNG) ' "${TMPDIR:-/tmp}/$NAME.out" || true)"
-bad="$(grep -c '^ABWEICHUNG ' "${TMPDIR:-/tmp}/$NAME.out" || true)"
-rm -f "${TMPDIR:-/tmp}/$NAME.out"
-echo "Fälle: $total, Abweichungen: $bad"
-[[ "$total" -gt 0 && "$bad" -eq 0 ]]
+total="$(grep -c -E '^(OK|ABWEICHUNG) ' "$OUT" || true)"
+bad="$(grep -c '^ABWEICHUNG ' "$OUT" || true)"
+echo "Fälle: $total von $CASES, Abweichungen: $bad"
+[[ "$total" -eq "$CASES" ]] || { echo "::error::Nicht jeder Fall lieferte eine Zeile." >&2; exit 1; }
+if [[ "$MODE" == "gegenprobe" ]]; then
+  [[ "$bad" -gt 0 ]] || { echo "::error::Gegenprobe zahnlos: kein Fall weicht ab." >&2; exit 1; }
+  echo "Gegenprobe: rot wie verlangt."
+  exit 0
+fi
+[[ "$bad" -eq 0 ]]
