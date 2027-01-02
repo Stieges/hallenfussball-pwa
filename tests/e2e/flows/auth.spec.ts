@@ -6,7 +6,7 @@
  * - Registrierung
  * - Gast-Modus
  * - User-Profil ("Meine Turniere")
- * - Logout
+ * - Logout: echt nur mit Konto, geprüft in tests/e2e/cloud/auth.cloud.spec.ts
  * - Einladungen annehmen
  *
  * @see docs/concepts/ANMELDUNG-KONZEPT.md
@@ -15,6 +15,8 @@
 
 import { test, expect } from '../helpers/test-fixtures';
 import { type Page } from '@playwright/test';
+import { t } from '../helpers/i18n';
+import { neuLaden } from '../helpers/neuLaden';
 
 // =============================================================================
 // TEST SETUP HELPERS
@@ -81,6 +83,29 @@ async function navigateToRegister(page: Page): Promise<void> {
   // Wait for register form
   const registerName = page.locator('[data-testid="register-name-input"]');
   await expect(registerName).toBeVisible({ timeout: 5000 });
+}
+
+/** Assistent von Schritt 1 bis Fertigstellen, mit den Vorgaben und vier erzeugten Teams. */
+async function legeTurnierAn(page: Page, name: string): Promise<string> {
+  const weiter = async (schritt: number): Promise<void> => {
+    await page.getByRole('button', { name: 'Weiter', exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/tournament/new\\?step=${String(schritt)}`));
+  };
+  await page.locator('input[placeholder*="Hallencup"]').first().fill(name);
+  await page.locator('input[placeholder*="Sporthalle"]').first().fill('Sporthalle Nord');
+  await page.locator('input[type="date"]').first().fill('2030-01-05');
+  await page.locator('input[type="time"]').first().fill('09:00');
+  await weiter(2);
+  await page.locator('[data-testid="wizard-type-classic"]').click();
+  await weiter(3);
+  await weiter(4);
+  await weiter(5);
+  await page.locator('[data-testid="wizard-generate-teams"]').click();
+  await weiter(6);
+  await page.locator('[data-testid="wizard-show-preview"]').click();
+  await page.locator('[data-testid="preview-publish"]').click();
+  await expect(page).toHaveURL(/\/tournament\/(?!new)[^/?]+/);
+  return /\/tournament\/([^/?]+)/.exec(page.url())?.[1] ?? '';
 }
 
 // =============================================================================
@@ -417,25 +442,23 @@ test.describe('Authentication Flows', () => {
       }
     });
 
-    test('Gast kann Turniere erstellen (lokal)', async ({ page }) => {
+    test('@HE-113:teil Gast ohne Konto legt ein Turnier an, es steht nach dem Neuladen auf der Startseite', async ({ page }) => {
       await navigateToLogin(page);
+      await page.locator('[data-testid="login-guest-button"]').click();
 
-      // Continue as guest
-      const guestButton = page.locator('[data-testid="login-guest-button"]');
-      await guestButton.click();
+      await page.getByRole('button', { name: t('dashboard:buttons.newTournament') }).click();
+      await expect(page).toHaveURL(/\/tournament\/new/);
+      const id = await legeTurnierAn(page, 'Gast Probelauf');
 
-      await page.waitForURL(/\/(dashboard|tournaments|$)/, { timeout: 5000 });
-
-      // Navigate to tournament creation
-      const newTournamentButton = page.getByRole('button', { name: /neues turnier|turnier erstellen/i });
-
-      if (await newTournamentButton.isVisible().catch(() => false)) {
-        await newTournamentButton.click();
-
-        // Wizard should open
-        await expect(page).toHaveURL(/.*\/tournament\/new/, { timeout: 5000 });
-        await expect(page.getByRole('heading', { name: /turnier erstellen|neues turnier|schritt 1/i })).toBeVisible();
-      }
+      await page.goto('/#/');
+      await neuLaden(page);
+      // veröffentlicht, nicht nur als Entwurf gespeichert: der Filter „Bereit“ zeigt keine Entwürfe
+      await page.getByTestId('filter-chip-upcoming').click();
+      await expect(page.getByTestId('filter-chip-upcoming')).toHaveAttribute('data-active', 'true');
+      await expect(page.getByText('Gast Probelauf').first()).toBeVisible();
+      // samt Spielplan
+      await page.goto(`/#/tournament/${id}/schedule`);
+      await expect(page.locator('[data-match-card]').filter({ visible: true }).first()).toBeVisible();
     });
 
     test('Gast hat keinen Zugriff auf User-Profil', async ({ page }) => {
@@ -617,43 +640,6 @@ test.describe('Authentication Flows', () => {
 
         // Should navigate to tournament
         await expect(page).toHaveURL(/.*\/tournament\/test-tournament-nav/, { timeout: 5000 });
-      }
-    });
-
-    test('Logout-Button funktioniert', async ({ page, seedIndexedDB }) => {
-      const testUser = {
-        id: 'test-user-logout',
-        email: 'logout@example.com',
-        name: 'Logout User',
-        globalRole: 'user' as const,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      };
-
-      await seedIndexedDB({
-        'auth:currentUser': testUser,
-      });
-
-      await page.goto('/#/profile');
-      await page.waitForLoadState('networkidle');
-
-      // Find logout button
-      const logoutButton = page.locator('[data-testid="logout-button"]').or(
-        page.getByRole('button', { name: /abmelden|logout|ausloggen/i })
-      );
-
-      if (await logoutButton.isVisible().catch(() => false)) {
-        await logoutButton.click();
-
-        // Should redirect to login or dashboard
-        await page.waitForURL(/\/(login|auth|dashboard|$)/, { timeout: 5000 });
-
-        // User should no longer be logged in (guest banner or login prompt)
-        await expect(
-          page.locator('[data-testid="guest-banner"]')
-            .or(page.locator('[data-testid="login-email-input"]'))
-            .first(),
-        ).toBeVisible({ timeout: 5000 });
       }
     });
   });
