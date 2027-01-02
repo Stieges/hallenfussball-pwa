@@ -138,7 +138,7 @@ test.describe('Authentication Flows', () => {
     });
 
     // Befund: die Anmeldeseite bietet den E-Mail-Link an, obwohl ohne Mailversand keine Mail ankommt (C-SMTP)
-    test.fail('@AN-052:teil die Anmeldeseite bietet keine Anmeldung per E-Mail-Link an', async ({ page }) => {
+    test.fail('@AN-052:teil C-SMTP: die Anmeldeseite bietet keine Anmeldung per E-Mail-Link an', async ({ page }) => {
       await navigateToLogin(page);
       await expect(page.locator('[data-testid="login-guest-button"]')).toBeVisible();
 
@@ -266,7 +266,7 @@ test.describe('Authentication Flows', () => {
     });
 
     // Befund: die App bietet „Registrieren“ an (C-REG); der Server-Teil steht in cloud/geraete-rollen.cloud.spec.ts
-    test.fail('@AN-005:teil die Anmeldeseite bietet kein Registrieren an und sagt, wer Konten anlegt', async ({ page }) => {
+    test.fail('@AN-005:teil C-REG: die Anmeldeseite bietet kein Registrieren an und sagt, wer Konten anlegt', async ({ page }) => {
       await navigateToLogin(page);
       await expect(page.locator('[data-testid="login-guest-button"]')).toBeVisible();
 

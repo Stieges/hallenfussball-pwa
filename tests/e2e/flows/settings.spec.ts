@@ -23,7 +23,7 @@ test.describe('App Settings', () => {
   // ═══════════════════════════════════════════════════════════════
 
   // Befund C-UI-VERSPRECHEN (Platzhalter-Liste Nr. 25): die Wahl wirkt, wird aber nicht gespeichert – nach dem Neuladen wieder Deutsch
-  test.fail('@OB-010 die gewählte Sprache bleibt nach dem Neuladen', async ({ page }) => {
+  test.fail('@OB-010 C-UI-VERSPRECHEN: die gewählte Sprache bleibt nach dem Neuladen', async ({ page }) => {
     // GIVEN - Englisch gewählt
     await page.getByRole('combobox').selectOption('en');
     await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
