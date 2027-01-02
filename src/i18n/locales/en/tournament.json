@@ -743,6 +743,7 @@
     "groupPrefix": "Group {{group}}",
     "refereePrefix": "Referee {{referee}}",
     "refereeSR": "Referee {{referee}}",
+    "refereeTeam": "Referee: {{team}}",
     "groupShort": "Group {{group}}",
     "scoreAriaLive": "Score {{homeScore}}:{{awayScore}}, {{elapsed}}",
     "live": "Live",
@@ -2271,13 +2272,44 @@
     "finalsStayInFinals": "Final-round matches stay in the final round"
   },
   "scheduleEditor": {
+    "conflictDialog": {
+      "title": "Conflicts in the schedule",
+      "close": "Close",
+      "indicator": "{{errors}} / {{warnings}}",
+      "errors_one": "{{count}} error",
+      "errors_other": "{{count}} errors",
+      "warnings_one": "{{count}} warning",
+      "warnings_other": "{{count}} warnings",
+      "none": "No conflicts found",
+      "matchBadge": "{{name}} · {{time}} · Field {{field}}",
+      "type": {
+        "team_double_booking": "Team booked twice",
+        "referee_double_booking": "Referee booked twice",
+        "field_overlap": "Field booked twice",
+        "break_violation": "Break too short",
+        "dependency_violation": "Wrong order"
+      }
+    },
+    "conflictMessage": {
+      "team": "Team \"{{team}}\" has two matches at the same time.",
+      "teamSuggestion": "Move one of the matches to a different time.",
+      "referee": "Referee {{referee}} is assigned to two matches at the same time.",
+      "refereeSuggestion": "Change the referee for one of the matches.",
+      "field": "Field {{field}} has two overlapping matches.",
+      "fieldSuggestion": "Move one of the matches to a different field or time.",
+      "breakSuggestion": "Leave more time between the matches."
+    },
+    "dependencyViolation": "{{match}} starts before {{previous}} ends.",
+    "dependencySuggestion": "Schedule {{match}} after {{previous}} has ended.",
     "autoAssignReferees": "Assign referees automatically",
     "balanceReferees": "Balance referee workload",
     "refereeWorkload": "Referee workload:",
     "refereeLabel": "Referee:",
     "refereeAssigned": "Referee {{referee}} assigned to match {{match}}",
+    "refereeTeamDoubleBooked": "Referee: {{team}} is assigned to two matches at the same time.",
+    "refereeUnknownDoubleBooked": "An unknown team is assigned to referee two matches at the same time.",
     "reassignSummary": "{{referees}} referee assignments, {{fields}} field assignments adjusted",
-    "breakViolation": "Team \"{{team}}\" has only a break of $t(sport:zeit.minuteCount, {\"count\": {{pause}} }) (at least $t(sport:zeit.minuteCount, {\"count\": {{min}} }) required)"
+    "breakViolation": "Team \"{{team}}\" has only a break of $t(sport:zeit.minuteCount, {\"count\": {{pause}} }) (at least $t(sport:zeit.minuteCount, {\"count\": {{min}} }) required)."
   },
   "actionMenu": {
     "title": "Match {{number}}",

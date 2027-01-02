@@ -10,6 +10,7 @@ import type { ScheduledMatch } from '../../../core/generators';
 import type { MatchView } from '../../../core/view';
 import { MatchStatusBadge } from '../../ui/molecules/MatchStatusBadge';
 import { TeamAvatar } from '../../ui/TeamAvatar';
+import { RefereeTeam } from '../../ui/atoms/RefereeTeam';
 import { TeamScoreRows } from '../MatchCard/TeamScoreRows';
 import { cardStatusOf, resultFigures } from '../matchResult';
 import { sideDisplay, type SideContext } from '../matchSides';
@@ -37,16 +38,19 @@ export interface MatchActionSummaryProps {
   match: ScheduledMatch;
   view: MatchView | undefined;
   sides: SideContext;
+  /** „Teams pfeifen“: Name des pfeifenden Teams, leer = niemand (@W3-055) */
+  refereeTeam?: string;
 }
 
-export function MatchActionSummary({ match, view, sides }: MatchActionSummaryProps): ReactElement {
+export function MatchActionSummary({ match, view, sides, refereeTeam }: MatchActionSummaryProps): ReactElement {
   const { t } = useTranslation('tournament');
   const status = cardStatusOf(view);
   const result = view === undefined ? null : resultFigures(view.score, status);
   const meta = [
     <span key="time" style={timeStyle}>{t('header.timeValue', { time: view?.kickoff?.time ?? match.time })}</span>,
     t('matchCard.field', { field: view?.field ?? match.field }),
-    ...(match.referee ? [t('matchCard.refereePrefix', { referee: match.referee })] : []),
+    ...(refereeTeam === undefined && match.referee ? [t('matchCard.refereePrefix', { referee: match.referee })] : []),
+    ...(refereeTeam ? [<RefereeTeam key="referee" team={refereeTeam} matchId={`aktion-${match.id}`} />] : []),
   ];
   return (
     <>

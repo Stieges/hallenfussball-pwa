@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 /**
  * Tournament Admin Center - Type Definitions
  *
@@ -248,6 +249,8 @@ export interface AdminMobileHubProps {
   onBackToTournament: () => void;
   /** Kategorien, die diese Person nicht angeboten bekommt (@HT-022). */
   hiddenCategories?: ReadonlySet<AdminCategoryId>;
+  /** Steht mit dem Kopf oben fest (@TM-252). */
+  notice?: ReactNode;
 }
 
 /**

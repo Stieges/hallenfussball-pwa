@@ -20,6 +20,8 @@ import {
   detectAllConflicts,
   validateMatchChange,
 } from '../utils/scheduleConflicts';
+import { nameTeamRefereeConflicts } from '../utils/teamRefereeConflicts';
+import type { RefereeConfig } from '../../../types/tournament';
 import type { ShiftTimingRules } from '../../../core/services/scheduleShift';
 
 // ============================================================================
@@ -37,6 +39,8 @@ export interface UseMatchConflictsOptions {
   minBreakMinutes?: number;
   /** Whether to check referee conflicts */
   checkRefereeConflicts?: boolean;
+  /** „Teams pfeifen“: Konflikttexte nennen das Team (@W3-055) */
+  refereeConfig?: RefereeConfig;
   /** Whether to check field conflicts */
   checkFieldConflicts?: boolean;
   /** Disable conflict detection (for performance) */
@@ -92,6 +96,7 @@ export function useMatchConflicts(
     checkRefereeConflicts = DEFAULT_CHECK_REFEREES,
     checkFieldConflicts = DEFAULT_CHECK_FIELDS,
     enabled = true,
+    refereeConfig,
   } = options;
 
   // Build configuration object
@@ -108,8 +113,8 @@ export function useMatchConflicts(
   // Detect all conflicts (memoized)
   const conflicts = useMemo(() => {
     if (!enabled || matches.length === 0) {return [];}
-    return detectAllConflicts(matches, teams, config);
-  }, [matches, teams, config, enabled]);
+    return nameTeamRefereeConflicts(detectAllConflicts(matches, teams, config), refereeConfig, teams);
+  }, [matches, teams, config, enabled, refereeConfig]);
 
   // Build match -> conflicts map for O(1) lookup
   const conflictsByMatch = useMemo(() => {

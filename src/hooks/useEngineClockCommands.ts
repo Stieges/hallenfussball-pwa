@@ -14,6 +14,7 @@ import { sharedMatchCommands } from '../features/match-engine/sharedMatchCommand
 import { useMatchEngineContextOptional } from '../features/match-engine/useMatchEngineContext';
 import { rejectionMessageKey } from './engineCommandWiringHelpers';
 import { useActorRole } from './useActorRole';
+import { reportEntryFailure } from './saveFailure';
 
 export interface ClockCommandsMatch {
   id: string;
@@ -62,12 +63,13 @@ export function useEngineClockCommands({ tournamentId, match, onError }: ClockCo
       try {
         return await job(commands, ctx);
       } catch (error) {
+        if (reportEntryFailure(tournamentId, error)) { return null; }
         const ablehnung = error instanceof MatchCommandRejectedError;
         if (!(silent && ablehnung)) { onError(t(rejectionMessageKey(error))); }
         return null;
       }
     },
-    [commands, ctx, onError, t],
+    [commands, ctx, onError, t, tournamentId],
   );
 
   const startSection = useCallback(() => run((cmd, c) => cmd.startSection(c.matchId, c, actor)), [run, actor]);

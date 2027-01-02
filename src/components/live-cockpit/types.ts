@@ -49,6 +49,8 @@ export interface LiveMatch {
   scheduledKickoff: string;
   durationSeconds: number;
   refereeName?: string;
+  /** „Teams pfeifen“: Name des pfeifenden Teams (@W3-055) */
+  refereeTeamName?: string;
   homeTeam: Team;
   awayTeam: Team;
   homeScore: number;

@@ -743,6 +743,7 @@
     "groupPrefix": "Gruppe {{group}}",
     "refereePrefix": "Schiedsrichter {{referee}}",
     "refereeSR": "Schiedsrichter {{referee}}",
+    "refereeTeam": "Schiedsrichter: {{team}}",
     "groupShort": "Gruppe {{group}}",
     "scoreAriaLive": "Spielstand {{homeScore}}:{{awayScore}}, {{elapsed}}",
     "live": "Live",
@@ -2271,13 +2272,44 @@
     "finalsStayInFinals": "Finalspiele bleiben in der Finalrunde"
   },
   "scheduleEditor": {
+    "conflictDialog": {
+      "title": "Konflikte im Spielplan",
+      "close": "Schließen",
+      "indicator": "{{errors}} / {{warnings}}",
+      "errors_one": "{{count}} Fehler",
+      "errors_other": "{{count}} Fehler",
+      "warnings_one": "{{count}} Warnung",
+      "warnings_other": "{{count}} Warnungen",
+      "none": "Keine Konflikte gefunden",
+      "matchBadge": "{{name}} · {{time}} · Feld {{field}}",
+      "type": {
+        "team_double_booking": "Team doppelt eingeteilt",
+        "referee_double_booking": "Schiedsrichter doppelt eingeteilt",
+        "field_overlap": "Feld doppelt belegt",
+        "break_violation": "Pause zu kurz",
+        "dependency_violation": "Falsche Reihenfolge"
+      }
+    },
+    "conflictMessage": {
+      "team": "Team „{{team}}“ hat zwei Spiele gleichzeitig.",
+      "teamSuggestion": "Eines der Spiele auf eine andere Uhrzeit legen.",
+      "referee": "Schiedsrichter {{referee}} ist zwei Spielen gleichzeitig zugewiesen.",
+      "refereeSuggestion": "Für eines der Spiele den Schiedsrichter ändern.",
+      "field": "Feld {{field}} hat zwei überlappende Spiele.",
+      "fieldSuggestion": "Eines der Spiele auf ein anderes Feld oder eine andere Uhrzeit legen.",
+      "breakSuggestion": "Mehr Zeit zwischen den Spielen einplanen."
+    },
+    "dependencyViolation": "{{match}} beginnt vor dem Ende von {{previous}}.",
+    "dependencySuggestion": "{{match}} erst nach dem Ende von {{previous}} ansetzen.",
     "autoAssignReferees": "Schiedsrichter automatisch zuweisen",
     "balanceReferees": "Schiedsrichter-Auslastung ausgleichen",
     "refereeWorkload": "Schiedsrichter-Auslastung:",
     "refereeLabel": "Schiedsrichter:",
     "refereeAssigned": "Schiedsrichter {{referee}} zu Spiel {{match}} zugewiesen",
+    "refereeTeamDoubleBooked": "Schiedsrichter: {{team}} ist zwei Spielen gleichzeitig zugewiesen.",
+    "refereeUnknownDoubleBooked": "Ein unbekanntes Team ist zwei Spielen gleichzeitig als Schiedsrichter zugewiesen.",
     "reassignSummary": "{{referees}} Schiedsrichter-Zuweisungen, {{fields}} Feld-Zuweisungen angepasst",
-    "breakViolation": "Team „{{team}}“ hat nur $t(sport:zeit.minuteCount, {\"count\": {{pause}} }) Pause (mindestens $t(sport:zeit.minuteCount, {\"count\": {{min}} }) erforderlich)"
+    "breakViolation": "Team „{{team}}“ hat nur $t(sport:zeit.minuteCount, {\"count\": {{pause}} }) Pause (mindestens $t(sport:zeit.minuteCount, {\"count\": {{min}} }) erforderlich)."
   },
   "actionMenu": {
     "title": "Spiel {{number}}",

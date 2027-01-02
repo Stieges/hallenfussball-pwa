@@ -9,7 +9,9 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDraggable } from '@dnd-kit/core';
 import { CSS } from '@dnd-kit/utilities';
-import { Match, Team } from '../../../types/tournament';
+import { Match, RefereeConfig, Team } from '../../../types/tournament';
+import { teamRefereeName } from '../../../core/models/refereeDisplay';
+import { RefereeTeam } from '../../../components/ui/atoms/RefereeTeam';
 import { buildSideContext, sideName, type SideSource } from '../../../components/schedule/matchSides';
 import { SlashBreaks } from '../../../components/ui/atoms/TeamName';
 import { isMatchInProgress } from '../../../core/view';
@@ -27,6 +29,8 @@ interface DraggableMatchProps {
   match: Match;
   /** All teams for name lookup */
   teams: Team[];
+  /** „Teams pfeifen“ zeigt den Teamnamen (@W3-055) */
+  refereeConfig?: RefereeConfig;
   /** Quelle für Herkunft offener Seiten (Vorgängerspiele, Gruppen); ohne sie nur Teams */
   tournament?: SideSource;
   /** Whether the editor is in edit mode */
@@ -62,6 +66,7 @@ function formatTime(date: Date | string | undefined): string {
 export const DraggableMatch: React.FC<DraggableMatchProps> = ({
   match,
   teams,
+  refereeConfig,
   tournament,
   isEditing,
   isSelected = false,
@@ -250,6 +255,7 @@ export const DraggableMatch: React.FC<DraggableMatchProps> = ({
   const sideContext = buildSideContext(tournament ?? { teams }, [match]);
   const homeTeamName = sideName(match, 'A', sideContext);
   const awayTeamName = sideName(match, 'B', sideContext);
+  const refereeTeam = teamRefereeName(refereeConfig, teams, match.referee);
 
   return (
     <div
@@ -292,7 +298,12 @@ export const DraggableMatch: React.FC<DraggableMatchProps> = ({
           )}
 
           {/* Referee */}
-          {match.referee && (
+          {refereeTeam && (
+            <span style={{ fontSize: cssVars.fontSizes.xs, color: cssVars.colors.textSecondary, minWidth: 0 }}>
+              <RefereeTeam team={refereeTeam} matchId={`raster-${match.id}`} />
+            </span>
+          )}
+          {refereeTeam === undefined && match.referee && (
             <span style={{ fontSize: cssVars.fontSizes.xs, color: cssVars.colors.textSecondary }}>
               {t('refereeOptions.numbered', { number: match.referee })}
             </span>

@@ -31,6 +31,7 @@ export interface LiveMatchMeta {
   fieldId: string;
   scheduledKickoff: string;
   refereeName?: string;
+  refereeTeamName?: string; // „Teams pfeifen“: nur dann zeigt das Cockpit den Schiedsrichter (@W3-055)
   homeTeam: MatchEventTeamRef;
   awayTeam: MatchEventTeamRef;
   version: number;
@@ -62,6 +63,7 @@ export function toLiveMatchView(
     fieldId: meta.fieldId,
     scheduledKickoff: meta.scheduledKickoff,
     refereeName: meta.refereeName,
+    refereeTeamName: meta.refereeTeamName,
     homeTeam: { id: meta.homeTeam.id, name: meta.homeTeam.name },
     awayTeam: { id: meta.awayTeam.id, name: meta.awayTeam.name },
     version: meta.version,

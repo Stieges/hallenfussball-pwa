@@ -351,6 +351,7 @@ export const ScheduleEditor: React.FC<ScheduleEditorProps> = ({
     timing: tournament,
     minBreakMinutes: tournament.groupPhaseBreakDuration ?? 2,
     checkRefereeConflicts: tournament.refereeConfig?.mode !== 'none',
+    refereeConfig: tournament.refereeConfig,
     checkFieldConflicts: true,
     enabled: isEditing,
   });
@@ -529,12 +530,6 @@ export const ScheduleEditor: React.FC<ScheduleEditorProps> = ({
     await saveChanges();
   }, [conflictResult.hasErrors, saveChanges]);
 
-  // Handle save anyway (for warnings only)
-  const handleSaveAnyway = useCallback(async () => {
-    await saveChanges();
-    setIsConflictDialogOpen(false);
-  }, [saveChanges]);
-
   // Handle auto-reassign (nur Leiste; im Konfliktfenster löst die Automatik keinen Konflikt, @W3-051)
   const handleAutoReassign = useCallback(() => {
     const result = autoReassignReferees(tournament.matches, tournament.refereeConfig, {
@@ -568,8 +563,8 @@ export const ScheduleEditor: React.FC<ScheduleEditorProps> = ({
 
   // Get referee stats
   const refereeStats = useMemo(
-    () => getRefereeStats(tournament.matches, tournament.refereeConfig),
-    [tournament.matches, tournament.refereeConfig]
+    () => getRefereeStats(tournament.matches, tournament.refereeConfig, tournament.teams),
+    [tournament.matches, tournament.refereeConfig, tournament.teams]
   );
 
   // Check if there are unsaved changes (using local history)
@@ -641,8 +636,12 @@ export const ScheduleEditor: React.FC<ScheduleEditorProps> = ({
                 variant="ghost"
                 size="sm"
                 onClick={() => setIsConflictDialogOpen(true)}
+                data-testid="schedule-grid-conflicts"
               >
-                {conflictResult.errorCount} Fehler / {conflictResult.warningCount} Warnungen
+                {t('scheduleEditor.conflictDialog.indicator', {
+                  errors: t('scheduleEditor.conflictDialog.errors', { count: conflictResult.errorCount }),
+                  warnings: t('scheduleEditor.conflictDialog.warnings', { count: conflictResult.warningCount }),
+                })}
               </Button>
             )}
           </div>
@@ -683,6 +682,7 @@ export const ScheduleEditor: React.FC<ScheduleEditorProps> = ({
                         <DraggableMatch
                           match={match}
                           teams={tournament.teams}
+                          refereeConfig={tournament.refereeConfig}
                           tournament={tournament}
                           isEditing={isEditing}
                           isSelected={state.selectedMatchId === match.id}
@@ -732,6 +732,7 @@ export const ScheduleEditor: React.FC<ScheduleEditorProps> = ({
                 <DraggableMatch
                   match={activeMatch}
                   teams={tournament.teams}
+                  refereeConfig={tournament.refereeConfig}
                   tournament={tournament}
                   isEditing={true}
                   isSelected={true}
@@ -750,7 +751,6 @@ export const ScheduleEditor: React.FC<ScheduleEditorProps> = ({
           onClose={() => setIsConflictDialogOpen(false)}
           conflicts={conflictResult.conflicts}
           matches={tournament.matches}
-          onSaveAnyway={!conflictResult.hasErrors ? handleSaveAnyway : undefined}
         />
       </div>
     </DndContext>

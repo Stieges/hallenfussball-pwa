@@ -760,13 +760,14 @@ describe('groupConflictsByType', () => {
   });
 });
 
+// @ZP-121: Überschriften ohne Fachwort
 describe('getConflictTypeLabel', () => {
   it('should return German labels for all conflict types', () => {
-    expect(getConflictTypeLabel('team_double_booking')).toBe('Team-Doppelbelegung');
-    expect(getConflictTypeLabel('referee_double_booking')).toBe('Schiedsrichter-Doppelbelegung');
-    expect(getConflictTypeLabel('field_overlap')).toBe('Feld-Überschneidung');
-    expect(getConflictTypeLabel('break_violation')).toBe('Pausenzeit-Verletzung');
-    expect(getConflictTypeLabel('dependency_violation')).toBe('Abhängigkeits-Verletzung');
+    expect(getConflictTypeLabel('team_double_booking')).toBe('Team doppelt eingeteilt');
+    expect(getConflictTypeLabel('referee_double_booking')).toBe('Schiedsrichter doppelt eingeteilt');
+    expect(getConflictTypeLabel('field_overlap')).toBe('Feld doppelt belegt');
+    expect(getConflictTypeLabel('break_violation')).toBe('Pause zu kurz');
+    expect(getConflictTypeLabel('dependency_violation')).toBe('Falsche Reihenfolge');
   });
 });
 

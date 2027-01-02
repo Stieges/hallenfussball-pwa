@@ -11,6 +11,7 @@ import type { MatchContext } from '../../../core/match';
 import { sharedMatchCommands } from '../../../features/match-engine/sharedMatchCommands';
 import { useMatchEngineContextOptional } from '../../../features/match-engine/useMatchEngineContext';
 import { useActorRole } from '../../../hooks/useActorRole';
+import { reportEntryFailure } from '../../../hooks/saveFailure';
 import type { Uebersetzer } from '../model/cockpitTypes';
 import type { NoticeStufe } from './useCockpitNotices';
 
@@ -39,8 +40,9 @@ export function useFreshEntryCommands({ tournamentId, matchId, teamAId, teamBId,
   const commands = useMemo(() => (context ? sharedMatchCommands(context) : null), [context]);
 
   const meldeFehler = useCallback((error: unknown): void => {
+    if (reportEntryFailure(tournamentId, error)) { return; }
     melde(2, t(error instanceof LocalStoreFullError ? 'engine.storeFull' : 'engine.invalid'));
-  }, [melde, t]);
+  }, [melde, t, tournamentId]);
 
   const sende = useCallback(async (job: (c: MatchCommands, ctx: MatchContext) => Promise<unknown>): Promise<void> => {
     if (!commands || !matchId) { return; }

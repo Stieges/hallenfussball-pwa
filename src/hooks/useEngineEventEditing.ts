@@ -28,6 +28,7 @@ import type { MatchContext } from '../core/match';
 import { sharedMatchCommands } from '../features/match-engine/sharedMatchCommands';
 import { useMatchEngineContextOptional } from '../features/match-engine/useMatchEngineContext';
 import { useActorRole } from './useActorRole';
+import { reportEntryFailure } from './saveFailure';
 import {
   HINT_KEYS,
   KIND_KEYS,
@@ -117,10 +118,11 @@ export function useEngineEventEditing({ tournamentId, match, readOnly, notify }:
         await job();
         notify.success(done);
       } catch (error) {
+        if (reportEntryFailure(tournamentId, error)) { return; }
         notify.error(error instanceof LocalStoreFullError ? t('engine.storeFull') : t('engine.invalid'));
       }
     },
-    [notify, t],
+    [notify, t, tournamentId],
   );
 
   const retract = useCallback(
@@ -174,6 +176,7 @@ export function useEngineEventEditing({ tournamentId, match, readOnly, notify }:
         notify.success(target ? t('engine.retract.done', { target: targetText(target) }) : t('engine.retract.doneGeneric'));
       }
     } catch (error) {
+      if (reportEntryFailure(tournamentId, error)) { return; }
       notify.error(
         error instanceof PendingEntryNotSavedError ? t('engine.retract.pendingFailed')
           : error instanceof LocalStoreFullError ? t('engine.storeFull') : t('engine.invalid'),
@@ -182,7 +185,7 @@ export function useEngineEventEditing({ tournamentId, match, readOnly, notify }:
       undoRunning.current = false;
       setUndoPending(false);
     }
-  }, [commands, match, readOnly, context, actor, notify, t, targetText]);
+  }, [commands, match, readOnly, context, actor, notify, t, targetText, tournamentId]);
 
   const remove = useCallback(
     (eventId: string): Promise<void> => {

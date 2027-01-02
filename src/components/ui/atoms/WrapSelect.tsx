@@ -23,18 +23,20 @@ export interface WrapSelectProps {
   missingLabel?: string;
   /** Größe des sichtbaren Werts; ohne Angabe klein (Tabellen und Karten am PC) */
   textSize?: 'lg';
+  'data-testid'?: string;
 }
 
 /** Eine Nummer bleibt beim Wort davor („Schiedsrichter 2“ bricht nicht zwischen beiden um) */
 const NUMBER_GAP = / (?=\d+(?: |$))/g;
 const keepNumber = (label: string): string => label.replace(NUMBER_GAP, '\u00a0');
 
-export const WrapSelect = ({ value, options, onChange, ariaLabel, disabled = false, changed = false, missingLabel = '-', textSize }: WrapSelectProps) => {
+export const WrapSelect = ({ value, options, onChange, ariaLabel, disabled = false, changed = false, missingLabel = '-', textSize, 'data-testid': testId }: WrapSelectProps) => {
   const selected = options.find((option) => String(option.value) === String(value));
   const shownLabel = selected?.label ?? missingLabel;
   const boxStyle: CSSProperties = {
     gap: cssVars.spacing.xs,
-    minHeight: cssVars.touchTargets.minimum,
+    // die durchsichtige Auswahl liegt innerhalb des Rahmens: bei großem Text zählt sie selbst ≥ 44 px (@W3-048)
+    minHeight: textSize === 'lg' ? `calc(${cssVars.touchTargets.minimum} + 2 * ${cssVars.borderWidth.thin})` : cssVars.touchTargets.minimum,
     padding: `${cssVars.spacing.xs} ${cssVars.spacing.sm}`,
     // gesperrt: blasser Rand und kein Pfeil, der Wert bleibt mit mindestens 4,5:1 lesbar (@ZP-118)
     border: `${cssVars.borderWidth.thin} solid ${changed ? cssVars.colors.primary : disabled ? cssVars.colors.border : cssVars.colors.borderControl}`,
@@ -59,6 +61,7 @@ export const WrapSelect = ({ value, options, onChange, ariaLabel, disabled = fal
         value={value}
         disabled={disabled}
         aria-label={ariaLabel}
+        data-testid={testId}
         onChange={(e) => onChange(e.target.value)}
       >
         {selected === undefined && <option value={value} disabled>{missingLabel}</option>}

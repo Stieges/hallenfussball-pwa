@@ -19,6 +19,7 @@ import type { MatchEngineContextValue } from '../features/match-engine/matchEngi
 import { useToast } from '../components/ui/Toast/ToastContext';
 import { captureFeatureError } from '../lib/sentry';
 import { useActorRole } from './useActorRole';
+import { reportEntryFailure } from './saveFailure';
 import { serverRulesFor } from './engineServerRules';
 import { buildValidMatches } from './useEngineMatches';
 import { mapCardTypeToEngine, type AbpfiffErgebnis, type EngineCommandHandlers, type GoalHandlerOptions } from './engineCommandWiringTypes';
@@ -60,6 +61,7 @@ export function useEngineCommandWiring(
   /** W6: faengt die typisierten Fehler, zeigt einen Toast, wirft NICHT in die UI. */
   const handleEngineError = useCallback(
     (error: unknown) => {
+      if (reportEntryFailure(tournament.id, error)) { return; } // @TM-252: der stehende Hinweis sagt es
       // A-08b: der Grund bestimmt den Text (`rejectionMessageKey`); Ablehnungen sind Warnungen.
       const message = t(rejectionMessageKey(error));
       if (error instanceof MatchCommandRejectedError) {
@@ -68,7 +70,7 @@ export function useEngineCommandWiring(
         showError(message);
       }
     },
-    [showWarning, showError, t],
+    [showWarning, showError, t, tournament.id],
   );
 
   const isEngineMatch = useCallback((matchId: string) => engineLiveMatches.has(matchId), [engineLiveMatches]);

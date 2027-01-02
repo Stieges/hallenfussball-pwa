@@ -3,7 +3,8 @@
  * leer (gibt es nirgends einen Eintrag, hat der Spielplan keine Spalte). Mit Eintrag: die Nummer, bei „Teams pfeifen“ der
  * Teamname, nie der Name einer Person (C-SR-PERSONENNAME-IM-PDF; Personennamen im Ausdruck sind MVP+, @DR-042).
  */
-import { getRefereeDisplayName, type GeneratedSchedule, type ScheduledMatch } from '../../core/generators';
+import type { GeneratedSchedule, ScheduledMatch } from '../../core/generators';
+import { teamRefereeName } from '../../core/models/refereeDisplay';
 
 /** Anzeige für ein Spiel; leere Zeichenkette, wenn niemand eingetragen ist. */
 export function refereeLabelFor(schedule: Pick<GeneratedSchedule, 'refereeConfig' | 'teams'>): (match: ScheduledMatch) => string {
@@ -14,12 +15,8 @@ export function refereeLabelFor(schedule: Pick<GeneratedSchedule, 'refereeConfig
     if (number === undefined || !active) {
       return '';
     }
-    // Nummer ohne zugehöriges Team (veraltete Zuteilung): die Nummer zeigen statt abzubrechen
-    const unknownTeam = schedule.refereeConfig?.mode === 'teams' && (number < 1 || number > schedule.teams.length);
+    // Teamname bei „Teams pfeifen“; Nummer ohne Team (veraltete Zuteilung): leer, nie die nackte Nummer (@W3-055)
     // Veranstalter-Modus: nur die Nummer, auch wenn ein Name eingetragen ist (Personendaten, @DR-025 Beispiel 3)
-    if (unknownTeam || schedule.refereeConfig?.mode !== 'teams') {
-      return String(number);
-    }
-    return getRefereeDisplayName(number, { ...schedule.refereeConfig, refereeNames: undefined }, schedule.teams);
+    return teamRefereeName(schedule.refereeConfig, schedule.teams, number) ?? String(number);
   };
 }

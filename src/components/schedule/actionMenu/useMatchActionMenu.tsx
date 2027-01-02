@@ -42,6 +42,8 @@ export interface UseMatchActionMenuArgs {
   sides: SideContext;
   numberOfFields: number;
   refereeChoices: readonly RefereeChoice[];
+  /** „Teams pfeifen“: Teamname zur Nummer für den Kopf des Blatts (@W3-055) */
+  refereeTeamOf?: (number: number | undefined) => string | undefined;
   /** Die Ansicht trägt das Ergebnis ein (Schnelleingabe bzw. das Eingabefeld der Zeile) */
   onEnterResult?: (matchId: string) => void;
   onNavigateToCockpit?: (matchId: string) => void;
@@ -69,7 +71,7 @@ export interface MatchActionMenu {
 type Follow = { kind: MatchChoiceKind | 'protocol'; matchId: string } | null;
 
 export function useMatchActionMenu(args: UseMatchActionMenuArgs): MatchActionMenu {
-  const { rights, liveMatches, matches, sides, numberOfFields, refereeChoices, onEnterResult, onNavigateToCockpit, onCorrect, onRefereeChange, onFieldChange, forfeit, reopenAllowed } = args;
+  const { rights, liveMatches, matches, sides, numberOfFields, refereeChoices, onEnterResult, onNavigateToCockpit, onCorrect, onRefereeChange, onFieldChange, forfeit, reopenAllowed, refereeTeamOf } = args;
   const { t } = useTranslation('tournament');
   const shiftFrom = useContext(MatchTimeShiftContext)?.shiftFrom;
   const advancement = useContext(MatchAdvancementContext);
@@ -171,7 +173,7 @@ export function useMatchActionMenu(args: UseMatchActionMenuArgs): MatchActionMen
             // Finalrunde: der Spielname („Halbfinale 1“) statt „Spiel 7“, passend zum Dialog „Weiterkommen festlegen“
             title={sheetMatch.phase !== 'groupStage' && sheetMatch.label ? matchLabelText(sheetMatch.label) : t('actionMenu.title', { number: number(sheetMatch) })}
             badge={<MatchActionBadge match={matchViewOf(sides, openId)} />}
-            summary={<MatchActionSummary match={sheetMatch} view={matchViewOf(sides, openId)} sides={sides} />}
+            summary={<MatchActionSummary match={sheetMatch} view={matchViewOf(sides, openId)} sides={sides} refereeTeam={refereeTeamOf?.(sheetMatch.referee)} />}
             closeLabel={t('actionMenu.close')}
             testId="match-action-menu"
             items={sheetItems(openId, sheetMatch)}
@@ -208,7 +210,7 @@ export function useMatchActionMenu(args: UseMatchActionMenuArgs): MatchActionMen
         )}
       </>
     );
-  }, [openId, follow, matchOf, close, t, sides, sheetItems, refereeChoices, numberOfFields, onRefereeChange, onFieldChange, liveMatches]);
+  }, [openId, follow, matchOf, close, t, sides, sheetItems, refereeChoices, numberOfFields, onRefereeChange, onFieldChange, liveMatches, refereeTeamOf]);
 
   return { enabled: rights !== undefined, open, openFromScore, element };
 }

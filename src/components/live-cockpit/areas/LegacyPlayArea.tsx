@@ -16,6 +16,7 @@ import type { StrafenModel } from '../model/toStrafenModel';
 import { TeamColumn, type TeamColumnProps } from './TeamColumn';
 import { TeamSummary } from './TeamSummary';
 import { Rollbar } from './Rollbar';
+import { SchiriZeile } from './SchiriZeile';
 import styles from './LegacyAreas.module.css';
 
 export interface LegacyPlayAreaProps {
@@ -48,6 +49,7 @@ const cls = (...names: Array<string | false>): string => names.filter(Boolean).j
 export function LegacyPlayArea(props: LegacyPlayAreaProps): ReactElement {
   const { match, naechstes, karte = null, isMobile, isDesktop, kopf, zustand, strafstossForm, columns, zusammenfassung, sidebar } = props;
   const namen = [columns.links.model.name, columns.rechts.model.name]; // beide Köpfe in gleicher Schrift: der längste Name entscheidet (@SL-245)
+  const schiri = <SchiriZeile team={match.refereeTeamName} matchId={match.id} />;
   const spalte = (spaltenProps: LegacyPlayAreaProps['columns']['links']): ReactElement => (
     <TeamColumn {...spaltenProps} namen={namen} kompakt={isMobile} breit={isDesktop} strafenInTafel={!isDesktop} />
   );
@@ -65,12 +67,16 @@ export function LegacyPlayArea(props: LegacyPlayAreaProps): ReactElement {
               {zusammenfassung ? <TeamSummary model={zusammenfassung.rechts} breit={isDesktop} kompakt={isMobile} namen={namen} /> : spalte(columns.rechts)}
             </div>
           )}
+          {/* @W3-055: unter 1024 px unter den Tasten – so verschiebt die Zeile nichts (@SL-061, @SL-187) */}
+          {!isDesktop && schiri}
         </Rollbar>
       </Rollbar>
 
       {/* Liste der Einträge neben der Fläche – nur ab 1024 px, eigenes Scrollen (Plan LT-2) */}
       {isDesktop && (
         <div className={styles.ereignisseSpalte}>
+        {/* @W3-055: ab 1024 px über der Liste der Einträge – Tafel und Tasten links behalten ihre Höhe (@SL-187) */}
+        {schiri}
         <div className={styles.ereignisse}>
           <Sidebar
             strafen={sidebar.strafen}

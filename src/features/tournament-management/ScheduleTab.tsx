@@ -202,7 +202,7 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({
 
   // Ergebnis-Eingabe (Schnelleingabe); Tauschen/Schiri/Feld stehen in useScheduleEditActions
   const liveSpiele = useMemo(() => new Map([...liveMatchIds].map((id) => [id, { status: 'RUNNING' as const }])), [liveMatchIds]);
-  const { handleScoreChange, resultEntry } = useScheduleTabActions({
+  const { handleScoreChange, handleScoreEntry, resultEntry } = useScheduleTabActions({
     tournament,
     showWarning,
     // Korrektur beendeter Spiele: Grund-Auswahl statt Sperre (@EK-063, @EK-004); der Einstieg ist „Ergebnis korrigieren“ (useSpielplanKorrektur).
@@ -333,7 +333,7 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({
                 showListHead
                 editingSchedule={isEditing}
                 pendingChanges={isEditing ? draft.changed : undefined}
-                onScoreChange={closed ? undefined : handleScoreChange}
+                onScoreChange={closed ? undefined : handleScoreEntry}
                 changeAuthorOf={resultEntry.changeAuthor}
                 onRefereeChange={closed ? undefined : edit.handleRefereeAssignment}
                 onFieldChange={closed ? undefined : edit.handleFieldChange}

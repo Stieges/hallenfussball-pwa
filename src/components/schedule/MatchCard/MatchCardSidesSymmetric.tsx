@@ -30,6 +30,8 @@ export interface MatchCardSidesSymmetricProps {
   leading?: ReactNode;
   /** Inhalt rechts neben dem Gast-Team (Gruppe, Menü): liegt in der rechten Hälfte */
   trailing?: ReactNode;
+  /** Schmale Hälften: engere Abstände; ein Bindestrich-Wort, das breiter als die Namensspalte ist, bricht innen, statt unter Feld/Schiedsrichter zu laufen (@W3-055) */
+  schmal?: boolean;
 }
 
 const halfStyle: CSSProperties = { display: 'flex', alignItems: 'center', gap: cssVars.spacing.md, minWidth: 0 };
@@ -40,6 +42,7 @@ const teamStyle = (align: 'left' | 'right'): CSSProperties => ({
   alignItems: 'center',
   gap: cssVars.spacing.sm,
   justifyContent: align === 'right' ? 'flex-end' : 'flex-start',
+  textAlign: align, // mehrzeiliger Name bleibt beim Abzeichen (C-VORSCHAU-ASSISTENT-OPTIKRESTE)
 });
 
 // Mitte: nur der Stand, mit fester Mindestbreite für „12:3“ (tabular-nums); gleicher Abstand zu beiden Logos (Zeilenabstand des Rasters)
@@ -60,9 +63,10 @@ const pfeilPlatzStyle: CSSProperties = {
 };
 
 export const MatchCardSidesSymmetric: React.FC<MatchCardSidesSymmetricProps> = ({
-  matchId, homeTeam, awayTeam, result, status, clock, viewStatus, onCircleClick, disabled, hasEvents, isExpanded, leading, trailing,
+  matchId, homeTeam, awayTeam, result, status, clock, viewStatus, onCircleClick, disabled, hasEvents, isExpanded, leading, trailing, schmal = false,
 }) => {
   const isLive = status === 'running';
+  const haelfte: CSSProperties = schmal ? { ...halfStyle, gap: cssVars.spacing.sm } : halfStyle; // schmal: jeder Pixel gehört dem Namen
   const decided = result?.winner !== undefined && result.winner !== null;
   const teamNameStyle = (side: 'a' | 'b'): CSSProperties => {
     const isWinner = decided && result?.winner === side;
@@ -74,13 +78,14 @@ export const MatchCardSidesSymmetric: React.FC<MatchCardSidesSymmetricProps> = (
       // MOBILE-UX: keine Kürzung. `overflow-wrap: break-word` bricht nur ein Wort, das allein länger ist als die Zeile; `word-break: break-word`
       // (wie `anywhere`) ließe die Spalte unter die Wortbreite schrumpfen und brach „Tengling“ mitten im Wort (@ZM-207)
       overflowWrap: 'break-word',
+      ...(schmal ? { minWidth: 0 } : {}),
     };
   };
 
   return (
     <>
       {/* Linke Hälfte: Uhrzeit und Feld, dann das Heim-Team rechtsbündig; beide Hälften sind gleich breit (1fr), der Stand liegt in der Kartenmitte */}
-      <div style={halfStyle}>
+      <div style={haelfte}>
       {leading}
       <div style={teamStyle('right')}>
         <ZeitstrafeHinweis liste={clock?.zeitstrafen?.home} testId={`match-time-penalty-${matchId}-home`} align="end">
@@ -96,7 +101,7 @@ export const MatchCardSidesSymmetric: React.FC<MatchCardSidesSymmetricProps> = (
       </div>
 
       {/* Rechte Hälfte: Gast-Team linksbündig, dann Gruppe und Menü */}
-      <div style={halfStyle}>
+      <div style={haelfte}>
       <div style={teamStyle('left')}>
         <TeamAvatar team={awayTeam} size="sm" />
         <ZeitstrafeHinweis liste={clock?.zeitstrafen?.away} testId={`match-time-penalty-${matchId}-away`}>

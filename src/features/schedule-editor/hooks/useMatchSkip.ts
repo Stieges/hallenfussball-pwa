@@ -19,6 +19,7 @@ import { useMatchEngineContextOptional } from '../../match-engine/useMatchEngine
 import { useActorRole } from '../../../hooks/useActorRole';
 import { buildValidMatches } from '../../../hooks/engineMatchModel';
 import { rejectionMessageKey } from '../../../hooks/engineCommandWiringHelpers';
+import { reportEntryFailure } from '../../../hooks/saveFailure';
 
 export interface MatchSkip {
   /** Absetzen; Hinweistext bei Ablehnung, sonst `null`. */
@@ -59,6 +60,7 @@ export function useMatchSkip(tournament: Tournament): MatchSkip {
       if (error instanceof MatchCommandRejectedError && error.code === ERROR_CODES.FORBIDDEN_ACTOR) {
         return t('schedule.resultEntry.leadOnly');
       }
+      reportEntryFailure(tournament.id, error); // @TM-252: die Karte nennt den Grund, der stehende Hinweis bleibt danach
       return tCockpit(rejectionMessageKey(error));
     }
   }, [tournament, context, commands, actor, t, tCockpit]);
