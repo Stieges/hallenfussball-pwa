@@ -741,6 +741,7 @@
     "groupPrefix": "Gruppe {{group}}",
     "refereePrefix": "Schiedsrichter {{referee}}",
     "refereeSR": "Schiedsrichter {{referee}}",
+    "refereeTeam": "Schiedsrichter: {{team}}",
     "groupShort": "Gruppe {{group}}",
     "scoreAriaLive": "Spielstand {{homeScore}}:{{awayScore}}, {{elapsed}}",
     "live": "Live",
@@ -2303,6 +2304,8 @@
     "refereeWorkload": "Schiedsrichter-Auslastung:",
     "refereeLabel": "Schiedsrichter:",
     "refereeAssigned": "Schiedsrichter {{referee}} zu Spiel {{match}} zugewiesen",
+    "refereeTeamDoubleBooked": "Schiedsrichter: {{team}} ist zwei Spielen gleichzeitig zugewiesen.",
+    "refereeUnknownDoubleBooked": "Ein unbekanntes Team ist zwei Spielen gleichzeitig als Schiedsrichter zugewiesen.",
     "reassignSummary": "{{referees}} Schiedsrichter-Zuweisungen, {{fields}} Feld-Zuweisungen angepasst",
     "breakViolation": "Team „{{team}}“ hat nur $t(sport:zeit.minuteCount, {\"count\": {{pause}} }) Pause (mindestens $t(sport:zeit.minuteCount, {\"count\": {{min}} }) erforderlich)."
   },

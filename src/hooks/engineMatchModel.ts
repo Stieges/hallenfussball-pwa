@@ -11,6 +11,7 @@ import i18next from 'i18next';
 import type { Match, Tournament, Team } from '../types/tournament';
 import type { LiveMatch } from '../core/models/LiveMatch';
 import { matchSideTeamId } from '../core/models/matchSlot';
+import { teamRefereeName } from '../core/models/refereeDisplay';
 import { serverRules, type MatchContext } from '../core/match';
 import { toLiveMatchView, type LiveMatchMeta } from '../core/match/client';
 import { kickoffInstant } from '../core/view/time';
@@ -71,6 +72,10 @@ export function buildValidMatches(tournament: Tournament): ValidMatchEntry[] {
     // verwenden, sonst greift `engineMatchIds.has(matchId)` bei gross geschriebenen IDs nicht.
     const matchId = match.id.toLowerCase();
     const ctx: MatchContext = { matchId, teamAId, teamBId };
+    const team = teamRefereeName(tournament.refereeConfig, tournament.teams, match.referee);
+    const refereeTeamName = team === '' ? undefined : team; // @W3-055
+    const numbered = match.referee !== undefined && tournament.refereeConfig?.mode !== 'teams'
+      ? i18next.t('tournament:refereeOptions.numbered', { number: match.referee }) : undefined;
     const meta: LiveMatchMeta = {
       id: match.id,
       number: match.matchNumber ?? match.round,
@@ -78,7 +83,8 @@ export function buildValidMatches(tournament: Tournament): ValidMatchEntry[] {
       fieldId: `field-${match.field}`,
       // @W5-029: Datum = Turnierdatum (wie die Cloud), nicht das Datum, das im Spiel steckt (Kopie mit neuem Datum)
       scheduledKickoff: (kickoffInstant(tournament.startDate ?? tournament.date, match.scheduledTime) ?? new Date()).toISOString(),
-      refereeName: match.referee !== undefined ? i18next.t('tournament:refereeOptions.numbered', { number: match.referee }) : undefined,
+      refereeName: refereeTeamName ?? numbered,
+      refereeTeamName,
       homeTeam: { id: ctx.teamAId, name: homeTeam.name },
       awayTeam: { id: ctx.teamBId, name: awayTeam.name },
       version: 0,

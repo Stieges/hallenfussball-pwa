@@ -10,6 +10,8 @@ import { cssVars } from '../../design-tokens'
 import { ScheduledMatch } from '../../core/generators';
 import type { SpectatorClock } from '../../core/view';
 import type { ScheduleSource } from './scheduleSource';
+import { refereeProps } from '../../core/models/refereeDisplay';
+import type { RefereeConfig } from '../../types/tournament';
 import { isSingleGroupId } from '../../core/models/standingsGroups';
 import { getGroupShortCode } from '../../utils/displayNames';
 import { buildSideContext, matchHeading, matchViewOf, sideDisplay, type SideContext } from './matchSides';
@@ -29,6 +31,8 @@ export interface DesktopCardProps {
   isExpanded: boolean;
   /** Tournament data for group name resolution */
   tournament?: ScheduleSource;
+  /** Schiedsrichter-Einstellung: „Teams pfeifen“ zeigt den Teamnamen (@W3-055) */
+  refereeConfig?: RefereeConfig;
   /** Kontext der Spielseiten-Anzeige (Teams, Vorgängerspiele); ohne Angabe aus `tournament` gebaut */
   sideContext?: SideContext;
   /** Whether to show group label (hide for single-group tournaments) */
@@ -58,6 +62,7 @@ export const DesktopCard: React.FC<DesktopCardProps> = ({
   status,
   isExpanded,
   tournament,
+  refereeConfig,
   sideContext,
   showGroupLabel = true,
   showFieldLabel = true,
@@ -90,7 +95,7 @@ export const DesktopCard: React.FC<DesktopCardProps> = ({
         matchNumber={match.matchNumber}
         scheduledTime={match.time}
         field={showFieldLabel ? match.field : undefined}
-        referee={match.referee ? String(match.referee) : undefined}
+        {...refereeProps(refereeConfig, tournament?.teams, match.referee)}
         group={matchHeading(match, sides) ?? (match.group && !isSingleGroupId(match.group) ? getGroupShortCode(match.group, tournament) : undefined)}
         showGroupLabel={showGroupLabel}
         homeTeam={sideDisplay(match, 'A', sides)}

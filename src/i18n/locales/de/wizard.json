@@ -1,7 +1,9 @@
 {
   "navigation": {
     "back": "Zurück",
-    "next": "Weiter"
+    "next": "Weiter",
+    "saveShort": "Speichern",
+    "saveDraft": "Als Entwurf speichern"
   },
   "opening": {
     "loading": "Turnier wird geladen …",
@@ -639,6 +641,9 @@
     "shareFailed": "Das Turnier ist fertiggestellt, aber der Zuschauer-Link steht noch nicht. Hol das Teilen im Admin Center unter Sichtbarkeit nach."
   },
   "preview": {
+    "badge": "Entwurf - Vorschau",
+    "heading": "Generierter Spielplan",
+    "intro": "Überprüfe den Spielplan und gib das Turnier frei, um es in der Übersicht sichtbar zu machen.",
     "hintLabel": "Hinweis:",
     "hintBody": "Dies ist eine Vorschau deines Turniers. Solange das Turnier nicht fertiggestellt ist, steht es als Entwurf in der Übersicht. Du kannst den Spielplan jetzt als PDF speichern oder zurück zur Bearbeitung gehen.",
     "edit": "Bearbeiten"

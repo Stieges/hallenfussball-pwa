@@ -32,6 +32,7 @@ const teamStyle = (align: 'left' | 'right'): CSSProperties => ({
   alignItems: 'center',
   gap: cssVars.spacing.sm,
   justifyContent: align === 'right' ? 'flex-end' : 'flex-start',
+  textAlign: align, // mehrzeiliger Name bleibt beim Abzeichen (C-VORSCHAU-ASSISTENT-OPTIKRESTE)
 });
 
 export const MatchCardSides: React.FC<MatchCardSidesProps> = ({

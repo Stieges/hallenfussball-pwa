@@ -33,6 +33,7 @@ import { SortableDesktopCard } from './SortableDesktopCard';
 import { DesktopCard } from './DesktopCard';
 import { SCHEDULE_AUTO_SCROLL, useScheduleDrag } from './useScheduleDrag';
 import { useRefereeChoices } from './refereeChoices';
+import { refereeProps, teamRefereeName } from '../../core/models/refereeDisplay';
 import { useMatchActionMenu } from './actionMenu/useMatchActionMenu';
 import type { MatchActionRights } from './actionMenu/matchActions';
 import { Versus } from '../ui/atoms';
@@ -117,6 +118,7 @@ export const GroupStageSchedule: React.FC<GroupStageScheduleProps> = ({
   const { sensors, sortedMatches, activeMatch, handleDragStart, handleDragEnd, handleDragCancel } = useScheduleDrag(matches, onMatchSwap);
   // Schiedsrichter-Auswahl aus einer Quelle (Teams pfeifen: Teamnamen, @W3-011)
   const refereeChoiceList = useRefereeChoices(refereeConfig, tournament?.teams);
+  const refereeTeamOf = useCallback((number: number | undefined) => teamRefereeName(refereeConfig, tournament?.teams, number), [refereeConfig, tournament?.teams]); // @W3-055
 
   // Spielplan 2.0: Expand state for mobile cards
   type ExpandType = 'live' | 'start' | 'summary' | null;
@@ -201,7 +203,7 @@ export const GroupStageSchedule: React.FC<GroupStageScheduleProps> = ({
   // Eine Tippfläche je Spiel (Karte): die Aktionsauswahl (@SL-193); „Ergebnis eintragen“ und der Tipp aufs Ergebnisfeld öffnen das Blatt (@SL-195)
   const openQuickEntry = useCallback((matchId: string) => { setExpandedMatchId(null); setExpandType(null); setResultSheetId(matchId); }, []);
   const menu = useMatchActionMenu({
-    rights: actionRights, liveMatches, matches, sides, numberOfFields, refereeChoices: refereeChoiceList,
+    rights: actionRights, liveMatches, matches, sides, numberOfFields, refereeChoices: refereeChoiceList, refereeTeamOf,
     onEnterResult: onScoreChange ? openQuickEntry : undefined, onNavigateToCockpit, onCorrect, onRefereeChange, onFieldChange, forfeit, reopenAllowed,
   });
 
@@ -481,6 +483,7 @@ export const GroupStageSchedule: React.FC<GroupStageScheduleProps> = ({
             status={status}
             isExpanded={isExpanded}
             tournament={tournament}
+            refereeConfig={refereeConfig}
             sideContext={sides}
             showGroupLabel={showGroupLabel}
             showFieldLabel={showFieldLabel}
@@ -665,6 +668,7 @@ export const GroupStageSchedule: React.FC<GroupStageScheduleProps> = ({
                     showFieldLabel={showFieldLabel}
                     showReferees={showReferees}
                     refereeOptions={editableRefereeOptions}
+                    refereeTeam={refereeTeamOf(displayedRef ?? undefined)}
                     showFields={showFields}
                     fieldOptions={fieldOptions}
                     onRefereeChange={onRefereeChange}
@@ -747,7 +751,7 @@ export const GroupStageSchedule: React.FC<GroupStageScheduleProps> = ({
                   onCircleClick={() => handleCircleClick(match.id)}
                   isExpanded={isExpanded}
                   expandContent={renderExpandContent(match)}
-                  referee={match.referee ? String(match.referee) : undefined}
+                  {...refereeProps(refereeConfig, tournament?.teams, match.referee)}
                   hasEvents={hasEvents}
                 />
               </div>

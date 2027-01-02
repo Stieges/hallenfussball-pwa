@@ -21,10 +21,13 @@ import { MatchCardSides } from './MatchCardSides';
 import { MatchCardSidesSymmetric } from './MatchCardSidesSymmetric';
 import { formatTime } from './utils';
 import { MatchStatusBadge } from '../../ui/molecules/MatchStatusBadge';
+import { RefereeTeam } from '../../ui/atoms/RefereeTeam';
 import type { MatchBadgeModel, SpectatorClock, ViewMatchStatus } from '../../../core/view';
 import type { ResultFigures } from '../matchResult';
 import type { TeamLogo, TeamColors } from '../../../types/tournament';
 import { MatchMenuSlot, OriginalTimeNote } from '../MatchTimeShiftSlots';
+import { useBreakpoint } from '../../../hooks/useBreakpoint';
+import { useMatchMenuColumn } from '../matchTimeShiftContext';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -50,6 +53,8 @@ export interface MatchCardDesktopProps {
   group?: string;
   /** Referee name */
   referee?: string;
+  /** „Teams pfeifen“ (@W3-055): Teamname statt Nummer; leer = niemand, die Spalte bleibt gleich breit */
+  refereeTeam?: string;
   /** Whether to show group label (hide for single-group tournaments) */
   showGroupLabel?: boolean;
   /** Home team */
@@ -90,6 +95,7 @@ export const MatchCardDesktop: React.FC<MatchCardDesktopProps> = ({
   field,
   group,
   referee,
+  refereeTeam,
   showGroupLabel = true,
   homeTeam,
   awayTeam,
@@ -108,6 +114,8 @@ export const MatchCardDesktop: React.FC<MatchCardDesktopProps> = ({
 }) => {
   const { t } = useTranslation('tournament');
   const [isHovered, setIsHovered] = useState(false);
+  const menuSpalte = useMatchMenuColumn();
+  const { width } = useBreakpoint();
 
   const isLive = status === 'running';
 
@@ -145,15 +153,21 @@ export const MatchCardDesktop: React.FC<MatchCardDesktopProps> = ({
     border: `${cssVars.borderWidth.thin} solid ${isLive ? cssVars.colors.borderActive : cssVars.colors.border}`,
   };
 
-  const hasFieldColumn = field !== undefined || Boolean(matchNumber && matchNumber > 0 && referee);
+  // Platz für Teamnamen: die Zeile der Leitung hält ihn auch leer (Spalten bündig); die Zuschauer-Hälften brauchen das nicht
+  const teamSpalte = refereeTeam !== undefined && !(symmetric && refereeTeam === '');
+  // Hälften mit Teamnamen am Tablet und kleinen Laptop: Feld und Schiedsrichter stehen unter Uhrzeit bzw. Abzeichen, nebeneinander
+  // überdecken sie den Heimnamen (@W3-055). Die eine Spalte: ab 1024 px so breit wie sonst die Uhrzeit, darunter schmaler.
+  const gestapelt = symmetric && teamSpalte && width >= 768 && width < 1280;
+  const schmal = gestapelt && width < 1024; // dann gehört der Platz neben dem Gast dem Namen: „Gr. A“ steht links unter dem Feld
+  const hasFieldColumn = field !== undefined || Boolean(matchNumber && matchNumber > 0 && (Boolean(referee) || teamSpalte));
   const rowStyle: CSSProperties = {
     display: 'grid',
-    // ohne Feld-Spalte (ein Feld, @ZP-116) eine Spalte weniger, sonst rutschen alle Zellen eine Spalte nach links
+    // Spalten wie Zellen: ohne Feld-Spalte (ein Feld, @ZP-116) eine weniger, mit Menü ⋮ eine mehr (@ZP-122); sonst bricht die Zeile um
     gridTemplateColumns: symmetric
       ? 'minmax(0, 1fr) auto minmax(0, 1fr)'
-      : hasFieldColumn ? 'auto auto 1fr auto 1fr auto' : 'auto 1fr auto 1fr auto',
+      : ['auto', hasFieldColumn && 'auto', '1fr auto 1fr auto', menuSpalte && 'auto'].filter(Boolean).join(' '),
     alignItems: 'center',
-    gap: cssVars.spacing.md,
+    gap: schmal ? cssVars.spacing.sm : cssVars.spacing.md,
     padding: `${cssVars.spacing.sm} ${cssVars.spacing.md}`,
     // Nur `background` (nie zusammen mit `backgroundColor`): sonst warnt React beim Wechsel des Zustands (Hover, laufend)
     background: isLive
@@ -174,7 +188,9 @@ export const MatchCardDesktop: React.FC<MatchCardDesktopProps> = ({
     color: isLive ? cssVars.colors.primary : cssVars.colors.textSecondary,
     fontVariantNumeric: 'tabular-nums',
     ...schrumpfNie,
-    width: '11em', // fest: Uhrzeit und Abzeichen teilen die Spalte, die Feld-Spalte steht in jeder Zeile gleich (@OB-065)
+    // fest: Uhrzeit und Abzeichen teilen die Spalte, die Feld-Spalte steht in jeder Zeile gleich (@OB-065). In den Hälften der
+    // Vorschau mit Teamnamen ohne Abzeichen nur so breit wie die Uhrzeit, sonst bleibt dem Heim-Team zu wenig Platz (@W3-055)
+    width: gestapelt ? undefined : symmetric && teamSpalte && badge?.kind !== 'badge' ? '5em' : '11em',
   };
 
   const fieldStyle: CSSProperties = {
@@ -182,17 +198,17 @@ export const MatchCardDesktop: React.FC<MatchCardDesktopProps> = ({
     color: cssVars.colors.textSecondary,
     ...schrumpfNie,
     minWidth: cssVars.touchTargets.primary,
+    // Teamnamen: feste Breite je Fensterbreite, sonst rücken die Teamspalten von Zeile zu Zeile (@W3-055); schmal bei 768 px,
+    // 15em bei 1024 px (langer Name in zwei Zeilen), 16em darüber
+    ...(teamSpalte && !gestapelt ? { width: 'clamp(7em, calc(37.5vw - 17em), 16em)' } : {}),
   };
 
   const groupStyle: CSSProperties = {
     fontSize: cssVars.fontSizes.xs,
     color: cssVars.colors.textSecondary,
     ...schrumpfNie,
-    textAlign: 'right',
-    minWidth: cssVars.touchTargets.minimum,
+    ...(schmal ? {} : { textAlign: 'right', minWidth: cssVars.touchTargets.minimum }),
   };
-
-
 
   const expandStyle: CSSProperties = {
     borderTop: `${cssVars.borderWidth.thin} solid ${cssVars.colors.border}`,
@@ -216,6 +232,9 @@ export const MatchCardDesktop: React.FC<MatchCardDesktopProps> = ({
       {matchNumber && matchNumber > 0 && referee && (
         <div style={{ fontSize: cssVars.fontSizes.xs, color: cssVars.colors.textMuted }}>{t('matchCard.refereeSR', { referee })}</div>
       )}
+      {refereeTeam && (
+        <div style={{ fontSize: cssVars.fontSizes.xs, color: cssVars.colors.textMuted }}><RefereeTeam team={refereeTeam} matchId={matchId} /></div>
+      )}
     </div>
   );
 
@@ -224,7 +243,8 @@ export const MatchCardDesktop: React.FC<MatchCardDesktopProps> = ({
       {showGroupLabel && group && group !== 'all' ? t('matchCard.groupShort', { group }) : ''}
     </div>
   );
-  const menuCell = <MatchMenuSlot matchId={matchId} />;
+  // Die Zeile der Turnierleitung hält die Menü-Spalte auch dann, wenn ein Spiel kein Menü hat (gleiche Spalten je Zeile)
+  const menuCell = menuSpalte && !symmetric ? <div><MatchMenuSlot matchId={matchId} /></div> : <MatchMenuSlot matchId={matchId} />;
 
   // ---------------------------------------------------------------------------
   // Render
@@ -246,8 +266,10 @@ export const MatchCardDesktop: React.FC<MatchCardDesktopProps> = ({
           <MatchCardSidesSymmetric
             matchId={matchId} homeTeam={homeTeam} awayTeam={awayTeam} result={result} status={status} clock={clock}
             viewStatus={viewStatus} onCircleClick={handleCircleClick} disabled={disabled} hasEvents={hasEvents} isExpanded={isExpanded}
-            leading={<>{timeCell}{fieldCell}</>}
-            trailing={<>{groupCell}{menuCell}</>}
+            leading={gestapelt
+              ? <div style={{ flexShrink: 0, width: schmal ? '7em' : '11em', display: 'flex', flexDirection: 'column', gap: cssVars.spacing.xs, fontSize: cssVars.fontSizes.sm }}>{timeCell}{fieldCell}{schmal && groupCell}</div>
+              : <>{timeCell}{fieldCell}</>}
+            trailing={<>{!schmal && groupCell}{menuCell}</>} schmal={schmal}
           />
         ) : (
           <>

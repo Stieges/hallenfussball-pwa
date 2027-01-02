@@ -5,9 +5,8 @@
  * US-SCHEDULE-EDITOR: Now supports Drag & Drop for match swapping in edit mode
  */
 
-import { CSSProperties, Fragment, useMemo } from 'react';
+import { CSSProperties, useCallback, useMemo } from 'react';
 import type { RestPause } from '../../core/generators/knockoutRestGaps';
-import { PhasePauseCard, RestPauseCard } from './RestPauseRow';
 import type { PhasePause } from '../../core/generators/finalsPhasePause';
 import { useTranslation } from 'react-i18next';
 import { FinalDragPreview } from './FinalDragPreview';
@@ -18,18 +17,17 @@ import { ScheduledMatch } from '../../core/generators';
 import type { SpectatorClock } from '../../core/view';
 import { RefereeConfig } from '../../types/tournament';
 import type { ScoreCommitResult } from '../ui/molecules';
-import { buildSideContext, hasOpenSide, matchViewOf, sideDisplay } from './matchSides';
+import { buildSideContext, matchViewOf } from './matchSides';
 import { FinalStageTable } from './FinalStageTable';
 import type { ScheduleSource } from './scheduleSource';
-import { finalMatchLabel } from './finalMatchLabel';
-import { FinalStageMobileCard } from './FinalStageMobileCard';
-import { MatchForfeitAction, type MatchForfeitActions } from './MatchForfeitAction';
-import { cardStatusOf, resultFigures } from './matchResult';
+import { FinalStageMobileList } from './FinalStageMobileList';
+import type { MatchForfeitActions } from './MatchForfeitAction';
+import { cardStatusOf } from './matchResult';
 import { SCHEDULE_AUTO_SCROLL, useScheduleDrag } from './useScheduleDrag';
 import type { LiveMatch } from '../live-cockpit/types';
 import { NO_LIVE_MATCHES } from './noLiveMatches';
 import { useRefereeChoices } from './refereeChoices';
-import { SwapWithButton } from './SwapWithButton';
+import { teamRefereeName } from '../../core/models/refereeDisplay';
 import { focusScoreInput } from './actionMenu/focusScoreInput';
 import { useMatchActionMenu } from './actionMenu/useMatchActionMenu';
 import type { MatchActionRights } from './actionMenu/matchActions';
@@ -112,9 +110,10 @@ export const FinalStageSchedule: React.FC<FinalStageScheduleProps> = ({
   const { sensors, sortedMatches, activeMatch, handleDragStart, handleDragEnd, handleDragCancel } = useScheduleDrag(matches, onMatchSwap);
   // Schiedsrichter-Auswahl aus einer Quelle (Teams pfeifen: Teamnamen, @W3-011)
   const refereeChoiceList = useRefereeChoices(refereeConfig, tournament?.teams);
+  const refereeTeamOf = useCallback((number: number | undefined) => teamRefereeName(refereeConfig, tournament?.teams, number), [refereeConfig, tournament?.teams]); // @W3-055
   // Eine Tippfläche je Spiel: die Aktionsauswahl (@SL-193); „Ergebnis eintragen“ setzt den Fokus auf das Eingabefeld des Spiels
   const menu = useMatchActionMenu({
-    rights: actionRights, liveMatches, matches, sides, numberOfFields, refereeChoices: refereeChoiceList,
+    rights: actionRights, liveMatches, matches, sides, numberOfFields, refereeChoices: refereeChoiceList, refereeTeamOf,
     onEnterResult: onScoreChange ? focusScoreInput : undefined, onNavigateToCockpit, onCorrect, onRefereeChange, onFieldChange, forfeit, reopenAllowed,
   });
   const openMenu = menu.enabled && !editingSchedule ? menu.open : undefined;
@@ -142,7 +141,7 @@ export const FinalStageSchedule: React.FC<FinalStageScheduleProps> = ({
     <FinalStageTable
       sortedMatches={sortedMatches} sides={sides} statusOf={statusOf} showReferees={!!showReferees} showFields={showFields}
       editingSchedule={editingSchedule} editable={editable} canEndRunning={canEndRunning} canSwap={onMatchSwap !== undefined}
-      pendingChanges={pendingChanges} refereeChoiceList={refereeChoiceList} fieldOptions={fieldOptions} openMenu={openMenu}
+      pendingChanges={pendingChanges} refereeChoiceList={refereeChoiceList} refereeTeamOf={refereeTeamOf} fieldOptions={fieldOptions} openMenu={openMenu}
       inlineForfeit={inlineForfeit} onScoreChange={onScoreChange} onRefereeChange={onRefereeChange} onFieldChange={onFieldChange}
       changeAuthorOf={changeAuthorOf} restPauses={restPauses} showRestReason={showRestReason} phasePause={phasePause}
     />
@@ -223,57 +222,13 @@ export const FinalStageSchedule: React.FC<FinalStageScheduleProps> = ({
 
       {/* Mobile Card View: Tore je Zeile (@OB-064), Eingabe je Feld (C-FINALRUNDE-MOBIL-EINGABE) */}
       <div className="mobile-view">
-        <PhasePauseCard pause={phasePause} withReason={showRestReason} />
-        {sortedMatches.map((match, index) => {
-          const status = statusOf(match);
-          const isFinished = status === 'finished';
-          const matchView = matchViewOf(sides, match.id);
-          const home = sideDisplay(match, 'A', sides);
-          const away = sideDisplay(match, 'B', sides);
-          const hasPendingRef = pendingChanges?.refereeAssignments[match.id] !== undefined;
-          const hasPendingField = pendingChanges?.fieldAssignments[match.id] !== undefined;
-
-          return (
-            <Fragment key={match.id}>
-              <RestPauseCard matches={sortedMatches} index={index} pauses={restPauses} withReason={showRestReason} />
-              <FinalStageMobileCard
-                match={match}
-                label={finalMatchLabel(match, sides, t)}
-                homeName={home.name}
-                awayName={away.name}
-                homePending={home.pending}
-                awayPending={away.pending}
-                result={resultFigures(matchView?.score, status)}
-                isRunning={status === 'running'}
-                badge={matchView?.badge}
-                clock={clockOf?.(match.id) ?? null}
-                viewStatus={matchView?.status}
-                leadDecided={matchView?.leadDecided}
-                isFinished={isFinished}
-                canEditScore={editable && onScoreChange !== undefined && !isFinished && !hasOpenSide(match, sides) && (status !== 'running' || canEndRunning)}
-                onScoreChange={onScoreChange}
-                onOpenActions={openMenu}
-                changeAuthorOf={changeAuthorOf}
-                showReferees={!!showReferees}
-                showFields={showFields}
-                editingSchedule={editingSchedule}
-                displayedRef={hasPendingRef ? pendingChanges.refereeAssignments[match.id] : match.referee}
-                displayedField={hasPendingField ? pendingChanges.fieldAssignments[match.id] : match.field}
-                hasPendingRef={hasPendingRef}
-                hasPendingField={hasPendingField}
-                refereeOptions={refereeChoiceList}
-                fieldOptions={fieldOptions}
-                onRefereeChange={onRefereeChange}
-                onFieldChange={onFieldChange}
-                kasten={sides.view?.rules.results === true && matchView !== undefined && ((status === 'running' && sides.view.rules.liveScore) || isFinished) ? matchView.boxes : undefined}
-                extraAction={<>
-                  <MatchForfeitAction matchId={match.id} viewStatus={matchView?.status} forfeit={hasOpenSide(match, sides) ? undefined : inlineForfeit} />
-                  {editingSchedule && <SwapWithButton matchId={match.id} locked={status === 'running' || isFinished} />}
-                </>}
-              />
-            </Fragment>
-          );
-        })}
+        <FinalStageMobileList
+          sortedMatches={sortedMatches} sides={sides} statusOf={statusOf} showReferees={!!showReferees} showFields={showFields}
+          editingSchedule={editingSchedule} editable={editable} canEndRunning={canEndRunning} canSwap={onMatchSwap !== undefined}
+          pendingChanges={pendingChanges} refereeChoiceList={refereeChoiceList} refereeTeamOf={refereeTeamOf} fieldOptions={fieldOptions} openMenu={openMenu}
+          inlineForfeit={inlineForfeit} onScoreChange={onScoreChange} onRefereeChange={onRefereeChange} onFieldChange={onFieldChange}
+          changeAuthorOf={changeAuthorOf} clockOf={clockOf} restPauses={restPauses} showRestReason={showRestReason} phasePause={phasePause}
+        />
       </div>
 
       {menu.element}

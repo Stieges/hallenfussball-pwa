@@ -9,6 +9,7 @@
 import { type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cssVars } from '../../design-tokens';
+import { RefereeTeam } from '../ui/atoms/RefereeTeam';
 import { useTheme } from '../../hooks/useTheme';
 import { overHex } from '../../design-tokens/displayColor';
 import { ScoreBox } from '../ui/molecules/ScoreBox';
@@ -66,6 +67,8 @@ export interface FinalStageMobileCardProps {
   hasPendingRef: boolean;
   hasPendingField: boolean;
   refereeOptions: FinalMobileOption[];
+  /** „Teams pfeifen“: Name des pfeifenden Teams, leer = niemand (@W3-055) */
+  refereeTeam?: string;
   fieldOptions: FinalMobileOption[];
   onRefereeChange?: (matchId: string, refereeNumber: number | null) => void;
   onFieldChange?: (matchId: string, fieldNumber: number) => void;
@@ -83,7 +86,7 @@ export const FinalStageMobileCard: React.FC<FinalStageMobileCardProps> = (props)
   const {
     match, label, homeName, awayName, homePending, awayPending, result, isRunning, isFinished, badge, clock, viewStatus, canEditScore,
     onScoreChange, onOpenActions, changeAuthorOf, showReferees, showFields, editingSchedule, displayedRef, displayedField,
-    hasPendingRef, hasPendingField, refereeOptions, fieldOptions, onRefereeChange, onFieldChange, extraAction, kasten,
+    hasPendingRef, hasPendingField, refereeOptions, refereeTeam, fieldOptions, onRefereeChange, onFieldChange, extraAction, kasten,
   } = props;
   const { t } = useTranslation('tournament');
   const { colors } = useTheme();
@@ -205,11 +208,17 @@ export const FinalStageMobileCard: React.FC<FinalStageMobileCardProps> = (props)
           {note && <span style={{ fontWeight: cssVars.fontWeights.bold }} data-testid={`final-decision-${match.id}`}>{note}</span>}
         </div>
         <div style={{ display: 'flex', gap: cssVars.spacing.sm, color: cssVars.colors.textMuted, fontSize: cssVars.fontSizes.xs }}>
-          {showReferees && displayedRef && <span style={hasPendingRef ? { color: cssVars.colors.primary } : undefined}>{t('matchCard.refereePrefix', { referee: displayedRef })}</span>}
+          {showReferees && refereeTeam === undefined && displayedRef && <span style={hasPendingRef ? { color: cssVars.colors.primary } : undefined}>{t('matchCard.refereePrefix', { referee: displayedRef })}</span>}
           {showFields && displayedField && displayedField > 1 && <span style={hasPendingField ? { color: cssVars.colors.primary } : undefined}>F:{displayedField}</span>}
           <MatchMenuSlot matchId={match.id} />
         </div>
       </div>
+      {/* @W3-055: eigene Zeile wie in `MatchCardHeader` – ein langer Name klebt sonst an der Uhrzeit */}
+      {showReferees && refereeTeam && (
+        <div style={{ fontSize: cssVars.fontSizes.xs, color: hasPendingRef ? cssVars.colors.primary : cssVars.colors.textSecondary, marginBottom: cssVars.spacing.xs, overflowWrap: 'break-word' }}>
+          <RefereeTeam team={refereeTeam} matchId={match.id} />
+        </div>
+      )}
 
       <div
         style={{

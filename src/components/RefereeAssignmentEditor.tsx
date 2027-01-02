@@ -14,7 +14,8 @@ import { ScheduledMatch } from '../core/generators';
 import { RefereeConfig, Team } from '../types/tournament';
 import { cssVars, iconSizeValues } from '../design-tokens'
 import { useTranslation } from 'react-i18next';
-import { Select, Button } from './ui';
+import { Button } from './ui';
+import { WrapSelect } from './ui/atoms/WrapSelect';
 import { Icons } from './ui/Icons';
 import { useBreakpoint } from '../hooks/useBreakpoint';
 import { ConfirmDialog, useConfirmDialog } from './ui/ConfirmDialog';
@@ -76,6 +77,7 @@ export const RefereeAssignmentEditor: React.FC<RefereeAssignmentEditorProps> = (
   lockedMatchIds,
 }) => {
   const { t } = useTranslation('wizard');
+  const { t: tt } = useTranslation('tournament');
   // Handy: ohne eigenen Kasten, damit die Breite reicht. Bis Tablet: Auswahl unter der Spielangabe, sonst wird eines gequetscht
   const { isMobile, isMobileOrTablet: isStacked } = useBreakpoint();
   const choices = useRefereeChoices(refereeConfig, teams);
@@ -368,9 +370,10 @@ export const RefereeAssignmentEditor: React.FC<RefereeAssignmentEditorProps> = (
               </div>
             </div>
             <div style={isStacked ? { gridColumn: '1 / -1' } : undefined}>
-            <Select
-              label=""
-              compact={isMobile}
+            {/* Auswahl, die den gewählten Eintrag ganz zeigt (Teamnamen brechen um statt „…“, C-VORSCHAU-ASSISTENT-OPTIKRESTE) */}
+            <WrapSelect
+              ariaLabel={tt('sortable.refereeForMatch', { number: match.matchNumber })}
+              textSize="lg"
               disabled={lockedMatchIds?.has(match.id)}
               data-testid={`referee-select-${match.id}`}
               value={match.referee?.toString() ?? ''}

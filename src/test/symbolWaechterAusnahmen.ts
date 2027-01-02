@@ -26,9 +26,10 @@ export const SYMBOL_AUSNAHMEN: Readonly<Record<string, number>> = {
   'components/schedule/FinalStageTable.tsx': 3, // dito
   'components/schedule/GroupStageSchedule.tsx': 2,
   'components/schedule/MatchCard/ConflictBadge.tsx': 8,
-  'components/schedule/MatchCard/EditableMatchCard.tsx': 3,
+  'components/schedule/MatchCard/EditableMatchCard.tsx': 2,
   'components/schedule/MatchCard/MatchCard.tsx': 1,
   'components/schedule/MatchCard/MatchCardSides.tsx': 1,
+  'components/schedule/MatchCard/RefereeQuickEdit.tsx': 1,
   'components/schedule/MatchCard/SRQuickEditPopover.tsx': 1,
   'components/schedule/MatchExpand/DetailExpand.tsx': 2,
   'components/schedule/MatchExpand/liveInfoEventLine.tsx': 3,

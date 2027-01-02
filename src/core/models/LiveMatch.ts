@@ -87,6 +87,7 @@ export interface LiveMatch {
     fieldId: string;
     scheduledKickoff: string; // ISO string
     refereeName?: string;
+    refereeTeamName?: string;
 
     // Optimistic Locking (BUG-002)
     version: number;

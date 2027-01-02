@@ -61,6 +61,8 @@ export interface SortableMobileCardProps {
   showReferees: boolean;
   /** Referee options for dropdown */
   refereeOptions: RefereeOption[];
+  /** „Teams pfeifen“: Name des pfeifenden Teams, leer = niemand (@W3-055) */
+  refereeTeam?: string;
   /** Show field selector */
   showFields: boolean;
   /** Field options for dropdown */
@@ -98,6 +100,7 @@ export const SortableMobileCard: React.FC<SortableMobileCardProps> = ({
   showFieldLabel = true,
   showReferees,
   refereeOptions,
+  refereeTeam,
   showFields,
   fieldOptions,
   onRefereeChange,
@@ -190,6 +193,7 @@ export const SortableMobileCard: React.FC<SortableMobileCardProps> = ({
         hasUnsavedChanges={hasUnsavedChanges}
         referee={displayedRef ?? undefined}
         refereeName={refereeOptions.find((opt) => opt.value === displayedRef)?.label}
+        refereeTeam={refereeTeam}
         refereeOptions={showReferees ? refereeOptions : []}
         onRefereeChange={
           onRefereeChange
