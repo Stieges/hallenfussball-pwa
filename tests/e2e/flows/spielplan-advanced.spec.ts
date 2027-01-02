@@ -23,6 +23,8 @@ import { schliesseTorAuswahl } from '../helpers/cockpitNeu';
 
 import { abpfiffHalten } from '../helpers/abpfiff';
 import { neuLaden } from '../helpers/neuLaden';
+import { cup } from '../helpers/laptopCup';
+import { GRUND_GEBAUTER_STAND, OHNE_GEBAUTEN_STAND, warteAufServiceWorker } from '../helpers/offlineStart';
 // CI skip removed - using reliable seeding fixture
 
 /**
@@ -295,51 +297,6 @@ test.describe('Offline & Persistence', () => {
     }
   });
 
-  test('P0: Score-Eingabe funktioniert offline', async ({ page, context }) => {
-    // GIVEN - Navigate to Spielplan
-    await page.goto('/#/');
-    await page.waitForLoadState('networkidle');
-    await page.getByText('Spielplan Advanced Test').click();
-    await navigateToSpielplan(page);
-    await page.waitForTimeout(500);
-
-    // WHEN - Go offline
-    await context.setOffline(true);
-
-    // Click on a match card (Aktionsauswahl → Blatt „Endergebnis“, @SL-195)
-    const matchCard = page.locator('[role="article"], [role="row"]').first();
-    if (await matchCard.isVisible()) {
-      await matchCard.click();
-      await page.waitForTimeout(300);
-
-      // Try to enter a score in the sheet
-      const homeField = page.getByTestId('result-sheet-score-home');
-      if (await homeField.isVisible()) {
-        await homeField.fill('1');
-        await page.getByTestId('result-sheet-score-away').fill('0');
-
-        // Try to save
-        const saveBtn = page.getByTestId('result-sheet-save');
-        if (await saveBtn.isEnabled()) {
-          await saveBtn.click();
-          await page.waitForTimeout(300);
-
-          // THEN - Should work without error (stored in localStorage)
-          // Go back online and verify persistence
-          await context.setOffline(false);
-          await neuLaden(page);
-          await page.waitForLoadState('networkidle');
-
-          // The tournament data should still exist
-          const tournamentsData = await page.evaluate(() => {
-            return localStorage.getItem('tournaments');
-          });
-          expect(tournamentsData).toBeTruthy();
-        }
-      }
-    }
-  });
-
   test('P0: Match-State überlebt Browser-Refresh', async ({ page }) => {
     // NOTE: This test verifies localStorage persistence behavior
     // If the app doesn't persist state across refreshes, this test will fail
@@ -394,6 +351,63 @@ test.describe('Offline & Persistence', () => {
     // Hard assertion: Timer should at least be visible with valid format
     expect(timerAfter).toBeTruthy();
     expect(timerAfter).toMatch(/\d{1,2}:\d{2}/);
+  });
+});
+
+// =============================================================================
+// ERGEBNIS OHNE NETZ
+// =============================================================================
+
+/** Stand eines Spiels in der Liste: am Laptop das Ergebnisfeld („3:1“), am Handy die zwei Torzahlen. */
+const standInDerListe = (page: Page, matchId: string) => page
+  .locator(`[data-testid="match-circle-${matchId}"], [data-testid="match-goals-${matchId}-home"], [data-testid="match-goals-${matchId}-away"]`)
+  .filter({ visible: true });
+const standText = async (page: Page, matchId: string): Promise<string> => (await standInDerListe(page, matchId).allTextContents()).join(':');
+
+test.describe('Ergebnis ohne Netz im gebauten Stand', () => {
+  test.use({ serviceWorkers: 'allow' });
+  test.skip(OHNE_GEBAUTEN_STAND, GRUND_GEBAUTER_STAND);
+
+  test('@SL-195:teil @FU-007:teil ohne Netz: das Endergebnis aus dem Blatt steht im Spielplan, bleibt nach dem Neuladen ohne Netz und ist mit Netz weiter da', async ({ page, context, seedIndexedDB }) => {
+    // Anstoß gestern: sonst fragt das Blatt „erst um … geplant“ (@SL-195, eigene Regel)
+    const turnier = cup();
+    const gestern = new Date(Date.now() - 86_400_000).toISOString().split('T')[0];
+    turnier.date = turnier.startDate = gestern;
+    turnier.matches.forEach((spiel) => { spiel.scheduledTime = `${gestern}T${spiel.scheduledTime.split('T')[1]}`; });
+    const [spiel, , anderes] = turnier.matches; // nicht das nächste: dessen Karte zeigt am Handy schon Kästen mit 0:0
+
+    await seedIndexedDB({ tournaments: [turnier] });
+    await warteAufServiceWorker(page);
+    await page.goto(`/#/tournament/${turnier.id}/schedule`);
+    await expect(standInDerListe(page, spiel.id).first()).toBeVisible();
+    const vorher = await standText(page, spiel.id);
+    const anderesVorher = await standText(page, anderes.id);
+
+    await context.setOffline(true);
+    await expect(page.getByTestId('offline-banner')).toBeVisible();
+    await standInDerListe(page, spiel.id).first().click();
+    await expect(page.getByRole('dialog')).toContainText('Endergebnis Spiel 1');
+    await page.getByTestId('result-sheet-score-home').fill('3');
+    await page.getByTestId('result-sheet-score-away').fill('1');
+    await page.getByTestId('result-sheet-save').click();
+    await expect(page.getByTestId('result-sheet')).toHaveCount(0);
+
+    const pruefe = async (): Promise<void> => {
+      await expect.poll(() => standText(page, spiel.id)).toBe('3:1');
+      // Gegenbeispiel: ein späteres Spiel bleibt ohne Ergebnis
+      await expect.poll(() => standText(page, anderes.id)).toBe(anderesVorher);
+    };
+    expect(vorher).not.toBe('3:1');
+    await pruefe();
+
+    await neuLaden(page);
+    await expect(page.getByTestId('offline-banner')).toBeVisible();
+    await pruefe();
+
+    await context.setOffline(false);
+    await neuLaden(page);
+    await expect(page.getByTestId('offline-banner')).toHaveCount(0);
+    await pruefe();
   });
 });
 
