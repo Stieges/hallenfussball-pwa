@@ -1,0 +1,37 @@
+/* Regelzeile der Reihenfolge bei Punktgleichheit (@W2A-085). Schmal: Nummer und Bezeichnung oben, darunter Griff, Pfeile
+   und rechts der Schalter. Ab 30rem Listenbreite alles in einer Zeile. Gemessen wird die Liste, nicht das Fenster: die Zeilen
+   liegen tief in Karten. Die drei ersten Spalten sind in beiden Fassungen dieselben Tastflächen, damit die Kanten stehen. */
+.list {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-sm);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: repeat(3, var(--touch-target-minimum)) minmax(0, 1fr);
+  grid-template-areas:
+    "number text text text"
+    "grip up down toggle";
+  align-items: center;
+  column-gap: var(--spacing-xs);
+  row-gap: var(--spacing-xs);
+  padding: var(--spacing-sm);
+}
+
+.grip { grid-area: grip; }
+.up { grid-area: up; }
+.down { grid-area: down; }
+.number { grid-area: number; align-self: start; text-align: center; }
+.text { grid-area: text; min-width: 0; overflow-wrap: break-word; }
+.toggle { grid-area: toggle; justify-self: end; }
+
+@container (min-width: 30rem) {
+  .row {
+    grid-template-columns: repeat(3, var(--touch-target-minimum)) var(--touch-target-minimum) minmax(0, 1fr) auto;
+    grid-template-areas: "grip up down number text toggle";
+  }
+
+  .number { align-self: center; }
+}

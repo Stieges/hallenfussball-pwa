@@ -141,7 +141,9 @@ async function vorbelegungPrivat({ asRole }: StepContext): Promise<void> {
   await expect(kriterien, 'vier Kriterien').toHaveCount(4, { timeout: ANCHOR_TIMEOUT_MS });
   const namen = await kriterien.evaluateAll((els) => els.map((el) => (el.getAttribute('aria-label') ?? '').replace(/, Position.*$/, '')));
   expect(namen, 'Reihenfolge bei Punktgleichheit').toEqual(['Punkte', 'Direkter Vergleich', 'Tordifferenz', 'Erzielte Tore']);
-  await expect(seite.getByRole('button', { name: 'Kriterium deaktivieren' }), 'alle vier sind aktiv').toHaveCount(4);
+  // @W2A-084: „Punkte“ ist immer an und hat keinen Schalter, die drei übrigen sind aktiv
+  await expect(seite.getByRole('button', { name: /Kriterium deaktivieren/ }), 'drei abschaltbare sind aktiv').toHaveCount(3);
+  await expect(seite.getByTestId('placement-always-on'), '„Punkte“ ist immer an').toHaveText('immer an');
   // F8 (@W2A-056): die feste letzte Stufe steht außerhalb der Liste; @W2A-066: nur Platz 1 muss ausgespielt werden
   await expect(seite.getByTestId('placement-after-row')).toContainText('danach: Strafstoßschießen (Entscheidung der Turnierleitung)');
   await expect(seite.getByTestId('playout-place-1'), 'Platz 1 ist vorbelegt').toBeChecked();

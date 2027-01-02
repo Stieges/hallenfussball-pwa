@@ -8,6 +8,7 @@
 import type { Match, Team, Tournament } from '../../types/tournament';
 import { copySlot, copySource } from './matchSlot';
 import { matchOrigins } from './matchOrigin';
+import { withPointsAlwaysOn } from '../standings/placementDefaults';
 
 /** Ergebnis-, Abschluss-, Timer- und Überspringen-Felder, die eine Kopie nie übernimmt (C-KOPIE-ERGEBNISSE, @W5-025). */
 const MATCH_CLEARED = {
@@ -153,6 +154,8 @@ export function buildCopiedTournament(
     lastVisitedStep: released ? tournament.lastVisitedStep : 1,
     teams,
     matches,
+    // @W2A-084: die Kopie ist ein neues Turnier, „Punkte“ ist dort an
+    placementLogic: withPointsAlwaysOn(tournament.placementLogic),
     fieldAssignments: remapByMatchId(tournament.fieldAssignments, matchIdMap),
     refereeConfig,
     // Keine Freigabe (@W5-024)
