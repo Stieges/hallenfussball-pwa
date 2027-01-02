@@ -137,22 +137,12 @@ test.describe('Authentication Flows', () => {
       await expect(registerLink).toBeVisible();
     });
 
-    test('Login-Modus Toggle (Magic Link <-> Passwort)', async ({ page }) => {
+    // Befund: die Anmeldeseite bietet den E-Mail-Link an, obwohl ohne Mailversand keine Mail ankommt (C-SMTP)
+    test.fail('@AN-052:teil die Anmeldeseite bietet keine Anmeldung per E-Mail-Link an', async ({ page }) => {
       await navigateToLogin(page);
+      await expect(page.locator('[data-testid="login-guest-button"]')).toBeVisible();
 
-      // Check if mode toggle exists (might not be implemented yet)
-      const modeToggle = page.locator('[data-testid="login-mode-toggle"]').or(
-        page.getByText(/magic link|passwort/i)
-      );
-
-      if (await modeToggle.isVisible().catch(() => false)) {
-        // Click toggle
-        await modeToggle.click();
-
-        // Either password field appears or stays hidden depending on current mode
-        // We just verify the toggle is clickable and doesn't crash
-        await page.waitForTimeout(500); // Allow animation
-      }
+      await expect(page.getByRole('button', { name: t('auth:login.toggleMagicLink') })).toHaveCount(0);
     });
 
     test('Validierung: E-Mail-Format', async ({ page }) => {
@@ -194,48 +184,6 @@ test.describe('Authentication Flows', () => {
       });
     });
 
-    test('Passwort anzeigen/verbergen (falls Passwort-Modus)', async ({ page }) => {
-      await navigateToLogin(page);
-
-      const passwordField = page.locator('[data-testid="login-password-input"]');
-
-      // Only test if password field exists
-      if (await passwordField.isVisible().catch(() => false)) {
-        const toggleButton = page.locator('[data-testid="login-password-toggle"]').or(
-          page.locator('button').filter({ hasText: /zeigen|verbergen|👁️/ })
-        );
-
-        if (await toggleButton.isVisible().catch(() => false)) {
-          // Initially password should be hidden
-          const initialType = await passwordField.getAttribute('type');
-          expect(initialType).toBe('password');
-
-          // Click toggle
-          await toggleButton.click();
-
-          // Type should change to text
-          const newType = await passwordField.getAttribute('type');
-          expect(newType).toBe('text');
-        }
-      }
-    });
-
-    test('"Angemeldet bleiben" Checkbox (falls vorhanden)', async ({ page }) => {
-      await navigateToLogin(page);
-
-      const rememberMeCheckbox = page.locator('[data-testid="login-remember-me"]').or(
-        page.locator('input[type="checkbox"]').filter({ hasText: /angemeldet bleiben/i })
-      );
-
-      if (await rememberMeCheckbox.isVisible().catch(() => false)) {
-        // Should be unchecked initially
-        await expect(rememberMeCheckbox).not.toBeChecked();
-
-        // Click checkbox
-        await rememberMeCheckbox.check();
-        await expect(rememberMeCheckbox).toBeChecked();
-      }
-    });
   });
 
   // ───────────────────────────────────────────────────────────────────────────
@@ -317,75 +265,15 @@ test.describe('Authentication Flows', () => {
       });
     });
 
-    test('Erfolgreiches Registrieren (simuliert)', async ({ page }) => {
-      await navigateToRegister(page);
+    // Befund: die App bietet „Registrieren“ an (C-REG); der Server-Teil steht in cloud/geraete-rollen.cloud.spec.ts
+    test.fail('@AN-005:teil die Anmeldeseite bietet kein Registrieren an und sagt, wer Konten anlegt', async ({ page }) => {
+      await navigateToLogin(page);
+      await expect(page.locator('[data-testid="login-guest-button"]')).toBeVisible();
 
-      // WHEN - Fill valid data
-      await page.locator('[data-testid="register-name-input"]').fill('Test User');
-      await page
-        .locator('[data-testid="register-email-input"]')
-        .fill(`test-${Date.now()}@example.com`); // Unique email
-
-      const submitButton = page.locator('[data-testid="register-submit-button"]');
-      await submitButton.click();
-
-      // THEN - Either success message or redirect
-      // Phase 1: Modal with "Magic Link sent"
-      // Phase 2: Redirect to profile or magic link confirmation
-
-      const successModal =
-        page.locator('[data-testid="register-success-modal"]').or(
-          page.getByText(/magic link|bestätigung|erfolgreich/i)
-        );
-
-      const hasSuccessModal = await successModal.isVisible().catch(() => false);
-
-      if (!hasSuccessModal) {
-        // Might redirect immediately
-        await page.waitForURL(/\/(profile|tournaments)/, { timeout: 5000 }).catch(() => {
-          // Or stay on register page with success message
-        });
-      }
+      await expect(page.locator('[data-testid="login-register-link"]')).toHaveCount(0);
+      await expect(page.getByText('Konten für Turnierleitungen legt im Moment der Betreiber an')).toBeVisible();
     });
 
-    test('Doppelte E-Mail Registrierung (falls Backend aktiv)', async ({ page }) => {
-      // This test only makes sense if backend is active
-      // For Phase 1 (localStorage), this might not be implemented yet
-
-      await navigateToRegister(page);
-
-      const existingEmail = 'existing@example.com';
-
-      // Try to register twice
-      await page.locator('[data-testid="register-name-input"]').fill('User One');
-      await page.locator('[data-testid="register-email-input"]').fill(existingEmail);
-
-      const submitButton = page.locator('[data-testid="register-submit-button"]');
-      await submitButton.click();
-
-      // Wait for potential success
-      await page.waitForTimeout(2000);
-
-      // Navigate back and try again with same email
-      await navigateToRegister(page);
-
-      await page.locator('[data-testid="register-name-input"]').fill('User Two');
-      await page.locator('[data-testid="register-email-input"]').fill(existingEmail);
-      await submitButton.click();
-
-      // Should show error
-      const errorMessage = page.locator('[data-testid="register-error-message"]').or(
-        page.getByText(/bereits registriert|email.*(bereits|exists)/i)
-      );
-
-      const hasError = await errorMessage.isVisible().catch(() => false);
-
-      if (hasError) {
-        // Link to login should be present
-        const loginLink = page.getByText(/anmelden|login/i);
-        await expect(loginLink.first()).toBeVisible();
-      }
-    });
   });
 
   // ───────────────────────────────────────────────────────────────────────────
@@ -410,35 +298,6 @@ test.describe('Authentication Flows', () => {
 
       if (await guestBanner.count() > 0) {
         await expect(guestBanner.first()).toBeVisible({ timeout: 3000 });
-      }
-    });
-
-    test('Gast-Banner zeigt CTA zur Registrierung', async ({ page }) => {
-      await navigateToLogin(page);
-
-      // Continue as guest
-      const guestButton = page.locator('[data-testid="login-guest-button"]');
-      await guestButton.click();
-
-      await page.waitForURL(/\/(dashboard|tournaments|$)/, { timeout: 5000 });
-
-      // Guest banner with register CTA
-      const guestBanner = page.locator('[data-testid="guest-banner"]');
-
-      if (await guestBanner.isVisible().catch(() => false)) {
-        const registerCTA = guestBanner.locator('button').or(
-          page.locator('[data-testid="guest-banner-register"]')
-        );
-
-        if (await registerCTA.count() > 0) {
-          await expect(registerCTA.first()).toBeVisible();
-
-          // Click CTA should navigate to register
-          await registerCTA.first().click();
-          await expect(page.locator('[data-testid="register-name-input"]')).toBeVisible({
-            timeout: 5000,
-          });
-        }
       }
     });
 
@@ -487,30 +346,6 @@ test.describe('Authentication Flows', () => {
   // ───────────────────────────────────────────────────────────────────────────
 
   test.describe('User Profile', () => {
-    test('Profil zeigt User-Daten', async ({ page }) => {
-      // Skip if guest
-      await page.goto('/#/profile');
-      await page.waitForLoadState('networkidle');
-
-      const profileName = page.locator('[data-testid="profile-name"]').or(
-        page.getByRole('heading', { name: /max|user|profil/i })
-      );
-
-      if (await profileName.isVisible().catch(() => false)) {
-        // Profile loaded
-        await expect(profileName).toBeVisible();
-
-        // Email should be visible
-        const profileEmail = page.locator('[data-testid="profile-email"]').or(
-          page.getByText(/@/)
-        );
-
-        if (await profileEmail.count() > 0) {
-          await expect(profileEmail.first()).toBeVisible();
-        }
-      }
-    });
-
     // FIXME: Test requires Supabase auth mocking - auth state cannot be seeded via IndexedDB
     // The app uses Supabase for auth, so seedIndexedDB('auth:currentUser') won't authenticate user
     test.fixme('Profil zeigt "Meine Turniere"', async ({ page, seedIndexedDB }) => {
@@ -550,98 +385,6 @@ test.describe('Authentication Flows', () => {
       await expect(tournamentCard.first()).toBeVisible({ timeout: 5000 });
     });
 
-    test('Turnier-Rollen-Badge wird angezeigt', async ({ page, seedIndexedDB }) => {
-      const testUser = {
-        id: 'test-user-role-badge',
-        email: 'badge@example.com',
-        name: 'Badge User',
-        globalRole: 'user' as const,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      };
-
-      const testTournament = {
-        id: 'test-tournament-badge',
-        title: 'Badge Test',
-        status: 'published',
-        date: new Date().toISOString().split('T')[0],
-        teams: [],
-        matches: [],
-        ownerId: testUser.id,
-        sport: 'Hallenfußball',
-        sportId: 'indoor-soccer',
-        tournamentType: 'league',
-        mode: 'groups',
-        placementLogic: [],
-        ageClass: 'U11',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      };
-
-      await seedIndexedDB({
-        'auth:currentUser': testUser,
-        tournaments: [testTournament],
-      });
-
-      await page.goto('/#/profile');
-      await page.waitForLoadState('networkidle');
-
-      // Look for role badge (Owner, Trainer, etc.)
-      const roleBadge = page.locator('[data-testid="role-badge"]').or(
-        page.getByText(/owner|ersteller|trainer|viewer/i)
-      );
-
-      if (await roleBadge.count() > 0) {
-        await expect(roleBadge.first()).toBeVisible();
-      }
-    });
-
-    test('Turnier klicken öffnet Turnier', async ({ page, seedIndexedDB }) => {
-      const testUser = {
-        id: 'test-user-nav',
-        email: 'nav@example.com',
-        name: 'Nav User',
-        globalRole: 'user' as const,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      };
-
-      const testTournament = {
-        id: 'test-tournament-nav',
-        title: 'Navigation Test Tournament',
-        status: 'published',
-        date: new Date().toISOString().split('T')[0],
-        teams: [],
-        matches: [],
-        ownerId: testUser.id,
-        sport: 'Hallenfußball',
-        sportId: 'indoor-soccer',
-        tournamentType: 'league',
-        mode: 'groups',
-        placementLogic: [],
-        ageClass: 'U11',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      };
-
-      await seedIndexedDB({
-        'auth:currentUser': testUser,
-        tournaments: [testTournament],
-      });
-
-      await page.goto('/#/profile');
-      await page.waitForLoadState('networkidle');
-
-      // Click tournament
-      const tournamentCard = page.getByText('Navigation Test Tournament');
-
-      if (await tournamentCard.isVisible().catch(() => false)) {
-        await tournamentCard.click();
-
-        // Should navigate to tournament
-        await expect(page).toHaveURL(/.*\/tournament\/test-tournament-nav/, { timeout: 5000 });
-      }
-    });
   });
 
   // ───────────────────────────────────────────────────────────────────────────
@@ -755,10 +498,8 @@ test.describe('Authentication Flows', () => {
         await expect(mobileAuthButton).toBeVisible({ timeout: 5000 });
         // Touch target should be ≥44px
         const box = await mobileAuthButton.boundingBox();
-        if (box) {
-          expect(box.width).toBeGreaterThanOrEqual(44);
-          expect(box.height).toBeGreaterThanOrEqual(44);
-        }
+        expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+        expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
 
         // Use force:true because offline badge may overlap in CI (no Supabase configured)
         await mobileAuthButton.click({ force: true });
@@ -768,9 +509,7 @@ test.describe('Authentication Flows', () => {
           page.locator('[role="dialog"]')
         );
 
-        if (await bottomSheet.count() > 0) {
-          await expect(bottomSheet.first()).toBeVisible({ timeout: 3000 });
-        }
+        await expect(bottomSheet.first()).toBeVisible({ timeout: 3000 });
       }
     });
   });

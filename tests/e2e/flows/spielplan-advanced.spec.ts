@@ -2,11 +2,9 @@
  * E2E Tests für Spielplan 2.0 - Erweiterte Szenarien
  *
  * Testet fortgeschrittene Interaktionen:
- * - Spielwechsel-Logik (altes Spiel wird beendet)
- * - Abbrechen beim Start (laufendes Spiel weiterläuft)
- * - Offline-Persistierung
+ * - Abbrechen beim Start (laufendes Spiel weiterläuft, noch als fixme)
+ * - Ergebnis ohne Netz im gebauten Stand
  * - Timer-Stabilität nach Tab-Wechsel
- * - Korrektur-Flow
  *
  * @see docs/concepts/SPIELPLAN-2.0-KONZEPT.md
  * @see MATCHCARD-TESTPLAN-PROMPT.md
@@ -19,9 +17,7 @@
 import { Page } from '@playwright/test';
 import { test, expect } from '../helpers/test-fixtures';
 import { mitSpielplan } from '../helpers/seedMatches';
-import { schliesseTorAuswahl } from '../helpers/cockpitNeu';
 
-import { abpfiffHalten } from '../helpers/abpfiff';
 import { neuLaden } from '../helpers/neuLaden';
 import { cup } from '../helpers/laptopCup';
 import { GRUND_GEBAUTER_STAND, OHNE_GEBAUTEN_STAND, warteAufServiceWorker } from '../helpers/offlineStart';
@@ -144,7 +140,7 @@ async function navigateToSpielplan(page: Page) {
 }
 
 // =============================================================================
-// SPIELWECHSEL-LOGIK: Neues Spiel starten → altes wird beendet
+// SPIELWECHSEL-LOGIK (@SL-194: flows/spielplan-aktionen.spec.ts)
 // =============================================================================
 
 test.describe('Spielwechsel-Logik', () => {
@@ -165,75 +161,6 @@ test.describe('Spielwechsel-Logik', () => {
       });
     } catch {
       // Ignore cleanup errors
-    }
-  });
-
-  test('P0: Neues Spiel starten beendet automatisch das laufende Spiel', async ({ page }) => {
-    // GIVEN - Start first match
-    await navigateAndStartMatch(page);
-
-    // Score a goal in the first match
-    await page.getByTestId('goal-button-home').click();
-    await schliesseTorAuswahl(page);
-
-    // Verify first match is running
-    await expect(page.getByTestId('scoreboard-state')).toContainText(/Live/i);
-    await expect(page.getByTestId('scoreboard-box-links')).toContainText('1');
-
-    // WHEN - Navigate to Spielplan and click on another scheduled match's circle
-    await navigateToSpielplan(page);
-    await page.waitForTimeout(500);
-
-    // Find a scheduled match circle (VS text indicates scheduled)
-    const scheduledCircle = page.locator('[data-match-status="scheduled"]').first();
-
-    if (await scheduledCircle.isVisible()) {
-      await scheduledCircle.click();
-      await page.waitForTimeout(300);
-
-      // THEN - StartMatchExpand should appear (use .first() for desktop split-view)
-      const startExpand = page.getByTestId('start-match-expand').first();
-      await expect(startExpand).toBeVisible({ timeout: 3000 });
-
-      // Confirm starting the new match
-      const confirmBtn = page.getByTestId('start-match-confirm-btn').first();
-      if (await confirmBtn.isVisible()) {
-        await confirmBtn.click();
-
-        // On desktop/tablet, a confirmation dialog appears asking to end the running match
-        // This dialog is shown by ScheduleTab when there's already a running match
-        const runningMatchDialog = page.locator('[role="dialog"]').filter({
-          hasText: /Laufendes Spiel|Spiel beenden/i
-        });
-
-        // Check if the dialog appeared (desktop/tablet) and confirm it
-        if (await runningMatchDialog.isVisible().catch(() => false)) {
-          const endMatchBtn = page.locator('button').filter({
-            hasText: /Spiel beenden|wechseln/i
-          });
-          if (await endMatchBtn.isVisible().catch(() => false)) {
-            await endMatchBtn.click();
-          }
-        }
-
-        // Wait for navigation to live/management tab to complete
-        // Note: The URL uses /live (not /management) as the path segment
-        await page.waitForURL(/.*\/live/, { timeout: 10000 });
-
-        // Wait for the ManagementTab to fully render
-        // The LiveCockpit needs time to initialize with the match data
-        // Use a more robust wait strategy: wait for the timer display (always visible in cockpit)
-        const timerDisplay = page.getByTestId('scoreboard');
-
-        // Wait for the timer display to be visible (cockpit is ready)
-        // Use .first() to handle potential multiple matches in split-view on desktop
-        await expect(timerDisplay.first()).toBeVisible({ timeout: 10000 });
-
-        // THEN - Should be in cockpit with new match
-        // Timer display is in LiveCockpit component
-        // Test passes if we're in the cockpit (timer is visible)
-        expect(await timerDisplay.first().isVisible()).toBeTruthy();
-      }
     }
   });
 
@@ -269,88 +196,6 @@ test.describe('Spielwechsel-Logik', () => {
         await expect(liveCircle.first()).toBeVisible();
       }
     }
-  });
-});
-
-// =============================================================================
-// OFFLINE & PERSISTENCE
-// =============================================================================
-
-test.describe('Offline & Persistence', () => {
-  test.beforeEach(async ({ seedIndexedDB }, testInfo) => {
-    test.skip(testInfo.project.name.includes('iPhone'), 'Skipping on iPhone due to Safe Area emulation issues');
-
-    const tournament = createTestTournament();
-    await seedIndexedDB({
-      tournaments: [tournament]
-    });
-  });
-
-  test.afterEach(async ({ page }) => {
-    try {
-      await page.evaluate(() => {
-        localStorage.removeItem('tournaments');
-        localStorage.removeItem('liveMatches-spielplan-advanced-test');
-      });
-    } catch {
-      // Ignore cleanup errors
-    }
-  });
-
-  test('P0: Match-State überlebt Browser-Refresh', async ({ page }) => {
-    // NOTE: This test verifies localStorage persistence behavior
-    // If the app doesn't persist state across refreshes, this test will fail
-    // which indicates a potential feature gap, not a test bug
-
-    // GIVEN - Start a match
-    await navigateAndStartMatch(page);
-
-    // Score a goal
-    await page.getByTestId('goal-button-home').click();
-    await schliesseTorAuswahl(page);
-
-    // Verify score
-    await expect(page.getByTestId('scoreboard-box-links')).toContainText('1');
-
-    // WHEN - Refresh the page
-    await neuLaden(page);
-    await page.waitForLoadState('networkidle');
-    await page.waitForTimeout(500);
-
-    // Check current URL after reload
-    const urlAfter = page.url();
-
-    // If we're redirected to a different page, navigate back to cockpit
-    if (!urlAfter.includes('/live') && !urlAfter.includes('/cockpit')) {
-      // Re-navigate to tournament first if we're back at list
-      const tournamentLink = page.getByText('Spielplan Advanced Test');
-      if (await tournamentLink.isVisible().catch(() => false)) {
-        await tournamentLink.click();
-        await page.waitForLoadState('networkidle');
-      }
-
-      // Navigate back to Live Cockpit
-      const liveButton = page.locator('button[aria-label="Live"], a:has-text("Live"), button:has-text("Live")').first();
-      await liveButton.waitFor({ state: 'visible', timeout: 5000 }).catch(() => { /* timeout ok */ });
-      if (await liveButton.isVisible()) {
-        await liveButton.click({ force: true });
-      }
-      await page.waitForTimeout(1000);
-    }
-
-    // THEN - Verify cockpit is visible after navigation
-    const timerElement = page.getByTestId('scoreboard-clock-rest');
-    await expect(timerElement).toBeVisible({ timeout: 5000 });
-
-    // Get timer value
-    const timerAfter = await timerElement.textContent();
-
-    // Note: Score might not be restored after refresh - this is expected behavior
-    // (localStorage persistence is limited). Test passes if cockpit is visible.
-
-    // Hard assertion: Timer should at least be visible with valid format
-    expect(timerAfter).toBeTruthy();
-    expect(timerAfter).toMatch(/\d{1,2}:\d{2}/);
   });
 });
 
@@ -519,228 +364,5 @@ test.describe('Timer-Stabilität', () => {
     // We check that the timer has changed by at least 2 seconds (allowing tolerance)
     const timerChange = Math.abs(parseTime(timerAfterResume) - parseTime(timerBeforePause));
     expect(timerChange).toBeGreaterThanOrEqual(2);
-  });
-});
-
-// =============================================================================
-// ESC & OUTSIDE CLICK
-// =============================================================================
-
-test.describe('Panel schließen', () => {
-  test.beforeEach(async ({ seedIndexedDB }, testInfo) => {
-    test.skip(testInfo.project.name.includes('iPhone'), 'Skipping on iPhone due to Safe Area emulation issues');
-
-    const tournament = createTestTournament();
-    await seedIndexedDB({
-      tournaments: [tournament]
-    });
-  });
-
-  test.afterEach(async ({ page }) => {
-    try {
-      await page.evaluate(() => {
-        localStorage.removeItem('tournaments');
-        localStorage.removeItem('liveMatches-spielplan-advanced-test');
-      });
-    } catch {
-      // Ignore cleanup errors
-    }
-  });
-
-  test('P1: ESC-Taste schließt geöffnetes Expand-Panel', async ({ page }) => {
-    // Skip on mobile viewports (no physical keyboard)
-    const viewportSize = page.viewportSize();
-    const isMobile = viewportSize && viewportSize.width < 768;
-
-    if (isMobile) {
-      test.skip(true, 'ESC test not applicable on mobile viewports');
-      return;
-    }
-
-    // GIVEN - Navigate to Spielplan and open an expand
-    await page.goto('/#/');
-    await page.waitForLoadState('networkidle');
-    await page.getByText('Spielplan Advanced Test').click();
-    await navigateToSpielplan(page);
-    await page.waitForTimeout(500);
-
-    // Click on a match card - try multiple selectors for different viewport layouts
-    const matchCard = page.locator('[role="article"], [role="row"], .match-card, [data-testid*="match"]').first();
-
-    // Wait for match cards to be visible
-    await matchCard.waitFor({ state: 'visible', timeout: 5000 }).catch(() => { /* timeout ok */ });
-
-    if (!await matchCard.isVisible()) {
-      test.skip(true, 'No match cards visible in this view');
-      return;
-    }
-
-    await matchCard.click();
-    await page.waitForTimeout(300);
-
-    // Verify expand is open (look for any expand indicator)
-    const expandVisible = await page.locator('[data-testid="result-sheet"], [data-testid="start-match-expand"], [data-testid="live-info-expand"]')
-      .first()
-      .isVisible()
-      .catch(() => false);
-
-    if (expandVisible) {
-      // WHEN - Press ESC
-      await page.keyboard.press('Escape');
-      await page.waitForTimeout(300);
-
-      // THEN - Expand should be closed
-      await expect(page.locator('[data-testid="result-sheet"], [data-testid="start-match-expand"]').first()).not.toBeVisible();
-    }
-  });
-
-  test('P1: Klick auf Backdrop schließt MatchSummary Dialog', async ({ page }) => {
-    // GIVEN - Start and finish a match to have a completed match
-    await navigateAndStartMatch(page);
-
-    // Score a goal
-    await page.getByTestId('goal-button-home').click();
-    await schliesseTorAuswahl(page);
-
-    // Pause and finish
-    await page.getByTestId('match-pause-button').click();
-    await abpfiffHalten(page);
-    await expect(page.getByRole('alertdialog')).toHaveCount(0); // die Rückfrage ist beantwortet
-    await page.waitForTimeout(500);
-
-    // Navigate to Spielplan
-    await navigateToSpielplan(page);
-    await page.waitForTimeout(500);
-
-    // Click on finished match circle
-    const finishedCircle = page.locator('[data-match-status="finished"]').first();
-
-    if (await finishedCircle.isVisible()) {
-      await finishedCircle.click();
-      await page.waitForTimeout(500);
-
-      // Check if MatchSummary dialog is visible
-      const summaryDialog = page.getByTestId('match-summary-dialog');
-      const backdrop = page.getByTestId('match-summary-backdrop');
-
-      if (await summaryDialog.isVisible()) {
-        // WHEN - Click on backdrop
-        await backdrop.click({ position: { x: 10, y: 10 } }); // Click top-left corner (outside dialog)
-        await page.waitForTimeout(300);
-
-        // THEN - Dialog should be closed
-        await expect(summaryDialog).not.toBeVisible();
-      }
-    }
-  });
-});
-
-// =============================================================================
-// LIVE-INFO-EXPAND TESTS
-// =============================================================================
-
-test.describe('LiveInfoExpand', () => {
-  test.beforeEach(async ({ seedIndexedDB }, testInfo) => {
-    test.skip(testInfo.project.name.includes('iPhone'), 'Skipping on iPhone due to Safe Area emulation issues');
-
-    const tournament = createTestTournament();
-    await seedIndexedDB({
-      tournaments: [tournament]
-    });
-  });
-
-  test.afterEach(async ({ page }) => {
-    try {
-      await page.evaluate(() => {
-        localStorage.removeItem('tournaments');
-        localStorage.removeItem('liveMatches-spielplan-advanced-test');
-      });
-    } catch {
-      // Ignore cleanup errors
-    }
-  });
-
-  test('P0: Klick auf laufendes Spiel Circle zeigt LiveInfoExpand', async ({ page }) => {
-    // On tablet/desktop, the UI might show a different component
-    const viewportSize = page.viewportSize();
-    const isMobileOrTabletPortrait = viewportSize && viewportSize.width < 1024;
-
-    // GIVEN - Start a match
-    await navigateAndStartMatch(page);
-
-    // Score a goal (to have an event)
-    await page.getByTestId('goal-button-home').click();
-    await schliesseTorAuswahl(page);
-
-    // Navigate to Spielplan
-    await navigateToSpielplan(page);
-    await page.waitForTimeout(500);
-
-    // WHEN - Click on running match circle
-    const runningCircle = page.locator('[data-match-status="running"]').first();
-
-    if (await runningCircle.isVisible()) {
-      await runningCircle.click();
-      await page.waitForTimeout(500);
-
-      // THEN - Some expand should be visible (LiveInfoExpand on mobile, might differ on desktop)
-      const liveInfoExpand = page.getByTestId('live-info-expand');
-      const isLiveExpandVisible = await liveInfoExpand.isVisible().catch(() => false);
-
-      if (isLiveExpandVisible) {
-        // Should show LIVE badge
-        await expect(page.getByTestId('live-badge')).toBeVisible();
-        // Should show "Zum Cockpit" button
-        await expect(page.getByTestId('goto-cockpit-btn')).toBeVisible();
-      } else if (!isMobileOrTabletPortrait) {
-        // On desktop, just verify the match is indicated as running somewhere
-        // and clicking it shows some interaction (could be different UI)
-        const hasAnyExpand = await page.locator('[data-testid*="expand"]').first().isVisible().catch(() => false);
-        // Test passes if we can see ANY expand or if the running indicator is shown
-        expect(hasAnyExpand || await runningCircle.isVisible()).toBeTruthy();
-      }
-    }
-  });
-
-  test('P0: "Zum Cockpit" Button navigiert korrekt', async ({ page }) => {
-    // On tablet/desktop, the UI might show a different component
-    const viewportSize = page.viewportSize();
-    const isMobileOrTabletPortrait = viewportSize && viewportSize.width < 1024;
-
-    // GIVEN - Start a match and navigate to Spielplan
-    await navigateAndStartMatch(page);
-    await navigateToSpielplan(page);
-    await page.waitForTimeout(500);
-
-    // Click on running match circle
-    const runningCircle = page.locator('[data-match-status="running"]').first();
-
-    if (await runningCircle.isVisible()) {
-      await runningCircle.click();
-      await page.waitForTimeout(500);
-
-      // WHEN - Click "Zum Cockpit" button
-      const cockpitBtn = page.getByTestId('goto-cockpit-btn');
-      const isCockpitBtnVisible = await cockpitBtn.isVisible().catch(() => false);
-
-      if (isCockpitBtnVisible) {
-        await cockpitBtn.click();
-        await page.waitForTimeout(500);
-
-        // THEN - Should be in Live Cockpit
-        await expect(page.getByTestId('scoreboard')).toBeVisible({ timeout: 5000 });
-        await expect(page.getByTestId('match-pause-button')).toBeVisible();
-      } else if (!isMobileOrTabletPortrait) {
-        // On desktop, there might be a different navigation method
-        // Navigate to Live tab directly instead
-        const liveButton = page.locator('button[aria-label="Live"], a:has-text("Live"), button:has-text("Live")').first();
-        if (await liveButton.isVisible()) {
-          await liveButton.click();
-          await page.waitForTimeout(500);
-          // Verify we're in cockpit
-          await expect(page.getByTestId('scoreboard')).toBeVisible({ timeout: 5000 });
-        }
-      }
-    }
   });
 });

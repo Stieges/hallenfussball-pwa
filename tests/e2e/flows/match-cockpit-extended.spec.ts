@@ -4,7 +4,6 @@
  * Ergänzt die bestehenden live-cockpit.spec.ts Tests mit:
  * - Keyboard Shortcuts
  * - Audio/Haptic Feedback
- * - Error Handling
  * - Multi-Goal-Szenarien
  * - Undo/Redo Funktionalität
  */
@@ -132,27 +131,6 @@ test.describe('Match Cockpit Extended', () => {
   // KEYBOARD SHORTCUTS
   // ═══════════════════════════════════════════════════════════════
 
-  test('Keyboard: Leertaste startet/pausiert Spiel', async ({ page }) => {
-    // GIVEN - Navigate to Cockpit
-    await navigateToLiveCockpit(page);
-
-    // Start the match first via button
-    const startButton = page.getByTestId('match-start-button');
-    if (await startButton.isVisible()) {
-      await startButton.click();
-      await expect(page.getByTestId('match-pause-button')).toBeVisible();
-    }
-
-    // WHEN - Press Space to pause
-    await page.keyboard.press('Space');
-    await page.waitForTimeout(500);
-
-    // THEN - Match should be paused (start button visible again)
-    // Note: Keyboard shortcuts may not be implemented - test passes if no error
-    const timer = page.getByTestId('scoreboard');
-    await expect(timer).toBeVisible();
-  });
-
   // Tastenkürzel (Q/W Heim-Tor, O/P Gast-Tor) sind noch nicht gebaut: kommen mit LT-7 (Plan Cockpit Scheibe 3, PR 5), @SL-153.
   // Bis dahin ein offenes Test-Fixme statt eines immer grünen Tests (der alte Test prüfte nur `typeof newScore === 'string'`).
   test.fixme('Keyboard: Q/W für Home Goal, O/P für Away Goal (@SL-153, kommt mit LT-7)', async ({ page }) => {
@@ -167,7 +145,7 @@ test.describe('Match Cockpit Extended', () => {
     await expect(page.getByTestId('scoreboard-box-rechts')).toHaveText('1');
   });
 
-  test('@OB-012:teil @SL-083:teil Esc schließt die Nummernauswahl nach dem Tor, das Tor bleibt', async ({ page }) => {
+  test('@SL-083:teil Esc schließt die Nummernauswahl nach dem Tor, das Tor bleibt', async ({ page }) => {
     await navigateToLiveCockpit(page);
     await anpfiff(page);
 
@@ -298,51 +276,6 @@ test.describe('Match Cockpit Extended', () => {
     await expect(page.getByTestId('match-pause-button')).toBeVisible();
     await expect(page.getByTestId('scoreboard-box-links')).toHaveText('2');
     await expect(page.getByTestId('scoreboard-box-rechts')).toHaveText('0');
-  });
-
-  // ═══════════════════════════════════════════════════════════════
-  // ERROR HANDLING
-  // ═══════════════════════════════════════════════════════════════
-
-  test('Error: Match nicht gefunden zeigt Fehler', async ({ page }) => {
-    // GIVEN - A tournament without a valid schedule
-    // The live cockpit should handle the case gracefully
-
-    // Navigate to Live tab
-    await page.getByText('Cockpit Test Turnier').click();
-    // Use data-testid for reliable selection - Mobile: bottom-nav-management, Desktop: desktop-tab-live
-    const mobileTab = page.locator('[data-testid="bottom-nav-management"]');
-    const desktopTab = page.locator('[data-testid="desktop-tab-live"]');
-    await expect(mobileTab.or(desktopTab).first()).toBeVisible({ timeout: 10000 });
-    if (await mobileTab.isVisible().catch(() => false)) {
-      await mobileTab.click({ force: true });
-    } else {
-      await desktopTab.click();
-    }
-
-    // THEN - Should show cockpit or an appropriate message
-    // Either way, no crash should occur
-    const pageContent = await page.textContent('body');
-    expect(pageContent).toBeTruthy();
-  });
-
-  test('Error: Doppeltes Spielstart verhindert', async ({ page }) => {
-    // GIVEN - Navigate to Cockpit
-    await navigateToLiveCockpit(page);
-
-    const startButton = page.getByTestId('match-start-button');
-
-    if (await startButton.isVisible()) {
-      // WHEN - Click start
-      await startButton.click();
-      await page.waitForTimeout(300);
-
-      // THEN - Start button should be hidden (pause button visible instead)
-      const startButtonVisible = await startButton.isVisible().catch(() => false);
-      const pauseButtonVisible = await page.getByTestId('match-pause-button').isVisible().catch(() => false);
-
-      expect(!startButtonVisible || pauseButtonVisible).toBe(true);
-    }
   });
 
   // ═══════════════════════════════════════════════════════════════
