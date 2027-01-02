@@ -47,6 +47,19 @@ export const DirectComparisonHint = () => {
   );
 };
 
+/**
+ * „immer an“ unter „Punkte“ statt eines Schalters (@W2A-084), aufgemacht wie die Hinweiszeilen daneben. Unter der
+ * Bezeichnung, weil am Handy rechts daneben kein Platz ist.
+ */
+export const AlwaysOnHint = () => {
+  const { t } = useTranslation('wizard');
+  return (
+    <small data-testid="placement-always-on" style={{ display: 'block', color: cssVars.colors.textSecondary, fontSize: cssVars.fontSizes.sm, fontWeight: cssVars.fontWeights.normal }}>
+      {t('placementLogic.alwaysOn')}
+    </small>
+  );
+};
+
 /** Erklärung unter der Überschrift: gilt bei Punktgleichheit, vorbelegt nach den BFV-Regeln. */
 export const PlacementBfvHelp = ({ style }: { style: CSSProperties }) => {
   const { t } = useTranslation('wizard');

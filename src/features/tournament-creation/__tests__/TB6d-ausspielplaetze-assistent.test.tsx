@@ -67,7 +67,9 @@ describe('Assistent: Reihenfolge bei Punktgleichheit mit fester letzter Zeile (@
     const list = screen.getByRole('list', { name: 'Platzierungskriterien, sortierbar' });
     const items = within(list).getAllByRole('listitem');
     expect(items.map((li) => (li.getAttribute('aria-label') ?? '').replace(/, Position.*$/, ''))).toEqual(['Punkte', 'Direkter Vergleich', 'Tordifferenz', 'Erzielte Tore']);
-    expect(screen.getAllByRole('button', { name: 'Kriterium deaktivieren' })).toHaveLength(4); // alle aktiv, die feste Zeile zählt nicht
+    // alle aktiv, die feste Zeile zählt nicht; „Punkte“ ist seit @W2A-084 „immer an“ und hat keinen Schalter
+    expect(screen.getAllByRole('button', { name: 'Kriterium deaktivieren' })).toHaveLength(3);
+    expect(within(items[0]).getByText('immer an')).toBeVisible();
     const after = screen.getByTestId('placement-after-row');
     expect(after).toHaveTextContent('danach: Strafstoßschießen (Entscheidung der Turnierleitung)');
     expect(list.contains(after)).toBe(false); // nicht in der sortierbaren Liste (die Zählung der Kriterien bleibt 4)

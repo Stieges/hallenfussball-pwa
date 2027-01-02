@@ -25,7 +25,7 @@ import { importedHostFields } from './importHostTeams';
 import { teamSlot, pendingSlot, matchSideTeamId } from '../core/models/matchSlot';
 import type { MatchSlot } from '../core/models/schemas/MatchSlotSchema';
 import { FILE_SOURCE_KEY, checkImportedFinalsPlan, parseFileSource, parseFinalsPhase, type FileSide } from './importFinalsPlan';
-import { defaultPlacementLogic } from '../core/standings/placementDefaults';
+import { defaultPlacementLogic, withPointsAlwaysOn } from '../core/standings/placementDefaults';
 import { localDateIso } from '../core/view/time';
 import { IMPORT_SOURCE_COMPLETE, IMPORT_SOURCE_TEAMS_ONLY } from './importSource';
 import {
@@ -297,14 +297,14 @@ function parseJSONTournament(content: string): ImportValidationResult {
       }
     : undefined;
 
-  // Parse placement logic or use defaults
-  const placementLogic = json.placementLogic && Array.isArray(json.placementLogic)
+  // Parse placement logic or use defaults (ohne Liste: Voreinstellung BFV privat, @W2A-046, wie im Assistenten)
+  const placementLogic = withPointsAlwaysOn(json.placementLogic && Array.isArray(json.placementLogic) // @W2A-084
     ? (json.placementLogic as Array<Record<string, unknown>>).map(p => ({
         id: String(p.id),
         label: String(p.label),
         enabled: Boolean(p.enabled),
       }))
-    : defaultPlacementLogic(); // Voreinstellung BFV privat (@W2A-046), wie im Assistenten
+    : undefined);
 
   // Parse point system
   const pointSystemData = json.pointSystem as Record<string, unknown> | undefined;

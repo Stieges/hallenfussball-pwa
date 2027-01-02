@@ -12,6 +12,7 @@ import type { ConfirmFn } from '../components/ui/ConfirmDialog';
 import { Tournament, TournamentType, PlacementCriterion } from '../types/tournament';
 import { countMatchesWithResults, deleteTeamSafely } from '../utils/teamHelpers';
 import { TournamentCreationService } from '../core/services/TournamentCreationService';
+import { openedInWizard } from '../core/standings/placementDefaults';
 import { applyFollowedFinals, type FinalsNotice } from '../features/tournament-creation/model/finalsSelection';
 import { withGroupCount } from '../core/models/groupAssignment';
 import { followRefereeDefault } from '../core/models/refereeDefault';
@@ -149,9 +150,11 @@ export function useTournamentWizard(
 
   // State
   const [step, setStep] = useState(initialStep);
+  // @W2A-084: in einem Entwurf steht „Punkte“ wieder an; das ist der geöffnete Stand, nicht schon eine Änderung
+  const [opened] = useState(() => existingTournament && openedInWizard(existingTournament));
   // Use Service to create default draft if no existing tournament
   const [formData, setFormData] = useState<Partial<Tournament>>(
-    existingTournament ?? creationService.createNewTournament()
+    opened ?? creationService.createNewTournament()
   );
   const [visitedSteps, setVisitedSteps] = useState<Set<number>>(initialVisitedSteps);
   const [stepErrors, setStepErrors] = useState<Record<number, string[]>>({});
@@ -159,7 +162,7 @@ export function useTournamentWizard(
   const [finalsNotice, setFinalsNotice] = useState<FinalsNotice | null>(null);
   // @W5-039: ein geöffnetes Turnier gilt als gespeichert, bis etwas geändert wird -- Öffnen, „Weiter“ ohne Änderung und
   // Schließen des Tabs erzeugen keinen Schreibauftrag. Ein neues Turnier (nichts geöffnet) beginnt leer und speichert beim ersten Inhalt.
-  const [openedSnapshot] = useState(() => (existingTournament ? JSON.stringify(existingTournament) : ''));
+  const [openedSnapshot] = useState(() => (opened ? JSON.stringify(opened) : ''));
   const lastSavedDataRef = useRef<string>(openedSnapshot);
 
   // Check if tournament has results
@@ -319,6 +322,7 @@ export function useTournamentWizard(
     if (!formData.placementLogic) { return; }
 
     const newLogic = [...formData.placementLogic];
+    if (newLogic[index].id === 'points' && newLogic[index].enabled) { return; } // @W2A-084
     newLogic[index] = { ...newLogic[index], enabled: !newLogic[index].enabled };
     updateForm('placementLogic', newLogic);
   }, [formData.placementLogic, updateForm]);

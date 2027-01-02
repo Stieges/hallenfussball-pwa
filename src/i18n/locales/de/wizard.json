@@ -538,6 +538,8 @@
     "helpText": "Ziehe die Kriterien per Drag & Drop oder nutze die Pfeiltasten",
     "listAriaLabel": "Platzierungskriterien, sortierbar",
     "itemAriaLabel": "{{label}}, Position {{position}} von {{total}}",
+    "itemAriaLabelAlwaysOn": "{{label}}, Position {{position}} von {{total}}, immer an",
+    "alwaysOn": "immer an",
     "dragHandle": "Ziehen zum Neuordnen",
     "moveUp": "Nach oben verschieben",
     "moveDown": "Nach unten verschieben",
