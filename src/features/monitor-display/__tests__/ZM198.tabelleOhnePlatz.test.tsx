@@ -13,6 +13,7 @@ import { listenTurnier } from './listFolienKit';
 import { slide } from './monitorFixture';
 import type { Tournament } from '../../../types/tournament';
 import { initRealDeI18n } from '../../../test/realDeI18n';
+import { league } from '../../../core/standings/__tests__/fixtures';
 
 await initRealDeI18n();
 
@@ -44,4 +45,38 @@ describe('@ZM-198 Tabelle ohne Platz vor dem ersten beendeten Spiel', () => {
     render(<StandingsSlide slide={slide('standings', {})} tournament={t} theme="dark" style={{}} />);
     expect(plaetze()).toEqual(['–', '–', '–', '–', '–', '–']);
   });
+});
+
+/**
+ * „Sobald das erste Spiel beendet ist, stehen die Plätze nach der Wertung da“: Punkte 3/1/1/0/0/0 nach zwei beendeten Spielen, gleiche
+ * Wertung = gleiche Platzziffer (Befund C-MONITOR-TABELLE-ALLE-PLATZ-1: nicht alle „1“). Wertung: Punkte, direkter Vergleich,
+ * Tordifferenz, Tore (FC Nord 2:0 SV Süd, SG Mitte 1:1 TSV West, SC Ost und DJK Berg ohne Spiel).
+ */
+describe('@ZM-198 nach den ersten beendeten Spielen stehen die Plätze nach der Wertung da', () => {
+  const paarungen = ['N–S', 'N–M', 'N–W', 'N–O', 'N–B', 'S–M', 'S–W', 'S–O', 'S–B', 'M–W', 'M–O', 'M–B', 'W–O', 'W–B', 'O–B'];
+  const turnier = (beendet: Record<string, string>): Tournament => league(
+    'NSMWOB',
+    paarungen.map((p) => `${p} ${beendet[p] ?? '0:0'}`).join('; '),
+    { open: paarungen.filter((p) => !(p in beendet)) },
+  ).tournament;
+  const folien = [
+    ['Alle Tabellen / Finalrunde', (t: Tournament) => zeigen(t)],
+    ['Tabelle', (t: Tournament) => render(<StandingsSlide slide={slide('standings', {})} tournament={t} theme="dark" style={{}} />)],
+  ] as const;
+
+  const namen = () => screen.getAllByTestId('standings-row').map((r) => r.querySelector('[data-teamname]')?.textContent);
+
+  for (const [folie, anzeigen] of folien) {
+    it(`Folie „${folie}“, ein Spiel beendet: 1, dann vier gleiche Teams auf 2, der Verlierer auf 6`, () => {
+      anzeigen(turnier({ 'N–S': '2:0' }));
+      expect(plaetze()).toEqual(['1', '2', '2', '2', '2', '6']);
+      expect(namen()).toEqual(['FC Nord', 'SG Mitte', 'TSV West', 'SC Ost', 'DJK Berg', 'SV Süd']);
+    });
+
+    it(`Folie „${folie}“, zwei Spiele beendet (3/1/1/0/0/0 Punkte): 1, 2, 2, 4, 4, 6`, () => {
+      anzeigen(turnier({ 'N–S': '2:0', 'M–W': '1:1' }));
+      expect(plaetze()).toEqual(['1', '2', '2', '4', '4', '6']);
+      expect(namen()).toEqual(['FC Nord', 'SG Mitte', 'TSV West', 'SC Ost', 'DJK Berg', 'SV Süd']);
+    });
+  }
 });

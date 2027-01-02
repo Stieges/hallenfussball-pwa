@@ -188,16 +188,25 @@ test.describe('Match Cockpit Extended', () => {
   test('@SL-062:teil beim Abpfiff ertönt einmal der Abpfiff-Ton und das Gerät vibriert; beim Tor bleibt beides still', async ({ page }) => {
     await navigateToLiveCockpit(page);
 
-    // Ton und Vibration mitschreiben. Die stumme Freischalt-Datei beim Anpfiff (data:) ist kein Ton.
+    // Ton und Vibration mitschreiben. Als Ton zählt, was hörbar werden kann: `play()` an einem nicht stummen Element und
+    // das Aufheben von `muted` bei laufender Wiedergabe. Die stumme Freigabe der Hupe (play + sofort pause, @HT-063) ist keiner.
     await page.evaluate(() => {
       const fenster = window as unknown as { __toene: string[]; __vibrationen: number };
       fenster.__toene = [];
       fenster.__vibrationen = 0;
       const abspielen = HTMLMediaElement.prototype.play;
       HTMLMediaElement.prototype.play = function (this: HTMLMediaElement): Promise<void> {
-        if (!this.src.startsWith('data:')) { fenster.__toene.push(this.src); }
+        if (!this.muted) { fenster.__toene.push(this.src); }
         return abspielen.call(this);
       };
+      const stumm = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'muted')!;
+      Object.defineProperty(HTMLMediaElement.prototype, 'muted', {
+        ...stumm,
+        set(this: HTMLMediaElement, wert: boolean) {
+          if (!wert && this.muted && !this.paused) { fenster.__toene.push(this.src); }
+          stumm.set?.call(this, wert);
+        },
+      });
       Object.defineProperty(navigator, 'vibrate', { configurable: true, value: () => { fenster.__vibrationen += 1; return true; } });
     });
     const gehoert = () => page.evaluate(() => {

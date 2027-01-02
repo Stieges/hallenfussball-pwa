@@ -89,8 +89,9 @@ export default defineConfig(({ mode }) => ({
         // Clean up outdated caches from previous builds
         // This prevents "Importing a module script failed" errors when old chunks are requested
         cleanupOutdatedCaches: true,
-        // Cache all static assets
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+        // Cache all static assets. Die Hupen gehören dazu (@HT-033 Zeile 11: Laptop ohne Netz, der Cockpit-Ton tönt auch
+        // nach einem Neuladen); `scripts/check-sw-precache.mjs` hält das am Build fest.
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}', 'sounds/*.mp3'],
         // Runtime caching for external resources
         runtimeCaching: [
           {
