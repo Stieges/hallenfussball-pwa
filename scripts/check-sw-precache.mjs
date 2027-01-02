@@ -6,7 +6,9 @@
  * ohne Service Worker. Dieses Skript beweist den Auslieferungsteil am Build: Der erzeugte Service Worker
  *   1. faellt bei Seitenanfragen (Navigation) auf `index.html` zurueck (NavigationRoute),
  *   2. hat `index.html` im Precache-Manifest und
- *   3. hat jede JS-/CSS-Datei aus `assets/` im Precache-Manifest.
+ *   3. hat jede JS-/CSS-Datei aus `assets/` im Precache-Manifest und
+ *   4. hat jede Hupe aus `sounds/` im Precache-Manifest (@HT-033 Zeile 11: Laptop ohne Netz, der Cockpit-Ton tönt –
+ *      auch nach einem Neuladen, ohne dass die Hupe vorher mit Netz erklungen sein muss).
  *
  * Aufruf: `node scripts/check-sw-precache.mjs [distDir]` (Standard `dist`).
  * Komplett: `npm run test:sw-precache` (baut in `dist-swcheck`, ohne Supabase-Werte im Bundle).
@@ -48,9 +50,20 @@ if (missing.length > 0) {
   failures.push(`${missing.length} von ${assets.length} JS-/CSS-Dateien fehlen im Precache-Manifest, z. B. ${missing.slice(0, 3).join(', ')}`);
 }
 
+// 4. jede Hupe aus sounds/ (@HT-033 Zeile 11)
+const soundsDir = path.join(distDir, 'sounds');
+const sounds = existsSync(soundsDir) ? readdirSync(soundsDir).filter((f) => f.endsWith('.mp3')) : [];
+if (sounds.length === 0) {
+  failures.push('dist/sounds enthaelt keine Hupen (.mp3)');
+}
+const stumm = sounds.filter((f) => !manifest.has(`sounds/${f}`));
+if (stumm.length > 0) {
+  failures.push(`Hupen fehlen im Precache-Manifest (ohne Netz stumm, @HT-033): ${stumm.join(', ')}`);
+}
+
 if (failures.length > 0) {
   console.error('sw-precache: ROT');
   for (const f of failures) { console.error(`  - ${f}`); }
   process.exit(1);
 }
-console.log(`sw-precache: GRUEN (${manifest.size} Precache-Eintraege, ${assets.length} JS/CSS-Chunks, Navigation -> index.html)`);
+console.log(`sw-precache: GRUEN (${manifest.size} Precache-Eintraege, ${assets.length} JS/CSS-Chunks, ${sounds.length} Hupen, Navigation -> index.html)`);
