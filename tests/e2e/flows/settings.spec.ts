@@ -53,7 +53,7 @@ test.describe('App Settings', () => {
     await expect(page.getByRole('heading', { level: 1, name: /Datenschutz|Privacy/i })).toBeVisible();
   });
 
-  test('@AN-040:teil die Einstellungen zeigen eine Versionsnummer', async ({ page }) => {
+  test('Version-Nummer wird angezeigt', async ({ page }) => {
     await expect(page.locator('text=/v?\\d+\\.\\d+\\.\\d+/i').first()).toBeVisible();
   });
 

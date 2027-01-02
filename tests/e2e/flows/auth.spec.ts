@@ -138,7 +138,7 @@ test.describe('Authentication Flows', () => {
     });
 
     // Befund: die Anmeldeseite bietet den E-Mail-Link an, obwohl ohne Mailversand keine Mail ankommt (C-SMTP)
-    test.fail('@AN-052:teil C-SMTP: die Anmeldeseite bietet keine Anmeldung per E-Mail-Link an', async ({ page }) => {
+    test.fail('@AN-015:teil C-SMTP: die Anmeldeseite bietet keine Anmeldung per E-Mail-Link an', async ({ page }) => {
       await navigateToLogin(page);
       await expect(page.locator('[data-testid="login-guest-button"]')).toBeVisible();
 
@@ -265,12 +265,19 @@ test.describe('Authentication Flows', () => {
       });
     });
 
-    // Befund: die App bietet „Registrieren“ an (C-REG); der Server-Teil steht in cloud/geraete-rollen.cloud.spec.ts
-    test.fail('@AN-005:teil C-REG: die Anmeldeseite bietet kein Registrieren an und sagt, wer Konten anlegt', async ({ page }) => {
+    // Befund: die App bietet „Registrieren“ an (C-REG); der Server-Teil steht in cloud/geraete-rollen.cloud.spec.ts.
+    // Zwei Fälle, damit das Beheben der einen Hälfte nicht hinter der anderen verschwindet.
+    test.fail('@AN-005:teil C-REG: die Anmeldeseite bietet kein Registrieren an', async ({ page }) => {
       await navigateToLogin(page);
       await expect(page.locator('[data-testid="login-guest-button"]')).toBeVisible();
 
       await expect(page.locator('[data-testid="login-register-link"]')).toHaveCount(0);
+    });
+
+    test.fail('@AN-005:teil C-REG: die Anmeldeseite sagt, wer Konten für Turnierleitungen anlegt', async ({ page }) => {
+      await navigateToLogin(page);
+      await expect(page.locator('[data-testid="login-guest-button"]')).toBeVisible();
+
       await expect(page.getByText('Konten für Turnierleitungen legt im Moment der Betreiber an')).toBeVisible();
     });
 
