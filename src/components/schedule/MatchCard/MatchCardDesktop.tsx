@@ -155,9 +155,9 @@ export const MatchCardDesktop: React.FC<MatchCardDesktopProps> = ({
 
   // Platz für Teamnamen: die Zeile der Leitung hält ihn auch leer (Spalten bündig); die Zuschauer-Hälften brauchen das nicht
   const teamSpalte = refereeTeam !== undefined && !(symmetric && refereeTeam === '');
-  // Hälften mit Teamnamen am Tablet quer und kleinen Laptop: Feld und Schiedsrichter stehen unter Uhrzeit bzw. Abzeichen, nebeneinander
-  // überdecken sie den Heimnamen (@W3-055). Die eine Spalte ist so breit wie sonst die Uhrzeit und fasst jedes Abzeichen.
-  const gestapelt = symmetric && teamSpalte && width >= 1024 && width < 1280;
+  // Hälften mit Teamnamen am Tablet und kleinen Laptop: Feld und Schiedsrichter stehen unter Uhrzeit bzw. Abzeichen, nebeneinander
+  // überdecken sie den Heimnamen (@W3-055). Die eine Spalte: ab 1024 px so breit wie sonst die Uhrzeit, darunter schmaler.
+  const gestapelt = symmetric && teamSpalte && width >= 768 && width < 1280;
   const hasFieldColumn = field !== undefined || Boolean(matchNumber && matchNumber > 0 && (Boolean(referee) || teamSpalte));
   const rowStyle: CSSProperties = {
     display: 'grid',
@@ -268,9 +268,9 @@ export const MatchCardDesktop: React.FC<MatchCardDesktopProps> = ({
             matchId={matchId} homeTeam={homeTeam} awayTeam={awayTeam} result={result} status={status} clock={clock}
             viewStatus={viewStatus} onCircleClick={handleCircleClick} disabled={disabled} hasEvents={hasEvents} isExpanded={isExpanded}
             leading={gestapelt
-              ? <div style={{ flexShrink: 0, width: '11em', fontSize: cssVars.fontSizes.sm }}>{timeCell}{fieldCell}</div>
+              ? <div style={{ flexShrink: 0, width: width < 1024 ? '9em' : '11em', fontSize: cssVars.fontSizes.sm }}>{timeCell}{fieldCell}</div>
               : <>{timeCell}{fieldCell}</>}
-            trailing={<>{groupCell}{menuCell}</>}
+            trailing={<>{groupCell}{menuCell}</>} schmal={gestapelt && width < 1024}
           />
         ) : (
           <>

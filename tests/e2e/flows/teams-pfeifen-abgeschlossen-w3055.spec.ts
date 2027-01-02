@@ -1,5 +1,5 @@
 /**
- * @W3-055, @ZP-122: Abgeschlossenes Turnier (Hälften-Ansicht mit Abzeichen) am Tablet quer / kleinen Laptop.
+ * @W3-055, @ZP-122: Abgeschlossenes Turnier (Hälften-Ansicht mit Abzeichen) am Tablet und kleinen Laptop.
  * Uhrzeit bzw. Abzeichen, Feld, Schiedsrichter und Teamnamen überdecken sich nicht, auch nicht in der Finalrunden-Tabelle.
  */
 import type { Page } from '@playwright/test';
@@ -70,8 +70,9 @@ for (const sprache of ['de', 'en']) {
           await seedIndexedDB({ tournaments: [turnier({ namen, felder, modus })] });
           await page.goto(`/#/tournament/${ID}/schedule`);
           await expect(page.getByTestId(`match-row-time-${cup().matches[0].id}`)).toContainText(sprache === 'de' ? 'Ende' : 'Full time');
+          // Unter 1024 px nur „Teams pfeifen“: „Veranstalter“ und „Keine“ überdecken dort schon vorher (eigener Befund).
           // „Veranstalter“ mit langen Namen ragt bei 1024 px wie vorher 6 px ineinander (gleiche Hälften wie auf der Zuschauer-Seite)
-          const breiten = process.env.PFEIFEN_BREITEN?.split(',').map(Number) ?? (modus === 'organizer' && art === 'lange Namen' ? [1180, 1279] : [1024, 1180, 1279]);
+          const breiten = process.env.PFEIFEN_BREITEN?.split(',').map(Number) ?? (modus === 'teams' ? [768, 820, 1023, 1024, 1180, 1279] : modus === 'organizer' && art === 'lange Namen' ? [1180, 1279] : [1024, 1180, 1279]);
           for (const breite of breiten) {
             await page.setViewportSize({ width: breite, height: 800 });
             await expect(page.getByRole('article').first()).toBeVisible();
