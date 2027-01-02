@@ -59,7 +59,6 @@ export const SYMBOL_AUSNAHMEN: Readonly<Record<string, number>> = {
   'features/collaboration/components/ConflictDialog.tsx': 1,
   'features/collaboration/components/SyncFailedList.tsx': 1,
   'features/collaboration/components/syncStatusDisplay.ts': 4,
-  'features/schedule-editor/components/ConflictDialog.tsx': 14,
   'features/schedule-editor/components/ConflictIndicator.tsx': 13,
   'features/schedule-editor/components/DraggableMatch.tsx': 3,
   'features/schedule-editor/components/EditorToolbar.tsx': 11,

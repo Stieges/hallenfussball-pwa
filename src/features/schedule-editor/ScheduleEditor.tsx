@@ -529,12 +529,6 @@ export const ScheduleEditor: React.FC<ScheduleEditorProps> = ({
     await saveChanges();
   }, [conflictResult.hasErrors, saveChanges]);
 
-  // Handle save anyway (for warnings only)
-  const handleSaveAnyway = useCallback(async () => {
-    await saveChanges();
-    setIsConflictDialogOpen(false);
-  }, [saveChanges]);
-
   // Handle auto-reassign (nur Leiste; im Konfliktfenster löst die Automatik keinen Konflikt, @W3-051)
   const handleAutoReassign = useCallback(() => {
     const result = autoReassignReferees(tournament.matches, tournament.refereeConfig, {
@@ -641,8 +635,12 @@ export const ScheduleEditor: React.FC<ScheduleEditorProps> = ({
                 variant="ghost"
                 size="sm"
                 onClick={() => setIsConflictDialogOpen(true)}
+                data-testid="schedule-grid-conflicts"
               >
-                {conflictResult.errorCount} Fehler / {conflictResult.warningCount} Warnungen
+                {t('scheduleEditor.conflictDialog.indicator', {
+                  errors: t('scheduleEditor.conflictDialog.errors', { count: conflictResult.errorCount }),
+                  warnings: t('scheduleEditor.conflictDialog.warnings', { count: conflictResult.warningCount }),
+                })}
               </Button>
             )}
           </div>
@@ -750,7 +748,6 @@ export const ScheduleEditor: React.FC<ScheduleEditorProps> = ({
           onClose={() => setIsConflictDialogOpen(false)}
           conflicts={conflictResult.conflicts}
           matches={tournament.matches}
-          onSaveAnyway={!conflictResult.hasErrors ? handleSaveAnyway : undefined}
         />
       </div>
     </DndContext>
