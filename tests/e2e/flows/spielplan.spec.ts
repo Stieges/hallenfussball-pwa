@@ -20,7 +20,6 @@
 
 import { Page } from '@playwright/test';
 import { test, expect } from '../helpers/test-fixtures';
-import { t } from '../helpers/i18n';
 import { mitSpielplan } from '../helpers/seedMatches';
 import { schliesseTorAuswahl } from '../helpers/cockpitNeu';
 
@@ -147,6 +146,32 @@ async function clickSpielplanTab(page: Page) {
       .click();
   }
   await page.waitForTimeout(500);
+}
+
+/** Stand eines Spiels in der Liste: am Laptop das Ergebnisfeld („3:1“), am Handy die zwei Torzahlen. */
+const standInDerListe = (page: Page, matchId: string) => page
+  .locator(`[data-testid="match-circle-${matchId}"], [data-testid="match-goals-${matchId}-home"], [data-testid="match-goals-${matchId}-away"]`)
+  .filter({ visible: true });
+const standText = async (page: Page, matchId: string): Promise<string> => (await standInDerListe(page, matchId).allTextContents()).join(':');
+
+/** Spielplan öffnen und beim ersten (geplanten) Spiel der Liste aufs Ergebnisfeld tippen (@SL-195). */
+async function oeffneErgebnisblatt(page: Page) {
+  await page.goto('/#/tournament/spielplan-test-tournament/schedule');
+  const felder = page.locator('[data-match-card]:visible').first().locator('[data-score-circle]:visible');
+  await expect(felder.first()).toBeVisible({ timeout: 10_000 });
+  const lies = async (): Promise<string> => (await felder.allTextContents()).join(':');
+  const vorher = await lies();
+  await felder.first().click();
+  await expect(page.getByTestId('result-sheet')).toBeVisible();
+  return { felder, lies, vorher };
+}
+
+/** Tipp auf den Teamnamen eines beendeten Spiels → „Ergebnis korrigieren“ (@EK-063). */
+async function oeffneKorrektur(page: Page, matchId: string): Promise<void> {
+  const karte = page.locator('[data-match-card]:visible').filter({ has: standInDerListe(page, matchId) }).first();
+  await karte.getByTestId(/^match-name-/).first().click();
+  await page.getByTestId('match-action-correct').click();
+  await expect(page.getByTestId('cockpit-korrektur-dialog')).toBeVisible();
 }
 
 // =============================================================================
@@ -516,89 +541,40 @@ test.describe('Spielplan 2.0 - Score-Eingabe', () => {
     }
   });
 
-  test('Stepper-Buttons sind mindestens 44px (Touch-Target)', async ({ page }) => {
-    // GIVEN - Navigate to Spielplan and open expand
-    await navigateToSpielplan(page);
+  test('@SL-238:teil @OB-022:teil „−“ und „+“ im Blatt „Endergebnis“ sind mindestens 44×44 px', async ({ page }) => {
+    await oeffneErgebnisblatt(page);
 
-    // Click on a card to open expand
-    const matchCard = page.locator('.desktop-view [role="article"], .mobile-view > div > div').first();
-    if (await matchCard.isVisible()) {
-      await matchCard.click();
-      await page.waitForTimeout(300);
-
-      // THEN - Stepper buttons should have minimum 44px
-      const stepperButton = page.locator('[data-testid="stepper-increment"], [data-testid="stepper-decrement"]').first();
-
-      if (await stepperButton.isVisible()) {
-        const boundingBox = await stepperButton.boundingBox();
-        expect(boundingBox).not.toBeNull();
-        if (boundingBox) {
-          expect(boundingBox.width).toBeGreaterThanOrEqual(44);
-          expect(boundingBox.height).toBeGreaterThanOrEqual(44);
-        }
-      }
+    for (const id of ['result-sheet-minus-home', 'result-sheet-plus-home', 'result-sheet-minus-away', 'result-sheet-plus-away']) {
+      await expect(page.getByTestId(id)).toBeVisible();
+      // Das Blatt gleitet ein: messen, bis die Taste steht
+      await expect.poll(async () => {
+        const box = await page.getByTestId(id).boundingBox();
+        return Math.min(box?.width ?? 0, box?.height ?? 0);
+      }, `${id} mindestens 44×44 px`).toBeGreaterThanOrEqual(43.9);
     }
   });
 
-  test('Abbrechen verwirft Änderungen', async ({ page }) => {
-    // GIVEN - Navigate to Spielplan
-    await navigateToSpielplan(page);
+  test('@SL-238:teil @OB-012:teil „Abbrechen“ im Blatt „Endergebnis“ verwirft die Eingabe, auch nach dem Neuladen ist nichts gespeichert', async ({ page }) => {
+    const stand = await oeffneErgebnisblatt(page);
 
-    // Open expand and get initial score
-    const matchCard = page.locator('.desktop-view [role="article"], .mobile-view > div > div').first();
-    if (await matchCard.isVisible()) {
-      await matchCard.click();
-      await page.waitForTimeout(300);
+    await page.getByTestId('result-sheet-plus-home').click();
+    await page.getByTestId('result-sheet-plus-home').click();
+    await page.getByTestId('result-sheet-plus-away').click();
+    await expect(page.getByTestId('result-sheet-score-home')).toHaveValue('2');
+    await expect(page.getByTestId('result-sheet-score-away')).toHaveValue('1');
+    await page.getByTestId('result-sheet-cancel').click();
+    await expect(page.getByTestId('result-sheet')).toHaveCount(0);
+    // auch keine Rückfrage zum Speichern: „Abbrechen“ hat nichts angestoßen
+    await expect(page.getByRole('dialog').or(page.getByRole('alertdialog'))).toHaveCount(0);
+    await expect.poll(stand.lies).toBe(stand.vorher);
 
-      // WHEN - Increment score and then cancel
-      const incrementButton = page.locator('[data-testid="stepper-increment"]').first();
-      if (await incrementButton.isVisible()) {
-        await incrementButton.click();
-
-        // Click cancel
-        const cancelButton = page.locator('button').filter({ hasText: new RegExp(`${t('tournament:common.cancel')}|Cancel`, 'i') }).first();
-        if (await cancelButton.isVisible()) {
-          await cancelButton.click();
-          await page.waitForTimeout(300);
-
-          // THEN - Score should not be changed
-          // Test documents expected behavior
-        }
-      }
-    }
-  });
-
-  test('Speichern persistiert Änderungen', async ({ page }) => {
-    // GIVEN - Navigate to Spielplan
-    await navigateToSpielplan(page);
-
-    // Open expand
-    const matchCard = page.locator('.desktop-view [role="article"], .mobile-view > div > div').first();
-    if (await matchCard.isVisible()) {
-      await matchCard.click();
-      await page.waitForTimeout(300);
-
-      // WHEN - Increment score and save
-      const incrementButton = page.locator('[data-testid="stepper-increment"]').first();
-      if (await incrementButton.isVisible()) {
-        await incrementButton.click();
-
-        // Click save
-        const saveButton = page.locator('button').filter({ hasText: new RegExp(`${t('tournament:common.save')}|Save`, 'i') }).first();
-        if (await saveButton.isVisible()) {
-          await saveButton.click();
-          await page.waitForTimeout(300);
-
-          // THEN - Score should be persisted
-          // Refresh and verify
-          await neuLaden(page);
-          await navigateToSpielplan(page);
-
-          // Score should show "1" somewhere - verify score display exists
-          await page.locator('[data-score-circle], .score-display').first().waitFor({ state: 'attached', timeout: 2000 }).catch(() => { /* optional element */ });
-        }
-      }
-    }
+    await neuLaden(page);
+    await expect(stand.felder.first()).toBeVisible();
+    await expect.poll(stand.lies).toBe(stand.vorher);
+    // Noch nicht angepfiffen und ohne Ergebnis: dieselben leeren Felder wie beim ersten Öffnen
+    await stand.felder.first().click();
+    await expect(page.getByTestId('result-sheet-score-home')).toHaveValue('');
+    await expect(page.getByTestId('result-sheet-score-away')).toHaveValue('');
   });
 });
 
@@ -683,52 +659,40 @@ test.describe('Spielplan 2.0 - Cockpit-Integration', () => {
     }
   });
 
-  test('Score-Änderung in Spielplan bei beendetem Spiel wird persistiert', async ({ page }) => {
-    // GIVEN - Finish a match with score 1:0
+  test('@EK-001:teil @EK-063:teil im Spielplan mit Grund korrigiert: das neue Ergebnis des beendeten Spiels bleibt nach dem Neuladen gespeichert', async ({ page }) => {
+    // GIVEN - ein im Cockpit geleitetes Spiel, beendet mit 1:0
     await page.goto('/#/');
-    await page.waitForLoadState('networkidle');
     await page.getByText('Spielplan Test Turnier').click();
     await startMatchInCockpit(page);
-
-    // Score a goal
     await page.getByTestId('goal-button-home').click();
     await schliesseTorAuswahl(page);
-
-    // Finish match
     await page.getByTestId('match-pause-button').click();
     await abpfiffHalten(page);
     await expect(page.getByRole('alertdialog')).toHaveCount(0); // die Rückfrage ist beantwortet
-    await page.waitForTimeout(500);
 
-    // Navigate to Spielplan
     await clickSpielplanTab(page);
-    await page.waitForTimeout(500);
+    const feld = page.locator('[data-testid^="match-circle-"], [data-testid^="match-goals-"]:not([data-testid*="-kopf-"])').filter({ hasText: '1' }).filter({ visible: true }).first();
+    await expect(feld).toBeVisible();
+    const matchId = /^match-(?:circle-(.+)|goals-(.+)-(?:home|away))$/.exec((await feld.getAttribute('data-testid')) ?? '')?.slice(1).find(Boolean) ?? '';
+    expect(matchId, 'Spiel mit dem Stand 1:0 in der Liste').not.toBe('');
+    await expect.poll(() => standText(page, matchId)).toBe('1:0');
 
-    // WHEN - Edit the score in Spielplan
-    const matchCard = page.locator('.desktop-view [role="article"], .mobile-view > div > div').first();
-    if (await matchCard.isVisible()) {
-      await matchCard.click();
-      await page.waitForTimeout(300);
+    // WHEN - „Ergebnis korrigieren“ auf 2:0 mit Grund „Eingabefehler“
+    await oeffneKorrektur(page, matchId);
+    await page.getByTestId('cockpit-korrektur-home').fill('2');
+    await page.getByTestId('cockpit-korrektur-weiter').click();
+    await page.getByTestId('result-entry-reason').selectOption('input_error');
+    await page.getByTestId('result-entry-save').click();
+    await expect(page.getByTestId('result-entry-reason-dialog')).toHaveCount(0);
+    await expect(page.getByTestId('cockpit-korrektur-dialog')).toHaveCount(0);
 
-      // Change score
-      const incrementButton = page.locator('[data-testid="stepper-increment"]').first();
-      if (await incrementButton.isVisible()) {
-        await incrementButton.click();
-
-        // Save
-        const saveButton = page.locator('button').filter({ hasText: new RegExp(`${t('tournament:common.save')}|Save`, 'i') }).first();
-        if (await saveButton.isVisible()) {
-          await saveButton.click();
-          await page.waitForTimeout(300);
-
-          // THEN - Score should be updated (2:0)
-          // Verify in localStorage - tournament data should exist
-          await page.evaluate(() => {
-            return JSON.parse(localStorage.getItem('tournaments') ?? '[]') as unknown[];
-          });
-        }
-      }
-    }
+    // THEN - 2:0 steht in der Liste und nach dem Neuladen auch als „bisher“ im Korrektur-Dialog
+    await expect.poll(() => standText(page, matchId)).toBe('2:0');
+    await neuLaden(page);
+    await expect.poll(() => standText(page, matchId)).toBe('2:0');
+    await oeffneKorrektur(page, matchId);
+    await expect(page.getByTestId('cockpit-korrektur-home')).toHaveValue('2');
+    await expect(page.getByTestId('cockpit-korrektur-away')).toHaveValue('0');
   });
 });
 
