@@ -23,32 +23,39 @@ function gibTonElementFrei(audio: HTMLAudioElement): Promise<boolean> {
 const GESTEN = ['click', 'touchend', 'keydown'] as const;
 
 /**
- * Freigabe des Hupen-Elements: `gibFrei` in einer Nutzergeste rufen; zusätzlich gibt jedes Antippen auf der Seite frei,
- * auch nach einem Neuladen mitten im Spiel. `isActivated` wird erst wahr, wenn das Gerät eine Geste gelten ließ.
+ * Freigabe des Hupen-Elements: `gibFrei` in einer Nutzergeste rufen (setzt `isActivated`). Zusätzlich gibt jedes Antippen auf
+ * der Seite das Element still frei, auch nach einem Neuladen mitten im Spiel; das Abzeichen „Ton aus“ bleibt dabei stehen,
+ * damit sich an der Oberfläche nichts ändert (@SL-183).
  */
 export function useTonFreigabe(tonElement: () => HTMLAudioElement, aktiv: boolean): { isActivated: boolean; gibFrei: () => Promise<boolean> } {
   const [isActivated, setIsActivated] = useState(false);
   const freiRef = useRef(false);
 
-  const gibFrei = useCallback(async () => {
-    const frei = freiRef.current || (await gibTonElementFrei(tonElement()));
-    if (frei) {
+  const entsperre = useCallback(async () => {
+    if (!freiRef.current && (await gibTonElementFrei(tonElement()))) {
       freiRef.current = true;
+    }
+    return freiRef.current;
+  }, [tonElement]);
+
+  const gibFrei = useCallback(async () => {
+    const frei = await entsperre();
+    if (frei) {
       setIsActivated(true);
     }
     return frei;
-  }, [tonElement]);
+  }, [entsperre]);
 
   useEffect(() => {
     if (!aktiv) { return; }
     // Eine abgelehnte Geste (Wischen) meldet nichts, die nächste zählt wieder
     const beiGeste = (): void => {
-      if (!freiRef.current) { void gibFrei(); }
+      if (!freiRef.current) { void entsperre(); }
     };
     // Einfang-Phase am Dokument: greift auch, wenn ein Element das Ereignis anhält; `touchend`, weil iOS ohne Klickziel keinen `click` schickt
     GESTEN.forEach((art) => { document.addEventListener(art, beiGeste, true); });
     return () => { GESTEN.forEach((art) => { document.removeEventListener(art, beiGeste, true); }); };
-  }, [aktiv, gibFrei]);
+  }, [aktiv, entsperre]);
 
   return { isActivated, gibFrei };
 }

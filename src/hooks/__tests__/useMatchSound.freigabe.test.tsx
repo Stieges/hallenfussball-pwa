@@ -95,8 +95,13 @@ describe('@HT-063 Hupe auf einem Gerät, das Ton erst nach einem Antippen erlaub
     tippe(() => { document.body.dispatchEvent(new Event(art, { bubbles: true })); });
     await ruhe();
     expect(hoerbar).toEqual([]);
+    // an der Oberfläche ändert sich durch ein beliebiges Antippen nichts: „Ton aus“ bleibt, bis er selbst angetippt wird
+    expect(h.result.current.isActivated).toBe(false);
     await spielEndet(h);
     expect(hoerbar).toEqual(EINMAL);
+    tippe(() => { void h.result.current.activate(); });
+    await ruhe();
+    expect(h.result.current.isActivated).toBe(true);
   });
 
   it('eine abgelehnte Geste (Wischen) zählt nicht: das nächste Antippen gibt frei', async () => {
