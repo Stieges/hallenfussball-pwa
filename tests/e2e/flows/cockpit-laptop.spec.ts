@@ -167,7 +167,8 @@ test.describe('Cockpit ohne Scrollen und im Rahmen (Gast, lokal)', () => {
       return Number(minuten) * 60 + Number(sekunden);
     };
 
-    test('@SL-014:teil @FU-007:teil ohne Netz: das Tor steht im Cockpit und im Spielplan, bleibt nach dem Neuladen ohne Netz samt laufender Uhr und ist mit Netz weiter da', async ({ page, context, seedIndexedDB }) => {
+    test('@SL-014:teil @FU-007:teil ohne Netz: das Tor steht im Cockpit und im Spielplan, steht nach einer Minute Pause und Neuladen ohne Netz mit der richtigen, laufenden Uhr wieder da und ist mit Netz weiter da', async ({ page, context, seedIndexedDB }) => {
+      await page.clock.install(); // die Zeit „Gerät aus“ lässt sich damit überspringen
       await seedIndexedDB({ tournaments: [cup()] });
       await warteAufServiceWorker(page);
       await anpfeifen(page);
@@ -180,6 +181,7 @@ test.describe('Cockpit ohne Scrollen und im Rahmen (Gast, lokal)', () => {
       await imCockpit(page);
       await expect.poll(() => restSekunden(page)).toBeLessThan(restBeimAnpfiff);
       const restVorher = await restSekunden(page);
+      const gelesenUm = await page.evaluate(() => Date.now());
 
       await page.getByTestId('cockpit-zurueck').click();
       await expect(page).toHaveURL(new RegExp(`/tournament/${ID}/schedule$`));
@@ -187,12 +189,20 @@ test.describe('Cockpit ohne Scrollen und im Rahmen (Gast, lokal)', () => {
 
       await neuLaden(page);
       await imSpielplan(page);
+      // Gerät aus: die App ist eine Minute lang nicht offen (@SL-014 „aus bei 3:00, wieder offen bei 4:00“)
+      await page.goto('about:blank');
+      await page.clock.fastForward('01:00');
       await page.goto(`/#/tournament/${ID}/live`);
-      await neuLaden(page);
       await expect(page.getByTestId('cockpit-verbindung')).toHaveAttribute('data-status', 'offline');
       await expect(page.getByTestId('match-pause-button')).toBeVisible();
       await imCockpit(page);
-      expect(await restSekunden(page), 'die Uhr läuft weiter, sie beginnt nicht neu').toBeLessThanOrEqual(restVorher);
+      // Richtige Zeit: der Stand von vorhin abzüglich der seither vergangenen Zeit (Anzeige auf ganze Sekunden, daher ±2 s)
+      const rest = await restSekunden(page);
+      const vergangen = (await page.evaluate(() => Date.now()) - gelesenUm) / 1000;
+      expect(vergangen, 'die Minute „Gerät aus“ ist vergangen').toBeGreaterThanOrEqual(60);
+      expect(Math.abs(rest - (restVorher - vergangen)), `Rest ${String(rest)} s, erwartet ${String(restVorher - vergangen)} s`).toBeLessThanOrEqual(2);
+      // und sie läuft weiter
+      await expect.poll(() => restSekunden(page)).toBeLessThan(rest);
 
       await context.setOffline(false);
       await neuLaden(page);
