@@ -3,13 +3,15 @@
  * Saat: Spiel 1 FC Nord – SV Süd, Spiel 2 TSV Ost – FC West, Foul-Grenze 5. Szenarien: @SL-061 (alle Haupttasten ohne Scrollen, Liste daneben),
  * @SL-140 (schmaler Kopf, keine App-Navigation, keine Fußzeile, „Zurück“ zum Spielplan, Uhr läuft weiter), @SL-005/@SL-070 (Wiederanpfiff im
  * ersten Bildschirm), @SL-157/@SL-158 (Abpfiff halten, kurzer Tipp nicht), K2 (Offline-Hinweis verdeckt die Leiste nicht), K3 (Hinweis im Fluss
- * schiebt die Leiste nicht aus dem Bild), K4 (Tastenwiederholung der Haltetaste), K13 (fünf Knöpfe ≥ 44 px, nichts abgeschnitten),
+ * schiebt die Leiste nicht aus dem Bild), @SL-014/@FU-007 (Tor ohne Netz, Neuladen ohne Netz, nur gebauter Stand), K4 (Tastenwiederholung der Haltetaste), K13 (fünf Knöpfe ≥ 44 px, nichts abgeschnitten),
  * @SL-155/@SL-156/@SL-160/@SL-161 (Zeile „Nächstes“), N1 (@SL-061 + @SL-168: verbunden, nicht verbunden und „Verbinde …“ – der Kopf bleibt gleich hoch),
  * C-TAFEL-TON-UND-WARTEND-BRECHEN-ZEILE (Neuladen mitten im Spiel: „Ton aus“ und „N Einträge warten“ in einer Zeile, ohne den Ton vorher wegzutippen).
  */
 import type { Page } from '@playwright/test';
 import { test, expect } from '../helpers/test-fixtures';
-import { tippeKarte, tippeZeitstrafe } from '../helpers/cockpitNeu';
+import { schliesseTorAuswahl, tippeKarte, tippeZeitstrafe } from '../helpers/cockpitNeu';
+import { neuLaden } from '../helpers/neuLaden';
+import { GRUND_GEBAUTER_STAND, OHNE_GEBAUTEN_STAND, warteAufServiceWorker } from '../helpers/offlineStart';
 import { abpfiffHaltenBisRueckfrage } from '../helpers/abpfiff';
 import { ID, NAMEN, NAME_50, FARBEN, cup, bild, anpfeifen, unterkante, wartendeEintraege, anAnfangRollen, pruefeZwischenKopfUndLeiste } from '../helpers/laptopCup';
 
@@ -127,7 +129,7 @@ test.describe('Cockpit ohne Scrollen und im Rahmen (Gast, lokal)', () => {
     await expect.poll(rest).not.toBe(vorher);
   });
 
-  test('K2 ohne Netz verdeckt kein Hinweis die Leiste: Pause, Abpfiff und Rückgängig sind antippbar; im Spielplan bleibt der Hinweis', async ({ page, context, seedIndexedDB }) => {
+  test('K2 ohne Netz verdeckt kein Hinweis die Leiste: Pause, Abpfiff und Rückgängig sind antippbar', async ({ page, context, seedIndexedDB }) => {
     await seedIndexedDB({ tournaments: [cup()] });
     await anpfeifen(page);
     await context.setOffline(true);
@@ -141,9 +143,72 @@ test.describe('Cockpit ohne Scrollen und im Rahmen (Gast, lokal)', () => {
       });
       expect(treffer, `${id} liegt frei`).toBe(true);
     }
-    await page.getByTestId('cockpit-zurueck').click();
-    await expect(page.getByTestId('offline-banner')).toBeVisible();
     await context.setOffline(false);
+  });
+
+  test.describe('Eingabe ohne Netz im gebauten Stand', () => {
+    test.use({ serviceWorkers: 'allow' });
+    test.skip(OHNE_GEBAUTEN_STAND, GRUND_GEBAUTER_STAND);
+
+    const SPIEL_1 = cup().matches[0].id;
+    // Stand von Spiel 1 in Cockpit und Spielplan (Karte „Läuft“ oben); eine Fehlerkarte hat beides nicht
+    const imCockpit = async (page: Page): Promise<void> => {
+      await expect(page.getByTestId('scoreboard-box-links')).toHaveText('1');
+      await expect(page.getByTestId('scoreboard-box-rechts')).toHaveText('0');
+    };
+    const imSpielplan = async (page: Page): Promise<void> => {
+      await expect(page.getByTestId(`match-name-kopf-${SPIEL_1}-home`)).toHaveText(NAMEN[0]);
+      await expect(page.getByTestId(`match-goals-kopf-${SPIEL_1}-home`)).toHaveText('1');
+      await expect(page.getByTestId(`match-goals-kopf-${SPIEL_1}-away`)).toHaveText('0');
+      await expect(page.getByTestId('offline-banner')).toBeVisible();
+    };
+    const restSekunden = async (page: Page): Promise<number> => {
+      const [, minuten, sekunden] = /(\d+):(\d{2})/.exec((await page.getByTestId('scoreboard-clock-rest').textContent()) ?? '') ?? [];
+      return Number(minuten) * 60 + Number(sekunden);
+    };
+
+    test('@SL-014:teil @FU-007:teil ohne Netz: das Tor steht im Cockpit und im Spielplan, steht nach einer Minute Pause und Neuladen ohne Netz mit der richtigen, laufenden Uhr wieder da und ist mit Netz weiter da', async ({ page, context, seedIndexedDB }) => {
+      await page.clock.install(); // die Zeit „Gerät aus“ lässt sich damit überspringen
+      await seedIndexedDB({ tournaments: [cup()] });
+      await warteAufServiceWorker(page);
+      await anpfeifen(page);
+      const restBeimAnpfiff = 6 * 60; // 12 Minuten in 2 Abschnitten
+
+      await context.setOffline(true);
+      await expect(page.getByTestId('cockpit-verbindung')).toHaveAttribute('data-status', 'offline');
+      await page.getByTestId('goal-button-home').click();
+      await schliesseTorAuswahl(page);
+      await imCockpit(page);
+      await expect.poll(() => restSekunden(page)).toBeLessThan(restBeimAnpfiff);
+      const restVorher = await restSekunden(page);
+      const gelesenUm = await page.evaluate(() => Date.now());
+
+      await page.getByTestId('cockpit-zurueck').click();
+      await expect(page).toHaveURL(new RegExp(`/tournament/${ID}/schedule$`));
+      await imSpielplan(page);
+
+      await neuLaden(page);
+      await imSpielplan(page);
+      // Gerät aus: die App ist eine Minute lang nicht offen (@SL-014 „aus bei 3:00, wieder offen bei 4:00“)
+      await page.goto('about:blank');
+      await page.clock.fastForward('01:00');
+      await page.goto(`/#/tournament/${ID}/live`);
+      await expect(page.getByTestId('cockpit-verbindung')).toHaveAttribute('data-status', 'offline');
+      await expect(page.getByTestId('match-pause-button')).toBeVisible();
+      await imCockpit(page);
+      // Richtige Zeit: der Stand von vorhin abzüglich der seither vergangenen Zeit (Anzeige auf ganze Sekunden, daher ±2 s)
+      const rest = await restSekunden(page);
+      const vergangen = (await page.evaluate(() => Date.now()) - gelesenUm) / 1000;
+      expect(vergangen, 'die Minute „Gerät aus“ ist vergangen').toBeGreaterThanOrEqual(60);
+      expect(Math.abs(rest - (restVorher - vergangen)), `Rest ${String(rest)} s, erwartet ${String(restVorher - vergangen)} s`).toBeLessThanOrEqual(2);
+      // und sie läuft weiter
+      await expect.poll(() => restSekunden(page)).toBeLessThan(rest);
+
+      await context.setOffline(false);
+      await neuLaden(page);
+      await expect(page.getByTestId('cockpit-verbindung')).not.toHaveAttribute('data-status', 'offline');
+      await imCockpit(page);
+    });
   });
 
   test('@SL-168 ohne Netz bietet der schmale Kopf „Verbinden“ (≥ 44 px, Leiste bleibt frei); beim Tippen steht in derselben Pille „Verbinde …“, klappt es nicht, wieder „Verbinden“; ist das Netz zurück, verschwindet die Pille, kein „Wieder verbunden“', async ({ page, context, seedIndexedDB }, testInfo) => {

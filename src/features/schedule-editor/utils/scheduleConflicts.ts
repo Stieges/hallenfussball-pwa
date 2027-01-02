@@ -6,6 +6,7 @@
  * - Referee double booking
  * - Field overlap
  * - Break time violations
+ * - Dependency violations (`dependencyConflicts.ts`, @ZP-120)
  */
 
 import i18next from 'i18next';
@@ -18,6 +19,7 @@ import {
   ConflictDetectionConfig,
   MatchChange,
 } from '../types';
+import { detectDependencyConflicts } from './dependencyConflicts';
 
 // ============================================================================
 // Helper Functions
@@ -121,8 +123,8 @@ export function detectTeamConflicts(
           severity: 'error',
           matchIds: [match1.id, match2.id],
           // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- Empty name should use team ID
-          message: `Team "${team?.name || teamId}" hat zwei Spiele gleichzeitig`,
-          suggestion: 'Eines der Spiele in einen anderen Zeitslot verschieben',
+          message: i18next.t('tournament:scheduleEditor.conflictMessage.team', { team: team?.name || teamId }),
+          suggestion: i18next.t('tournament:scheduleEditor.conflictMessage.teamSuggestion'),
           context: {
             teamId,
             teamName: team?.name,
@@ -183,8 +185,8 @@ export function detectRefereeConflicts(
         type: 'referee_double_booking',
         severity: 'error',
         matchIds: [match1.id, match2.id],
-        message: `Schiedsrichter ${match1.referee} ist zwei Spielen gleichzeitig zugewiesen`,
-        suggestion: 'Schiedsrichter für eines der Spiele ändern',
+        message: i18next.t('tournament:scheduleEditor.conflictMessage.referee', { referee: match1.referee }),
+        suggestion: i18next.t('tournament:scheduleEditor.conflictMessage.refereeSuggestion'),
         context: {
           refereeId: match1.referee,
         },
@@ -240,8 +242,8 @@ export function detectFieldOverlaps(
             type: 'field_overlap',
             severity: 'error',
             matchIds: [match1.id, match2.id],
-            message: `Feld ${fieldId} hat zwei überlappende Spiele`,
-            suggestion: 'Eines der Spiele auf ein anderes Feld oder in anderen Zeitslot verschieben',
+            message: i18next.t('tournament:scheduleEditor.conflictMessage.field', { field: fieldId }),
+            suggestion: i18next.t('tournament:scheduleEditor.conflictMessage.fieldSuggestion'),
             context: {
               fieldId,
             },
@@ -313,7 +315,7 @@ export function detectBreakViolations(
           matchIds: [match1.id, match2.id],
           // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- Empty name should use team ID
           message: i18next.t('tournament:scheduleEditor.breakViolation', { team: team?.name || teamId, pause: Math.round(breakMinutes), min: minBreakMinutes }),
-          suggestion: 'Mehr Zeit zwischen den Spielen einplanen',
+          suggestion: i18next.t('tournament:scheduleEditor.conflictMessage.breakSuggestion'),
           context: {
             teamId,
             teamName: team?.name,
@@ -369,6 +371,11 @@ export function detectAllConflicts(
       config.timing,
       config.minBreakMinutes
     )
+  );
+
+  // Spiel vor dem Ende des Spiels, aus dem sein Teilnehmer kommt (always check)
+  conflicts.push(
+    ...detectDependencyConflicts(matches, config.timing)
   );
 
   return conflicts;
@@ -436,21 +443,8 @@ export function groupConflictsByType(
 }
 
 /**
- * Get human-readable conflict type label
+ * Get human-readable conflict type label (ohne Fachwort, in der Sprache der App, @ZP-121)
  */
 export function getConflictTypeLabel(type: ConflictType): string {
-  switch (type) {
-    case 'team_double_booking':
-      return 'Team-Doppelbelegung';
-    case 'referee_double_booking':
-      return i18next.t('tournament:conflict.refereeDoubleBooking');
-    case 'field_overlap':
-      return 'Feld-Überschneidung';
-    case 'break_violation':
-      return 'Pausenzeit-Verletzung';
-    case 'dependency_violation':
-      return 'Abhängigkeits-Verletzung';
-    default:
-      return 'Unbekannter Konflikt';
-  }
+  return i18next.t(`tournament:scheduleEditor.conflictDialog.type.${type}`);
 }

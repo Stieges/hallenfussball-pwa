@@ -177,7 +177,7 @@ export const TournamentPreview: React.FC<TournamentPreviewProps> = ({
               letterSpacing: '0.5px',
             }}
           >
-            Entwurf - Vorschau
+            {t('preview.badge')}
           </span>
         </div>
         <h1 style={titleStyle}>{currentTournament.title}</h1>
@@ -228,7 +228,7 @@ export const TournamentPreview: React.FC<TournamentPreviewProps> = ({
       )}
 
       {/* Spielplan-Vorschau */}
-      <Card>
+      <Card className="tournament-preview-card">
         <div style={{ marginBottom: '24px' }}>
           <h2
             style={{
@@ -238,11 +238,10 @@ export const TournamentPreview: React.FC<TournamentPreviewProps> = ({
               margin: '0 0 8px 0',
             }}
           >
-            Generierter Spielplan
+            {t('preview.heading')}
           </h2>
           <p style={{ fontSize: cssVars.fontSizes.md, color: cssVars.colors.textSecondary, margin: 0 }}>
-            Überprüfe den Spielplan und gib das Turnier frei, um es in der Übersicht sichtbar zu
-            machen.
+            {t('preview.intro')}
           </p>
         </div>
 
@@ -419,6 +418,17 @@ export const TournamentPreview: React.FC<TournamentPreviewProps> = ({
 
           .tournament-preview-header {
             padding: 20px 12px !important;
+          }
+
+          /* Karte in Karte: ohne den Seitenabstand des Spielplans bleibt den Spielkarten Platz für lange Namen (C-VORSCHAU-ASSISTENT-OPTIKRESTE) */
+          .tournament-preview-card {
+            padding-left: ${cssVars.spacing.md} !important;
+            padding-right: ${cssVars.spacing.md} !important;
+          }
+
+          .tournament-preview-container .schedule-display {
+            padding-left: 0 !important;
+            padding-right: 0 !important;
           }
 
           .tournament-preview-header h1 {

@@ -1,7 +1,9 @@
 {
   "navigation": {
     "back": "Back",
-    "next": "Next"
+    "next": "Next",
+    "saveShort": "Save",
+    "saveDraft": "Save as draft"
   },
   "opening": {
     "loading": "Loading the tournament …",
@@ -639,6 +641,9 @@
     "shareFailed": "The tournament is finalised, but the spectator link is not live yet. Share it again in the Admin Center under Visibility."
   },
   "preview": {
+    "badge": "Draft preview",
+    "heading": "Generated schedule",
+    "intro": "Check the schedule and finalise the tournament to make it visible in the overview.",
     "hintLabel": "Note:",
     "hintBody": "This is a preview of your tournament. As long as the tournament is not finalised, it is listed as a draft in the overview. You can save the schedule as a PDF now or go back to editing.",
     "edit": "Edit"

@@ -51,6 +51,7 @@ export interface LiveMatch {
   scheduledKickoff: string;
   durationSeconds: number;
   refereeName?: string;
+  refereeTeamName?: string;
   homeTeam: Team;
   awayTeam: Team;
   homeScore: number;
@@ -160,6 +161,7 @@ function coreToLocalMatch(coreMatch: CoreLiveMatch): LiveMatch {
     scheduledKickoff: coreMatch.scheduledKickoff,
     durationSeconds: coreMatch.durationSeconds,
     refereeName: coreMatch.refereeName,
+    refereeTeamName: coreMatch.refereeTeamName,
     homeTeam: coreMatch.homeTeam,
     awayTeam: coreMatch.awayTeam,
     homeScore: coreMatch.homeScore,

@@ -14,7 +14,7 @@ import type { MatchUpdate } from '../core/models/types';
 import type { MatchEngineContextValue } from '../features/match-engine/matchEngineContextInstance';
 import { useMatchEngineContextOptional } from '../features/match-engine/useMatchEngineContext';
 import { buildValidMatches } from './engineMatchModel';
-import { readKoQueue, removeFromKoQueue, subscribeKoQueue, type KoAwaitedEntry } from './koResolutionQueue';
+import { isOpenCheck, readKoQueue, removeFromKoQueue, subscribeKoQueue, type KoAwaitedEntry } from './koResolutionQueue';
 import { applySlotUpdates, slotUpdatesAfterResult, withEngineResult } from './koSlotResolution';
 import { followUpUpdatesWithoutServer, isKoPredecessor } from '../core/services/koSlotUpdates';
 import { readFollowUpViews } from './advancementLocalState';
@@ -37,6 +37,9 @@ const freshRetry = (): Retry => ({ tried: new Set(), failures: 0, notBefore: 0, 
 type EntryState = 'pending' | 'accepted' | 'rejected';
 
 async function entryState(context: MatchEngineContextValue, awaited: KoAwaitedEntry): Promise<EntryState> {
+  if (isOpenCheck(awaited.eventId)) {
+    return context.accountId === 'guest' ? 'accepted' : 'rejected';
+  }
   const copy = await context.store.load(context.accountId, awaited.matchId);
   if (!copy || copy.rejected.some((rejected) => rejected.event.id === awaited.eventId)) {
     return 'rejected';
@@ -148,7 +151,10 @@ export function useKoResolutionAfterAck(
       }
       done.add(awaited.eventId);
       if (!fill && (guest || finished)) {
-        resolved = withEngineResult(resolved, entry, view, context.accountId);
+        // @TM-251: ein Ergebnis ohne Einträge (Altbestand) steht schon am Spiel -- eine leere Kopie darf es nicht verdecken
+        if (view?.log.length) {
+          resolved = withEngineResult(resolved, entry, view, context.accountId);
+        }
         changed.push(entry.externalId);
         changedEvents.push(awaited.eventId);
       }

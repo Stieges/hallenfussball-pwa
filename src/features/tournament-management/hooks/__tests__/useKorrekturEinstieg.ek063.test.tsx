@@ -84,9 +84,21 @@ describe('@EK-063 ein Dialog für die Korrektur – Spielplan und Cockpit', () =
       await user.clear(within(dialog).getByTestId('cockpit-korrektur-home'));
       await user.type(within(dialog).getByTestId('cockpit-korrektur-home'), '1');
       await user.click(within(dialog).getByTestId('cockpit-korrektur-weiter'));
-      expect(mocks.enterScore).toHaveBeenCalledExactlyOnceWith('match-7', 1, 1, { a: 2, b: 1 }, expect.any(Function), undefined);
+      expect(mocks.enterScore).toHaveBeenCalledExactlyOnceWith('match-7', 1, 1, { a: 2, b: 1 }, expect.any(Function), undefined, expect.any(Function));
       unmount();
     }
+  });
+
+  it.each([[Spielplan, 'plan-korrigieren'], [Cockpit, 'cockpit-korrigieren']] as const)('@TM-252 lässt sich nichts schreiben, kommt der Dialog mit den getippten Zahlen wieder', async (Einstieg, knopf) => {
+    const user = userEvent.setup();
+    mocks.enterScore.mockImplementationOnce(async (...args: unknown[]) => { (args[6] as () => void)(); return false; });
+    render(<Einstieg istLeitung />);
+    await user.click(screen.getByTestId(knopf));
+    const dialog = screen.getByTestId('cockpit-korrektur-dialog');
+    await user.clear(within(dialog).getByTestId('cockpit-korrektur-home'));
+    await user.type(within(dialog).getByTestId('cockpit-korrektur-home'), '4');
+    await user.click(within(dialog).getByTestId('cockpit-korrektur-weiter'));
+    expect(within(await screen.findByTestId('cockpit-korrektur-dialog')).getByTestId('cockpit-korrektur-home')).toHaveValue('4');
   });
 
   // @FU-082 (Zusammenspiel @EK-032): Maria öffnet bei 2:1, Olli korrigiert auf 2:2 -- Marias Dialog und ihr Vergleichsstand bleiben beim Öffnungsstand.
@@ -118,7 +130,7 @@ describe('@EK-063 ein Dialog für die Korrektur – Spielplan und Cockpit', () =
       await user.clear(within(dialog).getByTestId('cockpit-korrektur-home'));
       await user.type(within(dialog).getByTestId('cockpit-korrektur-home'), '3');
       await user.click(within(dialog).getByTestId('cockpit-korrektur-weiter'));
-      expect(mocks.enterScore).toHaveBeenCalledExactlyOnceWith('match-7', 3, 1, { a: 2, b: 1 }, expect.any(Function), undefined);
+      expect(mocks.enterScore).toHaveBeenCalledExactlyOnceWith('match-7', 3, 1, { a: 2, b: 1 }, expect.any(Function), undefined, expect.any(Function));
     });
 
     it('@FU-082 erneutes Öffnen eines anderen Spiels: „Weiter“ reicht den Stand dieses Spiels (0:3), nicht den des zuerst geöffneten', async () => {
@@ -132,7 +144,7 @@ describe('@EK-063 ein Dialog für die Korrektur – Spielplan und Cockpit', () =
       await user.clear(within(dialog).getByTestId('cockpit-korrektur-home'));
       await user.type(within(dialog).getByTestId('cockpit-korrektur-home'), '1');
       await user.click(within(dialog).getByTestId('cockpit-korrektur-weiter'));
-      expect(mocks.enterScore).toHaveBeenCalledExactlyOnceWith('match-8', 1, 3, { a: 0, b: 3 }, expect.any(Function), undefined);
+      expect(mocks.enterScore).toHaveBeenCalledExactlyOnceWith('match-8', 1, 3, { a: 0, b: 3 }, expect.any(Function), undefined, expect.any(Function));
     });
   });
 
@@ -226,6 +238,6 @@ describe('@EK-068 der Einstieg im Spielplan kennt das Strafstoßergebnis', () =>
     await user.clear(screen.getByTestId('cockpit-korrektur-penalty-home'));
     await user.type(screen.getByTestId('cockpit-korrektur-penalty-home'), '5');
     await user.click(screen.getByTestId('cockpit-korrektur-weiter'));
-    expect(mocks.enterScore).toHaveBeenCalledExactlyOnceWith('match-7', 1, 1, { a: 1, b: 1, penalty: { a: 3, b: 4 } }, expect.any(Function), { a: 5, b: 4 });
+    expect(mocks.enterScore).toHaveBeenCalledExactlyOnceWith('match-7', 1, 1, { a: 1, b: 1, penalty: { a: 3, b: 4 } }, expect.any(Function), { a: 5, b: 4 }, expect.any(Function));
   });
 });

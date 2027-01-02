@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { TournamentService } from '../core/services/TournamentService';
-import { Tournament, type MatchUpdate } from '../core/models/types';
+import { Tournament } from '../core/models/types';
 import { GeneratedSchedule, generateFullSchedule } from '../core/generators';
 import { calculateStandings, calculateStandingsPerGroup } from '../utils/calculations';
 import { Standing } from '../types/tournament';
@@ -13,7 +13,11 @@ import { tournamentChannelStatusKey } from './realtimeChannelStatus';
 import { useEngineOverlayForTournament, useEngineOverlaidMatchIds } from './useEngineOverlayForTournament';
 import { useKitChoiceOverlay } from './useKitChoices';
 import { useKoResolutionAfterAck } from './useKoResolutionAfterAck';
-import { applySlotUpdates, hasSlots } from './koSlotResolution';
+import { useKoSlotSaving } from './useKoSlotSaving';
+import { useKoBackfillOnOpen } from './useKoBackfillOnOpen';
+import { ForfeitScoreLockedError } from '../core/errors';
+import { reportSaveFailed, reportSaveSucceeded } from './saveFailure';
+import { LocalStorageRepository } from '../core/repositories/LocalStorageRepository';
 import { useEngineCatchUpOnCloudChange } from './useEngineCatchUpOnCloudChange';
 import { gleicherStand, useErneutLesen, useNachleseBuendler, useNachlesenBeiVerbindung } from './useNachlesenBeimOeffnen';
 import { subscribeDisplaySignal } from '../core/realtime/displaySignal';
@@ -89,6 +93,7 @@ export function stripEngineOverlayFields(
 export function useTournamentManager(tournamentId: string) {
     // Get auth-aware repository and realtime flag
     const { tournamentRepository, isRealtimeEnabled } = useRepositories();
+    const savesOnDevice = tournamentRepository instanceof LocalStorageRepository; // @TM-252
 
     // Service Instantiation (recreates if repository changes)
     const service = useMemo(() => {
@@ -285,19 +290,24 @@ export function useTournamentManager(tournamentId: string) {
         const sanitized = stripEngineOverlayFields(updated, tournament, overlaidMatchIdsRef.current);
         try {
             await service.updateTournament(sanitized);
+            if (savesOnDevice) { reportSaveSucceeded(sanitized.id, 'tournament'); }
             if (activeIdRef.current === sanitized.id) { setTournament(sanitized); } // @HE-086: nie unter fremder Adresse
             // @W5-027: die Turnierliste der Startseite (eigene Hook-Instanz in App.tsx) lädt bei diesem
             // Ereignis neu, sonst bliebe eine archivierte Kopie bis zum Neuladen auf der Startseite stehen.
             window.dispatchEvent(new Event('tournament-updated'));
         } catch (err) {
             console.error('Failed to update tournament:', err);
-            if (activeIdRef.current === sanitized.id) { setError('Speichern fehlgeschlagen'); } // @HE-086: nie unter fremder Adresse
+            // @TM-252: am Gerät ein eigener Hinweis statt des Ladefehlers
+            // Eine gesperrte Wertung ist eine Ablehnung, kein Speicherfehler: der Grund als Meldung
+            if (savesOnDevice && err instanceof ForfeitScoreLockedError) { toast?.showWarning(t('save.forfeitLocked', { ns: 'common' })); }
+            else if (savesOnDevice) { reportSaveFailed(sanitized.id, 'tournament', err); }
+            else if (activeIdRef.current === sanitized.id) { setError('Speichern fehlgeschlagen'); } // @HE-086: nie unter fremder Adresse
             await loadTournament(); // Reload to get consistent state
             if (rethrow) {
                 throw err;
             }
         }
-    }, [service, loadTournament, tournament, overlaidMatchIdsRef, lifecycleLock, toast, t]);
+    }, [service, loadTournament, tournament, overlaidMatchIdsRef, lifecycleLock, toast, t, savesOnDevice]);
 
     const handleTournamentUpdate = useCallback(
         (updated: Tournament) => persistTournament(updated, false),
@@ -334,27 +344,12 @@ export function useTournamentManager(tournamentId: string) {
     // ueberlagert.
     const overlaidTournament = useKitChoiceOverlay(useEngineOverlayForTournament(tournament)); // Leibchen 2b: lokale Wahl über der Kopie
     // A-08f3e2 Fixrunde 1 (I-1): K.-o.-Plätze nach Server-Bestätigung besetzen, auch ohne offenen Spielplan-Tab
-    const applyKoSlots = useCallback(async (updates: MatchUpdate[]) => {
-        if (lifecycleLock.closed) { return; } // R3-3: nach dem Abschluss besetzt niemand mehr K.-o.-Plätze (der Server lehnte ab)
-        // @TM-250: erst speichern, dann zeigen; der Fehler geht an den Aufrufer, der den Eintrag vorgemerkt lässt
-        try {
-            await service.schedule.updateMatches(tournamentId, updates);
-        } catch (err) {
-            setError('Speichern fehlgeschlagen');
-            throw err;
-        }
-        if (activeIdRef.current === tournamentId) { setTournament((current) => (current ? applySlotUpdates(current, updates) : current)); } // @HE-086
-        // @TM-250: ein Voll-Speichern aus dem Stand davor kann die Besetzung überschrieben haben -- dann der gespeicherte Stand zurück
-        const stored = await tournamentRepository.getAfterWrites?.(tournamentId);
-        return stored && !hasSlots(stored, updates) ? stored : undefined;
-    }, [service, tournamentRepository, tournamentId, lifecycleLock.closed]);
-    // @TM-166/@TM-167: im Konto prüft und schreibt nur der Weg über den Serverstand; danach liest die Anzeige frisch (auch ohne Push)
-    const fillKoOnServer = useCallback(async () => {
-        if (lifecycleLock.closed) { return; }
-        await tournamentRepository.fillMissingKoSides?.(tournamentId);
-        anstossen();
-    }, [tournamentRepository, tournamentId, lifecycleLock.closed, anstossen]);
+    const { applyKoSlots, fillKoOnServer } = useKoSlotSaving({
+        scheduleService: service.schedule, repository: tournamentRepository, tournamentId, onDevice: savesOnDevice,
+        closed: lifecycleLock.closed, activeIdRef, setTournament, setError, refresh: anstossen,
+    });
     useKoResolutionAfterAck(overlaidTournament, applyKoSlots, tournamentRepository.fillMissingKoSides ? fillKoOnServer : undefined);
+    useKoBackfillOnOpen(overlaidTournament, applyKoSlots); // @TM-251
 
     // =========================================================================
     // BACKWARD COMPATIBILITY: Schedule View and Standings
@@ -392,6 +387,7 @@ export function useTournamentManager(tournamentId: string) {
         overallStandings,
         isLoading,
         loadingError: error,
+        savesOnDevice,
         serverAbruf,
         nochmalVersuchen,
         handleTournamentUpdate,

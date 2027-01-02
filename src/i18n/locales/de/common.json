@@ -2,6 +2,11 @@
   "toast": {
     "dismissAriaLabel": "Hinweis schließen"
   },
+  "save": {
+    "failed": "Die letzte Änderung ist nicht gespeichert.",
+    "failedFull": "Die letzte Änderung ist nicht gespeichert. Bitte Speicherplatz freigeben.",
+    "forfeitLocked": "Die Wertung bei Nichtantritt ist gesperrt: im Turnier ist schon ein Spiel so gewertet."
+  },
   "loading": {
     "generic": "Lade...",
     "tournaments": "Lade Turniere..."

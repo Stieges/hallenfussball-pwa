@@ -7,12 +7,14 @@
  * - Error Handling
  * - Multi-Goal-Szenarien
  * - Undo/Redo Funktionalität
- * - Settings-Integration
  */
 
 import { test, expect } from '../helpers/test-fixtures';
 import { mitSpielplan } from '../helpers/seedMatches';
-import { schliesseTorAuswahl } from '../helpers/cockpitNeu';
+import type { Page } from '@playwright/test';
+import { schliesseTorAuswahl, tippeTor, wartePicker } from '../helpers/cockpitNeu';
+import { abpfiffHalten } from '../helpers/abpfiff';
+import { neuLaden } from '../helpers/neuLaden';
 
 /**
  * Generate a future date string (tomorrow) in YYYY-MM-DD format
@@ -95,6 +97,12 @@ async function navigateToLiveCockpit(page: any) {
   });
 }
 
+/** Anpfiff, der wirklich stattfinden muss. */
+async function anpfiff(page: Page): Promise<void> {
+  await page.getByTestId('match-start-button').click();
+  await expect(page.getByTestId('match-pause-button')).toBeVisible();
+}
+
 test.describe('Match Cockpit Extended', () => {
   // Skip iPhones - Safe Area viewport emulation causes issues
   test.beforeEach(async ({ page, seedIndexedDB }, testInfo) => {
@@ -159,107 +167,53 @@ test.describe('Match Cockpit Extended', () => {
     await expect(page.getByTestId('scoreboard-box-rechts')).toHaveText('1');
   });
 
-  test('Keyboard: Esc schließt Dialoge', async ({ page }) => {
-    // GIVEN - Navigate to Cockpit and open a dialog
+  test('@OB-012:teil @SL-083:teil Esc schließt die Nummernauswahl nach dem Tor, das Tor bleibt', async ({ page }) => {
     await navigateToLiveCockpit(page);
+    await anpfiff(page);
 
-    // Start match
-    const startButton = page.getByTestId('match-start-button');
-    if (await startButton.isVisible()) {
-      await startButton.click();
-      await expect(page.getByTestId('match-pause-button')).toBeVisible();
-    }
+    await page.getByTestId('goal-button-home').click();
+    await wartePicker(page);
+    await page.keyboard.press('Escape');
 
-    // Open goal dialog
-    const goalButton = page.getByTestId('goal-button-home');
-    await goalButton.click();
-
-    // Wait for dialog
-    const dialog = page.getByRole('dialog');
-    if (await dialog.isVisible().catch(() => false)) {
-      // WHEN - Press Escape
-      await page.keyboard.press('Escape');
-
-      // THEN - Dialog should close
-      await expect(dialog).not.toBeVisible({ timeout: 2000 });
-    }
+    await expect(page.getByTestId('number-picker')).toBeHidden();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByTestId('scoreboard-box-links')).toHaveText('1');
+    await expect(page.getByTestId('scoreboard-box-rechts')).toHaveText('0');
   });
 
   // ═══════════════════════════════════════════════════════════════
   // AUDIO & HAPTIC FEEDBACK
   // ═══════════════════════════════════════════════════════════════
 
-  test('Audio Feedback: Tor-Sound wird abgespielt', async ({ page }) => {
-    // GIVEN - Navigate to Cockpit
+  test('@SL-062:teil beim Abpfiff ertönt einmal der Abpfiff-Ton und das Gerät vibriert; beim Tor bleibt beides still', async ({ page }) => {
     await navigateToLiveCockpit(page);
 
-    // Spy on Audio.play()
+    // Ton und Vibration mitschreiben. Die stumme Freischalt-Datei beim Anpfiff (data:) ist kein Ton.
     await page.evaluate(() => {
-      (window as any).__audioPlayed = false;
-      const originalPlay = HTMLAudioElement.prototype.play;
-      HTMLAudioElement.prototype.play = function () {
-        (window as any).__audioPlayed = true;
-        return originalPlay.apply(this);
+      const fenster = window as unknown as { __toene: string[]; __vibrationen: number };
+      fenster.__toene = [];
+      fenster.__vibrationen = 0;
+      const abspielen = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = function (this: HTMLMediaElement): Promise<void> {
+        if (!this.src.startsWith('data:')) { fenster.__toene.push(this.src); }
+        return abspielen.call(this);
       };
+      Object.defineProperty(navigator, 'vibrate', { configurable: true, value: () => { fenster.__vibrationen += 1; return true; } });
+    });
+    const gehoert = () => page.evaluate(() => {
+      const fenster = window as unknown as { __toene: string[]; __vibrationen: number };
+      return { toene: fenster.__toene.length, vibrationen: fenster.__vibrationen };
     });
 
-    // Start match
-    const startButton = page.getByTestId('match-start-button');
-    if (await startButton.isVisible()) {
-      await startButton.click();
-      await expect(page.getByTestId('match-pause-button')).toBeVisible();
-    }
-
-    // WHEN - Score a goal
+    await anpfiff(page);
     await page.getByTestId('goal-button-home').click();
-
-    // Handle dialog
     await schliesseTorAuswahl(page);
+    await expect(page.getByTestId('scoreboard-box-links')).toHaveText('1');
+    expect(await gehoert()).toEqual({ toene: 0, vibrationen: 0 });
 
-    // THEN - Audio may have been played (depending on settings)
-    const audioPlayed = await page.evaluate(() => (window as any).__audioPlayed);
-    // Audio can be disabled in settings - test passes either way
-    expect(audioPlayed === undefined || audioPlayed === true || audioPlayed === false).toBe(true);
-  });
-
-  test('Haptic Feedback: Vibration bei Touch-Geräten', async ({ page }) => {
-    const viewport = page.viewportSize();
-    const isMobile = viewport?.width && viewport.width < 768;
-    if (!isMobile) {
-      test.skip();
-      return;
-    }
-
-    // GIVEN - Navigate to Mobile Cockpit
-    await navigateToLiveCockpit(page);
-
-    // Start the match first (goal button is disabled until match is running)
-    const startButton = page.getByTestId('match-start-button');
-    if (await startButton.isVisible()) {
-      await startButton.click();
-      await expect(page.getByTestId('match-pause-button')).toBeVisible({ timeout: 5000 });
-    }
-
-    // Spy on navigator.vibrate
-    await page.evaluate(() => {
-      (navigator as any).__vibrateCallCount = 0;
-      if ('vibrate' in navigator) {
-        const original = navigator.vibrate;
-        navigator.vibrate = function (...args: any[]) {
-          (navigator as any).__vibrateCallCount++;
-          return (original as any).apply(navigator, args);
-        };
-      }
-    });
-
-    // WHEN - Tap a button with haptic feedback
-    const goalButton = page.getByTestId('goal-button-home');
-    await goalButton.click();
-
-    // THEN - vibrate() may have been called (if supported)
-    const vibrateCount = await page.evaluate(() => (navigator as any).__vibrateCallCount);
-    // Vibrate may not be supported - test passes either way
-    expect(typeof vibrateCount).toBe('number');
+    await abpfiffHalten(page);
+    await expect(page.getByTestId('scoreboard-state')).toHaveText('Ende');
+    await expect.poll(gehoert).toEqual({ toene: 1, vibrationen: 1 });
   });
 
   // ═══════════════════════════════════════════════════════════════
@@ -327,38 +281,23 @@ test.describe('Match Cockpit Extended', () => {
   // ═══════════════════════════════════════════════════════════════
 
   // C3b-1: Rueckgaengig (RETRACT) laeuft fuer Engine-Spiele ueber useEngineEventEditing.
-  test('Undo: Letztes Tor rückgängig machen', async ({ page }) => {
-    // GIVEN - Navigate to running match with a goal
+  test('@SL-038:teil Rückgängig nimmt ohne Rückfrage genau das letzte Tor zurück, auch nach dem Neuladen', async ({ page }) => {
     await navigateToLiveCockpit(page);
+    await anpfiff(page);
+    for (const seite of ['home', 'home', 'away'] as const) { await tippeTor(page, seite); }
+    await expect(page.getByTestId('scoreboard-box-links')).toHaveText('2');
+    await expect(page.getByTestId('scoreboard-box-rechts')).toHaveText('1');
 
-    const startButton = page.getByTestId('match-start-button');
-    if (await startButton.isVisible()) {
-      await startButton.click();
-      await expect(page.getByTestId('match-pause-button')).toBeVisible();
-    }
+    await page.getByTestId('match-undo-button').click();
 
-    // Score a goal
-    await page.getByTestId('goal-button-home').click();
-    await schliesseTorAuswahl(page);
+    await expect(page.getByTestId('scoreboard-box-rechts')).toHaveText('0');
+    await expect(page.getByTestId('scoreboard-box-links')).toHaveText('2');
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
 
-    // Verify score is 1
-    await expect(page.getByTestId('scoreboard-box-links')).toContainText('1');
-
-    // WHEN - Click undo button
-    const undoButton = page.getByTestId('match-undo-button');
-
-    if (await undoButton.isVisible()) {
-      await undoButton.click();
-
-      // Confirm if dialog appears
-      const confirmButton = page.getByRole('button', { name: /Bestätigen|Ja/i });
-      if (await confirmButton.isVisible().catch(() => false)) {
-        await confirmButton.click();
-      }
-
-      // THEN - Score should be back to 0
-      await expect(page.getByTestId('scoreboard-box-links')).toContainText('0');
-    }
+    await neuLaden(page);
+    await expect(page.getByTestId('match-pause-button')).toBeVisible();
+    await expect(page.getByTestId('scoreboard-box-links')).toHaveText('2');
+    await expect(page.getByTestId('scoreboard-box-rechts')).toHaveText('0');
   });
 
   // ═══════════════════════════════════════════════════════════════
@@ -403,65 +342,6 @@ test.describe('Match Cockpit Extended', () => {
       const pauseButtonVisible = await page.getByTestId('match-pause-button').isVisible().catch(() => false);
 
       expect(!startButtonVisible || pauseButtonVisible).toBe(true);
-    }
-  });
-
-  // ═══════════════════════════════════════════════════════════════
-  // SETTINGS INTEGRATION
-  // ═══════════════════════════════════════════════════════════════
-
-  test('Settings: Audio kann deaktiviert werden', async ({ page }) => {
-    // GIVEN - Settings screen
-    await page.goto('/#/settings');
-    await page.waitForLoadState('networkidle');
-
-    const audioToggle = page
-      .getByLabel(/Audio|Sound|Ton/i)
-      .or(page.getByRole('switch', { name: /Audio/i }))
-      .or(page.locator('[data-testid="audio-toggle"]'));
-
-    if (await audioToggle.count() > 0) {
-      // WHEN - Toggle audio
-      const wasChecked = await audioToggle.isChecked().catch(() => true);
-      await audioToggle.click();
-
-      // THEN - Toggle state changed
-      const isChecked = await audioToggle.isChecked().catch(() => false);
-      expect(isChecked).not.toBe(wasChecked);
-    } else {
-      // Audio toggle may not exist - test passes
-      expect(true).toBe(true);
-    }
-  });
-
-  test('Settings: Haptic Feedback kann deaktiviert werden', async ({ page }) => {
-    const viewport = page.viewportSize();
-    const isMobile = viewport?.width && viewport.width < 768;
-    if (!isMobile) {
-      test.skip();
-      return;
-    }
-
-    // GIVEN - Settings screen
-    await page.goto('/#/settings');
-    await page.waitForLoadState('networkidle');
-
-    const hapticToggle = page
-      .getByLabel(/Haptik|Vibration/i)
-      .or(page.getByRole('switch', { name: /Haptic/i }))
-      .or(page.locator('[data-testid="haptic-toggle"]'));
-
-    if (await hapticToggle.count() > 0) {
-      // WHEN - Toggle haptic
-      const wasChecked = await hapticToggle.isChecked().catch(() => true);
-      await hapticToggle.click();
-
-      // THEN - Toggle state changed
-      const isChecked = await hapticToggle.isChecked().catch(() => false);
-      expect(isChecked).not.toBe(wasChecked);
-    } else {
-      // Haptic toggle may not exist - test passes
-      expect(true).toBe(true);
     }
   });
 

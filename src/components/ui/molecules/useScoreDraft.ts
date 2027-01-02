@@ -23,7 +23,8 @@ import type { ScoreFieldProps } from '../atoms/ScoreDraftInput';
 export type ScoreSide = 'a' | 'b';
 
 /** `false` = nicht gespeichert. Alles andere (auch `undefined`) gilt als „gesendet“. */
-export type ScoreCommitResult = boolean | undefined | Promise<boolean | undefined>;
+/** `unsaved` (@TM-252): nicht gespeichert, die getippten Zahlen bleiben stehen und lassen sich erneut senden. */
+export type ScoreCommitResult = boolean | 'unsaved' | undefined | Promise<boolean | 'unsaved' | undefined>;
 
 export interface UseScoreDraftOptions {
   /** Wechselt das Spiel, wird der Entwurf verworfen */
@@ -181,6 +182,9 @@ export function useScoreDraft({ resetKey, savedA, savedB, onCommit, resolveAutho
         (result) => {
           if (result === false) {
             notSaved();
+          } else if (result === 'unsaved' && stillCurrent()) {
+            sentRef.current = null;
+            ownSentRef.current = null;
           }
         },
         notSaved,
