@@ -5,6 +5,7 @@ import { Tournament, MatchUpdate } from '../models/types';
 import { hasGuestEngineEntries } from '../match/client/guestEngineEntries';
 import { AuthenticationError, GuestStoreReadError, isVersionConflict, OptimisticLockError, OwnDecisionConflictError, RepositoryError, SessionReadError } from '../errors';
 import { carriesNewDecision, type CompleteGroupRequest } from '../repositories/groupCompletionCloud';
+import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { supabase } from '../../lib/supabase';
 import {
     GenericMutationQueue,
@@ -247,7 +248,11 @@ async function assertSessionOwnsQueue(accountId: string): Promise<void> {
         // Wurf = vorübergehend (kein Fehlversuch, kein Halt); der nächste Durchgang prüft erneut.
         throw new SessionReadError('Sitzung vorübergehend nicht lesbar', { cause: error });
     }
-    // Ein zurückgegebener Fehler bleibt ein Halt wie bisher.
+    // @FU-159: Erneuerung nur am Netz gescheitert – auth-js liefert dann keine Sitzung, behält sie aber: wie nicht lesbar.
+    if (result.error && isAuthRetryableFetchError(result.error)) {
+        throw new SessionReadError('Sitzung vorübergehend nicht erneuerbar', { cause: result.error });
+    }
+    // Jeder andere zurückgegebene Fehler bleibt ein Halt wie bisher.
     if (result.error || result.data.session?.user.id !== accountId) {
         throw new AuthenticationError('Konto der Warteschlange ist nicht mehr angemeldet');
     }
@@ -314,6 +319,9 @@ export class MutationQueue extends GenericMutationQueue<MutationType> {
                 return mergeMetadataPayloads(existing as MetadataMutationPayload, incoming as MetadataMutationPayload);
             },
             scopeOf: tournamentIdOf, // A-08f3c2 (Regel Q): Zähler und Dead-Letter je Turnier
+            // @FU-160: das ganze Turnier ersetzt auch abgelegte Einzelangaben, Einzelangaben nie das abgelegte Ganze
+            supersedes: (done, failed) => (done === 'SAVE_TOURNAMENT' && (failed === 'SAVE_TOURNAMENT' || failed === 'UPDATE_TOURNAMENT_METADATA'))
+                || (done === 'UPDATE_TOURNAMENT_METADATA' && failed === 'UPDATE_TOURNAMENT_METADATA'),
             // @FU-106 (Auflage A1), @FU-109: bis zum Laden des Server-Stands warten nur Voll-Speicherungen (Einstellungen, Teams,
             // Spielplan); Spielergebnisse und -ereignisse gehen weiter zum Server (eigene Wege, Record präzisiert 21.10.)
             wholeCopyTypes: ['SAVE_TOURNAMENT'],

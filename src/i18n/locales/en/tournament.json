@@ -451,6 +451,8 @@
     "editMetadataHint": "Adjust tournament name, location, date & time",
     "unsavedChanges": "Unsaved changes",
     "saved": "Saved",
+    "savedOnDevice": "Saved on this device",
+    "notAccepted": "Not accepted",
     "discardChanges": "Discard changes",
     "reset": "Reset",
     "saveChanges": "Save changes",

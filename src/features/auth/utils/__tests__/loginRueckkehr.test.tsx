@@ -81,7 +81,7 @@ describe('@OB-087 Zeile 3 Rückkehr ins Cockpit des Felds', () => {
     const schlecht = [
       `${COCKPIT}?next=https://evil.example`, `${COCKPIT}?f=2&next=/x`, `${COCKPIT}?f=abc`, `${COCKPIT}?f=2&f=3`, `${COCKPIT}?matchId=a/b`,
       `${COCKPIT}?matchId=`, `${COCKPIT}?f=2?x=1`, `${COCKPIT}?redirect=//evil.example`, `${COCKPIT}#/evil`, `${COCKPIT}/extra`,
-      `//evil.example${COCKPIT}`, `https://evil.example${COCKPIT}`, `/tournament/hallencup-nord/schedule`, `/tournament/hallencup-nord/standings?f=2`,
+      `//evil.example${COCKPIT}`, `https://evil.example${COCKPIT}`, `/tournament/hallencup-nord/schedule?f=2`, `/tournament/hallencup-nord/standings?f=2`,
       '/tournament/new', `/tournament/x/admin?f=2`, `${COCKPIT}\\..\\x`,
     ];
     for (const ziel of schlecht) {
@@ -108,5 +108,29 @@ describe('@OB-087 der gemerkte Rückweg gehört zum Konto, das ihn gemerkt hat',
   it('nichts wirft, wenn der Speicher gesperrt ist', () => {
     vi.mocked(localStorage.removeItem).mockImplementation(() => { throw new Error('gesperrt'); });
     expect(() => loescheRueckkehr()).not.toThrow();
+  });
+});
+
+describe('@FU-161 Rückkehr in den Reiter der Turnierverwaltung', () => {
+  const VERWALTUNG = '/tournament/live-cup';
+  it.each(['settings', 'schedule', 'standings', 'monitor', 'teams'])('der Reiter „%s“ wird gemerkt und nach der Anmeldung zurückgegeben', (reiter) => {
+    merkeRueckkehr(`${VERWALTUNG}/${reiter}`);
+    expect(holeRueckkehr()).toBe(`${VERWALTUNG}/${reiter}`);
+  });
+  it('Gegenbeispiele: fremde Adressen und kaputte Ziele werden weder gemerkt noch befolgt', () => {
+    const schlecht = [
+      `https://evil.example${VERWALTUNG}/settings`, `//evil.example${VERWALTUNG}/settings`, `javascript:alert(1)//${VERWALTUNG}/settings`,
+      `${VERWALTUNG}/settings?next=https://evil.example`, `${VERWALTUNG}/settings?`, `${VERWALTUNG}/settings#/evil`, `${VERWALTUNG}/settings/extra`,
+      `${VERWALTUNG}/settings/`, `${VERWALTUNG}/unbekannt`, `${VERWALTUNG}/edit`, `${VERWALTUNG}/Settings`, `${VERWALTUNG}\\..\\settings`,
+      `${VERWALTUNG}/../settings`, `${VERWALTUNG}/%2e%2e`, '/tournament/new/settings', '/tournament//settings', '/tournament/a%2Fb/settings',
+      `${VERWALTUNG}`, 'tournament/live-cup/settings',
+    ];
+    for (const ziel of schlecht) {
+      expect(istRueckkehrZiel(ziel), ziel).toBe(false);
+      merkeRueckkehr(ziel);
+      expect(window.localStorage.getItem(RUECKKEHR_SCHLUESSEL), ziel).toBeNull();
+      window.localStorage.setItem(RUECKKEHR_SCHLUESSEL, JSON.stringify({ pfad: ziel, bis: Date.now() + 60_000 }));
+      expect(holeRueckkehr(), ziel).toBeNull();
+    }
   });
 });

@@ -10,12 +10,12 @@
  * @see .superpowers/sdd/2026-09-25-oktober-fundament-helfer/task-A4-brief.md (Teil 1, C-SYNC)
  */
 
-import { CSSProperties, useLayoutEffect, useRef, useState } from 'react';
+import { CSSProperties, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { cssVars } from '../../../design-tokens';
-import type { CompleteGroupMutation, FailedMutationItem, MutationType } from '../../../core/services/MutationQueue';
-import { carriesNewDecision } from '../../../core/repositories/groupCompletionCloud';
-import type { StoredRejectionReason } from '../../../core/errors';
+import { cssVars, iconSizeValues } from '../../../design-tokens';
+import type { FailedMutationItem, MutationType } from '../../../core/services/MutationQueue';
+import { retryUseless, syncFailedReasonKey } from './syncFailedReason';
+import { Icons } from '../../../components/ui/Icons';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { useIsMobile } from '../../../hooks/useIsMobile';
 
@@ -28,6 +28,8 @@ export interface SyncFailedListProps {
     onDiscard: (id: string) => void;
     /** Close the list (e.g. click outside, Escape) */
     onClose: () => void;
+    /** Zusatz unter der Liste, z. B. der Weg zu nicht übernommenen Spieleinträgen. */
+    footer?: ReactNode;
 }
 
 const styles = {
@@ -74,6 +76,16 @@ const styles = {
         minWidth: 44,
         minHeight: 44,
         fontSize: cssVars.fontSizes.md,
+        // Das Kreuz schließt rechts mit den Tasten der Einträge ab, die Fläche zum Treffen bleibt 44 px
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'flex-end',
+        padding: 0,
+    } as CSSProperties,
+    /** Zusatz bündig mit den Tasten der Einträge; unten dieselbe Luft wie unter dem letzten Eintrag. */
+    footer: {
+        padding: `0 ${cssVars.spacing.sm} ${cssVars.spacing.sm}`,
+        marginBottom: cssVars.spacing.xs,
     } as CSSProperties,
     empty: {
         padding: cssVars.spacing.md,
@@ -127,39 +139,7 @@ const styles = {
     } as CSSProperties,
 };
 
-/** @FU-108/@FU-109/@FU-126: ein neuer Versuch schickte denselben Stand und scheiterte erneut – nur Verwerfen hilft. */
-const retryUseless = (item: FailedMutationItem): boolean => item.conflict === true || item.discardedCopy === true || item.rejection !== undefined;
-
-type ReasonKey = 'syncStatus.discardedCopyReason' | 'syncStatus.conflictReason' | 'syncStatus.ownDecisionConflictReason'
-    | 'syncStatus.invalidValueReason' | 'syncStatus.tournamentGoneReason' | 'syncStatus.tournamentFinishedReason'
-    | 'syncStatus.clarificationGroupReason' | 'syncStatus.clarificationGroupDecisionReason';
-
-/** Text je abgelegtem Grund (@FU-126, @FU-123, R3-2a @HE-070) – ein neuer Grund ohne Text ist ein Typfehler (Nachblick #344 A3). */
-const REJECTION_REASON_KEYS: Record<StoredRejectionReason, ReasonKey> = {
-    invalidValue: 'syncStatus.invalidValueReason',
-    tournamentGone: 'syncStatus.tournamentGoneReason',
-    tournamentFinished: 'syncStatus.tournamentFinishedReason',
-};
-
-/** A-15c (@TM-146, @TM-147): trug der ohne Netz nachgereichte Abschluss eine neue Gleichstands-Entscheidung? */
-function itemCarriesNewDecision(item: FailedMutationItem): boolean {
-    const request = (item.payload as Partial<CompleteGroupMutation> | null)?.request;
-    return carriesNewDecision({ tieDecisions: request?.tieDecisions ?? [], knownDecisionIds: request?.knownDecisionIds ?? [] });
-}
-
-/** Grund je Eintrag: Konflikt, verworfener Stand, eindeutige Ablehnung (@FU-126) – je eigener Text – oder der letzte Fehler. */
-function reasonKey(item: FailedMutationItem): ReasonKey | null {
-    if (item.discardedCopy) { return 'syncStatus.discardedCopyReason'; }
-    // A-15c (@TM-116, @TM-146, @TM-147): ein nachgereichter Abschluss im Konflikt steht hier als „Klärung nötig“, mit Entscheidung
-    if (item.type === 'COMPLETE_GROUP' && item.conflict) {
-        return itemCarriesNewDecision(item) ? 'syncStatus.clarificationGroupDecisionReason' : 'syncStatus.clarificationGroupReason';
-    }
-    if (item.rejection !== undefined) { return REJECTION_REASON_KEYS[item.rejection]; }
-    if (item.conflict && item.ownDecision) { return 'syncStatus.ownDecisionConflictReason'; } // @W2A-077: kein anderes Gerät
-    return item.conflict ? 'syncStatus.conflictReason' : null;
-}
-
-export function SyncFailedList({ items, onRetry, onDiscard, onClose }: SyncFailedListProps) {
+export function SyncFailedList({ items, onRetry, onDiscard, onClose, footer }: SyncFailedListProps) {
     const { t } = useTranslation('common');
     const [pendingDiscardId, setPendingDiscardId] = useState<string | null>(null);
     // Schmaler Bildschirm: die Anzeige sitzt mitten im Kopf, ein rechtsbündiges Popover liefe links aus dem Bild – dort
@@ -175,7 +155,7 @@ export function SyncFailedList({ items, onRetry, onDiscard, onClose }: SyncFaile
         ? { ...styles.container, ...styles.narrow, top: `calc(${narrowTop ?? 0}px + ${cssVars.spacing.sm})` }
         : styles.container;
     const reasonText = (item: FailedMutationItem): string => {
-        const key = reasonKey(item);
+        const key = syncFailedReasonKey(item);
         return key ? t(key) : (item.lastError ?? t('syncStatus.failedReasonUnknown'));
     };
 
@@ -192,7 +172,7 @@ export function SyncFailedList({ items, onRetry, onDiscard, onClose }: SyncFaile
                     onClick={onClose}
                     aria-label={t('syncStatus.close')}
                 >
-                    ✕
+                    <Icons.X size={iconSizeValues.xs} />
                 </button>
             </div>
 
@@ -230,6 +210,8 @@ export function SyncFailedList({ items, onRetry, onDiscard, onClose }: SyncFaile
                     </div>
                 </div>
             ))}
+
+            {footer && <div style={styles.footer}>{footer}</div>}
 
             {pendingDiscardId && (
                 <ConfirmDialog

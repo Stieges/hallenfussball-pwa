@@ -58,7 +58,6 @@ export const SYMBOL_AUSNAHMEN: Readonly<Record<string, number>> = {
   'features/auth/components/profile/ProfileActions.tsx': 2,
   'features/auth/components/profile/ProfileSettings.tsx': 2,
   'features/collaboration/components/ConflictDialog.tsx': 1,
-  'features/collaboration/components/SyncFailedList.tsx': 1,
   'features/collaboration/components/syncStatusDisplay.ts': 4,
   'features/schedule-editor/components/ConflictIndicator.tsx': 13,
   'features/schedule-editor/components/DraggableMatch.tsx': 3,
@@ -86,7 +85,6 @@ export const SYMBOL_AUSNAHMEN: Readonly<Record<string, number>> = {
   'features/tournament-management/components/TeamCardDetails.tsx': 2, // dito
   'features/tournament-management/components/TeamDeleteDialog.tsx': 1, // dito
   'features/tournament-management/components/TeamsEditInfo.tsx': 1, // dito
-  'features/tournament-management/components/EngineOutboxHeaderStatus.tsx': 2,
   'features/tournament-management/components/MonitorCard.tsx': 4,
   'features/tournament-management/components/MonitorEmptyStart.tsx': 1,
   'features/tournament-management/components/SlidePreview.tsx': 1,

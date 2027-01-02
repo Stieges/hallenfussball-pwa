@@ -451,6 +451,8 @@
     "editMetadataHint": "Turniername, Ort, Datum & Zeit anpassen",
     "unsavedChanges": "Ungespeicherte Änderungen",
     "saved": "Gespeichert",
+    "savedOnDevice": "Auf dem Gerät gespeichert",
+    "notAccepted": "Nicht übernommen",
     "discardChanges": "Änderungen verwerfen",
     "reset": "Zurücksetzen",
     "saveChanges": "Änderungen speichern",

@@ -954,7 +954,7 @@ describe('MutationQueue A-06f authHold (@FU-009/@FU-013)', () => {
     await mq.process();
     expect(save).toHaveBeenCalledTimes(1);
     expect(mqRetryCount()).toBe(0);
-    expect(mq.getLastFailure()).toBe('permanent');
+    expect(mq.getLastFailure()).toBe('auth');
 
     // Kein Zeitgeber, kein Fehlversuch, nichts zählt – auch nach 10 Minuten nicht.
     await vi.advanceTimersByTimeAsync(600000);
@@ -1031,7 +1031,7 @@ describe('MutationQueue A-06f authHold (@FU-009/@FU-013)', () => {
 
     rejectFirst(new AuthenticationError('Not authenticated', 'save'));
     await vi.advanceTimersByTimeAsync(0);
-    expect(mq.getLastFailure()).toBe('permanent');
+    expect(mq.getLastFailure()).toBe('auth');
 
     await vi.advanceTimersByTimeAsync(600000);
     expect(save).toHaveBeenCalledTimes(1);

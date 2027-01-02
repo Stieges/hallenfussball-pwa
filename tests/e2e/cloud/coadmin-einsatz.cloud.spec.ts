@@ -21,7 +21,7 @@ import { randomUUID } from 'node:crypto';
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { expectEngineMatchRunningUi, fetchReviewRows, fetchUserIdByEmail, newRoleContext, openCockpit } from './engineHelpers';
-import { enterGoal, fetchFailedMutationTypes, fetchMatchRow, fetchQueuedMutationTypes, newFreshContext, readSessionAccessToken, safeCleanup } from './helpers';
+import { enterGoal, fetchFailedMutationTypes, fetchMatchRow, fetchQueuedMutationTypes, newFreshContext, queueKeys, readSessionAccessToken, safeCleanup } from './helpers';
 import { restAsRole, serviceRest } from './restAsRole';
 import { E2E_DRAFT_CUP_ID, E2E_LIVE_CUP_ID, E2E_USERS } from './testData';
 import {
@@ -240,13 +240,35 @@ test.describe('CA-7 Co-Admin einsatzfähig (zwei Geräte, lokaler Stack)', () =>
     expect(bump.json, 'Versionsprüfung trifft genau eine Zeile').toHaveLength(1);
   }
 
+  /** Bei Fehlschlag von Z4: Warteschlange, Fehlerliste (nur Typ und Grund) und Versionen beider Geräte an den Bericht hängen. */
+  async function attachSyncState(cup: ClonedCup, devices: ReadonlyArray<{ name: string; page: Page; userId: string }>): Promise<void> {
+    const zustand: Record<string, unknown> = { cloudVersion: (await cupRow(cup.id)).version };
+    for (const { name, page, userId } of devices) {
+      const keys = queueKeys(userId);
+      zustand[name] = {
+        version: (await localCopy(page, cup.id))?.version,
+        ...await page.evaluate(({ queue, failed }) => {
+          const liste = (key: string) => (JSON.parse(window.localStorage.getItem(key) ?? '[]') as Array<Record<string, unknown>>);
+          return {
+            wartet: liste(queue).map((e) => ({ type: e.type, retryCount: e.retryCount })),
+            abgelegt: liste(failed).map((e) => ({ type: e.type, konflikt: e.conflict === true, ablehnung: e.rejection, verworfen: e.discardedCopy === true })),
+          };
+        }, keys),
+      };
+    }
+    await test.info().attach('z4-uebertragungsstand', { body: JSON.stringify(zustand, null, 2), contentType: 'application/json' });
+  }
+
   test('@FU-105 Z4 Marias Gerät folgt fünf Änderungen von Olli mit der Cloud-Version, Maria speichert danach selbst und Olli sieht es, ohne Störung', async ({ browser }) => {
     test.setTimeout(240_000);
     const cup = await cloneReleaseCup('z4');
     const olli = await newRoleContext(browser, 'owner');
     const maria = await newRoleContext(browser, 'coadmin');
+    let geraete: Array<{ name: string; page: Page; userId: string }> = [];
+    let durchgelaufen = false;
     try {
       const [mariaId, olliId] = [await fetchUserIdByEmail(E2E_USERS.coadmin.email), await fetchUserIdByEmail(E2E_USERS.owner.email)];
+      geraete = [{ name: 'olli', page: olli.page, userId: olliId }, { name: 'maria', page: maria.page, userId: mariaId }];
       const teamId = String((await svc('GET', `/rest/v1/teams?tournament_id=eq.${cup.id}&order=sort_order.asc&limit=1&select=id`))[0].id);
       for (const device of [olli.page, maria.page]) {
         await device.goto(`/#/tournament/${cup.id}/schedule`);
@@ -267,6 +289,9 @@ test.describe('CA-7 Co-Admin einsatzfähig (zwei Geräte, lokaler Stack)', () =>
       // 3. Teamname, 4. Ort, 5. Anstoßzeit noch einmal
       await ollisFullSave(cup, 'teams', `id=eq.${teamId}`, { name: 'CA7 Team Z4' });
       await expectDeviceFollowsCloud(maria.page, cup, 'Änderung 3 (Teamname)', (c) => c.teamNames.includes('CA7 Team Z4'));
+      // Olli speichert gleich selbst: erst wenn auch sein Gerät Änderung 3 hat, sonst trifft sein Speichern auf die alte
+      // Version (Konflikt; das ist der Fall des Tests Z4b, nicht dieser).
+      await expectDeviceFollowsCloud(olli.page, cup, 'Änderung 3 auf Ollis Gerät', (c) => c.teamNames.includes('CA7 Team Z4'));
       // 4. Ort wieder über die App: das Voll-Speichern der App schreibt immer auch die Teams (Realtime-Anstoß). Ein PATCH nur
       // auf `tournaments` (CI #312) ist kein Weg der App – die Tabelle ist nicht in der Realtime-Publikation (Befund
       // C-TURNIERZEILE-OHNE-ANSTOSS), Marias Gerät läse ihn erst beim nächsten Anstoß.
@@ -285,10 +310,41 @@ test.describe('CA-7 Co-Admin einsatzfähig (zwei Geräte, lokaler Stack)', () =>
         await expectQueueEmpty(device, id);
         await expect(device.getByTestId('sync-status-rejected')).toHaveCount(0);
       }
+      durchgelaufen = true;
     } finally {
+      if (!durchgelaufen) { await safeCleanup('Z4 Übertragungsstand anhängen', () => attachSyncState(cup, geraete)); }
       await safeCleanup('Z4 Kopie löschen', () => deleteCup(cup.id));
       await olli.context.close();
       await maria.context.close();
+    }
+  });
+
+  test('@FU-126 @FU-157 Z4b Olli speichert ohne Netz, Maria inzwischen auch: „Nicht übernommen“ mit Grund in Einstellungen und Spielplan', async ({ browser }) => {
+    test.setTimeout(120_000);
+    const cup = await cloneReleaseCup('z4b');
+    const olli = await newRoleContext(browser, 'owner');
+    try {
+      const page = olli.page;
+      await page.goto(`/#/tournament/${cup.id}/settings`);
+      await page.waitForLoadState('networkidle');
+      await expect.poll(() => localCopy(page, cup.id), { timeout: 30000 }).not.toBeNull();
+      await page.getByText('Metadaten bearbeiten').click();
+      await olli.context.setOffline(true);
+      await page.getByLabel(/^Veranstaltungsort/).fill('Ollis Halle');
+      await page.getByRole('button', { name: 'Speichern' }).click();
+      await expect(page.getByTestId('settings-save-state')).toHaveText('Auf dem Gerät gespeichert');
+      await ollisFullSave(cup, 'tournaments', `id=eq.${cup.id}`, { location_name: 'Marias Halle' });
+      await olli.context.setOffline(false);
+
+      await expect(page.getByTestId('settings-save-state')).toHaveText('Nicht übernommen', { timeout: 10000 });
+      await expect(page.getByTestId('tournament-sync-line'))
+        .toContainText('Nicht übernommen: Turnier wurde inzwischen auf einem anderen Gerät geändert');
+      await page.getByTestId('desktop-tab-spielplan').click();
+      await expect(page.getByTestId('tournament-sync-line')).toContainText('Nicht übernommen');
+      expect((await cupRow(cup.id)).location_name, 'Marias Stand bleibt').toBe('Marias Halle');
+    } finally {
+      await safeCleanup('Z4b Kopie löschen', () => deleteCup(cup.id));
+      await olli.context.close();
     }
   });
 

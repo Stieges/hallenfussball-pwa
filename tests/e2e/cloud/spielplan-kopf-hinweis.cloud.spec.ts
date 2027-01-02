@@ -76,7 +76,7 @@ for (const scheme of ['light', 'dark'] as const) {
         await enter31(page);
         const waiting = page.getByTestId('engine-outbox-waiting');
         await expect(waiting).toHaveAttribute('aria-label', '1 Eintrag wartet', { timeout: 10000 });
-        await expect(waiting).toHaveText('⏳1');
+        await expect(waiting).toHaveText('1'); // Symbol aus dem Design-System statt Emoji
         await expectHeaderClean(page, waiting);
         await shot(page, `fix1-waiting-360x640-${scheme}-kopf.png`);
         expect(await fetchEngineRows(ids.matchId)).toEqual([]);
