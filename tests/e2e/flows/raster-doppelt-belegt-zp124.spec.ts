@@ -134,6 +134,8 @@ test.describe('@ZP-124 Raster: doppelt belegter Platz', () => {
       const vorher = await kasten(page, 5);
       const zaehlerVorher = await zaehler(page).textContent();
       await ziehe(page, 5, () => doppelPlatz(page));
+      // erst wenn die Zieh-Vorschau weg ist, zeigt das Bild den Stand nach dem Ablegen
+      await expect(page.getByText('Spiel 5', { exact: true })).toHaveCount(1);
       await page.screenshot({ path: join(ordner(testInfo), `ablegen-${fall.sprache}.png`), animations: 'disabled' });
 
       await expect(page.getByText(fall.meldung)).toBeVisible();
