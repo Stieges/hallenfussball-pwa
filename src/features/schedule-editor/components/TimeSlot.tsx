@@ -22,6 +22,8 @@ interface TimeSlotProps {
   fieldId: number;
   /** Whether this slot has a match */
   hasMatch?: boolean;
+  /** @ZP-124: mehrfach belegter Platz nimmt nichts an – kein Tausch-Zeichen */
+  isDoubleBooked?: boolean;
   /** Whether a drag is currently in progress */
   isDragActive?: boolean;
   /** Whether this slot is a valid drop target for the current drag */
@@ -42,6 +44,7 @@ export const TimeSlot: React.FC<TimeSlotProps> = ({
   time,
   fieldId,
   hasMatch = false,
+  isDoubleBooked = false,
   isDragActive = false,
   isValidDropTarget = true,
   children,
@@ -60,7 +63,7 @@ export const TimeSlot: React.FC<TimeSlotProps> = ({
   // Determine visual state
   // Slots with matches can still be drop targets for swapping
   const isHighlighted = isDragActive && isValidDropTarget;
-  const isDropTarget = isOver && isValidDropTarget;
+  const isDropTarget = isOver && isValidDropTarget && !isDoubleBooked;
 
   // =========================================================================
   // Styles

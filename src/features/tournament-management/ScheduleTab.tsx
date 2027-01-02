@@ -362,6 +362,7 @@ export const ScheduleTab: React.FC<ScheduleTabProps> = ({
               onBeforeChange={noHistory}
               hideToolbar={true}
               onRejectStarted={() => showWarning(t('schedule.startedLocked'))}
+              onRejectDoubleBooked={() => showWarning(t('schedule.slotDoubleBooked'))}
             />
           )}
 
