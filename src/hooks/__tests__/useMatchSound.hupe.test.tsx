@@ -89,9 +89,10 @@ describe('@HT-033 die mitgelieferte Hupe kommt als Blob ins Audio-Element', () =
     const { result } = hook();
     let anhoeren: Promise<void> = Promise.resolve();
     act(() => { anhoeren = result.current.testPlay(); });
-    expect(gespielt).toEqual([]);
+    // noch in der Geste angestoßen (ohne Quelle), sonst verweigert iOS das spätere Abspielen
+    expect(gespielt).toEqual(['']);
     await act(async () => { da(antwort()); await anhoeren; });
-    expect(gespielt).toEqual(['blob:hupe-1']);
+    expect(gespielt).toEqual(['', 'blob:hupe-1']);
     expect(result.current.error).toBeNull();
   });
 

@@ -10,6 +10,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import type { MatchSoundPreset } from '../types/tournament';
 import { holeTonQuelle } from './matchSoundQuelle';
+import { useTonFreigabe } from './matchSoundFreigabe';
 
 /**
  * Return type for useMatchSound
@@ -52,7 +53,6 @@ export function useMatchSound(
   const [isPlaying, setIsPlaying] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isReady, setIsReady] = useState(false);
-  const [isActivated, setIsActivated] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -60,6 +60,10 @@ export function useMatchSound(
   const volumeRef = useRef(volume);
   /** Läuft gerade ein Laden, wartet „Anhören“ darauf. */
   const ladenRef = useRef<Promise<void> | null>(null);
+
+  /** Das Element der Hupe: eines je Hook, damit die Freigabe einer Geste ihm bleibt. */
+  const tonElement = useCallback(() => (audioRef.current ??= new Audio()), []);
+  const { isActivated, gibFrei } = useTonFreigabe(tonElement, enabled);
 
   const releaseUrl = useCallback(() => {
     if (objectUrlRef.current) {
@@ -83,8 +87,8 @@ export function useMatchSound(
       setIsReady(false);
       setError(null);
 
-      // Create or update audio element; die vorige Hupe darf nicht mehr erklingen
-      const audio = (audioRef.current ??= new Audio());
+      // Die vorige Hupe darf nicht mehr erklingen
+      const audio = tonElement();
       if (audio.getAttribute('src')) {
         audio.pause();
         audio.removeAttribute('src');
@@ -94,6 +98,9 @@ export function useMatchSound(
       try {
         const quelle = await holeTonQuelle(id, tournamentId, abbruch.signal);
         if (!quelle || abbruch.signal.aborted) {
+          if (quelle && 'url' in quelle) {
+            URL.revokeObjectURL(quelle.url);
+          }
           return;
         }
         if ('meldung' in quelle) {
@@ -151,7 +158,7 @@ export function useMatchSound(
     return () => {
       abbruch.abort();
     };
-  }, [soundId, tournamentId, enabled, releaseUrl]);
+  }, [soundId, tournamentId, enabled, releaseUrl, tonElement]);
 
   // Update volume when it changes
   useEffect(() => {
@@ -172,24 +179,14 @@ export function useMatchSound(
     };
   }, [releaseUrl]);
 
-  // Activate audio context (must be called from user gesture)
+  // Gibt das Element der Hupe frei (aus einer Nutzergeste aufrufen, @HT-063)
   const activate = useCallback(async () => {
-    try {
-      // Create a silent audio element and play it to unlock audio
-      const silentAudio = new Audio();
-      silentAudio.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAAAA==';
-      silentAudio.volume = 0;
-      await silentAudio.play();
-      silentAudio.pause();
-      setIsActivated(true);
+    if (await gibFrei()) {
       setError(null);
-    } catch (err) {
-      console.warn('[useMatchSound] Audio activation failed:', err);
-      // Don't set isActivated - activation genuinely failed
-      // Some browsers may still work without activation, but we report the issue
+    } else {
       setError('Audio-Aktivierung fehlgeschlagen. Bitte erneut versuchen.');
     }
-  }, []);
+  }, [gibFrei]);
 
   // Set up ended event handler once
   useEffect(() => {
@@ -239,8 +236,9 @@ export function useMatchSound(
 
   // Test play (same as play but always tries)
   const testPlay = useCallback(async () => {
-    // Nur während des Ladens warten: sonst bleibt `play()` direkt in der Nutzergeste (iOS)
+    // Nur während des Ladens warten, vorher noch in der Geste freigeben (iOS); sonst bleibt `play()` direkt in der Nutzergeste
     if (ladenRef.current) {
+      void gibFrei();
       await ladenRef.current;
     }
     if (!audioRef.current?.getAttribute('src')) {
@@ -259,7 +257,7 @@ export function useMatchSound(
       setIsPlaying(false);
       setError('Sound konnte nicht abgespielt werden');
     }
-  }, []);
+  }, [gibFrei]);
 
   return {
     play,
