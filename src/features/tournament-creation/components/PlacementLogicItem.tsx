@@ -124,32 +124,32 @@ export const PlacementLogicItem: React.FC<SortableItemProps> = ({
         </div>
 
         {/* Arrow Buttons (fallback for non-touch) */}
-          <button
-            className={styles.up}
-            onClick={(e) => {
-              e.stopPropagation();
-              onMove(index, -1);
-            }}
-            disabled={index === 0}
-            style={arrowButtonStyle(index === 0)}
-            aria-label={t('placementLogic.moveUp')}
-            tabIndex={0}
-          >
-            <Icons.ArrowUp />
-          </button>
-          <button
-            className={styles.down}
-            onClick={(e) => {
-              e.stopPropagation();
-              onMove(index, 1);
-            }}
-            disabled={index === totalItems - 1}
-            style={arrowButtonStyle(index === totalItems - 1)}
-            aria-label={t('placementLogic.moveDown')}
-            tabIndex={0}
-          >
-            <Icons.ArrowDown />
-          </button>
+        <button
+          className={styles.up}
+          onClick={(e) => {
+            e.stopPropagation();
+            onMove(index, -1);
+          }}
+          disabled={index === 0}
+          style={arrowButtonStyle(index === 0)}
+          aria-label={t('placementLogic.moveUp')}
+          tabIndex={0}
+        >
+          <Icons.ArrowUp />
+        </button>
+        <button
+          className={styles.down}
+          onClick={(e) => {
+            e.stopPropagation();
+            onMove(index, 1);
+          }}
+          disabled={index === totalItems - 1}
+          style={arrowButtonStyle(index === totalItems - 1)}
+          aria-label={t('placementLogic.moveDown')}
+          tabIndex={0}
+        >
+          <Icons.ArrowDown />
+        </button>
 
         {/* Position Number */}
         <span

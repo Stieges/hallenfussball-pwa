@@ -31,6 +31,7 @@ import { useTournaments } from '../hooks/useTournaments';
 import { useTournamentWizard } from '../hooks/useTournamentWizard';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { generateFullSchedule } from '../core/generators';
+import { openedInWizard } from '../core/standings/placementDefaults';
 import { withEffectiveFinals } from '../core/generators/finalsChoice';
 import { IncompleteScheduleError } from '../core/generators/incompleteScheduleError';
 import { cssVars } from '../design-tokens'
@@ -401,7 +402,7 @@ export const TournamentCreationScreen: React.FC<TournamentCreationScreenProps> =
     setReplanSession(null);
     if (holdsBackSave() && !(await confirmDiscard())) { return; }
     if (lastSaved) {
-      setFormData(lastSaved);
+      setFormData(openedInWizard(lastSaved)); // derselbe Angleich wie beim Öffnen (@W2A-084)
     }
   };
 
